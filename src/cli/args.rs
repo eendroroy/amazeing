@@ -87,6 +87,10 @@ pub struct CreateArgs {
     #[clap(global = true, long, short, default_value_t = 2)]
     pub jumble_factor: u32,
 
+    /// Maximum number of independent cycles to add after generation (0 disables).
+    #[clap(long, default_value_t = 0)]
+    pub max_extra_cycles: usize,
+
     /// Weight direction (ordering) (to use with AStar)
     #[clap(global = true, long, short, default_value_t = ArgWeightDirection::default())]
     pub weight_direction: ArgWeightDirection,
@@ -128,6 +132,14 @@ pub struct SolveArgs {
     /// Heuristic function (to use with AStar)
     #[clap(long, short = 'H', default_value_t = ArgHeuristic::default(), required_if_eq("procedure", "a-star"))]
     pub heuristic_function: ArgHeuristic,
+
+    /// Find and show every simple path (alternative routes) from source to destination
+    #[clap(long, default_value_t = false)]
+    pub all_paths: bool,
+
+    /// Maximum number of paths to enumerate with --all-paths
+    #[clap(long, default_value_t = 100, requires = "all_paths", value_parser = clap::value_parser!(u32).range(1..))]
+    pub max_paths: u32,
 
     /// Show a simulation of the solving process
     #[clap(long, short, default_value_t = false)]
@@ -202,22 +214,10 @@ pub enum ArgProcedure {
     Dfs,
     #[clap(alias = "p")]
     Prim,
-    #[clap(alias = "i")]
-    Iddfs,
     #[clap(alias = "gbf")]
     GreedyBestFirst,
-    #[clap(alias = "bb")]
-    BidirectionalBfs,
     #[clap(alias = "bs")]
     BeamSearch,
-    #[clap(alias = "bgbf")]
-    BidirectionalGreedyBestFirst,
-    #[clap(alias = "sas")]
-    SimulatedAnnealingSearch,
-    #[clap(alias = "ab")]
-    AldousBroder,
-    #[clap(alias = "ba")]
-    BidirectionalAStart,
     #[clap(alias = "a")]
     AStar,
 }
@@ -228,14 +228,8 @@ impl Display for ArgProcedure {
             ArgProcedure::Bfs => write!(f, "bfs"),
             ArgProcedure::Dfs => write!(f, "dfs"),
             ArgProcedure::Prim => write!(f, "prim"),
-            ArgProcedure::Iddfs => write!(f, "iddfs"),
             ArgProcedure::GreedyBestFirst => write!(f, "greedy-best-first"),
-            ArgProcedure::BidirectionalBfs => write!(f, "bidirectional-bfs"),
             ArgProcedure::BeamSearch => write!(f, "beam-search"),
-            ArgProcedure::BidirectionalGreedyBestFirst => write!(f, "bidirectional-greedy-best-first"),
-            ArgProcedure::SimulatedAnnealingSearch => write!(f, "simulated-annealing-search"),
-            ArgProcedure::AldousBroder => write!(f, "aldous-broder"),
-            ArgProcedure::BidirectionalAStart => write!(f, "bidirectional-a-start"),
             ArgProcedure::AStar => write!(f, "a-star"),
         }
     }
@@ -251,8 +245,8 @@ pub enum ArgHeuristic {
     Chebyshev,
     #[clap(alias = "o")]
     Octile,
-    /// Exact minimum-step distance for hexagonal (odd-r offset) grids.
-    /// Use this with `--unit-shape hexagon` or `hexagon-rectangle`.
+    /// Hexagonal (odd-r offset) distance. Exact for hexagon grids and
+    /// a lower bound for hexagon-rectangle grids.
     #[clap(alias = "x")]
     Hex,
     #[default]
@@ -336,10 +330,63 @@ mod tests {
                 assert_eq!(create.cols, 11);
                 assert_eq!(create.procedure, ArgProcedure::Dfs);
                 assert_eq!(create.heuristic_function, ArgHeuristic::Dijkstra);
+                assert_eq!(create.max_extra_cycles, 0);
                 assert!(!create.verbose);
             }
             _ => panic!("expected create command"),
         }
+    }
+
+    #[test]
+    fn all_paths_flags_parse_and_validate() {
+        let parsed =
+            AmazeingArgs::try_parse_from(["amazeing", "solve", "-m", "a.maze", "--all-paths", "--max-paths", "5"])
+                .unwrap();
+        match parsed.command {
+            ArgCommand::Solve(solve) => assert!(solve.all_paths && solve.max_paths == 5),
+            _ => panic!("expected solve command"),
+        }
+        assert!(AmazeingArgs::try_parse_from(["amazeing", "solve", "-m", "a.maze", "--max-paths", "5"]).is_err());
+        assert!(
+            AmazeingArgs::try_parse_from(["amazeing", "solve", "-m", "a.maze", "--all-paths", "--max-paths", "0"])
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn extra_cycles_are_nonnegative_and_create_only() {
+        let parsed = AmazeingArgs::try_parse_from([
+            "amazeing",
+            "create",
+            "--rows",
+            "9",
+            "--cols",
+            "11",
+            "--max-extra-cycles",
+            "3",
+        ])
+        .unwrap();
+        match parsed.command {
+            ArgCommand::Create(create) => assert_eq!(create.max_extra_cycles, 3),
+            _ => panic!("expected create command"),
+        }
+        assert!(
+            AmazeingArgs::try_parse_from([
+                "amazeing",
+                "create",
+                "--rows",
+                "9",
+                "--cols",
+                "11",
+                "--max-extra-cycles",
+                "-1",
+            ])
+            .is_err()
+        );
+        assert!(
+            AmazeingArgs::try_parse_from(["amazeing", "solve", "--maze", "maze.maze", "--max-extra-cycles", "3",])
+                .is_err()
+        );
     }
 
     #[test]
@@ -375,44 +422,28 @@ mod tests {
     }
 
     #[test]
-    fn parse_create_with_aldous_broder_procedure() {
-        let parsed = AmazeingArgs::try_parse_from([
-            "amazeing",
-            "create",
-            "--rows",
-            "9",
-            "--cols",
-            "11",
-            "--procedure",
+    fn removed_procedures_and_aliases_are_rejected() {
+        for procedure in [
+            "iddfs",
+            "i",
             "aldous-broder",
-        ])
-        .expect("create args should parse for aldous-broder");
-
-        match parsed.command {
-            ArgCommand::Create(create) => {
-                assert_eq!(create.procedure, ArgProcedure::AldousBroder);
-            }
-            _ => panic!("expected create command"),
-        }
-    }
-
-    #[test]
-    fn parse_solve_with_bidirectional_a_start_procedure() {
-        let parsed = AmazeingArgs::try_parse_from([
-            "amazeing",
-            "solve",
-            "--maze",
-            "assets/maze/001_005_005_square.maze",
-            "--procedure",
+            "ab",
+            "simulated-annealing-search",
+            "sas",
+            "bidirectional-bfs",
+            "bb",
+            "bidirectional-greedy-best-first",
+            "bgbf",
             "bidirectional-a-start",
-        ])
-        .expect("solve args should parse for bidirectional-a-start");
-
-        match parsed.command {
-            ArgCommand::Solve(solve) => {
-                assert_eq!(solve.procedure, ArgProcedure::BidirectionalAStart);
+            "ba",
+        ] {
+            for arguments in [
+                vec!["amazeing", "create", "--rows", "9", "--cols", "11", "--procedure", procedure],
+                vec!["amazeing", "solve", "--maze", "maze.maze", "--procedure", procedure],
+            ] {
+                let error = AmazeingArgs::try_parse_from(arguments).unwrap_err();
+                assert_eq!(error.kind(), clap::error::ErrorKind::InvalidValue, "{procedure}");
             }
-            _ => panic!("expected solve command"),
         }
     }
 
@@ -467,26 +498,6 @@ mod tests {
         match parsed.command {
             ArgCommand::Create(create) => assert_eq!(create.procedure, ArgProcedure::BeamSearch),
             _ => panic!("expected create command"),
-        }
-    }
-
-    #[test]
-    fn parse_solve_with_bidirectional_greedy_best_first_procedure() {
-        let parsed = AmazeingArgs::try_parse_from([
-            "amazeing",
-            "solve",
-            "--maze",
-            "assets/maze/001_005_005_square.maze",
-            "--procedure",
-            "bidirectional-greedy-best-first",
-        ])
-        .expect("solve args should parse for bidirectional-greedy-best-first");
-
-        match parsed.command {
-            ArgCommand::Solve(solve) => {
-                assert_eq!(solve.procedure, ArgProcedure::BidirectionalGreedyBestFirst);
-            }
-            _ => panic!("expected solve command"),
         }
     }
 }

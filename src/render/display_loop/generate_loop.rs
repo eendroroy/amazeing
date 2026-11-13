@@ -47,12 +47,14 @@ pub(crate) async fn generate_loop(scene: &mut MazeScene) {
 
         if !generated
             && (!sources.is_empty() && shortcuts.run())
-            && (!matches!(scene.context.procedure, ArgProcedure::AStar | ArgProcedure::BidirectionalAStart)
-                || destination.is_some())
+            && (!matches!(scene.context.procedure, ArgProcedure::AStar) || destination.is_some())
         {
             generate_maze(&mut scene.maze, sources, destination, &scene.context, &mut None);
             scene.update();
             sources.iter().for_each(|node| scene.display_source(*node));
+            if let Some(node) = destination {
+                scene.display_destination(node);
+            }
             generated = true;
         }
 

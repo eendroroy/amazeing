@@ -1,5 +1,21 @@
-use super::{Maze, Node, OPEN, Rank, Trace};
+use super::{Maze, Node, OPEN, Rank, Trace, Tracer};
 use std::collections::HashMap;
+
+pub(crate) fn emit_step(
+    current: Node,
+    parent: &HashMap<Node, Node>,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    if needs_trace {
+        let step = reconstruct_trace_path(current, parent);
+        if let Some(tracer) = tracer {
+            tracer.push(step.clone());
+        }
+        emit(step);
+    }
+}
 
 pub(crate) fn validate_node(maze: &Maze, node: Node) {
     if node.row >= maze.rows() || node.col >= maze.cols() {

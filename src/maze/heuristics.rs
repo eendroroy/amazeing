@@ -17,14 +17,15 @@ pub(crate) const SCALE: u32 = 100;
 // ── heuristic functions ───────────────────────────────────────────────────────
 
 /// Sum of absolute row and column differences (× SCALE).
-/// Admissible for 4-directional square/rhombus grids.
+/// Admissible for four-directional square grids.
 pub fn manhattan_heuristic(node: Node, goal: Node) -> u32 {
     let (dr, dc) = delta(node, goal);
     (dr + dc) * SCALE
 }
 
 /// Euclidean straight-line distance (× SCALE).
-/// Always admissible; less directed than Manhattan for grid movement.
+/// Admissible where a step changes at most one coordinate by one; it may
+/// overestimate for shapes with diagonal or mixed-direction neighbors.
 pub fn euclidean_heuristic(node: Node, goal: Node) -> u32 {
     let (dr, dc) = delta(node, goal);
     ((dr as f64).hypot(dc as f64) * SCALE as f64) as u32

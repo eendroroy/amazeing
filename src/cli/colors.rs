@@ -5,6 +5,15 @@ use serde::Deserialize;
 use std::fs;
 use std::path::Path;
 
+fn lighten(color: Color, amount: f32) -> Color {
+    Color::new(
+        color.r + (1.0 - color.r) * amount,
+        color.g + (1.0 - color.g) * amount,
+        color.b + (1.0 - color.b) * amount,
+        color.a,
+    )
+}
+
 /// A resolved color palette used by the UI when rendering a maze.
 #[derive(Debug, Clone)]
 pub struct Colors {
@@ -14,6 +23,8 @@ pub struct Colors {
     pub(crate) color_visiting: Color,
     pub(crate) color_visiting_gradient: Vec<Color>,
     pub(crate) color_path: Color,
+    /// Highlight for the shortest route when alternative paths are shown.
+    pub(crate) color_best_path: Color,
     pub(crate) color_source: Color,
     pub(crate) color_destination: Color,
     pub(crate) color_traversed: Color,
@@ -30,6 +41,7 @@ impl Colors {
             color_visiting: Color::from_hex(0xdd9aa5),
             color_visiting_gradient: gradient(Color::from_hex(0xfff8cc), Color::from_hex(0xdd9aa5), steps),
             color_path: Color::from_hex(0xbd8e6c),
+            color_best_path: lighten(Color::from_hex(0xbd8e6c), 0.55),
             color_source: Color::from_hex(0x9b954b),
             color_destination: Color::from_hex(0x4d9f99),
             color_traversed: Color::from_hex(0x283946),
@@ -50,6 +62,7 @@ impl Colors {
                 steps,
             ),
             color_path: Color::from_hex(scheme.color_path),
+            color_best_path: lighten(Color::from_hex(scheme.color_path), 0.55),
             color_source: Color::from_hex(scheme.color_source),
             color_destination: Color::from_hex(scheme.color_destination),
             color_traversed: Color::from_hex(scheme.color_traversed),

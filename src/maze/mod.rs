@@ -1,8 +1,10 @@
 pub mod constants;
+pub mod cycles;
 pub mod generator;
 pub(crate) mod helper;
 pub mod heuristics;
 pub mod node;
+pub mod paths;
 pub mod solver;
 pub mod structure;
 pub(crate) mod types;

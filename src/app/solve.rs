@@ -6,12 +6,14 @@ use crate::render::scene::MazeScene;
 
 pub(super) async fn run(global: &AmazeingArgs, args: SolveArgs) {
     let maze = load_maze_from_file(args.maze.as_path());
-    let context = AmazeingContext::solve_context(
+    let mut context = AmazeingContext::solve_context(
         maze,
         (args.procedure, args.heuristic_function.heuristic()),
         (global.zoom, args.fps, global.show_perimeter),
         EffectOptions::from_args(&args.effect),
     );
+    context.all_paths = args.all_paths;
+    context.max_paths = args.max_paths as usize;
 
     let mut scene = MazeScene::new_from_maze(
         context.maze.as_ref().expect("solve context always includes maze"),

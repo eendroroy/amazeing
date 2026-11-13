@@ -49,22 +49,17 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s c -l cols -
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s p -l procedure -d 'Maze Generation Procedure' -r -f -a "bfs\t''
 dfs\t''
 prim\t''
-iddfs\t''
 greedy-best-first\t''
-bidirectional-bfs\t''
 beam-search\t''
-bidirectional-greedy-best-first\t''
-simulated-annealing-search\t''
-aldous-broder\t''
-bidirectional-a-start\t''
 a-star\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s H -l heuristic-function -d 'Heuristic function (to use with AStar)' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
 octile\t''
-hex\t'Exact minimum-step distance for hexagonal (odd-r offset) grids. Use this with `--unit-shape hexagon` or `hexagon-rectangle`'
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids'
 dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s j -l jumble-factor -d 'Weight randomization factor (to use with AStar)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand create" -l max-extra-cycles -d 'Maximum number of independent cycles to add after generation (0 disables)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s w -l weight-direction -d 'Weight direction (ordering) (to use with AStar)' -r -f -a "forward\t''
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
@@ -92,22 +87,17 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s c -l cols -d 'Nu
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s p -l procedure -d 'Maze Generation Procedure' -r -f -a "bfs\t''
 dfs\t''
 prim\t''
-iddfs\t''
 greedy-best-first\t''
-bidirectional-bfs\t''
 beam-search\t''
-bidirectional-greedy-best-first\t''
-simulated-annealing-search\t''
-aldous-broder\t''
-bidirectional-a-start\t''
 a-star\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s H -l heuristic-function -d 'Heuristic function (to use with AStar)' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
 octile\t''
-hex\t'Exact minimum-step distance for hexagonal (odd-r offset) grids. Use this with `--unit-shape hexagon` or `hexagon-rectangle`'
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids'
 dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s j -l jumble-factor -d 'Weight randomization factor (to use with AStar)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l max-extra-cycles -d 'Maximum number of independent cycles to add after generation (0 disables)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s w -l weight-direction -d 'Weight direction (ordering) (to use with AStar)' -r -f -a "forward\t''
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
@@ -138,21 +128,16 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s m -l maze -d
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s p -l procedure -d 'Maze Solving Procedure' -r -f -a "bfs\t''
 dfs\t''
 prim\t''
-iddfs\t''
 greedy-best-first\t''
-bidirectional-bfs\t''
 beam-search\t''
-bidirectional-greedy-best-first\t''
-simulated-annealing-search\t''
-aldous-broder\t''
-bidirectional-a-start\t''
 a-star\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s H -l heuristic-function -d 'Heuristic function (to use with AStar)' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
 octile\t''
-hex\t'Exact minimum-step distance for hexagonal (odd-r offset) grids. Use this with `--unit-shape hexagon` or `hexagon-rectangle`'
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids'
 dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l max-paths -d 'Maximum number of paths to enumerate with --all-paths' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s E -l effect -d 'Visual effect to apply during simulation; only valid with --verbose' -r -f -a "torch\t'Torch-light effect: the visiting frontier illuminates nearby cells, with brightness falling off as distance grows'
 fish-eye\t'Fish-eye zoom effect: the visiting frontier is magnified; the zoom falls off smoothly as grid-cell distance grows'
@@ -162,6 +147,7 @@ gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pull
 chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l all-paths -d 'Find and show every simple path (alternative routes) from source to destination'
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s v -l verbose -d 'Show a simulation of the solving process'
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s h -l help -d 'Print help (see more with \'--help\')'
@@ -169,21 +155,16 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s m -l maze -d 'Ma
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s p -l procedure -d 'Maze Solving Procedure' -r -f -a "bfs\t''
 dfs\t''
 prim\t''
-iddfs\t''
 greedy-best-first\t''
-bidirectional-bfs\t''
 beam-search\t''
-bidirectional-greedy-best-first\t''
-simulated-annealing-search\t''
-aldous-broder\t''
-bidirectional-a-start\t''
 a-star\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s H -l heuristic-function -d 'Heuristic function (to use with AStar)' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
 octile\t''
-hex\t'Exact minimum-step distance for hexagonal (odd-r offset) grids. Use this with `--unit-shape hexagon` or `hexagon-rectangle`'
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids'
 dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l max-paths -d 'Maximum number of paths to enumerate with --all-paths' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s E -l effect -d 'Visual effect to apply during simulation; only valid with --verbose' -r -f -a "torch\t'Torch-light effect: the visiting frontier illuminates nearby cells, with brightness falling off as distance grows'
 fish-eye\t'Fish-eye zoom effect: the visiting frontier is magnified; the zoom falls off smoothly as grid-cell distance grows'
@@ -193,6 +174,7 @@ gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pull
 chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l all-paths -d 'Find and show every simple path (alternative routes) from source to destination'
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s v -l verbose -d 'Show a simulation of the solving process'
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s h -l help -d 'Print help (see more with \'--help\')'

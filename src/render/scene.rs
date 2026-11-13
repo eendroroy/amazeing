@@ -661,6 +661,10 @@ impl MazeScene {
         self.update_color(node, self.colors.color_path)
     }
 
+    pub(crate) fn display_best_path(&mut self, node: Node) {
+        self.update_color(node, self.colors.color_best_path)
+    }
+
     pub(crate) fn display_source(&mut self, node: Node) {
         self.update_color(node, self.colors.color_source)
     }

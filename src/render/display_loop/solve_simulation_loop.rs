@@ -1,27 +1,25 @@
 use crate::maze::{Maze, Node, Trace};
 use crate::render::helper::{
-    Shortcuts, SimulationAction, current_micros, handle_mouse_click, solve_maze_stream, take_a_snap,
+    Shortcuts, SimulationAction, current_micros, display_all_paths, handle_mouse_click, solve_maze_stream,
+    spawn_all_paths, take_a_snap,
 };
 use crate::render::scene::MazeScene;
 use crate::render::{COLOR_SOURCE_RADIUS, FISHEYE_RADIUS, GRAVITY_WELL_RADIUS, LIGHT_RADIUS, SHOCKWAVE_RADIUS};
 use macroquad::prelude::*;
 use std::collections::HashMap;
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
-enum SolveEvent {
-    Step(Trace),
-    Done(Vec<Node>),
-}
+use super::worker::{self, Event as SolveEvent};
 
 pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
     let initial_maze = scene.maze.clone();
     let sources: &mut Vec<Node> = &mut vec![];
     let mut destination: Option<Node> = None;
 
-    let mut solve_events: Option<Receiver<SolveEvent>> = None;
+    let mut solve_events: Option<Receiver<SolveEvent<Vec<Node>>>> = None;
 
-    let mut current_trace_from_source: Trace = HashMap::new();
-    let mut current_trace_from_destination: Trace = HashMap::new();
+    let mut current_trace: Trace = HashMap::new();
+    let mut paths_events: Option<Receiver<Vec<Vec<Node>>>> = None;
 
     let mut trace_complete = false;
     let mut simulating = false;
@@ -48,13 +46,28 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
             scene.restore_original_positions();
             sources.clear();
             destination = None;
-            current_trace_from_source.clear();
-            current_trace_from_destination.clear();
+            current_trace.clear();
             solve_events = None;
+            paths_events = None;
             trace_complete = false;
             simulating = false;
             paused = false;
             light_center = None;
+        }
+
+        if let Some(receiver) = &paths_events {
+            match receiver.try_recv() {
+                Ok(found) => {
+                    if let Some(source) = sources.first().copied()
+                        && let Some(destination) = destination
+                    {
+                        display_all_paths(scene, &found, source, destination);
+                    }
+                    paths_events = None;
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => paths_events = None,
+            }
         }
 
         if simulating {
@@ -70,15 +83,7 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
                 for _ in 0..4 {
                     match receiver.try_recv() {
                         Ok(SolveEvent::Step(step)) => {
-                            let is_destination_side = destination.is_some_and(|d| step.contains_key(&d));
-
-                            let active_trace = if is_destination_side {
-                                &mut current_trace_from_destination
-                            } else {
-                                &mut current_trace_from_source
-                            };
-
-                            active_trace.iter().for_each(|(node, _)| {
+                            current_trace.iter().for_each(|(node, _)| {
                                 if sources.first().is_none_or(|source| source.ne(node))
                                     && destination.is_some_and(|d| d.ne(node))
                                 {
@@ -86,14 +91,14 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
                                 }
                             });
 
-                            *active_trace = step;
+                            current_trace = step;
 
                             // Update light to the frontier (highest-rank node).
-                            if let Some((peak, _)) = active_trace.iter().max_by_key(|(_, r)| *r) {
+                            if let Some((peak, _)) = current_trace.iter().max_by_key(|(_, r)| *r) {
                                 light_center = Some(*peak);
                             }
 
-                            active_trace.iter().for_each(|(node, rank)| {
+                            current_trace.iter().for_each(|(node, rank)| {
                                 if sources.first().is_none_or(|source| source.ne(node))
                                     && destination.is_some_and(|d| d.ne(node))
                                 {
@@ -106,15 +111,7 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
                             simulating = false;
                             solve_events = None;
 
-                            current_trace_from_source.iter().for_each(|(node, _)| {
-                                if sources.first().is_none_or(|source| source.ne(node))
-                                    && destination.is_some_and(|d| d.ne(node))
-                                {
-                                    scene.display_traversed(*node)
-                                }
-                            });
-
-                            current_trace_from_destination.iter().for_each(|(node, _)| {
+                            current_trace.iter().for_each(|(node, _)| {
                                 if sources.first().is_none_or(|source| source.ne(node))
                                     && destination.is_some_and(|d| d.ne(node))
                                 {
@@ -133,6 +130,17 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
                                     }
                                 });
                             }
+                            if scene.context.all_paths
+                                && let Some(source) = sources.first().copied()
+                                && let Some(destination) = destination
+                            {
+                                paths_events = Some(spawn_all_paths(
+                                    &scene.maze,
+                                    source,
+                                    destination,
+                                    scene.context.max_paths,
+                                ));
+                            }
                             // Remove the light once solving is done.
                             light_center = None;
                             // Restore full brightness so the final result is clearly visible.
@@ -142,6 +150,7 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
                         }
                         Err(TryRecvError::Empty) => break,
                         Err(TryRecvError::Disconnected) => {
+                            eprintln!("Maze solving worker stopped before completing; reset or retry the simulation.");
                             trace_complete = true;
                             simulating = false;
                             solve_events = None;
@@ -155,39 +164,33 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
             }
         }
 
-        if !simulating && is_mouse_button_released(MouseButton::Left) {
+        // Selection is locked once a run has started or finished; reset unlocks it.
+        if !simulating && !trace_complete && is_mouse_button_released(MouseButton::Left) {
             handle_mouse_click(scene, sources, &mut destination, mouse_position());
         }
 
         if !simulating
+            && !trace_complete
             && !sources.is_empty()
             && let Some(source) = sources.first()
             && let Some(destination) = destination
             && action == SimulationAction::Start
         {
-            current_trace_from_source.clear();
-            current_trace_from_destination.clear();
+            current_trace.clear();
             let worker_maze: Maze = scene.maze.clone();
             let worker_source = *source;
             let worker_destination = destination;
             let worker_procedure = scene.context.procedure.clone();
             let worker_heuristic = scene.context.heuristic;
-            let (tx, rx) = mpsc::sync_channel::<SolveEvent>(512);
-
-            std::thread::spawn(move || {
-                let tx_step = tx.clone();
-                let mut emit = move |step: Trace| {
-                    let _ = tx_step.send(SolveEvent::Step(step));
-                };
-                let solution = solve_maze_stream(
+            let (rx, _worker) = worker::spawn(move |emit| {
+                solve_maze_stream(
                     &worker_maze,
                     worker_source,
                     worker_destination,
                     &worker_procedure,
                     worker_heuristic,
-                    &mut emit,
-                );
-                let _ = tx.send(SolveEvent::Done(solution));
+                    emit,
+                )
             });
 
             solve_events = Some(rx);

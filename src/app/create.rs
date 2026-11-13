@@ -4,7 +4,7 @@ use crate::render::display_loop::{generate_loop, generate_simulation_loop};
 use crate::render::scene::MazeScene;
 
 pub(super) async fn run(global: &AmazeingArgs, args: CreateArgs) {
-    let context = AmazeingContext::create_context(
+    let mut context = AmazeingContext::create_context(
         (None, args.maze),
         (args.procedure, args.heuristic_function.heuristic()),
         (args.jumble_factor, args.weight_direction.direction()),
@@ -12,6 +12,7 @@ pub(super) async fn run(global: &AmazeingArgs, args: CreateArgs) {
         (global.zoom, args.fps, global.show_perimeter),
         EffectOptions::from_args(&args.effect),
     );
+    context.max_extra_cycles = args.max_extra_cycles;
 
     let mut scene = MazeScene::new_from_dimension(
         args.unit_shape.shape(),

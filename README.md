@@ -30,8 +30,64 @@ amzeing --help
 | `Shift`+left click | Select the destination | Create and solve |
 | Left click / `Shift`+left click | Open / block a cell | View update mode (`--update`/`-u`) |
 
-Select sources and the destination before starting generation. A destination is required for `a-star` and
-`bidirectional-a-start` generation. Non-simulation solve runs automatically once a source and destination are selected.
+Select sources and the destination before starting generation. A destination is required for `a-star`
+generation. Non-simulation solve runs automatically once a source and destination are selected.
+
+To add occasional alternative routes, pass `create --max-extra-cycles N`. The default is `0`, which leaves
+generation unchanged. Eligible blocked cells connect only to an existing component. Cells adding one independent
+cycle are preferred; a cell adding multiple cycles can be used if it fits the remaining budget. The randomized,
+greedy selection does not guarantee a globally maximal result, and reports the actual count when it falls short.
+Loops may appear anywhere and do not guarantee an
+alternative between selected endpoints. Existing generators may already produce cycles or disconnected regions,
+particularly with multiple sources, so the option limits **additional** cycles rather than total cycles.
+
+To list every alternative route, pass `solve --all-paths` (optionally `--max-paths N`, default `100`). All simple
+paths (no repeated cell) between the selected source and destination are drawn in the path colour and the shortest
+one is highlighted in a lighter colour. This works with and without `--verbose`; in simulations the routes appear
+when the solve finishes, and selection stays locked until reset. Mazes without cycles have exactly one path, so use
+`create --max-extra-cycles N` to get alternatives. The number of paths grows quickly with cycles; when the cap is
+reached a notice is printed and the shortest route is still included.
+
+### Algorithm behavior
+
+| Procedure | Generate | Solve | Notes |
+|---|---|---|---|
+| DFS | Yes | Yes | Randomized stack growth per source; solving uses a stack and need not find a shortest path. |
+| BFS | Yes | Yes | Generation uses a randomized frontier rather than a FIFO queue; solving uses FIFO and finds a shortest path. |
+| Prim | Yes | No | Randomly chooses a frontier cell with exactly one open neighbor; differs from BFS at boundaries, VOID cells and with multiple sources. |
+| A* | Yes | Yes | Generation requires a destination and uses randomized heuristic-guided growth; it is not a shortest-path search. Solving uses path cost and heuristic. |
+| Greedy best-first | No | Yes | Prioritizes the heuristic, rather than total path cost; no shortest-path guarantee. |
+| Beam | Yes | Yes | Limits each layer of candidate cells to 16. Generation uses randomized heuristic priorities and a frontier fallback; solving can miss a reachable path. |
+
+For A* solving, Dijkstra (zero heuristic) is safe for every unit shape; Manhattan is suitable for square grids
+and Hex for hexagon and hexagon-rectangle grids. Other heuristic and shape combinations may overestimate
+distance, so A* can return a non-shortest path.
+Corrected A* cost scaling and parent selection can change traversal order and animation compared with earlier versions.
+
+Generation accepts multiple sources; they may grow separate components, and a selected destination does not
+guarantee connectivity. Except for directed procedures, generation does not require a destination. Trace events
+contain paths to the active frontier, not a complete history; reset discards the old event queue and, in the
+default unwind-enabled builds, cancels its worker at its next trace emission. Pausing applies bounded backpressure
+rather than accumulating unlimited traces.
+The existing DFS and BFS generation rules count blocked neighbors against the shape's full side count;
+near a boundary or VOID region they can leave a selected source blocked or leave nearby cells untouched.
+Greedy best-first is available only for solving.
+
+On bounded-degree maze graphs, ordinary BFS/DFS take linear time and memory in the explored cells; heap-based
+searches generally add logarithmic priority-queue overhead. Beam search has different completion and memory
+trade-offs. Simulation trace reconstruction additionally
+costs space and time proportional to the displayed path at each emitted step.
+
+**Breaking change:** `iddfs` (`i`), `aldous-broder` (`ab`), and `simulated-annealing-search` (`sas`)
+are no longer available as CLI procedures or library functions. For solving, use `bfs` for shortest paths
+or `dfs` for depth-first traversal; for generation, use `dfs`, `bfs`, or `prim`. These alternatives produce
+different traversal patterns and are not exact replacements.
+
+**Breaking change:** `bidirectional-bfs` (`bb`), `bidirectional-greedy-best-first` (`bgbf`), and
+`bidirectional-a-start` (`ba`) are no longer available as CLI procedures or library functions. Replace them
+with `bfs`, `greedy-best-first`, and `a-star`, respectively, for solving; for generation use `a-star`,
+`beam-search`, `dfs`, `bfs`, or `prim`. These alternatives use a single search direction and produce different
+traversal patterns.
 
 ## Color schemes
 

@@ -7,12 +7,9 @@ use crate::render::scene::MazeScene;
 use crate::render::{COLOR_SOURCE_RADIUS, FISHEYE_RADIUS, GRAVITY_WELL_RADIUS, LIGHT_RADIUS, SHOCKWAVE_RADIUS};
 use macroquad::prelude::*;
 use std::collections::HashMap;
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
-enum GenerationEvent {
-    Step(Trace),
-    Done(Maze),
-}
+use super::worker::{self, Event as GenerationEvent};
 
 /// Returns true if `node` is any of the selected sources or the destination.
 /// These should never be overwritten during trace rendering.
@@ -74,7 +71,7 @@ fn apply_step(
 
 pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
     let initial_maze = scene.maze.clone();
-    let mut generation_events: Option<Receiver<GenerationEvent>> = None;
+    let mut generation_events: Option<Receiver<GenerationEvent<Maze>>> = None;
 
     // One Trace slot per walker (keyed by walker root / source node).
     let mut active_paths: HashMap<Node, Trace> = HashMap::new();
@@ -142,6 +139,13 @@ pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
                             }
                             active_paths.clear();
                             scene.maze = final_maze;
+                            scene.update();
+                            for source in sources.iter() {
+                                scene.display_source(*source);
+                            }
+                            if let Some(node) = destination {
+                                scene.display_destination(node);
+                            }
                             if let Some(maze_file_path) = scene.context.maze_file_path.clone() {
                                 dump_maze_to_file(&maze_file_path, &scene.maze);
                             }
@@ -156,10 +160,21 @@ pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
                         }
                         Err(TryRecvError::Empty) => break,
                         Err(TryRecvError::Disconnected) => {
-                            trace_complete = true;
+                            eprintln!(
+                                "Maze generation worker stopped before completing; reset or retry the simulation."
+                            );
+                            trace_complete = false;
                             simulating = false;
                             generation_events = None;
+                            active_paths.clear();
                             light_center = None;
+                            scene.update();
+                            for source in sources.iter() {
+                                scene.display_source(*source);
+                            }
+                            if let Some(node) = destination {
+                                scene.display_destination(node);
+                            }
                             scene.restore_full_brightness();
                             scene.restore_original_positions();
                             break;
@@ -196,29 +211,16 @@ pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
 
             if !sources.is_empty()
                 && action == SimulationAction::Start
-                && (!matches!(scene.context.procedure, ArgProcedure::AStar | ArgProcedure::BidirectionalAStart)
-                    || destination.is_some())
+                && (!matches!(scene.context.procedure, ArgProcedure::AStar) || destination.is_some())
             {
                 active_paths.clear();
                 let mut worker_maze = scene.maze.clone();
                 let worker_sources = sources.clone();
                 let worker_destination = destination;
                 let worker_context = scene.context.clone();
-                let (tx, rx) = mpsc::sync_channel::<GenerationEvent>(512);
-
-                std::thread::spawn(move || {
-                    let tx_step = tx.clone();
-                    let mut emit = move |step: Trace| {
-                        let _ = tx_step.send(GenerationEvent::Step(step));
-                    };
-                    generate_maze_stream(
-                        &mut worker_maze,
-                        &worker_sources,
-                        worker_destination,
-                        &worker_context,
-                        &mut emit,
-                    );
-                    let _ = tx.send(GenerationEvent::Done(worker_maze));
+                let (rx, _worker) = worker::spawn(move |emit| {
+                    generate_maze_stream(&mut worker_maze, &worker_sources, worker_destination, &worker_context, emit);
+                    worker_maze
                 });
 
                 generation_events = Some(rx);

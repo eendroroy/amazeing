@@ -86,7 +86,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__create)
-            opts="-u -m -r -c -p -H -j -w -v -F -E -Z -C -P -h --unit-shape --maze --rows --cols --procedure --heuristic-function --jumble-factor --weight-direction --verbose --fps --effect --zoom --colors --show-perimeter --help"
+            opts="-u -m -r -c -p -H -j -w -v -F -E -Z -C -P -h --unit-shape --maze --rows --cols --procedure --heuristic-function --jumble-factor --max-extra-cycles --weight-direction --verbose --fps --effect --zoom --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -125,11 +125,11 @@ _amazeing() {
                     return 0
                     ;;
                 --procedure)
-                    COMPREPLY=($(compgen -W "bfs dfs prim iddfs greedy-best-first bidirectional-bfs beam-search bidirectional-greedy-best-first simulated-annealing-search aldous-broder bidirectional-a-start a-star" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim greedy-best-first beam-search a-star" -- "${cur}"))
                     return 0
                     ;;
                 -p)
-                    COMPREPLY=($(compgen -W "bfs dfs prim iddfs greedy-best-first bidirectional-bfs beam-search bidirectional-greedy-best-first simulated-annealing-search aldous-broder bidirectional-a-start a-star" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim greedy-best-first beam-search a-star" -- "${cur}"))
                     return 0
                     ;;
                 --heuristic-function)
@@ -145,6 +145,10 @@ _amazeing() {
                     return 0
                     ;;
                 -j)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --max-extra-cycles)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -266,7 +270,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__solve)
-            opts="-m -p -H -v -F -E -Z -C -P -h --maze --procedure --heuristic-function --verbose --fps --effect --zoom --colors --show-perimeter --help"
+            opts="-m -p -H -v -F -E -Z -C -P -h --maze --procedure --heuristic-function --all-paths --max-paths --verbose --fps --effect --zoom --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -281,11 +285,11 @@ _amazeing() {
                     return 0
                     ;;
                 --procedure)
-                    COMPREPLY=($(compgen -W "bfs dfs prim iddfs greedy-best-first bidirectional-bfs beam-search bidirectional-greedy-best-first simulated-annealing-search aldous-broder bidirectional-a-start a-star" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim greedy-best-first beam-search a-star" -- "${cur}"))
                     return 0
                     ;;
                 -p)
-                    COMPREPLY=($(compgen -W "bfs dfs prim iddfs greedy-best-first bidirectional-bfs beam-search bidirectional-greedy-best-first simulated-annealing-search aldous-broder bidirectional-a-start a-star" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim greedy-best-first beam-search a-star" -- "${cur}"))
                     return 0
                     ;;
                 --heuristic-function)
@@ -294,6 +298,10 @@ _amazeing() {
                     ;;
                 -H)
                     COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra" -- "${cur}"))
+                    return 0
+                    ;;
+                --max-paths)
+                    COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
                 --fps)

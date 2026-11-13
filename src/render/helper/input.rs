@@ -104,6 +104,17 @@ pub(crate) fn handle_mouse_click(
     }
 }
 
+/// Draws every alternative path, then the shortest one (first) in its own colour on top.
+pub(crate) fn display_all_paths(scene: &mut MazeScene, paths: &[Vec<Node>], source: Node, destination: Node) {
+    let skip = |node: &Node| *node == source || *node == destination;
+    for path in paths.iter().skip(1) {
+        path.iter().filter(|n| !skip(n)).for_each(|n| scene.display_path(*n));
+    }
+    if let Some(best) = paths.first() {
+        best.iter().filter(|n| !skip(n)).for_each(|n| scene.display_best_path(*n));
+    }
+}
+
 // ── screenshot / save ────────────────────────────────────────────────────────
 
 /// Exports a PNG snapshot when Ctrl+I is pressed.

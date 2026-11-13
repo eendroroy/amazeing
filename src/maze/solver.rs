@@ -1,32 +1,9 @@
-use super::helper::{
-    reconstruct_indexed_path, reconstruct_indexed_trace_path, reconstruct_path, reconstruct_trace_path, validate,
-};
+use super::helper::{emit_step, reconstruct_indexed_path, reconstruct_indexed_trace_path, reconstruct_path, validate};
+use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
 use super::{NodeHeuFn, Pop, Push, Trace, Tracer};
 use crate::maze::node::{DNodeWeightedForward, Node};
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
-
-// ---------------------------------------------------------------------------
-// Inline helper: build and dispatch a trace step only when needed.
-// Skipping reconstruct_trace_path in non-simulation mode eliminates
-// O(depth) HashMap allocations per visited node.
-// ---------------------------------------------------------------------------
-#[inline]
-fn emit_step(
-    current: Node,
-    parent: &HashMap<Node, Node>,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
-    if needs_trace {
-        let step = reconstruct_trace_path(current, parent);
-        if let Some(t) = tracer {
-            t.push(step.clone());
-        }
-        emit(step);
-    }
-}
 
 #[inline]
 fn emit_indexed_step(
@@ -90,14 +67,10 @@ fn traverse_impl(
     let mut visited = vec![false; capacity];
     let mut parent = vec![None; capacity];
 
+    visited[source.row * cols + source.col] = true;
     push(&mut storage, source);
 
     while let Some(current) = pop(&mut storage) {
-        let current_index = current.row * cols + current.col;
-        if std::mem::replace(&mut visited[current_index], true) {
-            continue;
-        }
-
         emit_indexed_step(current, &parent, cols, tracer, emit, needs_trace);
 
         if current == destination {
@@ -105,8 +78,9 @@ fn traverse_impl(
         }
 
         for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
-            if !visited[next.row * cols + next.col] {
-                parent[next.row * cols + next.col] = Some(current);
+            let next_index = next.row * cols + next.col;
+            if !std::mem::replace(&mut visited[next_index], true) {
+                parent[next_index] = Some(current);
                 push(&mut storage, next);
             }
         }
@@ -152,19 +126,20 @@ fn weighted_traverse_impl(
     let capacity = maze.rows() * maze.cols();
 
     let mut storage: BinaryHeap<DNodeWeightedForward> = BinaryHeap::with_capacity(capacity);
-    let mut visited = vec![false; capacity];
+    let mut distance = vec![u32::MAX; capacity];
     let mut parent = vec![None; capacity];
 
+    distance[source.row * maze.cols() + source.col] = 0;
     storage.push(DNodeWeightedForward {
         node: source,
-        cost: maze[source] as u32,
-        heu_cost: maze[source] as u32 + heu(source, destination),
+        cost: 0,
+        heu_cost: heu(source, destination),
     });
 
     while let Some(node) = storage.pop() {
         let (current, cost, _) = (node.node, node.cost, node.heu_cost);
         let current_index = current.row * maze.cols() + current.col;
-        if std::mem::replace(&mut visited[current_index], true) {
+        if cost != distance[current_index] {
             continue;
         }
 
@@ -176,12 +151,14 @@ fn weighted_traverse_impl(
 
         for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
             let next_index = next.row * maze.cols() + next.col;
-            if !visited[next_index] {
+            let next_cost = cost.saturating_add(HEURISTIC_SCALE);
+            if next_cost < distance[next_index] {
+                distance[next_index] = next_cost;
                 parent[next_index] = Some(current);
                 storage.push(DNodeWeightedForward {
                     node: next,
-                    cost: cost + maze[next] as u32,
-                    heu_cost: cost + maze[next] as u32 + heu(next, destination),
+                    cost: next_cost,
+                    heu_cost: next_cost.saturating_add(heu(next, destination)),
                 });
             }
         }
@@ -361,614 +338,6 @@ fn greedy_best_first_impl(
     Vec::new()
 }
 
-pub fn bidirectional_bfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    bidirectional_bfs_impl(maze, source, destination, tracer, &mut noop, needs_trace)
-}
-
-pub fn bidirectional_bfs_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    let mut tracer = None;
-    bidirectional_bfs_impl(maze, source, destination, &mut tracer, emit, true)
-}
-
-fn bidirectional_bfs_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
-    validate(maze, source, destination);
-
-    if source == destination {
-        let empty_parent: HashMap<Node, Node> = HashMap::new();
-        emit_step(source, &empty_parent, tracer, emit, needs_trace);
-        return vec![source];
-    }
-
-    let mut queue_f: VecDeque<Node> = VecDeque::new();
-    let mut queue_b: VecDeque<Node> = VecDeque::new();
-
-    let capacity = maze.rows() * maze.cols();
-    let mut visited_f: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut visited_b: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut parent_f: HashMap<Node, Node> = HashMap::with_capacity(capacity);
-    let mut parent_b: HashMap<Node, Node> = HashMap::with_capacity(capacity);
-
-    queue_f.push_back(source);
-    queue_b.push_back(destination);
-    visited_f.insert(source);
-    visited_b.insert(destination);
-
-    emit_step(source, &parent_f, tracer, emit, needs_trace);
-    emit_step(destination, &parent_b, tracer, emit, needs_trace);
-
-    while !queue_f.is_empty() && !queue_b.is_empty() {
-        let len_f = queue_f.len();
-        for _ in 0..len_f {
-            if let Some(current) = queue_f.pop_front() {
-                for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
-                    if visited_f.insert(next) {
-                        parent_f.insert(next, current);
-                        queue_f.push_back(next);
-
-                        emit_step(next, &parent_f, tracer, emit, needs_trace);
-
-                        if visited_b.contains(&next) {
-                            let mut path = reconstruct_path(next, &parent_f);
-                            let mut cursor = next;
-                            while let Some(back_parent) = parent_b.get(&cursor) {
-                                path.push(*back_parent);
-                                cursor = *back_parent;
-                            }
-                            return path;
-                        }
-                    }
-                }
-            }
-        }
-
-        let len_b = queue_b.len();
-        for _ in 0..len_b {
-            if let Some(current) = queue_b.pop_front() {
-                for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
-                    if visited_b.insert(next) {
-                        parent_b.insert(next, current);
-                        queue_b.push_back(next);
-
-                        emit_step(next, &parent_b, tracer, emit, needs_trace);
-
-                        if visited_f.contains(&next) {
-                            let mut path = reconstruct_path(next, &parent_f);
-                            let mut cursor = next;
-                            while let Some(back_parent) = parent_b.get(&cursor) {
-                                path.push(*back_parent);
-                                cursor = *back_parent;
-                            }
-                            return path;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Vec::new()
-}
-
-pub fn bidirectional_greedy_best_first(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    bidirectional_greedy_best_first_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
-}
-
-pub fn bidirectional_greedy_best_first_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    let mut tracer = None;
-    bidirectional_greedy_best_first_impl(maze, source, destination, heu, &mut tracer, emit, true)
-}
-
-fn bidirectional_greedy_best_first_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
-    validate(maze, source, destination);
-
-    let capacity = maze.rows() * maze.cols();
-    let mut open_f: BinaryHeap<DNodeWeightedForward> = BinaryHeap::new();
-    let mut open_b: BinaryHeap<DNodeWeightedForward> = BinaryHeap::new();
-    let mut discovered_f: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut discovered_b: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut visited_f: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut visited_b: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut parent_f: HashMap<Node, Node> = HashMap::with_capacity(capacity);
-    let mut parent_b: HashMap<Node, Node> = HashMap::with_capacity(capacity);
-
-    discovered_f.insert(source);
-    discovered_b.insert(destination);
-
-    open_f.push(DNodeWeightedForward {
-        node: source,
-        cost: 0,
-        heu_cost: heu(source, destination),
-    });
-    open_b.push(DNodeWeightedForward {
-        node: destination,
-        cost: 0,
-        heu_cost: heu(destination, source),
-    });
-
-    while !open_f.is_empty() && !open_b.is_empty() {
-        if let Some(front) = open_f.pop() {
-            let current = front.node;
-            if !visited_f.insert(current) {
-                continue;
-            }
-
-            emit_step(current, &parent_f, tracer, emit, needs_trace);
-
-            if visited_b.contains(&current) {
-                let mut path = reconstruct_path(current, &parent_f);
-                let mut cursor = current;
-                while let Some(back_parent) = parent_b.get(&cursor) {
-                    path.push(*back_parent);
-                    cursor = *back_parent;
-                }
-                return path;
-            }
-
-            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
-                if discovered_f.insert(next) {
-                    parent_f.insert(next, current);
-                    open_f.push(DNodeWeightedForward {
-                        node: next,
-                        cost: 0,
-                        heu_cost: heu(next, destination),
-                    });
-                }
-            }
-        }
-
-        if let Some(back) = open_b.pop() {
-            let current = back.node;
-            if !visited_b.insert(current) {
-                continue;
-            }
-
-            emit_step(current, &parent_b, tracer, emit, needs_trace);
-
-            if visited_f.contains(&current) {
-                let mut path = reconstruct_path(current, &parent_f);
-                let mut cursor = current;
-                while let Some(back_parent) = parent_b.get(&cursor) {
-                    path.push(*back_parent);
-                    cursor = *back_parent;
-                }
-                return path;
-            }
-
-            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
-                if discovered_b.insert(next) {
-                    parent_b.insert(next, current);
-                    open_b.push(DNodeWeightedForward {
-                        node: next,
-                        cost: 0,
-                        heu_cost: heu(next, source),
-                    });
-                }
-            }
-        }
-    }
-
-    Vec::new()
-}
-
-pub fn simulated_annealing_search(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    simulated_annealing_search_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
-}
-
-pub fn simulated_annealing_search_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    let mut tracer = None;
-    simulated_annealing_search_impl(maze, source, destination, heu, &mut tracer, emit, true)
-}
-
-fn simulated_annealing_search_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
-    validate(maze, source, destination);
-
-    let mut current = source;
-    let mut parent: HashMap<Node, Node> = HashMap::with_capacity(maze.rows() * maze.cols());
-    let mut discovered: HashSet<Node> = HashSet::with_capacity(maze.rows() * maze.cols());
-    discovered.insert(source);
-
-    let mut temperature = (maze.rows() + maze.cols()).max(2) as f32;
-    let cooling = 0.995f32;
-    let max_steps = maze.rows().saturating_mul(maze.cols()).saturating_mul(256);
-
-    for _ in 0..max_steps {
-        emit_step(current, &parent, tracer, emit, needs_trace);
-
-        if current == destination {
-            return reconstruct_path(destination, &parent);
-        }
-
-        let neighbours: Vec<_> = current.neighbours_open_iter(maze, &maze.unit_shape).collect();
-        if neighbours.is_empty() {
-            break;
-        }
-
-        let candidate = neighbours[rand::random_range(0..neighbours.len())];
-        let current_h = heu(current, destination) as f32;
-        let candidate_h = heu(candidate, destination) as f32;
-        let delta = candidate_h - current_h;
-        let accept = delta <= 0.0 || rand::random::<f32>() < (-delta / temperature.max(0.001)).exp();
-
-        if accept {
-            if discovered.insert(candidate) {
-                parent.insert(candidate, current);
-            }
-            current = candidate;
-        }
-
-        temperature *= cooling;
-    }
-
-    // Fallback keeps behavior deterministic for difficult random walks.
-    greedy_best_first_impl(maze, source, destination, heu, tracer, emit, needs_trace)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn iddfs_depth_limited(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    max_depth: usize,
-    visited: &mut HashSet<Node>,
-    parent: &mut HashMap<Node, Node>,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Option<Vec<Node>> {
-    let mut stack: Vec<(Node, usize)> = vec![(source, 0)];
-    let mut found_path: Option<Vec<Node>> = None;
-
-    while let Some((current, depth)) = stack.pop() {
-        if !visited.insert(current) {
-            continue;
-        }
-
-        emit_step(current, parent, tracer, emit, needs_trace);
-
-        if current == destination {
-            found_path = Some(reconstruct_path(destination, parent));
-            break;
-        }
-
-        if depth < max_depth {
-            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
-                if !visited.contains(&next) {
-                    parent.insert(next, current);
-                    stack.push((next, depth + 1));
-                }
-            }
-        }
-    }
-
-    found_path
-}
-
-pub fn iddfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    iddfs_impl(maze, source, destination, tracer, &mut noop, needs_trace)
-}
-
-fn iddfs_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
-    validate(maze, source, destination);
-
-    let capacity = maze.rows() * maze.cols();
-    let mut visited: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut parent: HashMap<Node, Node> = HashMap::with_capacity(capacity);
-
-    for depth_limit in 0..=(maze.rows() * maze.cols()) {
-        visited.clear();
-        parent.clear();
-
-        if let Some(path) = iddfs_depth_limited(
-            maze,
-            source,
-            destination,
-            depth_limit,
-            &mut visited,
-            &mut parent,
-            tracer,
-            emit,
-            needs_trace,
-        ) && !path.is_empty()
-        {
-            return path;
-        }
-    }
-
-    Vec::new()
-}
-
-pub fn iddfs_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    let mut tracer = None;
-    iddfs_impl(maze, source, destination, &mut tracer, emit, true)
-}
-
-pub fn aldous_broder(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    aldous_broder_impl(maze, source, destination, tracer, &mut noop, needs_trace)
-}
-
-pub fn aldous_broder_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    let mut tracer = None;
-    aldous_broder_impl(maze, source, destination, &mut tracer, emit, true)
-}
-
-fn aldous_broder_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
-    validate(maze, source, destination);
-
-    let capacity = maze.rows() * maze.cols();
-    let mut visited: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut parent: HashMap<Node, Node> = HashMap::with_capacity(capacity);
-    let mut current = source;
-
-    visited.insert(source);
-
-    emit_step(source, &parent, tracer, emit, needs_trace);
-
-    if source == destination {
-        return vec![source];
-    }
-
-    let max_steps = maze
-        .rows()
-        .saturating_mul(maze.cols())
-        .saturating_mul(maze.rows())
-        .saturating_mul(maze.cols())
-        .saturating_mul(64);
-
-    for _ in 0..max_steps {
-        let options: Vec<_> = current.neighbours_open_iter(maze, &maze.unit_shape).collect();
-        if options.is_empty() {
-            return Vec::new();
-        }
-        // Direct random pick: O(1) vs O(n) shuffle-then-index
-        let next = options[rand::random_range(0..options.len())];
-
-        if visited.insert(next) {
-            parent.insert(next, current);
-        }
-
-        current = next;
-        emit_step(current, &parent, tracer, emit, needs_trace);
-
-        if current == destination {
-            return reconstruct_path(destination, &parent);
-        }
-    }
-
-    Vec::new()
-}
-
-pub fn bidirectional_a_start(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    bidirectional_a_start_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
-}
-
-pub fn bidirectional_a_start_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    let mut tracer = None;
-    bidirectional_a_start_impl(maze, source, destination, heu, &mut tracer, emit, true)
-}
-
-fn bidirectional_a_start_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
-    validate(maze, source, destination);
-
-    if source == destination {
-        let empty_parent: HashMap<Node, Node> = HashMap::new();
-        emit_step(source, &empty_parent, tracer, emit, needs_trace);
-        return vec![source];
-    }
-
-    let capacity = maze.rows() * maze.cols();
-    let mut open_f: BinaryHeap<DNodeWeightedForward> = BinaryHeap::new();
-    let mut open_b: BinaryHeap<DNodeWeightedForward> = BinaryHeap::new();
-
-    let mut g_f: HashMap<Node, u32> = HashMap::with_capacity(capacity);
-    let mut g_b: HashMap<Node, u32> = HashMap::with_capacity(capacity);
-    let mut closed_f: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut closed_b: HashSet<Node> = HashSet::with_capacity(capacity);
-
-    let mut parent_f: HashMap<Node, Node> = HashMap::with_capacity(capacity);
-    let mut parent_b: HashMap<Node, Node> = HashMap::with_capacity(capacity);
-
-    g_f.insert(source, maze[source] as u32);
-    g_b.insert(destination, maze[destination] as u32);
-
-    open_f.push(DNodeWeightedForward {
-        node: source,
-        cost: maze[source] as u32,
-        heu_cost: maze[source] as u32 + heu(source, destination),
-    });
-    open_b.push(DNodeWeightedForward {
-        node: destination,
-        cost: maze[destination] as u32,
-        heu_cost: maze[destination] as u32 + heu(destination, source),
-    });
-
-    let mut best_meet: Option<Node> = None;
-    let mut best_total_cost = u32::MAX;
-
-    while !open_f.is_empty() && !open_b.is_empty() {
-        if let Some(node) = open_f.pop() {
-            let current = node.node;
-            let cost = node.cost;
-            if g_f.get(&current).is_some_and(|best| cost > *best) {
-                continue;
-            }
-
-            closed_f.insert(current);
-            emit_step(current, &parent_f, tracer, emit, needs_trace);
-
-            if closed_b.contains(&current)
-                && let Some(backward_cost) = g_b.get(&current)
-            {
-                let total = cost + *backward_cost;
-                if total < best_total_cost {
-                    best_total_cost = total;
-                    best_meet = Some(current);
-                }
-            }
-
-            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
-                let tentative = cost + maze[next] as u32;
-                if g_f.get(&next).is_none_or(|best| tentative < *best) {
-                    g_f.insert(next, tentative);
-                    parent_f.insert(next, current);
-                    open_f.push(DNodeWeightedForward {
-                        node: next,
-                        cost: tentative,
-                        heu_cost: tentative + heu(next, destination),
-                    });
-                }
-            }
-        }
-
-        if let Some(node) = open_b.pop() {
-            let current = node.node;
-            let cost = node.cost;
-            if g_b.get(&current).is_some_and(|best| cost > *best) {
-                continue;
-            }
-
-            closed_b.insert(current);
-            emit_step(current, &parent_b, tracer, emit, needs_trace);
-
-            if closed_f.contains(&current)
-                && let Some(forward_cost) = g_f.get(&current)
-            {
-                let total = cost + *forward_cost;
-                if total < best_total_cost {
-                    best_total_cost = total;
-                    best_meet = Some(current);
-                }
-            }
-
-            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
-                let tentative = cost + maze[next] as u32;
-                if g_b.get(&next).is_none_or(|best| tentative < *best) {
-                    g_b.insert(next, tentative);
-                    parent_b.insert(next, current);
-                    open_b.push(DNodeWeightedForward {
-                        node: next,
-                        cost: tentative,
-                        heu_cost: tentative + heu(next, source),
-                    });
-                }
-            }
-        }
-
-        if let Some(meet) = best_meet {
-            let mut path = reconstruct_path(meet, &parent_f);
-
-            let mut tail: Vec<Node> = Vec::new();
-            let mut cursor = meet;
-            while let Some(next) = parent_b.get(&cursor) {
-                tail.push(*next);
-                cursor = *next;
-            }
-
-            path.extend(tail);
-            return path;
-        }
-    }
-
-    Vec::new()
-}
-
 pub fn a_star(maze: &Maze, source: Node, destination: Node, heu: NodeHeuFn, tracer: &mut Option<Tracer>) -> Vec<Node> {
     weighted_traverse(maze, source, destination, heu, tracer)
 }
@@ -987,11 +356,89 @@ pub fn a_star_stream(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::maze::heuristics::manhattan_heuristic;
-    use crate::maze::{NodeFactory, OPEN, UnitShape};
+    use crate::maze::heuristics::{dijkstra_heuristic, hex_heuristic, manhattan_heuristic};
+    use crate::maze::{BLOCK, NodeFactory, OPEN, UnitShape};
 
     fn open_grid(rows: usize, cols: usize) -> Maze {
         Maze::new(UnitShape::Square, rows, cols, OPEN)
+    }
+
+    fn reference_distance(maze: &Maze, source: Node, destination: Node) -> Option<usize> {
+        let mut queue = VecDeque::from([(source, 0)]);
+        let mut visited = HashSet::from([source]);
+        while let Some((current, depth)) = queue.pop_front() {
+            if current == destination {
+                return Some(depth);
+            }
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
+                if visited.insert(next) {
+                    queue.push_back((next, depth + 1));
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn optimal_searches_match_bfs_on_cyclic_and_disconnected_grids() {
+        for shape in [
+            UnitShape::Triangle,
+            UnitShape::Square,
+            UnitShape::Rhombus,
+            UnitShape::Hexagon,
+            UnitShape::HexagonRectangle,
+            UnitShape::Octagon,
+            UnitShape::OctagonSquare,
+        ] {
+            for seed in 0..50u64 {
+                let mut maze = Maze::new(shape, 8, 8, OPEN);
+                let mut random = seed + 1;
+                for row in 0..8 {
+                    for col in 0..8 {
+                        random = random.wrapping_mul(6364136223846793005).wrapping_add(1);
+                        if random >> 61 < 2 {
+                            maze.data[row][col] = BLOCK;
+                        }
+                    }
+                }
+                let factory = NodeFactory::new(8, 8);
+                let source = factory.at(0, 0).unwrap();
+                let destination = factory.at(7, 7).unwrap();
+                maze[source] = OPEN;
+                maze[destination] = OPEN;
+                let expected = reference_distance(&maze, source, destination).map_or(0, |distance| distance + 1);
+                for (name, path) in [
+                    ("bfs", bfs(&maze, source, destination, &mut None)),
+                    ("astar", a_star(&maze, source, destination, dijkstra_heuristic, &mut None)),
+                ] {
+                    assert_eq!(path.len(), expected, "{shape} seed {seed}: {name}");
+                    assert!(
+                        path.windows(2)
+                            .all(|pair| pair[0].neighbours_open_iter(&maze, &shape).any(|n| n == pair[1]))
+                    );
+                }
+                if shape == UnitShape::Square {
+                    let path = a_star(&maze, source, destination, manhattan_heuristic, &mut None);
+                    assert_eq!(path.len(), expected, "{shape} seed {seed}: manhattan A*");
+                } else if matches!(shape, UnitShape::Hexagon | UnitShape::HexagonRectangle) {
+                    let path = a_star(&maze, source, destination, hex_heuristic, &mut None);
+                    assert_eq!(path.len(), expected, "{shape} seed {seed}: hex A*");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn optimal_searches_handle_same_source_and_disconnected_destination() {
+        let maze = Maze::from(UnitShape::Square, vec![vec![OPEN, BLOCK, OPEN]]);
+        let factory = NodeFactory::new(1, 3);
+        let source = factory.at(0, 0).unwrap();
+        let destination = factory.at(0, 2).unwrap();
+        for target in [source, destination] {
+            let expected = if target == source { vec![source] } else { Vec::new() };
+            assert_eq!(bfs(&maze, source, target, &mut None), expected);
+            assert_eq!(a_star(&maze, source, target, dijkstra_heuristic, &mut None), expected);
+        }
     }
 
     #[test]
@@ -1017,33 +464,9 @@ mod tests {
         assert_eq!(primed_path.first(), Some(&source));
         assert_eq!(primed_path.last(), Some(&destination));
 
-        let iddfs_path = iddfs(&maze, source, destination, &mut None);
-        assert_eq!(iddfs_path.first(), Some(&source));
-        assert_eq!(iddfs_path.last(), Some(&destination));
-
-        let bi_bfs_path = bidirectional_bfs(&maze, source, destination, &mut None);
-        assert_eq!(bi_bfs_path.first(), Some(&source));
-        assert_eq!(bi_bfs_path.last(), Some(&destination));
-
-        let bi_gbf_path = bidirectional_greedy_best_first(&maze, source, destination, manhattan_heuristic, &mut None);
-        assert_eq!(bi_gbf_path.first(), Some(&source));
-        assert_eq!(bi_gbf_path.last(), Some(&destination));
-
         let astar_path = a_star(&maze, source, destination, manhattan_heuristic, &mut None);
         assert_eq!(astar_path.first(), Some(&source));
         assert_eq!(astar_path.last(), Some(&destination));
-
-        let aldous_broder_path = aldous_broder(&maze, source, destination, &mut None);
-        assert_eq!(aldous_broder_path.first(), Some(&source));
-        assert_eq!(aldous_broder_path.last(), Some(&destination));
-
-        let sas_path = simulated_annealing_search(&maze, source, destination, manhattan_heuristic, &mut None);
-        assert_eq!(sas_path.first(), Some(&source));
-        assert_eq!(sas_path.last(), Some(&destination));
-
-        let bi_astar_path = bidirectional_a_start(&maze, source, destination, manhattan_heuristic, &mut None);
-        assert_eq!(bi_astar_path.first(), Some(&source));
-        assert_eq!(bi_astar_path.last(), Some(&destination));
     }
 
     #[test]
@@ -1077,47 +500,10 @@ mod tests {
         assert!(beam_steps > 0);
         assert!(!path.is_empty());
 
-        let mut iddfs_steps = 0usize;
-        let mut emit_iddfs = |_| iddfs_steps += 1;
-        let path = iddfs_stream(&maze, source, destination, &mut emit_iddfs);
-        assert!(iddfs_steps > 0);
-        assert!(!path.is_empty());
-
         let mut astar_steps = 0usize;
         let mut emit_astar = |_| astar_steps += 1;
         let path = a_star_stream(&maze, source, destination, manhattan_heuristic, &mut emit_astar);
         assert!(astar_steps > 0);
-        assert!(!path.is_empty());
-
-        let mut aldous_broder_steps = 0usize;
-        let mut emit_aldous_broder = |_| aldous_broder_steps += 1;
-        let path = aldous_broder_stream(&maze, source, destination, &mut emit_aldous_broder);
-        assert!(aldous_broder_steps > 0);
-        assert!(!path.is_empty());
-
-        let mut bi_bfs_steps = 0usize;
-        let mut emit_bi_bfs = |_| bi_bfs_steps += 1;
-        let path = bidirectional_bfs_stream(&maze, source, destination, &mut emit_bi_bfs);
-        assert!(bi_bfs_steps > 0);
-        assert!(!path.is_empty());
-
-        let mut bi_gbf_steps = 0usize;
-        let mut emit_bi_gbf = |_| bi_gbf_steps += 1;
-        let path =
-            bidirectional_greedy_best_first_stream(&maze, source, destination, manhattan_heuristic, &mut emit_bi_gbf);
-        assert!(bi_gbf_steps > 0);
-        assert!(!path.is_empty());
-
-        let mut bi_astar_steps = 0usize;
-        let mut emit_bi_astar = |_| bi_astar_steps += 1;
-        let path = bidirectional_a_start_stream(&maze, source, destination, manhattan_heuristic, &mut emit_bi_astar);
-        assert!(bi_astar_steps > 0);
-        assert!(!path.is_empty());
-
-        let mut sas_steps = 0usize;
-        let mut emit_sas = |_| sas_steps += 1;
-        let path = simulated_annealing_search_stream(&maze, source, destination, manhattan_heuristic, &mut emit_sas);
-        assert!(sas_steps > 0);
         assert!(!path.is_empty());
     }
 }

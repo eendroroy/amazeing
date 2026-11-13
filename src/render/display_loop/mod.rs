@@ -4,6 +4,7 @@ mod solve_loop;
 mod solve_simulation_loop;
 mod update_loop;
 mod view_loop;
+mod worker;
 
 pub(crate) use generate_loop::generate_loop;
 pub(crate) use generate_simulation_loop::generate_simulation_loop;
