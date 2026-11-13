@@ -171,6 +171,10 @@ pub enum ArgUnitShape {
     Octagon,
     #[clap(alias = "os")]
     OctagonSquare,
+    #[clap(alias = "bk")]
+    Brick,
+    #[clap(alias = "cp")]
+    Cairo,
 }
 
 impl Display for ArgUnitShape {
@@ -183,6 +187,8 @@ impl Display for ArgUnitShape {
             ArgUnitShape::HexagonRectangle => write!(f, "hexagon-rectangle"),
             ArgUnitShape::Octagon => write!(f, "octagon"),
             ArgUnitShape::OctagonSquare => write!(f, "octagon-square"),
+            ArgUnitShape::Brick => write!(f, "brick"),
+            ArgUnitShape::Cairo => write!(f, "cairo"),
         }
     }
 }
@@ -220,6 +226,16 @@ pub enum ArgProcedure {
     BeamSearch,
     #[clap(alias = "a")]
     AStar,
+    #[clap(alias = "k")]
+    Kruskal,
+    #[clap(alias = "gt")]
+    GrowingTree,
+    #[clap(alias = "hk")]
+    HuntAndKill,
+    #[clap(alias = "def")]
+    DeadEndFilling,
+    #[clap(alias = "wf")]
+    WallFollower,
 }
 
 impl Display for ArgProcedure {
@@ -231,6 +247,11 @@ impl Display for ArgProcedure {
             ArgProcedure::GreedyBestFirst => write!(f, "greedy-best-first"),
             ArgProcedure::BeamSearch => write!(f, "beam-search"),
             ArgProcedure::AStar => write!(f, "a-star"),
+            ArgProcedure::Kruskal => write!(f, "kruskal"),
+            ArgProcedure::GrowingTree => write!(f, "growing-tree"),
+            ArgProcedure::HuntAndKill => write!(f, "hunt-and-kill"),
+            ArgProcedure::DeadEndFilling => write!(f, "dead-end-filling"),
+            ArgProcedure::WallFollower => write!(f, "wall-follower"),
         }
     }
 }

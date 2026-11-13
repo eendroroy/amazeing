@@ -48,6 +48,10 @@ when the solve finishes, and selection stays locked until reset. Mazes without c
 `create --max-extra-cycles N` to get alternatives. The number of paths grows quickly with cycles; when the cap is
 reached a notice is printed and the shortest route is still included.
 
+When run in a terminal, missing mandatory values (the command, `--rows`/`--cols` for `create`, `--maze` for
+`view`/`solve`, and `--maze` for `create` without `--verbose`) are asked interactively; invalid answers are asked
+again. When stdin or stdout is not a terminal, the usual argument error is shown instead.
+
 ### Algorithm behavior
 
 | Procedure | Generate | Solve | Notes |
@@ -58,6 +62,11 @@ reached a notice is printed and the shortest route is still included.
 | A* | Yes | Yes | Generation requires a destination and uses randomized heuristic-guided growth; it is not a shortest-path search. Solving uses path cost and heuristic. |
 | Greedy best-first | No | Yes | Prioritizes the heuristic, rather than total path cost; no shortest-path guarantee. |
 | Beam | Yes | Yes | Limits each layer of candidate cells to 16. Generation uses randomized heuristic priorities and a frontier fallback; solving can miss a reachable path. |
+| Kruskal | Yes | No | Seeds non-adjacent "rooms" (sources first), then opens cells that join different components; regions that could only be joined by closing a loop are pruned, so the maze is a tree reachable from the sources. |
+| Growing tree | Yes | No | Takes the newest candidate (DFS-like) or a random one (Prim-like) with equal odds, giving a mix of long corridors and branching. |
+| Hunt and kill | Yes | No | Random walk until stuck, then scans for an unopened cell next to the carved maze and resumes from there. |
+| Dead-end filling | No | Yes | Fills every dead end within the source's region, then runs BFS on what remains; finds a shortest path and animates the filled cells. |
+| Wall follower | No | Yes | Right-hand rule walk with loop erasure. Always finishes on mazes without cycles; with cycles it may return no path (the destination is on an island) and the result need not be shortest. |
 
 For A* solving, Dijkstra (zero heuristic) is safe for every unit shape; Manhattan is suitable for square grids
 and Hex for hexagon and hexagon-rectangle grids. Other heuristic and shape combinations may overestimate
@@ -72,6 +81,10 @@ rather than accumulating unlimited traces.
 The existing DFS and BFS generation rules count blocked neighbors against the shape's full side count;
 near a boundary or VOID region they can leave a selected source blocked or leave nearby cells untouched.
 Greedy best-first is available only for solving.
+
+Shapes `brick` (`bk`, offset rectangles, hexagon topology) and `cairo` (`cp`, Cairo pentagonal tiling with five
+neighbours per cell) are also available. Use Dijkstra for A* on `cairo`; Manhattan and Hex heuristics are not
+admissible there. Brick uses the Hex heuristic like hexagons.
 
 On bounded-degree maze graphs, ordinary BFS/DFS take linear time and memory in the explored cells; heap-based
 searches generally add logarithmic priority-queue overhead. Beam search has different completion and memory

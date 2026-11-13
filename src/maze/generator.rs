@@ -318,6 +318,239 @@ fn dfs_impl(
     }
 }
 
+fn can_carve(maze: &Maze, node: Node) -> bool {
+    maze[node] == BLOCK && node.neighbours_block_iter(maze, &maze.unit_shape).count() >= maze.unit_shape.sides(node) - 1
+}
+
+pub fn growing_tree(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    growing_tree_impl(maze, sources, tracer, &mut noop, needs_trace);
+}
+
+pub fn growing_tree_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+    let mut tracer = None;
+    growing_tree_impl(maze, sources, &mut tracer, emit, true);
+}
+
+/// Growing tree: picks the newest candidate (DFS-like) or a random one (Prim-like) with equal odds.
+fn growing_tree_impl(
+    maze: &mut Maze,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+
+    let mut parent: HashMap<Node, Node> = HashMap::new();
+    let mut candidates: Vec<Node> = vec![];
+    let mut random = rng();
+
+    for source in sources {
+        if maze[*source] == BLOCK {
+            maze[*source] = OPEN;
+            emit_step(*source, &parent, tracer, emit, needs_trace);
+            for node in source.neighbours_block(maze, &maze.unit_shape) {
+                parent.insert(node, *source);
+                candidates.push(node);
+            }
+        }
+    }
+
+    while !candidates.is_empty() {
+        let current = if rand::random_bool(0.5) {
+            candidates.pop().unwrap()
+        } else {
+            candidates.swap_remove(rand::random_range(0..candidates.len()))
+        };
+        if !can_carve(maze, current) {
+            continue;
+        }
+        maze[current] = OPEN;
+        emit_step(current, &parent, tracer, emit, needs_trace);
+        let mut next: Vec<Node> = current.neighbours_block(maze, &maze.unit_shape);
+        next.shuffle(&mut random);
+        for node in next {
+            parent.insert(node, current);
+            candidates.push(node);
+        }
+    }
+}
+
+pub fn hunt_and_kill(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    hunt_and_kill_impl(maze, sources, tracer, &mut noop, needs_trace);
+}
+
+pub fn hunt_and_kill_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+    let mut tracer = None;
+    hunt_and_kill_impl(maze, sources, &mut tracer, emit, true);
+}
+
+/// Hunt-and-kill: random walks that stop when boxed in, then a row-major scan "hunts" for a
+/// blocked cell next to the maze and resumes from it. Produces long winding corridors.
+fn hunt_and_kill_impl(
+    maze: &mut Maze,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+
+    let mut parent: HashMap<Node, Node> = HashMap::new();
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let factory = crate::maze::NodeFactory::new(rows, cols);
+
+    let mut walk_from = |maze: &mut Maze, start: Node, parent: &mut HashMap<Node, Node>| {
+        let mut current = start;
+        maze[current] = OPEN;
+        emit_step(current, parent, tracer, emit, needs_trace);
+        loop {
+            let options: Vec<Node> = current
+                .neighbours_block_iter(maze, &maze.unit_shape)
+                .filter(|node| can_carve(maze, *node))
+                .collect();
+            if options.is_empty() {
+                return;
+            }
+            let next = options[rand::random_range(0..options.len())];
+            parent.insert(next, current);
+            maze[next] = OPEN;
+            emit_step(next, parent, tracer, emit, needs_trace);
+            current = next;
+        }
+    };
+
+    for source in sources {
+        if maze[*source] == BLOCK {
+            walk_from(maze, *source, &mut parent);
+        }
+    }
+
+    loop {
+        let hunted = (0..rows)
+            .flat_map(|row| (0..cols).map(move |col| (row, col)))
+            .filter_map(|(row, col)| factory.at(row, col))
+            .find(|node| can_carve(maze, *node) && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1);
+        let Some(node) = hunted else { return };
+        let anchor = node.neighbours_open_iter(maze, &maze.unit_shape).next().unwrap();
+        parent.insert(node, anchor);
+        walk_from(maze, node, &mut parent);
+    }
+}
+
+pub fn kruskal(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    kruskal_impl(maze, sources, tracer, &mut noop, needs_trace);
+}
+
+pub fn kruskal_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+    let mut tracer = None;
+    kruskal_impl(maze, sources, &mut tracer, emit, true);
+}
+
+/// Kruskal: visits blocked cells in random order and opens one only when its open neighbours
+/// all belong to different components, so merging never closes a loop. Regions that can only be
+/// joined by closing a loop are removed afterwards.
+fn kruskal_impl(
+    maze: &mut Maze,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let index = |node: Node| node.row * cols + node.col;
+    let mut components = crate::maze::cycles::Components::new(rows * cols);
+    let mut parent: HashMap<Node, Node> = HashMap::new();
+
+    let mut open_cell = |maze: &mut Maze, node: Node, components: &mut crate::maze::cycles::Components| {
+        let neighbours = node.neighbours_open(maze, &maze.unit_shape);
+        let mut roots: Vec<usize> = neighbours.iter().map(|n| components.root(index(*n))).collect();
+        roots.sort_unstable();
+        let before = roots.len();
+        roots.dedup();
+        if roots.len() != before {
+            return false;
+        }
+        maze[node] = OPEN;
+        if let Some(anchor) = neighbours.first() {
+            parent.insert(node, *anchor);
+        }
+        for neighbour in &neighbours {
+            components.union(index(node), index(*neighbour));
+        }
+        emit_step(node, &parent, tracer, emit, needs_trace);
+        true
+    };
+
+    // Rooms: a random maximal set of mutually non-adjacent cells, sources first. Every other
+    // cell then acts as a potential passage between rooms.
+    let all_cells = factory_cells(rows, cols);
+    let mut rooms: Vec<Node> = sources.to_vec();
+    let mut candidates: Vec<Node> = all_cells.iter().copied().filter(|n| maze[*n] == BLOCK).collect();
+    candidates.shuffle(&mut rng());
+    rooms.extend(candidates);
+    for node in rooms {
+        if maze[node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).next().is_none() {
+            open_cell(maze, node, &mut components);
+        }
+    }
+
+    let mut cells: Vec<Node> = all_cells.into_iter().filter(|node| maze[*node] == BLOCK).collect();
+    cells.shuffle(&mut rng());
+    for node in cells {
+        open_cell(maze, node, &mut components);
+    }
+
+    // Fragments that could only be joined by closing a loop are dropped so every open cell is
+    // reachable from a source.
+    let mut reachable: HashSet<Node> = sources.iter().copied().collect();
+    let mut queue: VecDeque<Node> = sources.iter().copied().collect();
+    while let Some(node) = queue.pop_front() {
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            if reachable.insert(next) {
+                queue.push_back(next);
+            }
+        }
+    }
+    for node in factory_cells(rows, cols) {
+        if maze[node] == OPEN && !reachable.contains(&node) {
+            maze[node] = BLOCK;
+        }
+    }
+
+    // Pruning can leave the sources boxed in; extend from the open cells while staying acyclic.
+    let mut frontier: Vec<Node> = factory_cells(rows, cols).into_iter().filter(|n| maze[*n] == OPEN).collect();
+    frontier.shuffle(&mut rng());
+    while let Some(node) = frontier.pop() {
+        let mut next: Vec<Node> = node.neighbours_block(maze, &maze.unit_shape);
+        next.shuffle(&mut rng());
+        for candidate in next {
+            if can_carve(maze, candidate) {
+                maze[candidate] = OPEN;
+                parent.insert(candidate, node);
+                emit_step(candidate, &parent, tracer, emit, needs_trace);
+                frontier.push(candidate);
+            }
+        }
+    }
+}
+
+fn factory_cells(rows: usize, cols: usize) -> Vec<Node> {
+    let factory = crate::maze::NodeFactory::new(rows, cols);
+    (0..rows)
+        .flat_map(|row| (0..cols).map(move |col| (row, col)))
+        .filter_map(|(row, col)| factory.at(row, col))
+        .collect()
+}
+
 pub fn a_star<T: DNodeWeighted>(
     maze: &mut Maze,
     sources: &[Node],
@@ -446,5 +679,68 @@ mod tests {
         let mut emit_beam = |_| beam_steps += 1;
         beam_search_stream(&mut maze_beam, &[source], destination, manhattan_heuristic, 0, &mut emit_beam);
         assert!(beam_steps > 0);
+    }
+
+    fn stats(maze: &Maze) -> (usize, usize, usize) {
+        let cols = maze.cols();
+        let mut components = crate::maze::cycles::Components::new(maze.rows() * cols);
+        let (mut vertices, mut edges) = (0, 0);
+        for row in 0..maze.rows() {
+            for col in 0..cols {
+                let node = NodeFactory::new(maze.rows(), cols).at(row, col).unwrap();
+                if maze[node] != OPEN {
+                    continue;
+                }
+                vertices += 1;
+                for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+                    if node < next {
+                        edges += 1;
+                        components.union(row * cols + col, next.row * cols + next.col);
+                    }
+                }
+            }
+        }
+        let mut roots = std::collections::HashSet::new();
+        for row in 0..maze.rows() {
+            for col in 0..cols {
+                let node = NodeFactory::new(maze.rows(), cols).at(row, col).unwrap();
+                if maze[node] == OPEN {
+                    roots.insert(components.root(row * cols + col));
+                }
+            }
+        }
+        (vertices, edges, roots.len())
+    }
+
+    #[test]
+    fn tree_style_generators_make_acyclic_mazes_on_every_shape() {
+        type Generator = fn(&mut Maze, &[Node], &mut Option<Tracer>);
+        let generators: [(&str, Generator); 3] =
+            [("growing-tree", growing_tree), ("hunt-and-kill", hunt_and_kill), ("kruskal", kruskal)];
+        for shape in UnitShape::ALL {
+            for (name, generate) in generators {
+                let mut maze = Maze::new(shape, 21, 21, BLOCK);
+                let source = NodeFactory::new(21, 21).at(10, 10).unwrap();
+                let mut trace = Some(vec![]);
+                generate(&mut maze, &[source], &mut trace);
+                assert_eq!(maze[source], OPEN, "{shape} {name}");
+                assert!(!trace.unwrap().is_empty(), "{shape} {name}");
+                let (vertices, edges, components) = stats(&maze);
+                assert_eq!(edges + components, vertices, "{shape} {name}: not a forest");
+                assert_eq!(components, 1, "{shape} {name}: disconnected");
+                assert!(vertices > 21 * 21 / 5, "{shape} {name}: sparse ({vertices})");
+            }
+        }
+    }
+
+    #[test]
+    fn tree_style_stream_variants_emit_steps() {
+        type Generator = fn(&mut Maze, &[Node], &mut dyn FnMut(Trace));
+        for generate in [growing_tree_stream as Generator, hunt_and_kill_stream, kruskal_stream] {
+            let mut maze = Maze::new(UnitShape::Square, 9, 9, BLOCK);
+            let mut steps = 0usize;
+            generate(&mut maze, &[NodeFactory::new(9, 9).at(4, 4).unwrap()], &mut |_| steps += 1);
+            assert!(steps > 0);
+        }
     }
 }

@@ -2,8 +2,9 @@ use crate::cli::{AmazeingContext, Colors, ContextType};
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, UnitShape};
 use crate::render::helper::{current_micros, is_point_in_triangle};
 use crate::render::unit::{
-    HexagonRectangleUnitShapeFactory, HexagonUnitShapeFactory, OctagonSquareUnitShapeFactory, OctagonUnitShapeFactory,
-    RhombusUnitShapeFactory, SquareUnitShapeFactory, TriangleUnitShapeFactory, UnitShapeFactory,
+    BrickUnitShapeFactory, CairoUnitShapeFactory, HexagonRectangleUnitShapeFactory, HexagonUnitShapeFactory,
+    OctagonSquareUnitShapeFactory, OctagonUnitShapeFactory, RhombusUnitShapeFactory, SquareUnitShapeFactory,
+    TriangleUnitShapeFactory, UnitShapeFactory,
 };
 use crate::render::{
     BORDER, CHROMATIC_WAVE_AMPLITUDE, CHROMATIC_WAVE_FREQUENCY, CHROMATIC_WAVE_RADIUS, CHROMATIC_WAVE_SPEED,
@@ -91,19 +92,9 @@ fn cell_color(cell: i8, colors: &Colors) -> Color {
 
 /// Build flat scene chunks, per-cell location table, hit-test data,
 /// semantic colours, and cell centroids in a single pass over the maze.
-type SceneData = (
-    Vec<Mesh>,
-    Vec<Vec<CellLocation>>,
-    Vec<Vec<CellHitData>>,
-    Vec<Vec<[u8; 4]>>,
-    Vec<Vec<(f32, f32)>>,
-);
+type SceneData = (Vec<Mesh>, Vec<Vec<CellLocation>>, Vec<Vec<CellHitData>>, Vec<Vec<[u8; 4]>>, Vec<Vec<(f32, f32)>>);
 
-fn build_scene(
-    maze: &Maze,
-    shape_factory: &dyn UnitShapeFactory,
-    colors: &Colors,
-) -> SceneData {
+fn build_scene(maze: &Maze, shape_factory: &dyn UnitShapeFactory, colors: &Colors) -> SceneData {
     let (rows, cols) = (maze.rows(), maze.cols());
 
     let mut chunks: Vec<Mesh> = vec![Mesh {
@@ -701,6 +692,8 @@ impl MazeScene {
             UnitShape::HexagonRectangle => Box::new(HexagonRectangleUnitShapeFactory::new(zoom)),
             UnitShape::Octagon => Box::new(OctagonUnitShapeFactory::new(zoom)),
             UnitShape::OctagonSquare => Box::new(OctagonSquareUnitShapeFactory::new(zoom)),
+            UnitShape::Brick => Box::new(BrickUnitShapeFactory::new(zoom)),
+            UnitShape::Cairo => Box::new(CairoUnitShapeFactory::new(zoom)),
         }
     }
 

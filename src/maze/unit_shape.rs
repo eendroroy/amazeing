@@ -13,9 +13,24 @@ pub enum UnitShape {
     HexagonRectangle,
     Octagon,
     OctagonSquare,
+    Brick,
+    Cairo,
 }
 
 impl UnitShape {
+    /// Every supported shape, for iteration in tests and tooling.
+    pub const ALL: [UnitShape; 9] = [
+        UnitShape::Triangle,
+        UnitShape::Square,
+        UnitShape::Rhombus,
+        UnitShape::Hexagon,
+        UnitShape::HexagonRectangle,
+        UnitShape::Octagon,
+        UnitShape::OctagonSquare,
+        UnitShape::Brick,
+        UnitShape::Cairo,
+    ];
+
     pub fn as_str(&self) -> &'static str {
         match self {
             UnitShape::Triangle => "triangle",
@@ -25,6 +40,8 @@ impl UnitShape {
             UnitShape::HexagonRectangle => "hexagon-rectangle",
             UnitShape::Octagon => "octagon",
             UnitShape::OctagonSquare => "octagon-square",
+            UnitShape::Brick => "brick",
+            UnitShape::Cairo => "cairo",
         }
     }
 
@@ -33,7 +50,8 @@ impl UnitShape {
             UnitShape::Triangle => 3,
             UnitShape::Square => 4,
             UnitShape::Rhombus => 4,
-            UnitShape::Hexagon => 6,
+            UnitShape::Hexagon | UnitShape::Brick => 6,
+            UnitShape::Cairo => 5,
             UnitShape::HexagonRectangle => {
                 if node.row.is_even() {
                     6
@@ -64,6 +82,8 @@ impl FromStr for UnitShape {
             "hexagon-rectangle" => Ok(UnitShape::HexagonRectangle),
             "octagon" => Ok(UnitShape::Octagon),
             "octagon-square" => Ok(UnitShape::OctagonSquare),
+            "brick" => Ok(UnitShape::Brick),
+            "cairo" => Ok(UnitShape::Cairo),
             _ => Err(format!("Unrecognized UnitShape: {}", s)),
         }
     }
@@ -82,15 +102,7 @@ mod tests {
 
     #[test]
     fn unit_shape_string_roundtrip_works() {
-        for shape in [
-            UnitShape::Triangle,
-            UnitShape::Square,
-            UnitShape::Rhombus,
-            UnitShape::Hexagon,
-            UnitShape::HexagonRectangle,
-            UnitShape::Octagon,
-            UnitShape::OctagonSquare,
-        ] {
+        for shape in UnitShape::ALL {
             let s = shape.to_string();
             assert_eq!(UnitShape::from_str(&s).unwrap(), shape);
             assert_eq!(shape.as_str(), s);

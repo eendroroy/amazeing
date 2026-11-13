@@ -4,11 +4,10 @@ mod solve;
 mod view;
 
 use crate::cli::ArgCommand::{Create, Solve, View};
-use crate::cli::{AmazeingArgs, ArgCommand, ArgProcedure};
-use clap::Parser;
+use crate::cli::{ArgCommand, ArgProcedure};
 
 pub async fn run() {
-    let amazeing_args = AmazeingArgs::parse();
+    let amazeing_args = crate::cli::parse_or_prompt();
 
     if let Err(error) = validate_procedure(&amazeing_args.command) {
         error.exit();
@@ -23,10 +22,20 @@ pub async fn run() {
 
 fn validate_procedure(command: &ArgCommand) -> Result<(), clap::Error> {
     let unsupported = match command {
-        Create(args) if matches!(args.procedure, ArgProcedure::GreedyBestFirst) => {
+        Create(args)
+            if matches!(
+                args.procedure,
+                ArgProcedure::GreedyBestFirst | ArgProcedure::DeadEndFilling | ArgProcedure::WallFollower
+            ) =>
+        {
             Some(format!("{} is not available for maze generation", args.procedure))
         }
-        Solve(args) if matches!(args.procedure, ArgProcedure::Prim) => {
+        Solve(args)
+            if matches!(
+                args.procedure,
+                ArgProcedure::Prim | ArgProcedure::Kruskal | ArgProcedure::GrowingTree | ArgProcedure::HuntAndKill
+            ) =>
+        {
             Some(format!("{} is not available for maze solving", args.procedure))
         }
         _ => None,
@@ -40,6 +49,8 @@ fn validate_procedure(command: &ArgCommand) -> Result<(), clap::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli::AmazeingArgs;
+    use clap::Parser;
 
     #[test]
     fn unsupported_mode_combinations_are_rejected() {
@@ -48,7 +59,16 @@ mod tests {
                 vec!["amazeing", "create", "--rows", "5", "--cols", "5", "--procedure", "greedy-best-first"],
                 "not available for maze generation",
             ),
+            (
+                vec!["amazeing", "create", "--rows", "5", "--cols", "5", "--procedure", "wall-follower"],
+                "not available for maze generation",
+            ),
             (vec!["amazeing", "solve", "--maze", "maze.maze", "--procedure", "prim"], "not available for maze solving"),
+            (
+                vec!["amazeing", "solve", "--maze", "maze.maze", "--procedure", "kruskal"],
+                "not available for maze solving",
+            ),
+            (vec!["amazeing", "solve", "--maze", "maze.maze", "--procedure", "hk"], "not available for maze solving"),
         ] {
             let args = AmazeingArgs::try_parse_from(arguments).unwrap();
             let error = validate_procedure(&args.command).unwrap_err();

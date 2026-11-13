@@ -1,6 +1,7 @@
 mod args;
 mod colors;
 mod context;
+mod prompt;
 
 pub(crate) mod conversions;
 
@@ -10,3 +11,4 @@ pub(crate) use args::{
 };
 pub(crate) use colors::{ColorScheme, Colors};
 pub(crate) use context::{AmazeingContext, ContextType, EffectOptions};
+pub(crate) use prompt::parse_or_prompt;

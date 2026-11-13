@@ -42,7 +42,9 @@ rhombus\t''
 hexagon\t''
 hexagon-rectangle\t''
 octagon\t''
-octagon-square\t''"
+octagon-square\t''
+brick\t''
+cairo\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s m -l maze -d 'File path to dump Maze data' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s r -l rows -d 'Number of rows' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s c -l cols -d 'Number of columns' -r
@@ -51,7 +53,12 @@ dfs\t''
 prim\t''
 greedy-best-first\t''
 beam-search\t''
-a-star\t''"
+a-star\t''
+kruskal\t''
+growing-tree\t''
+hunt-and-kill\t''
+dead-end-filling\t''
+wall-follower\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s H -l heuristic-function -d 'Heuristic function (to use with AStar)' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
@@ -80,7 +87,9 @@ rhombus\t''
 hexagon\t''
 hexagon-rectangle\t''
 octagon\t''
-octagon-square\t''"
+octagon-square\t''
+brick\t''
+cairo\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s m -l maze -d 'File path to dump Maze data' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s r -l rows -d 'Number of rows' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s c -l cols -d 'Number of columns' -r
@@ -89,7 +98,12 @@ dfs\t''
 prim\t''
 greedy-best-first\t''
 beam-search\t''
-a-star\t''"
+a-star\t''
+kruskal\t''
+growing-tree\t''
+hunt-and-kill\t''
+dead-end-filling\t''
+wall-follower\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s H -l heuristic-function -d 'Heuristic function (to use with AStar)' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
@@ -130,7 +144,12 @@ dfs\t''
 prim\t''
 greedy-best-first\t''
 beam-search\t''
-a-star\t''"
+a-star\t''
+kruskal\t''
+growing-tree\t''
+hunt-and-kill\t''
+dead-end-filling\t''
+wall-follower\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s H -l heuristic-function -d 'Heuristic function (to use with AStar)' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
@@ -157,7 +176,12 @@ dfs\t''
 prim\t''
 greedy-best-first\t''
 beam-search\t''
-a-star\t''"
+a-star\t''
+kruskal\t''
+growing-tree\t''
+hunt-and-kill\t''
+dead-end-filling\t''
+wall-follower\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s H -l heuristic-function -d 'Heuristic function (to use with AStar)' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''

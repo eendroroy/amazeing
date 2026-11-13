@@ -17,7 +17,11 @@ pub(crate) fn solve_maze(
     let solution = match procedure {
         ArgProcedure::Bfs => solver::bfs(maze, source, destination, tracer),
         ArgProcedure::Dfs => solver::dfs(maze, source, destination, tracer),
-        ArgProcedure::Prim => panic!("Prim is only available for maze generation, not solving."),
+        ArgProcedure::DeadEndFilling => solver::dead_end_filling(maze, source, destination, tracer),
+        ArgProcedure::WallFollower => solver::wall_follower(maze, source, destination, tracer),
+        ArgProcedure::Prim | ArgProcedure::Kruskal | ArgProcedure::GrowingTree | ArgProcedure::HuntAndKill => {
+            panic!("{procedure} is only available for maze generation, not solving.")
+        }
         ArgProcedure::BeamSearch => solver::beam_search(maze, source, destination, heuristic, tracer),
         ArgProcedure::GreedyBestFirst => solver::greedy_best_first(maze, source, destination, heuristic, tracer),
         ArgProcedure::AStar => solver::a_star(maze, source, destination, heuristic, tracer),
@@ -38,7 +42,11 @@ pub(crate) fn solve_maze_stream(
     let solution = match procedure {
         ArgProcedure::Bfs => solver::bfs_stream(maze, source, destination, emit),
         ArgProcedure::Dfs => solver::dfs_stream(maze, source, destination, emit),
-        ArgProcedure::Prim => panic!("Prim is only available for maze generation, not solving."),
+        ArgProcedure::DeadEndFilling => solver::dead_end_filling_stream(maze, source, destination, emit),
+        ArgProcedure::WallFollower => solver::wall_follower_stream(maze, source, destination, emit),
+        ArgProcedure::Prim | ArgProcedure::Kruskal | ArgProcedure::GrowingTree | ArgProcedure::HuntAndKill => {
+            panic!("{procedure} is only available for maze generation, not solving.")
+        }
         ArgProcedure::BeamSearch => solver::beam_search_stream(maze, source, destination, heuristic, emit),
         ArgProcedure::GreedyBestFirst => solver::greedy_best_first_stream(maze, source, destination, heuristic, emit),
         ArgProcedure::AStar => solver::a_star_stream(maze, source, destination, heuristic, emit),
@@ -59,12 +67,15 @@ pub(crate) fn generate_maze(
         ArgProcedure::Bfs => generator::bfs(maze, sources, tracer),
         ArgProcedure::Dfs => generator::dfs(maze, sources, tracer),
         ArgProcedure::Prim => generator::prim(maze, sources, tracer),
+        ArgProcedure::Kruskal => generator::kruskal(maze, sources, tracer),
+        ArgProcedure::GrowingTree => generator::growing_tree(maze, sources, tracer),
+        ArgProcedure::HuntAndKill => generator::hunt_and_kill(maze, sources, tracer),
         ArgProcedure::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search(maze, sources, target, context.heuristic, context.jumble_factor, tracer)
         }
-        ArgProcedure::GreedyBestFirst => {
-            panic!("Greedy Best-First is only available for maze solving, not generation.")
+        ArgProcedure::GreedyBestFirst | ArgProcedure::DeadEndFilling | ArgProcedure::WallFollower => {
+            panic!("{} is only available for maze solving, not generation.", context.procedure)
         }
         ArgProcedure::AStar => {
             let a_star_fn = match context.weight_direction {
@@ -89,12 +100,15 @@ pub(crate) fn generate_maze_stream(
         ArgProcedure::Bfs => generator::bfs_stream(maze, sources, emit),
         ArgProcedure::Dfs => generator::dfs_stream(maze, sources, emit),
         ArgProcedure::Prim => generator::prim_stream(maze, sources, emit),
+        ArgProcedure::Kruskal => generator::kruskal_stream(maze, sources, emit),
+        ArgProcedure::GrowingTree => generator::growing_tree_stream(maze, sources, emit),
+        ArgProcedure::HuntAndKill => generator::hunt_and_kill_stream(maze, sources, emit),
         ArgProcedure::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search_stream(maze, sources, target, context.heuristic, context.jumble_factor, emit)
         }
-        ArgProcedure::GreedyBestFirst => {
-            panic!("Greedy Best-First is only available for maze solving, not generation.")
+        ArgProcedure::GreedyBestFirst | ArgProcedure::DeadEndFilling | ArgProcedure::WallFollower => {
+            panic!("{} is only available for maze solving, not generation.", context.procedure)
         }
         ArgProcedure::AStar => {
             let a_star_fn = match context.weight_direction {

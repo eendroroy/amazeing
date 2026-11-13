@@ -4,27 +4,27 @@ use rand::rng;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-struct Components {
+pub(crate) struct Components {
     parent: Vec<usize>,
     size: Vec<usize>,
 }
 
 impl Components {
-    fn new(count: usize) -> Self {
+    pub(crate) fn new(count: usize) -> Self {
         Self {
             parent: (0..count).collect(),
             size: vec![1; count],
         }
     }
 
-    fn root(&mut self, node: usize) -> usize {
+    pub(crate) fn root(&mut self, node: usize) -> usize {
         if self.parent[node] != node {
             self.parent[node] = self.root(self.parent[node]);
         }
         self.parent[node]
     }
 
-    fn union(&mut self, a: usize, b: usize) {
+    pub(crate) fn union(&mut self, a: usize, b: usize) {
         let mut a = self.root(a);
         let mut b = self.root(b);
         if a == b {
@@ -161,15 +161,7 @@ mod tests {
 
     #[test]
     fn topology_neighbors_are_reciprocal() {
-        for shape in [
-            UnitShape::Triangle,
-            UnitShape::Square,
-            UnitShape::Rhombus,
-            UnitShape::Hexagon,
-            UnitShape::HexagonRectangle,
-            UnitShape::Octagon,
-            UnitShape::OctagonSquare,
-        ] {
+        for shape in UnitShape::ALL {
             let factory = NodeFactory::new(9, 9);
             for row in 0..9 {
                 for col in 0..9 {
@@ -184,15 +176,7 @@ mod tests {
 
     #[test]
     fn cycles_respect_budget_and_existing_components() {
-        for shape in [
-            UnitShape::Triangle,
-            UnitShape::Square,
-            UnitShape::Rhombus,
-            UnitShape::Hexagon,
-            UnitShape::HexagonRectangle,
-            UnitShape::Octagon,
-            UnitShape::OctagonSquare,
-        ] {
+        for shape in UnitShape::ALL {
             let mut maze = Maze::new(shape, 15, 15, BLOCK);
             let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
             crate::maze::generator::dfs(&mut maze, &[source], &mut None);
@@ -280,15 +264,7 @@ mod tests {
 
     #[test]
     fn cycle_rank_increases_exactly_on_every_shape() {
-        for shape in [
-            UnitShape::Triangle,
-            UnitShape::Square,
-            UnitShape::Rhombus,
-            UnitShape::Hexagon,
-            UnitShape::HexagonRectangle,
-            UnitShape::Octagon,
-            UnitShape::OctagonSquare,
-        ] {
+        for shape in UnitShape::ALL {
             let mut maze = Maze::new(shape, 9, 9, OPEN);
             let center = NodeFactory::new(9, 9).at(4, 4).unwrap();
             maze[center] = BLOCK;

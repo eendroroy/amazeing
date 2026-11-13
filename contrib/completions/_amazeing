@@ -36,16 +36,16 @@ _amazeing() {
         case $line[1] in
             (create)
 _arguments "${_arguments_options[@]}" : \
-'-u+[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square)' \
-'--unit-shape=[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square)' \
+'-u+[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square brick cairo)' \
+'--unit-shape=[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square brick cairo)' \
 '-m+[File path to dump Maze data]:MAZE:_files' \
 '--maze=[File path to dump Maze data]:MAZE:_files' \
 '-r+[Number of rows]:ROWS:_default' \
 '--rows=[Number of rows]:ROWS:_default' \
 '-c+[Number of columns]:COLS:_default' \
 '--cols=[Number of columns]:COLS:_default' \
-'-p+[Maze Generation Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star)' \
-'--procedure=[Maze Generation Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star)' \
+'-p+[Maze Generation Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
+'--procedure=[Maze Generation Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
 '-H+[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
 euclidean\:""
 chebyshev\:""
@@ -91,16 +91,16 @@ chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outwar
 ;;
 (C)
 _arguments "${_arguments_options[@]}" : \
-'-u+[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square)' \
-'--unit-shape=[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square)' \
+'-u+[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square brick cairo)' \
+'--unit-shape=[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square brick cairo)' \
 '-m+[File path to dump Maze data]:MAZE:_files' \
 '--maze=[File path to dump Maze data]:MAZE:_files' \
 '-r+[Number of rows]:ROWS:_default' \
 '--rows=[Number of rows]:ROWS:_default' \
 '-c+[Number of columns]:COLS:_default' \
 '--cols=[Number of columns]:COLS:_default' \
-'-p+[Maze Generation Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star)' \
-'--procedure=[Maze Generation Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star)' \
+'-p+[Maze Generation Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
+'--procedure=[Maze Generation Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
 '-H+[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
 euclidean\:""
 chebyshev\:""
@@ -180,8 +180,8 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-m+[Maze file path]:MAZE:_files' \
 '--maze=[Maze file path]:MAZE:_files' \
-'-p+[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star)' \
-'--procedure=[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star)' \
+'-p+[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
+'--procedure=[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
 '-H+[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
 euclidean\:""
 chebyshev\:""
@@ -226,8 +226,8 @@ chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outwar
 _arguments "${_arguments_options[@]}" : \
 '-m+[Maze file path]:MAZE:_files' \
 '--maze=[Maze file path]:MAZE:_files' \
-'-p+[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star)' \
-'--procedure=[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star)' \
+'-p+[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
+'--procedure=[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
 '-H+[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
 euclidean\:""
 chebyshev\:""

@@ -71,6 +71,13 @@ impl Sub<(usize, usize)> for Node {
     }
 }
 
+/// Cairo pentagonal tiling: every 2x2 block of cells is one lattice period. Indexed by
+/// `[row % 2][col % 2]`; each entry lists the five neighbours as `(row, col)` offsets in angular order.
+const CAIRO_OFFSETS: [[[(isize, isize); 5]; 2]; 2] = [
+    [[(0, -1), (-1, 0), (0, 1), (1, 0), (1, -1)], [(-1, -1), (-1, 0), (0, 1), (1, 0), (0, -1)]],
+    [[(0, -1), (-1, 0), (0, 1), (1, 1), (1, 0)], [(-1, 0), (-1, 1), (0, 1), (1, 0), (0, -1)]],
+];
+
 impl Node {
     #[inline]
     fn left(self, steps: usize) -> Option<Self> {
@@ -107,6 +114,16 @@ impl Node {
         (self - (steps, 0))? + (0, steps)
     }
 
+    fn offset(self, dr: isize, dc: isize) -> Option<Self> {
+        let row = self.row.checked_add_signed(dr)?;
+        let col = self.col.checked_add_signed(dc)?;
+        if row >= self.rows || col >= self.cols {
+            None
+        } else {
+            Some(Self { row, col, ..self })
+        }
+    }
+
     pub fn neighbours_iter(self, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'static {
         let opts: [Option<Node>; 8] = match unit_shape {
             UnitShape::Triangle => match self.row % 4 {
@@ -126,7 +143,7 @@ impl Node {
                     [self.right_down(1), self.down(1), self.up(1), self.right_up(1), None, None, None, None]
                 }
             }
-            UnitShape::Hexagon => {
+            UnitShape::Hexagon | UnitShape::Brick => {
                 if self.row.is_even() {
                     [
                         self.right(1),
@@ -166,6 +183,13 @@ impl Node {
                 } else {
                     [self.right_down(1), self.down(1), self.up(1), self.right_up(1), None, None, None, None]
                 }
+            }
+            UnitShape::Cairo => {
+                let mut out = [None; 8];
+                for (slot, (dr, dc)) in out.iter_mut().zip(CAIRO_OFFSETS[self.row % 2][self.col % 2]) {
+                    *slot = self.offset(dr, dc);
+                }
+                out
             }
             UnitShape::HexagonRectangle => {
                 if self.row.is_even() {
@@ -343,15 +367,7 @@ mod tests {
     #[test]
     fn neighbour_iterators_match_allocating_helpers() {
         let factory = NodeFactory::new(5, 5);
-        for shape in [
-            UnitShape::Triangle,
-            UnitShape::Square,
-            UnitShape::Rhombus,
-            UnitShape::Hexagon,
-            UnitShape::HexagonRectangle,
-            UnitShape::Octagon,
-            UnitShape::OctagonSquare,
-        ] {
+        for shape in UnitShape::ALL {
             for row in 0..5 {
                 for col in 0..5 {
                     let node = factory.at(row, col).unwrap();

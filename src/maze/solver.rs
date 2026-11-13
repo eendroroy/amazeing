@@ -1,7 +1,7 @@
 use super::helper::{emit_step, reconstruct_indexed_path, reconstruct_indexed_trace_path, reconstruct_path, validate};
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
-use super::{NodeHeuFn, Pop, Push, Trace, Tracer};
+use super::{NodeHeuFn, OPEN, Pop, Push, Trace, Tracer};
 use crate::maze::node::{DNodeWeightedForward, Node};
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
@@ -194,6 +194,167 @@ pub fn dfs_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn F
     traverse_emit(maze, source, destination, push, pop, &mut tracer, emit)
 }
 
+pub fn dead_end_filling(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    dead_end_filling_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+}
+
+pub fn dead_end_filling_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
+    let mut tracer = None;
+    dead_end_filling_impl(maze, source, destination, &mut tracer, emit, true)
+}
+
+fn single_step(node: Node, tracer: &mut Option<Tracer>, emit: &mut dyn FnMut(Trace), needs_trace: bool) {
+    if needs_trace {
+        let step: Trace = HashMap::from([(node, 0)]);
+        if let Some(tracer) = tracer {
+            tracer.push(step.clone());
+        }
+        emit(step);
+    }
+}
+
+/// Repeatedly fills dead ends (open cells with at most one open neighbour, other than the
+/// endpoints) in the source's region; what remains holds every route, and the shortest one is
+/// returned. Correct on mazes with loops.
+fn dead_end_filling_impl(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) -> Vec<Node> {
+    validate(maze, source, destination);
+
+    let cols = maze.cols();
+    let index = |node: Node| node.row * cols + node.col;
+
+    let mut region = vec![false; maze.rows() * cols];
+    let mut order = vec![source];
+    region[index(source)] = true;
+    let mut cursor = 0;
+    while cursor < order.len() {
+        let node = order[cursor];
+        cursor += 1;
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            if !std::mem::replace(&mut region[index(next)], true) {
+                order.push(next);
+            }
+        }
+    }
+    if !region[index(destination)] {
+        return Vec::new();
+    }
+
+    let mut degree = vec![0usize; region.len()];
+    for node in &order {
+        degree[index(*node)] = node.neighbours_open_iter(maze, &maze.unit_shape).count();
+    }
+    let mut queue: VecDeque<Node> = order
+        .iter()
+        .copied()
+        .filter(|node| *node != source && *node != destination && degree[index(*node)] <= 1)
+        .collect();
+    while let Some(node) = queue.pop_front() {
+        if !region[index(node)] {
+            continue;
+        }
+        region[index(node)] = false;
+        single_step(node, tracer, emit, needs_trace);
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            let i = index(next);
+            if region[i] {
+                degree[i] -= 1;
+                if degree[i] <= 1 && next != source && next != destination {
+                    queue.push_back(next);
+                }
+            }
+        }
+    }
+
+    let mut parent = vec![None; region.len()];
+    let mut seen = vec![false; region.len()];
+    seen[index(source)] = true;
+    let mut queue = VecDeque::from([source]);
+    while let Some(node) = queue.pop_front() {
+        if node == destination {
+            break;
+        }
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            let i = index(next);
+            if region[i] && !std::mem::replace(&mut seen[i], true) {
+                parent[i] = Some(node);
+                queue.push_back(next);
+            }
+        }
+    }
+    reconstruct_indexed_path(destination, &parent, cols)
+}
+
+pub fn wall_follower(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    wall_follower_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+}
+
+pub fn wall_follower_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
+    let mut tracer = None;
+    wall_follower_impl(maze, source, destination, &mut tracer, emit, true)
+}
+
+/// Right-hand wall follower using each cell's neighbour order as its rotation. It always
+/// finishes on loop-free mazes; with loops it can circle forever around an island, in which
+/// case it gives up (empty path) when a (cell, heading) state repeats.
+fn wall_follower_impl(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) -> Vec<Node> {
+    validate(maze, source, destination);
+
+    let mut state_seen: HashSet<(Node, Option<Node>)> = HashSet::new();
+    let mut path = vec![source];
+    let mut position: HashMap<Node, usize> = HashMap::from([(source, 0)]);
+    let mut current = source;
+    let mut back: Option<Node> = None;
+
+    single_step(current, tracer, emit, needs_trace);
+    while current != destination {
+        if !state_seen.insert((current, back)) {
+            return Vec::new();
+        }
+        let ring: Vec<Node> = current.neighbours_iter(&maze.unit_shape).collect();
+        let start = back.and_then(|b| ring.iter().position(|n| *n == b)).unwrap_or(0);
+        let next = (1..=ring.len())
+            .map(|step| ring[(start + ring.len() - step % ring.len()) % ring.len()])
+            .find(|node| maze[*node] == OPEN);
+        let Some(next) = next else {
+            return Vec::new();
+        };
+
+        match position.get(&next).copied() {
+            Some(at) => {
+                path.drain(at + 1..).for_each(|node| {
+                    position.remove(&node);
+                });
+            }
+            None => {
+                position.insert(next, path.len());
+                path.push(next);
+            }
+        }
+        back = Some(current);
+        current = next;
+        single_step(current, tracer, emit, needs_trace);
+    }
+    path
+}
+
 pub fn beam_search(
     maze: &Maze,
     source: Node,
@@ -381,15 +542,7 @@ mod tests {
 
     #[test]
     fn optimal_searches_match_bfs_on_cyclic_and_disconnected_grids() {
-        for shape in [
-            UnitShape::Triangle,
-            UnitShape::Square,
-            UnitShape::Rhombus,
-            UnitShape::Hexagon,
-            UnitShape::HexagonRectangle,
-            UnitShape::Octagon,
-            UnitShape::OctagonSquare,
-        ] {
+        for shape in UnitShape::ALL {
             for seed in 0..50u64 {
                 let mut maze = Maze::new(shape, 8, 8, OPEN);
                 let mut random = seed + 1;
@@ -410,6 +563,7 @@ mod tests {
                 for (name, path) in [
                     ("bfs", bfs(&maze, source, destination, &mut None)),
                     ("astar", a_star(&maze, source, destination, dijkstra_heuristic, &mut None)),
+                    ("dead-end", dead_end_filling(&maze, source, destination, &mut None)),
                 ] {
                     assert_eq!(path.len(), expected, "{shape} seed {seed}: {name}");
                     assert!(
@@ -505,5 +659,70 @@ mod tests {
         let path = a_star_stream(&maze, source, destination, manhattan_heuristic, &mut emit_astar);
         assert!(astar_steps > 0);
         assert!(!path.is_empty());
+    }
+
+    fn is_valid_path(maze: &Maze, path: &[Node], source: Node, destination: Node) -> bool {
+        path.first() == Some(&source)
+            && path.last() == Some(&destination)
+            && path
+                .windows(2)
+                .all(|pair| pair[0].neighbours_open_iter(maze, &maze.unit_shape).any(|n| n == pair[1]))
+            && path.iter().collect::<HashSet<_>>().len() == path.len()
+    }
+
+    #[test]
+    fn wall_follower_solves_every_tree_maze_and_stays_valid_with_loops() {
+        for shape in UnitShape::ALL {
+            let factory = NodeFactory::new(15, 15);
+            let source = factory.at(7, 7).unwrap();
+            for cycles in [0, 5] {
+                let mut maze = Maze::new(shape, 15, 15, BLOCK);
+                crate::maze::generator::dfs(&mut maze, &[source], &mut None);
+                crate::maze::cycles::add_sparse_cycles(&mut maze, cycles, &[source]);
+                for row in (0..15).step_by(3) {
+                    for col in (0..15).step_by(4) {
+                        let Some(destination) = factory.at(row, col) else { continue };
+                        if maze[destination] != OPEN || destination == source {
+                            continue;
+                        }
+                        let path = wall_follower(&maze, source, destination, &mut None);
+                        let stream = wall_follower_stream(&maze, source, destination, &mut |_| {});
+                        assert_eq!(path.len(), stream.len(), "{shape}");
+                        if cycles == 0 {
+                            let shortest = bfs(&maze, source, destination, &mut None);
+                            assert_eq!(path, shortest, "{shape} tree maze");
+                        } else if !path.is_empty() {
+                            assert!(is_valid_path(&maze, &path, source, destination), "{shape}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dead_end_filling_returns_shortest_route_through_loops_and_emits_fills() {
+        let mut maze = Maze::new(UnitShape::Square, 3, 5, OPEN);
+        let factory = NodeFactory::new(3, 5);
+        maze[factory.at(1, 1).unwrap()] = BLOCK;
+        maze[factory.at(1, 3).unwrap()] = BLOCK;
+        let (source, destination) = (factory.at(0, 0).unwrap(), factory.at(0, 4).unwrap());
+        let mut steps = 0;
+        let path = dead_end_filling_stream(&maze, source, destination, &mut |_| steps += 1);
+        assert_eq!(path.len(), 5);
+        assert!(is_valid_path(&maze, &path, source, destination));
+        assert_eq!(steps, 0, "a ring of corridors has no dead ends");
+
+        let mut tree = Maze::new(UnitShape::Square, 9, 9, BLOCK);
+        let tree_source = NodeFactory::new(9, 9).at(4, 4).unwrap();
+        crate::maze::generator::dfs(&mut tree, &[tree_source], &mut None);
+        let mut trace = Some(vec![]);
+        let far = (0..9)
+            .flat_map(|r| (0..9).map(move |c| (r, c)))
+            .filter_map(|(r, c)| NodeFactory::new(9, 9).at(r, c))
+            .find(|n| tree[*n] == OPEN && *n != tree_source)
+            .unwrap();
+        assert!(!dead_end_filling(&tree, tree_source, far, &mut trace).is_empty());
+        assert!(!trace.unwrap().is_empty());
     }
 }

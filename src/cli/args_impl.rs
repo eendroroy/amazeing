@@ -13,6 +13,8 @@ impl ArgUnitShape {
             ArgUnitShape::HexagonRectangle => UnitShape::HexagonRectangle,
             ArgUnitShape::Octagon => UnitShape::Octagon,
             ArgUnitShape::OctagonSquare => UnitShape::OctagonSquare,
+            ArgUnitShape::Brick => UnitShape::Brick,
+            ArgUnitShape::Cairo => UnitShape::Cairo,
         }
     }
 }
