@@ -35,13 +35,14 @@ Select sources and the destination before starting generation. A destination is 
 
 ## Color schemes
 
-The default palette is **Ocean Night**. Select another scheme with the global `--colors` (`-C`) option:
+The default palette is **Twilight Aurora**, with dark blue maze tones, a reddish visiting trail, and a pale
+yellow visiting peak. Select another scheme with the global `--colors` (`-C`) option:
 
 ```sh
 amazeing --colors assets/scheme/parchment.toml view --maze assets/maze/001_005_005_square.maze
 ```
 
-The collection contains eight soft dark themes: `ocean-night`, `ember-night`, `violet-night`, `forest-night`,
+The collection contains nine soft dark themes: `twilight-aurora`, `ocean-night`, `ember-night`, `violet-night`, `forest-night`,
 `parchment`, `mist-blue`, `rose-day`, and `sage-day`. Each file is in `assets/scheme/` with a `.toml` extension.
 Their base colors increase in relative luminance from background to block, traversed, open, and visiting; the
 visiting peak is lighter still, with at least 2:1 base-color contrast against every other semantic color and

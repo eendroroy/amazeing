@@ -91,10 +91,10 @@ function assertPalette(colors) {
 
 test("initial palette matches the bundled default and previews its gradient", () => {
     const g = generator();
-    const expected = fs.readFileSync(path.join(root, "assets/scheme/ocean-night.toml"), "utf8").trim();
+    const expected = fs.readFileSync(path.join(root, "assets/scheme/twilight-aurora.toml"), "utf8").trim();
     assert.equal(g.nodes.get("colorScheme").textContent, expected);
-    assert.equal(g.nodes.get("scheme-name").textContent, "Suggested name: Ocean Night");
-    assert.match(g.nodes.get("gradient-preview").style.background, /#fffef0.*#84c280/);
+    assert.equal(g.nodes.get("scheme-name").textContent, "Suggested name: Twilight Aurora");
+    assert.match(g.nodes.get("gradient-preview").style.background, /#fff8cc.*#dd9aa5/);
     assertPalette(readPalette(expected));
 });
 
@@ -103,7 +103,7 @@ test("manual colors are accepted with warnings and malformed input is rejected",
     const before = g.nodes.get("colorScheme").textContent;
     g.nodes.get("back-i").value = "#ffffff";
     g.run("changeColor('back', '#ffffff')");
-    assert.equal(g.nodes.get("scheme-name").textContent, "Suggested name: Ocean Night (modified)");
+    assert.equal(g.nodes.get("scheme-name").textContent, "Suggested name: Twilight Aurora (modified)");
     assert.equal(g.nodes.get("back-i").value, "#ffffff");
     assert.equal(g.nodes.get("back-ii").value, "#ffffff");
     assert.notEqual(g.nodes.get("colorScheme").textContent, before);
@@ -113,15 +113,15 @@ test("manual colors are accepted with warnings and malformed input is rejected",
 
     g.nodes.get("visp-ii").value = "bad";
     g.run("changeColor('visp', 'bad')");
-    assert.equal(g.nodes.get("visp-ii").value, "#fffef0");
+    assert.equal(g.nodes.get("visp-ii").value, "#fff8cc");
     assert.match(g.nodes.get("palette-message").textContent, /six-digit.*Warning: Background/);
 
-    g.run("changeColor('back', '#050d12')");
+    g.run("changeColor('back', '#070a0d')");
     assert.equal(g.nodes.get("palette-message").textContent, "");
-    g.run("changeColor('peri', '#638a88')");
+    g.run("changeColor('peri', '#538389')");
     assert.equal(g.nodes.get("palette-message").textContent, "");
-    assert.equal(g.previewProperties["--peri"], "#638a88");
-    assert.match(g.nodes.get("colorScheme").textContent, /color_perimeter = 0x638a88/);
+    assert.equal(g.previewProperties["--peri"], "#538389");
+    assert.match(g.nodes.get("colorScheme").textContent, /color_perimeter = 0x538389/);
     assertPalette(readPalette(g.nodes.get("colorScheme").textContent));
 });
 
@@ -160,12 +160,12 @@ test("hexagonal preview shows all colors and a connected animated search", () =>
 
 test("warnings follow the palette as edits are made and clear on randomization", () => {
     const g = generator();
-    g.run("changeColor('visp', '#84c280')");
+    g.run("changeColor('visp', '#dd9aa5')");
     assert.match(g.nodes.get("palette-message").textContent, /Warning: Visiting peak/);
-    assert.match(g.nodes.get("gradient-preview").style.background, /#84c280.*#84c280/);
-    g.run("changeColor('sour', '#89aebf')");
+    assert.match(g.nodes.get("gradient-preview").style.background, /#dd9aa5.*#dd9aa5/);
+    g.run("changeColor('sour', '#4d9f99')");
     assert.match(g.nodes.get("palette-message").textContent, /Warning:/);
-    g.run("changeColor('visp', '#fffef0')");
+    g.run("changeColor('visp', '#fff8cc')");
     assert.match(g.nodes.get("palette-message").textContent, /Source and destination/);
     g.run("randomize_colors()");
     assert.equal(g.nodes.get("palette-message").textContent, "");
@@ -181,7 +181,7 @@ test("manual colors warn when visiting is perceptually too close to another role
 
 test("bundled palettes satisfy generator rules", () => {
     const g = generator();
-    const names = ["ocean-night", "ember-night", "violet-night", "forest-night",
+    const names = ["twilight-aurora", "ocean-night", "ember-night", "violet-night", "forest-night",
         "parchment", "mist-blue", "rose-day", "sage-day"];
     for (const name of names) {
         const text = fs.readFileSync(path.join(root, "assets/scheme", name + ".toml"), "utf8").trim();

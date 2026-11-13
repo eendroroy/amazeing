@@ -21,19 +21,19 @@ pub struct Colors {
 }
 
 impl Colors {
-    /// Default dark-ocean palette with `steps` gradient shades for the visiting animation.
+    /// Default Twilight Aurora palette with `steps` gradient shades for the visiting animation.
     pub fn new(steps: usize) -> Self {
         Self {
-            color_bg: Color::from_hex(0x050d12),
-            color_block: Color::from_hex(0x11232b),
-            color_open: Color::from_hex(0x677f80),
-            color_visiting: Color::from_hex(0x84c280),
-            color_visiting_gradient: gradient(Color::from_hex(0xfffef0), Color::from_hex(0x84c280), steps),
-            color_path: Color::from_hex(0xd28b9b),
-            color_source: Color::from_hex(0xc1956a),
-            color_destination: Color::from_hex(0x89aebf),
-            color_traversed: Color::from_hex(0x263e46),
-            color_perimeter: Color::from_hex(0x638a89),
+            color_bg: Color::from_hex(0x070a0d),
+            color_block: Color::from_hex(0x162128),
+            color_open: Color::from_hex(0x547083),
+            color_visiting: Color::from_hex(0xdd9aa5),
+            color_visiting_gradient: gradient(Color::from_hex(0xfff8cc), Color::from_hex(0xdd9aa5), steps),
+            color_path: Color::from_hex(0xbd8e6c),
+            color_source: Color::from_hex(0x9b954b),
+            color_destination: Color::from_hex(0x4d9f99),
+            color_traversed: Color::from_hex(0x283946),
+            color_perimeter: Color::from_hex(0x53838a),
         }
     }
 
@@ -96,7 +96,8 @@ mod tests {
     use std::io::Write;
     use std::path::PathBuf;
 
-    const EXAMPLE_SCHEMES: [&str; 8] = [
+    const EXAMPLE_SCHEMES: [&str; 9] = [
+        "twilight-aurora",
         "ocean-night",
         "ember-night",
         "violet-night",
@@ -205,10 +206,18 @@ mod tests {
     }
 
     #[test]
-    fn default_matches_ocean_night_scheme() {
+    fn default_has_strong_frontier_contrast() {
+        let scheme = example_scheme("twilight-aurora");
+        assert!(contrast(scheme.color_visiting, scheme.color_open) >= 2.25);
+        assert!(contrast(scheme.color_visiting_peak, scheme.color_visiting) >= 2.1);
+        assert!(contrast(scheme.color_visiting_peak, scheme.color_open) >= 4.5);
+    }
+
+    #[test]
+    fn default_matches_twilight_aurora_scheme() {
         for steps in [1, 8, 64] {
             let default = Colors::new(steps);
-            let scheme = Colors::from(example_scheme("ocean-night"), steps);
+            let scheme = Colors::from(example_scheme("twilight-aurora"), steps);
             assert_eq!(default.color_bg, scheme.color_bg);
             assert_eq!(default.color_block, scheme.color_block);
             assert_eq!(default.color_open, scheme.color_open);
