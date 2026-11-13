@@ -33,6 +33,32 @@ amzeing --help
 Select sources and the destination before starting generation. A destination is required for `a-star` and
 `bidirectional-a-start` generation. Non-simulation solve runs automatically once a source and destination are selected.
 
+## Color schemes
+
+The default palette is **Ocean Night**. Select another scheme with the global `--colors` (`-C`) option:
+
+```sh
+amazeing --colors assets/scheme/parchment.toml view --maze assets/maze/001_005_005_square.maze
+```
+
+The collection contains eight soft dark themes: `ocean-night`, `ember-night`, `violet-night`, `forest-night`,
+`parchment`, `mist-blue`, `rose-day`, and `sage-day`. Each file is in `assets/scheme/` with a `.toml` extension.
+Their base colors increase in relative luminance from background to block, traversed, open, and visiting; the
+visiting peak is lighter still, with at least 2:1 base-color contrast against every other semantic color and
+4:1 against open cells. Visiting uses a distinct color with at least 2:1 contrast against open cells.
+Simulation effects modify the displayed colors and can reduce their contrast.
+The former numbered and color-named example files have been replaced, so update any scripts using their paths.
+Custom TOML schemes using the existing ten color fields remain supported.
+
+The offline [color scheme generator](assets/scheme-generator.html) previews all palette colors in an animated
+hexagonal maze and produces TOML that can be copied into a scheme file. Random palettes follow the same darkness,
+lightness-order and contrast rules as the bundled themes, using analogous maze colors with complementary and
+contrasting accents. Visiting colors are also checked for perceptual separation from open cells, the path,
+endpoints, and perimeter. The generator suggests a name for each palette and marks it as modified after manual
+edits. Optionally select a color affinity to guide the maze's base hue before randomizing. Manual color choices
+remain unrestricted, with a warning when they violate those rules. These checks do not restrict custom schemes
+loaded by the application.
+
 ## Generate Maze
 
 | Algorithm          | Maze Shape | Unit Shape |                                                                                                  |
@@ -52,10 +78,6 @@ Select sources and the destination before starting generation. A destination is 
 | A* (Manhattan) | Rectangle  | Square     | [![](https://img.youtube.com/vi/LkxyikxTX6Y/0.jpg)](https://www.youtube.com/watch?v=LkxyikxTX6Y) |
 | DFS            | Rectangle  | Square     | [![](https://img.youtube.com/vi/9F8XRL7lnIU/0.jpg)](https://www.youtube.com/shorts/9F8XRL7lnIU)  |
 | BFS            | Rectangle  | Square     | [![](https://img.youtube.com/vi/h8q5vi68fz0/0.jpg)](https://www.youtube.com/shorts/h8q5vi68fz0)  |
-
-## Others
-
-[Color scheme generator](assets/scheme-generator.html)
 
 ## License
 

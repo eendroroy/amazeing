@@ -24,16 +24,16 @@ impl Colors {
     /// Default dark-ocean palette with `steps` gradient shades for the visiting animation.
     pub fn new(steps: usize) -> Self {
         Self {
-            color_bg: Color::from_hex(0x00202e),
-            color_block: Color::from_hex(0x003f5c),
-            color_open: Color::from_hex(0xfff0d4),
-            color_visiting: Color::from_hex(0xbc5090),
-            color_visiting_gradient: gradient(Color::from_hex(0xff0000), Color::from_hex(0xbc5090), steps),
-            color_path: Color::from_hex(0xff6361),
-            color_source: Color::from_hex(0xffa600),
-            color_destination: Color::from_hex(0xffa600),
-            color_traversed: Color::from_hex(0xcfa093),
-            color_perimeter: Color::from_hex(0xc9c982),
+            color_bg: Color::from_hex(0x050d12),
+            color_block: Color::from_hex(0x11232b),
+            color_open: Color::from_hex(0x677f80),
+            color_visiting: Color::from_hex(0x84c280),
+            color_visiting_gradient: gradient(Color::from_hex(0xfffef0), Color::from_hex(0x84c280), steps),
+            color_path: Color::from_hex(0xd28b9b),
+            color_source: Color::from_hex(0xc1956a),
+            color_destination: Color::from_hex(0x89aebf),
+            color_traversed: Color::from_hex(0x263e46),
+            color_perimeter: Color::from_hex(0x638a89),
         }
     }
 
@@ -94,6 +94,133 @@ impl ColorScheme {
 mod tests {
     use super::*;
     use std::io::Write;
+    use std::path::PathBuf;
+
+    const EXAMPLE_SCHEMES: [&str; 8] = [
+        "ocean-night",
+        "ember-night",
+        "violet-night",
+        "forest-night",
+        "parchment",
+        "mist-blue",
+        "rose-day",
+        "sage-day",
+    ];
+
+    fn example_scheme(name: &str) -> ColorScheme {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("assets/scheme")
+            .join(format!("{name}.toml"));
+        ColorScheme::load(&path)
+    }
+
+    fn luminance(rgb: u32) -> f64 {
+        let channel = |shift| {
+            let value = ((rgb >> shift) & 0xff_u32) as f64 / 255.0;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+
+    fn contrast(a: u32, b: u32) -> f64 {
+        let a = luminance(a);
+        let b = luminance(b);
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn bundled_schemes_have_readable_semantic_colors() {
+        for name in EXAMPLE_SCHEMES {
+            let scheme = example_scheme(name);
+            for value in [
+                scheme.color_bg,
+                scheme.color_block,
+                scheme.color_open,
+                scheme.color_visiting,
+                scheme.color_visiting_peak,
+                scheme.color_path,
+                scheme.color_source,
+                scheme.color_destination,
+                scheme.color_traversed,
+                scheme.color_perimeter,
+            ] {
+                assert!(value <= 0xffffff, "{name}: color exceeds 24-bit RGB");
+            }
+            for (a, b, min) in [
+                (scheme.color_block, scheme.color_bg, 1.2),
+                (scheme.color_traversed, scheme.color_block, 1.3),
+                (scheme.color_open, scheme.color_block, 3.0),
+                (scheme.color_path, scheme.color_open, 1.5),
+                (scheme.color_path, scheme.color_traversed, 1.5),
+                (scheme.color_visiting, scheme.color_open, 2.0),
+                (scheme.color_visiting, scheme.color_block, 3.0),
+                (scheme.color_visiting_peak, scheme.color_open, 4.0),
+                (scheme.color_visiting_peak, scheme.color_block, 10.0),
+            ] {
+                assert!(contrast(a, b) >= min, "{name}: contrast of {a:06x}/{b:06x} is below {min}");
+            }
+            assert!(luminance(scheme.color_bg) <= 0.005, "{name}: background is not sufficiently dark");
+            assert!(luminance(scheme.color_block) <= 0.02, "{name}: block is not sufficiently dark");
+            assert!(luminance(scheme.color_traversed) <= 0.05, "{name}: traversed is not sufficiently dark");
+            let ordered = [
+                scheme.color_bg,
+                scheme.color_block,
+                scheme.color_traversed,
+                scheme.color_open,
+                scheme.color_visiting,
+            ];
+            for pair in ordered.windows(2) {
+                assert!(
+                    luminance(pair[0]) < luminance(pair[1]),
+                    "{name}: luminance order violated for {:06x}/{:06x}",
+                    pair[0],
+                    pair[1]
+                );
+            }
+            for other in [
+                scheme.color_bg,
+                scheme.color_block,
+                scheme.color_open,
+                scheme.color_visiting,
+                scheme.color_path,
+                scheme.color_source,
+                scheme.color_destination,
+                scheme.color_traversed,
+                scheme.color_perimeter,
+            ] {
+                assert!(
+                    luminance(scheme.color_visiting_peak) > luminance(other)
+                        && contrast(scheme.color_visiting_peak, other) >= 2.0,
+                    "{name}: visiting peak {:06x} has contrast {:.2} against {other:06x}, expected at least 2.0 and greater luminance",
+                    scheme.color_visiting_peak,
+                    contrast(scheme.color_visiting_peak, other)
+                );
+            }
+            assert_ne!(scheme.color_source, scheme.color_destination, "{name}: endpoints must differ");
+        }
+    }
+
+    #[test]
+    fn default_matches_ocean_night_scheme() {
+        for steps in [1, 8, 64] {
+            let default = Colors::new(steps);
+            let scheme = Colors::from(example_scheme("ocean-night"), steps);
+            assert_eq!(default.color_bg, scheme.color_bg);
+            assert_eq!(default.color_block, scheme.color_block);
+            assert_eq!(default.color_open, scheme.color_open);
+            assert_eq!(default.color_visiting, scheme.color_visiting);
+            assert_eq!(default.color_visiting_gradient, scheme.color_visiting_gradient);
+            assert_eq!(default.color_path, scheme.color_path);
+            assert_eq!(default.color_source, scheme.color_source);
+            assert_eq!(default.color_destination, scheme.color_destination);
+            assert_eq!(default.color_traversed, scheme.color_traversed);
+            assert_eq!(default.color_perimeter, scheme.color_perimeter);
+        }
+    }
 
     #[test]
     fn colors_new_and_shed_color_work() {
