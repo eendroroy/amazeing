@@ -10,11 +10,11 @@ impl ArgUnitShape {
             ArgUnitShape::Square => UnitShape::Square,
             ArgUnitShape::Rhombus => UnitShape::Rhombus,
             ArgUnitShape::Hexagon => UnitShape::Hexagon,
-            ArgUnitShape::HexagonRectangle => UnitShape::HexagonRectangle,
             ArgUnitShape::Octagon => UnitShape::Octagon,
             ArgUnitShape::OctagonSquare => UnitShape::OctagonSquare,
             ArgUnitShape::Brick => UnitShape::Brick,
             ArgUnitShape::Cairo => UnitShape::Cairo,
+            ArgUnitShape::Herringbone => UnitShape::Herringbone,
         }
     }
 }

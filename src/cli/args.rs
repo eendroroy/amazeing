@@ -165,8 +165,6 @@ pub enum ArgUnitShape {
     #[default]
     #[clap(alias = "h")]
     Hexagon,
-    #[clap(alias = "hr")]
-    HexagonRectangle,
     #[clap(alias = "o")]
     Octagon,
     #[clap(alias = "os")]
@@ -175,6 +173,8 @@ pub enum ArgUnitShape {
     Brick,
     #[clap(alias = "cp")]
     Cairo,
+    #[clap(alias = "hb")]
+    Herringbone,
 }
 
 impl Display for ArgUnitShape {
@@ -184,11 +184,11 @@ impl Display for ArgUnitShape {
             ArgUnitShape::Square => write!(f, "square"),
             ArgUnitShape::Rhombus => write!(f, "rhombus"),
             ArgUnitShape::Hexagon => write!(f, "hexagon"),
-            ArgUnitShape::HexagonRectangle => write!(f, "hexagon-rectangle"),
             ArgUnitShape::Octagon => write!(f, "octagon"),
             ArgUnitShape::OctagonSquare => write!(f, "octagon-square"),
             ArgUnitShape::Brick => write!(f, "brick"),
             ArgUnitShape::Cairo => write!(f, "cairo"),
+            ArgUnitShape::Herringbone => write!(f, "herringbone"),
         }
     }
 }
@@ -266,8 +266,7 @@ pub enum ArgHeuristic {
     Chebyshev,
     #[clap(alias = "o")]
     Octile,
-    /// Hexagonal (odd-r offset) distance. Exact for hexagon grids and
-    /// a lower bound for hexagon-rectangle grids.
+    /// Hexagonal (odd-r offset) distance. Exact for hexagon grids.
     #[clap(alias = "x")]
     Hex,
     #[default]

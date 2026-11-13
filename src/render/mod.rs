@@ -1,6 +1,7 @@
 pub(crate) mod display_loop;
 pub(crate) mod effects;
 pub(crate) mod helper;
+pub(crate) mod hit_grid;
 pub(crate) mod scene;
 pub(crate) mod unit;
 

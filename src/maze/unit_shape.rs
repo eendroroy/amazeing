@@ -10,11 +10,11 @@ pub enum UnitShape {
     Rhombus,
     #[default]
     Hexagon,
-    HexagonRectangle,
     Octagon,
     OctagonSquare,
     Brick,
     Cairo,
+    Herringbone,
 }
 
 impl UnitShape {
@@ -24,11 +24,11 @@ impl UnitShape {
         UnitShape::Square,
         UnitShape::Rhombus,
         UnitShape::Hexagon,
-        UnitShape::HexagonRectangle,
         UnitShape::Octagon,
         UnitShape::OctagonSquare,
         UnitShape::Brick,
         UnitShape::Cairo,
+        UnitShape::Herringbone,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -37,11 +37,11 @@ impl UnitShape {
             UnitShape::Square => "square",
             UnitShape::Rhombus => "rhombus",
             UnitShape::Hexagon => "hexagon",
-            UnitShape::HexagonRectangle => "hexagon-rectangle",
             UnitShape::Octagon => "octagon",
             UnitShape::OctagonSquare => "octagon-square",
             UnitShape::Brick => "brick",
             UnitShape::Cairo => "cairo",
+            UnitShape::Herringbone => "herringbone",
         }
     }
 
@@ -52,13 +52,7 @@ impl UnitShape {
             UnitShape::Rhombus => 4,
             UnitShape::Hexagon | UnitShape::Brick => 6,
             UnitShape::Cairo => 5,
-            UnitShape::HexagonRectangle => {
-                if node.row.is_even() {
-                    6
-                } else {
-                    4
-                }
-            }
+            UnitShape::Herringbone => 6,
             UnitShape::Octagon => 4,
             UnitShape::OctagonSquare => {
                 if node.row.is_even() {
@@ -79,11 +73,11 @@ impl FromStr for UnitShape {
             "square" => Ok(UnitShape::Square),
             "rhombus" => Ok(UnitShape::Rhombus),
             "hexagon" => Ok(UnitShape::Hexagon),
-            "hexagon-rectangle" => Ok(UnitShape::HexagonRectangle),
             "octagon" => Ok(UnitShape::Octagon),
             "octagon-square" => Ok(UnitShape::OctagonSquare),
             "brick" => Ok(UnitShape::Brick),
             "cairo" => Ok(UnitShape::Cairo),
+            "herringbone" => Ok(UnitShape::Herringbone),
             _ => Err(format!("Unrecognized UnitShape: {}", s)),
         }
     }
@@ -116,8 +110,6 @@ mod tests {
         let even = f.at(0, 0).unwrap();
         let odd = f.at(1, 0).unwrap();
 
-        assert_eq!(UnitShape::HexagonRectangle.sides(even), 6);
-        assert_eq!(UnitShape::HexagonRectangle.sides(odd), 4);
         assert_eq!(UnitShape::OctagonSquare.sides(even), 8);
         assert_eq!(UnitShape::OctagonSquare.sides(odd), 4);
         assert_eq!(UnitShape::Rhombus.sides(even), 4);

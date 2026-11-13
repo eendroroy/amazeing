@@ -1,8 +1,9 @@
 use crate::cli::{AmazeingContext, Colors, ContextType};
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, UnitShape};
 use crate::render::helper::{current_micros, is_point_in_triangle};
+use crate::render::hit_grid::HitGrid;
 use crate::render::unit::{
-    BrickUnitShapeFactory, CairoUnitShapeFactory, HexagonRectangleUnitShapeFactory, HexagonUnitShapeFactory,
+    BrickUnitShapeFactory, CairoUnitShapeFactory, HerringboneUnitShapeFactory, HexagonUnitShapeFactory,
     OctagonSquareUnitShapeFactory, OctagonUnitShapeFactory, RhombusUnitShapeFactory, SquareUnitShapeFactory,
     TriangleUnitShapeFactory, UnitShapeFactory,
 };
@@ -67,6 +68,9 @@ pub(crate) struct MazeScene {
 
     /// Lightweight per-cell geometry used only for click detection.
     cell_hitdata: Vec<Vec<CellHitData>>,
+
+    /// Spatial index over `cell_hitdata` for O(1) click lookup.
+    hit_grid: HitGrid,
 
     /// The unlit ("semantic") RGBA color of every cell.
     /// `apply_light_source` reads from here so repeated light calls never
@@ -185,6 +189,9 @@ impl MazeScene {
         let (scene_chunks, cell_locations, cell_hitdata, cell_semantic_colors, cell_centroids) =
             build_scene(maze, shape_factory.as_ref(), colors);
 
+        let hit_grid =
+            HitGrid::new(cell_hitdata.iter().flatten().map(|hit| hit.positions.as_slice()), BORDER * context.zoom);
+
         let mut scene = Self {
             context,
             maze: maze.clone(),
@@ -195,6 +202,7 @@ impl MazeScene {
             cols: maze.cols(),
             scene_chunks,
             cell_locations,
+            hit_grid,
             cell_hitdata,
             cell_semantic_colors,
             cell_centroids,
@@ -325,14 +333,11 @@ impl MazeScene {
     }
 
     pub(crate) fn clicked_on(&self, (x, y): (f32, f32)) -> Option<Node> {
-        for (row_idx, row) in self.cell_hitdata.iter().enumerate() {
-            for (col_idx, hit) in row.iter().enumerate() {
-                if Self::is_point_in_hit(hit, x, y) {
-                    return NodeFactory::new(self.rows, self.cols).at(row_idx, col_idx);
-                }
-            }
-        }
-        None
+        let hits = &self.cell_hitdata;
+        let index = self
+            .hit_grid
+            .query((x, y), |i| hits[i / self.cols][i % self.cols].positions.as_slice())?;
+        NodeFactory::new(self.rows, self.cols).at(index / self.cols, index % self.cols)
     }
 
     pub(crate) fn update_node(&mut self, node: Node, value: i8, color: Color) {
@@ -689,27 +694,12 @@ impl MazeScene {
             UnitShape::Square => Box::new(SquareUnitShapeFactory::new(zoom)),
             UnitShape::Rhombus => Box::new(RhombusUnitShapeFactory::new(zoom)),
             UnitShape::Hexagon => Box::new(HexagonUnitShapeFactory::new(zoom)),
-            UnitShape::HexagonRectangle => Box::new(HexagonRectangleUnitShapeFactory::new(zoom)),
             UnitShape::Octagon => Box::new(OctagonUnitShapeFactory::new(zoom)),
             UnitShape::OctagonSquare => Box::new(OctagonSquareUnitShapeFactory::new(zoom)),
             UnitShape::Brick => Box::new(BrickUnitShapeFactory::new(zoom)),
             UnitShape::Cairo => Box::new(CairoUnitShapeFactory::new(zoom)),
+            UnitShape::Herringbone => Box::new(HerringboneUnitShapeFactory::new(zoom)),
         }
-    }
-
-    /// Triangle-fan hit test for a convex polygon stored in `hit.positions`.
-    fn is_point_in_hit(hit: &CellHitData, x: f32, y: f32) -> bool {
-        let pos = &hit.positions;
-        let n = pos.len();
-        if n < 3 {
-            return false;
-        }
-        for i in 1..n - 1 {
-            if is_point_in_triangle((x, y), pos[0], pos[i], pos[i + 1]) {
-                return true;
-            }
-        }
-        false
     }
 
     /// Returns `true` when the centroid of `hit` lies inside the bound mesh.
@@ -741,10 +731,23 @@ impl MazeScene {
 
     fn adjust_dimension(unit_shape: UnitShape, rows: usize, cols: usize) -> (usize, usize) {
         match unit_shape {
-            UnitShape::Triangle | UnitShape::HexagonRectangle | UnitShape::OctagonSquare => {
-                ((rows * 2).odd_floor(), cols)
-            }
+            UnitShape::Triangle | UnitShape::OctagonSquare => ((rows * 2).odd_floor(), cols),
+            UnitShape::Herringbone => (rows, cols * 2),
             _ => (rows, cols),
         }
     }
+}
+
+/// Cell polygons for `shape` on a `rows` x `cols` grid, without building a full scene.
+#[cfg(test)]
+pub(crate) fn shape_polygons(shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> Vec<Vec<(f32, f32)>> {
+    let factory = MazeScene::shape_factory(shape, zoom);
+    let (rows, cols) = MazeScene::adjust_dimension(shape, rows, cols);
+    (0..rows)
+        .flat_map(|r| (0..cols).map(move |c| (r, c)))
+        .map(|(r, c)| {
+            let mesh = factory.shape(r, c, rows, cols, Color::new(0., 0., 0., 1.));
+            mesh.vertices.iter().map(|v| (v.position.x, v.position.y)).collect()
+        })
+        .collect()
 }

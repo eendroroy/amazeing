@@ -104,7 +104,8 @@ fn all_maze_shapes_generate_consistently() {
         UnitShape::Rhombus,
         UnitShape::Triangle,
         UnitShape::Hexagon,
-        UnitShape::HexagonRectangle,
+        UnitShape::Brick,
+        UnitShape::Cairo,
         UnitShape::Octagon,
         UnitShape::OctagonSquare,
     ];

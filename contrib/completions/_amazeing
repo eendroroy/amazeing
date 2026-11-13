@@ -36,8 +36,8 @@ _amazeing() {
         case $line[1] in
             (create)
 _arguments "${_arguments_options[@]}" : \
-'-u+[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square brick cairo)' \
-'--unit-shape=[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square brick cairo)' \
+'-u+[Unit shape]:UnitShape:(triangle square rhombus hexagon octagon octagon-square brick cairo herringbone)' \
+'--unit-shape=[Unit shape]:UnitShape:(triangle square rhombus hexagon octagon octagon-square brick cairo herringbone)' \
 '-m+[File path to dump Maze data]:MAZE:_files' \
 '--maze=[File path to dump Maze data]:MAZE:_files' \
 '-r+[Number of rows]:ROWS:_default' \
@@ -50,13 +50,13 @@ _arguments "${_arguments_options[@]}" : \
 euclidean\:""
 chebyshev\:""
 octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids"
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '--heuristic-function=[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
 euclidean\:""
 chebyshev\:""
 octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids"
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '-j+[Weight randomization factor (to use with AStar)]:JUMBLE_FACTOR:_default' \
 '--jumble-factor=[Weight randomization factor (to use with AStar)]:JUMBLE_FACTOR:_default' \
@@ -91,8 +91,8 @@ chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outwar
 ;;
 (C)
 _arguments "${_arguments_options[@]}" : \
-'-u+[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square brick cairo)' \
-'--unit-shape=[Unit shape]:UnitShape:(triangle square rhombus hexagon hexagon-rectangle octagon octagon-square brick cairo)' \
+'-u+[Unit shape]:UnitShape:(triangle square rhombus hexagon octagon octagon-square brick cairo herringbone)' \
+'--unit-shape=[Unit shape]:UnitShape:(triangle square rhombus hexagon octagon octagon-square brick cairo herringbone)' \
 '-m+[File path to dump Maze data]:MAZE:_files' \
 '--maze=[File path to dump Maze data]:MAZE:_files' \
 '-r+[Number of rows]:ROWS:_default' \
@@ -105,13 +105,13 @@ _arguments "${_arguments_options[@]}" : \
 euclidean\:""
 chebyshev\:""
 octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids"
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '--heuristic-function=[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
 euclidean\:""
 chebyshev\:""
 octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids"
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '-j+[Weight randomization factor (to use with AStar)]:JUMBLE_FACTOR:_default' \
 '--jumble-factor=[Weight randomization factor (to use with AStar)]:JUMBLE_FACTOR:_default' \
@@ -186,13 +186,13 @@ _arguments "${_arguments_options[@]}" : \
 euclidean\:""
 chebyshev\:""
 octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids"
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '--heuristic-function=[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
 euclidean\:""
 chebyshev\:""
 octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids"
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '--max-paths=[Maximum number of paths to enumerate with --all-paths]:MAX_PATHS:_default' \
 '-F+[Frame rate per second (controls simulation speed); only valid with --verbose]:FPS:_default' \
@@ -232,13 +232,13 @@ _arguments "${_arguments_options[@]}" : \
 euclidean\:""
 chebyshev\:""
 octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids"
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '--heuristic-function=[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
 euclidean\:""
 chebyshev\:""
 octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids"
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '--max-paths=[Maximum number of paths to enumerate with --all-paths]:MAX_PATHS:_default' \
 '-F+[Frame rate per second (controls simulation speed); only valid with --verbose]:FPS:_default' \

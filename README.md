@@ -69,7 +69,7 @@ again. When stdin or stdout is not a terminal, the usual argument error is shown
 | Wall follower | No | Yes | Right-hand rule walk with loop erasure. Always finishes on mazes without cycles; with cycles it may return no path (the destination is on an island) and the result need not be shortest. |
 
 For A* solving, Dijkstra (zero heuristic) is safe for every unit shape; Manhattan is suitable for square grids
-and Hex for hexagon and hexagon-rectangle grids. Other heuristic and shape combinations may overestimate
+and Hex for hexagon grids. Other heuristic and shape combinations may overestimate
 distance, so A* can return a non-shortest path.
 Corrected A* cost scaling and parent selection can change traversal order and animation compared with earlier versions.
 
@@ -85,6 +85,13 @@ Greedy best-first is available only for solving.
 Shapes `brick` (`bk`, offset rectangles, hexagon topology) and `cairo` (`cp`, Cairo pentagonal tiling with five
 neighbours per cell) are also available. Use Dijkstra for A* on `cairo`; Manhattan and Hex heuristics are not
 admissible there. Brick uses the Hex heuristic like hexagons.
+
+Further shape: `herringbone` (`hb`, interlocking horizontal/vertical bricks, 6 neighbours). Use Dijkstra
+for A* on it. `--cols` counts tile groups (2 cells per group).
+
+**Breaking change:** the `hexagon-rectangle` shape was removed; maze files that use it can no longer be loaded.
+
+Mouse selection uses a spatial index and snaps clicks in the gaps between cells to the nearest cell.
 
 On bounded-degree maze graphs, ordinary BFS/DFS take linear time and memory in the explored cells; heap-based
 searches generally add logarithmic priority-queue overhead. Beam search has different completion and memory

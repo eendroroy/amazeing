@@ -78,6 +78,26 @@ const CAIRO_OFFSETS: [[[(isize, isize); 5]; 2]; 2] = [
     [[(0, -1), (-1, 0), (0, 1), (1, 1), (1, 0)], [(-1, 0), (-1, 1), (0, 1), (1, 0), (0, -1)]],
 ];
 
+/// Herringbone bricks: `[row % 4][col % 2]`.
+const HERRINGBONE_OFFSETS: [[&[(isize, isize)]; 2]; 4] = [
+    [
+        &[(-1, -2), (-3, 1), (-2, 1), (1, 0), (0, 1), (-1, -1)],
+        &[(-1, -2), (0, -1), (1, -1), (1, 0), (3, -3), (2, -3)],
+    ],
+    [
+        &[(-1, 0), (-3, 1), (-2, 1), (1, 0), (0, 1), (-1, 1)],
+        &[(-1, 0), (0, -1), (1, -1), (1, 0), (3, -1), (2, -3)],
+    ],
+    [
+        &[(-1, 0), (-3, 1), (-2, 3), (1, 0), (0, 1), (-1, 1)],
+        &[(-1, 0), (0, -1), (1, -1), (1, 0), (3, -1), (2, -1)],
+    ],
+    [
+        &[(-1, 0), (-3, 3), (-2, 3), (1, 2), (0, 1), (-1, 1)],
+        &[(-1, 0), (0, -1), (1, 1), (1, 2), (3, -1), (2, -1)],
+    ],
+];
+
 impl Node {
     #[inline]
     fn left(self, steps: usize) -> Option<Self> {
@@ -122,6 +142,14 @@ impl Node {
         } else {
             Some(Self { row, col, ..self })
         }
+    }
+
+    fn lookup(self, offsets: &[(isize, isize)]) -> [Option<Node>; 8] {
+        let mut out = [None; 8];
+        for (slot, &(dr, dc)) in out.iter_mut().zip(offsets) {
+            *slot = self.offset(dr, dc);
+        }
+        out
     }
 
     pub fn neighbours_iter(self, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'static {
@@ -184,29 +212,8 @@ impl Node {
                     [self.right_down(1), self.down(1), self.up(1), self.right_up(1), None, None, None, None]
                 }
             }
-            UnitShape::Cairo => {
-                let mut out = [None; 8];
-                for (slot, (dr, dc)) in out.iter_mut().zip(CAIRO_OFFSETS[self.row % 2][self.col % 2]) {
-                    *slot = self.offset(dr, dc);
-                }
-                out
-            }
-            UnitShape::HexagonRectangle => {
-                if self.row.is_even() {
-                    [
-                        self.right(1),
-                        self.down(1),
-                        self.left_down(1),
-                        self.left(1),
-                        self.left_up(1),
-                        self.up(1),
-                        None,
-                        None,
-                    ]
-                } else {
-                    [self.right_down(1), self.down(1), self.up(1), self.right_up(1), None, None, None, None]
-                }
-            }
+            UnitShape::Herringbone => self.lookup(HERRINGBONE_OFFSETS[self.row % 4][self.col % 2]),
+            UnitShape::Cairo => self.lookup(&CAIRO_OFFSETS[self.row % 2][self.col % 2]),
         };
         opts.into_iter().flatten()
     }
@@ -349,8 +356,6 @@ mod tests {
         assert_eq!(center_odd.neighbours(&UnitShape::Rhombus).len(), 4);
         assert_eq!(center_even.neighbours(&UnitShape::Hexagon).len(), 6);
         assert_eq!(center_odd.neighbours(&UnitShape::Hexagon).len(), 6);
-        assert_eq!(center_even.neighbours(&UnitShape::HexagonRectangle).len(), 6);
-        assert_eq!(center_odd.neighbours(&UnitShape::HexagonRectangle).len(), 4);
         assert_eq!(center_even.neighbours(&UnitShape::OctagonSquare).len(), 8);
         assert_eq!(center_odd.neighbours(&UnitShape::OctagonSquare).len(), 4);
 

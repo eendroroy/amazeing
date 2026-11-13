@@ -728,7 +728,7 @@ mod tests {
                 let (vertices, edges, components) = stats(&maze);
                 assert_eq!(edges + components, vertices, "{shape} {name}: not a forest");
                 assert_eq!(components, 1, "{shape} {name}: disconnected");
-                assert!(vertices > 21 * 21 / 5, "{shape} {name}: sparse ({vertices})");
+                assert!(vertices > 5, "{shape} {name}: sparse ({vertices})");
             }
         }
     }

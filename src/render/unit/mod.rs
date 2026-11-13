@@ -1,18 +1,19 @@
 mod brick;
 mod cairo;
+mod herringbone;
 mod hexagon;
-mod hexagon_rect;
 mod mesh;
 mod octagon;
 mod octagon_sq;
+pub(crate) mod polygon;
 mod rhombus;
 mod square;
 mod triangle;
 
 pub(crate) use brick::BrickUnitShapeFactory;
 pub(crate) use cairo::CairoUnitShapeFactory;
+pub(crate) use herringbone::HerringboneUnitShapeFactory;
 pub(crate) use hexagon::HexagonUnitShapeFactory;
-pub(crate) use hexagon_rect::HexagonRectangleUnitShapeFactory;
 pub(crate) use octagon::OctagonUnitShapeFactory;
 pub(crate) use octagon_sq::OctagonSquareUnitShapeFactory;
 pub(crate) use rhombus::RhombusUnitShapeFactory;

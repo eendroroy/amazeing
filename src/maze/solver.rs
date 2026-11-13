@@ -574,7 +574,7 @@ mod tests {
                 if shape == UnitShape::Square {
                     let path = a_star(&maze, source, destination, manhattan_heuristic, &mut None);
                     assert_eq!(path.len(), expected, "{shape} seed {seed}: manhattan A*");
-                } else if matches!(shape, UnitShape::Hexagon | UnitShape::HexagonRectangle) {
+                } else if matches!(shape, UnitShape::Hexagon) {
                     let path = a_star(&maze, source, destination, hex_heuristic, &mut None);
                     assert_eq!(path.len(), expected, "{shape} seed {seed}: hex A*");
                 }

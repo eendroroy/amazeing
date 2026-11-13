@@ -40,11 +40,11 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s u -l unit-s
 square\t''
 rhombus\t''
 hexagon\t''
-hexagon-rectangle\t''
 octagon\t''
 octagon-square\t''
 brick\t''
-cairo\t''"
+cairo\t''
+herringbone\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s m -l maze -d 'File path to dump Maze data' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s r -l rows -d 'Number of rows' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s c -l cols -d 'Number of columns' -r
@@ -63,7 +63,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s H -l heuris
 euclidean\t''
 chebyshev\t''
 octile\t''
-hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids'
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
 dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s j -l jumble-factor -d 'Weight randomization factor (to use with AStar)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -l max-extra-cycles -d 'Maximum number of independent cycles to add after generation (0 disables)' -r
@@ -85,11 +85,11 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s u -l unit-shape 
 square\t''
 rhombus\t''
 hexagon\t''
-hexagon-rectangle\t''
 octagon\t''
 octagon-square\t''
 brick\t''
-cairo\t''"
+cairo\t''
+herringbone\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s m -l maze -d 'File path to dump Maze data' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s r -l rows -d 'Number of rows' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s c -l cols -d 'Number of columns' -r
@@ -108,7 +108,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s H -l heuristic-f
 euclidean\t''
 chebyshev\t''
 octile\t''
-hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids'
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
 dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s j -l jumble-factor -d 'Weight randomization factor (to use with AStar)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l max-extra-cycles -d 'Maximum number of independent cycles to add after generation (0 disables)' -r
@@ -154,7 +154,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s H -l heurist
 euclidean\t''
 chebyshev\t''
 octile\t''
-hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids'
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
 dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l max-paths -d 'Maximum number of paths to enumerate with --all-paths' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
@@ -186,7 +186,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s H -l heuristic-f
 euclidean\t''
 chebyshev\t''
 octile\t''
-hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids and a lower bound for hexagon-rectangle grids'
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
 dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l max-paths -d 'Maximum number of paths to enumerate with --all-paths' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
