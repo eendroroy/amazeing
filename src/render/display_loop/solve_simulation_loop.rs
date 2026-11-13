@@ -1,5 +1,7 @@
 use crate::maze::{Maze, Node, Trace};
-use crate::render::helper::{current_micros, handle_mouse_click, solve_maze_stream, take_a_snap};
+use crate::render::helper::{
+    Shortcuts, SimulationAction, current_micros, handle_mouse_click, solve_maze_stream, take_a_snap,
+};
 use crate::render::scene::MazeScene;
 use crate::render::{COLOR_SOURCE_RADIUS, FISHEYE_RADIUS, GRAVITY_WELL_RADIUS, LIGHT_RADIUS, SHOCKWAVE_RADIUS};
 use macroquad::prelude::*;
@@ -31,10 +33,16 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
 
     loop {
         let current_frame_start_time = current_micros();
+        let shortcuts = Shortcuts::read();
 
         scene.clear_and_draw();
 
-        if is_key_pressed(KeyCode::R) {
+        if shortcuts.quit() {
+            break;
+        }
+
+        let action = shortcuts.simulation_action(simulating, true);
+        if action == SimulationAction::Reset {
             scene.maze = initial_maze.clone();
             scene.update();
             scene.restore_original_positions();
@@ -50,6 +58,10 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
         }
 
         if simulating {
+            if action == SimulationAction::TogglePause {
+                paused = !paused;
+            }
+
             if !paused
                 && !trace_complete
                 && let Some(receiver) = &solve_events
@@ -141,10 +153,6 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
                     }
                 }
             }
-
-            if is_key_pressed(KeyCode::Space) {
-                paused = !paused;
-            }
         }
 
         if !simulating && is_mouse_button_released(MouseButton::Left) {
@@ -155,7 +163,7 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
             && !sources.is_empty()
             && let Some(source) = sources.first()
             && let Some(destination) = destination
-            && (is_key_pressed(KeyCode::S) || is_key_pressed(KeyCode::Space))
+            && action == SimulationAction::Start
         {
             current_trace_from_source.clear();
             current_trace_from_destination.clear();
@@ -183,6 +191,7 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
             });
 
             solve_events = Some(rx);
+            trace_complete = false;
             simulating = true;
             paused = false;
             // Initialise light at the source so darkness is visible from frame 1.
@@ -195,41 +204,41 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
         let do_color_source = scene.context.effects.glow;
         let do_chromatic_wave = scene.context.effects.chromatic_wave;
         if (do_light || do_color_source || do_chromatic_wave)
-            && let Some(center) = light_center {
-                scene.apply_color_effects(
-                    center,
-                    LIGHT_RADIUS,
-                    COLOR_SOURCE_RADIUS,
-                    do_light,
-                    do_color_source,
-                    do_chromatic_wave,
-                    get_time() as f32,
-                );
-            }
+            && let Some(center) = light_center
+        {
+            scene.apply_color_effects(
+                center,
+                LIGHT_RADIUS,
+                COLOR_SOURCE_RADIUS,
+                do_light,
+                do_color_source,
+                do_chromatic_wave,
+                get_time() as f32,
+            );
+        }
 
         // Apply the fish-eye zoom effect while simulating.
         if scene.context.effects.fisheye
-            && let Some(center) = light_center {
-                scene.apply_fisheye(center, FISHEYE_RADIUS);
-            }
+            && let Some(center) = light_center
+        {
+            scene.apply_fisheye(center, FISHEYE_RADIUS);
+        }
 
         // Apply the gravity-well inward-pull effect while simulating.
         if scene.context.effects.gravity_well
-            && let Some(center) = light_center {
-                scene.apply_gravity_well(center, GRAVITY_WELL_RADIUS);
-            }
+            && let Some(center) = light_center
+        {
+            scene.apply_gravity_well(center, GRAVITY_WELL_RADIUS);
+        }
 
         // Apply the shockwave-pulse distortion effect while simulating.
         if scene.context.effects.shockwave_pulse
-            && let Some(center) = light_center {
-                scene.apply_shockwave(center, SHOCKWAVE_RADIUS, get_time() as f32);
-            }
-
-        take_a_snap(scene);
-
-        if is_key_pressed(KeyCode::Q) {
-            break;
+            && let Some(center) = light_center
+        {
+            scene.apply_shockwave(center, SHOCKWAVE_RADIUS, get_time() as f32);
         }
+
+        take_a_snap(scene, &shortcuts);
 
         scene.delay_till_next_frame(current_frame_start_time);
 

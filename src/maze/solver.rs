@@ -1,4 +1,6 @@
-use super::helper::{reconstruct_path, reconstruct_trace_path, validate};
+use super::helper::{
+    reconstruct_indexed_path, reconstruct_indexed_trace_path, reconstruct_path, reconstruct_trace_path, validate,
+};
 use super::structure::Maze;
 use super::{NodeHeuFn, Pop, Push, Trace, Tracer};
 use crate::maze::node::{DNodeWeightedForward, Node};
@@ -19,6 +21,24 @@ fn emit_step(
 ) {
     if needs_trace {
         let step = reconstruct_trace_path(current, parent);
+        if let Some(t) = tracer {
+            t.push(step.clone());
+        }
+        emit(step);
+    }
+}
+
+#[inline]
+fn emit_indexed_step(
+    current: Node,
+    parent: &[Option<Node>],
+    cols: usize,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    if needs_trace {
+        let step = reconstruct_indexed_trace_path(current, parent, cols);
         if let Some(t) = tracer {
             t.push(step.clone());
         }
@@ -62,31 +82,32 @@ fn traverse_impl(
     emit: &mut dyn FnMut(Trace),
     needs_trace: bool,
 ) -> Vec<Node> {
-    let storage = &mut VecDeque::new();
     validate(maze, source, destination);
 
-    // HashSet replaces HashMap<Node, bool> — saves memory and simplifies API.
-    let mut visited: HashSet<Node> = HashSet::with_capacity(maze.rows() * maze.cols());
-    // HashMap replaces BTreeMap — O(1) vs O(log n) per lookup/insert.
-    let mut parent: HashMap<Node, Node> = HashMap::with_capacity(maze.rows() * maze.cols());
+    let cols = maze.cols();
+    let capacity = maze.rows() * cols;
+    let mut storage = VecDeque::with_capacity(capacity);
+    let mut visited = vec![false; capacity];
+    let mut parent = vec![None; capacity];
 
-    push(storage, source);
+    push(&mut storage, source);
 
-    while let Some(current) = pop(storage) {
-        if !visited.insert(current) {
+    while let Some(current) = pop(&mut storage) {
+        let current_index = current.row * cols + current.col;
+        if std::mem::replace(&mut visited[current_index], true) {
             continue;
         }
 
-        emit_step(current, &parent, tracer, emit, needs_trace);
+        emit_indexed_step(current, &parent, cols, tracer, emit, needs_trace);
 
         if current == destination {
-            return reconstruct_path(destination, &parent);
+            return reconstruct_indexed_path(destination, &parent, cols);
         }
 
-        for next in current.neighbours_open(maze, &maze.unit_shape) {
-            if !visited.contains(&next) {
-                parent.insert(next, current);
-                push(storage, next);
+        for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
+            if !visited[next.row * cols + next.col] {
+                parent[next.row * cols + next.col] = Some(current);
+                push(&mut storage, next);
             }
         }
     }
@@ -131,8 +152,8 @@ fn weighted_traverse_impl(
     let capacity = maze.rows() * maze.cols();
 
     let mut storage: BinaryHeap<DNodeWeightedForward> = BinaryHeap::with_capacity(capacity);
-    let mut visited: HashSet<Node> = HashSet::with_capacity(capacity);
-    let mut parent: HashMap<Node, Node> = HashMap::with_capacity(capacity);
+    let mut visited = vec![false; capacity];
+    let mut parent = vec![None; capacity];
 
     storage.push(DNodeWeightedForward {
         node: source,
@@ -142,19 +163,21 @@ fn weighted_traverse_impl(
 
     while let Some(node) = storage.pop() {
         let (current, cost, _) = (node.node, node.cost, node.heu_cost);
-        if !visited.insert(current) {
+        let current_index = current.row * maze.cols() + current.col;
+        if std::mem::replace(&mut visited[current_index], true) {
             continue;
         }
 
-        emit_step(current, &parent, tracer, emit, needs_trace);
+        emit_indexed_step(current, &parent, maze.cols(), tracer, emit, needs_trace);
 
         if current == destination {
-            return reconstruct_path(destination, &parent);
+            return reconstruct_indexed_path(destination, &parent, maze.cols());
         }
 
-        for next in current.neighbours_open(maze, &maze.unit_shape) {
-            if !visited.contains(&next) {
-                parent.insert(next, current);
+        for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
+            let next_index = next.row * maze.cols() + next.col;
+            if !visited[next_index] {
+                parent[next_index] = Some(current);
                 storage.push(DNodeWeightedForward {
                     node: next,
                     cost: cost + maze[next] as u32,
@@ -245,7 +268,7 @@ fn beam_search_impl(
                 return reconstruct_path(destination, &parent);
             }
 
-            for next in current.neighbours_open(maze, &maze.unit_shape) {
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                 if discovered.insert(next) {
                     parent.insert(next, current);
                     next_candidates.push(next);
@@ -253,10 +276,11 @@ fn beam_search_impl(
             }
         }
 
-        next_candidates.sort_by_key(|n| heu(*n, destination));
         if next_candidates.len() > BEAM_WIDTH {
+            next_candidates.select_nth_unstable_by_key(BEAM_WIDTH, |n| heu(*n, destination));
             next_candidates.truncate(BEAM_WIDTH);
         }
+        next_candidates.sort_by_key(|n| heu(*n, destination));
         current_layer = next_candidates;
     }
 
@@ -322,7 +346,7 @@ fn greedy_best_first_impl(
             return reconstruct_path(destination, &parent);
         }
 
-        for next in current.neighbours_open(maze, &maze.unit_shape) {
+        for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
             if discovered.insert(next) {
                 parent.insert(next, current);
                 storage.push(DNodeWeightedForward {
@@ -390,7 +414,7 @@ fn bidirectional_bfs_impl(
         let len_f = queue_f.len();
         for _ in 0..len_f {
             if let Some(current) = queue_f.pop_front() {
-                for next in current.neighbours_open(maze, &maze.unit_shape) {
+                for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                     if visited_f.insert(next) {
                         parent_f.insert(next, current);
                         queue_f.push_back(next);
@@ -414,7 +438,7 @@ fn bidirectional_bfs_impl(
         let len_b = queue_b.len();
         for _ in 0..len_b {
             if let Some(current) = queue_b.pop_front() {
-                for next in current.neighbours_open(maze, &maze.unit_shape) {
+                for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                     if visited_b.insert(next) {
                         parent_b.insert(next, current);
                         queue_b.push_back(next);
@@ -516,7 +540,7 @@ fn bidirectional_greedy_best_first_impl(
                 return path;
             }
 
-            for next in current.neighbours_open(maze, &maze.unit_shape) {
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                 if discovered_f.insert(next) {
                     parent_f.insert(next, current);
                     open_f.push(DNodeWeightedForward {
@@ -546,7 +570,7 @@ fn bidirectional_greedy_best_first_impl(
                 return path;
             }
 
-            for next in current.neighbours_open(maze, &maze.unit_shape) {
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                 if discovered_b.insert(next) {
                     parent_b.insert(next, current);
                     open_b.push(DNodeWeightedForward {
@@ -612,7 +636,7 @@ fn simulated_annealing_search_impl(
             return reconstruct_path(destination, &parent);
         }
 
-        let neighbours = current.neighbours_open(maze, &maze.unit_shape);
+        let neighbours: Vec<_> = current.neighbours_open_iter(maze, &maze.unit_shape).collect();
         if neighbours.is_empty() {
             break;
         }
@@ -665,7 +689,7 @@ fn iddfs_depth_limited(
         }
 
         if depth < max_depth {
-            for next in current.neighbours_open(maze, &maze.unit_shape) {
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                 if !visited.contains(&next) {
                     parent.insert(next, current);
                     stack.push((next, depth + 1));
@@ -767,7 +791,7 @@ fn aldous_broder_impl(
         .saturating_mul(64);
 
     for _ in 0..max_steps {
-        let options = current.neighbours_open(maze, &maze.unit_shape);
+        let options: Vec<_> = current.neighbours_open_iter(maze, &maze.unit_shape).collect();
         if options.is_empty() {
             return Vec::new();
         }
@@ -879,7 +903,7 @@ fn bidirectional_a_start_impl(
                 }
             }
 
-            for next in current.neighbours_open(maze, &maze.unit_shape) {
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                 let tentative = cost + maze[next] as u32;
                 if g_f.get(&next).is_none_or(|best| tentative < *best) {
                     g_f.insert(next, tentative);
@@ -913,7 +937,7 @@ fn bidirectional_a_start_impl(
                 }
             }
 
-            for next in current.neighbours_open(maze, &maze.unit_shape) {
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                 let tentative = cost + maze[next] as u32;
                 if g_b.get(&next).is_none_or(|best| tentative < *best) {
                     g_b.insert(next, tentative);

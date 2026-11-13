@@ -1,6 +1,6 @@
 use crate::cli::ArgProcedure;
 use crate::maze::{Node, VOID};
-use crate::render::helper::{current_micros, generate_maze, save_maze, take_a_snap};
+use crate::render::helper::{Shortcuts, current_micros, generate_maze, save_maze, take_a_snap};
 use crate::render::scene::MazeScene;
 use macroquad::prelude::*;
 
@@ -11,8 +11,13 @@ pub(crate) async fn generate_loop(scene: &mut MazeScene) {
 
     loop {
         let current_frame_start_time = current_micros();
+        let shortcuts = Shortcuts::read();
 
         scene.clear_and_draw();
+
+        if shortcuts.quit() {
+            break;
+        }
 
         if !generated
             && is_mouse_button_released(MouseButton::Left)
@@ -40,12 +45,8 @@ pub(crate) async fn generate_loop(scene: &mut MazeScene) {
             }
         }
 
-        if is_key_pressed(KeyCode::Q) {
-            break;
-        }
-
         if !generated
-            && (!sources.is_empty() && (is_key_pressed(KeyCode::G) || is_key_pressed(KeyCode::Space)))
+            && (!sources.is_empty() && shortcuts.run())
             && (!matches!(scene.context.procedure, ArgProcedure::AStar | ArgProcedure::BidirectionalAStart)
                 || destination.is_some())
         {
@@ -55,8 +56,8 @@ pub(crate) async fn generate_loop(scene: &mut MazeScene) {
             generated = true;
         }
 
-        take_a_snap(scene);
-        save_maze(scene);
+        take_a_snap(scene, &shortcuts);
+        save_maze(scene, &shortcuts);
 
         scene.delay_till_next_frame(current_frame_start_time);
 

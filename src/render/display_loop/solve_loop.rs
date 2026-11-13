@@ -1,5 +1,5 @@
 use crate::maze::Node;
-use crate::render::helper::{current_micros, handle_mouse_click, solve_maze, take_a_snap};
+use crate::render::helper::{Shortcuts, current_micros, handle_mouse_click, solve_maze, take_a_snap};
 use crate::render::scene::MazeScene;
 use macroquad::prelude::*;
 
@@ -10,8 +10,13 @@ pub(crate) async fn solve_loop(scene: &mut MazeScene) {
 
     loop {
         let current_frame_start_time = current_micros();
+        let shortcuts = Shortcuts::read();
 
         scene.clear_and_draw();
+
+        if shortcuts.quit() {
+            break;
+        }
 
         if is_mouse_button_pressed(MouseButton::Left) {
             handle_mouse_click(scene, sources, &mut destination, mouse_position());
@@ -42,11 +47,7 @@ pub(crate) async fn solve_loop(scene: &mut MazeScene) {
             }
         }
 
-        take_a_snap(scene);
-
-        if is_key_pressed(KeyCode::Q) {
-            break;
-        }
+        take_a_snap(scene, &shortcuts);
 
         scene.delay_till_next_frame(current_frame_start_time);
 

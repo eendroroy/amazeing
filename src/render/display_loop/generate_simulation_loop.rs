@@ -1,6 +1,8 @@
 use crate::cli::ArgProcedure;
 use crate::maze::{Maze, Node, Trace, VOID};
-use crate::render::helper::{current_micros, dump_maze_to_file, generate_maze_stream, take_a_snap};
+use crate::render::helper::{
+    Shortcuts, SimulationAction, current_micros, dump_maze_to_file, generate_maze_stream, take_a_snap,
+};
 use crate::render::scene::MazeScene;
 use crate::render::{COLOR_SOURCE_RADIUS, FISHEYE_RADIUS, GRAVITY_WELL_RADIUS, LIGHT_RADIUS, SHOCKWAVE_RADIUS};
 use macroquad::prelude::*;
@@ -89,10 +91,16 @@ pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
 
     loop {
         let current_frame_start_time = current_micros();
+        let shortcuts = Shortcuts::read();
 
         scene.clear_and_draw();
 
-        if is_key_pressed(KeyCode::R) {
+        if shortcuts.quit() {
+            break;
+        }
+
+        let action = shortcuts.simulation_action(simulating, !trace_complete);
+        if action == SimulationAction::Reset {
             scene.maze = initial_maze.clone();
             scene.update();
             scene.restore_original_positions();
@@ -107,7 +115,7 @@ pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
         }
 
         if simulating {
-            if is_key_pressed(KeyCode::Space) {
+            if action == SimulationAction::TogglePause {
                 paused = !paused;
             }
 
@@ -186,7 +194,8 @@ pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
                 }
             }
 
-            if (!sources.is_empty() && (is_key_pressed(KeyCode::G) || is_key_pressed(KeyCode::Space)))
+            if !sources.is_empty()
+                && action == SimulationAction::Start
                 && (!matches!(scene.context.procedure, ArgProcedure::AStar | ArgProcedure::BidirectionalAStart)
                     || destination.is_some())
             {
@@ -226,41 +235,41 @@ pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
         let do_color_source = scene.context.effects.glow;
         let do_chromatic_wave = scene.context.effects.chromatic_wave;
         if (do_light || do_color_source || do_chromatic_wave)
-            && let Some(center) = light_center {
-                scene.apply_color_effects(
-                    center,
-                    LIGHT_RADIUS,
-                    COLOR_SOURCE_RADIUS,
-                    do_light,
-                    do_color_source,
-                    do_chromatic_wave,
-                    get_time() as f32,
-                );
-            }
+            && let Some(center) = light_center
+        {
+            scene.apply_color_effects(
+                center,
+                LIGHT_RADIUS,
+                COLOR_SOURCE_RADIUS,
+                do_light,
+                do_color_source,
+                do_chromatic_wave,
+                get_time() as f32,
+            );
+        }
 
         // Apply the fish-eye zoom effect every frame while a light is active.
         if scene.context.effects.fisheye
-            && let Some(center) = light_center {
-                scene.apply_fisheye(center, FISHEYE_RADIUS);
-            }
+            && let Some(center) = light_center
+        {
+            scene.apply_fisheye(center, FISHEYE_RADIUS);
+        }
 
         // Apply the gravity-well inward-pull effect every frame while a light is active.
         if scene.context.effects.gravity_well
-            && let Some(center) = light_center {
-                scene.apply_gravity_well(center, GRAVITY_WELL_RADIUS);
-            }
+            && let Some(center) = light_center
+        {
+            scene.apply_gravity_well(center, GRAVITY_WELL_RADIUS);
+        }
 
         // Apply the shockwave-pulse distortion effect every frame while a light is active.
         if scene.context.effects.shockwave_pulse
-            && let Some(center) = light_center {
-                scene.apply_shockwave(center, SHOCKWAVE_RADIUS, get_time() as f32);
-            }
-
-        take_a_snap(scene);
-
-        if is_key_pressed(KeyCode::Q) {
-            break;
+            && let Some(center) = light_center
+        {
+            scene.apply_shockwave(center, SHOCKWAVE_RADIUS, get_time() as f32);
         }
+
+        take_a_snap(scene, &shortcuts);
 
         scene.delay_till_next_frame(current_frame_start_time);
 

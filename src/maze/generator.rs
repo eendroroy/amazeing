@@ -64,12 +64,12 @@ fn bfs_impl(
         let idx = rand::random_range(0..storage.len());
         let current = storage.swap_remove(idx);
 
-        let neighbours = current.neighbours_block(maze, &maze.unit_shape);
+        let neighbour_count = current.neighbours_block_iter(maze, &maze.unit_shape).count();
 
-        if neighbours.len() >= maze.unit_shape.sides(current) - 1 {
+        if neighbour_count >= maze.unit_shape.sides(current) - 1 {
             maze[current] = OPEN;
             emit_step(current, &parent, tracer, emit, needs_trace);
-            for next in neighbours {
+            for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
                 parent.insert(next, current);
                 storage.push(next);
             }
@@ -127,7 +127,7 @@ fn prim_impl(
 
         emit_step(*source, &parent, tracer, emit, needs_trace);
 
-        for n in source.neighbours_block(maze, &maze.unit_shape) {
+        for n in source.neighbours_block_iter(maze, &maze.unit_shape) {
             frontier.push((n, *source));
         }
     }
@@ -153,7 +153,7 @@ fn prim_impl(
 
         emit_step(current, &parent, tracer, emit, needs_trace);
 
-        for next in current.neighbours_block(maze, &maze.unit_shape) {
+        for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
             if !visited.contains(&next) {
                 frontier.push((next, current));
             }
@@ -211,7 +211,7 @@ fn beam_search_impl(
         maze[*source] = OPEN;
         emit_step(*source, &parent, tracer, emit, needs_trace);
 
-        for next in source.neighbours_block(maze, &maze.unit_shape) {
+        for next in source.neighbours_block_iter(maze, &maze.unit_shape) {
             frontier.push((next, *source));
         }
     }
@@ -230,10 +230,11 @@ fn beam_search_impl(
         }
 
         candidates.shuffle(&mut rng());
-        candidates.sort_by_key(|(_, _, score)| *score);
         if candidates.len() > BEAM_WIDTH {
+            candidates.select_nth_unstable_by_key(BEAM_WIDTH, |(_, _, score)| *score);
             candidates.truncate(BEAM_WIDTH);
         }
+        candidates.sort_by_key(|(_, _, score)| *score);
 
         let mut carved_any = false;
         for (node, from, _) in candidates {
@@ -255,17 +256,16 @@ fn beam_search_impl(
 
             emit_step(node, &parent, tracer, emit, needs_trace);
 
-            for next in node.neighbours_block(maze, &maze.unit_shape) {
+            for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
                 frontier.push((next, node));
             }
         }
 
         frontier.retain(|(node, _)| maze[*node] == BLOCK);
         if !carved_any {
-            if let Some(pos) = frontier
-                .iter()
-                .position(|(node, _)| maze[*node] == BLOCK && node.neighbours_open(maze, &maze.unit_shape).len() == 1)
-            {
+            if let Some(pos) = frontier.iter().position(|(node, _)| {
+                maze[*node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1
+            }) {
                 let (node, from) = frontier.swap_remove(pos);
                 let mut connectors = node.neighbours_open(maze, &maze.unit_shape);
                 let connector = if maze[from] == OPEN { from } else { connectors.swap_remove(0) };
@@ -276,7 +276,7 @@ fn beam_search_impl(
 
                 emit_step(node, &parent, tracer, emit, needs_trace);
 
-                for next in node.neighbours_block(maze, &maze.unit_shape) {
+                for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
                     frontier.push((next, node));
                 }
                 frontier.retain(|(n, _)| maze[*n] == BLOCK);
@@ -377,7 +377,7 @@ fn bidirectional_greedy_best_first_impl(
                 if discovered_f.contains(&next) {
                     continue;
                 }
-                if next.neighbours_open(maze, &maze.unit_shape).len() != 1 {
+                if next.neighbours_open_iter(maze, &maze.unit_shape).count() != 1 {
                     continue;
                 }
 
@@ -401,7 +401,7 @@ fn bidirectional_greedy_best_first_impl(
                 if discovered_b.contains(&next) {
                     continue;
                 }
-                if next.neighbours_open(maze, &maze.unit_shape).len() != 1 {
+                if next.neighbours_open_iter(maze, &maze.unit_shape).count() != 1 {
                     continue;
                 }
 
@@ -496,7 +496,7 @@ fn simulated_annealing_search_impl(
                     continue;
                 }
 
-                if maze[candidate] == BLOCK && candidate.neighbours_open(maze, &maze.unit_shape).len() == 1 {
+                if maze[candidate] == BLOCK && candidate.neighbours_open_iter(maze, &maze.unit_shape).count() == 1 {
                     parent.insert(candidate, *walker);
                     maze[candidate] = OPEN;
                     emit_step(candidate, &parent, tracer, emit, needs_trace);
@@ -514,7 +514,7 @@ fn simulated_annealing_search_impl(
             let node = NodeFactory::new(maze.rows(), maze.cols())
                 .at(r, c)
                 .expect("indices should be in-bounds");
-            if maze[node] == BLOCK && node.neighbours_open(maze, &maze.unit_shape).len() == 1 {
+            if maze[node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1 {
                 frontier.push(node);
             }
         }
@@ -538,8 +538,8 @@ fn simulated_annealing_search_impl(
 
         emit_step(node, &parent, tracer, emit, needs_trace);
 
-        for next in node.neighbours_block(maze, &maze.unit_shape) {
-            if next.neighbours_open(maze, &maze.unit_shape).len() == 1 {
+        for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
+            if next.neighbours_open_iter(maze, &maze.unit_shape).count() == 1 {
                 frontier.push(next);
             }
         }

@@ -19,32 +19,19 @@ amzeing --help
 
 ### Key/Mouse events
 
-- Common (all interactive modes)
-    - `Control`+`I` - Save current screen as PNG in current directory
-    - `Q` - Quit current view
+| Input | Action | Available in |
+|---|---|---|
+| `Q` or `Escape` | Quit the current view | All interactive modes |
+| `Ctrl`+`I` | Save the current screen as a PNG in the current directory | All interactive modes |
+| `Ctrl`+`S` | Save the maze | Non-simulation create with a `--maze` path; view update mode |
+| `Space` | Start generation or a solve simulation; pause/resume a running simulation | Create; solve simulation (`--verbose`/`-v`) |
+| `R` | Reset the simulation and clear selections | Create and solve simulations |
+| Left click | Toggle a source in create; select a source in solve | Create and solve |
+| `Shift`+left click | Select the destination | Create and solve |
+| Left click / `Shift`+left click | Open / block a cell | View update mode (`--update`/`-u`) |
 
-- Create (`create`)
-    - `LeftClick` - Add/Remove Source (before generation starts)
-    - `Shift`+`LeftClick` - Set Destination (before generation starts; required for `a-star`/`bidirectional-a-start`)
-    - `G`/`<Space>` - Generate maze / Start simulation
-    - Additional actions in simulation mode (`--verbose`/`-v`):
-        - `<Space>` - Pause/Resume simulation
-        - `R` - Restart simulation and reset selection
-    - Additional action in non-simulation mode:
-        - `Control`+`S` - Save current maze to `--maze` path (if provided)
-
-- View (`view`) - Update mode (`--update`/`-u`):
-    - `LeftClick` - Open path
-    - `Shift`+`LeftClick` - Block path
-    - `Control`+`S` - Save current maze to the same file
-
-- Solve (`solve`)
-    - `LeftClick` - Select Source
-    - `Shift`+`LeftClick` - Select Destination
-    - Additional action in simulation mode (`--verbose`/`-v`):
-        - `S`/`<Space>` - Start simulation
-        - `<Space>` - Pause/Resume simulation
-        - `R` - Restart simulation and reset selection
+Select sources and the destination before starting generation. A destination is required for `a-star` and
+`bidirectional-a-start` generation. Non-simulation solve runs automatically once a source and destination are selected.
 
 ## Generate Maze
 

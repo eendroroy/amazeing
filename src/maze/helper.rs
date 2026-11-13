@@ -31,20 +31,40 @@ pub(crate) fn reconstruct_path(destination: Node, parent: &HashMap<Node, Node>) 
     path
 }
 
-pub(crate) fn reconstruct_trace_path(destination: Node, parent: &HashMap<Node, Node>) -> Trace {
-    let mut nodes = Vec::with_capacity(parent.len() + 1);
+pub(crate) fn reconstruct_indexed_path(destination: Node, parent: &[Option<Node>], cols: usize) -> Vec<Node> {
+    let mut path = Vec::new();
     let mut current = destination;
-    nodes.push(current);
+    path.push(current);
+    while let Some(previous) = parent[current.row * cols + current.col] {
+        current = previous;
+        path.push(current);
+    }
+    path.reverse();
+    path
+}
+
+pub(crate) fn reconstruct_trace_path(destination: Node, parent: &HashMap<Node, Node>) -> Trace {
+    let mut path = HashMap::new();
+    let mut current = destination;
+    let mut rank = Rank::MAX;
+    path.insert(current, rank);
     while let Some(&next) = parent.get(&current) {
         current = next;
-        nodes.push(current);
-    }
-
-    let mut path = HashMap::with_capacity(nodes.len());
-    let mut rank = Rank::MAX;
-    for &node in &nodes {
-        path.insert(node, rank);
         rank -= 1;
+        path.insert(current, rank);
+    }
+    path
+}
+
+pub(crate) fn reconstruct_indexed_trace_path(destination: Node, parent: &[Option<Node>], cols: usize) -> Trace {
+    let mut path = HashMap::new();
+    let mut current = destination;
+    let mut rank = Rank::MAX;
+    path.insert(current, rank);
+    while let Some(previous) = parent[current.row * cols + current.col] {
+        current = previous;
+        rank -= 1;
+        path.insert(current, rank);
     }
     path
 }
@@ -76,6 +96,23 @@ mod tests {
         assert_eq!(path, vec![a, b, c]);
 
         let trace = reconstruct_trace_path(c, &parent);
+        assert_eq!(trace.get(&c), Some(&Rank::MAX));
+        assert_eq!(trace.get(&b), Some(&(Rank::MAX - 1)));
+        assert_eq!(trace.get(&a), Some(&(Rank::MAX - 2)));
+    }
+
+    #[test]
+    fn reconstruct_indexed_helpers_build_expected_sequences() {
+        let f = NodeFactory::new(3, 3);
+        let a = f.at(0, 0).unwrap();
+        let b = f.at(0, 1).unwrap();
+        let c = f.at(0, 2).unwrap();
+        let mut parent = vec![None; 9];
+        parent[b.row * 3 + b.col] = Some(a);
+        parent[c.row * 3 + c.col] = Some(b);
+
+        assert_eq!(reconstruct_indexed_path(c, &parent, 3), vec![a, b, c]);
+        let trace = reconstruct_indexed_trace_path(c, &parent, 3);
         assert_eq!(trace.get(&c), Some(&Rank::MAX));
         assert_eq!(trace.get(&b), Some(&(Rank::MAX - 1)));
         assert_eq!(trace.get(&a), Some(&(Rank::MAX - 2)));

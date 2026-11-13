@@ -107,35 +107,53 @@ impl Node {
         (self - (steps, 0))? + (0, steps)
     }
 
-    pub fn neighbours(self, unit_shape: &UnitShape) -> Vec<Node> {
-        let opts: Vec<Option<Node>> = match unit_shape {
+    pub fn neighbours_iter(self, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'static {
+        let opts: [Option<Node>; 8] = match unit_shape {
             UnitShape::Triangle => match self.row % 4 {
-                0 => vec![self.down(1), self.left_down(1), self.up(1)],
-                1 => vec![self.right_up(1), self.down(1), self.up(1)],
-                2 => vec![self.right_down(1), self.down(1), self.up(1)],
-                3 => vec![self.up(1), self.down(1), self.left_up(1)],
+                0 => [self.down(1), self.left_down(1), self.up(1), None, None, None, None, None],
+                1 => [self.right_up(1), self.down(1), self.up(1), None, None, None, None, None],
+                2 => [self.right_down(1), self.down(1), self.up(1), None, None, None, None, None],
+                3 => [self.up(1), self.down(1), self.left_up(1), None, None, None, None, None],
                 _ => unreachable!(),
             },
             UnitShape::Square | UnitShape::Octagon => {
-                vec![self.right(1), self.down(1), self.left(1), self.up(1)]
+                [self.right(1), self.down(1), self.left(1), self.up(1), None, None, None, None]
             }
             UnitShape::Rhombus => {
                 if self.row.is_even() {
-                    vec![self.down(1), self.left_down(1), self.left_up(1), self.up(1)]
+                    [self.down(1), self.left_down(1), self.left_up(1), self.up(1), None, None, None, None]
                 } else {
-                    vec![self.right_down(1), self.down(1), self.up(1), self.right_up(1)]
+                    [self.right_down(1), self.down(1), self.up(1), self.right_up(1), None, None, None, None]
                 }
             }
             UnitShape::Hexagon => {
                 if self.row.is_even() {
-                    vec![self.right(1), self.down(1), self.left_down(1), self.left(1), self.left_up(1), self.up(1)]
+                    [
+                        self.right(1),
+                        self.down(1),
+                        self.left_down(1),
+                        self.left(1),
+                        self.left_up(1),
+                        self.up(1),
+                        None,
+                        None,
+                    ]
                 } else {
-                    vec![self.right(1), self.right_down(1), self.down(1), self.left(1), self.up(1), self.right_up(1)]
+                    [
+                        self.right(1),
+                        self.right_down(1),
+                        self.down(1),
+                        self.left(1),
+                        self.up(1),
+                        self.right_up(1),
+                        None,
+                        None,
+                    ]
                 }
             }
             UnitShape::OctagonSquare => {
                 if self.row.is_even() {
-                    vec![
+                    [
                         self.right(1),
                         self.down(1),
                         self.down(2),
@@ -146,26 +164,47 @@ impl Node {
                         self.up(1),
                     ]
                 } else {
-                    vec![self.right_down(1), self.down(1), self.up(1), self.right_up(1)]
+                    [self.right_down(1), self.down(1), self.up(1), self.right_up(1), None, None, None, None]
                 }
             }
             UnitShape::HexagonRectangle => {
                 if self.row.is_even() {
-                    vec![self.right(1), self.down(1), self.left_down(1), self.left(1), self.left_up(1), self.up(1)]
+                    [
+                        self.right(1),
+                        self.down(1),
+                        self.left_down(1),
+                        self.left(1),
+                        self.left_up(1),
+                        self.up(1),
+                        None,
+                        None,
+                    ]
                 } else {
-                    vec![self.right_down(1), self.down(1), self.up(1), self.right_up(1)]
+                    [self.right_down(1), self.down(1), self.up(1), self.right_up(1), None, None, None, None]
                 }
             }
         };
-        opts.into_iter().flatten().collect()
+        opts.into_iter().flatten()
+    }
+
+    pub fn neighbours(self, unit_shape: &UnitShape) -> Vec<Node> {
+        self.neighbours_iter(unit_shape).collect()
+    }
+
+    pub fn neighbours_open_iter<'a>(self, maze: &'a Maze, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'a {
+        self.neighbours_iter(unit_shape).filter(move |node| maze[*node] == OPEN)
+    }
+
+    pub fn neighbours_block_iter<'a>(self, maze: &'a Maze, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'a {
+        self.neighbours_iter(unit_shape).filter(move |node| maze[*node] == BLOCK)
     }
 
     pub fn neighbours_open(self, maze: &Maze, unit_shape: &UnitShape) -> Vec<Node> {
-        self.neighbours(unit_shape).into_iter().filter(|p| maze[*p] == OPEN).collect()
+        self.neighbours_open_iter(maze, unit_shape).collect()
     }
 
     pub fn neighbours_block(self, maze: &Maze, unit_shape: &UnitShape) -> Vec<Node> {
-        self.neighbours(unit_shape).into_iter().filter(|p| maze[*p] == BLOCK).collect()
+        self.neighbours_block_iter(maze, unit_shape).collect()
     }
 }
 
@@ -299,6 +338,27 @@ mod tests {
             center_odd.neighbours(&UnitShape::Rhombus),
             vec![f.at(4, 3).unwrap(), f.at(4, 2).unwrap(), f.at(2, 2).unwrap(), f.at(2, 3).unwrap()]
         );
+    }
+
+    #[test]
+    fn neighbour_iterators_match_allocating_helpers() {
+        let factory = NodeFactory::new(5, 5);
+        for shape in [
+            UnitShape::Triangle,
+            UnitShape::Square,
+            UnitShape::Rhombus,
+            UnitShape::Hexagon,
+            UnitShape::HexagonRectangle,
+            UnitShape::Octagon,
+            UnitShape::OctagonSquare,
+        ] {
+            for row in 0..5 {
+                for col in 0..5 {
+                    let node = factory.at(row, col).unwrap();
+                    assert_eq!(node.neighbours_iter(&shape).collect::<Vec<_>>(), node.neighbours(&shape));
+                }
+            }
+        }
     }
 
     #[test]
