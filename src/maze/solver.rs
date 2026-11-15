@@ -1,7 +1,7 @@
 use super::helper::{emit_step, reconstruct_indexed_path, reconstruct_indexed_trace_path, reconstruct_path, validate};
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
-use super::{NodeHeuFn, OPEN, Pop, Push, Trace, Tracer};
+use super::{NodeHeuFn, OPEN, Pop, Push, Rank, Trace, Tracer};
 use crate::maze::node::{DNodeWeightedForward, Node};
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
@@ -215,6 +215,24 @@ fn single_step(node: Node, tracer: &mut Option<Tracer>, emit: &mut dyn FnMut(Tra
     }
 }
 
+fn wall_follower_step(path: &[Node], tracer: &mut Option<Tracer>, emit: &mut dyn FnMut(Trace), needs_trace: bool) {
+    if needs_trace {
+        let step: Trace = path
+            .iter()
+            .rev()
+            .scan(Rank::MAX, |rank, &node| {
+                let entry = (node, *rank);
+                *rank = (*rank - 1).max(0);
+                Some(entry)
+            })
+            .collect();
+        if let Some(tracer) = tracer {
+            tracer.push(step.clone());
+        }
+        emit(step);
+    }
+}
+
 /// Repeatedly fills dead ends (open cells with at most one open neighbour, other than the
 /// endpoints) in the source's region; what remains holds every route, and the shortest one is
 /// returned. Correct on mazes with loops.
@@ -323,7 +341,7 @@ fn wall_follower_impl(
     let mut current = source;
     let mut back: Option<Node> = None;
 
-    single_step(current, tracer, emit, needs_trace);
+    wall_follower_step(&path, tracer, emit, needs_trace);
     while current != destination {
         if !state_seen.insert((current, back)) {
             return Vec::new();
@@ -350,7 +368,7 @@ fn wall_follower_impl(
         }
         back = Some(current);
         current = next;
-        single_step(current, tracer, emit, needs_trace);
+        wall_follower_step(&path, tracer, emit, needs_trace);
     }
     path
 }
@@ -668,6 +686,70 @@ mod tests {
                 .windows(2)
                 .all(|pair| pair[0].neighbours_open_iter(maze, &maze.unit_shape).any(|n| n == pair[1]))
             && path.iter().collect::<HashSet<_>>().len() == path.len()
+    }
+
+    #[test]
+    fn wall_follower_emits_ranked_paths_and_erases_backtracked_nodes() {
+        let maze = Maze::from(
+            UnitShape::Square,
+            vec![vec![BLOCK, BLOCK, BLOCK], vec![OPEN, OPEN, OPEN], vec![BLOCK, BLOCK, BLOCK]],
+        );
+        let factory = NodeFactory::new(3, 3);
+        let source = factory.at(1, 1).unwrap();
+        let dead_end = factory.at(1, 0).unwrap();
+        let destination = factory.at(1, 2).unwrap();
+        let mut trace = Some(Vec::new());
+        let path = wall_follower(&maze, source, destination, &mut trace);
+        let mut stream = Vec::new();
+        let streamed_path = wall_follower_stream(&maze, source, destination, &mut |step| stream.push(step));
+
+        assert_eq!(path, vec![source, destination]);
+        assert_eq!(streamed_path, path);
+        assert_eq!(wall_follower(&maze, source, destination, &mut None), path);
+        assert_eq!(
+            stream,
+            vec![
+                HashMap::from([(source, Rank::MAX)]),
+                HashMap::from([(source, Rank::MAX - 1), (dead_end, Rank::MAX)]),
+                HashMap::from([(source, Rank::MAX)]),
+                HashMap::from([(source, Rank::MAX - 1), (destination, Rank::MAX)]),
+            ]
+        );
+        assert_eq!(trace.unwrap(), stream);
+    }
+
+    #[test]
+    fn wall_follower_emits_source_peak_when_stationary_or_blocked() {
+        let maze = Maze::from(UnitShape::Square, vec![vec![OPEN, BLOCK, OPEN]]);
+        let factory = NodeFactory::new(1, 3);
+        let source = factory.at(0, 0).unwrap();
+        let destination = factory.at(0, 2).unwrap();
+
+        for (target, expected_path) in [(source, vec![source]), (destination, Vec::new())] {
+            let mut steps = Vec::new();
+            let path = wall_follower_stream(&maze, source, target, &mut |step| steps.push(step));
+            assert_eq!(path, expected_path);
+            assert_eq!(steps, vec![HashMap::from([(source, Rank::MAX)])]);
+        }
+    }
+
+    #[test]
+    fn wall_follower_ranks_the_entire_forward_path() {
+        let maze = open_grid(1, 5);
+        let factory = NodeFactory::new(1, 5);
+        let source = factory.at(0, 0).unwrap();
+        let destination = factory.at(0, 4).unwrap();
+        let mut steps = Vec::new();
+        let path = wall_follower_stream(&maze, source, destination, &mut |step| steps.push(step));
+
+        assert_eq!(path, (0..5).map(|col| factory.at(0, col).unwrap()).collect::<Vec<_>>());
+        assert_eq!(steps.len(), path.len());
+        for (index, step) in steps.iter().enumerate() {
+            assert_eq!(step.len(), index + 1);
+            for (position, node) in path[..=index].iter().enumerate() {
+                assert_eq!(step[node], Rank::MAX - (index - position) as Rank);
+            }
+        }
     }
 
     #[test]
