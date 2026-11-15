@@ -1,6 +1,6 @@
 command = "create"
 zoom = 0.1
-colors = "assets/scheme/twilight-aurora.toml"
+colors = "assets/scheme/0.toml"
 show_perimeter = false
 
 [create]

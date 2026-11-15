@@ -9,7 +9,7 @@ procedure = "a-star"
 heuristic_function = "octile"
 all_paths = false
 # max_paths = 100 # Only valid when all_paths = true.
-verbose = false
+verbose = true
 fps = 195.0
 start = "4,4"
 end = "231,341"
