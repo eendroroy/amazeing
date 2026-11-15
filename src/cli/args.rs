@@ -169,9 +169,9 @@ pub enum ArgUnitShape {
     Octagon,
     #[clap(alias = "os")]
     OctagonSquare,
-    #[clap(alias = "bk")]
+    #[clap(alias = "b")]
     Brick,
-    #[clap(alias = "cp")]
+    #[clap(alias = "c")]
     Cairo,
     #[clap(alias = "hb")]
     Herringbone,
@@ -354,6 +354,50 @@ mod tests {
                 assert!(!create.verbose);
             }
             _ => panic!("expected create command"),
+        }
+    }
+
+    #[test]
+    fn removed_layout_arguments_are_rejected() {
+        for option in ["--layout", "--rings"] {
+            assert!(
+                AmazeingArgs::try_parse_from(["amazeing", "create", "--rows", "9", "--cols", "11", option, "value"])
+                    .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn parse_unit_shape_short_values() {
+        for (alias, expected) in [
+            ("os", ArgUnitShape::OctagonSquare),
+            ("b", ArgUnitShape::Brick),
+            ("c", ArgUnitShape::Cairo),
+            ("hb", ArgUnitShape::Herringbone),
+        ] {
+            let parsed =
+                AmazeingArgs::try_parse_from(["amazeing", "create", "--rows", "31", "--cols", "31", "-u", alias])
+                    .unwrap();
+            match parsed.command {
+                ArgCommand::Create(create) => assert_eq!(create.unit_shape, expected),
+                _ => panic!("expected create command"),
+            }
+        }
+
+        for removed_alias in ["bk", "cp"] {
+            assert!(
+                AmazeingArgs::try_parse_from([
+                    "amazeing",
+                    "create",
+                    "--rows",
+                    "31",
+                    "--cols",
+                    "31",
+                    "-u",
+                    removed_alias,
+                ])
+                .is_err()
+            );
         }
     }
 
