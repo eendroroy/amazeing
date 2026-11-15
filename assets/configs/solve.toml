@@ -1,0 +1,16 @@
+command = "solve"
+zoom = 0.1
+colors = "assets/scheme/0.toml"
+show_perimeter = false
+
+[solve]
+maze = "assets/maze/027_240_350_cairo.maze"
+procedure = "a-star"
+heuristic_function = "octile"
+all_paths = false
+# max_paths = 100 # Only valid when all_paths = true.
+verbose = false
+fps = 195.0
+start = "4,4"
+end = "231,341"
+effect = []

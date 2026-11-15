@@ -1,0 +1,18 @@
+command = "create"
+zoom = 0.1
+colors = "assets/scheme/twilight-aurora.toml"
+show_perimeter = false
+
+[create]
+maze = "assets/maze/027_240_350_cairo.maze"
+unit_shape = "cairo"
+rows = 240
+cols = 350
+procedure = "dfs"
+heuristic_function = "dijkstra"
+jumble_factor = 2
+max_extra_cycles = 3
+weight_direction = "backward"
+verbose = true
+fps = 255.0
+#effect = ["torch", "fish-eye", "glow", "shockwave-pulse", "gravity-well", "chromatic-wave"]
