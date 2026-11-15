@@ -1,6 +1,6 @@
 command = "solve"
 zoom = 0.1
-colors = "assets/scheme/0.toml"
+colors = "assets/scheme/reddish_yellow.toml"
 show_perimeter = false
 
 [solve]
