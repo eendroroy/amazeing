@@ -26,6 +26,8 @@ amzeing --help
 | `Ctrl`+`S` | Save the maze | Non-simulation create with a `--maze` path; view update mode |
 | `Space` | Start generation or a solve simulation; pause/resume a running simulation | Create; solve simulation (`--verbose`/`-v`) |
 | `R` | Reset the simulation and clear selections | Create and solve simulations |
+| Hold `F` and move mouse | Move the source to an open cell under the mouse | Non-simulation solve |
+| Hold `Shift`+`F` and move mouse | Move the destination to an open cell under the mouse | Non-simulation solve |
 | Left click | Toggle a source in create; select a source in solve | Create and solve |
 | `Shift`+left click | Select the destination | Create and solve |
 | Left click / `Shift`+left click | Open / block a cell | View update mode (`--update`/`-u`) |
