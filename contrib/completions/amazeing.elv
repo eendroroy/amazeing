@@ -18,6 +18,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
     }
     var completions = [
         &'amazeing'= {
+            cand --config 'TOML file containing command options'
             cand -Z 'Display size (zoom)'
             cand --zoom 'Display size (zoom)'
             cand -C 'Color file (.toml) path'
@@ -58,6 +59,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --fps 'Frame rate per second (controls simulation speed); only valid with --verbose'
             cand -E 'Visual effect to apply during simulation; only valid with --verbose'
             cand --effect 'Visual effect to apply during simulation; only valid with --verbose'
+            cand --config 'TOML file containing command options'
             cand -Z 'Display size (zoom)'
             cand --zoom 'Display size (zoom)'
             cand -C 'Color file (.toml) path'
@@ -91,6 +93,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --fps 'Frame rate per second (controls simulation speed); only valid with --verbose'
             cand -E 'Visual effect to apply during simulation; only valid with --verbose'
             cand --effect 'Visual effect to apply during simulation; only valid with --verbose'
+            cand --config 'TOML file containing command options'
             cand -Z 'Display size (zoom)'
             cand --zoom 'Display size (zoom)'
             cand -C 'Color file (.toml) path'
@@ -105,6 +108,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;view'= {
             cand -m 'Maze file path'
             cand --maze 'Maze file path'
+            cand --config 'TOML file containing command options'
             cand -Z 'Display size (zoom)'
             cand --zoom 'Display size (zoom)'
             cand -C 'Color file (.toml) path'
@@ -119,6 +123,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;V'= {
             cand -m 'Maze file path'
             cand --maze 'Maze file path'
+            cand --config 'TOML file containing command options'
             cand -Z 'Display size (zoom)'
             cand --zoom 'Display size (zoom)'
             cand -C 'Color file (.toml) path'
@@ -133,6 +138,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;solve'= {
             cand -m 'Maze file path'
             cand --maze 'Maze file path'
+            cand --start 'Initial source cell as zero-based ROW,COL'
+            cand --end 'Initial destination cell as zero-based ROW,COL'
             cand -p 'Maze Solving Procedure'
             cand --procedure 'Maze Solving Procedure'
             cand -H 'Heuristic function (to use with AStar)'
@@ -142,6 +149,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --fps 'Frame rate per second (controls simulation speed); only valid with --verbose'
             cand -E 'Visual effect to apply during simulation; only valid with --verbose'
             cand --effect 'Visual effect to apply during simulation; only valid with --verbose'
+            cand --config 'TOML file containing command options'
             cand -Z 'Display size (zoom)'
             cand --zoom 'Display size (zoom)'
             cand -C 'Color file (.toml) path'
@@ -157,6 +165,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;S'= {
             cand -m 'Maze file path'
             cand --maze 'Maze file path'
+            cand --start 'Initial source cell as zero-based ROW,COL'
+            cand --end 'Initial destination cell as zero-based ROW,COL'
             cand -p 'Maze Solving Procedure'
             cand --procedure 'Maze Solving Procedure'
             cand -H 'Heuristic function (to use with AStar)'
@@ -166,6 +176,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --fps 'Frame rate per second (controls simulation speed); only valid with --verbose'
             cand -E 'Visual effect to apply during simulation; only valid with --verbose'
             cand --effect 'Visual effect to apply during simulation; only valid with --verbose'
+            cand --config 'TOML file containing command options'
             cand -Z 'Display size (zoom)'
             cand --zoom 'Display size (zoom)'
             cand -C 'Color file (.toml) path'

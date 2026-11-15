@@ -1,6 +1,6 @@
 # Print an optspec for argparse to handle cmd's options that are independent of any subcommand.
 function __fish_amazeing_global_optspecs
-	string join \n Z/zoom= C/colors= P/show-perimeter h/help V/version
+	string join \n config= Z/zoom= C/colors= P/show-perimeter h/help V/version
 end
 
 function __fish_amazeing_needs_command
@@ -24,6 +24,7 @@ function __fish_amazeing_using_subcommand
 	contains -- $cmd[1] $argv
 end
 
+complete -c amazeing -n "__fish_amazeing_needs_command" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_needs_command" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_needs_command" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_needs_command" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
@@ -76,6 +77,7 @@ glow\t'Glow effect: the visiting-peak color bleeds / glows onto nearby cells, wi
 shockwave-pulse\t'Shockwave-pulse effect: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance'
 gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp'
 chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand create" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s v -l verbose -d 'Show a simulation of the generation process'
@@ -121,24 +123,29 @@ glow\t'Glow effect: the visiting-peak color bleeds / glows onto nearby cells, wi
 shockwave-pulse\t'Shockwave-pulse effect: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance'
 gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp'
 chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s v -l verbose -d 'Show a simulation of the generation process'
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand view" -s m -l maze -d 'Maze file path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand view" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand view" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand view" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand view" -s u -l update -d 'View and update'
 complete -c amazeing -n "__fish_amazeing_using_subcommand view" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand view" -s h -l help -d 'Print help'
 complete -c amazeing -n "__fish_amazeing_using_subcommand V" -s m -l maze -d 'Maze file path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand V" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand V" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand V" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand V" -s u -l update -d 'View and update'
 complete -c amazeing -n "__fish_amazeing_using_subcommand V" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand V" -s h -l help -d 'Print help'
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s m -l maze -d 'Maze file path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l start -d 'Initial source cell as zero-based ROW,COL' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l end -d 'Initial destination cell as zero-based ROW,COL' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s p -l procedure -d 'Maze Solving Procedure' -r -f -a "bfs\t''
 dfs\t''
 prim\t''
@@ -164,6 +171,7 @@ glow\t'Glow effect: the visiting-peak color bleeds / glows onto nearby cells, wi
 shockwave-pulse\t'Shockwave-pulse effect: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance'
 gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp'
 chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l all-paths -d 'Find and show every simple path (alternative routes) from source to destination'
@@ -171,6 +179,8 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s v -l verbose
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s m -l maze -d 'Maze file path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l start -d 'Initial source cell as zero-based ROW,COL' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l end -d 'Initial destination cell as zero-based ROW,COL' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s p -l procedure -d 'Maze Solving Procedure' -r -f -a "bfs\t''
 dfs\t''
 prim\t''
@@ -196,6 +206,7 @@ glow\t'Glow effect: the visiting-peak color bleeds / glows onto nearby cells, wi
 shockwave-pulse\t'Shockwave-pulse effect: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance'
 gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp'
 chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l all-paths -d 'Find and show every simple path (alternative routes) from source to destination'

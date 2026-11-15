@@ -15,6 +15,7 @@ _amazeing() {
 
     local context curcontext="$curcontext" state line
     _arguments "${_arguments_options[@]}" : \
+'--config=[TOML file containing command options]:FILE:_files' \
 '-Z+[Display size (zoom)]:ZOOM:_default' \
 '--zoom=[Display size (zoom)]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
@@ -77,6 +78,7 @@ glow\:"Glow effect\: the visiting-peak color bleeds / glows onto nearby cells, w
 shockwave-pulse\:"Shockwave-pulse effect\: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance"
 gravity-well\:"Gravity-well effect\: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp"
 chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement"))' \
+'--config=[TOML file containing command options]:FILE:_files' \
 '-Z+[Display size (zoom)]:ZOOM:_default' \
 '--zoom=[Display size (zoom)]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
@@ -132,6 +134,7 @@ glow\:"Glow effect\: the visiting-peak color bleeds / glows onto nearby cells, w
 shockwave-pulse\:"Shockwave-pulse effect\: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance"
 gravity-well\:"Gravity-well effect\: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp"
 chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement"))' \
+'--config=[TOML file containing command options]:FILE:_files' \
 '-Z+[Display size (zoom)]:ZOOM:_default' \
 '--zoom=[Display size (zoom)]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
@@ -148,6 +151,7 @@ chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outwar
 _arguments "${_arguments_options[@]}" : \
 '-m+[Maze file path]:MAZE:_files' \
 '--maze=[Maze file path]:MAZE:_files' \
+'--config=[TOML file containing command options]:FILE:_files' \
 '-Z+[Display size (zoom)]:ZOOM:_default' \
 '--zoom=[Display size (zoom)]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
@@ -164,6 +168,7 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-m+[Maze file path]:MAZE:_files' \
 '--maze=[Maze file path]:MAZE:_files' \
+'--config=[TOML file containing command options]:FILE:_files' \
 '-Z+[Display size (zoom)]:ZOOM:_default' \
 '--zoom=[Display size (zoom)]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
@@ -180,6 +185,8 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-m+[Maze file path]:MAZE:_files' \
 '--maze=[Maze file path]:MAZE:_files' \
+'--start=[Initial source cell as zero-based ROW,COL]:ROW,COL:_default' \
+'--end=[Initial destination cell as zero-based ROW,COL]:ROW,COL:_default' \
 '-p+[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
 '--procedure=[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
 '-H+[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
@@ -209,6 +216,7 @@ glow\:"Glow effect\: the visiting-peak color bleeds / glows onto nearby cells, w
 shockwave-pulse\:"Shockwave-pulse effect\: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance"
 gravity-well\:"Gravity-well effect\: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp"
 chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement"))' \
+'--config=[TOML file containing command options]:FILE:_files' \
 '-Z+[Display size (zoom)]:ZOOM:_default' \
 '--zoom=[Display size (zoom)]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
@@ -226,6 +234,8 @@ chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outwar
 _arguments "${_arguments_options[@]}" : \
 '-m+[Maze file path]:MAZE:_files' \
 '--maze=[Maze file path]:MAZE:_files' \
+'--start=[Initial source cell as zero-based ROW,COL]:ROW,COL:_default' \
+'--end=[Initial destination cell as zero-based ROW,COL]:ROW,COL:_default' \
 '-p+[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
 '--procedure=[Maze Solving Procedure]:PROCEDURE:(bfs dfs prim greedy-best-first beam-search a-star kruskal growing-tree hunt-and-kill dead-end-filling wall-follower)' \
 '-H+[Heuristic function (to use with AStar)]:HEURISTIC_FUNCTION:((manhattan\:""
@@ -255,6 +265,7 @@ glow\:"Glow effect\: the visiting-peak color bleeds / glows onto nearby cells, w
 shockwave-pulse\:"Shockwave-pulse effect\: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance"
 gravity-well\:"Gravity-well effect\: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp"
 chromatic-wave\:"Chromatic-wave effect\: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement"))' \
+'--config=[TOML file containing command options]:FILE:_files' \
 '-Z+[Display size (zoom)]:ZOOM:_default' \
 '--zoom=[Display size (zoom)]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \

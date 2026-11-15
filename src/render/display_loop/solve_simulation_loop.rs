@@ -11,10 +11,16 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 use super::worker::{self, Event as SolveEvent};
 
-pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene) {
+pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene, start: Option<Node>, end: Option<Node>) {
     let initial_maze = scene.maze.clone();
-    let sources: &mut Vec<Node> = &mut vec![];
-    let mut destination: Option<Node> = None;
+    let sources: &mut Vec<Node> = &mut start.into_iter().collect();
+    let mut destination = end;
+    if let Some(start) = start {
+        scene.display_source(start);
+    }
+    if let Some(end) = end {
+        scene.display_destination(end);
+    }
 
     let mut solve_events: Option<Receiver<SolveEvent<Vec<Node>>>> = None;
 

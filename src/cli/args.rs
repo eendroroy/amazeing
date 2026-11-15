@@ -7,6 +7,7 @@ use clap::builder::styling::{
 use clap::{Parser, Subcommand, ValueEnum};
 use std::fmt::Display;
 use std::path::PathBuf;
+use std::str::FromStr;
 
 pub const CLAP_STYLE: Styles = Styles::styled()
     .header(Style::new().bold().fg_color(Some(Ansi(Green))))
@@ -25,6 +26,10 @@ pub const CLAP_STYLE: Styles = Styles::styled()
 pub struct AmazeingArgs {
     #[clap(subcommand)]
     pub command: ArgCommand,
+
+    /// TOML file containing command options
+    #[clap(global = true, long, display_order = 100, value_name = "FILE")]
+    pub config: Option<PathBuf>,
 
     /// Display size (zoom)
     #[clap(global = true, long, short = 'Z', display_order = 101, default_value_t = 1f32)]
@@ -125,6 +130,14 @@ pub struct SolveArgs {
     #[clap(long, short)]
     pub maze: PathBuf,
 
+    /// Initial source cell as zero-based ROW,COL
+    #[clap(long, value_name = "ROW,COL")]
+    pub start: Option<SolveCoordinate>,
+
+    /// Initial destination cell as zero-based ROW,COL
+    #[clap(long, value_name = "ROW,COL")]
+    pub end: Option<SolveCoordinate>,
+
     /// Maze Solving Procedure
     #[clap(long, short, default_value_t = ArgProcedure::Dfs)]
     pub procedure: ArgProcedure,
@@ -152,6 +165,23 @@ pub struct SolveArgs {
     /// Visual effect to apply during simulation; only valid with --verbose
     #[clap(long, short = 'E', display_order = 104, value_name = "Effect", action = clap::ArgAction::Append, requires = "verbose")]
     pub effect: Vec<ArgEffect>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SolveCoordinate {
+    pub row: usize,
+    pub col: usize,
+}
+
+impl FromStr for SolveCoordinate {
+    type Err = &'static str;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let (row, col) = value.split_once(',').ok_or("expected zero-based ROW,COL")?;
+        let row = row.trim().parse().map_err(|_| "row must be a non-negative integer")?;
+        let col = col.trim().parse().map_err(|_| "column must be a non-negative integer")?;
+        Ok(Self { row, col })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, ValueEnum, Default)]
@@ -335,6 +365,31 @@ mod tests {
     use super::*;
     use clap::Parser;
     use std::path::Path;
+
+    #[test]
+    fn solve_coordinates_parse_independently_and_reject_invalid_values() {
+        for (start, end) in [(None, None), (Some("1,2"), None), (None, Some("3,4")), (Some("1,2"), Some("3,4"))] {
+            let mut args = vec!["amazeing", "solve", "--maze", "maze.maze"];
+            if let Some(start) = start {
+                args.extend(["--start", start]);
+            }
+            if let Some(end) = end {
+                args.extend(["--end", end]);
+            }
+            let parsed = AmazeingArgs::try_parse_from(args).unwrap();
+            let ArgCommand::Solve(solve) = parsed.command else {
+                panic!("expected solve command");
+            };
+            assert_eq!(solve.start, start.map(|value| value.parse().unwrap()));
+            assert_eq!(solve.end, end.map(|value| value.parse().unwrap()));
+        }
+        for value in ["1", "1,", ",2", "-1,2", "1,2,3", "x,2", "1.5,2"] {
+            assert!(
+                AmazeingArgs::try_parse_from(["amazeing", "solve", "--maze", "maze.maze", "--start", value]).is_err(),
+                "{value}"
+            );
+        }
+    }
 
     #[test]
     fn parse_create_with_defaults() {

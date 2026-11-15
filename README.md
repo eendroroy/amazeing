@@ -33,6 +33,13 @@ amzeing --help
 Select sources and the destination before starting generation. A destination is required for `a-star`
 generation. Non-simulation solve runs automatically once a source and destination are selected.
 
+For solving, optional `--start ROW,COL` and `--end ROW,COL` select zero-based maze cells, for example
+`amazeing solve --maze assets/maze/001_005_005_square.maze --start 0,0 --end 4,4`.
+Each must be an open cell within the maze. Either endpoint may be omitted and selected with the mouse.
+With both supplied, non-simulation solving starts automatically; in simulation press `Space` to start as usual.
+In simulation, reset clears both selections. In a config file, use `start = "0,0"` and `end = "4,4"` in `[solve]`;
+see `assets/configs/solve-endpoints.toml`.
+
 To add occasional alternative routes, pass `create --max-extra-cycles N`. The default is `0`, which leaves
 generation unchanged. Eligible blocked cells connect only to an existing component. Cells adding one independent
 cycle are preferred; a cell adding multiple cycles can be used if it fits the remaining budget. The randomized,
@@ -51,6 +58,37 @@ reached a notice is printed and the shortest route is still included.
 When run in a terminal, missing mandatory values (the command, `--rows`/`--cols` for `create`, `--maze` for
 `view`/`solve`, and `--maze` for `create` without `--verbose`) are asked interactively; invalid answers are asked
 again. When stdin or stdout is not a terminal, the usual argument error is shown instead.
+
+All command parameters can also be supplied in a TOML file with `--config`:
+
+```toml
+command = "create"
+zoom = 1.5
+show_perimeter = true
+
+[create]
+rows = 20
+cols = 30
+maze = "maze.maze"
+unit_shape = "hexagon"
+procedure = "dfs"
+```
+
+Run it with `amazeing --config maze.toml`. The file uses root-level keys for global options and a `[create]`,
+`[view]`, or `[solve]` table for that command's options. TOML keys use the CLI option names with underscores
+(for example, `show_perimeter` for `--show-perimeter`); list-valued options such as `effect` use TOML arrays.
+Command-line options may be added to override values in the file, but the command must match the file's
+`command`. CLI options take precedence over config values.
+For `create` and `solve`, a config file's `fps` is ignored when `verbose = false`, unless `--verbose` is
+provided on the command line. An explicit CLI `--fps` still requires `--verbose`.
+
+Example configurations for each command are available in `assets/configs/`. Run these from the repository root
+so their relative paths resolve correctly:
+
+```sh
+amazeing --config assets/configs/create.toml
+amazeing --config assets/configs/solve.toml
+```
 
 ### Algorithm behavior
 

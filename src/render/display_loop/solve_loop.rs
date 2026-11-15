@@ -9,9 +9,16 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 /// Background search for alternative paths plus the endpoints it was started for.
 type PendingPaths = (Receiver<Vec<Vec<Node>>>, Node, Node);
 
-pub(crate) async fn solve_loop(scene: &mut MazeScene) {
-    let sources = &mut vec![];
-    let mut destination: Option<Node> = None;
+pub(crate) async fn solve_loop(scene: &mut MazeScene, start: Option<Node>, end: Option<Node>) {
+    let sources = &mut start.into_iter().collect::<Vec<_>>();
+    let mut destination = end;
+    if let Some(start) = start {
+        scene.display_source(start);
+    }
+    if let Some(end) = end {
+        scene.display_destination(end);
+    }
+    let mut initial_selection = start.is_some() && end.is_some();
     let mut path: Vec<Node> = vec![];
     let mut alternatives: Vec<Vec<Node>> = vec![];
     let mut pending: Option<PendingPaths> = None;
@@ -26,9 +33,12 @@ pub(crate) async fn solve_loop(scene: &mut MazeScene) {
             break;
         }
 
-        if is_mouse_button_pressed(MouseButton::Left) {
+        let clicked = is_mouse_button_pressed(MouseButton::Left);
+        if clicked {
             handle_mouse_click(scene, sources, &mut destination, mouse_position());
-
+        }
+        if clicked || initial_selection {
+            initial_selection = false;
             if !sources.is_empty()
                 && let Some(destination) = destination
             {

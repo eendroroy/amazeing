@@ -56,12 +56,16 @@ _amazeing() {
 
     case "${cmd}" in
         amazeing)
-            opts="-Z -C -P -h -V --zoom --colors --show-perimeter --help --version create C view V solve S help"
+            opts="-Z -C -P -h -V --config --zoom --colors --show-perimeter --help --version create C view V solve S help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
+                --config)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
                 --zoom)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
@@ -86,7 +90,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__create)
-            opts="-u -m -r -c -p -H -j -w -v -F -E -Z -C -P -h --unit-shape --maze --rows --cols --procedure --heuristic-function --jumble-factor --max-extra-cycles --weight-direction --verbose --fps --effect --zoom --colors --show-perimeter --help"
+            opts="-u -m -r -c -p -H -j -w -v -F -E -Z -C -P -h --unit-shape --maze --rows --cols --procedure --heuristic-function --jumble-factor --max-extra-cycles --weight-direction --verbose --fps --effect --config --zoom --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -174,6 +178,10 @@ _amazeing() {
                     ;;
                 -E)
                     COMPREPLY=($(compgen -W "torch fish-eye glow shockwave-pulse gravity-well chromatic-wave" -- "${cur}"))
+                    return 0
+                    ;;
+                --config)
+                    COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
                 --zoom)
@@ -270,7 +278,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__solve)
-            opts="-m -p -H -v -F -E -Z -C -P -h --maze --procedure --heuristic-function --all-paths --max-paths --verbose --fps --effect --zoom --colors --show-perimeter --help"
+            opts="-m -p -H -v -F -E -Z -C -P -h --maze --start --end --procedure --heuristic-function --all-paths --max-paths --verbose --fps --effect --config --zoom --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -281,6 +289,14 @@ _amazeing() {
                     return 0
                     ;;
                 -m)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --start)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --end)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -320,6 +336,10 @@ _amazeing() {
                     COMPREPLY=($(compgen -W "torch fish-eye glow shockwave-pulse gravity-well chromatic-wave" -- "${cur}"))
                     return 0
                     ;;
+                --config)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
                 --zoom)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
@@ -344,7 +364,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__view)
-            opts="-m -u -Z -C -P -h --maze --update --zoom --colors --show-perimeter --help"
+            opts="-m -u -Z -C -P -h --maze --update --config --zoom --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -355,6 +375,10 @@ _amazeing() {
                     return 0
                     ;;
                 -m)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --config)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

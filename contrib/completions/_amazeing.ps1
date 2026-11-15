@@ -21,6 +21,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
 
     $completions = @(switch ($command) {
         'amazeing' {
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'TOML file containing command options')
             [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
@@ -62,6 +63,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--fps', '--fps', [CompletionResultType]::ParameterName, 'Frame rate per second (controls simulation speed); only valid with --verbose')
             [CompletionResult]::new('-E', '-E ', [CompletionResultType]::ParameterName, 'Visual effect to apply during simulation; only valid with --verbose')
             [CompletionResult]::new('--effect', '--effect', [CompletionResultType]::ParameterName, 'Visual effect to apply during simulation; only valid with --verbose')
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'TOML file containing command options')
             [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
@@ -96,6 +98,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--fps', '--fps', [CompletionResultType]::ParameterName, 'Frame rate per second (controls simulation speed); only valid with --verbose')
             [CompletionResult]::new('-E', '-E ', [CompletionResultType]::ParameterName, 'Visual effect to apply during simulation; only valid with --verbose')
             [CompletionResult]::new('--effect', '--effect', [CompletionResultType]::ParameterName, 'Visual effect to apply during simulation; only valid with --verbose')
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'TOML file containing command options')
             [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
@@ -111,6 +114,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing;view' {
             [CompletionResult]::new('-m', '-m', [CompletionResultType]::ParameterName, 'Maze file path')
             [CompletionResult]::new('--maze', '--maze', [CompletionResultType]::ParameterName, 'Maze file path')
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'TOML file containing command options')
             [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
@@ -126,6 +130,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing;V' {
             [CompletionResult]::new('-m', '-m', [CompletionResultType]::ParameterName, 'Maze file path')
             [CompletionResult]::new('--maze', '--maze', [CompletionResultType]::ParameterName, 'Maze file path')
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'TOML file containing command options')
             [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
@@ -141,6 +146,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing;solve' {
             [CompletionResult]::new('-m', '-m', [CompletionResultType]::ParameterName, 'Maze file path')
             [CompletionResult]::new('--maze', '--maze', [CompletionResultType]::ParameterName, 'Maze file path')
+            [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Initial source cell as zero-based ROW,COL')
+            [CompletionResult]::new('--end', '--end', [CompletionResultType]::ParameterName, 'Initial destination cell as zero-based ROW,COL')
             [CompletionResult]::new('-p', '-p', [CompletionResultType]::ParameterName, 'Maze Solving Procedure')
             [CompletionResult]::new('--procedure', '--procedure', [CompletionResultType]::ParameterName, 'Maze Solving Procedure')
             [CompletionResult]::new('-H', '-H ', [CompletionResultType]::ParameterName, 'Heuristic function (to use with AStar)')
@@ -150,6 +157,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--fps', '--fps', [CompletionResultType]::ParameterName, 'Frame rate per second (controls simulation speed); only valid with --verbose')
             [CompletionResult]::new('-E', '-E ', [CompletionResultType]::ParameterName, 'Visual effect to apply during simulation; only valid with --verbose')
             [CompletionResult]::new('--effect', '--effect', [CompletionResultType]::ParameterName, 'Visual effect to apply during simulation; only valid with --verbose')
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'TOML file containing command options')
             [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
@@ -166,6 +174,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing;S' {
             [CompletionResult]::new('-m', '-m', [CompletionResultType]::ParameterName, 'Maze file path')
             [CompletionResult]::new('--maze', '--maze', [CompletionResultType]::ParameterName, 'Maze file path')
+            [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Initial source cell as zero-based ROW,COL')
+            [CompletionResult]::new('--end', '--end', [CompletionResultType]::ParameterName, 'Initial destination cell as zero-based ROW,COL')
             [CompletionResult]::new('-p', '-p', [CompletionResultType]::ParameterName, 'Maze Solving Procedure')
             [CompletionResult]::new('--procedure', '--procedure', [CompletionResultType]::ParameterName, 'Maze Solving Procedure')
             [CompletionResult]::new('-H', '-H ', [CompletionResultType]::ParameterName, 'Heuristic function (to use with AStar)')
@@ -175,6 +185,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--fps', '--fps', [CompletionResultType]::ParameterName, 'Frame rate per second (controls simulation speed); only valid with --verbose')
             [CompletionResult]::new('-E', '-E ', [CompletionResultType]::ParameterName, 'Visual effect to apply during simulation; only valid with --verbose')
             [CompletionResult]::new('--effect', '--effect', [CompletionResultType]::ParameterName, 'Visual effect to apply during simulation; only valid with --verbose')
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'TOML file containing command options')
             [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Display size (zoom)')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')

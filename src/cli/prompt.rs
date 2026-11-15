@@ -1,3 +1,4 @@
+use crate::cli::config::expand_config_args;
 use crate::cli::{AmazeingArgs, ArgCommand};
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{CommandFactory, Parser};
@@ -19,11 +20,12 @@ pub(crate) fn parse_or_prompt() -> AmazeingArgs {
 }
 
 pub(crate) fn parse_with_prompts(
-    mut argv: Vec<OsString>,
+    argv: Vec<OsString>,
     interactive: bool,
     input: &mut dyn BufRead,
     out: &mut dyn Write,
 ) -> Result<AmazeingArgs, clap::Error> {
+    let mut argv = expand_config_args(argv)?;
     // Length of `argv` before the most recent answer, so a rejected answer can be asked again.
     let mut checkpoint: Option<usize> = None;
     loop {
