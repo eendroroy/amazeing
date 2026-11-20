@@ -1,18 +1,18 @@
 command = "create"
-zoom = 0.1
+zoom = 0.2
 colors = "assets/scheme/0.toml"
 show_perimeter = false
 
 [create]
-maze = "assets/maze/027_240_350_cairo.maze"
+maze = "assets/maze/028_120_175_cairo.maze"
 unit_shape = "cairo"
-rows = 240
-cols = 350
-procedure = "dfs"
+rows = 120
+cols = 175
+procedure = "growing-tree"
 heuristic_function = "dijkstra"
 jumble_factor = 2
-max_extra_cycles = 3
+max_extra_cycles = 30
 weight_direction = "backward"
 verbose = true
 fps = 255.0
-#effect = ["torch", "fish-eye", "glow", "shockwave-pulse", "gravity-well", "chromatic-wave"]
+effect = ["torch", "fish-eye", "glow", "shockwave-pulse", "gravity-well", "chromatic-wave"]

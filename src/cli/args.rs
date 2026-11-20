@@ -323,26 +323,24 @@ pub enum ArgEffect {
     /// with brightness falling off as distance grows.
     #[clap(alias = "t")]
     Torch,
-    /// Fish-eye zoom effect: the visiting frontier is magnified; the zoom
-    /// falls off smoothly as grid-cell distance grows.
+    /// Fish-eye zoom effect: the visiting frontier is gently magnified; the
+    /// bounded deformation composes with the other geometry effects.
     #[clap(alias = "fe")]
     FishEye,
     /// Glow effect: the visiting-peak color bleeds / glows onto nearby
     /// cells, with the tint intensity falling off smoothly with distance.
     #[clap(alias = "g")]
     Glow,
-    /// Shockwave-pulse effect: an animated radial ripple emanates from the
-    /// visiting frontier, displacing vertices in a sine-wave pattern that decays
-    /// exponentially with distance.
+    /// Shockwave-pulse effect: a restrained animated radial ripple emanates
+    /// from the visiting frontier and fades with distance.
     #[clap(alias = "sp")]
     ShockwavePulse,
-    /// Gravity-well effect: vertices near the visiting frontier are pulled
-    /// inward toward the peak, creating a sinkhole / black-hole warp.
+    /// Gravity-well effect: vertices near the visiting frontier are gently
+    /// pulled inward; the bounded deformation composes with other geometry effects.
     #[clap(alias = "gw")]
     GravityWell,
-    /// Chromatic-wave effect: animated luminance rings radiate outward from
-    /// the visiting frontier as a sine-wave brightness modulation that decays
-    /// exponentially with distance — no vertex displacement.
+    /// Chromatic-wave effect: soft animated brightness rings radiate outward
+    /// from the visiting frontier and fade with distance — no vertex displacement.
     #[clap(alias = "cw")]
     ChromaticWave,
 }

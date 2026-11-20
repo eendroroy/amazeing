@@ -1,16 +1,16 @@
 command = "solve"
-zoom = 0.1
-colors = "assets/scheme/reddish_yellow.toml"
+zoom = 0.2
+colors = "assets/scheme/blue.toml"
 show_perimeter = false
 
 [solve]
-maze = "assets/maze/027_240_350_cairo.maze"
+maze = "assets/maze/028_120_175_cairo.maze"
 procedure = "a-star"
 heuristic_function = "octile"
 all_paths = false
 # max_paths = 100 # Only valid when all_paths = true.
 verbose = true
-fps = 195.0
+fps = 60.0
 start = "4,4"
-end = "231,341"
+end = "115,160"
 effect = []

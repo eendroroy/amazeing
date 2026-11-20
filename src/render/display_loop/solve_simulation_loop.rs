@@ -4,7 +4,6 @@ use crate::render::helper::{
     spawn_all_paths, take_a_snap,
 };
 use crate::render::scene::MazeScene;
-use crate::render::{COLOR_SOURCE_RADIUS, FISHEYE_RADIUS, GRAVITY_WELL_RADIUS, LIGHT_RADIUS, SHOCKWAVE_RADIUS};
 use macroquad::prelude::*;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -207,44 +206,8 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene, start: Option<N
             light_center = Some(*source);
         }
 
-        // Apply colour effects in a single combined pass so torch, glow, and
-        // chromatic-wave compose correctly (tint → dim → wave).
-        let do_light = scene.context.effects.torch;
-        let do_color_source = scene.context.effects.glow;
-        let do_chromatic_wave = scene.context.effects.chromatic_wave;
-        if (do_light || do_color_source || do_chromatic_wave)
-            && let Some(center) = light_center
-        {
-            scene.apply_color_effects(
-                center,
-                LIGHT_RADIUS,
-                COLOR_SOURCE_RADIUS,
-                do_light,
-                do_color_source,
-                do_chromatic_wave,
-                get_time() as f32,
-            );
-        }
-
-        // Apply the fish-eye zoom effect while simulating.
-        if scene.context.effects.fisheye
-            && let Some(center) = light_center
-        {
-            scene.apply_fisheye(center, FISHEYE_RADIUS);
-        }
-
-        // Apply the gravity-well inward-pull effect while simulating.
-        if scene.context.effects.gravity_well
-            && let Some(center) = light_center
-        {
-            scene.apply_gravity_well(center, GRAVITY_WELL_RADIUS);
-        }
-
-        // Apply the shockwave-pulse distortion effect while simulating.
-        if scene.context.effects.shockwave_pulse
-            && let Some(center) = light_center
-        {
-            scene.apply_shockwave(center, SHOCKWAVE_RADIUS, get_time() as f32);
+        if let Some(center) = light_center {
+            scene.apply_simulation_effects(center, get_time() as f32);
         }
 
         take_a_snap(scene, &shortcuts);

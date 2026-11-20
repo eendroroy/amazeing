@@ -8,22 +8,14 @@ use crate::render::unit::{
     TriangleUnitShapeFactory, UnitShapeFactory,
 };
 use crate::render::{
-    BORDER, CHROMATIC_WAVE_AMPLITUDE, CHROMATIC_WAVE_FREQUENCY, CHROMATIC_WAVE_RADIUS, CHROMATIC_WAVE_SPEED,
-    COLOR_SOURCE_PEAK, GRAVITY_WELL_STRENGTH, LIGHT_AMBIENT, MARGIN, SHOCKWAVE_AMPLITUDE, SHOCKWAVE_FREQUENCY,
-    SHOCKWAVE_SPEED, ZOOM_STRENGTH,
+    BORDER, MARGIN,
+    effects::{color_effect, geometry_deformation},
 };
 use crate::util::IsDivisible;
 use macroquad::prelude::{Color, Mesh, Vertex, clear_background, draw_line, draw_mesh, vec2, vec3};
 
 // ── constants ─────────────────────────────────────────────────────────────────
 
-/// macroquad's internal geometry batcher (quad_gl) rejects calls that exceed
-/// these limits and prints "geometry() exceeded max drawcall size, clamping".
-/// We stay a little below the hard limits to leave headroom.
-///
-/// Limits from macroquad 0.4 `src/quad_gl.rs`:
-///   MAX_VERTICES = 10_000
-///   MAX_INDICES  =  5_000
 const CHUNK_MAX_VERTS: usize = 9_900;
 const CHUNK_MAX_INDICES: usize = 4_950;
 
@@ -73,12 +65,12 @@ pub(crate) struct MazeScene {
     hit_grid: HitGrid,
 
     /// The unlit ("semantic") RGBA color of every cell.
-    /// `apply_light_source` reads from here so repeated light calls never
+    /// `apply_simulation_effects` reads from here so repeated calls never
     /// compound-darken already-lit vertex colours.
     cell_semantic_colors: Vec<Vec<[u8; 4]>>,
 
     /// Precomputed pixel-space centroid of each cell.
-    /// Used by `apply_fisheye` to locate the light-source cell in screen space
+    /// Used by simulation effects to locate the frontier cell in screen space
     /// without recomputing centroids every frame.
     cell_centroids: Vec<Vec<(f32, f32)>>,
 }
@@ -350,7 +342,7 @@ impl MazeScene {
     pub(crate) fn update_color(&mut self, node: Node, color: Color) {
         let loc = self.cell_locations[node.row][node.col];
         let c: [u8; 4] = color.into();
-        // Persist unlit semantic colour so apply_light_source can read it.
+        // Persist semantic colour so simulation effects can reapply from the base colour.
         self.cell_semantic_colors[node.row][node.col] = c;
         let start = loc.vertex_start;
         let end = start + loc.vertex_count;
@@ -376,44 +368,20 @@ impl MazeScene {
         }
     }
 
-    /// Apply all active colour effects in a single pass so they compose
-    /// correctly instead of the last writer winning.
-    ///
-    /// When both effects are enabled the pipeline is:
-    ///   1. **Colour-source tint** – blend the visiting-peak colour onto the
-    ///      cell's unlit semantic colour.
-    ///   2. **Light-source brightness** – dim the result with an inverse-square
-    ///      brightness curve (ambient floor: `LIGHT_AMBIENT`).
-    ///
-    /// Either effect may be disabled by passing `false`; the method degrades
-    /// gracefully to just the enabled effect(s).  Both effects read from the
-    /// *unlit* `cell_semantic_colors` buffer so repeated calls never compound.
-    /// Apply all active colour effects in a single pass so they compose
-    /// correctly instead of the last writer winning.
-    ///
-    /// When both effects are enabled the pipeline is:
-    ///   1. **Glow tint** – blend the visiting-peak colour onto the
-    ///      cell's unlit semantic colour.
-    ///   2. **Torch brightness** – dim the result with an inverse-square
-    ///      brightness curve (ambient floor: `LIGHT_AMBIENT`).
-    ///   3. **Chromatic-wave brightness** – modulate luminance with animated
-    ///      sine rings that decay exponentially with distance.
-    ///
-    /// Any effect may be disabled by passing `false`; the method degrades
-    /// gracefully to just the enabled effect(s).  All effects read from the
-    /// *unlit* `cell_semantic_colors` buffer so repeated calls never compound.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn apply_color_effects(
-        &mut self,
-        center: Node,
-        light_radius: f32,
-        color_source_radius: f32,
-        do_light: bool,
-        do_color_source: bool,
-        do_chromatic_wave: bool,
-        elapsed_secs: f32,
-    ) {
-        let source_rgba: [u8; 4] = if do_color_source {
+    /// Apply all enabled simulation effects from semantic colours and original mesh
+    /// positions so they compose consistently and never accumulate between frames.
+    pub(crate) fn apply_simulation_effects(&mut self, center: Node, elapsed_secs: f32) {
+        let effects = &self.context.effects;
+        let (do_torch, do_glow, do_wave) = (effects.torch, effects.glow, effects.chromatic_wave);
+        let (do_fisheye, do_gravity, do_shockwave) = (effects.fisheye, effects.gravity_well, effects.shockwave_pulse);
+        let color_active = do_torch || do_glow || do_wave;
+        let geometry_active = do_fisheye || do_gravity || do_shockwave;
+        if !color_active && !geometry_active {
+            return;
+        }
+
+        let (cx, cy) = self.cell_centroids[center.row][center.col];
+        let [sr, sg, sb, _] = if do_glow {
             self.colors
                 .color_visiting_gradient
                 .first()
@@ -423,191 +391,40 @@ impl MazeScene {
         } else {
             [0, 0, 0, 0]
         };
-        let [sr, sg, sb, _] = source_rgba;
-
-        let light_r2 = light_radius * light_radius;
-        let cs_r2 = color_source_radius * color_source_radius;
 
         for r in 0..self.rows {
             for c in 0..self.cols {
                 let dr = r as f32 - center.row as f32;
                 let dc = c as f32 - center.col as f32;
-                let dist_sq = dr * dr + dc * dc;
-
-                let base = self.cell_semantic_colors[r][c];
-
-                // ── step 1: glow tint ───────────────────────────────────────
-                let tinted = if do_color_source {
-                    let blend = COLOR_SOURCE_PEAK / (1.0 + dist_sq / cs_r2);
-                    let inv = 1.0 - blend;
-                    [
-                        (base[0] as f32 * inv + sr as f32 * blend).min(255.0) as u8,
-                        (base[1] as f32 * inv + sg as f32 * blend).min(255.0) as u8,
-                        (base[2] as f32 * inv + sb as f32 * blend).min(255.0) as u8,
-                        base[3],
-                    ]
-                } else {
-                    base
-                };
-
-                // ── step 2: torch brightness ────────────────────────────────
-                let lit = if do_light {
-                    let t = dist_sq / light_r2;
-                    let brightness = LIGHT_AMBIENT + (1.0 - LIGHT_AMBIENT) / (1.0 + t);
-                    [
-                        (tinted[0] as f32 * brightness).min(255.0) as u8,
-                        (tinted[1] as f32 * brightness).min(255.0) as u8,
-                        (tinted[2] as f32 * brightness).min(255.0) as u8,
-                        tinted[3],
-                    ]
-                } else {
-                    tinted
-                };
-
-                // ── step 3: chromatic-wave brightness rings ─────────────────
-                let final_color = if do_chromatic_wave {
-                    let d = dist_sq.sqrt();
-                    let envelope = (-d / CHROMATIC_WAVE_RADIUS).exp();
-                    let phase = d * CHROMATIC_WAVE_FREQUENCY - elapsed_secs * CHROMATIC_WAVE_SPEED;
-                    let wave = (1.0 + CHROMATIC_WAVE_AMPLITUDE * phase.sin() * envelope).clamp(0.15, 1.85);
-                    [
-                        (lit[0] as f32 * wave).clamp(0.0, 255.0) as u8,
-                        (lit[1] as f32 * wave).clamp(0.0, 255.0) as u8,
-                        (lit[2] as f32 * wave).clamp(0.0, 255.0) as u8,
-                        lit[3],
-                    ]
-                } else {
-                    lit
-                };
-
+                let distance = (dr * dr + dc * dc).sqrt();
                 let loc = self.cell_locations[r][c];
                 let start = loc.vertex_start;
                 let end = start + loc.vertex_count;
-                for v in &mut self.scene_chunks[loc.chunk].vertices[start..end] {
-                    v.color = final_color;
+
+                if color_active {
+                    let base = self.cell_semantic_colors[r][c];
+                    let color = color_effect(base, [sr, sg, sb], distance, elapsed_secs, do_torch, do_glow, do_wave);
+                    for vertex in &mut self.scene_chunks[loc.chunk].vertices[start..end] {
+                        vertex.color = color;
+                    }
                 }
-            }
-        }
-    }
 
-    /// Apply a fish-eye zoom effect centred on `center` (in grid-cell coords).    ///
-    /// Cells near the centre are magnified: every vertex is displaced outward
-    /// from the light-source pixel with a zoom factor that follows an
-    /// inverse-square falloff based on **grid-cell** distance:
-    ///
-    ///   `zoom = ZOOM_STRENGTH / (1 + (d_cells / cell_radius)²)`
-    ///
-    /// Reads original positions from `cell_hitdata` so repeated calls never
-    /// compound the displacement.
-    pub(crate) fn apply_fisheye(&mut self, center: Node, cell_radius: f32) {
-        let (cx, cy) = self.cell_centroids[center.row][center.col];
-        let r2 = cell_radius * cell_radius;
-
-        for r in 0..self.rows {
-            for c in 0..self.cols {
-                let dr = r as f32 - center.row as f32;
-                let dc = c as f32 - center.col as f32;
-                let d2 = dr * dr + dc * dc;
-                let zoom = ZOOM_STRENGTH / (1.0 + d2 / r2);
-
-                let loc = self.cell_locations[r][c];
-                let start = loc.vertex_start;
-                let vcount = loc.vertex_count;
-                let orig = &self.cell_hitdata[r][c].positions;
-
-                for (i, &(ox, oy)) in orig.iter().enumerate().take(vcount) {
-                    let dx = ox - cx;
-                    let dy = oy - cy;
-                    let v = &mut self.scene_chunks[loc.chunk].vertices[start + i];
-                    v.position.x = cx + dx * (1.0 + zoom);
-                    v.position.y = cy + dy * (1.0 + zoom);
-                }
-            }
-        }
-    }
-
-    /// Apply a gravity-well inward-pull effect centred on `center` (grid-cell coords).
-    ///
-    /// This is the inverse of the fish-eye: every vertex is pulled **toward**
-    /// the peak centroid with a pull factor that follows an inverse-square
-    /// falloff based on **grid-cell** distance:
-    ///
-    ///   `pull = GRAVITY_WELL_STRENGTH / (1 + (d_cells / cell_radius)²)`
-    ///
-    /// Reads original positions from `cell_hitdata` so repeated calls never
-    /// compound the displacement.
-    pub(crate) fn apply_gravity_well(&mut self, center: Node, cell_radius: f32) {
-        let (cx, cy) = self.cell_centroids[center.row][center.col];
-        let r2 = cell_radius * cell_radius;
-
-        for r in 0..self.rows {
-            for c in 0..self.cols {
-                let dr = r as f32 - center.row as f32;
-                let dc = c as f32 - center.col as f32;
-                let d2 = dr * dr + dc * dc;
-                // Negative zoom → pulls vertices inward toward the center.
-                let pull = GRAVITY_WELL_STRENGTH / (1.0 + d2 / r2);
-
-                let loc = self.cell_locations[r][c];
-                let start = loc.vertex_start;
-                let vcount = loc.vertex_count;
-                let orig = &self.cell_hitdata[r][c].positions;
-
-                for (i, &(ox, oy)) in orig.iter().enumerate().take(vcount) {
-                    let dx = ox - cx;
-                    let dy = oy - cy;
-                    let v = &mut self.scene_chunks[loc.chunk].vertices[start + i];
-                    // (1 - pull) moves each vertex that fraction closer to cx,cy.
-                    v.position.x = cx + dx * (1.0 - pull);
-                    v.position.y = cy + dy * (1.0 - pull);
-                }
-            }
-        }
-    }
-
-    ///
-    /// Each vertex is displaced **radially** from the light-source centroid by:
-    ///
-    ///   `displacement = SHOCKWAVE_AMPLITUDE × sin(d × SHOCKWAVE_FREQUENCY − elapsed × SHOCKWAVE_SPEED)`
-    ///                 `× exp(−d / cell_radius)`
-    ///
-    /// where `d` is the grid-cell distance from the center and `elapsed` is the
-    /// time in seconds since the simulation started (drives the animation).
-    ///
-    /// Reads original vertex positions from `cell_hitdata` so repeated calls
-    /// never compound the displacement.
-    pub(crate) fn apply_shockwave(&mut self, center: Node, cell_radius: f32, elapsed_secs: f32) {
-        let (cx, cy) = self.cell_centroids[center.row][center.col];
-
-        for r in 0..self.rows {
-            for c in 0..self.cols {
-                let dr = r as f32 - center.row as f32;
-                let dc = c as f32 - center.col as f32;
-                let d = (dr * dr + dc * dc).sqrt();
-
-                // Smooth exponential envelope so the wave dies off with distance.
-                let envelope = (-d / cell_radius).exp();
-                let phase = d * SHOCKWAVE_FREQUENCY - elapsed_secs * SHOCKWAVE_SPEED;
-                let ripple = phase.sin() * SHOCKWAVE_AMPLITUDE * envelope;
-
-                let loc = self.cell_locations[r][c];
-                let start = loc.vertex_start;
-                let vcount = loc.vertex_count;
-                let orig = &self.cell_hitdata[r][c].positions;
-
-                for (i, &(ox, oy)) in orig.iter().enumerate().take(vcount) {
-                    // Radial direction from the light source centroid to this vertex.
-                    let vdx = ox - cx;
-                    let vdy = oy - cy;
-                    let vdist = (vdx * vdx + vdy * vdy).sqrt();
-                    let (nx, ny) = if vdist > 0.001 {
-                        (ox + (vdx / vdist) * ripple, oy + (vdy / vdist) * ripple)
-                    } else {
-                        (ox, oy)
-                    };
-                    let v = &mut self.scene_chunks[loc.chunk].vertices[start + i];
-                    v.position.x = nx;
-                    v.position.y = ny;
+                if geometry_active {
+                    let (scale, ripple) =
+                        geometry_deformation(distance, elapsed_secs, do_fisheye, do_gravity, do_shockwave);
+                    for (i, &(ox, oy)) in self.cell_hitdata[r][c].positions.iter().enumerate().take(loc.vertex_count) {
+                        let dx = ox - cx;
+                        let dy = oy - cy;
+                        let vertex_distance = (dx * dx + dy * dy).sqrt();
+                        let (ripple_x, ripple_y) = if vertex_distance > 0.001 {
+                            (dx / vertex_distance * ripple, dy / vertex_distance * ripple)
+                        } else {
+                            (0.0, 0.0)
+                        };
+                        let vertex = &mut self.scene_chunks[loc.chunk].vertices[start + i];
+                        vertex.position.x = cx + dx * scale + ripple_x;
+                        vertex.position.y = cy + dy * scale + ripple_y;
+                    }
                 }
             }
         }

@@ -1,27 +1,27 @@
 # Print an optspec for argparse to handle cmd's options that are independent of any subcommand.
 function __fish_amazeing_global_optspecs
-	string join \n config= Z/zoom= C/colors= P/show-perimeter h/help V/version
+    string join \n config= Z/zoom= C/colors= P/show-perimeter h/help V/version
 end
 
 function __fish_amazeing_needs_command
-	# Figure out if the current invocation already has a command.
-	set -l cmd (commandline -opc)
-	set -e cmd[1]
-	argparse -s (__fish_amazeing_global_optspecs) -- $cmd 2>/dev/null
-	or return
-	if set -q argv[1]
-		# Also print the command, so this can be used to figure out what it is.
-		echo $argv[1]
-		return 1
-	end
-	return 0
+    # Figure out if the current invocation already has a command.
+    set -l cmd (commandline -opc)
+    set -e cmd[1]
+    argparse -s (__fish_amazeing_global_optspecs) -- $cmd 2>/dev/null
+    or return
+    if set -q argv[1]
+        # Also print the command, so this can be used to figure out what it is.
+        echo $argv[1]
+        return 1
+    end
+    return 0
 end
 
 function __fish_amazeing_using_subcommand
-	set -l cmd (__fish_amazeing_needs_command)
-	test -z "$cmd"
-	and return 1
-	contains -- $cmd[1] $argv
+    set -l cmd (__fish_amazeing_needs_command)
+    test -z "$cmd"
+    and return 1
+    contains -- $cmd[1] $argv
 end
 
 complete -c amazeing -n "__fish_amazeing_needs_command" -l config -d 'TOML file containing command options' -r -F
@@ -72,11 +72,11 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s w -l weight
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s E -l effect -d 'Visual effect to apply during simulation; only valid with --verbose' -r -f -a "torch\t'Torch-light effect: the visiting frontier illuminates nearby cells, with brightness falling off as distance grows'
-fish-eye\t'Fish-eye zoom effect: the visiting frontier is magnified; the zoom falls off smoothly as grid-cell distance grows'
+fish-eye\t'Fish-eye zoom effect: the visiting frontier is gently magnified; the bounded deformation composes with the other geometry effects'
 glow\t'Glow effect: the visiting-peak color bleeds / glows onto nearby cells, with the tint intensity falling off smoothly with distance'
-shockwave-pulse\t'Shockwave-pulse effect: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance'
-gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp'
-chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
+shockwave-pulse\t'Shockwave-pulse effect: a restrained animated radial ripple emanates from the visiting frontier and fades with distance'
+gravity-well\t'Gravity-well effect: vertices near the visiting frontier are gently pulled inward; the bounded deformation composes with other geometry effects'
+chromatic-wave\t'Chromatic-wave effect: soft animated brightness rings radiate outward from the visiting frontier and fade with distance — no vertex displacement'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand create" -s C -l colors -d 'Color file (.toml) path' -r -F
@@ -118,11 +118,11 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s w -l weight-dire
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s E -l effect -d 'Visual effect to apply during simulation; only valid with --verbose' -r -f -a "torch\t'Torch-light effect: the visiting frontier illuminates nearby cells, with brightness falling off as distance grows'
-fish-eye\t'Fish-eye zoom effect: the visiting frontier is magnified; the zoom falls off smoothly as grid-cell distance grows'
+fish-eye\t'Fish-eye zoom effect: the visiting frontier is gently magnified; the bounded deformation composes with the other geometry effects'
 glow\t'Glow effect: the visiting-peak color bleeds / glows onto nearby cells, with the tint intensity falling off smoothly with distance'
-shockwave-pulse\t'Shockwave-pulse effect: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance'
-gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp'
-chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
+shockwave-pulse\t'Shockwave-pulse effect: a restrained animated radial ripple emanates from the visiting frontier and fades with distance'
+gravity-well\t'Gravity-well effect: vertices near the visiting frontier are gently pulled inward; the bounded deformation composes with other geometry effects'
+chromatic-wave\t'Chromatic-wave effect: soft animated brightness rings radiate outward from the visiting frontier and fade with distance — no vertex displacement'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s C -l colors -d 'Color file (.toml) path' -r -F
@@ -166,11 +166,11 @@ dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l max-paths -d 'Maximum number of paths to enumerate with --all-paths' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s E -l effect -d 'Visual effect to apply during simulation; only valid with --verbose' -r -f -a "torch\t'Torch-light effect: the visiting frontier illuminates nearby cells, with brightness falling off as distance grows'
-fish-eye\t'Fish-eye zoom effect: the visiting frontier is magnified; the zoom falls off smoothly as grid-cell distance grows'
+fish-eye\t'Fish-eye zoom effect: the visiting frontier is gently magnified; the bounded deformation composes with the other geometry effects'
 glow\t'Glow effect: the visiting-peak color bleeds / glows onto nearby cells, with the tint intensity falling off smoothly with distance'
-shockwave-pulse\t'Shockwave-pulse effect: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance'
-gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp'
-chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
+shockwave-pulse\t'Shockwave-pulse effect: a restrained animated radial ripple emanates from the visiting frontier and fades with distance'
+gravity-well\t'Gravity-well effect: vertices near the visiting frontier are gently pulled inward; the bounded deformation composes with other geometry effects'
+chromatic-wave\t'Chromatic-wave effect: soft animated brightness rings radiate outward from the visiting frontier and fade with distance — no vertex displacement'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s C -l colors -d 'Color file (.toml) path' -r -F
@@ -201,11 +201,11 @@ dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l max-paths -d 'Maximum number of paths to enumerate with --all-paths' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s F -l fps -d 'Frame rate per second (controls simulation speed); only valid with --verbose' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s E -l effect -d 'Visual effect to apply during simulation; only valid with --verbose' -r -f -a "torch\t'Torch-light effect: the visiting frontier illuminates nearby cells, with brightness falling off as distance grows'
-fish-eye\t'Fish-eye zoom effect: the visiting frontier is magnified; the zoom falls off smoothly as grid-cell distance grows'
+fish-eye\t'Fish-eye zoom effect: the visiting frontier is gently magnified; the bounded deformation composes with the other geometry effects'
 glow\t'Glow effect: the visiting-peak color bleeds / glows onto nearby cells, with the tint intensity falling off smoothly with distance'
-shockwave-pulse\t'Shockwave-pulse effect: an animated radial ripple emanates from the visiting frontier, displacing vertices in a sine-wave pattern that decays exponentially with distance'
-gravity-well\t'Gravity-well effect: vertices near the visiting frontier are pulled inward toward the peak, creating a sinkhole / black-hole warp'
-chromatic-wave\t'Chromatic-wave effect: animated luminance rings radiate outward from the visiting frontier as a sine-wave brightness modulation that decays exponentially with distance — no vertex displacement'"
+shockwave-pulse\t'Shockwave-pulse effect: a restrained animated radial ripple emanates from the visiting frontier and fades with distance'
+gravity-well\t'Gravity-well effect: vertices near the visiting frontier are gently pulled inward; the bounded deformation composes with other geometry effects'
+chromatic-wave\t'Chromatic-wave effect: soft animated brightness rings radiate outward from the visiting frontier and fade with distance — no vertex displacement'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l config -d 'TOML file containing command options' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s Z -l zoom -d 'Display size (zoom)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s C -l colors -d 'Color file (.toml) path' -r -F

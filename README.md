@@ -138,6 +138,13 @@ searches generally add logarithmic priority-queue overhead. Beam search has diff
 trade-offs. Simulation trace reconstruction additionally
 costs space and time proportional to the displayed path at each emitted step.
 
+## Benchmarks
+
+Run the Criterion suite with `cargo bench --bench benchmarks`. To check that the harness runs without collecting
+timings, use `cargo bench --bench benchmarks -- --test`. Per-benchmark sample counts, warm-up times, and
+measurement times are configured in `benches/bench-config.toml`; edits are included when the benchmark target
+is rebuilt. Sample counts must be between 10 and 1000, and durations must be positive.
+
 **Breaking change:** `iddfs` (`i`), `aldous-broder` (`ab`), and `simulated-annealing-search` (`sas`)
 are no longer available as CLI procedures or library functions. For solving, use `bfs` for shortest paths
 or `dfs` for depth-first traversal; for generation, use `dfs`, `bfs`, or `prim`. These alternatives produce
@@ -163,7 +170,12 @@ The collection contains nine soft dark themes: `twilight-aurora`, `ocean-night`,
 Their base colors increase in relative luminance from background to block, traversed, open, and visiting; the
 visiting peak is lighter still, with at least 2:1 base-color contrast against every other semantic color and
 4:1 against open cells. Visiting uses a distinct color with at least 2:1 contrast against open cells.
-Simulation effects modify the displayed colors and can reduce their contrast.
+Simulation effects modify displayed colour and geometry while a verbose run is active. The effects compose:
+torch and glow shape the frontier's light and tint, chromatic wave adds soft moving brightness rings, and the
+fish-eye, gravity-well, and shockwave combine into one bounded deformation instead of overwriting one another.
+For a restrained animated look, try `effect = ["chromatic-wave", "fish-eye"]` in the create example config.
+Glow and luminance effects are deliberately softened to preserve cell and path contrast; color schemes remain
+unchanged when effects are disabled.
 The former numbered and color-named example files have been replaced, so update any scripts using their paths.
 Custom TOML schemes using the existing ten color fields remain supported.
 

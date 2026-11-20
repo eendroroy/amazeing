@@ -26,6 +26,13 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 clap = { version = "4", features = ["derive"] }
 clap_complete = "4"
 
+[dev-dependencies]
+criterion = "0.5"
+
 [[bin]]
 name = "amazeing"
 path = "src/main.rs"
+
+[[bench]]
+name = "benchmarks"
+harness = false
