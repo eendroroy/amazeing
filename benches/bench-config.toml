@@ -1,0 +1,47 @@
+# Criterion settings for each benchmark. Sample counts must be between 10 and 1000;
+# warm-up and measurement durations are in seconds.
+
+[benchmarks.maze_generation_bfs_5x5]
+samples = 50
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.maze_generation_dfs_10x10]
+samples = 50
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.maze_generation_a_star_20x30]
+samples = 30
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.cycle_addition_small_15x15]
+samples = 30
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.cycle_addition_medium_50x50]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.cycle_addition_large_100x100]
+samples = 15
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.cycle_addition_xlarge_200x300]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.cycle_addition_hexagon_40x40]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.cycle_addition_cairo_30x30]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5

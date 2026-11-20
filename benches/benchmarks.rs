@@ -1,0 +1,246 @@
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use criterion::{BenchmarkGroup, Criterion, black_box, criterion_group, criterion_main, measurement::WallTime};
+use serde::Deserialize;
+
+use amazeing::maze::{BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, UnitShape, generator};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BenchmarkConfig {
+    benchmarks: BTreeMap<String, BenchmarkSettings>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BenchmarkSettings {
+    samples: usize,
+    warm_up_seconds: u64,
+    measurement_seconds: u64,
+}
+
+static CONFIG: OnceLock<BenchmarkConfig> = OnceLock::new();
+
+fn benchmark_settings(name: &str) -> &'static BenchmarkSettings {
+    let config = CONFIG.get_or_init(|| {
+        toml::from_str(include_str!("bench-config.toml")).expect("invalid benches/bench-config.toml benchmark settings")
+    });
+    let settings = config
+        .benchmarks
+        .get(name)
+        .unwrap_or_else(|| panic!("missing benchmark configuration for {name}"));
+    assert!((10..=1000).contains(&settings.samples), "benchmark {name} samples must be between 10 and 1000");
+    assert!(
+        settings.warm_up_seconds > 0 && settings.measurement_seconds > 0,
+        "benchmark {name} warm-up and measurement times must be positive"
+    );
+    settings
+}
+
+fn configured_group<'a>(c: &'a mut Criterion, name: &str) -> BenchmarkGroup<'a, WallTime> {
+    let settings = benchmark_settings(name);
+    let mut group = c.benchmark_group("maze");
+    group.sample_size(settings.samples);
+    group.warm_up_time(Duration::from_secs(settings.warm_up_seconds));
+    group.measurement_time(Duration::from_secs(settings.measurement_seconds));
+    group
+}
+
+criterion_group! {
+    name = benches;
+    config = Criterion::default().configure_from_args();
+    targets = bench_generation_bfs_5x5, bench_generation_dfs_10x10,
+        bench_generation_a_star_20x30, bench_cycle_addition_small,
+        bench_cycle_addition_medium, bench_cycle_addition_large,
+        bench_cycle_addition_xlarge, bench_cycle_addition_hexagon,
+        bench_cycle_addition_cairo
+}
+criterion_main!(benches);
+
+fn bench_generation_bfs_5x5(c: &mut Criterion) {
+    let mut group = configured_group(c, "maze_generation_bfs_5x5");
+    group.bench_function("maze_generation_bfs_5x5", |b| {
+        b.iter_batched(
+            || {
+                let maze = Maze::new(UnitShape::Square, 5, 5, BLOCK);
+                let source = NodeFactory::new(5, 5).at(2, 2).unwrap();
+                (maze, source)
+            },
+            |(mut maze, source)| {
+                generator::bfs(black_box(&mut maze), black_box(&[source]), &mut None);
+                black_box(maze);
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_generation_dfs_10x10(c: &mut Criterion) {
+    let mut group = configured_group(c, "maze_generation_dfs_10x10");
+    group.bench_function("maze_generation_dfs_10x10", |b| {
+        b.iter_batched(
+            || {
+                let maze = Maze::new(UnitShape::Square, 10, 10, BLOCK);
+                let source = NodeFactory::new(10, 10).at(4, 4).unwrap();
+                (maze, source)
+            },
+            |(mut maze, source)| {
+                generator::dfs(black_box(&mut maze), black_box(&[source]), &mut None);
+                black_box(maze);
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_generation_a_star_20x30(c: &mut Criterion) {
+    let mut group = configured_group(c, "maze_generation_a_star_20x30");
+    group.bench_function("maze_generation_a_star_20x30", |b| {
+        b.iter_batched(
+            || {
+                let maze = Maze::new(UnitShape::Square, 20, 30, BLOCK);
+                let factory = NodeFactory::new(20, 30);
+                let source = factory.at(5, 5).unwrap();
+                let destination = factory.at(19, 29).unwrap();
+                (maze, source, destination)
+            },
+            |(mut maze, source, destination)| {
+                generator::a_star::<DNodeWeightedForward>(
+                    black_box(&mut maze),
+                    black_box(&[source]),
+                    black_box(destination),
+                    black_box(amazeing::maze::heuristics::manhattan_heuristic as fn(Node, Node) -> u32),
+                    black_box(0),
+                    &mut None,
+                );
+                black_box(maze);
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_cycle_addition_small(c: &mut Criterion) {
+    let mut group = configured_group(c, "cycle_addition_small_15x15");
+    group.bench_function("cycle_addition_small_15x15", |b| {
+        b.iter_batched(
+            || {
+                let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
+                let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
+                generator::bfs(&mut maze, &[source], &mut None);
+                (maze, source)
+            },
+            |(mut maze, source)| {
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 2, &[source]);
+                black_box((maze, added));
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_cycle_addition_medium(c: &mut Criterion) {
+    let mut group = configured_group(c, "cycle_addition_medium_50x50");
+    group.bench_function("cycle_addition_medium_50x50", |b| {
+        b.iter_batched(
+            || {
+                let mut maze = Maze::new(UnitShape::Square, 50, 50, BLOCK);
+                let source = NodeFactory::new(50, 50).at(20, 20).unwrap();
+                generator::bfs(&mut maze, &[source], &mut None);
+                (maze, source)
+            },
+            |(mut maze, source)| {
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 5, &[source]);
+                black_box((maze, added));
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_cycle_addition_large(c: &mut Criterion) {
+    let mut group = configured_group(c, "cycle_addition_large_100x100");
+    group.bench_function("cycle_addition_large_100x100", |b| {
+        b.iter_batched(
+            || {
+                let mut maze = Maze::new(UnitShape::Square, 100, 100, BLOCK);
+                let source = NodeFactory::new(100, 100).at(30, 30).unwrap();
+                generator::bfs(&mut maze, &[source], &mut None);
+                (maze, source)
+            },
+            |(mut maze, source)| {
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 10, &[source]);
+                black_box((maze, added));
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_cycle_addition_xlarge(c: &mut Criterion) {
+    let mut group = configured_group(c, "cycle_addition_xlarge_200x300");
+    group.bench_function("cycle_addition_xlarge_200x300", |b| {
+        b.iter_batched(
+            || {
+                let mut maze = Maze::new(UnitShape::Square, 200, 300, BLOCK);
+                let source = NodeFactory::new(200, 300).at(50, 50).unwrap();
+                generator::bfs(&mut maze, &[source], &mut None);
+                (maze, source)
+            },
+            |(mut maze, source)| {
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 15, &[source]);
+                black_box((maze, added));
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_cycle_addition_hexagon(c: &mut Criterion) {
+    let mut group = configured_group(c, "cycle_addition_hexagon_40x40");
+    group.bench_function("cycle_addition_hexagon_40x40", |b| {
+        b.iter_batched(
+            || {
+                let mut maze = Maze::new(UnitShape::Hexagon, 40, 40, BLOCK);
+                let source = NodeFactory::new(40, 40).at(15, 15).unwrap();
+                generator::bfs(&mut maze, &[source], &mut None);
+                (maze, source)
+            },
+            |(mut maze, source)| {
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 8, &[source]);
+                black_box((maze, added));
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_cycle_addition_cairo(c: &mut Criterion) {
+    let mut group = configured_group(c, "cycle_addition_cairo_30x30");
+    group.bench_function("cycle_addition_cairo_30x30", |b| {
+        b.iter_batched(
+            || {
+                let mut maze = Maze::new(UnitShape::Cairo, 30, 30, BLOCK);
+                let source = NodeFactory::new(30, 30).at(10, 10).unwrap();
+                generator::bfs(&mut maze, &[source], &mut None);
+                (maze, source)
+            },
+            |(mut maze, source)| {
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 6, &[source]);
+                black_box((maze, added));
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
