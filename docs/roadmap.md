@@ -134,6 +134,8 @@ Run the app on GitHub Pages. Needed first:
 
 ## Smaller items
 
+**All done.**
+
 - Remember the window size, last folder and theme between runs.
 - Open and save through native file dialogs.
 - Image masks, seeds and presets shareable as one small file.

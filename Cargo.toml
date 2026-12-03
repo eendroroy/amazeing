@@ -1,6 +1,6 @@
 [package]
 name = "amazeing"
-version = "0.9.1"
+version = "0.10.0"
 authors = ["indrajit"]
 edition = "2024"
 rust-version = "1.95.0"
@@ -37,6 +37,9 @@ web-sys = { version = "0.3", features = [
     "Url",
     "Window",
 ] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rfd = "0.18.0"
 
 [dev-dependencies]
 clap_complete = "4"

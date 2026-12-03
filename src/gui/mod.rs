@@ -10,12 +10,13 @@ mod lighting;
 mod presets;
 mod race;
 mod session;
+mod settings;
 mod themes;
 mod viewport;
 
 use crate::animation;
 use crate::cli::{ArgEffect, ColorScheme};
-use crate::engine::{SolverKind, load_mask};
+use crate::engine::SolverKind;
 use crate::file::{load_maze_from_file, write_bytes};
 use crate::maze::{BLOCK, Maze, OPEN, Terrain};
 use crate::svg::to_svg;
@@ -56,23 +57,33 @@ pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Resul
         show_perimeter: false,
     };
     eframe::WebRunner::new()
-        .start(canvas, eframe::WebOptions::default(), Box::new(|_| Ok(Box::new(App::new(options)))))
+        .start(canvas, eframe::WebOptions::default(), Box::new(|_| Ok(Box::new(App::new(options, Default::default())))))
         .await
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn run(options: Options) -> Result<(), String> {
+    let stored = settings::path();
+    let settings = stored.as_deref().map(settings::load).unwrap_or_default();
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Amazeing")
             .with_app_id("amazeing")
-            .with_inner_size([1200.0, 800.0])
+            .with_inner_size(settings.window().unwrap_or([1200.0, 800.0]))
             .with_icon(Arc::new(icon())),
         multisampling: 4,
         ..Default::default()
     };
-    eframe::run_native("amazeing", native, Box::new(|_| Ok(Box::new(App::new(options)))))
-        .map_err(|error| error.to_string())
+    eframe::run_native(
+        "amazeing",
+        native,
+        Box::new(move |_| {
+            let mut app = App::new(options, settings);
+            app.settings_file = stored;
+            Ok(Box::new(app))
+        }),
+    )
+    .map_err(|error| error.to_string())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -145,6 +156,9 @@ struct App {
     folder: String,
     files: Vec<PathBuf>,
     session: Option<Session>,
+    settings: settings::Settings,
+    /// Where the settings are kept; none leaves them unsaved.
+    settings_file: Option<PathBuf>,
     /// The terrain painted on the Edit tab.
     brush: Terrain,
     /// The solvers ticked on the Race tab.
@@ -169,8 +183,15 @@ struct App {
 }
 
 impl App {
-    fn new(options: Options) -> Self {
-        let folder = starting_folder(options.maze.as_ref().map(|(path, _)| path.as_path()));
+    fn new(options: Options, settings: settings::Settings) -> Self {
+        let mut folder = starting_folder(options.maze.as_ref().map(|(path, _)| path.as_path()));
+        // A maze or colours named on the command line take precedence over what was remembered.
+        if options.maze.is_none()
+            && let Some(last) = settings.folder.as_ref().map(PathBuf::from).filter(|last| last.is_dir())
+        {
+            folder = last;
+        }
+        let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
         let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
         let scheme = options.scheme.clone().unwrap_or_default();
         let mut app = Self {
@@ -185,6 +206,8 @@ impl App {
             folder: folder.display().to_string(),
             files: vec![],
             session: None,
+            settings,
+            settings_file: None,
             brush: Terrain::Plain,
             racers: vec![SolverKind::Bfs, SolverKind::AStar],
             race: None,
@@ -203,6 +226,9 @@ impl App {
             error: None,
         };
         app.list_files();
+        if let Some(theme) = theme_wanted {
+            app.set_theme(&theme);
+        }
         if let Some((path, maze)) = options.maze {
             app.show(path, maze);
         }
@@ -237,6 +263,64 @@ impl App {
                 Ok(maze) => self.show(path, maze),
                 Err(error) => self.error = Some(format!("invalid maze file '{}': {error}", path.display())),
             }
+        }
+    }
+
+    fn current_settings(&self) -> settings::Settings {
+        let mut settings = self.settings.clone();
+        settings.folder = Some(self.folder.clone());
+        if self.theme != themes::CUSTOM {
+            settings.theme = Some(self.theme.clone());
+        }
+        settings
+    }
+
+    /// Asks for a maze file and opens it.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn open_dialog(&mut self, ctx: &egui::Context) {
+        let dialog = rfd::FileDialog::new().add_filter("Maze", &["maze"]).set_directory(&self.folder);
+        if let Some(path) = dialog.pick_file() {
+            self.request(ctx, Discard::Load(path));
+        }
+    }
+
+    /// Asks where to save the maze. The dialog itself confirms replacing a file.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn save_dialog(&mut self) {
+        let current = PathBuf::from(self.save_as.trim());
+        let name = current
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let dialog = rfd::FileDialog::new()
+            .add_filter("Maze", &["maze"])
+            .set_directory(&self.folder)
+            .set_file_name(name);
+        if let Some(path) = dialog.save_file() {
+            self.save_as = path.display().to_string();
+            self.overwrite = Some(path);
+            self.save();
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn export_preset_dialog(&mut self) {
+        let name = format!("{}.toml", self.preset_name.trim());
+        let dialog = rfd::FileDialog::new().add_filter("Preset", &["toml"]).set_file_name(name);
+        if let Some(path) = dialog.save_file() {
+            let look = self.look();
+            match presets::save_to(&path, &self.create, &self.solve, &look) {
+                Ok(()) => self.notice = Some(format!("Exported {}", path.display())),
+                Err(error) => self.error = Some(error),
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn import_preset_dialog(&mut self) {
+        if let Some(path) = rfd::FileDialog::new().add_filter("Preset", &["toml"]).pick_file() {
+            let read = presets::load_from(&path);
+            self.apply_preset(read);
         }
     }
 
@@ -378,11 +462,10 @@ impl App {
 
     fn new_grid(&mut self) {
         let (shape, rows, cols) = (self.create.shape, self.create.rows, self.create.cols);
-        let mask = self.create.mask.trim();
-        let session = if mask.is_empty() {
-            Ok(Session::blank(shape, rows, cols, &self.scheme))
-        } else {
-            load_mask(Path::new(mask)).and_then(|mask| Session::masked(shape, rows, cols, &mask, &self.scheme))
+        let session = match self.create.mask_image() {
+            Ok(None) => Ok(Session::blank(shape, rows, cols, &self.scheme)),
+            Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.scheme),
+            Err(error) => Err(error),
         };
         let session = match session {
             Ok(session) => session,
@@ -440,12 +523,7 @@ impl App {
             self.error = Some("No configuration folder is available for presets.".to_owned());
             return;
         };
-        let look = Look {
-            theme: self.theme.clone(),
-            effects: self.effects.clone(),
-            speed: self.speed,
-            perimeter: self.show_perimeter,
-        };
+        let look = self.look();
         let name = self.preset_name.trim();
         match presets::save(&folder, name, &self.create, &self.solve, &look) {
             Ok(()) => {
@@ -456,9 +534,24 @@ impl App {
         }
     }
 
+    fn look(&self) -> Look {
+        Look {
+            theme: self.theme.clone(),
+            effects: self.effects.clone(),
+            speed: self.speed,
+            perimeter: self.show_perimeter,
+        }
+    }
+
     fn load_preset(&mut self, name: &str) {
         let Some(folder) = presets::folder() else { return };
-        match presets::load(&folder, name) {
+        if self.apply_preset(presets::load(&folder, name)) {
+            self.preset_name = name.to_owned();
+        }
+    }
+
+    fn apply_preset(&mut self, read: Result<(CreateForm, SolveForm, Look), String>) -> bool {
+        match read {
             Ok((create, solve, look)) => {
                 self.create = create;
                 self.solve = solve;
@@ -466,10 +559,13 @@ impl App {
                 self.effects = look.effects;
                 self.speed = look.speed;
                 self.show_perimeter = look.perimeter;
-                self.preset_name = name.to_owned();
                 self.error = None;
+                true
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => {
+                self.error = Some(error);
+                false
+            }
         }
     }
 
@@ -537,6 +633,8 @@ impl App {
 
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         let (mut save, mut export, mut image) = (false, false, false);
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut save_as = false;
         ui.horizontal(|ui| {
             if ui.add_enabled(self.session.is_some(), egui::Button::new("Fit (0)")).clicked()
                 && let Some(session) = &mut self.session
@@ -549,11 +647,19 @@ impl App {
                 ui.separator();
                 ui.add(egui::TextEdit::singleline(&mut self.save_as).desired_width(360.0));
                 save = ui.button("Save").clicked();
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    save_as = ui.button("Save as…").clicked();
+                }
                 export = ui.button("Export SVG").clicked();
             }
         });
         if save {
             self.save();
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if save_as {
+            self.save_dialog();
         }
         if export {
             self.export_svg();
@@ -792,12 +898,25 @@ impl App {
             self.save_preset();
         }
         ui.weak("Saves the Create, Solve and display settings. The same name is replaced.");
+        #[cfg(not(target_arch = "wasm32"))]
+        ui.horizontal(|ui| {
+            if ui.button("Export…").clicked() {
+                self.export_preset_dialog();
+            }
+            if ui.button("Import…").clicked() {
+                self.import_preset_dialog();
+            }
+        });
     }
 
     fn files_tab(&mut self, ui: &mut egui::Ui) {
         ui.label("Folder");
         let edited = ui.text_edit_singleline(&mut self.folder).lost_focus();
         let refresh = ui.button("Refresh").clicked();
+        #[cfg(not(target_arch = "wasm32"))]
+        if ui.button("Open…").clicked() {
+            self.open_dialog(ui.ctx());
+        }
         if refresh || edited && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             self.list_files();
         }
@@ -965,8 +1084,20 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        let settings = self.current_settings();
+        if let Some(path) = &self.settings_file
+            && let Err(error) = settings::save(path, &settings)
+        {
+            eprintln!("{error}");
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.take_dropped_file(ui.ctx());
+        if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
+            self.settings.set_window([size.x, size.y]);
+        }
         if ui.input(|i| i.viewport().close_requested())
             && !self.close_confirmed
             && self.session.as_ref().is_some_and(|session| session.unsaved)
@@ -1121,11 +1252,39 @@ mod tests {
     use super::*;
 
     fn app() -> App {
-        App::new(Options {
+        let options = Options {
             maze: None,
             scheme: None,
             show_perimeter: false,
-        })
+        };
+        App::new(options, settings::Settings::default())
+    }
+
+    #[test]
+    fn the_folder_and_theme_are_remembered() {
+        let folder = std::env::temp_dir().display().to_string();
+        let remembered = settings::Settings {
+            folder: Some(folder.clone()),
+            theme: Some("parchment".to_owned()),
+            ..Default::default()
+        };
+        let options = Options {
+            maze: None,
+            scheme: None,
+            show_perimeter: false,
+        };
+        let mut app = App::new(options, remembered.clone());
+        assert_eq!((app.folder.as_str(), app.theme.as_str()), (folder.as_str(), "parchment"));
+        assert_eq!(app.current_settings(), remembered);
+        app.set_theme("rose-day");
+        assert_eq!(app.current_settings().theme.as_deref(), Some("rose-day"));
+
+        let given = Options {
+            maze: None,
+            scheme: Some(ColorScheme::default()),
+            show_perimeter: false,
+        };
+        assert_eq!(App::new(given, remembered).theme, themes::CUSTOM);
     }
 
     /// Lays out every panel once, without a window.

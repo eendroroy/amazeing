@@ -1,11 +1,12 @@
 //! The settings shown in the Create and Solve tabs.
 
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
-use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, SolveOptions, SolverKind};
+use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, SolveOptions, SolverKind, load_mask};
 use crate::maze::{Random, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
 use std::fmt::Display;
+use std::path::Path;
 
 /// Largest grid side offered; bigger mazes can still be opened from files.
 pub(super) const MAX_SIDE: usize = 500;
@@ -45,6 +46,8 @@ pub(super) struct CreateForm {
     pub(super) keep_seed: bool,
     /// Path of an outline picture for new grids; empty for none.
     pub(super) mask: String,
+    /// A PNG carried by a preset, used while `mask` is empty.
+    pub(super) mask_data: Option<Vec<u8>>,
 }
 
 impl Default for CreateForm {
@@ -61,6 +64,7 @@ impl Default for CreateForm {
             seed: 0,
             keep_seed: false,
             mask: String::new(),
+            mask_data: None,
         }
     }
 }
@@ -85,6 +89,20 @@ impl CreateForm {
         self.options()
     }
 
+    /// The mask for a new grid, from the path or else from a preset.
+    pub(super) fn mask_image(&self) -> Result<Option<image::RgbaImage>, String> {
+        let path = self.mask.trim();
+        if !path.is_empty() {
+            return load_mask(Path::new(path)).map(Some);
+        }
+        let decode = |data: &Vec<u8>| {
+            image::load_from_memory(data)
+                .map(|image| image.to_rgba8())
+                .map_err(|error| format!("could not read the preset's mask: {error}"))
+        };
+        self.mask_data.as_ref().map(decode).transpose()
+    }
+
     pub(super) fn grid_ui(&mut self, ui: &mut egui::Ui) {
         choose(ui, "Shape", &mut self.shape, &UnitShape::ALL);
         for (label, value) in [("Rows", &mut self.rows), ("Columns", &mut self.cols)] {
@@ -96,6 +114,14 @@ impl CreateForm {
         // A browser cannot open a path.
         if cfg!(not(target_arch = "wasm32")) {
             ui.add(egui::TextEdit::singleline(&mut self.mask).hint_text("Mask PNG (optional)"));
+        }
+        if self.mask.trim().is_empty() && self.mask_data.is_some() {
+            ui.horizontal(|ui| {
+                ui.label("Using the preset's mask.");
+                if ui.button("Remove").clicked() {
+                    self.mask_data = None;
+                }
+            });
         }
     }
 

@@ -44,6 +44,9 @@ struct Preset {
     keep_seed: bool,
     #[serde(default)]
     heatmap: Option<String>,
+    /// The mask image itself, in hexadecimal, so a preset is complete on its own.
+    #[serde(default)]
+    mask_png: Option<String>,
 }
 
 /// Where presets live, if the environment names a home for them.
@@ -94,7 +97,35 @@ pub(super) fn save(
     look: &Look,
 ) -> Result<(), String> {
     let path = file(folder, name)?;
+    fs::create_dir_all(folder).map_err(|e| format!("could not save '{}': {e}", path.display()))?;
+    save_to(&path, create, solve, look)
+}
+
+fn to_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn from_hex(text: &str) -> Result<Vec<u8>, String> {
+    let invalid = || "the mask is not hexadecimal".to_owned();
+    if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(invalid());
+    }
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&text[i..i + 2], 16).map_err(|_| invalid()))
+        .collect()
+}
+
+/// Writes the settings, and the mask image if any, to one file.
+pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look: &Look) -> Result<(), String> {
+    let mask = create.mask.trim();
+    let mask_data = if mask.is_empty() {
+        create.mask_data.clone()
+    } else {
+        Some(fs::read(mask).map_err(|e| format!("could not read mask image '{mask}': {e}"))?)
+    };
     let preset = Preset {
+        mask_png: mask_data.as_deref().map(to_hex),
         shape: create.shape.to_string(),
         rows: create.rows,
         cols: create.cols,
@@ -116,16 +147,17 @@ pub(super) fn save(
         heatmap: solve.heatmap.as_ref().map(name_of),
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
-    fs::create_dir_all(folder)
-        .and_then(|()| write_bytes(&path, text.as_bytes()))
-        .map_err(|e| format!("could not save '{}': {e}", path.display()))
+    write_bytes(path, text.as_bytes()).map_err(|e| format!("could not save '{}': {e}", path.display()))
 }
 
 /// Reads a preset. Nothing is changed by the caller unless the whole file is valid.
 pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, Look), String> {
-    let path = file(folder, name)?;
+    load_from(&file(folder, name)?)
+}
+
+pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), String> {
     let invalid = |e: String| format!("invalid preset '{}': {e}", path.display());
-    let text = fs::read_to_string(&path).map_err(|e| format!("could not read '{}': {e}", path.display()))?;
+    let text = fs::read_to_string(path).map_err(|e| format!("could not read '{}': {e}", path.display()))?;
     let preset: Preset = toml::from_str(&text).map_err(|e| invalid(e.to_string()))?;
 
     let create = CreateForm {
@@ -140,6 +172,7 @@ pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, 
         seed: preset.seed,
         keep_seed: preset.keep_seed,
         mask: String::new(),
+        mask_data: preset.mask_png.as_deref().map(from_hex).transpose().map_err(invalid)?,
     };
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,
@@ -214,6 +247,23 @@ mod tests {
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment", 50.0, true));
         assert_eq!(look_read.effects.0, look.effects.0);
+
+        let mask = folder.join("mask.png");
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 0, 255]))
+            .save(&mask)
+            .unwrap();
+        let with_mask = CreateForm {
+            mask: mask.display().to_string(),
+            ..Default::default()
+        };
+        save(&folder, "masked", &with_mask, &solve, &look).unwrap();
+        fs::remove_file(&mask).unwrap();
+        let (carried, ..) = load(&folder, "masked").unwrap();
+        assert_eq!(carried.mask_image().unwrap().unwrap().dimensions(), (2, 2));
+        assert!(save(&folder, "gone", &with_mask, &solve, &look).is_err());
+        assert!(from_hex("abc").is_err() && from_hex("zz").is_err());
+        assert_eq!(from_hex(&to_hex(&[0, 15, 255])).unwrap(), [0, 15, 255]);
+        fs::remove_file(folder.join("masked.toml")).unwrap();
 
         for name in ["", "../up", "a/b", "dot."] {
             assert!(save(&folder, name, &create, &solve, &look).is_err(), "{name}");

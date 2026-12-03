@@ -24,6 +24,7 @@ Drag to pan and scroll or pinch to zoom. `0` fits the maze to the window again.
 1. On **Files**, click a maze in the list. The list shows the `.maze` files of one folder: the folder of the maze you
    started with, otherwise `assets/maze` if it exists, otherwise the current directory.
 2. To list another folder, type its path in **Folder** and press `Enter`, or click **Refresh**.
+3. **Open…** picks a file with the system dialog.
 
 You can also drop a maze file on the window.
 
@@ -108,6 +109,8 @@ takes the cost into account; see [weighted terrain](terrain.md). **Undo**
 | Animated GIF of the picked solve | **Export GIF** on Solve | The maze path with a `.gif` extension |
 | Picture of the canvas | **Save PNG** (`Ctrl`/`Cmd`+`I`) | `maze_<time>_<rows>_<cols>.png` in the current directory |
 
+**Save as…** beside **Save** picks the place with the system dialog.
+
 The file name box appears once a maze is generated or opened and no animation is running. A new grid is named
 `maze_<rows>_<cols>_<shape>.maze` in the listed folder. To overwrite a different existing file, press the button a
 second time.
@@ -121,6 +124,11 @@ Opening another maze, making a new grid or closing the window asks before discar
   combined and apply while an animation runs.
 - **Presets:** type a name and click **Save preset** to keep the Create, Solve and display settings; click a name to
   load it. Saving under the same name replaces it. Names may use letters, digits, spaces, `-` and `_`.
+
+**Export…** and **Import…** copy a preset to or from any file. A preset includes the mask image, so one file is enough
+to share the settings and, with **Keep** ticked, the seed.
+
+The app remembers the window size, the listed folder and the theme in `settings.toml`, next to the presets folder.
 
 Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.config/amazeing/presets`), or
 `%APPDATA%\amazeing\presets` on Windows.
