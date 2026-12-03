@@ -120,6 +120,11 @@ impl Canvas {
         cells.map(|(&cell, &mark)| fill(&self.scheme, cell, mark)).collect()
     }
 
+    /// The middle of a cell, in maze coordinates.
+    pub(super) fn centre_of(&self, node: Node) -> Point {
+        centre(&self.polygons[node.row * self.maze.cols() + node.col])
+    }
+
     pub(super) fn node(&self, row: usize, col: usize) -> Option<Node> {
         NodeFactory::new(self.maze.rows(), self.maze.cols()).at(row, col)
     }

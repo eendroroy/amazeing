@@ -82,6 +82,7 @@ there is no path between the two cells, or `--output` is the maze file itself.
 | `--shape <NAME>` | Cell shape (default `square`) |
 | `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star` |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
+| `--mask <FILE>` | PNG whose dark pixels give the maze its outline |
 | `--source <ROW,COL>` | Cell to grow from, repeatable (default: the middle) |
 | `--destination <ROW,COL>` | Target for `beam-search`; required for `a-star` |
 | `--heuristic`, `--jumble`, `--weighting` | Settings of `a-star` and `beam-search` |

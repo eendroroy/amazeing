@@ -15,7 +15,7 @@ mod viewport;
 
 use crate::animation;
 use crate::cli::{ArgEffect, ColorScheme};
-use crate::engine::SolverKind;
+use crate::engine::{SolverKind, load_mask};
 use crate::file::{load_maze_from_file, write_atomically};
 use crate::maze::{BLOCK, Maze, OPEN};
 use crate::svg::to_svg;
@@ -90,6 +90,7 @@ enum Tab {
     Create,
     Solve,
     Race,
+    Play,
     Edit,
     Settings,
 }
@@ -309,10 +310,23 @@ impl App {
     }
 
     fn new_grid(&mut self) {
-        let CreateForm { shape, rows, cols, .. } = self.create;
+        let (shape, rows, cols) = (self.create.shape, self.create.rows, self.create.cols);
+        let mask = self.create.mask.trim();
+        let session = if mask.is_empty() {
+            Ok(Session::blank(shape, rows, cols, &self.scheme))
+        } else {
+            load_mask(Path::new(mask)).and_then(|mask| Session::masked(shape, rows, cols, &mask, &self.scheme))
+        };
+        let session = match session {
+            Ok(session) => session,
+            Err(error) => {
+                self.error = Some(error);
+                return;
+            }
+        };
         let name = format!("maze_{rows}_{cols}_{shape}.maze");
         self.save_as = Path::new(&self.folder).join(name).display().to_string();
-        self.session = Some(Session::blank(shape, rows, cols, &self.scheme));
+        self.session = Some(session);
         self.race = None;
         self.overwrite = None;
         self.error = None;
@@ -419,6 +433,18 @@ impl App {
             return;
         }
         let Some(session) = &mut self.session else { return };
+        if self.tab == Tab::Play {
+            for (key, direction) in [
+                (egui::Key::ArrowLeft, (-1.0, 0.0)),
+                (egui::Key::ArrowRight, (1.0, 0.0)),
+                (egui::Key::ArrowUp, (0.0, -1.0)),
+                (egui::Key::ArrowDown, (0.0, 1.0)),
+            ] {
+                if pressed(key) {
+                    session.play_towards(direction);
+                }
+            }
+        }
         if command(egui::Key::Z) && self.tab == Tab::Edit {
             session.undo();
         }
@@ -478,6 +504,7 @@ impl App {
                 (Tab::Create, "Create"),
                 (Tab::Solve, "Solve"),
                 (Tab::Race, "Race"),
+                (Tab::Play, "Play"),
                 (Tab::Edit, "Edit"),
                 (Tab::Settings, "Settings"),
             ] {
@@ -487,7 +514,7 @@ impl App {
         ui.separator();
         // Picks made for one purpose do not carry over to another.
         if self.tab != before
-            && matches!(self.tab, Tab::Create | Tab::Solve | Tab::Edit)
+            && matches!(self.tab, Tab::Create | Tab::Solve | Tab::Play | Tab::Edit)
             && let Some(session) = &mut self.session
             && !session.is_running()
         {
@@ -499,6 +526,7 @@ impl App {
         }
         match self.tab {
             Tab::Race => self.race_tab(ui),
+            Tab::Play => self.play_tab(ui),
             Tab::Files => self.files_tab(ui),
             Tab::Create => self.create_tab(ui),
             Tab::Solve => self.solve_tab(ui),
@@ -593,6 +621,40 @@ impl App {
                     egui::Color32::WHITE,
                 );
             });
+        }
+    }
+
+    fn play_tab(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
+            ui.weak("Open or generate a maze to play it.");
+            return;
+        };
+        ui.weak("Click the start, Shift-click the goal, then Play.");
+        ui.weak("Move by dragging over neighbouring cells, or with the arrow keys.");
+        let ready = session.selection.endpoints().is_some();
+        ui.horizontal(|ui| {
+            let label = if session.play.is_some() { "Restart" } else { "Play" };
+            if ui.add_enabled(ready, egui::Button::new(label)).clicked() {
+                session.start_play();
+            }
+            if ui.button("Clear").clicked() {
+                session.clear_selection();
+            }
+        });
+        if let Some(play) = &session.play {
+            ui.label(format!("{} moves", play.moves));
+        }
+        if let Some(message) = &session.message {
+            ui.label(message);
+        }
+    }
+
+    /// Whether the primary button acts on cells instead of panning.
+    fn drags_cells(&self) -> bool {
+        match self.tab {
+            Tab::Edit => true,
+            Tab::Play => self.session.as_ref().is_some_and(|session| session.play.is_some()),
+            _ => false,
         }
     }
 
@@ -872,7 +934,7 @@ impl eframe::App for App {
 
         let view = canvas::View {
             perimeter: self.show_perimeter,
-            painting: self.tab == Tab::Edit,
+            painting: self.drags_cells(),
             effects: self.effects.options(),
             light: self
                 .session
@@ -906,12 +968,13 @@ impl eframe::App for App {
 
         if let Some(cell) = pointed.clicked
             && let Some(session) = &mut self.session
+            && !(self.tab == Tab::Play && view.painting)
         {
             let shift = ui.input(|i| i.modifiers.shift);
             match self.tab {
                 Tab::Files | Tab::Edit | Tab::Settings => {}
                 Tab::Create => session.pick_for_generation(cell, shift),
-                Tab::Solve | Tab::Race => session.pick_for_solving(cell, shift, self.solve.options()),
+                Tab::Solve | Tab::Race | Tab::Play => session.pick_for_solving(cell, shift, self.solve.options()),
             }
             ui.ctx().request_repaint();
         }
@@ -937,6 +1000,17 @@ impl eframe::App for App {
 
         if let Some(session) = &mut self.session
             && view.painting
+            && self.tab == Tab::Play
+        {
+            for &cell in &pointed.painted {
+                session.play_to(cell);
+                ui.ctx().request_repaint();
+            }
+        }
+
+        if let Some(session) = &mut self.session
+            && view.painting
+            && self.tab == Tab::Edit
         {
             let value = if ui.input(|i| i.modifiers.shift) { BLOCK } else { OPEN };
             for &cell in &pointed.painted {
@@ -979,7 +1053,7 @@ mod tests {
 
     /// Lays out every panel once, without a window.
     fn draw(app: &mut App) {
-        for tab in [Tab::Files, Tab::Create, Tab::Solve, Tab::Race, Tab::Edit, Tab::Settings] {
+        for tab in [Tab::Files, Tab::Create, Tab::Solve, Tab::Race, Tab::Play, Tab::Edit, Tab::Settings] {
             app.tab = tab;
             egui::__run_test_ui(|ui| {
                 app.toolbar(ui);
@@ -1043,6 +1117,26 @@ mod tests {
         app.set_theme("parchment");
         app.show(PathBuf::from("other.maze"), maze());
         assert!(app.race.is_none());
+    }
+
+    #[test]
+    fn play_takes_over_dragging_and_a_bad_mask_keeps_the_maze() {
+        let mut app = app();
+        app.show(PathBuf::from("p.maze"), Maze::new(crate::maze::UnitShape::Square, 3, 3, OPEN));
+        app.tab = Tab::Play;
+        assert!(!app.drags_cells());
+        let options = app.solve.options();
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_solving((0, 0), false, options);
+        session.pick_for_solving((2, 2), true, options);
+        session.start_play();
+        assert!(app.drags_cells());
+        egui::__run_test_ui(|ui| app.play_tab(ui));
+
+        app.create.mask = "/no/such/mask.png".to_owned();
+        app.new_grid();
+        assert!(app.error.is_some());
+        assert!(!app.session.as_ref().unwrap().draft);
     }
 
     #[test]

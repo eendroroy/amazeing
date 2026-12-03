@@ -149,7 +149,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -Z -C -P -h --output --shape --rows --cols --generator --seed --source --destination --heuristic --jumble --weighting --extra-loops --gif --zoom --frames --colors --show-perimeter --help"
+            opts="-o -Z -C -P -h --output --shape --rows --cols --generator --seed --mask --source --destination --heuristic --jumble --weighting --extra-loops --gif --zoom --frames --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -180,6 +180,10 @@ _amazeing() {
                     return 0
                     ;;
                 --seed)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --mask)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

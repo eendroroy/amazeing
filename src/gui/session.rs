@@ -3,12 +3,14 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::{
-    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Progress, Selection, SolveOptions, SolveReport,
-    Solving, blank_maze, generate_maze, heat, maze_stats, solve_report,
+    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Play, Progress, Selection, SolveOptions,
+    SolveReport, SolverKind, Solving, apply_mask, blank_maze, generate_maze, heat, maze_stats, solve_maze,
+    solve_report,
 };
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::Canvas;
-use crate::maze::{Maze, Node, UnitShape, VOID};
+use crate::maze::heuristics::dijkstra_heuristic;
+use crate::maze::{Maze, Node, Rank, UnitShape, VOID};
 use std::path::{Path, PathBuf};
 
 pub(super) enum Run {
@@ -44,6 +46,8 @@ pub(super) struct Session {
     pub(super) report: Option<SolveReport>,
     /// Heatmap levels of the shown solve.
     pub(super) heat: Heat,
+    /// A walk by hand between the picked cells.
+    pub(super) play: Option<Play>,
     /// Cached statistics of the maze; cleared when it changes.
     stats: Option<MazeStats>,
     pub(super) message: Option<String>,
@@ -67,6 +71,7 @@ impl Session {
             owed: 0,
             report: None,
             heat: vec![],
+            play: None,
             stats: None,
             message: None,
         }
@@ -78,6 +83,89 @@ impl Session {
 
     pub(super) fn blank(shape: UnitShape, rows: usize, cols: usize, scheme: &ColorScheme) -> Self {
         Self::new(Canvas::new(blank_maze(shape, rows, cols, 1.0), scheme), None, true)
+    }
+
+    /// A blank grid cut to the outline in `mask`.
+    pub(super) fn masked(
+        shape: UnitShape,
+        rows: usize,
+        cols: usize,
+        mask: &image::RgbaImage,
+        scheme: &ColorScheme,
+    ) -> Result<Self, String> {
+        let mut maze = blank_maze(shape, rows, cols, 1.0);
+        let dropped = apply_mask(&mut maze, mask)?;
+        let mut session = Self::new(Canvas::new(maze, scheme), None, true);
+        if dropped > 0 {
+            session.message = Some(format!("Left out {dropped} unconnected part(s) of the mask."));
+        }
+        Ok(session)
+    }
+
+    /// Starts walking from the source towards the destination.
+    pub(super) fn start_play(&mut self) {
+        let Some((source, destination)) = self.selection.endpoints() else {
+            return;
+        };
+        if self.draft {
+            return;
+        }
+        self.stop();
+        self.play = Some(Play::new(source, destination));
+        self.canvas.apply(&[(source, Mark::Visiting(Rank::MAX))]);
+    }
+
+    /// Moves the walker onto a neighbouring open cell.
+    pub(super) fn play_to(&mut self, (row, col): (usize, usize)) {
+        let Some(to) = self.canvas.node(row, col) else { return };
+        let Some(play) = &mut self.play else { return };
+        let Some(left) = play.step(&self.canvas.maze, to) else { return };
+        let (won, moves) = (play.is_won(), play.moves);
+        self.canvas.apply(&[(left, Mark::Traversed), (to, Mark::Visiting(Rank::MAX))]);
+        if won {
+            // Every route includes both ends, so moves are one fewer than cells.
+            let options = SolveOptions {
+                solver: SolverKind::Bfs,
+                heuristic: dijkstra_heuristic,
+                all_paths: false,
+                max_paths: 0,
+                heatmap: None,
+            };
+            let maze = &self.canvas.maze;
+            let Some((source, destination)) = self.selection.endpoints() else {
+                return;
+            };
+            let shortest = solve_maze(maze, source, destination, &options);
+            let marks: Vec<_> = shortest
+                .iter()
+                .filter(|node| !self.selection.is_pinned(**node))
+                .map(|&node| (node, Mark::Path))
+                .collect();
+            self.canvas.apply(&marks);
+            let best = shortest.len().saturating_sub(1);
+            self.message = Some(format!("Reached in {moves} moves; the shortest takes {best}."));
+        }
+    }
+
+    /// Moves towards the neighbour lying closest to the direction `(x, y)` on screen.
+    pub(super) fn play_towards(&mut self, (x, y): (f32, f32)) {
+        let Some(play) = &self.play else { return };
+        let maze = &self.canvas.maze;
+        let from = self.canvas.centre_of(play.position);
+        let best = play
+            .position
+            .neighbours_open_iter(maze, &maze.unit_shape)
+            .map(|node| {
+                let to = self.canvas.centre_of(node);
+                let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+                ((dx * x + dy * y) / dx.hypot(dy).max(f32::EPSILON), node)
+            })
+            // Cells more than about 70 degrees off are not "that way".
+            .filter(|(alignment, _)| *alignment > 0.35)
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, node)) = best {
+            self.play_to((node.row, node.col));
+        }
     }
 
     pub(super) fn is_running(&self) -> bool {
@@ -229,6 +317,7 @@ impl Session {
         self.owed = 0;
         self.report = None;
         self.heat.clear();
+        self.play = None;
         self.message = None;
         self.redraw();
     }
@@ -435,7 +524,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{GeneratorKind, HeatKind, SolverKind};
+    use crate::engine::{GeneratorKind, HeatKind};
     use crate::file::load_maze_from_file;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::node::WeightDirection;
@@ -573,6 +662,37 @@ mod tests {
         session.paint((2, 2), BLOCK);
         assert!(session.report.is_none() && session.heat.is_empty());
         assert_eq!(session.maze_stats().unwrap().open, 11);
+    }
+
+    #[test]
+    fn a_walk_counts_moves_and_compares_with_the_shortest() {
+        let maze = Maze::new(UnitShape::Square, 3, 3, OPEN);
+        let mut session = Session::open(PathBuf::from("x.maze"), maze, &ColorScheme::default());
+        session.start_play();
+        assert!(session.play.is_none());
+        session.pick_for_solving((0, 0), false, SOLVE);
+        session.pick_for_solving((0, 2), true, SOLVE);
+        session.start_play();
+        session.play_towards((0.0, -1.0));
+        assert_eq!(session.play.as_ref().unwrap().moves, 0, "nothing above");
+        session.play_towards((0.0, 1.0));
+        session.play_to((1, 1));
+        session.play_to((0, 1));
+        session.play_towards((1.0, 0.0));
+        let play = session.play.as_ref().unwrap();
+        assert!(play.is_won() && play.moves == 4);
+        assert_eq!(session.message.as_deref(), Some("Reached in 4 moves; the shortest takes 2."));
+        session.stop();
+        assert!(session.play.is_none());
+    }
+
+    #[test]
+    fn a_mask_shapes_the_blank_grid() {
+        let black = image::RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 0, 255]));
+        let session = Session::masked(UnitShape::Square, 5, 5, &black, &ColorScheme::default()).unwrap();
+        assert!(session.draft && session.message.is_none());
+        let white = image::RgbaImage::from_pixel(2, 2, image::Rgba([255, 255, 255, 255]));
+        assert!(Session::masked(UnitShape::Square, 5, 5, &white, &ColorScheme::default()).is_err());
     }
 
     #[test]

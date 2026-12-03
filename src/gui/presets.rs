@@ -139,6 +139,7 @@ pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, 
         extra_cycles: preset.extra_loops,
         seed: preset.seed,
         keep_seed: preset.keep_seed,
+        mask: String::new(),
     };
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,

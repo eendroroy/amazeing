@@ -105,6 +105,7 @@ _arguments "${_arguments_options[@]}" : \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
+'--mask=[PNG whose dark pixels give the maze its outline]:MASK:_files' \
 '*--source=[Zero-based ROW,COL cell to grow from; may be repeated (default\: the middle)]:ROW,COL:_default' \
 '--destination=[Zero-based ROW,COL target for a-star and beam-search]:ROW,COL:_default' \
 '--heuristic=[Guide for a-star and beam-search]:HEURISTIC:((manhattan\:""
@@ -137,6 +138,7 @@ _arguments "${_arguments_options[@]}" : \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
+'--mask=[PNG whose dark pixels give the maze its outline]:MASK:_files' \
 '*--source=[Zero-based ROW,COL cell to grow from; may be repeated (default\: the middle)]:ROW,COL:_default' \
 '--destination=[Zero-based ROW,COL target for a-star and beam-search]:ROW,COL:_default' \
 '--heuristic=[Guide for a-star and beam-search]:HEURISTIC:((manhattan\:""

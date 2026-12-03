@@ -119,6 +119,24 @@ fn pictures_are_written_in_the_asked_format() {
 }
 
 #[test]
+fn a_mask_leaves_cells_outside_the_maze() {
+    let folder = Folder::new("mask");
+    // A black square on white, in the middle of the picture.
+    let mask = image::RgbImage::from_fn(30, 30, |x, y| {
+        let inside = (5..25).contains(&x) && (5..25).contains(&y);
+        image::Rgb(if inside { [0, 0, 0] } else { [255, 255, 255] })
+    });
+    mask.save(folder.0.join("m.png")).unwrap();
+    let args = ["generate", "--rows", "21", "--cols", "21", "--seed", "2", "--mask", "m.png", "-o", "a.maze"];
+    let made = folder.run(&args);
+    assert!(made.status.success(), "{}", text(&made.stderr));
+    let maze = folder.read("a.maze");
+    assert!(maze.contains("-1") && maze.contains(" 1"));
+    let missing = folder.run(&["generate", "--rows", "9", "--cols", "9", "--mask", "no.png", "-o", "b.maze"]);
+    assert!(!missing.status.success() && text(&missing.stderr).contains("mask"));
+}
+
+#[test]
 fn mistakes_are_explained_without_writing_files() {
     let folder = Folder::new("errors");
     let fails = |args: &[&str], message: &str| {

@@ -1,7 +1,7 @@
 use crate::animation::{Style, generation_gif};
 use crate::app::common::{exit_with, load_scheme};
 use crate::cli::{AmazeingArgs, GenerateArgs, SolveCoordinate};
-use crate::engine::{GenerateOptions, blank_maze, generate_maze};
+use crate::engine::{GenerateOptions, apply_mask, blank_maze, generate_maze, load_mask};
 use crate::file::dump_maze_to_file;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, Random};
 
@@ -44,6 +44,12 @@ fn pick(maze: &Maze, at: SolveCoordinate, flag: &str) -> Result<Node, String> {
 
 fn build(args: &GenerateArgs, seed: u32, style: &Style) -> Result<Maze, String> {
     let mut maze = blank_maze(args.shape, args.rows as usize, args.cols as usize, 1.0);
+    if let Some(path) = &args.mask {
+        let dropped = apply_mask(&mut maze, &load_mask(path)?)?;
+        if dropped > 0 {
+            eprintln!("Left out {dropped} part(s) of the mask not connected to the largest one.");
+        }
+    }
     let mut sources = args
         .source
         .iter()

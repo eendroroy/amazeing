@@ -24,6 +24,7 @@ eframe = { version = "0.38", default-features = false, features = ["default_font
 
 [dev-dependencies]
 clap_complete = "4"
+image = { version = "0.25", default-features = false, features = ["png"] }
 criterion = "0.8"
 
 [[bin]]

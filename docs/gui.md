@@ -12,7 +12,7 @@ amazeing gui --maze assets/maze/001_005_005_square.maze        # open it on a ma
 ## The window
 
 - **Toolbar** (top): fit, perimeter, save a PNG, and the file name box with **Save** and **Export SVG**.
-- **Side panel** (left): the **Files**, **Create**, **Solve**, **Race**, **Edit** and **Settings** tabs.
+- **Side panel** (left): the **Files**, **Create**, **Solve**, **Race**, **Play**, **Edit** and **Settings** tabs.
 - **Canvas** (centre): the maze.
 - **Playback and status** (bottom): pause, reset, speed, step count and messages, then the file, shape, size, zoom
   and the cell under the pointer (as `row,column`, counted from 0).
@@ -31,6 +31,10 @@ You can also drop a maze file on the window.
 
 1. On **Create**, choose a **Shape**, **Rows** and **Columns** (1 to 500) and click **New grid**. Triangle and
    octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area.
+   To give the maze an outline, enter a PNG path in **Mask PNG** before **New grid**: dark pixels are inside the maze,
+   light or transparent ones outside. The picture is stretched over the grid, only the largest connected part is kept,
+   and strokes thinner than about three cells may stay closed.
+
 2. Choose a **Generator**:
 
    | Generator | Extra settings |
@@ -75,6 +79,12 @@ On **Race**, tick two to four solvers, click a source and Shift-click a destinat
 run side by side on the same maze, each taking the same number of steps. The table shows the finishing place, steps,
 cells visited and path length (the visited count and path are known from the start). `Space` pauses, `R` or **Close**
 returns to the maze. Heuristics follow the Solve tab; effects are not shown while racing.
+
+## Play
+
+On **Play**, click a start, Shift-click a goal and click **Play**. Move by dragging over neighbouring open cells or with
+the arrow keys; right-drag pans. At the goal the app shows a shortest route and compares your moves with it. **Restart**
+begins again.
 
 ## Animations
 
@@ -126,6 +136,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | `Space` | Start an animation (Create, Solve); pause or resume it |
 | `.` | Take one step while paused |
 | `R` | Reset |
+| Arrow keys | Move (Play) |
 | `Ctrl`/`Cmd`+`S` | Save the maze |
 | `Ctrl`/`Cmd`+`I` | Save a PNG of the canvas |
 | `Ctrl`/`Cmd`+`Z` | Undo an edit (Edit) |

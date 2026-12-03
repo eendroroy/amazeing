@@ -97,10 +97,14 @@ fair races and sharing.
 
 ### 4.1 Play mode
 
+**Done** (pointer and arrow keys).
+
 Move through the maze with the pointer or keys, then compare your route and step count with a solver's. Neighbour rules
 differ per shape, so pointer movement should come first.
 
 ### 4.2 Mazes from image masks
+
+**Done.** PNG only; the largest connected part is kept.
 
 Load a black and white image; cells outside the dark area become outside the maze (`-1`). The format already supports
 this. Generators need a source in every disconnected region, so the app must warn about or fill unreachable parts.

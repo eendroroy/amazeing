@@ -43,6 +43,8 @@ pub(super) struct CreateForm {
     pub(super) seed: u32,
     /// Whether to reuse `seed` rather than draw a new one for each generation.
     pub(super) keep_seed: bool,
+    /// Path of an outline picture for new grids; empty for none.
+    pub(super) mask: String,
 }
 
 impl Default for CreateForm {
@@ -58,6 +60,7 @@ impl Default for CreateForm {
             extra_cycles: 0,
             seed: 0,
             keep_seed: false,
+            mask: String::new(),
         }
     }
 }
@@ -90,6 +93,7 @@ impl CreateForm {
                 ui.label(label);
             });
         }
+        ui.add(egui::TextEdit::singleline(&mut self.mask).hint_text("Mask PNG (optional)"));
     }
 
     pub(super) fn generator_ui(&mut self, ui: &mut egui::Ui) {

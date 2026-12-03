@@ -129,6 +129,10 @@ pub struct GenerateArgs {
     #[clap(long)]
     pub seed: Option<u32>,
 
+    /// PNG whose dark pixels give the maze its outline
+    #[clap(long)]
+    pub mask: Option<PathBuf>,
+
     /// Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)
     #[clap(long, value_name = "ROW,COL")]
     pub source: Vec<SolveCoordinate>,
