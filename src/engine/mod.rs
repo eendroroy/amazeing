@@ -5,6 +5,7 @@ mod dispatch;
 mod generation;
 mod heat;
 mod mark;
+mod order;
 mod playback;
 mod procedure;
 mod selection;
@@ -17,6 +18,7 @@ pub(crate) use dispatch::{GenerateOptions, SolveOptions, generate_maze, solve_ma
 pub(crate) use generation::Generation;
 pub(crate) use heat::{Heat, HeatKind, heat};
 pub(crate) use mark::{Mark, Marks};
+pub(crate) use order::{generation_order, visit_order};
 pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind};
 pub(crate) use selection::Selection;

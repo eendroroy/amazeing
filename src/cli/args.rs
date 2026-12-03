@@ -51,7 +51,7 @@ pub enum ArgCommand {
     /// Open the window (the default)
     #[clap(visible_alias = "G")]
     Gui(GuiArgs),
-    /// Export a Maze as SVG, without opening a window
+    /// Export a Maze as SVG, PNG or GIF, without opening a window
     #[clap(visible_alias = "E")]
     Export(ExportArgs),
     /// Generate a maze file, without opening a window
@@ -75,9 +75,13 @@ pub struct ExportArgs {
     #[clap(long, short)]
     pub maze: PathBuf,
 
-    /// SVG file to write
+    /// .svg, .png or .gif file to write
     #[clap(long, short)]
     pub output: PathBuf,
+
+    /// Most frames of a GIF
+    #[clap(long, default_value_t = 200, value_parser = clap::value_parser!(u32).range(1..=2000))]
+    pub frames: u32,
 
     /// Drawing size
     #[clap(long, short = 'Z', default_value_t = 1f32, value_parser = positive_number)]
@@ -148,6 +152,18 @@ pub struct GenerateArgs {
     /// Open up to this many extra routes
     #[clap(long, default_value_t = 0)]
     pub extra_loops: usize,
+
+    /// Also write an animated .gif of the generation
+    #[clap(long)]
+    pub gif: Option<PathBuf>,
+
+    /// Drawing size of the GIF
+    #[clap(long, short = 'Z', default_value_t = 0.5f32, value_parser = positive_number)]
+    pub zoom: f32,
+
+    /// Most frames of the GIF
+    #[clap(long, default_value_t = 200, value_parser = clap::value_parser!(u32).range(1..=2000))]
+    pub frames: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]

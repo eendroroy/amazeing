@@ -1,12 +1,20 @@
-use crate::app::common::exit_with;
-use crate::cli::{GenerateArgs, SolveCoordinate};
+use crate::animation::{Style, generation_gif};
+use crate::app::common::{exit_with, load_scheme};
+use crate::cli::{AmazeingArgs, GenerateArgs, SolveCoordinate};
 use crate::engine::{GenerateOptions, blank_maze, generate_maze};
 use crate::file::dump_maze_to_file;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, Random};
 
-pub(super) fn run(args: GenerateArgs) {
+pub(super) fn run(global: &AmazeingArgs, args: GenerateArgs) {
     let seed = args.seed.unwrap_or_else(Random::fresh_seed);
-    let maze = build(&args, seed).unwrap_or_else(|error| exit_with(&error));
+    let scheme = load_scheme(global.colors.as_deref()).unwrap_or_default();
+    let style = Style {
+        scheme: &scheme,
+        zoom: args.zoom,
+        perimeter: global.show_perimeter,
+        frames: args.frames as usize,
+    };
+    let maze = build(&args, seed, &style).unwrap_or_else(|error| exit_with(&error));
     if let Err(error) = dump_maze_to_file(&args.output, &maze) {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
     }
@@ -34,7 +42,7 @@ fn pick(maze: &Maze, at: SolveCoordinate, flag: &str) -> Result<Node, String> {
         })
 }
 
-fn build(args: &GenerateArgs, seed: u32) -> Result<Maze, String> {
+fn build(args: &GenerateArgs, seed: u32, style: &Style) -> Result<Maze, String> {
     let mut maze = blank_maze(args.shape, args.rows as usize, args.cols as usize, 1.0);
     let mut sources = args
         .source
@@ -57,6 +65,9 @@ fn build(args: &GenerateArgs, seed: u32) -> Result<Maze, String> {
         max_extra_cycles: args.extra_loops,
         seed,
     };
+    if let Some(gif) = &args.gif {
+        return generation_gif(gif, &maze, &sources, destination, &options, style);
+    }
     generate_maze(&mut maze, &sources, destination, &options);
     Ok(maze)
 }

@@ -19,7 +19,7 @@ toml = "1"
 serde = { version = "1", features = ["derive"] }
 clap = { version = "4", features = ["color", "derive"] }
 rand = "0.10"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["gif", "png"] }
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "wayland", "wgpu", "x11"] }
 
 [dev-dependencies]

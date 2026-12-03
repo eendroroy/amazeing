@@ -13,7 +13,7 @@ amazeing [OPTIONS] [COMMAND]
 |---|---|---|
 | (none) | | Open the app |
 | `gui` | `G` | Open the app, optionally on a maze |
-| `export` | `E` | Write a maze as SVG without opening a window |
+| `export` | `E` | Write a maze as SVG, PNG or GIF without opening a window |
 | `generate` | `M` | Write a new maze file |
 | `solve` | `S` | Solve a maze file and print statistics |
 | `help` | | Show help; `amazeing <command> --help` also works |
@@ -46,7 +46,8 @@ amazeing --colors assets/scheme/parchment.toml --show-perimeter
 | Option | Meaning |
 |---|---|
 | `-m`, `--maze <FILE>` | Maze to draw (required) |
-| `-o`, `--output <FILE>` | SVG file to write (required); an existing file is replaced |
+| `-o`, `--output <FILE>` | `.svg`, `.png` or `.gif` file to write (required); an existing file is replaced |
+| `--frames <N>` | Most frames of a GIF (default `200`) |
 | `-Z`, `--zoom <NUMBER>` | Drawing size, above zero (default `1`) |
 | `--start <ROW,COL>` | One end of a route to draw |
 | `--end <ROW,COL>` | The other end |
@@ -85,6 +86,8 @@ there is no path between the two cells, or `--output` is the maze file itself.
 | `--destination <ROW,COL>` | Target for `beam-search`; required for `a-star` |
 | `--heuristic`, `--jumble`, `--weighting` | Settings of `a-star` and `beam-search` |
 | `--extra-loops <N>` | Open up to this many extra routes |
+| `--gif <FILE>` | Also write an animation of the generation |
+| `-Z`, `--zoom`, `--frames` | Size (default `0.5`) and frame limit (default `200`) of that GIF |
 
 The seed used is printed as `seed <N>`:
 
@@ -109,6 +112,16 @@ amazeing solve --maze assets/maze/001_005_005_square.maze --start 0,0 --end 4,4 
 
 It prints the cells in the route and in a shortest route, the cells the solver visited (for `dead-end-filling`, the
 cells it filled in), the time of one solve, and the maze's open cells, dead ends and junctions.
+
+## Pictures
+
+The extension of `export --output` picks the format. A GIF animates the solve between `--start` and `--end`:
+
+```sh
+amazeing export -m maze.maze -o solve.gif --start 0,0 --end 40,60 --solver a-star -Z 0.4
+```
+
+PNG and GIF pictures are limited to 40 million pixels; lower `--zoom` for large mazes.
 
 ## Maze files
 

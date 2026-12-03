@@ -12,6 +12,7 @@ mod session;
 mod themes;
 mod viewport;
 
+use crate::animation;
 use crate::cli::{ArgEffect, ColorScheme};
 use crate::file::{load_maze_from_file, write_atomically};
 use crate::maze::{BLOCK, Maze, OPEN};
@@ -57,6 +58,13 @@ fn icon() -> egui::IconData {
         height: image.height(),
         rgba: image.into_raw(),
     }
+}
+
+/// A drawing size that keeps a GIF of `maze` around 800 pixels on its longer side.
+fn gif_zoom(maze: &Maze) -> f32 {
+    let ((width, height), _) = crate::geometry::cell_layout(maze.unit_shape, 1, 1, 1.0);
+    let side = (width as usize * maze.cols()).max(height as usize * maze.rows()) as f32;
+    (800.0 / side).clamp(0.1, 1.0)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -238,6 +246,34 @@ impl App {
             Ok(()) => self.notice = Some(format!("Exported {}", path.display())),
             Err(error) => self.error = Some(format!("could not write '{}': {error}", path.display())),
         }
+    }
+
+    /// Writes the picked solve as an animated GIF next to the maze, on a background thread.
+    fn export_gif(&mut self) {
+        let path = PathBuf::from(self.save_as.trim()).with_extension("gif");
+        let Some((maze, (source, destination))) = self
+            .session
+            .as_ref()
+            .and_then(|s| Some((s.canvas.maze.clone(), s.selection.endpoints()?)))
+        else {
+            return;
+        };
+        if !self.may_write(&path, false) {
+            return;
+        }
+        let (scheme, perimeter) = (self.scheme.clone(), self.show_perimeter);
+        let (options, done) = (self.solve.options(), self.captured.0.clone());
+        self.notice = Some("Writing the GIF…".to_owned());
+        std::thread::spawn(move || {
+            let style = animation::Style {
+                scheme: &scheme,
+                zoom: gif_zoom(&maze),
+                perimeter,
+                frames: 200,
+            };
+            let written = animation::solve_gif(&path, &maze, source, destination, &options, &style);
+            let _ = done.send(written.map(|()| path));
+        });
     }
 
     fn save_image(&self, ctx: &egui::Context) {
@@ -553,6 +589,7 @@ impl App {
         ui.weak("Click an open cell for the source. Shift-click for the destination.");
         ui.weak("Hold F to move an end with the pointer.");
         let ready = !session.is_running() && session.selection.endpoints().is_some();
+        let mut export = false;
         ui.horizontal(|ui| {
             if ui.add_enabled(ready, egui::Button::new("Animate (Space)")).clicked() {
                 session.animate_solve(options);
@@ -560,6 +597,7 @@ impl App {
             if ui.button("Clear").clicked() {
                 session.clear_selection();
             }
+            export = ui.add_enabled(ready, egui::Button::new("Export GIF")).clicked();
         });
         if let Some(report) = &session.report {
             ui.separator();
@@ -577,6 +615,9 @@ impl App {
                 "{} open cells, {} dead ends, {} junctions.",
                 stats.open, stats.dead_ends, stats.junctions
             ));
+        }
+        if export {
+            self.export_gif();
         }
     }
 
@@ -653,6 +694,10 @@ impl eframe::App for App {
         {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.confirm = Some(Discard::Close);
+        }
+        // A GIF being written has no input to wake the window with.
+        if self.notice.as_deref() == Some("Writing the GIF…") {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
         }
         if let Ok(saved) = self.captured.1.try_recv() {
             match saved {
@@ -794,6 +839,28 @@ mod tests {
                 app.shortcuts(ui);
             });
         }
+    }
+
+    #[test]
+    fn a_solve_can_be_exported_as_a_gif() {
+        let folder = std::env::temp_dir().join(format!("amazeing-app-gif-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut app = app();
+        app.export_gif();
+        app.show(folder.join("m.maze"), Maze::new(crate::maze::UnitShape::Square, 4, 4, OPEN));
+        app.export_gif();
+        assert!(app.notice.is_none(), "nothing to animate without both ends");
+
+        let options = app.solve.options();
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_solving((0, 0), false, options);
+        session.pick_for_solving((3, 3), true, options);
+        app.export_gif();
+        let written = app.captured.1.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
+        assert_eq!(written, Ok(folder.join("m.gif")));
+        app.export_gif();
+        assert!(app.error.as_deref().unwrap().contains("exists"));
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

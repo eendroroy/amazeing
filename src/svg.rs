@@ -6,19 +6,8 @@ use crate::geometry::{factory_for, perimeter_inset};
 use crate::maze::{BLOCK, Maze, Node, OPEN};
 use std::fmt::Write;
 
-/// Draws the maze as the window does. A non-empty `path` is highlighted, with its first and
-/// last cells shown as the source and destination. `heat` colours cells underneath it.
-pub(crate) fn to_svg(
-    maze: &Maze,
-    scheme: &ColorScheme,
-    zoom: f32,
-    show_perimeter: bool,
-    path: &[Node],
-    heat: &Heat,
-) -> String {
-    let factory = factory_for(maze.unit_shape, zoom);
-    let (width, height) = factory.wh_for(maze.rows(), maze.cols());
-
+/// The colour of every cell, row by row, with `heat` and then `path` drawn over the maze.
+pub(crate) fn cell_colors(maze: &Maze, scheme: &ColorScheme, path: &[Node], heat: &Heat) -> Vec<Vec<u32>> {
     let mut fills: Vec<Vec<u32>> = maze
         .data
         .iter()
@@ -42,6 +31,22 @@ pub(crate) fn to_svg(
         fills[source.row][source.col] = scheme.color_source;
         fills[destination.row][destination.col] = scheme.color_destination;
     }
+    fills
+}
+
+/// Draws the maze as the window does. A non-empty `path` is highlighted, with its first and
+/// last cells shown as the source and destination. `heat` colours cells underneath it.
+pub(crate) fn to_svg(
+    maze: &Maze,
+    scheme: &ColorScheme,
+    zoom: f32,
+    show_perimeter: bool,
+    path: &[Node],
+    heat: &Heat,
+) -> String {
+    let factory = factory_for(maze.unit_shape, zoom);
+    let (width, height) = factory.wh_for(maze.rows(), maze.cols());
+    let fills = cell_colors(maze, scheme, path, heat);
 
     let mut svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" \

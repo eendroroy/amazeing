@@ -85,6 +85,8 @@ fair races and sharing.
 
 ### 3.2 Export a solve
 
+**Done.** The rasterizer is a small one of our own rather than `tiny-skia`.
+
 - GIF of an animated generation or solve, with a size and frame limit.
 - PNG without opening a window: `export --output maze.png`. This needs a rasterizer; `tiny-skia` is a candidate.
 - Done when output for a fixed seed can be reproduced.

@@ -1,8 +1,7 @@
 //! A value per cell for colouring how a solve went.
 
-use crate::engine::dispatch::{SolveOptions, solve_maze_stream};
-use crate::engine::stats::frontier;
-use crate::maze::helper::frontier_only;
+use crate::engine::dispatch::SolveOptions;
+use crate::engine::order::visit_order;
 use crate::maze::{Maze, Node};
 use clap::ValueEnum;
 use std::collections::{HashSet, VecDeque};
@@ -31,13 +30,10 @@ pub(crate) fn heat(maze: &Maze, source: Node, destination: Node, options: &Solve
     let mut seen = HashSet::new();
     let mut values = vec![];
     match kind {
-        HeatKind::Order => frontier_only(|| {
-            solve_maze_stream(maze, source, destination, options, &mut |step| {
-                if let Some(node) = frontier(&step).filter(|&node| seen.insert(node)) {
-                    values.push((node, values.len()));
-                }
-            });
-        }),
+        HeatKind::Order => {
+            let (order, _) = visit_order(maze, source, destination, options);
+            values.extend(order.into_iter().zip(0..));
+        }
         HeatKind::Distance => {
             let mut queue = VecDeque::from([(source, 0)]);
             seen.insert(source);

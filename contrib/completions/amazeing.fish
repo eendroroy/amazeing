@@ -30,8 +30,8 @@ complete -c amazeing -n "__fish_amazeing_needs_command" -s h -l help -d 'Print h
 complete -c amazeing -n "__fish_amazeing_needs_command" -s V -l version -d 'Print version'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "gui" -d 'Open the window (the default)'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "G" -d 'Open the window (the default)'
-complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "export" -d 'Export a Maze as SVG, without opening a window'
-complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "E" -d 'Export a Maze as SVG, without opening a window'
+complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "export" -d 'Export a Maze as SVG, PNG or GIF, without opening a window'
+complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "E" -d 'Export a Maze as SVG, PNG or GIF, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "generate" -d 'Generate a maze file, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "M" -d 'Generate a maze file, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "solve" -d 'Solve a maze file and print statistics, without opening a window'
@@ -46,7 +46,8 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand G" -s C -l colors -d '
 complete -c amazeing -n "__fish_amazeing_using_subcommand G" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand G" -s h -l help -d 'Print help'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s m -l maze -d 'Maze file path' -r -F
-complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s o -l output -d 'SVG file to write' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s o -l output -d '.svg, .png or .gif file to write' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l frames -d 'Most frames of a GIF' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s Z -l zoom -d 'Drawing size' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l start -d 'Draw the shortest path from this zero-based ROW,COL cell (needs --end)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l end -d 'Draw the shortest path to this zero-based ROW,COL cell (needs --start)' -r
@@ -61,7 +62,8 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help'
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s m -l maze -d 'Maze file path' -r -F
-complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s o -l output -d 'SVG file to write' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s o -l output -d '.svg, .png or .gif file to write' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand E" -l frames -d 'Most frames of a GIF' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s Z -l zoom -d 'Drawing size' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -l start -d 'Draw the shortest path from this zero-based ROW,COL cell (needs --end)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -l end -d 'Draw the shortest path to this zero-based ROW,COL cell (needs --start)' -r
@@ -100,6 +102,9 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l jumble -d
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l weighting -d 'Cost direction for a-star' -r -f -a "forward\t''
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l extra-loops -d 'Open up to this many extra routes' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l gif -d 'Also write an animated .gif of the generation' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s Z -l zoom -d 'Drawing size of the GIF' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l frames -d 'Most frames of the GIF' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help (see more with \'--help\')'
@@ -128,6 +133,9 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l jumble -d 'Rando
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l weighting -d 'Cost direction for a-star' -r -f -a "forward\t''
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l extra-loops -d 'Open up to this many extra routes' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l gif -d 'Also write an animated .gif of the generation' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s Z -l zoom -d 'Drawing size of the GIF' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l frames -d 'Most frames of the GIF' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s h -l help -d 'Print help (see more with \'--help\')'
@@ -178,7 +186,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s C -l colors -d '
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "gui" -d 'Open the window (the default)'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "export" -d 'Export a Maze as SVG, without opening a window'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "export" -d 'Export a Maze as SVG, PNG or GIF, without opening a window'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "generate" -d 'Generate a maze file, without opening a window'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "solve" -d 'Solve a maze file and print statistics, without opening a window'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'

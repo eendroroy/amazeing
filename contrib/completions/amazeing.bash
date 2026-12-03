@@ -87,7 +87,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__export)
-            opts="-m -o -Z -C -P -h --maze --output --zoom --start --end --solver --colors --show-perimeter --help"
+            opts="-m -o -Z -C -P -h --maze --output --frames --zoom --start --end --solver --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -106,6 +106,10 @@ _amazeing() {
                     return 0
                     ;;
                 -o)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --frames)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -145,7 +149,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -P -h --output --shape --rows --cols --generator --seed --source --destination --heuristic --jumble --weighting --extra-loops --colors --show-perimeter --help"
+            opts="-o -Z -C -P -h --output --shape --rows --cols --generator --seed --source --destination --heuristic --jumble --weighting --extra-loops --gif --zoom --frames --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -200,6 +204,22 @@ _amazeing() {
                     return 0
                     ;;
                 --extra-loops)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --gif)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --zoom)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                -Z)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --frames)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

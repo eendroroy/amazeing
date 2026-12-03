@@ -60,8 +60,9 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-m+[Maze file path]:MAZE:_files' \
 '--maze=[Maze file path]:MAZE:_files' \
-'-o+[SVG file to write]:OUTPUT:_files' \
-'--output=[SVG file to write]:OUTPUT:_files' \
+'-o+[.svg, .png or .gif file to write]:OUTPUT:_files' \
+'--output=[.svg, .png or .gif file to write]:OUTPUT:_files' \
+'--frames=[Most frames of a GIF]:FRAMES:_default' \
 '-Z+[Drawing size]:ZOOM:_default' \
 '--zoom=[Drawing size]:ZOOM:_default' \
 '--start=[Draw the shortest path from this zero-based ROW,COL cell (needs --end)]:ROW,COL:_default' \
@@ -79,8 +80,9 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-m+[Maze file path]:MAZE:_files' \
 '--maze=[Maze file path]:MAZE:_files' \
-'-o+[SVG file to write]:OUTPUT:_files' \
-'--output=[SVG file to write]:OUTPUT:_files' \
+'-o+[.svg, .png or .gif file to write]:OUTPUT:_files' \
+'--output=[.svg, .png or .gif file to write]:OUTPUT:_files' \
+'--frames=[Most frames of a GIF]:FRAMES:_default' \
 '-Z+[Drawing size]:ZOOM:_default' \
 '--zoom=[Drawing size]:ZOOM:_default' \
 '--start=[Draw the shortest path from this zero-based ROW,COL cell (needs --end)]:ROW,COL:_default' \
@@ -114,6 +116,10 @@ dijkstra\:""))' \
 '--jumble=[Randomness added to a-star and beam-search]:JUMBLE:_default' \
 '--weighting=[Cost direction for a-star]:WEIGHTING:(forward backward)' \
 '--extra-loops=[Open up to this many extra routes]:EXTRA_LOOPS:_default' \
+'--gif=[Also write an animated .gif of the generation]:GIF:_files' \
+'-Z+[Drawing size of the GIF]:ZOOM:_default' \
+'--zoom=[Drawing size of the GIF]:ZOOM:_default' \
+'--frames=[Most frames of the GIF]:FRAMES:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '-P[Draw maze bound (perimeter)]' \
@@ -142,6 +148,10 @@ dijkstra\:""))' \
 '--jumble=[Randomness added to a-star and beam-search]:JUMBLE:_default' \
 '--weighting=[Cost direction for a-star]:WEIGHTING:(forward backward)' \
 '--extra-loops=[Open up to this many extra routes]:EXTRA_LOOPS:_default' \
+'--gif=[Also write an animated .gif of the generation]:GIF:_files' \
+'-Z+[Drawing size of the GIF]:ZOOM:_default' \
+'--zoom=[Drawing size of the GIF]:ZOOM:_default' \
+'--frames=[Most frames of the GIF]:FRAMES:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '-P[Draw maze bound (perimeter)]' \
@@ -250,8 +260,8 @@ _amazeing_commands() {
     local commands; commands=(
 'gui:Open the window (the default)' \
 'G:Open the window (the default)' \
-'export:Export a Maze as SVG, without opening a window' \
-'E:Export a Maze as SVG, without opening a window' \
+'export:Export a Maze as SVG, PNG or GIF, without opening a window' \
+'E:Export a Maze as SVG, PNG or GIF, without opening a window' \
 'generate:Generate a maze file, without opening a window' \
 'M:Generate a maze file, without opening a window' \
 'solve:Solve a maze file and print statistics, without opening a window' \
@@ -279,7 +289,7 @@ _amazeing__subcmd__gui_commands() {
 _amazeing__subcmd__help_commands() {
     local commands; commands=(
 'gui:Open the window (the default)' \
-'export:Export a Maze as SVG, without opening a window' \
+'export:Export a Maze as SVG, PNG or GIF, without opening a window' \
 'generate:Generate a maze file, without opening a window' \
 'solve:Solve a maze file and print statistics, without opening a window' \
 'help:Print this message or the help of the given subcommand(s)' \

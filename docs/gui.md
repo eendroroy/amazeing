@@ -85,6 +85,7 @@ On **Edit**, drag to open cells and Shift-drag to block them. Pan with the right
 |---|---|---|
 | Maze | **Save** (`Ctrl`/`Cmd`+`S`) | The path in the toolbar box |
 | SVG drawing, with the shown route | **Export SVG** | The same path with a `.svg` extension |
+| Animated GIF of the picked solve | **Export GIF** on Solve | The maze path with a `.gif` extension |
 | Picture of the canvas | **Save PNG** (`Ctrl`/`Cmd`+`I`) | `maze_<time>_<rows>_<cols>.png` in the current directory |
 
 The file name box appears once a maze is generated or opened and no animation is running. A new grid is named

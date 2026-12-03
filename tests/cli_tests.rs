@@ -89,6 +89,36 @@ fn generate_repeats_a_seed_and_solve_reports_numbers() {
 }
 
 #[test]
+fn pictures_are_written_in_the_asked_format() {
+    let folder = Folder::new("pictures");
+    let made =
+        folder.run(&["generate", "--rows", "11", "--cols", "11", "--seed", "3", "-o", "a.maze", "--gif", "g.gif"]);
+    assert!(made.status.success(), "{}", text(&made.stderr));
+    let (start, end) = ends(&folder.read("a.maze"));
+    for (output, magic) in [("p.png", &b"\x89PNG"[..]), ("s.gif", b"GIF89a"), ("v.svg", b"<svg")] {
+        let args = ["export", "-m", "a.maze", "-o", output, "--start", &start, "--end", &end, "--frames", "5"];
+        let done = folder.run(&args);
+        assert!(done.status.success(), "{output}: {}", text(&done.stderr));
+        assert!(std::fs::read(folder.0.join(output)).unwrap().starts_with(magic), "{output}");
+    }
+    assert!(std::fs::read(folder.0.join("g.gif")).unwrap().starts_with(b"GIF89a"));
+
+    let png = std::fs::read(folder.0.join("p.png")).unwrap();
+    let again = ["export", "-m", "a.maze", "-o", "q.png", "--start", &start, "--end", &end];
+    assert!(folder.run(&again).status.success());
+    assert_eq!(png, std::fs::read(folder.0.join("q.png")).unwrap());
+
+    for (args, message) in [
+        (&["export", "-m", "a.maze", "-o", "a.gif"][..], "--start"),
+        (&["export", "-m", "a.maze", "-o", "a.bmp"], ".bmp"),
+        (&["export", "-m", "a.maze", "-o", "a.png", "-Z", "1000"], "too large"),
+    ] {
+        let output = folder.run(args);
+        assert!(!output.status.success() && text(&output.stderr).contains(message), "{args:?}");
+    }
+}
+
+#[test]
 fn mistakes_are_explained_without_writing_files() {
     let folder = Folder::new("errors");
     let fails = |args: &[&str], message: &str| {
