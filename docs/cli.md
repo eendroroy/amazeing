@@ -153,8 +153,8 @@ color_source = 0xbe966f
 color_destination = 0x8aafbe
 color_traversed = 0x3a382f
 color_perimeter = 0x8e897a
-color_heat_low = 0x2f5d8c
-color_heat_high = 0xf2a93b
+color_heat_low = 0x4b2e83
+color_heat_high = 0x4fd1a5
 color_mud = 0x8a6a3f
 color_water = 0x2f6fb0
 ```

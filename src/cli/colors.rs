@@ -35,11 +35,11 @@ fn default_water() -> u32 {
 }
 
 fn default_heat_low() -> u32 {
-    0x2f5d8c
+    0x4b2e83
 }
 
 fn default_heat_high() -> u32 {
-    0xf2a93b
+    0x4fd1a5
 }
 
 /// Twilight Aurora.
