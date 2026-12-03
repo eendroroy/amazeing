@@ -1,5 +1,28 @@
 use super::{Maze, Node, OPEN, Rank, Trace, Tracer};
+use std::cell::Cell;
 use std::collections::HashMap;
+
+thread_local! {
+    static FRONTIER_ONLY: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `work` with trace steps cut down to the cell just reached. Building whole routes at
+/// every step is far too slow on large mazes when only the visited cells matter.
+pub(crate) fn frontier_only<T>(work: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            FRONTIER_ONLY.set(self.0);
+        }
+    }
+    let _restore = Restore(FRONTIER_ONLY.replace(true));
+    work()
+}
+
+/// How many cells of a route each trace step should carry.
+pub(crate) fn trace_limit() -> usize {
+    if FRONTIER_ONLY.get() { 1 } else { usize::MAX }
+}
 
 pub(crate) fn emit_step(
     current: Node,
@@ -64,7 +87,10 @@ pub(crate) fn reconstruct_trace_path(destination: Node, parent: &HashMap<Node, N
     let mut current = destination;
     let mut rank = Rank::MAX;
     path.insert(current, rank);
-    while let Some(&next) = parent.get(&current) {
+    let limit = trace_limit();
+    while path.len() < limit
+        && let Some(&next) = parent.get(&current)
+    {
         current = next;
         rank -= 1;
         path.insert(current, rank);
@@ -77,7 +103,10 @@ pub(crate) fn reconstruct_indexed_trace_path(destination: Node, parent: &[Option
     let mut current = destination;
     let mut rank = Rank::MAX;
     path.insert(current, rank);
-    while let Some(previous) = parent[current.row * cols + current.col] {
+    let limit = trace_limit();
+    while path.len() < limit
+        && let Some(previous) = parent[current.row * cols + current.col]
+    {
         current = previous;
         rank -= 1;
         path.insert(current, rank);
@@ -132,6 +161,18 @@ mod tests {
         assert_eq!(trace.get(&c), Some(&Rank::MAX));
         assert_eq!(trace.get(&b), Some(&(Rank::MAX - 1)));
         assert_eq!(trace.get(&a), Some(&(Rank::MAX - 2)));
+    }
+
+    #[test]
+    fn frontier_only_shortens_traces_and_is_restored() {
+        let f = NodeFactory::new(1, 3);
+        let (a, b) = (f.at(0, 0).unwrap(), f.at(0, 1).unwrap());
+        let parent = HashMap::from([(b, a)]);
+        let short = frontier_only(|| reconstruct_trace_path(b, &parent));
+        assert_eq!(short, HashMap::from([(b, Rank::MAX)]));
+        assert_eq!(reconstruct_trace_path(b, &parent).len(), 2);
+        assert!(std::panic::catch_unwind(|| frontier_only(|| panic!())).is_err());
+        assert_eq!(trace_limit(), usize::MAX);
     }
 
     #[test]

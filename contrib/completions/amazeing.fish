@@ -32,6 +32,10 @@ complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "gui" -d 'Open the
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "G" -d 'Open the window (the default)'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "export" -d 'Export a Maze as SVG, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "E" -d 'Export a Maze as SVG, without opening a window'
+complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "generate" -d 'Generate a maze file, without opening a window'
+complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "M" -d 'Generate a maze file, without opening a window'
+complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "solve" -d 'Solve a maze file and print statistics, without opening a window'
+complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "S" -d 'Solve a maze file and print statistics, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand gui" -s m -l maze -d 'Maze file to open' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand gui" -s C -l colors -d 'Color file (.toml) path' -r -F
@@ -46,6 +50,13 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s o -l output
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s Z -l zoom -d 'Drawing size' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l start -d 'Draw the shortest path from this zero-based ROW,COL cell (needs --end)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l end -d 'Draw the shortest path to this zero-based ROW,COL cell (needs --start)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l solver -d 'Solver for the route' -r -f -a "bfs\t''
+dfs\t''
+greedy-best-first\t''
+beam-search\t''
+a-star\t''
+dead-end-filling\t''
+wall-follower\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help'
@@ -54,9 +65,116 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s o -l output -d '
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s Z -l zoom -d 'Drawing size' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -l start -d 'Draw the shortest path from this zero-based ROW,COL cell (needs --end)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -l end -d 'Draw the shortest path to this zero-based ROW,COL cell (needs --start)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand E" -l solver -d 'Solver for the route' -r -f -a "bfs\t''
+dfs\t''
+greedy-best-first\t''
+beam-search\t''
+a-star\t''
+dead-end-filling\t''
+wall-follower\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s h -l help -d 'Print help'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export help" -f -a "gui" -d 'Open the window (the default)'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export help" -f -a "export" -d 'Export a Maze as SVG, without opening a window'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s o -l output -d 'Maze file to write' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l shape -d 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l rows -d 'Rows of the area to cover' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l cols -d 'Columns of the area to cover' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l generator -r -f -a "bfs\t''
+dfs\t''
+prim\t''
+kruskal\t''
+growing-tree\t''
+hunt-and-kill\t''
+beam-search\t''
+a-star\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l source -d 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l destination -d 'Zero-based ROW,COL target for a-star and beam-search' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l heuristic -d 'Guide for a-star and beam-search' -r -f -a "manhattan\t''
+euclidean\t''
+chebyshev\t''
+octile\t''
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
+dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l jumble -d 'Randomness added to a-star and beam-search' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l weighting -d 'Cost direction for a-star' -r -f -a "forward\t''
+backward\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l extra-loops -d 'Open up to this many extra routes' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s o -l output -d 'Maze file to write' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l shape -d 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l rows -d 'Rows of the area to cover' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l cols -d 'Columns of the area to cover' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l generator -r -f -a "bfs\t''
+dfs\t''
+prim\t''
+kruskal\t''
+growing-tree\t''
+hunt-and-kill\t''
+beam-search\t''
+a-star\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l source -d 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l destination -d 'Zero-based ROW,COL target for a-star and beam-search' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l heuristic -d 'Guide for a-star and beam-search' -r -f -a "manhattan\t''
+euclidean\t''
+chebyshev\t''
+octile\t''
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
+dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l jumble -d 'Randomness added to a-star and beam-search' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l weighting -d 'Cost direction for a-star' -r -f -a "forward\t''
+backward\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l extra-loops -d 'Open up to this many extra routes' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s m -l maze -d 'Maze file to solve' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l start -d 'Zero-based ROW,COL cell to start from' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l end -d 'Zero-based ROW,COL cell to reach' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l solver -r -f -a "bfs\t''
+dfs\t''
+greedy-best-first\t''
+beam-search\t''
+a-star\t''
+dead-end-filling\t''
+wall-follower\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l heuristic -d 'Guide for greedy-best-first, beam-search and a-star' -r -f -a "manhattan\t''
+euclidean\t''
+chebyshev\t''
+octile\t''
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
+dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s o -l output -d 'SVG file to write with the route drawn' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s Z -l zoom -d 'Drawing size of the SVG' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s m -l maze -d 'Maze file to solve' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l start -d 'Zero-based ROW,COL cell to start from' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l end -d 'Zero-based ROW,COL cell to reach' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l solver -r -f -a "bfs\t''
+dfs\t''
+greedy-best-first\t''
+beam-search\t''
+a-star\t''
+dead-end-filling\t''
+wall-follower\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l heuristic -d 'Guide for greedy-best-first, beam-search and a-star' -r -f -a "manhattan\t''
+euclidean\t''
+chebyshev\t''
+octile\t''
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
+dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s o -l output -d 'SVG file to write with the route drawn' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s Z -l zoom -d 'Drawing size of the SVG' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "gui" -d 'Open the window (the default)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "export" -d 'Export a Maze as SVG, without opening a window'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "generate" -d 'Generate a maze file, without opening a window'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "solve" -d 'Solve a maze file and print statistics, without opening a window'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'

@@ -1,7 +1,8 @@
 use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
 use crate::cli::{AmazeingArgs, ExportArgs};
+use crate::engine::{SolveOptions, solve_maze};
 use crate::file::write_atomically;
-use crate::maze::solver;
+use crate::maze::heuristics::dijkstra_heuristic;
 use crate::svg::to_svg;
 use std::fs;
 
@@ -15,8 +16,14 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     let end = resolve_node(&maze, args.end, "--end").unwrap_or_else(|error| error.exit());
     let path = match (start, end) {
         (Some(start), Some(end)) => {
-            let path = solver::bfs(&maze, start, end, &mut None);
-            if path.is_empty() {
+            let options = SolveOptions {
+                solver: args.solver,
+                heuristic: dijkstra_heuristic,
+                all_paths: false,
+                max_paths: 0,
+            };
+            let path = solve_maze(&maze, start, end, &options);
+            if path.last() != Some(&end) {
                 exit_with("there is no path from --start to --end");
             }
             path

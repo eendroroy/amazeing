@@ -2,8 +2,8 @@
 
 [Back to the README](../README.md) · [App guide](gui.md) · [Command line guide](cli.md)
 
-A proposal for what to build after the move to the egui app. Nothing here is implemented, and the order and scope are
-open to change.
+What to build after the move to the egui app. The order and scope are open to change; finished items are marked
+**Done**.
 
 ## Goal
 
@@ -26,6 +26,8 @@ Sizes are rough estimates. Each numbered item below is meant to be one reviewabl
 
 ### 1.1 Seeds
 
+**Done.**
+
 The same shape, size, settings, sources and seed give the same maze. Everything later benefits: bug reports, tests,
 fair races and sharing.
 
@@ -36,6 +38,8 @@ fair races and sharing.
   that no generator depends on `HashMap` or `HashSet` iteration order.
 
 ### 1.2 Headless generate and solve
+
+**Done.**
 
 - `amazeing generate --shape --rows --cols --generator --seed --source --output`
 - `amazeing solve --maze --solver --start --end`, printing path length and cells visited; optional SVG output.

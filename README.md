@@ -20,12 +20,14 @@ amazeing            # opens the app
 ## Usage guides
 
 - [App guide](docs/gui.md): creating, solving, editing, exporting and shortcuts.
-- [Command line guide](docs/cli.md): opening the app, SVG export, file formats and shell completions.
+- [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
 - [Feature plan](docs/roadmap.md): proposed features, in phases.
 
 ```sh
 amazeing                                                   # open the app
 amazeing export --maze FILE.maze --output FILE.svg         # draw a maze without a window
+amazeing generate --rows 41 --cols 61 -o FILE.maze         # make a maze
+amazeing solve -m FILE.maze --start 0,0 --end 40,60        # route and statistics
 ```
 
 ## Algorithms

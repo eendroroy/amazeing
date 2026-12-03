@@ -5,6 +5,7 @@ mod completions;
 mod conversions;
 
 pub(crate) use args::{
-    AmazeingArgs, ArgCommand, ArgEffect, ArgHeuristic, ArgWeightDirection, ExportArgs, GuiArgs, SolveCoordinate,
+    AmazeingArgs, ArgCommand, ArgEffect, ArgHeuristic, ArgWeightDirection, ExportArgs, GenerateArgs, GuiArgs,
+    SolveArgs, SolveCoordinate,
 };
 pub(crate) use colors::ColorScheme;

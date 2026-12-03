@@ -1,4 +1,6 @@
-use super::helper::{emit_step, reconstruct_indexed_path, reconstruct_indexed_trace_path, reconstruct_path, validate};
+use super::helper::{
+    emit_step, reconstruct_indexed_path, reconstruct_indexed_trace_path, reconstruct_path, trace_limit, validate,
+};
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
 use super::{NodeHeuFn, OPEN, Pop, Push, Rank, Trace, Tracer};
@@ -220,6 +222,7 @@ fn wall_follower_step(path: &[Node], tracer: &mut Option<Tracer>, emit: &mut dyn
         let step: Trace = path
             .iter()
             .rev()
+            .take(trace_limit())
             .scan(Rank::MAX, |rank, &node| {
                 let entry = (node, *rank);
                 *rank = (*rank - 1).max(0);

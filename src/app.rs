@@ -2,7 +2,9 @@
 
 mod common;
 mod export;
+mod generate;
 mod gui;
+mod solve;
 
 use crate::cli::{AmazeingArgs, ArgCommand, GuiArgs};
 use clap::Parser;
@@ -13,6 +15,8 @@ pub fn run() {
     match args.command.clone() {
         Some(ArgCommand::Export(command)) => export::run(&args, command),
         Some(ArgCommand::Gui(command)) => gui::run(&args, command),
+        Some(ArgCommand::Generate(command)) => generate::run(command),
+        Some(ArgCommand::Solve(command)) => solve::run(&args, command),
         None => gui::run(&args, GuiArgs::default()),
     }
 }

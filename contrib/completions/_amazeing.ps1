@@ -33,6 +33,10 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('G', 'G', [CompletionResultType]::ParameterValue, 'Open the window (the default)')
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Export a Maze as SVG, without opening a window')
             [CompletionResult]::new('E', 'E', [CompletionResultType]::ParameterValue, 'Export a Maze as SVG, without opening a window')
+            [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Generate a maze file, without opening a window')
+            [CompletionResult]::new('M', 'M', [CompletionResultType]::ParameterValue, 'Generate a maze file, without opening a window')
+            [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
+            [CompletionResult]::new('S', 'S', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -67,6 +71,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Drawing size')
             [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Draw the shortest path from this zero-based ROW,COL cell (needs --end)')
             [CompletionResult]::new('--end', '--end', [CompletionResultType]::ParameterName, 'Draw the shortest path to this zero-based ROW,COL cell (needs --start)')
+            [CompletionResult]::new('--solver', '--solver', [CompletionResultType]::ParameterName, 'Solver for the route')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('-P', '-P ', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
@@ -84,6 +89,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Drawing size')
             [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Draw the shortest path from this zero-based ROW,COL cell (needs --end)')
             [CompletionResult]::new('--end', '--end', [CompletionResultType]::ParameterName, 'Draw the shortest path to this zero-based ROW,COL cell (needs --start)')
+            [CompletionResult]::new('--solver', '--solver', [CompletionResultType]::ParameterName, 'Solver for the route')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('-P', '-P ', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
@@ -92,9 +98,93 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
             break
         }
+        'amazeing;generate' {
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Maze file to write')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Maze file to write')
+            [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone')
+            [CompletionResult]::new('--rows', '--rows', [CompletionResultType]::ParameterName, 'Rows of the area to cover')
+            [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area to cover')
+            [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'generator')
+            [CompletionResult]::new('--seed', '--seed', [CompletionResultType]::ParameterName, 'Repeat a maze: the same seed and settings give the same result')
+            [CompletionResult]::new('--source', '--source', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)')
+            [CompletionResult]::new('--destination', '--destination', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL target for a-star and beam-search')
+            [CompletionResult]::new('--heuristic', '--heuristic', [CompletionResultType]::ParameterName, 'Guide for a-star and beam-search')
+            [CompletionResult]::new('--jumble', '--jumble', [CompletionResultType]::ParameterName, 'Randomness added to a-star and beam-search')
+            [CompletionResult]::new('--weighting', '--weighting', [CompletionResultType]::ParameterName, 'Cost direction for a-star')
+            [CompletionResult]::new('--extra-loops', '--extra-loops', [CompletionResultType]::ParameterName, 'Open up to this many extra routes')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('-P', '-P ', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('--show-perimeter', '--show-perimeter', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'amazeing;M' {
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Maze file to write')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Maze file to write')
+            [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone')
+            [CompletionResult]::new('--rows', '--rows', [CompletionResultType]::ParameterName, 'Rows of the area to cover')
+            [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area to cover')
+            [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'generator')
+            [CompletionResult]::new('--seed', '--seed', [CompletionResultType]::ParameterName, 'Repeat a maze: the same seed and settings give the same result')
+            [CompletionResult]::new('--source', '--source', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)')
+            [CompletionResult]::new('--destination', '--destination', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL target for a-star and beam-search')
+            [CompletionResult]::new('--heuristic', '--heuristic', [CompletionResultType]::ParameterName, 'Guide for a-star and beam-search')
+            [CompletionResult]::new('--jumble', '--jumble', [CompletionResultType]::ParameterName, 'Randomness added to a-star and beam-search')
+            [CompletionResult]::new('--weighting', '--weighting', [CompletionResultType]::ParameterName, 'Cost direction for a-star')
+            [CompletionResult]::new('--extra-loops', '--extra-loops', [CompletionResultType]::ParameterName, 'Open up to this many extra routes')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('-P', '-P ', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('--show-perimeter', '--show-perimeter', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'amazeing;solve' {
+            [CompletionResult]::new('-m', '-m', [CompletionResultType]::ParameterName, 'Maze file to solve')
+            [CompletionResult]::new('--maze', '--maze', [CompletionResultType]::ParameterName, 'Maze file to solve')
+            [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to start from')
+            [CompletionResult]::new('--end', '--end', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to reach')
+            [CompletionResult]::new('--solver', '--solver', [CompletionResultType]::ParameterName, 'solver')
+            [CompletionResult]::new('--heuristic', '--heuristic', [CompletionResultType]::ParameterName, 'Guide for greedy-best-first, beam-search and a-star')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'SVG file to write with the route drawn')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'SVG file to write with the route drawn')
+            [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Drawing size of the SVG')
+            [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Drawing size of the SVG')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('-P', '-P ', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('--show-perimeter', '--show-perimeter', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'amazeing;S' {
+            [CompletionResult]::new('-m', '-m', [CompletionResultType]::ParameterName, 'Maze file to solve')
+            [CompletionResult]::new('--maze', '--maze', [CompletionResultType]::ParameterName, 'Maze file to solve')
+            [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to start from')
+            [CompletionResult]::new('--end', '--end', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to reach')
+            [CompletionResult]::new('--solver', '--solver', [CompletionResultType]::ParameterName, 'solver')
+            [CompletionResult]::new('--heuristic', '--heuristic', [CompletionResultType]::ParameterName, 'Guide for greedy-best-first, beam-search and a-star')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'SVG file to write with the route drawn')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'SVG file to write with the route drawn')
+            [CompletionResult]::new('-Z', '-Z ', [CompletionResultType]::ParameterName, 'Drawing size of the SVG')
+            [CompletionResult]::new('--zoom', '--zoom', [CompletionResultType]::ParameterName, 'Drawing size of the SVG')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('-P', '-P ', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('--show-perimeter', '--show-perimeter', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
         'amazeing;help' {
             [CompletionResult]::new('gui', 'gui', [CompletionResultType]::ParameterValue, 'Open the window (the default)')
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Export a Maze as SVG, without opening a window')
+            [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Generate a maze file, without opening a window')
+            [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -102,6 +192,12 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;help;export' {
+            break
+        }
+        'amazeing;help;generate' {
+            break
+        }
+        'amazeing;help;solve' {
             break
         }
         'amazeing;help;help' {

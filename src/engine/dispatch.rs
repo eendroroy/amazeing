@@ -51,7 +51,7 @@ fn add_requested_cycles(
     }
 }
 
-pub(super) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: &SolveOptions) -> Vec<Node> {
+pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: &SolveOptions) -> Vec<Node> {
     let heuristic = options.heuristic;
     let tracer = &mut None;
     match options.solver {

@@ -1,3 +1,5 @@
+use crate::engine::{GeneratorKind, SolverKind};
+use crate::maze::UnitShape;
 use clap::builder::Styles;
 use clap::builder::styling::Color::Ansi;
 use clap::builder::styling::{
@@ -52,6 +54,12 @@ pub enum ArgCommand {
     /// Export a Maze as SVG, without opening a window
     #[clap(visible_alias = "E")]
     Export(ExportArgs),
+    /// Generate a maze file, without opening a window
+    #[clap(visible_alias = "M")]
+    Generate(GenerateArgs),
+    /// Solve a maze file and print statistics, without opening a window
+    #[clap(visible_alias = "S")]
+    Solve(SolveArgs),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Parser)]
@@ -82,6 +90,94 @@ pub struct ExportArgs {
     /// Draw the shortest path to this zero-based ROW,COL cell (needs --start)
     #[clap(long, value_name = "ROW,COL", requires = "start")]
     pub end: Option<SolveCoordinate>,
+
+    /// Solver for the route
+    #[clap(long, value_enum, default_value_t = SolverKind::Bfs, requires = "start")]
+    pub solver: SolverKind,
+}
+
+fn shape(value: &str) -> Result<UnitShape, String> {
+    value.parse()
+}
+
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct GenerateArgs {
+    /// Maze file to write
+    #[clap(long, short)]
+    pub output: PathBuf,
+
+    /// triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone
+    #[clap(long, default_value = "square", value_parser = shape)]
+    pub shape: UnitShape,
+
+    /// Rows of the area to cover
+    #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]
+    pub rows: u32,
+
+    /// Columns of the area to cover
+    #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]
+    pub cols: u32,
+
+    #[clap(long, value_enum, default_value_t)]
+    pub generator: GeneratorKind,
+
+    /// Repeat a maze: the same seed and settings give the same result
+    #[clap(long)]
+    pub seed: Option<u32>,
+
+    /// Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)
+    #[clap(long, value_name = "ROW,COL")]
+    pub source: Vec<SolveCoordinate>,
+
+    /// Zero-based ROW,COL target for a-star and beam-search
+    #[clap(long, value_name = "ROW,COL")]
+    pub destination: Option<SolveCoordinate>,
+
+    /// Guide for a-star and beam-search
+    #[clap(long, value_enum, default_value_t)]
+    pub heuristic: ArgHeuristic,
+
+    /// Randomness added to a-star and beam-search
+    #[clap(long, default_value_t = 2)]
+    pub jumble: u32,
+
+    /// Cost direction for a-star
+    #[clap(long, value_enum, default_value_t)]
+    pub weighting: ArgWeightDirection,
+
+    /// Open up to this many extra routes
+    #[clap(long, default_value_t = 0)]
+    pub extra_loops: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct SolveArgs {
+    /// Maze file to solve
+    #[clap(long, short)]
+    pub maze: PathBuf,
+
+    /// Zero-based ROW,COL cell to start from
+    #[clap(long, value_name = "ROW,COL")]
+    pub start: SolveCoordinate,
+
+    /// Zero-based ROW,COL cell to reach
+    #[clap(long, value_name = "ROW,COL")]
+    pub end: SolveCoordinate,
+
+    #[clap(long, value_enum, default_value_t)]
+    pub solver: SolverKind,
+
+    /// Guide for greedy-best-first, beam-search and a-star
+    #[clap(long, value_enum, default_value_t)]
+    pub heuristic: ArgHeuristic,
+
+    /// SVG file to write with the route drawn
+    #[clap(long, short)]
+    pub output: Option<PathBuf>,
+
+    /// Drawing size of the SVG
+    #[clap(long, short = 'Z', default_value_t = 1f32, value_parser = positive_number)]
+    pub zoom: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -222,7 +318,7 @@ mod tests {
 
     #[test]
     fn removed_commands_are_rejected() {
-        for command in ["create", "view", "solve"] {
+        for command in ["create", "view"] {
             assert!(parse(&[command]).is_err(), "{command}");
         }
     }

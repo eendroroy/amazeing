@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [App guide](gui.md)
 
-The command line opens the app and exports mazes as SVG. Creating, solving and editing are done in the
+The command line opens the app, and generates, solves and exports mazes without a window. Editing is done in the
 [app](gui.md).
 
 ```text
@@ -14,6 +14,8 @@ amazeing [OPTIONS] [COMMAND]
 | (none) | | Open the app |
 | `gui` | `G` | Open the app, optionally on a maze |
 | `export` | `E` | Write a maze as SVG without opening a window |
+| `generate` | `M` | Write a new maze file |
+| `solve` | `S` | Solve a maze file and print statistics |
 | `help` | | Show help; `amazeing <command> --help` also works |
 
 ## Options for every command
@@ -48,12 +50,13 @@ amazeing --colors assets/scheme/parchment.toml --show-perimeter
 | `-Z`, `--zoom <NUMBER>` | Drawing size, above zero (default `1`) |
 | `--start <ROW,COL>` | One end of a route to draw |
 | `--end <ROW,COL>` | The other end |
+| `--solver <NAME>` | Solver that finds the route (default `bfs`) |
 
 ```sh
 amazeing export --maze assets/maze/001_005_005_square.maze --output maze.svg
 ```
 
-`--start` and `--end` go together and draw a shortest path. Rows and columns count from 0, and both cells must be
+`--start` and `--end` go together and draw a route, a shortest one with the default solver. Rows and columns count from 0, and both cells must be
 open:
 
 ```sh
@@ -68,6 +71,43 @@ for maze in assets/maze/*.maze; do amazeing export -m "$maze" -o "$(basename "$m
 
 The command exits with a non-zero status and a message when an argument is invalid, a file cannot be read or written,
 there is no path between the two cells, or `--output` is the maze file itself.
+
+## `generate`
+
+| Option | Meaning |
+|---|---|
+| `-o`, `--output <FILE>` | Maze file to write (required); an existing file is replaced |
+| `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 (required) |
+| `--shape <NAME>` | Cell shape (default `square`) |
+| `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star` |
+| `--seed <N>` | Repeat a maze; without it a new seed is drawn |
+| `--source <ROW,COL>` | Cell to grow from, repeatable (default: the middle) |
+| `--destination <ROW,COL>` | Target for `beam-search`; required for `a-star` |
+| `--heuristic`, `--jumble`, `--weighting` | Settings of `a-star` and `beam-search` |
+| `--extra-loops <N>` | Open up to this many extra routes |
+
+The seed used is printed as `seed <N>`:
+
+```sh
+amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maze
+```
+
+## `solve`
+
+| Option | Meaning |
+|---|---|
+| `-m`, `--maze <FILE>` | Maze to solve (required) |
+| `--start <ROW,COL>`, `--end <ROW,COL>` | Open cells to join (required) |
+| `--solver <NAME>` | `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower` |
+| `--heuristic <NAME>` | Guide for the distance-guided solvers |
+| `-o`, `--output <FILE>`, `-Z`, `--zoom` | Also write an SVG with the route |
+
+```sh
+amazeing solve --maze assets/maze/001_005_005_square.maze --start 0,0 --end 4,4 --solver a-star
+```
+
+It prints the cells in the route and in a shortest route, the cells the solver visited (for `dead-end-filling`, the
+cells it filled in), the time of one solve, and the maze's open cells, dead ends and junctions.
 
 ## Maze files
 

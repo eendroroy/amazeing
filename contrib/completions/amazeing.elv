@@ -30,6 +30,10 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand G 'Open the window (the default)'
             cand export 'Export a Maze as SVG, without opening a window'
             cand E 'Export a Maze as SVG, without opening a window'
+            cand generate 'Generate a maze file, without opening a window'
+            cand M 'Generate a maze file, without opening a window'
+            cand solve 'Solve a maze file and print statistics, without opening a window'
+            cand S 'Solve a maze file and print statistics, without opening a window'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;gui'= {
@@ -61,6 +65,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --zoom 'Drawing size'
             cand --start 'Draw the shortest path from this zero-based ROW,COL cell (needs --end)'
             cand --end 'Draw the shortest path to this zero-based ROW,COL cell (needs --start)'
+            cand --solver 'Solver for the route'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand -P 'Draw maze bound (perimeter)'
@@ -77,6 +82,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --zoom 'Drawing size'
             cand --start 'Draw the shortest path from this zero-based ROW,COL cell (needs --end)'
             cand --end 'Draw the shortest path to this zero-based ROW,COL cell (needs --start)'
+            cand --solver 'Solver for the route'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand -P 'Draw maze bound (perimeter)'
@@ -84,14 +90,98 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -h 'Print help'
             cand --help 'Print help'
         }
+        &'amazeing;generate'= {
+            cand -o 'Maze file to write'
+            cand --output 'Maze file to write'
+            cand --shape 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone'
+            cand --rows 'Rows of the area to cover'
+            cand --cols 'Columns of the area to cover'
+            cand --generator 'generator'
+            cand --seed 'Repeat a maze: the same seed and settings give the same result'
+            cand --source 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)'
+            cand --destination 'Zero-based ROW,COL target for a-star and beam-search'
+            cand --heuristic 'Guide for a-star and beam-search'
+            cand --jumble 'Randomness added to a-star and beam-search'
+            cand --weighting 'Cost direction for a-star'
+            cand --extra-loops 'Open up to this many extra routes'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand -P 'Draw maze bound (perimeter)'
+            cand --show-perimeter 'Draw maze bound (perimeter)'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
+        }
+        &'amazeing;M'= {
+            cand -o 'Maze file to write'
+            cand --output 'Maze file to write'
+            cand --shape 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone'
+            cand --rows 'Rows of the area to cover'
+            cand --cols 'Columns of the area to cover'
+            cand --generator 'generator'
+            cand --seed 'Repeat a maze: the same seed and settings give the same result'
+            cand --source 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)'
+            cand --destination 'Zero-based ROW,COL target for a-star and beam-search'
+            cand --heuristic 'Guide for a-star and beam-search'
+            cand --jumble 'Randomness added to a-star and beam-search'
+            cand --weighting 'Cost direction for a-star'
+            cand --extra-loops 'Open up to this many extra routes'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand -P 'Draw maze bound (perimeter)'
+            cand --show-perimeter 'Draw maze bound (perimeter)'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
+        }
+        &'amazeing;solve'= {
+            cand -m 'Maze file to solve'
+            cand --maze 'Maze file to solve'
+            cand --start 'Zero-based ROW,COL cell to start from'
+            cand --end 'Zero-based ROW,COL cell to reach'
+            cand --solver 'solver'
+            cand --heuristic 'Guide for greedy-best-first, beam-search and a-star'
+            cand -o 'SVG file to write with the route drawn'
+            cand --output 'SVG file to write with the route drawn'
+            cand -Z 'Drawing size of the SVG'
+            cand --zoom 'Drawing size of the SVG'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand -P 'Draw maze bound (perimeter)'
+            cand --show-perimeter 'Draw maze bound (perimeter)'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
+        }
+        &'amazeing;S'= {
+            cand -m 'Maze file to solve'
+            cand --maze 'Maze file to solve'
+            cand --start 'Zero-based ROW,COL cell to start from'
+            cand --end 'Zero-based ROW,COL cell to reach'
+            cand --solver 'solver'
+            cand --heuristic 'Guide for greedy-best-first, beam-search and a-star'
+            cand -o 'SVG file to write with the route drawn'
+            cand --output 'SVG file to write with the route drawn'
+            cand -Z 'Drawing size of the SVG'
+            cand --zoom 'Drawing size of the SVG'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand -P 'Draw maze bound (perimeter)'
+            cand --show-perimeter 'Draw maze bound (perimeter)'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
+        }
         &'amazeing;help'= {
             cand gui 'Open the window (the default)'
             cand export 'Export a Maze as SVG, without opening a window'
+            cand generate 'Generate a maze file, without opening a window'
+            cand solve 'Solve a maze file and print statistics, without opening a window'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;help;gui'= {
         }
         &'amazeing;help;export'= {
+        }
+        &'amazeing;help;generate'= {
+        }
+        &'amazeing;help;solve'= {
         }
         &'amazeing;help;help'= {
         }
