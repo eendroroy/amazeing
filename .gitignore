@@ -2,4 +2,5 @@
 /target
 Cargo.lock
 /tmp/**
-!/tmp/.keepweb/dist/
+!/tmp/.keep
+/web/dist/

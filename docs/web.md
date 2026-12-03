@@ -9,11 +9,11 @@ rustup target add wasm32-unknown-unknown
 ```
 
 ```sh
-trunk serve web/index.html            # try it locally
+trunk serve                    # try it locally
 ```
 
 ```sh
-trunk build --release web/index.html  # write web/dist
+trunk build --release          # write web/dist
 ```
 
 The GitHub Pages workflow publishes it under `/app/`.

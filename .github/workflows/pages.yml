@@ -30,7 +30,7 @@ jobs:
           rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
           rustup default stable
           cargo install trunk --locked
-          trunk build --release --public-url ./ web/index.html
+          trunk build --release --public-url ./
           # The Jekyll step leaves the site owned by root.
           sudo mkdir -p _site/app
           sudo cp -r web/dist/. _site/app/
