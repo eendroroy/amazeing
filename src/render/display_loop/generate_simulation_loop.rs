@@ -1,7 +1,7 @@
 use crate::cli::ArgProcedure;
 use crate::maze::{Maze, Node, Trace, VOID};
 use crate::render::helper::{
-    Shortcuts, SimulationAction, current_micros, dump_maze_to_file, generate_maze_stream, take_a_snap,
+    Shortcuts, SimulationAction, current_micros, generate_maze_stream, take_a_snap, write_maze_file,
 };
 use crate::render::scene::MazeScene;
 use macroquad::prelude::*;
@@ -146,7 +146,7 @@ pub(crate) async fn generate_simulation_loop(scene: &mut MazeScene) {
                                 scene.display_destination(node);
                             }
                             if let Some(maze_file_path) = scene.context.maze_file_path.clone() {
-                                dump_maze_to_file(&maze_file_path, &scene.maze);
+                                write_maze_file(&maze_file_path, &scene.maze);
                             }
                             trace_complete = true;
                             simulating = false;

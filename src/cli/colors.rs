@@ -95,11 +95,10 @@ pub(crate) struct ColorScheme {
 
 impl ColorScheme {
     /// Load a `ColorScheme` from a TOML file.
-    pub(crate) fn load(path: &Path) -> Self {
+    pub(crate) fn load(path: &Path) -> Result<Self, String> {
         let content = fs::read_to_string(path)
-            .unwrap_or_else(|e| panic!("Could not read color scheme file {}: {}", path.display(), e));
-        toml::from_str(&content)
-            .unwrap_or_else(|e| panic!("Could not parse color scheme file {}: {}", path.display(), e))
+            .map_err(|e| format!("could not read color scheme file '{}': {e}", path.display()))?;
+        toml::from_str(&content).map_err(|e| format!("invalid color scheme file '{}': {e}", path.display()))
     }
 }
 
@@ -125,7 +124,7 @@ mod tests {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("assets/scheme")
             .join(format!("{name}.toml"));
-        ColorScheme::load(&path)
+        ColorScheme::load(&path).unwrap()
     }
 
     fn luminance(rgb: u32) -> f64 {
@@ -245,6 +244,24 @@ mod tests {
     }
 
     #[test]
+    fn unusable_color_scheme_files_are_reported() {
+        let missing = std::env::temp_dir().join("amazeing_no_such_scheme.toml");
+        assert!(
+            ColorScheme::load(&missing)
+                .unwrap_err()
+                .contains("could not read color scheme file")
+        );
+        let incomplete = std::env::temp_dir().join(format!("amazeing_bad_scheme_{}.toml", std::process::id()));
+        std::fs::write(&incomplete, "color_bg = 0x000000").unwrap();
+        assert!(
+            ColorScheme::load(&incomplete)
+                .unwrap_err()
+                .contains("invalid color scheme file")
+        );
+        std::fs::remove_file(incomplete).unwrap();
+    }
+
+    #[test]
     fn colors_new_and_shed_color_work() {
         let colors = Colors::new(4);
         assert_eq!(colors.color_visiting_gradient.len(), 4);
@@ -278,7 +295,7 @@ mod tests {
         writeln!(f, "color_traversed=0x888888").unwrap();
         writeln!(f, "color_perimeter=0x999999").unwrap();
 
-        let scheme = ColorScheme::load(&path);
+        let scheme = ColorScheme::load(&path).unwrap();
         let colors = Colors::from(scheme, 3);
         assert_eq!(colors.color_visiting_gradient.len(), 3);
 

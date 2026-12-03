@@ -1,8 +1,10 @@
-use crate::maze::{Node, OPEN};
-use crate::render::helper::{current_millis, dump_maze_to_file};
+use crate::maze::{Maze, Node, OPEN};
+use crate::render::helper::current_millis;
+use crate::render::helper::file::dump_maze_to_file;
 use crate::render::scene::MazeScene;
 use macroquad::input::{KeyCode, is_key_down, is_key_pressed};
 use macroquad::prelude::get_screen_data;
+use std::path::Path;
 
 #[derive(Default)]
 pub(crate) struct Shortcuts {
@@ -134,7 +136,14 @@ pub(crate) fn save_maze(scene: &MazeScene, shortcuts: &Shortcuts) {
     if shortcuts.save()
         && let Some(maze_file_path) = scene.context.maze_file_path.clone()
     {
-        dump_maze_to_file(&maze_file_path, &scene.maze);
+        write_maze_file(&maze_file_path, &scene.maze);
+    }
+}
+
+/// Saves the maze, reporting a failure without closing the window.
+pub(crate) fn write_maze_file(path: &Path, maze: &Maze) {
+    if let Err(error) = dump_maze_to_file(path, maze) {
+        eprintln!("Could not save maze file '{}': {error}", path.display());
     }
 }
 

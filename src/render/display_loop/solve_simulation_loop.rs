@@ -139,12 +139,8 @@ pub(crate) async fn solve_simulation_loop(scene: &mut MazeScene, start: Option<N
                                 && let Some(source) = sources.first().copied()
                                 && let Some(destination) = destination
                             {
-                                paths_events = Some(spawn_all_paths(
-                                    &scene.maze,
-                                    source,
-                                    destination,
-                                    scene.context.max_paths,
-                                ));
+                                paths_events =
+                                    Some(spawn_all_paths(&scene.maze, source, destination, scene.context.max_paths));
                             }
                             // Remove the light once solving is done.
                             light_center = None;

@@ -1,11 +1,10 @@
-use crate::app::common::{get_colors, set_screen_size};
+use crate::app::common::{get_colors, load_maze, set_screen_size};
 use crate::cli::{AmazeingArgs, AmazeingContext, ViewArgs};
 use crate::render::display_loop::{update_loop, view_loop};
-use crate::render::helper::load_maze_from_file;
 use crate::render::scene::MazeScene;
 
 pub(super) async fn run(global: &AmazeingArgs, args: ViewArgs) {
-    let maze = load_maze_from_file(args.maze.as_path());
+    let maze = load_maze(args.maze.as_path());
     let context = AmazeingContext::view_context((maze, args.maze.clone()), (global.zoom, 60.0, global.show_perimeter));
 
     let mut scene = MazeScene::new_from_maze(

@@ -303,8 +303,8 @@ mod tests {
             assert_eq!(maze[source], OPEN);
 
             let path = std::env::temp_dir().join(format!("amazeing-cycles-{}-{streaming}.maze", std::process::id()));
-            crate::render::helper::dump_maze_to_file(&path, &maze);
-            let loaded = crate::render::helper::load_maze_from_file(&path);
+            crate::render::helper::dump_maze_to_file(&path, &maze).unwrap();
+            let loaded = crate::render::helper::load_maze_from_file(&path).unwrap();
             assert_eq!(loaded.unit_shape, maze.unit_shape);
             assert_eq!(loaded.data, maze.data);
             std::fs::remove_file(path).unwrap();

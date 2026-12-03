@@ -1,5 +1,7 @@
 mod args;
 mod colors;
+#[cfg(test)]
+mod completions;
 mod config;
 mod context;
 mod prompt;

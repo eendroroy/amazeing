@@ -1,4 +1,4 @@
-.PHONY: install install-completions uninstall uninstall-completions clean-residue
+.PHONY: completions install install-completions uninstall uninstall-completions clean-residue
 
 # Determine installation directories based on platform
 PREFIX ?= /usr/local
@@ -16,6 +16,9 @@ else
  ZSH_COMPLETIONS_DIR ?= $(PREFIX)/share/zsh/site-functions
  FISH_COMPLETIONS_DIR ?= $(PREFIX)/share/fish/vendor_completions.d
 endif
+
+completions:
+	@UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date
 
 install:
 	@echo "Installing amazeing bin ......"

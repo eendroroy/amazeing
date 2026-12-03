@@ -18,6 +18,22 @@ pub const CLAP_STYLE: Styles = Styles::styled()
     .valid(Style::new().fg_color(Some(Ansi(Green))))
     .invalid(Style::new().fg_color(Some(Ansi(Yellow))));
 
+fn positive_count(value: &str) -> Result<usize, &'static str> {
+    value
+        .parse()
+        .ok()
+        .filter(|count| *count > 0)
+        .ok_or("expected a whole number of at least 1")
+}
+
+fn positive_number(value: &str) -> Result<f32, &'static str> {
+    value
+        .parse()
+        .ok()
+        .filter(|number: &f32| number.is_finite() && *number > 0.0)
+        .ok_or("expected a number greater than 0")
+}
+
 /// A maze generator/solver application with simulation/visualization.
 ///
 /// See https://eendroroy.github.io/amazeing for more details
@@ -32,7 +48,7 @@ pub struct AmazeingArgs {
     pub config: Option<PathBuf>,
 
     /// Display size (zoom)
-    #[clap(global = true, long, short = 'Z', display_order = 101, default_value_t = 1f32)]
+    #[clap(global = true, long, short = 'Z', display_order = 101, default_value_t = 1f32, value_parser = positive_number)]
     pub zoom: f32,
 
     /// Color file (.toml) path
@@ -73,11 +89,11 @@ pub struct CreateArgs {
     pub maze: Option<PathBuf>,
 
     /// Number of rows
-    #[clap(long, short)]
+    #[clap(long, short, value_parser = positive_count)]
     pub rows: usize,
 
     /// Number of columns
-    #[clap(long, short)]
+    #[clap(long, short, value_parser = positive_count)]
     pub cols: usize,
 
     /// Maze Generation Procedure
@@ -105,7 +121,7 @@ pub struct CreateArgs {
     pub verbose: bool,
 
     /// Frame rate per second (controls simulation speed); only valid with --verbose
-    #[clap(long, short = 'F', display_order = 103, default_value_t = 60., requires = "verbose")]
+    #[clap(long, short = 'F', display_order = 103, default_value_t = 60., requires = "verbose", value_parser = positive_number)]
     pub fps: f32,
 
     /// Visual effect to apply during simulation; only valid with --verbose
@@ -159,7 +175,7 @@ pub struct SolveArgs {
     pub verbose: bool,
 
     /// Frame rate per second (controls simulation speed); only valid with --verbose
-    #[clap(long, short = 'F', display_order = 103, default_value_t = 60., requires = "verbose")]
+    #[clap(long, short = 'F', display_order = 103, default_value_t = 60., requires = "verbose", value_parser = positive_number)]
     pub fps: f32,
 
     /// Visual effect to apply during simulation; only valid with --verbose
@@ -387,6 +403,25 @@ mod tests {
                 "{value}"
             );
         }
+    }
+
+    #[test]
+    fn out_of_range_numbers_are_rejected() {
+        let base = ["amazeing", "create", "--verbose"];
+        for (rows, cols, zoom, fps) in [
+            ("0", "5", "1", "60"),
+            ("5", "0", "1", "60"),
+            ("5", "5", "0", "60"),
+            ("5", "5", "nan", "60"),
+            ("5", "5", "1", "0"),
+            ("5", "5", "1", "inf"),
+        ] {
+            let args = ["--rows", rows, "--cols", cols, "--zoom", zoom, "--fps", fps];
+            let error = AmazeingArgs::try_parse_from(base.into_iter().chain(args)).unwrap_err();
+            assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation, "{args:?}");
+        }
+        let args = ["--rows", "1", "--cols", "1", "--zoom", "0.5", "--fps", "0.5"];
+        assert!(AmazeingArgs::try_parse_from(base.into_iter().chain(args)).is_ok());
     }
 
     #[test]

@@ -1,12 +1,11 @@
-use crate::app::common::{get_colors, set_screen_size};
+use crate::app::common::{get_colors, load_maze, set_screen_size};
 use crate::cli::{AmazeingArgs, AmazeingContext, EffectOptions, SolveArgs, SolveCoordinate};
 use crate::maze::{Maze, Node, NodeFactory, OPEN};
 use crate::render::display_loop::{solve_loop, solve_simulation_loop};
-use crate::render::helper::load_maze_from_file;
 use crate::render::scene::MazeScene;
 
 pub(super) async fn run(global: &AmazeingArgs, args: SolveArgs) {
-    let maze = load_maze_from_file(args.maze.as_path());
+    let maze = load_maze(args.maze.as_path());
     let start = resolve_node(&maze, args.start, "--start").unwrap_or_else(|error| error.exit());
     let end = resolve_node(&maze, args.end, "--end").unwrap_or_else(|error| error.exit());
     let mut context = AmazeingContext::solve_context(

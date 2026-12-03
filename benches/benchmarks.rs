@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use criterion::{BenchmarkGroup, Criterion, black_box, criterion_group, criterion_main, measurement::WallTime};
+use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main, measurement::WallTime};
 use serde::Deserialize;
+use std::hint::black_box;
 
 use amazeing::maze::{BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, UnitShape, generator};
 

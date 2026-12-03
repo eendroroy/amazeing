@@ -14,7 +14,7 @@ Clone the repository and build the project:
 git clone https://github.com/eendroroy/amazeing.git
 cd amazeing
 make install # this will install shell-completions
-amzeing --help
+amazeing --help
 ```
 
 ### Key/Mouse events
@@ -138,6 +138,11 @@ searches generally add logarithmic priority-queue overhead. Beam search has diff
 trade-offs. Simulation trace reconstruction additionally
 costs space and time proportional to the displayed path at each emitted step.
 
+## Shell completions
+
+The scripts in `contrib/completions/` are committed. After changing command-line options, regenerate them with
+`make completions`; `cargo test` fails while they are out of date.
+
 ## Benchmarks
 
 Run the Criterion suite with `cargo bench --bench benchmarks`. To check that the harness runs without collecting
@@ -176,7 +181,7 @@ fish-eye, gravity-well, and shockwave combine into one bounded deformation inste
 For a restrained animated look, try `effect = ["chromatic-wave", "fish-eye"]` in the create example config.
 Glow and luminance effects are deliberately softened to preserve cell and path contrast; color schemes remain
 unchanged when effects are disabled.
-The former numbered and color-named example files have been replaced, so update any scripts using their paths.
+The older numbered and color-named schemes are also still available in `assets/scheme/`.
 Custom TOML schemes using the existing ten color fields remain supported.
 
 The offline [color scheme generator](assets/scheme-generator.html) previews all palette colors in an animated

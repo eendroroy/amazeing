@@ -47,9 +47,7 @@ pub(crate) async fn solve_loop(scene: &mut MazeScene, start: Option<Node>, end: 
             || scene.clicked_on(mouse),
         );
         previous_mouse = mouse;
-        if clicked {
-            handle_mouse_click(scene, sources, &mut destination, mouse);
-        } else if moved_to_new_endpoint {
+        if clicked || moved_to_new_endpoint {
             handle_mouse_click(scene, sources, &mut destination, mouse);
         }
         if clicked || moved_to_new_endpoint || initial_selection {
