@@ -78,6 +78,8 @@ fair races and sharing.
 
 ### 3.1 Race mode
 
+**Done.**
+
 - Two to four solvers on the same maze and ends, side by side, advanced the same number of steps per frame.
 - Final table with the statistics from 2.1.
 - Main work: the canvas and `engine::Solving` must support several independent instances in one window.

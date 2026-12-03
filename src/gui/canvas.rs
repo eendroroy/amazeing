@@ -303,6 +303,23 @@ mod tests {
     use crate::maze::{UnitShape, VOID};
     use clap::ValueEnum;
 
+    /// Run with `cargo test --release -- --ignored --nocapture race_frame`.
+    #[test]
+    #[ignore = "a measurement, not a check"]
+    fn race_frame_cost() {
+        let mut canvases: Vec<Canvas> = (0..4)
+            .map(|_| Canvas::new(Maze::new(UnitShape::Square, 300, 500, OPEN), &ColorScheme::default()))
+            .collect();
+        let started = std::time::Instant::now();
+        for _ in 0..10 {
+            for canvas in &mut canvases {
+                canvas.mesh = None;
+                canvas.mesh(Pos2::ZERO);
+            }
+        }
+        println!("four 300x500 meshes: {:.1} ms per frame", started.elapsed().as_secs_f64() * 100.0);
+    }
+
     #[test]
     fn mesh_and_hit_test_skip_void_cells() {
         for shape in UnitShape::ALL {

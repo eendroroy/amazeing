@@ -8,12 +8,14 @@ mod forms;
 mod hit_grid;
 mod lighting;
 mod presets;
+mod race;
 mod session;
 mod themes;
 mod viewport;
 
 use crate::animation;
 use crate::cli::{ArgEffect, ColorScheme};
+use crate::engine::SolverKind;
 use crate::file::{load_maze_from_file, write_atomically};
 use crate::maze::{BLOCK, Maze, OPEN};
 use crate::svg::to_svg;
@@ -23,6 +25,7 @@ use files::{maze_files, starting_folder};
 use forms::{CreateForm, SolveForm};
 use lighting::{Effects, Light};
 use presets::Look;
+use race::{MAX_LANES, MIN_LANES, Race};
 use session::Session;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -67,11 +70,26 @@ fn gif_zoom(maze: &Maze) -> f32 {
     (800.0 / side).clamp(0.1, 1.0)
 }
 
+fn speed_slider(ui: &mut egui::Ui, speed: &mut f32) {
+    let slider = egui::Slider::new(speed, 1.0..=20_000.0)
+        .logarithmic(true)
+        .integer()
+        .text("steps per second");
+    ui.add(slider);
+}
+
+fn race_fit(race: Option<&mut Race>) {
+    race.into_iter()
+        .flat_map(|race| &mut race.lanes)
+        .for_each(|lane| lane.canvas.fit());
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Tab {
     Files,
     Create,
     Solve,
+    Race,
     Edit,
     Settings,
 }
@@ -95,6 +113,9 @@ struct App {
     folder: String,
     files: Vec<PathBuf>,
     session: Option<Session>,
+    /// The solvers ticked on the Race tab.
+    racers: Vec<SolverKind>,
+    race: Option<Race>,
     create: CreateForm,
     solve: SolveForm,
     /// Animation speed in trace steps per second.
@@ -128,6 +149,8 @@ impl App {
             folder: folder.display().to_string(),
             files: vec![],
             session: None,
+            racers: vec![SolverKind::Bfs, SolverKind::AStar],
+            race: None,
             create: CreateForm::default(),
             solve: SolveForm::default(),
             speed: 200.0,
@@ -165,6 +188,7 @@ impl App {
     fn show(&mut self, path: PathBuf, maze: Maze) {
         self.save_as = path.display().to_string();
         self.session = Some(Session::open(path, maze, &self.scheme));
+        self.race = None;
         self.overwrite = None;
         self.error = None;
     }
@@ -289,6 +313,7 @@ impl App {
         let name = format!("maze_{rows}_{cols}_{shape}.maze");
         self.save_as = Path::new(&self.folder).join(name).display().to_string();
         self.session = Some(Session::blank(shape, rows, cols, &self.scheme));
+        self.race = None;
         self.overwrite = None;
         self.error = None;
     }
@@ -321,6 +346,9 @@ impl App {
         let Some(scheme) = scheme else { return };
         if let Some(session) = &mut self.session {
             session.canvas.set_scheme(&scheme);
+        }
+        if let Some(race) = &mut self.race {
+            race.set_scheme(&scheme);
         }
         self.scheme = scheme;
         self.theme = name.to_owned();
@@ -376,6 +404,19 @@ impl App {
         }
         if command(egui::Key::S) && self.session.as_ref().is_some_and(|s| !s.draft && !s.is_running()) {
             self.save();
+        }
+        // While a race is shown, the playback keys act on it.
+        if let Some(race) = &mut self.race {
+            if pressed(egui::Key::Space) {
+                race.paused = !race.paused;
+            }
+            if pressed(egui::Key::R) {
+                self.race = None;
+            }
+            if pressed(egui::Key::Num0) {
+                race_fit(self.race.as_mut());
+            }
+            return;
         }
         let Some(session) = &mut self.session else { return };
         if command(egui::Key::Z) && self.tab == Tab::Edit {
@@ -436,6 +477,7 @@ impl App {
                 (Tab::Files, "Files"),
                 (Tab::Create, "Create"),
                 (Tab::Solve, "Solve"),
+                (Tab::Race, "Race"),
                 (Tab::Edit, "Edit"),
                 (Tab::Settings, "Settings"),
             ] {
@@ -451,12 +493,106 @@ impl App {
         {
             session.clear_selection();
         }
+        // A race belongs to its tab.
+        if self.tab != Tab::Race {
+            self.race = None;
+        }
         match self.tab {
+            Tab::Race => self.race_tab(ui),
             Tab::Files => self.files_tab(ui),
             Tab::Create => self.create_tab(ui),
             Tab::Solve => self.solve_tab(ui),
             Tab::Edit => self.edit_tab(ui),
             Tab::Settings => self.settings_tab(ui),
+        }
+    }
+
+    fn start_race(&mut self) {
+        let Some(session) = &mut self.session else { return };
+        session.stop();
+        let maze = &session.canvas.maze;
+        match Race::new(maze, &session.selection, &self.racers, self.solve.options(), &self.scheme) {
+            Ok(race) => {
+                self.race = Some(race);
+                self.error = None;
+            }
+            Err(error) => self.error = Some(error),
+        }
+    }
+
+    fn race_tab(&mut self, ui: &mut egui::Ui) {
+        ui.label(format!("Solvers ({MIN_LANES} to {MAX_LANES})"));
+        for &solver in SolverKind::value_variants() {
+            let mut on = self.racers.contains(&solver);
+            let room = on || self.racers.len() < MAX_LANES;
+            if ui.add_enabled(room, egui::Checkbox::new(&mut on, solver.to_string())).changed() {
+                if on {
+                    self.racers.push(solver);
+                } else {
+                    self.racers.retain(|&s| s != solver);
+                }
+                self.race = None;
+            }
+        }
+        ui.separator();
+        let Some(session) = self.session.as_ref().filter(|session| !session.draft) else {
+            ui.weak("Open or generate a maze to race on.");
+            return;
+        };
+        let ready = session.selection.endpoints().is_some() && self.racers.len() >= MIN_LANES;
+        ui.weak("Click an open cell for the source. Shift-click for the destination.");
+        ui.weak("Heuristics follow the Solve tab.");
+        let (mut start, mut close) = (false, false);
+        ui.horizontal(|ui| {
+            start = ui.add_enabled(ready, egui::Button::new("Start race")).clicked();
+            close = ui.add_enabled(self.race.is_some(), egui::Button::new("Close (R)")).clicked();
+        });
+        if start {
+            self.start_race();
+        }
+        if close {
+            self.race = None;
+        }
+        let Some(race) = &self.race else { return };
+        ui.separator();
+        egui::Grid::new("race results").striped(true).show(ui, |ui| {
+            for heading in ["Solver", "Place", "Steps", "Visited", "Path"] {
+                ui.strong(heading);
+            }
+            ui.end_row();
+            for lane in &race.lanes {
+                ui.label(lane.solver.to_string());
+                ui.label(lane.place.map_or("-".to_owned(), |place| place.to_string()));
+                ui.label(lane.steps.to_string());
+                ui.label(lane.report.visited.to_string());
+                let path = lane.report.path.len();
+                ui.label(if path == 0 { "none".to_owned() } else { path.to_string() });
+                ui.end_row();
+            }
+        });
+    }
+
+    /// The lanes of a race side by side, two to a row.
+    fn show_race(&mut self, ui: &mut egui::Ui, view: &canvas::View) {
+        let Some(race) = &mut self.race else { return };
+        let area = ui.available_rect_before_wrap();
+        let columns = 2;
+        let rows = race.lanes.len().div_ceil(columns);
+        let size = egui::vec2(area.width() / columns as f32, area.height() / rows as f32);
+        for (index, lane) in race.lanes.iter_mut().enumerate() {
+            let corner = area.min + egui::vec2((index % columns) as f32, (index / columns) as f32) * size;
+            let cell = egui::Rect::from_min_size(corner, size).shrink(2.0);
+            let builder = egui::UiBuilder::new().max_rect(cell).id_salt(("lane", index));
+            ui.scope_builder(builder, |ui| {
+                lane.canvas.show(ui, view);
+                ui.painter().text(
+                    cell.left_top() + egui::vec2(6.0, 4.0),
+                    egui::Align2::LEFT_TOP,
+                    lane.solver.to_string(),
+                    egui::FontId::proportional(16.0),
+                    egui::Color32::WHITE,
+                );
+            });
         }
     }
 
@@ -623,6 +759,14 @@ impl App {
 
     fn playback(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
+            if let Some(race) = &mut self.race {
+                let pause = if race.paused { "Resume" } else { "Pause" };
+                if ui.add_enabled(race.is_running(), egui::Button::new(pause)).clicked() {
+                    race.paused = !race.paused;
+                }
+                speed_slider(ui, &mut self.speed);
+                return;
+            }
             let Some(session) = &mut self.session else { return };
             let running = session.is_running();
             let pause = if session.is_paused() { "Resume" } else { "Pause" };
@@ -637,11 +781,7 @@ impl App {
             if ui.button("Reset (R)").clicked() {
                 session.stop();
             }
-            let speed = egui::Slider::new(&mut self.speed, 1.0..=20_000.0)
-                .logarithmic(true)
-                .integer()
-                .text("steps per second");
-            ui.add(speed);
+            speed_slider(ui, &mut self.speed);
             if session.steps > 0 {
                 ui.label(format!("{} steps", session.steps));
             }
@@ -714,6 +854,9 @@ impl eframe::App for App {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
             session.tick(self.speed * elapsed, options);
+            if let Some(race) = &mut self.race {
+                race.tick(self.speed * elapsed, &session.selection);
+            }
         }
 
         egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
@@ -746,6 +889,10 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| match &mut self.session {
+                _ if self.race.is_some() => {
+                    self.canvas_area = ui.available_rect_before_wrap();
+                    self.show_race(ui, &view);
+                }
                 Some(session) => {
                     self.canvas_area = ui.available_rect_before_wrap();
                     pointed = session.canvas.show(ui, &view);
@@ -764,7 +911,7 @@ impl eframe::App for App {
             match self.tab {
                 Tab::Files | Tab::Edit | Tab::Settings => {}
                 Tab::Create => session.pick_for_generation(cell, shift),
-                Tab::Solve => session.pick_for_solving(cell, shift, self.solve.options()),
+                Tab::Solve | Tab::Race => session.pick_for_solving(cell, shift, self.solve.options()),
             }
             ui.ctx().request_repaint();
         }
@@ -809,6 +956,9 @@ impl eframe::App for App {
             ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.status(ui, pointed.hovered));
         }
         // Effects keep moving while a run is paused.
+        if self.race.as_ref().is_some_and(|race| race.is_running() && !race.paused) {
+            ui.ctx().request_repaint();
+        }
         if view.light.is_some() || self.session.as_ref().is_some_and(Session::is_busy) {
             ui.ctx().request_repaint();
         }
@@ -829,7 +979,7 @@ mod tests {
 
     /// Lays out every panel once, without a window.
     fn draw(app: &mut App) {
-        for tab in [Tab::Files, Tab::Create, Tab::Solve, Tab::Edit, Tab::Settings] {
+        for tab in [Tab::Files, Tab::Create, Tab::Solve, Tab::Race, Tab::Edit, Tab::Settings] {
             app.tab = tab;
             egui::__run_test_ui(|ui| {
                 app.toolbar(ui);
@@ -861,6 +1011,38 @@ mod tests {
         app.export_gif();
         assert!(app.error.as_deref().unwrap().contains("exists"));
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_race_starts_draws_and_closes_with_its_maze() {
+        let mut app = app();
+        let maze = || Maze::new(crate::maze::UnitShape::Hexagon, 5, 5, OPEN);
+        app.show(PathBuf::from("r.maze"), maze());
+        app.tab = Tab::Race;
+        app.start_race();
+        assert!(app.race.is_none() && app.error.is_some());
+
+        let options = app.solve.options();
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_solving((0, 0), false, options);
+        session.pick_for_solving((4, 4), true, options);
+        app.racers = SolverKind::value_variants()[..4].to_vec();
+        app.start_race();
+        assert_eq!(app.race.as_ref().unwrap().lanes.len(), 4);
+        let view = canvas::View {
+            perimeter: true,
+            painting: false,
+            effects: app.effects.options(),
+            light: None,
+        };
+        egui::__run_test_ui(|ui| {
+            app.race_tab(ui);
+            app.playback(ui);
+            app.show_race(ui, &view);
+        });
+        app.set_theme("parchment");
+        app.show(PathBuf::from("other.maze"), maze());
+        assert!(app.race.is_none());
     }
 
     #[test]

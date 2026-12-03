@@ -12,7 +12,7 @@ amazeing gui --maze assets/maze/001_005_005_square.maze        # open it on a ma
 ## The window
 
 - **Toolbar** (top): fit, perimeter, save a PNG, and the file name box with **Save** and **Export SVG**.
-- **Side panel** (left): the **Files**, **Create**, **Solve**, **Edit** and **Settings** tabs.
+- **Side panel** (left): the **Files**, **Create**, **Solve**, **Race**, **Edit** and **Settings** tabs.
 - **Canvas** (centre): the maze.
 - **Playback and status** (bottom): pause, reset, speed, step count and messages, then the file, shape, size, zoom
   and the cell under the pointer (as `row,column`, counted from 0).
@@ -68,6 +68,13 @@ Tick **Show every path** to draw all routes that do not repeat a cell, with the 
 (default 100) caps how many are drawn; the app says when the search stopped early.
 
 For `a-star`, `dijkstra` is safe on every shape, `manhattan` suits square grids and `hex` suits hexagon grids.
+
+## Race solvers
+
+On **Race**, tick two to four solvers, click a source and Shift-click a destination, then **Start race**. The solvers
+run side by side on the same maze, each taking the same number of steps. The table shows the finishing place, steps,
+cells visited and path length (the visited count and path are known from the start). `Space` pauses, `R` or **Close**
+returns to the maze. Heuristics follow the Solve tab; effects are not shown while racing.
 
 ## Animations
 
