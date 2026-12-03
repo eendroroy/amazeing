@@ -1,6 +1,7 @@
 use crate::engine::{GeneratorKind, Selection, SolverKind};
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
+use crate::maze::random::Random;
 use crate::maze::{
     DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, Trace, generator, paths, solver,
 };
@@ -13,6 +14,8 @@ pub(crate) struct GenerateOptions {
     pub(crate) jumble_factor: u32,
     pub(crate) weight_direction: WeightDirection,
     pub(crate) max_extra_cycles: usize,
+    /// The same seed, settings and sources give the same maze.
+    pub(crate) seed: u32,
 }
 
 impl GenerateOptions {
@@ -30,13 +33,19 @@ pub(crate) struct SolveOptions {
     pub(crate) max_paths: usize,
 }
 
-fn add_requested_cycles(maze: &mut Maze, sources: &[Node], destination: Option<Node>, limit: usize) {
+fn add_requested_cycles(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    destination: Option<Node>,
+    limit: usize,
+) {
     if limit == 0 {
         return;
     }
     let mut protected = sources.to_vec();
     protected.extend(destination);
-    let added = crate::maze::cycles::add_sparse_cycles(maze, limit, &protected);
+    let added = crate::maze::cycles::add_sparse_cycles(maze, random, limit, &protected);
     if added < limit {
         eprintln!("Added {added} of {limit} requested extra cycles; no more eligible cells remain.");
     }
@@ -111,26 +120,35 @@ pub(super) fn solve_maze_stream(
 pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Option<Node>, options: &GenerateOptions) {
     let (heuristic, jumble) = (options.heuristic, options.jumble_factor);
     let tracer = &mut None;
+    let random = &mut Random::new(options.seed);
     match options.generator {
-        GeneratorKind::Bfs => generator::bfs(maze, sources, tracer),
-        GeneratorKind::Dfs => generator::dfs(maze, sources, tracer),
-        GeneratorKind::Prim => generator::prim(maze, sources, tracer),
-        GeneratorKind::Kruskal => generator::kruskal(maze, sources, tracer),
-        GeneratorKind::GrowingTree => generator::growing_tree(maze, sources, tracer),
-        GeneratorKind::HuntAndKill => generator::hunt_and_kill(maze, sources, tracer),
+        GeneratorKind::Bfs => generator::bfs(maze, random, sources, tracer),
+        GeneratorKind::Dfs => generator::dfs(maze, random, sources, tracer),
+        GeneratorKind::Prim => generator::prim(maze, random, sources, tracer),
+        GeneratorKind::Kruskal => generator::kruskal(maze, random, sources, tracer),
+        GeneratorKind::GrowingTree => generator::growing_tree(maze, random, sources, tracer),
+        GeneratorKind::HuntAndKill => generator::hunt_and_kill(maze, random, sources, tracer),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
-            generator::beam_search(maze, sources, target, heuristic, jumble, tracer)
+            generator::beam_search(maze, random, sources, target, heuristic, jumble, tracer)
         }
         GeneratorKind::AStar => {
             let a_star_fn = match options.weight_direction {
                 WeightDirection::Backward => generator::a_star::<DNodeWeightedBackward>,
                 _ => generator::a_star::<DNodeWeightedForward>,
             };
-            a_star_fn(maze, sources, destination.expect("a-star needs a destination"), heuristic, jumble, tracer)
+            a_star_fn(
+                maze,
+                random,
+                sources,
+                destination.expect("a-star needs a destination"),
+                heuristic,
+                jumble,
+                tracer,
+            )
         }
     }
-    add_requested_cycles(maze, sources, destination, options.max_extra_cycles);
+    add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
 }
 
 pub(super) fn generate_maze_stream(
@@ -141,26 +159,27 @@ pub(super) fn generate_maze_stream(
     emit: &mut dyn FnMut(Trace),
 ) {
     let (heuristic, jumble) = (options.heuristic, options.jumble_factor);
+    let random = &mut Random::new(options.seed);
     match options.generator {
-        GeneratorKind::Bfs => generator::bfs_stream(maze, sources, emit),
-        GeneratorKind::Dfs => generator::dfs_stream(maze, sources, emit),
-        GeneratorKind::Prim => generator::prim_stream(maze, sources, emit),
-        GeneratorKind::Kruskal => generator::kruskal_stream(maze, sources, emit),
-        GeneratorKind::GrowingTree => generator::growing_tree_stream(maze, sources, emit),
-        GeneratorKind::HuntAndKill => generator::hunt_and_kill_stream(maze, sources, emit),
+        GeneratorKind::Bfs => generator::bfs_stream(maze, random, sources, emit),
+        GeneratorKind::Dfs => generator::dfs_stream(maze, random, sources, emit),
+        GeneratorKind::Prim => generator::prim_stream(maze, random, sources, emit),
+        GeneratorKind::Kruskal => generator::kruskal_stream(maze, random, sources, emit),
+        GeneratorKind::GrowingTree => generator::growing_tree_stream(maze, random, sources, emit),
+        GeneratorKind::HuntAndKill => generator::hunt_and_kill_stream(maze, random, sources, emit),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
-            generator::beam_search_stream(maze, sources, target, heuristic, jumble, emit)
+            generator::beam_search_stream(maze, random, sources, target, heuristic, jumble, emit)
         }
         GeneratorKind::AStar => {
             let a_star_fn = match options.weight_direction {
                 WeightDirection::Backward => generator::a_star_stream::<DNodeWeightedBackward>,
                 _ => generator::a_star_stream::<DNodeWeightedForward>,
             };
-            a_star_fn(maze, sources, destination.expect("a-star needs a destination"), heuristic, jumble, emit)
+            a_star_fn(maze, random, sources, destination.expect("a-star needs a destination"), heuristic, jumble, emit)
         }
     }
-    add_requested_cycles(maze, sources, destination, options.max_extra_cycles);
+    add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
 }
 
 #[cfg(test)]
@@ -186,6 +205,7 @@ mod tests {
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,
+            seed: 1,
         }
     }
 
@@ -268,6 +288,36 @@ mod tests {
             assert_eq!(loaded.unit_shape, maze.unit_shape);
             assert_eq!(loaded.data, maze.data);
             std::fs::remove_file(path).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_seed_repeats_the_maze_in_both_modes_on_every_shape() {
+        let factory = NodeFactory::new(15, 15);
+        let sources = [factory.at(7, 7).unwrap(), factory.at(2, 3).unwrap()];
+        let destination = Some(factory.at(12, 11).unwrap());
+        for shape in UnitShape::ALL {
+            for &generator in GeneratorKind::value_variants() {
+                let options = GenerateOptions {
+                    jumble_factor: 5,
+                    max_extra_cycles: 3,
+                    ..generate_options(generator)
+                };
+                let build = |seed: u32, streamed: bool| {
+                    let mut maze = Maze::new(shape, 15, 15, BLOCK);
+                    let options = GenerateOptions { seed, ..options };
+                    if streamed {
+                        generate_maze_stream(&mut maze, &sources, destination, &options, &mut |_| {});
+                    } else {
+                        generate_maze(&mut maze, &sources, destination, &options);
+                    }
+                    maze.data
+                };
+                let first = build(9, false);
+                assert_eq!(first, build(9, false), "{shape} {generator}: instant");
+                assert_eq!(first, build(9, true), "{shape} {generator}: animated");
+                assert!((10..30).any(|seed| build(seed, false) != first), "{shape} {generator}: seed unused");
+            }
         }
     }
 }

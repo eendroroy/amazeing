@@ -2,7 +2,7 @@
 
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::{GenerateOptions, GeneratorKind, SolveOptions, SolverKind};
-use crate::maze::UnitShape;
+use crate::maze::{Random, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
 use std::fmt::Display;
@@ -32,6 +32,9 @@ pub(super) struct CreateForm {
     pub(super) direction: ArgWeightDirection,
     pub(super) jumble: u32,
     pub(super) extra_cycles: usize,
+    pub(super) seed: u32,
+    /// Whether to reuse `seed` rather than draw a new one for each generation.
+    pub(super) keep_seed: bool,
 }
 
 impl Default for CreateForm {
@@ -45,6 +48,8 @@ impl Default for CreateForm {
             direction: ArgWeightDirection::default(),
             jumble: 2,
             extra_cycles: 0,
+            seed: 0,
+            keep_seed: false,
         }
     }
 }
@@ -57,7 +62,16 @@ impl CreateForm {
             jumble_factor: self.jumble,
             weight_direction: self.direction.direction(),
             max_extra_cycles: self.extra_cycles,
+            seed: self.seed,
         }
+    }
+
+    /// The options for starting a generation, drawing a new seed unless it is being kept.
+    pub(super) fn next_options(&mut self) -> GenerateOptions {
+        if !self.keep_seed {
+            self.seed = Random::fresh_seed();
+        }
+        self.options()
     }
 
     pub(super) fn grid_ui(&mut self, ui: &mut egui::Ui) {
@@ -82,6 +96,14 @@ impl CreateForm {
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
             ui.label("Extra loops");
+        });
+        ui.horizontal(|ui| {
+            // Typing a seed means it should be used.
+            if ui.add(egui::DragValue::new(&mut self.seed).speed(1.0)).changed() {
+                self.keep_seed = true;
+            }
+            ui.label("Seed");
+            ui.checkbox(&mut self.keep_seed, "Keep");
         });
     }
 
@@ -133,5 +155,26 @@ impl SolveForm {
             });
         }
         changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_kept_seed_is_reused_and_an_unkept_one_changes() {
+        let mut form = CreateForm {
+            seed: 12,
+            keep_seed: true,
+            ..Default::default()
+        };
+        assert_eq!(form.next_options().seed, 12);
+        assert_eq!(form.next_options().seed, 12);
+
+        form.keep_seed = false;
+        let drawn: Vec<u32> = (0..4).map(|_| form.next_options().seed).collect();
+        assert!(drawn.iter().any(|&seed| seed != drawn[0]), "{drawn:?}");
+        assert_eq!(form.seed, drawn[3]);
     }
 }

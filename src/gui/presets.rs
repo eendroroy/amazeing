@@ -37,6 +37,11 @@ struct Preset {
     effects: Vec<String>,
     speed: f32,
     perimeter: bool,
+    // Missing from presets saved before seeds.
+    #[serde(default)]
+    seed: u32,
+    #[serde(default)]
+    keep_seed: bool,
 }
 
 /// Where presets live, if the environment names a home for them.
@@ -104,6 +109,8 @@ pub(super) fn save(
         effects: look.effects.0.iter().map(name_of).collect(),
         speed: look.speed,
         perimeter: look.perimeter,
+        seed: create.seed,
+        keep_seed: create.keep_seed,
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
     fs::create_dir_all(folder)
@@ -127,6 +134,8 @@ pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, 
         direction: parse(&preset.weighting).map_err(invalid)?,
         jumble: preset.jumble,
         extra_cycles: preset.extra_loops,
+        seed: preset.seed,
+        keep_seed: preset.keep_seed,
     };
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,
@@ -163,6 +172,8 @@ mod tests {
             shape: UnitShape::OctagonSquare,
             rows: 12,
             generator: GeneratorKind::AStar,
+            seed: u32::MAX,
+            keep_seed: true,
             ..Default::default()
         };
         let solve = SolveForm {
@@ -182,6 +193,17 @@ mod tests {
         let (create_read, solve_read, look_read) = load(&folder, "my one").unwrap();
         assert_eq!((create_read.shape, create_read.rows), (UnitShape::OctagonSquare, 12));
         assert_eq!(create_read.generator, GeneratorKind::AStar);
+        assert_eq!((create_read.seed, create_read.keep_seed), (u32::MAX, true));
+
+        let saved = fs::read_to_string(folder.join("my one.toml")).unwrap();
+        let old: String = saved
+            .lines()
+            .filter(|l| !l.contains("seed"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        fs::write(folder.join("old.toml"), old).unwrap();
+        let (create_old, ..) = load(&folder, "old").unwrap();
+        assert_eq!((create_old.seed, create_old.keep_seed), (0, false));
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment", 50.0, true));
         assert_eq!(look_read.effects.0, look.effects.0);

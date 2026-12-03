@@ -6,7 +6,7 @@ use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main, meas
 use serde::Deserialize;
 use std::hint::black_box;
 
-use amazeing::maze::{BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, UnitShape, generator};
+use amazeing::maze::{BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, Random, UnitShape, generator};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -70,7 +70,7 @@ fn bench_generation_bfs_5x5(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                generator::bfs(black_box(&mut maze), black_box(&[source]), &mut None);
+                generator::bfs(black_box(&mut maze), &mut Random::new(1), black_box(&[source]), &mut None);
                 black_box(maze);
             },
             criterion::BatchSize::LargeInput,
@@ -89,7 +89,7 @@ fn bench_generation_dfs_10x10(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                generator::dfs(black_box(&mut maze), black_box(&[source]), &mut None);
+                generator::dfs(black_box(&mut maze), &mut Random::new(1), black_box(&[source]), &mut None);
                 black_box(maze);
             },
             criterion::BatchSize::LargeInput,
@@ -112,6 +112,7 @@ fn bench_generation_a_star_20x30(c: &mut Criterion) {
             |(mut maze, source, destination)| {
                 generator::a_star::<DNodeWeightedForward>(
                     black_box(&mut maze),
+                    &mut Random::new(1),
                     black_box(&[source]),
                     black_box(destination),
                     black_box(amazeing::maze::heuristics::manhattan_heuristic as fn(Node, Node) -> u32),
@@ -133,11 +134,11 @@ fn bench_cycle_addition_small(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
                 let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
-                generator::bfs(&mut maze, &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 2, &[source]);
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 2, &[source]);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -153,11 +154,11 @@ fn bench_cycle_addition_medium(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Square, 50, 50, BLOCK);
                 let source = NodeFactory::new(50, 50).at(20, 20).unwrap();
-                generator::bfs(&mut maze, &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 5, &[source]);
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 5, &[source]);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -173,11 +174,11 @@ fn bench_cycle_addition_large(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Square, 100, 100, BLOCK);
                 let source = NodeFactory::new(100, 100).at(30, 30).unwrap();
-                generator::bfs(&mut maze, &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 10, &[source]);
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 10, &[source]);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -193,11 +194,11 @@ fn bench_cycle_addition_xlarge(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Square, 200, 300, BLOCK);
                 let source = NodeFactory::new(200, 300).at(50, 50).unwrap();
-                generator::bfs(&mut maze, &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 15, &[source]);
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 15, &[source]);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -213,11 +214,11 @@ fn bench_cycle_addition_hexagon(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Hexagon, 40, 40, BLOCK);
                 let source = NodeFactory::new(40, 40).at(15, 15).unwrap();
-                generator::bfs(&mut maze, &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 8, &[source]);
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 8, &[source]);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -233,11 +234,11 @@ fn bench_cycle_addition_cairo(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Cairo, 30, 30, BLOCK);
                 let source = NodeFactory::new(30, 30).at(10, 10).unwrap();
-                generator::bfs(&mut maze, &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, 6, &[source]);
+                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 6, &[source]);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,

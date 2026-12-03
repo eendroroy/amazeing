@@ -5,6 +5,7 @@ pub(crate) mod helper;
 pub mod heuristics;
 pub mod node;
 pub mod paths;
+pub mod random;
 pub mod solver;
 pub mod structure;
 pub(crate) mod types;
@@ -12,6 +13,7 @@ pub mod unit_shape;
 
 pub use constants::{BLOCK, OPEN, VOID};
 pub use node::{DNodeWeightedBackward, DNodeWeightedForward, Node, NodeFactory};
+pub use random::Random;
 pub use structure::Maze;
 pub use types::{MazeData, NodeHeuFn, Rank, Trace, Tracer};
 pub use unit_shape::UnitShape;

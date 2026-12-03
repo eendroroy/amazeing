@@ -759,8 +759,8 @@ mod tests {
             let source = factory.at(7, 7).unwrap();
             for cycles in [0, 5] {
                 let mut maze = Maze::new(shape, 15, 15, BLOCK);
-                crate::maze::generator::dfs(&mut maze, &[source], &mut None);
-                crate::maze::cycles::add_sparse_cycles(&mut maze, cycles, &[source]);
+                crate::maze::generator::dfs(&mut maze, &mut crate::maze::Random::new(1), &[source], &mut None);
+                crate::maze::cycles::add_sparse_cycles(&mut maze, &mut crate::maze::Random::new(1), cycles, &[source]);
                 for row in (0..15).step_by(3) {
                     for col in (0..15).step_by(4) {
                         let Some(destination) = factory.at(row, col) else { continue };
@@ -797,7 +797,7 @@ mod tests {
 
         let mut tree = Maze::new(UnitShape::Square, 9, 9, BLOCK);
         let tree_source = NodeFactory::new(9, 9).at(4, 4).unwrap();
-        crate::maze::generator::dfs(&mut tree, &[tree_source], &mut None);
+        crate::maze::generator::dfs(&mut tree, &mut crate::maze::Random::new(1), &[tree_source], &mut None);
         let mut trace = Some(vec![]);
         let far = (0..9)
             .flat_map(|r| (0..9).map(move |c| (r, c)))

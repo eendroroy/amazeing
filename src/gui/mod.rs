@@ -355,7 +355,7 @@ impl App {
             if session.is_running() {
                 session.toggle_pause();
             } else if self.tab == Tab::Create {
-                session.animate_generate(self.create.options());
+                session.animate_generate(self.create.next_options());
             } else if self.tab == Tab::Solve {
                 session.animate_solve(self.solve.options());
             }
@@ -528,10 +528,10 @@ impl App {
         let ready = !session.is_running() && options.can_start(&session.selection);
         ui.horizontal(|ui| {
             if ui.add_enabled(ready, egui::Button::new("Generate")).clicked() {
-                session.generate(options);
+                session.generate(self.create.next_options());
             }
             if ui.add_enabled(ready, egui::Button::new("Animate (Space)")).clicked() {
-                session.animate_generate(options);
+                session.animate_generate(self.create.next_options());
             }
         });
     }

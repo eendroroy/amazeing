@@ -1,7 +1,7 @@
 //! Integration tests for the amazeing maze library.
 //! These tests validate complete workflows end-to-end.
 
-use amazeing::maze::{BLOCK, Maze, NodeFactory, OPEN, UnitShape};
+use amazeing::maze::{BLOCK, Maze, NodeFactory, OPEN, Random, UnitShape};
 use std::fs;
 use std::path::PathBuf;
 
@@ -71,7 +71,7 @@ fn maze_generation_fills_from_sources() {
     let source = f.at(2, 2).unwrap();
 
     assert_eq!(maze[source], BLOCK);
-    generator::bfs(&mut maze, &[source], &mut None);
+    generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
     assert_eq!(maze[source], OPEN);
 
     // Verify some neighbors were opened
@@ -80,12 +80,13 @@ fn maze_generation_fills_from_sources() {
     assert!(any_opened);
 
     let mut maze_prim = Maze::new(UnitShape::Square, 5, 5, BLOCK);
-    generator::prim(&mut maze_prim, &[source], &mut None);
+    generator::prim(&mut maze_prim, &mut Random::new(1), &[source], &mut None);
     assert_eq!(maze_prim[source], OPEN);
 
     let mut maze_beam = Maze::new(UnitShape::Square, 5, 5, BLOCK);
     generator::beam_search(
         &mut maze_beam,
+        &mut Random::new(1),
         &[source],
         f.at(4, 4).unwrap(),
         amazeing::maze::heuristics::manhattan_heuristic,
@@ -115,7 +116,7 @@ fn all_maze_shapes_generate_consistently() {
         let f = NodeFactory::new(4, 4);
         let source = f.at(1, 1).unwrap();
 
-        generator::dfs(&mut maze, &[source], &mut None);
+        generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
         assert_eq!(maze[source], OPEN, "DFS generation failed for {:?}", shape);
     }
 }
@@ -179,19 +180,20 @@ fn stream_emission_provides_trace_steps() {
     let mut step_count = 0usize;
     let mut emit = |_| step_count += 1;
 
-    generator::bfs_stream(&mut maze, &[source], &mut emit);
+    generator::bfs_stream(&mut maze, &mut Random::new(1), &[source], &mut emit);
     assert!(step_count > 0, "BFS stream should emit trace steps");
     assert_eq!(maze[source], OPEN);
 
     let mut prim_steps = 0usize;
     let mut emit_prim = |_| prim_steps += 1;
-    generator::prim_stream(&mut maze, &[source], &mut emit_prim);
+    generator::prim_stream(&mut maze, &mut Random::new(1), &[source], &mut emit_prim);
     assert!(prim_steps > 0, "Prim stream should emit trace steps");
 
     let mut beam_steps = 0usize;
     let mut emit_beam = |_| beam_steps += 1;
     generator::beam_search_stream(
         &mut maze,
+        &mut Random::new(1),
         &[source],
         f.at(3, 3).unwrap(),
         amazeing::maze::heuristics::manhattan_heuristic,
@@ -210,7 +212,7 @@ fn multiple_sources_generate_from_all() {
     let s1 = f.at(1, 1).unwrap();
     let s2 = f.at(3, 3).unwrap();
 
-    generator::dfs(&mut maze, &[s1, s2], &mut None);
+    generator::dfs(&mut maze, &mut Random::new(1), &[s1, s2], &mut None);
 
     assert_eq!(maze[s1], OPEN);
     assert_eq!(maze[s2], OPEN);
@@ -282,7 +284,7 @@ fn triangular_maze_generation_and_solving() {
     let f = NodeFactory::new(4, 4);
     let source = f.at(1, 1).unwrap();
 
-    generator::bfs(&mut maze, &[source], &mut None);
+    generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
 
     let dest = f.at(2, 2).unwrap();
     if maze[dest] == OPEN {
@@ -298,8 +300,8 @@ fn all_simple_paths_finds_alternatives_in_cyclic_maze() {
     let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
     let f = NodeFactory::new(15, 15);
     let source = f.at(7, 7).unwrap();
-    generator::dfs(&mut maze, &[source], &mut None);
-    assert!(add_sparse_cycles(&mut maze, 4, &[source]) > 0);
+    generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+    assert!(add_sparse_cycles(&mut maze, &mut Random::new(1), 4, &[source]) > 0);
 
     let mut found_alternatives = false;
     for row in 0..15 {

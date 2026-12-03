@@ -1,6 +1,4 @@
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN};
-use rand::prelude::SliceRandom;
-use rand::rng;
+use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Random};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -42,19 +40,10 @@ impl Components {
 ///
 /// Existing connected components are never joined; `protected` cells are not modified.
 /// Returns the number of cycles added.
-pub fn add_sparse_cycles(maze: &mut Maze, limit: usize, protected: &[Node]) -> usize {
+pub fn add_sparse_cycles(maze: &mut Maze, random: &mut Random, limit: usize, protected: &[Node]) -> usize {
     if limit == 0 {
         return 0;
     }
-    add_sparse_cycles_with_rng(maze, limit, protected, &mut rng())
-}
-
-fn add_sparse_cycles_with_rng<R: rand::Rng + ?Sized>(
-    maze: &mut Maze,
-    limit: usize,
-    protected: &[Node],
-    random: &mut R,
-) -> usize {
     let rows = maze.rows();
     let cols = maze.cols();
     let factory = NodeFactory::new(rows, cols);
@@ -75,7 +64,7 @@ fn add_sparse_cycles_with_rng<R: rand::Rng + ?Sized>(
             }
         }
     }
-    candidates.shuffle(random);
+    random.shuffle(&mut candidates);
     let mut queued = eligible.clone();
     let mut pending = BinaryHeap::new();
     for (order, node) in candidates.into_iter().enumerate() {
@@ -129,7 +118,6 @@ fn add_sparse_cycles_with_rng<R: rand::Rng + ?Sized>(
 mod tests {
     use super::*;
     use crate::maze::{UnitShape, VOID};
-    use rand::SeedableRng;
 
     fn cycle_rank(maze: &Maze) -> usize {
         let mut components = Components::new(maze.rows() * maze.cols());
@@ -179,12 +167,12 @@ mod tests {
         for shape in UnitShape::ALL {
             let mut maze = Maze::new(shape, 15, 15, BLOCK);
             let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
-            crate::maze::generator::dfs(&mut maze, &[source], &mut None);
+            crate::maze::generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
             let before = cycle_rank(&maze);
             let original = maze.data.clone();
-            assert_eq!(add_sparse_cycles(&mut maze, 0, &[source]), 0);
+            assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 0, &[source]), 0);
             assert_eq!(maze.data, original);
-            let added = add_sparse_cycles(&mut maze, 3, &[source]);
+            let added = add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[source]);
             assert!(added <= 3);
             assert_eq!(cycle_rank(&maze), before + added, "{shape}");
             assert_eq!(maze[source], OPEN);
@@ -199,11 +187,11 @@ mod tests {
         maze[center] = BLOCK;
         maze[f.at(0, 0).unwrap()] = VOID;
         let data = maze.data.clone();
-        assert_eq!(add_sparse_cycles(&mut maze, 10, &[center]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 10, &[center]), 0);
         assert_eq!(maze.data, data);
-        assert_eq!(add_sparse_cycles(&mut maze, 1, &[]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[]), 0);
         assert_eq!(maze.data, data);
-        assert_eq!(add_sparse_cycles(&mut maze, 3, &[]), 3);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[]), 3);
         assert_eq!(maze[center], OPEN);
     }
 
@@ -214,7 +202,7 @@ mod tests {
             vec![vec![OPEN, BLOCK, OPEN], vec![OPEN, BLOCK, OPEN], vec![OPEN, OPEN, OPEN]],
         );
         let before = cycle_rank(&maze);
-        assert_eq!(add_sparse_cycles(&mut maze, 1, &[]), 1);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[]), 1);
         assert_eq!(cycle_rank(&maze), before + 1);
     }
 
@@ -230,7 +218,7 @@ mod tests {
         let shortcut = factory.at(0, 1).unwrap();
         let other_blocked = factory.at(1, 1).unwrap();
         let original = crate::maze::solver::bfs(&maze, left, right, &mut None);
-        assert_eq!(add_sparse_cycles(&mut maze, 1, &[other_blocked]), 1);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[other_blocked]), 1);
         let alternate = crate::maze::solver::bfs(&maze, left, right, &mut None);
         assert!(alternate.contains(&shortcut));
         assert!(!original.contains(&shortcut));
@@ -246,7 +234,7 @@ mod tests {
     fn a_cell_between_disconnected_components_is_not_opened() {
         let mut maze = Maze::from(UnitShape::Square, vec![vec![OPEN, BLOCK, OPEN]]);
         let before = maze.data.clone();
-        assert_eq!(add_sparse_cycles(&mut maze, 1, &[]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[]), 0);
         assert_eq!(maze.data, before);
     }
 
@@ -256,9 +244,9 @@ mod tests {
         let center = NodeFactory::new(3, 3).at(1, 1).unwrap();
         maze[center] = BLOCK;
         let before = cycle_rank(&maze);
-        assert_eq!(add_sparse_cycles(&mut maze, 2, &[]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 2, &[]), 0);
         assert_eq!(maze[center], BLOCK);
-        assert_eq!(add_sparse_cycles(&mut maze, 3, &[]), 3);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[]), 3);
         assert_eq!(cycle_rank(&maze), before + 3);
     }
 
@@ -270,7 +258,7 @@ mod tests {
             maze[center] = BLOCK;
             let increment = center.neighbours_open_iter(&maze, &shape).count() - 1;
             let before = cycle_rank(&maze);
-            assert_eq!(add_sparse_cycles(&mut maze, increment, &[]), increment, "{shape}");
+            assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), increment, &[]), increment, "{shape}");
             assert_eq!(cycle_rank(&maze), before + increment, "{shape}");
         }
     }
@@ -278,20 +266,18 @@ mod tests {
     #[test]
     fn empty_mazes_have_no_candidates() {
         let mut maze = Maze::new(UnitShape::Square, 0, 0, BLOCK);
-        assert_eq!(add_sparse_cycles(&mut maze, 4, &[]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 4, &[]), 0);
     }
 
     #[test]
     fn seeded_cycle_selection_is_repeatable() {
         let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
         let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
-        crate::maze::generator::dfs(&mut maze, &[source], &mut None);
+        crate::maze::generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
         let mut first = maze.clone();
         let mut second = maze;
-        let mut rng1 = rand::rngs::StdRng::seed_from_u64(42);
-        let mut rng2 = rand::rngs::StdRng::seed_from_u64(42);
-        let a = add_sparse_cycles_with_rng(&mut first, 3, &[source], &mut rng1);
-        let b = add_sparse_cycles_with_rng(&mut second, 3, &[source], &mut rng2);
+        let a = add_sparse_cycles(&mut first, &mut Random::new(42), 3, &[source]);
+        let b = add_sparse_cycles(&mut second, &mut Random::new(42), 3, &[source]);
         assert_eq!(a, b);
         assert_eq!(first.data, second.data);
     }

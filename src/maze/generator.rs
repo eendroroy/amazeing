@@ -3,28 +3,29 @@ use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::types::{Trace, Tracer};
 use super::{BLOCK, Maze, Node, NodeHeuFn, OPEN};
 use crate::maze::node::DNodeWeighted;
-use rand::prelude::SliceRandom;
-use rand::rng;
+use crate::maze::random::Random;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
-fn randomized_priority(cost: u32, heuristic: u32, jumble_factor: u32) -> u32 {
-    let noise = rand::random_range(0..=jumble_factor.saturating_mul(HEURISTIC_SCALE));
+fn randomized_priority(random: &mut Random, cost: u32, heuristic: u32, jumble_factor: u32) -> u32 {
+    let bound = jumble_factor.saturating_mul(HEURISTIC_SCALE) as usize + 1;
+    let noise = random.below(bound) as u32;
     cost.saturating_add(heuristic).saturating_add(noise)
 }
 
-pub fn bfs(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+pub fn bfs(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    bfs_impl(maze, sources, tracer, &mut noop, needs_trace);
+    bfs_impl(maze, random, sources, tracer, &mut noop, needs_trace);
 }
 
-pub fn bfs_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+pub fn bfs_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
     let mut tracer = None;
-    bfs_impl(maze, sources, &mut tracer, emit, true);
+    bfs_impl(maze, random, sources, &mut tracer, emit, true);
 }
 
 fn bfs_impl(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
@@ -44,7 +45,7 @@ fn bfs_impl(
     });
 
     while !storage.is_empty() {
-        let idx = rand::random_range(0..storage.len());
+        let idx = random.below(storage.len());
         let current = storage.swap_remove(idx);
 
         let neighbour_count = current.neighbours_block_iter(maze, &maze.unit_shape).count();
@@ -60,30 +61,31 @@ fn bfs_impl(
     }
 }
 
-pub fn dfs(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+pub fn dfs(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    dfs_impl(maze, sources, tracer, &mut noop, needs_trace);
+    dfs_impl(maze, random, sources, tracer, &mut noop, needs_trace);
 }
 
-pub fn dfs_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+pub fn dfs_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
     let mut tracer = None;
-    dfs_impl(maze, sources, &mut tracer, emit, true);
+    dfs_impl(maze, random, sources, &mut tracer, emit, true);
 }
 
-pub fn prim(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+pub fn prim(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    prim_impl(maze, sources, tracer, &mut noop, needs_trace);
+    prim_impl(maze, random, sources, tracer, &mut noop, needs_trace);
 }
 
-pub fn prim_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+pub fn prim_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
     let mut tracer = None;
-    prim_impl(maze, sources, &mut tracer, emit, true);
+    prim_impl(maze, random, sources, &mut tracer, emit, true);
 }
 
 fn prim_impl(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
@@ -116,7 +118,7 @@ fn prim_impl(
     }
 
     while !frontier.is_empty() {
-        let idx = rand::random_range(0..frontier.len());
+        let idx = random.below(frontier.len());
         let (current, _from) = frontier.swap_remove(idx);
 
         if visited.contains(&current) {
@@ -146,6 +148,7 @@ fn prim_impl(
 
 pub fn beam_search(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     destination: Node,
     heu: NodeHeuFn,
@@ -154,11 +157,12 @@ pub fn beam_search(
 ) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    beam_search_impl(maze, sources, destination, heu, jumble_factor, tracer, &mut noop, needs_trace);
+    beam_search_impl(maze, random, sources, destination, heu, jumble_factor, tracer, &mut noop, needs_trace);
 }
 
 pub fn beam_search_stream(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     destination: Node,
     heu: NodeHeuFn,
@@ -166,12 +170,13 @@ pub fn beam_search_stream(
     emit: &mut dyn FnMut(Trace),
 ) {
     let mut tracer = None;
-    beam_search_impl(maze, sources, destination, heu, jumble_factor, &mut tracer, emit, true);
+    beam_search_impl(maze, random, sources, destination, heu, jumble_factor, &mut tracer, emit, true);
 }
 
 #[allow(clippy::too_many_arguments)]
 fn beam_search_impl(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     destination: Node,
     heu: NodeHeuFn,
@@ -203,14 +208,14 @@ fn beam_search_impl(
         let mut candidates: Vec<(Node, Node, u32)> = frontier
             .iter()
             .filter(|(node, _)| maze[*node] == BLOCK)
-            .map(|(node, from)| (*node, *from, randomized_priority(0, heu(*node, destination), jumble_factor)))
+            .map(|(node, from)| (*node, *from, randomized_priority(random, 0, heu(*node, destination), jumble_factor)))
             .collect();
 
         if candidates.is_empty() {
             break;
         }
 
-        candidates.shuffle(&mut rng());
+        random.shuffle(&mut candidates);
         if candidates.len() > BEAM_WIDTH {
             candidates.select_nth_unstable_by_key(BEAM_WIDTH, |(_, _, score)| *score);
             candidates.truncate(BEAM_WIDTH);
@@ -271,6 +276,7 @@ fn beam_search_impl(
 
 fn dfs_impl(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
@@ -302,7 +308,7 @@ fn dfs_impl(
             if let Some(current) = storage.pop_back() {
                 let mut neighbours = current.neighbours_block(maze, &maze.unit_shape);
                 if neighbours.len() >= maze.unit_shape.sides(current) - 1 {
-                    neighbours.shuffle(&mut rng());
+                    random.shuffle(&mut neighbours);
                     maze[current] = OPEN;
                     emit_step(current, &parent, tracer, emit, needs_trace);
                     for next in neighbours {
@@ -322,20 +328,21 @@ fn can_carve(maze: &Maze, node: Node) -> bool {
     maze[node] == BLOCK && node.neighbours_block_iter(maze, &maze.unit_shape).count() >= maze.unit_shape.sides(node) - 1
 }
 
-pub fn growing_tree(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+pub fn growing_tree(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    growing_tree_impl(maze, sources, tracer, &mut noop, needs_trace);
+    growing_tree_impl(maze, random, sources, tracer, &mut noop, needs_trace);
 }
 
-pub fn growing_tree_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+pub fn growing_tree_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
     let mut tracer = None;
-    growing_tree_impl(maze, sources, &mut tracer, emit, true);
+    growing_tree_impl(maze, random, sources, &mut tracer, emit, true);
 }
 
 /// Growing tree: picks the newest candidate (DFS-like) or a random one (Prim-like) with equal odds.
 fn growing_tree_impl(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
@@ -345,7 +352,6 @@ fn growing_tree_impl(
 
     let mut parent: HashMap<Node, Node> = HashMap::new();
     let mut candidates: Vec<Node> = vec![];
-    let mut random = rng();
 
     for source in sources {
         if maze[*source] == BLOCK {
@@ -359,10 +365,10 @@ fn growing_tree_impl(
     }
 
     while !candidates.is_empty() {
-        let current = if rand::random_bool(0.5) {
+        let current = if random.coin() {
             candidates.pop().unwrap()
         } else {
-            candidates.swap_remove(rand::random_range(0..candidates.len()))
+            candidates.swap_remove(random.below(candidates.len()))
         };
         if !can_carve(maze, current) {
             continue;
@@ -370,7 +376,7 @@ fn growing_tree_impl(
         maze[current] = OPEN;
         emit_step(current, &parent, tracer, emit, needs_trace);
         let mut next: Vec<Node> = current.neighbours_block(maze, &maze.unit_shape);
-        next.shuffle(&mut random);
+        random.shuffle(&mut next);
         for node in next {
             parent.insert(node, current);
             candidates.push(node);
@@ -378,21 +384,22 @@ fn growing_tree_impl(
     }
 }
 
-pub fn hunt_and_kill(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+pub fn hunt_and_kill(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    hunt_and_kill_impl(maze, sources, tracer, &mut noop, needs_trace);
+    hunt_and_kill_impl(maze, random, sources, tracer, &mut noop, needs_trace);
 }
 
-pub fn hunt_and_kill_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+pub fn hunt_and_kill_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
     let mut tracer = None;
-    hunt_and_kill_impl(maze, sources, &mut tracer, emit, true);
+    hunt_and_kill_impl(maze, random, sources, &mut tracer, emit, true);
 }
 
 /// Hunt-and-kill: random walks that stop when boxed in, then a row-major scan "hunts" for a
 /// blocked cell next to the maze and resumes from it. Produces long winding corridors.
 fn hunt_and_kill_impl(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
@@ -404,7 +411,7 @@ fn hunt_and_kill_impl(
     let (rows, cols) = (maze.rows(), maze.cols());
     let factory = crate::maze::NodeFactory::new(rows, cols);
 
-    let mut walk_from = |maze: &mut Maze, start: Node, parent: &mut HashMap<Node, Node>| {
+    let mut walk_from = |maze: &mut Maze, random: &mut Random, start: Node, parent: &mut HashMap<Node, Node>| {
         let mut current = start;
         maze[current] = OPEN;
         emit_step(current, parent, tracer, emit, needs_trace);
@@ -416,7 +423,7 @@ fn hunt_and_kill_impl(
             if options.is_empty() {
                 return;
             }
-            let next = options[rand::random_range(0..options.len())];
+            let next = options[random.below(options.len())];
             parent.insert(next, current);
             maze[next] = OPEN;
             emit_step(next, parent, tracer, emit, needs_trace);
@@ -426,7 +433,7 @@ fn hunt_and_kill_impl(
 
     for source in sources {
         if maze[*source] == BLOCK {
-            walk_from(maze, *source, &mut parent);
+            walk_from(maze, random, *source, &mut parent);
         }
     }
 
@@ -438,19 +445,19 @@ fn hunt_and_kill_impl(
         let Some(node) = hunted else { return };
         let anchor = node.neighbours_open_iter(maze, &maze.unit_shape).next().unwrap();
         parent.insert(node, anchor);
-        walk_from(maze, node, &mut parent);
+        walk_from(maze, random, node, &mut parent);
     }
 }
 
-pub fn kruskal(maze: &mut Maze, sources: &[Node], tracer: &mut Option<Tracer>) {
+pub fn kruskal(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    kruskal_impl(maze, sources, tracer, &mut noop, needs_trace);
+    kruskal_impl(maze, random, sources, tracer, &mut noop, needs_trace);
 }
 
-pub fn kruskal_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+pub fn kruskal_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
     let mut tracer = None;
-    kruskal_impl(maze, sources, &mut tracer, emit, true);
+    kruskal_impl(maze, random, sources, &mut tracer, emit, true);
 }
 
 /// Kruskal: visits blocked cells in random order and opens one only when its open neighbours
@@ -458,6 +465,7 @@ pub fn kruskal_stream(maze: &mut Maze, sources: &[Node], emit: &mut dyn FnMut(Tr
 /// joined by closing a loop are removed afterwards.
 fn kruskal_impl(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
@@ -495,7 +503,7 @@ fn kruskal_impl(
     let all_cells = factory_cells(rows, cols);
     let mut rooms: Vec<Node> = sources.to_vec();
     let mut candidates: Vec<Node> = all_cells.iter().copied().filter(|n| maze[*n] == BLOCK).collect();
-    candidates.shuffle(&mut rng());
+    random.shuffle(&mut candidates);
     rooms.extend(candidates);
     for node in rooms {
         if maze[node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).next().is_none() {
@@ -504,7 +512,7 @@ fn kruskal_impl(
     }
 
     let mut cells: Vec<Node> = all_cells.into_iter().filter(|node| maze[*node] == BLOCK).collect();
-    cells.shuffle(&mut rng());
+    random.shuffle(&mut cells);
     for node in cells {
         open_cell(maze, node, &mut components);
     }
@@ -528,10 +536,10 @@ fn kruskal_impl(
 
     // Pruning can leave the sources boxed in; extend from the open cells while staying acyclic.
     let mut frontier: Vec<Node> = factory_cells(rows, cols).into_iter().filter(|n| maze[*n] == OPEN).collect();
-    frontier.shuffle(&mut rng());
+    random.shuffle(&mut frontier);
     while let Some(node) = frontier.pop() {
         let mut next: Vec<Node> = node.neighbours_block(maze, &maze.unit_shape);
-        next.shuffle(&mut rng());
+        random.shuffle(&mut next);
         for candidate in next {
             if can_carve(maze, candidate) {
                 maze[candidate] = OPEN;
@@ -553,6 +561,7 @@ fn factory_cells(rows: usize, cols: usize) -> Vec<Node> {
 
 pub fn a_star<T: DNodeWeighted>(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     destination: Node,
     heu: NodeHeuFn,
@@ -561,11 +570,12 @@ pub fn a_star<T: DNodeWeighted>(
 ) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    a_star_impl::<T>(maze, sources, destination, heu, jumble_factor, tracer, &mut noop, needs_trace);
+    a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, tracer, &mut noop, needs_trace);
 }
 
 pub fn a_star_stream<T: DNodeWeighted>(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     destination: Node,
     heu: NodeHeuFn,
@@ -573,12 +583,13 @@ pub fn a_star_stream<T: DNodeWeighted>(
     emit: &mut dyn FnMut(Trace),
 ) {
     let mut tracer = None;
-    a_star_impl::<T>(maze, sources, destination, heu, jumble_factor, &mut tracer, emit, true);
+    a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, &mut tracer, emit, true);
 }
 
 #[allow(clippy::too_many_arguments)]
 fn a_star_impl<T: DNodeWeighted>(
     maze: &mut Maze,
+    random: &mut Random,
     sources: &[Node],
     destination: Node,
     heu: NodeHeuFn,
@@ -597,7 +608,7 @@ fn a_star_impl<T: DNodeWeighted>(
     let mut parent: HashMap<Node, Node> = HashMap::new();
 
     sources.iter().for_each(|source| {
-        storage.push(T::new(*source, 0, randomized_priority(0, heu(*source, destination), jumble_factor)));
+        storage.push(T::new(*source, 0, randomized_priority(random, 0, heu(*source, destination), jumble_factor)));
     });
 
     while let Some(node) = storage.pop() {
@@ -614,7 +625,7 @@ fn a_star_impl<T: DNodeWeighted>(
                 storage.push(T::new(
                     next,
                     next_cost,
-                    randomized_priority(next_cost, heu(next, destination), jumble_factor),
+                    randomized_priority(random, next_cost, heu(next, destination), jumble_factor),
                 ));
             }
         }
@@ -629,8 +640,8 @@ mod tests {
 
     #[test]
     fn randomized_priorities_do_not_overflow() {
-        assert_eq!(randomized_priority(u32::MAX, 1, u32::MAX), u32::MAX);
-        assert_eq!(randomized_priority(100, 200, 0), 300);
+        assert_eq!(randomized_priority(&mut Random::new(1), u32::MAX, 1, u32::MAX), u32::MAX);
+        assert_eq!(randomized_priority(&mut Random::new(1), 100, 200, 0), 300);
     }
 
     #[test]
@@ -640,18 +651,18 @@ mod tests {
         let source = NodeFactory::new(5, 5).at(2, 2).unwrap();
 
         let mut trace_bfs = Some(vec![]);
-        bfs(&mut maze_bfs, &[source], &mut trace_bfs);
+        bfs(&mut maze_bfs, &mut Random::new(1), &[source], &mut trace_bfs);
         assert_eq!(maze_bfs[source], OPEN);
         assert!(!trace_bfs.unwrap().is_empty());
 
         let mut trace_dfs = Some(vec![]);
-        dfs(&mut maze_dfs, &[source], &mut trace_dfs);
+        dfs(&mut maze_dfs, &mut Random::new(1), &[source], &mut trace_dfs);
         assert_eq!(maze_dfs[source], OPEN);
         assert!(!trace_dfs.unwrap().is_empty());
 
         let mut maze_prim = Maze::new(UnitShape::Square, 5, 5, BLOCK);
         let mut trace_prim = Some(vec![]);
-        prim(&mut maze_prim, &[source], &mut trace_prim);
+        prim(&mut maze_prim, &mut Random::new(1), &[source], &mut trace_prim);
         assert_eq!(maze_prim[source], OPEN);
         assert!(!trace_prim.unwrap().is_empty());
     }
@@ -664,20 +675,36 @@ mod tests {
         let destination = f.at(4, 4).unwrap();
 
         let mut trace = Some(vec![]);
-        a_star::<DNodeWeightedForward>(&mut maze, &[source], destination, manhattan_heuristic, 0, &mut trace);
+        a_star::<DNodeWeightedForward>(
+            &mut maze,
+            &mut Random::new(1),
+            &[source],
+            destination,
+            manhattan_heuristic,
+            0,
+            &mut trace,
+        );
         assert_eq!(maze[source], OPEN);
         assert!(!trace.unwrap().is_empty());
 
         let mut maze_stream = Maze::new(UnitShape::Square, 5, 5, BLOCK);
         let mut steps = 0usize;
         let mut emit = |_| steps += 1;
-        prim_stream(&mut maze_stream, &[source], &mut emit);
+        prim_stream(&mut maze_stream, &mut Random::new(1), &[source], &mut emit);
         assert!(steps > 0);
 
         let mut maze_beam = Maze::new(UnitShape::Square, 5, 5, BLOCK);
         let mut beam_steps = 0usize;
         let mut emit_beam = |_| beam_steps += 1;
-        beam_search_stream(&mut maze_beam, &[source], destination, manhattan_heuristic, 0, &mut emit_beam);
+        beam_search_stream(
+            &mut maze_beam,
+            &mut Random::new(1),
+            &[source],
+            destination,
+            manhattan_heuristic,
+            0,
+            &mut emit_beam,
+        );
         assert!(beam_steps > 0);
     }
 
@@ -714,7 +741,7 @@ mod tests {
 
     #[test]
     fn tree_style_generators_make_acyclic_mazes_on_every_shape() {
-        type Generator = fn(&mut Maze, &[Node], &mut Option<Tracer>);
+        type Generator = fn(&mut Maze, &mut Random, &[Node], &mut Option<Tracer>);
         let generators: [(&str, Generator); 3] =
             [("growing-tree", growing_tree), ("hunt-and-kill", hunt_and_kill), ("kruskal", kruskal)];
         for shape in UnitShape::ALL {
@@ -722,7 +749,7 @@ mod tests {
                 let mut maze = Maze::new(shape, 21, 21, BLOCK);
                 let source = NodeFactory::new(21, 21).at(10, 10).unwrap();
                 let mut trace = Some(vec![]);
-                generate(&mut maze, &[source], &mut trace);
+                generate(&mut maze, &mut Random::new(1), &[source], &mut trace);
                 assert_eq!(maze[source], OPEN, "{shape} {name}");
                 assert!(!trace.unwrap().is_empty(), "{shape} {name}");
                 let (vertices, edges, components) = stats(&maze);
@@ -735,11 +762,11 @@ mod tests {
 
     #[test]
     fn tree_style_stream_variants_emit_steps() {
-        type Generator = fn(&mut Maze, &[Node], &mut dyn FnMut(Trace));
+        type Generator = fn(&mut Maze, &mut Random, &[Node], &mut dyn FnMut(Trace));
         for generate in [growing_tree_stream as Generator, hunt_and_kill_stream, kruskal_stream] {
             let mut maze = Maze::new(UnitShape::Square, 9, 9, BLOCK);
             let mut steps = 0usize;
-            generate(&mut maze, &[NodeFactory::new(9, 9).at(4, 4).unwrap()], &mut |_| steps += 1);
+            generate(&mut maze, &mut Random::new(1), &[NodeFactory::new(9, 9).at(4, 4).unwrap()], &mut |_| steps += 1);
             assert!(steps > 0);
         }
     }

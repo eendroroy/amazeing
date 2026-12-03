@@ -377,6 +377,7 @@ mod tests {
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,
+            seed: 5,
         }
     }
 
@@ -427,6 +428,16 @@ mod tests {
         assert!(!session.unsaved);
         assert_eq!(load_maze_from_file(&path).unwrap().data, session.canvas.maze.data);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn instant_and_animated_generation_agree_for_a_seed() {
+        let mut instant = draft();
+        instant.generate(generate_options());
+        let mut animated = draft();
+        animated.animate_generate(generate_options());
+        finish(&mut animated);
+        assert_eq!(instant.canvas.maze.data, animated.canvas.maze.data);
     }
 
     #[test]

@@ -40,6 +40,9 @@ You can also drop a maze file on the window.
    | `a-star` | Heuristic, Jumble, Weighting; needs a destination |
 
 3. Optionally set **Extra loops** to open some alternative routes.
+
+   **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
+   the same shape, size, settings and sources; otherwise each generation draws a new seed.
 4. Click cells to add sources; click a source again to remove it. Shift-click sets the destination.
 5. Click **Generate** for the result at once, or **Animate** (`Space`) to watch it being built.
 
