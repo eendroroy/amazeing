@@ -128,7 +128,8 @@ PNG and GIF pictures are limited to 40 million pixels; lower `--zoom` for large 
 
 A maze is a text file. The first line names the shape: `triangle`, `square`, `rhombus`, `hexagon`, `octagon`,
 `octagon-square`, `brick`, `cairo` or `herringbone`. Each further line is a row of cells separated by spaces:
-`1` open, `0` blocked, `-1` outside the maze.
+`1` open, `0` blocked, `-1` outside the maze. `2` (mud) and `3` (water) are open cells that cost 5 and 10 to
+enter; see [weighted terrain](terrain.md).
 
 ```text
 square
@@ -139,7 +140,7 @@ square
 
 ## Colour scheme files
 
-All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, are optional. The files in `assets/scheme/` are ready to use or copy:
+All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. The files in `assets/scheme/` are ready to use or copy:
 
 ```toml
 color_bg = 0x100e0b
@@ -154,6 +155,8 @@ color_traversed = 0x3a382f
 color_perimeter = 0x8e897a
 color_heat_low = 0x2f5d8c
 color_heat_high = 0xf2a93b
+color_mud = 0x8a6a3f
+color_water = 0x2f6fb0
 ```
 
 ## Shell completions

@@ -20,6 +20,18 @@ pub(crate) struct ColorScheme {
     pub(crate) color_heat_low: u32,
     #[serde(default = "default_heat_high")]
     pub(crate) color_heat_high: u32,
+    #[serde(default = "default_mud")]
+    pub(crate) color_mud: u32,
+    #[serde(default = "default_water")]
+    pub(crate) color_water: u32,
+}
+
+fn default_mud() -> u32 {
+    0x8a6a3f
+}
+
+fn default_water() -> u32 {
+    0x2f6fb0
 }
 
 fn default_heat_low() -> u32 {
@@ -46,6 +58,8 @@ impl Default for ColorScheme {
             color_perimeter: 0x53838a,
             color_heat_low: default_heat_low(),
             color_heat_high: default_heat_high(),
+            color_mud: default_mud(),
+            color_water: default_water(),
         }
     }
 }

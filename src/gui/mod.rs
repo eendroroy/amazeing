@@ -17,7 +17,7 @@ use crate::animation;
 use crate::cli::{ArgEffect, ColorScheme};
 use crate::engine::{SolverKind, load_mask};
 use crate::file::{load_maze_from_file, write_atomically};
-use crate::maze::{BLOCK, Maze, OPEN};
+use crate::maze::{BLOCK, Maze, OPEN, Terrain};
 use crate::svg::to_svg;
 use clap::ValueEnum;
 use eframe::egui;
@@ -114,6 +114,8 @@ struct App {
     folder: String,
     files: Vec<PathBuf>,
     session: Option<Session>,
+    /// The terrain painted on the Edit tab.
+    brush: Terrain,
     /// The solvers ticked on the Race tab.
     racers: Vec<SolverKind>,
     race: Option<Race>,
@@ -150,6 +152,7 @@ impl App {
             folder: folder.display().to_string(),
             files: vec![],
             session: None,
+            brush: Terrain::Plain,
             racers: vec![SolverKind::Bfs, SolverKind::AStar],
             race: None,
             create: CreateForm::default(),
@@ -584,7 +587,7 @@ impl App {
         let Some(race) = &self.race else { return };
         ui.separator();
         egui::Grid::new("race results").striped(true).show(ui, |ui| {
-            for heading in ["Solver", "Place", "Steps", "Visited", "Path"] {
+            for heading in ["Solver", "Place", "Steps", "Visited", "Path", "Cost"] {
                 ui.strong(heading);
             }
             ui.end_row();
@@ -595,6 +598,7 @@ impl App {
                 ui.label(lane.report.visited.to_string());
                 let path = lane.report.path.len();
                 ui.label(if path == 0 { "none".to_owned() } else { path.to_string() });
+                ui.label(lane.report.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
                 ui.end_row();
             }
         });
@@ -664,6 +668,14 @@ impl App {
             return;
         };
         ui.weak("Drag to open cells. Hold Shift to block them. Right-drag to pan.");
+        ui.horizontal(|ui| {
+            for (terrain, name) in
+                [(Terrain::Plain, "Plain"), (Terrain::Mud, "Mud (5)"), (Terrain::Water, "Water (10)")]
+            {
+                ui.selectable_value(&mut self.brush, terrain, name);
+            }
+        });
+        ui.weak("Only a-star avoids costly ground; use its dijkstra heuristic for the cheapest route.");
         if ui.add_enabled(session.can_undo(), egui::Button::new("Undo")).clicked() {
             session.undo();
         }
@@ -805,6 +817,9 @@ impl App {
                 ui.label(format!("Path of {} cells (shortest {}).", report.path.len(), report.shortest));
             }
             ui.label(format!("{} cells visited.", report.visited));
+            if let Some((route, cheapest)) = report.cost {
+                ui.label(format!("Costs {route} (cheapest {cheapest})."));
+            }
             ui.label(format!("Solved in {:.2} ms.", report.elapsed.as_secs_f64() * 1000.0));
         }
         if let Some(stats) = session.maze_stats() {
@@ -1014,7 +1029,7 @@ impl eframe::App for App {
         {
             let value = if ui.input(|i| i.modifiers.shift) { BLOCK } else { OPEN };
             for &cell in &pointed.painted {
-                session.paint(cell, value);
+                session.paint(cell, value, self.brush);
             }
             if pointed.stroke_ended {
                 session.end_stroke();

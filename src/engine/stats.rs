@@ -2,6 +2,7 @@
 
 use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_stream};
 use crate::maze::helper::frontier_only;
+use crate::maze::heuristics::dijkstra_heuristic;
 use crate::maze::{Maze, Node, NodeFactory, OPEN, Trace, solver};
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -48,8 +49,15 @@ pub(crate) struct SolveReport {
     pub(crate) visited: usize,
     /// Cells in a shortest route; zero when there is none.
     pub(crate) shortest: usize,
+    /// Route cost and cheapest cost, for mazes with terrain.
+    pub(crate) cost: Option<(u32, u32)>,
     /// Time for one run without recording steps.
     pub(crate) elapsed: Duration,
+}
+
+/// The cost of entering every cell of a route after its first.
+fn route_cost(maze: &Maze, path: &[Node]) -> u32 {
+    path.iter().skip(1).map(|&node| maze.cost(node)).sum()
 }
 
 /// Solves from `source` to `destination`, which must be open cells.
@@ -64,7 +72,12 @@ pub(crate) fn solve_report(maze: &Maze, source: Node, destination: Node, options
     frontier_only(|| {
         solve_maze_stream(maze, source, destination, options, &mut |step| seen.extend(frontier(&step)));
     });
+    let cost = maze.has_terrain().then(|| {
+        let cheapest = solver::a_star(maze, source, destination, dijkstra_heuristic, &mut None);
+        (route_cost(maze, &path), route_cost(maze, &cheapest))
+    });
     SolveReport {
+        cost,
         path,
         visited: seen.len(),
         shortest: solver::bfs(maze, source, destination, &mut None).len(),
@@ -77,7 +90,7 @@ mod tests {
     use super::*;
     use crate::engine::SolverKind;
     use crate::maze::heuristics::manhattan_heuristic;
-    use crate::maze::{BLOCK, UnitShape};
+    use crate::maze::{BLOCK, Terrain, UnitShape};
     use clap::ValueEnum;
 
     fn options(solver: SolverKind) -> SolveOptions {
@@ -107,6 +120,28 @@ mod tests {
             }
         );
         assert_eq!(maze_stats(&Maze::new(UnitShape::Square, 2, 2, BLOCK)), MazeStats::default());
+    }
+
+    #[test]
+    fn a_star_goes_round_costly_ground_and_others_do_not() {
+        let mut maze = Maze::new(UnitShape::Square, 3, 5, OPEN);
+        let factory = NodeFactory::new(3, 5);
+        let at = |r, c| factory.at(r, c).unwrap();
+        for col in 1..4 {
+            maze.set_terrain(0, col, Terrain::Water);
+        }
+        let run = |solver| {
+            let options = SolveOptions {
+                heuristic: dijkstra_heuristic,
+                ..options(solver)
+            };
+            solve_report(&maze, at(0, 0), at(0, 4), &options)
+        };
+        let straight = run(SolverKind::Bfs);
+        assert_eq!((straight.path.len(), straight.cost), (5, Some((31, 6))));
+        let cheap = run(SolverKind::AStar);
+        assert_eq!((cheap.path.len(), cheap.cost), (7, Some((6, 6))));
+        assert_eq!(solve_report(&plus(), at(0, 1), at(1, 1), &options(SolverKind::Bfs)).cost, None);
     }
 
     #[test]

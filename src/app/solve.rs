@@ -46,8 +46,12 @@ pub(super) fn run(global: &AmazeingArgs, args: SolveArgs) {
 }
 
 fn describe(report: &SolveReport) -> String {
+    let cost = report
+        .cost
+        .map(|(route, cheapest)| format!("route cost     {route}\ncheapest cost  {cheapest}\n"))
+        .unwrap_or_default();
     format!(
-        "path cells     {}\nshortest       {}\ncells visited  {}\ntime           {:.3} ms\n",
+        "path cells     {}\nshortest       {}\ncells visited  {}\ntime           {:.3} ms\n{cost}",
         report.path.len(),
         report.shortest,
         report.visited,

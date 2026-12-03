@@ -1,8 +1,12 @@
-use crate::maze::{BLOCK, Maze, MazeData, NodeFactory, OPEN, UnitShape, VOID};
+use crate::maze::{BLOCK, Maze, MazeData, NodeFactory, OPEN, Terrain, UnitShape, VOID};
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+
+/// Open cells with terrain, as written in a file.
+const MUD: i8 = 2;
+const WATER: i8 = 3;
 
 pub(crate) fn dump_maze_to_file(path: &Path, maze: &Maze) -> io::Result<()> {
     write_atomically(path, |temporary| write_maze(temporary, maze))
@@ -32,7 +36,12 @@ fn write_maze(path: &Path, maze: &Maze) -> io::Result<()> {
     for r in 0..maze.rows() {
         for c in 0..maze.cols() {
             if let Some(node) = node_factory.at(r, c) {
-                write!(file, "{: >2}", maze[node])?;
+                let value = match maze.terrain(r, c) {
+                    Terrain::Plain => maze[node],
+                    Terrain::Mud => MUD,
+                    Terrain::Water => WATER,
+                };
+                write!(file, "{value: >2}")?;
                 if c < maze.cols() - 1 {
                     write!(file, " ")?;
                 }
@@ -58,13 +67,20 @@ fn parse_maze(file_data: &str) -> Result<Maze, String> {
     let unit_shape = UnitShape::from_str(shape.trim())?;
 
     let mut data = MazeData::new();
+    let mut terrain = vec![];
     for (index, line) in lines.filter(|(_, line)| !line.trim().is_empty()) {
         let number = index + 1;
         let row = line
             .split_whitespace()
-            .map(|token| match token.parse::<i8>() {
+            .enumerate()
+            .map(|(col, token)| match token.parse::<i8>() {
                 Ok(value @ (VOID | BLOCK | OPEN)) => Ok(value),
-                _ => Err(format!("line {number}: invalid cell value '{token}', expected -1, 0 or 1")),
+                Ok(value @ (MUD | WATER)) => {
+                    let kind = if value == MUD { Terrain::Mud } else { Terrain::Water };
+                    terrain.push((data.len(), col, kind));
+                    Ok(OPEN)
+                }
+                _ => Err(format!("line {number}: invalid cell value '{token}', expected -1, 0, 1, 2 or 3")),
             })
             .collect::<Result<Vec<_>, _>>()?;
         if let Some(first) = data.first()
@@ -78,13 +94,17 @@ fn parse_maze(file_data: &str) -> Result<Maze, String> {
     if data.is_empty() {
         return Err("the file has no maze rows".to_owned());
     }
-    Ok(Maze::from(unit_shape, data))
+    let mut maze = Maze::from(unit_shape, data);
+    for (row, col, kind) in terrain {
+        maze.set_terrain(row, col, kind);
+    }
+    Ok(maze)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::maze::{Maze, NodeFactory, OPEN, UnitShape, VOID};
+    use crate::maze::{Maze, NodeFactory, OPEN, Terrain, UnitShape, VOID};
 
     fn temp_path(name: &str) -> std::path::PathBuf {
         let ts = std::time::SystemTime::now()
@@ -109,6 +129,21 @@ mod tests {
         assert_eq!(loaded.data, maze.data);
 
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn terrain_is_written_as_2_and_3_and_read_back() {
+        let maze = parse_maze("square\n 1  2  3\n 0 -1  1\n").unwrap();
+        assert_eq!(maze.data, [[1, 1, 1], [0, -1, 1]]);
+        assert_eq!(
+            [maze.terrain(0, 0), maze.terrain(0, 1), maze.terrain(0, 2)],
+            [Terrain::Plain, Terrain::Mud, Terrain::Water]
+        );
+        let path = temp_path("amazeing_terrain");
+        dump_maze_to_file(&path, &maze).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "square\n 1  2  3\n 0 -1  1");
+        let _ = fs::remove_file(path);
+        assert!(parse_maze("square\n 4\n").is_err());
     }
 
     #[test]
@@ -140,7 +175,7 @@ mod tests {
             ("circle\n1", "Unrecognized UnitShape"),
             ("square\n\n", "no maze rows"),
             ("square\n1 x", "line 2: invalid cell value 'x'"),
-            ("square\n1 2", "line 2: invalid cell value '2'"),
+            ("square\n1 4", "line 2: invalid cell value '4'"),
             ("square\n1 0\n\n1", "line 4: expected 2 cells, found 1"),
         ] {
             let error = parse_maze(contents).unwrap_err();

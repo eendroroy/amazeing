@@ -10,8 +10,11 @@ use crate::engine::{
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::Canvas;
 use crate::maze::heuristics::dijkstra_heuristic;
-use crate::maze::{Maze, Node, Rank, UnitShape, VOID};
+use crate::maze::{Maze, Node, OPEN, Rank, Terrain, UnitShape, VOID};
 use std::path::{Path, PathBuf};
+
+/// A cell, its value and its terrain as they were before being painted.
+type Before = ((usize, usize), i8, Terrain);
 
 pub(super) enum Run {
     Idle,
@@ -34,7 +37,7 @@ pub(super) struct Session {
     /// The maze as it was before an animated generation.
     before_run: Option<Maze>,
     /// Earlier values of the cells changed by each paint stroke.
-    undo: Vec<Vec<((usize, usize), i8)>>,
+    undo: Vec<Vec<Before>>,
     /// Whether the last undo entry is still being painted.
     stroke_open: bool,
     /// Fraction of a trace step carried between frames.
@@ -261,9 +264,11 @@ impl Session {
     }
 
     /// Opens or blocks a cell of a finished maze. Cells outside the maze stay outside.
-    pub(super) fn paint(&mut self, (row, col): (usize, usize), value: i8) {
+    pub(super) fn paint(&mut self, (row, col): (usize, usize), value: i8, terrain: Terrain) {
         let old = self.canvas.maze.data[row][col];
-        if self.draft || self.is_running() || old == value || old == VOID {
+        let old_terrain = self.canvas.maze.terrain(row, col);
+        let terrain = if value == OPEN { terrain } else { Terrain::Plain };
+        if self.draft || self.is_running() || (old, old_terrain) == (value, terrain) || old == VOID {
             return;
         }
         // The first change removes any route or trace, which no longer fits.
@@ -273,9 +278,10 @@ impl Session {
             self.stroke_open = true;
         }
         if let Some(stroke) = self.undo.last_mut() {
-            stroke.push(((row, col), old));
+            stroke.push(((row, col), old, old_terrain));
         }
         self.canvas.set_cell((row, col), value);
+        self.canvas.set_terrain((row, col), terrain);
         self.stats = None;
         self.unsaved = true;
     }
@@ -290,8 +296,9 @@ impl Session {
         }
         self.clear_selection();
         self.stroke_open = false;
-        for (cell, value) in self.undo.pop().into_iter().flatten().rev() {
+        for (cell, value, terrain) in self.undo.pop().into_iter().flatten().rev() {
             self.canvas.set_cell(cell, value);
+            self.canvas.set_terrain(cell, terrain);
         }
         self.stats = None;
         self.unsaved = true;
@@ -526,9 +533,9 @@ mod tests {
     use super::*;
     use crate::engine::{GeneratorKind, HeatKind};
     use crate::file::load_maze_from_file;
+    use crate::maze::BLOCK;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::node::WeightDirection;
-    use crate::maze::{BLOCK, OPEN};
 
     const SOLVE: SolveOptions = SolveOptions {
         solver: SolverKind::Bfs,
@@ -659,7 +666,7 @@ mod tests {
         }
         assert!(session.report.is_some() && !session.heat.is_empty());
 
-        session.paint((2, 2), BLOCK);
+        session.paint((2, 2), BLOCK, Terrain::Plain);
         assert!(session.report.is_none() && session.heat.is_empty());
         assert_eq!(session.maze_stats().unwrap().open, 11);
     }
@@ -696,18 +703,34 @@ mod tests {
     }
 
     #[test]
+    fn terrain_is_painted_removed_and_undone() {
+        let maze = Maze::new(UnitShape::Square, 1, 3, OPEN);
+        let mut session = Session::open(PathBuf::from("x.maze"), maze, &ColorScheme::default());
+        session.paint((0, 1), OPEN, Terrain::Mud);
+        session.end_stroke();
+        assert!(session.unsaved && session.canvas.maze.terrain(0, 1) == Terrain::Mud);
+        session.paint((0, 1), BLOCK, Terrain::Water);
+        session.end_stroke();
+        assert!(!session.canvas.maze.has_terrain());
+        session.undo();
+        assert_eq!(session.canvas.maze.terrain(0, 1), Terrain::Mud);
+        session.undo();
+        assert!(!session.canvas.maze.has_terrain());
+    }
+
+    #[test]
     fn painting_edits_cells_and_undoes_by_stroke() {
         let mut maze = Maze::new(UnitShape::Square, 2, 3, OPEN);
         maze.data[0][0] = VOID;
         let mut session = Session::open(PathBuf::from("x.maze"), maze.clone(), &ColorScheme::default());
-        session.paint((0, 0), OPEN);
-        session.paint((0, 1), OPEN);
+        session.paint((0, 0), OPEN, Terrain::Plain);
+        session.paint((0, 1), OPEN, Terrain::Plain);
         assert!(!session.unsaved && !session.can_undo());
 
-        session.paint((0, 1), BLOCK);
-        session.paint((0, 2), BLOCK);
+        session.paint((0, 1), BLOCK, Terrain::Plain);
+        session.paint((0, 2), BLOCK, Terrain::Plain);
         session.end_stroke();
-        session.paint((1, 0), BLOCK);
+        session.paint((1, 0), BLOCK, Terrain::Plain);
         session.end_stroke();
         assert_eq!(session.canvas.maze.data, [[VOID, BLOCK, BLOCK], [BLOCK, OPEN, OPEN]]);
         assert!(session.unsaved);

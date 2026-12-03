@@ -113,6 +113,8 @@ this. Generators need a source in every disconnected region, so the app must war
 
 ### 5.1 Weighted terrain
 
+**Done**; see the [design](terrain.md).
+
 Cells such as mud or water that cost more to cross, showing where Dijkstra and A* differ from breadth-first search.
 This changes the maze file format, the solvers, the editor and every colour scheme. Write a short design first, and
 keep today's files loading unchanged.

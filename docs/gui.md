@@ -93,7 +93,10 @@ speed in steps per second. Resetting an unfinished generation brings back the bl
 
 ## Edit a maze
 
-On **Edit**, drag to open cells and Shift-drag to block them. Pan with the right or middle button here. **Undo**
+On **Edit**, drag to open cells and Shift-drag to block them. Pan with the right or middle button here.
+
+Choose **Mud** or **Water** to paint open cells that cost more to cross, and **Plain** to remove it. Only `a-star`
+takes the cost into account; see [weighted terrain](terrain.md). **Undo**
 (`Ctrl`/`Cmd`+`Z`) takes back one stroke at a time.
 
 ## Save and export

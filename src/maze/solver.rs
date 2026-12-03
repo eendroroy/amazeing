@@ -153,7 +153,7 @@ fn weighted_traverse_impl(
 
         for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
             let next_index = next.row * maze.cols() + next.col;
-            let next_cost = cost.saturating_add(HEURISTIC_SCALE);
+            let next_cost = cost.saturating_add(HEURISTIC_SCALE.saturating_mul(maze.cost(next)));
             if next_cost < distance[next_index] {
                 distance[next_index] = next_cost;
                 parent[next_index] = Some(current);

@@ -3,23 +3,26 @@
 use crate::cli::ColorScheme;
 use crate::engine::Heat;
 use crate::geometry::{factory_for, perimeter_inset};
-use crate::maze::{BLOCK, Maze, Node, OPEN};
+use crate::maze::{BLOCK, Maze, Node, OPEN, Terrain};
 use std::fmt::Write;
+
+pub(crate) fn open_color(scheme: &ColorScheme, terrain: Terrain) -> u32 {
+    match terrain {
+        Terrain::Plain => scheme.color_open,
+        Terrain::Mud => scheme.color_mud,
+        Terrain::Water => scheme.color_water,
+    }
+}
 
 /// The colour of every cell, row by row, with `heat` and then `path` drawn over the maze.
 pub(crate) fn cell_colors(maze: &Maze, scheme: &ColorScheme, path: &[Node], heat: &Heat) -> Vec<Vec<u32>> {
-    let mut fills: Vec<Vec<u32>> = maze
-        .data
-        .iter()
-        .map(|row| {
-            row.iter()
-                .map(|&cell| match cell {
-                    OPEN => scheme.color_open,
-                    BLOCK => scheme.color_block,
-                    _ => scheme.color_bg,
-                })
-                .collect()
-        })
+    let color = |r: usize, c: usize| match maze.data[r][c] {
+        OPEN => open_color(scheme, maze.terrain(r, c)),
+        BLOCK => scheme.color_block,
+        _ => scheme.color_bg,
+    };
+    let mut fills: Vec<Vec<u32>> = (0..maze.rows())
+        .map(|r| (0..maze.cols()).map(|c| color(r, c)).collect())
         .collect();
     for &(node, level) in heat {
         fills[node.row][node.col] = blend(scheme.color_heat_low, scheme.color_heat_high, level);

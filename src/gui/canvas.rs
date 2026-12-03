@@ -4,8 +4,8 @@ use crate::geometry::{BORDER, Point, cell_layout, perimeter_inset};
 use crate::gui::hit_grid::HitGrid;
 use crate::gui::lighting::{EffectOptions, Light, light_cell};
 use crate::gui::viewport::Viewport;
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank};
-use crate::svg::blend;
+use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain};
+use crate::svg::{blend, open_color};
 use eframe::egui::{
     self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
 };
@@ -116,8 +116,22 @@ impl Canvas {
     }
 
     fn fills(&self) -> Vec<Color32> {
-        let cells = self.maze.data.iter().flatten().zip(&self.marks);
-        cells.map(|(&cell, &mark)| fill(&self.scheme, cell, mark)).collect()
+        let cols = self.maze.cols();
+        let cells = self.maze.data.iter().flatten().zip(&self.marks).enumerate();
+        cells
+            .map(|(index, (&cell, &mark))| match mark {
+                // Unmarked open ground shows its terrain.
+                None | Some(Mark::Open) if cell == OPEN => {
+                    color(open_color(&self.scheme, self.maze.terrain(index / cols, index % cols)))
+                }
+                _ => fill(&self.scheme, cell, mark),
+            })
+            .collect()
+    }
+
+    pub(super) fn set_terrain(&mut self, (row, col): (usize, usize), terrain: Terrain) {
+        self.maze.set_terrain(row, col, terrain);
+        self.mesh = None;
     }
 
     /// The middle of a cell, in maze coordinates.
@@ -323,6 +337,16 @@ mod tests {
             }
         }
         println!("four 300x500 meshes: {:.1} ms per frame", started.elapsed().as_secs_f64() * 100.0);
+    }
+
+    #[test]
+    fn open_terrain_has_its_own_colour_until_marked() {
+        let scheme = ColorScheme::default();
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 2, OPEN), &scheme);
+        canvas.set_terrain((0, 1), Terrain::Mud);
+        assert_eq!(canvas.fills(), [color(scheme.color_open), color(scheme.color_mud)]);
+        canvas.apply(&[(canvas.node(0, 1).unwrap(), Mark::Path)]);
+        assert_eq!(canvas.fills()[1], color(scheme.color_path));
     }
 
     #[test]

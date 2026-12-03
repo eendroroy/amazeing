@@ -1,0 +1,29 @@
+# Weighted terrain: design
+
+[Back to the feature plan](roadmap.md)
+
+Some open cells cost more to cross, which shows where Dijkstra and A* differ from breadth-first search.
+
+## Model
+
+| Terrain | Cost to enter | In a maze file |
+|---|---|---|
+| Plain | 1 | `1` |
+| Mud | 5 | `2` |
+| Water | 10 | `3` |
+
+- Terrain is a layer beside the cell data. A mud or water cell is still open (`data` holds `1`), so generators,
+  neighbour checks and the other solvers need no changes.
+- Blocking a cell, or taking it out of the maze, removes its terrain.
+- Files without `2` or `3` load and save exactly as before. Older versions of amazeing reject files that use them.
+
+## Solvers
+
+- `a-star` adds the cost of the cell it enters. With the `dijkstra` heuristic it is Dijkstra's algorithm and finds a
+  cheapest route. The other heuristics never overestimate while every cost is at least 1.
+- The other solvers ignore terrain. Their routes are still valid, only not necessarily cheap.
+- Statistics report the cost of the route and of a cheapest one when the maze has terrain.
+
+## Not covered
+
+Generators do not place terrain; paint it in the editor. The distance heatmap counts steps, not cost.
