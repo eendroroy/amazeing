@@ -1,4 +1,4 @@
-use crate::engine::{GeneratorKind, SolverKind};
+use crate::engine::{GeneratorKind, HeatKind, SolverKind};
 use crate::maze::UnitShape;
 use clap::builder::Styles;
 use clap::builder::styling::Color::Ansi;
@@ -174,6 +174,10 @@ pub struct SolveArgs {
     /// SVG file to write with the route drawn
     #[clap(long, short)]
     pub output: Option<PathBuf>,
+
+    /// Colour the SVG by visit order or by distance from --start
+    #[clap(long, value_enum, requires = "output")]
+    pub heatmap: Option<HeatKind>,
 
     /// Drawing size of the SVG
     #[clap(long, short = 'Z', default_value_t = 1f32, value_parser = positive_number)]

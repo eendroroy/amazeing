@@ -42,6 +42,8 @@ struct Preset {
     seed: u32,
     #[serde(default)]
     keep_seed: bool,
+    #[serde(default)]
+    heatmap: Option<String>,
 }
 
 /// Where presets live, if the environment names a home for them.
@@ -111,6 +113,7 @@ pub(super) fn save(
         perimeter: look.perimeter,
         seed: create.seed,
         keep_seed: create.keep_seed,
+        heatmap: solve.heatmap.as_ref().map(name_of),
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
     fs::create_dir_all(folder)
@@ -142,6 +145,7 @@ pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, 
         heuristic: parse(&preset.solver_heuristic).map_err(invalid)?,
         all_paths: preset.all_paths,
         max_paths: preset.max_paths.max(1),
+        heatmap: preset.heatmap.as_deref().map(parse).transpose().map_err(invalid)?,
     };
     let effects = preset
         .effects
@@ -162,7 +166,7 @@ pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, 
 mod tests {
     use super::*;
     use crate::cli::ArgEffect;
-    use crate::engine::{GeneratorKind, SolverKind};
+    use crate::engine::{GeneratorKind, HeatKind, SolverKind};
 
     #[test]
     fn presets_round_trip_and_reject_bad_input() {
@@ -179,6 +183,7 @@ mod tests {
         let solve = SolveForm {
             solver: SolverKind::GreedyBestFirst,
             all_paths: true,
+            heatmap: Some(HeatKind::Distance),
             ..Default::default()
         };
         let look = Look {
@@ -193,6 +198,7 @@ mod tests {
         let (create_read, solve_read, look_read) = load(&folder, "my one").unwrap();
         assert_eq!((create_read.shape, create_read.rows), (UnitShape::OctagonSquare, 12));
         assert_eq!(create_read.generator, GeneratorKind::AStar);
+        assert_eq!(solve_read.heatmap, Some(HeatKind::Distance));
         assert_eq!((create_read.seed, create_read.keep_seed), (u32::MAX, true));
 
         let saved = fs::read_to_string(folder.join("my one.toml")).unwrap();

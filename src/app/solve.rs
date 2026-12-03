@@ -1,6 +1,6 @@
 use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
 use crate::cli::{AmazeingArgs, SolveArgs};
-use crate::engine::{SolveOptions, SolveReport, maze_stats, solve_report};
+use crate::engine::{SolveOptions, SolveReport, heat, maze_stats, solve_report};
 use crate::file::write_atomically;
 use crate::svg::to_svg;
 use std::fs;
@@ -22,13 +22,18 @@ pub(super) fn run(global: &AmazeingArgs, args: SolveArgs) {
         heuristic: args.heuristic.heuristic(),
         all_paths: false,
         max_paths: 0,
+        heatmap: None,
     };
     let report = solve_report(&maze, start, end, &options);
     if report.path.is_empty() {
         exit_with(&format!("{} found no path from --start to --end", args.solver));
     }
     if let Some(output) = &args.output {
-        let svg = to_svg(&maze, &scheme, args.zoom, global.show_perimeter, &report.path);
+        let levels = args
+            .heatmap
+            .map(|kind| heat(&maze, start, end, &options, kind))
+            .unwrap_or_default();
+        let svg = to_svg(&maze, &scheme, args.zoom, global.show_perimeter, &report.path, &levels);
         if let Err(error) = write_atomically(output, |temporary| fs::write(temporary, &svg)) {
             exit_with(&format!("could not write '{}': {error}", output.display()));
         }

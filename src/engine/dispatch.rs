@@ -1,4 +1,4 @@
-use crate::engine::{GeneratorKind, Selection, SolverKind};
+use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind};
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
@@ -31,6 +31,7 @@ pub(crate) struct SolveOptions {
     pub(crate) heuristic: NodeHeuFn,
     pub(crate) all_paths: bool,
     pub(crate) max_paths: usize,
+    pub(crate) heatmap: Option<HeatKind>,
 }
 
 fn add_requested_cycles(
@@ -195,6 +196,7 @@ mod tests {
             heuristic: manhattan_heuristic,
             all_paths: false,
             max_paths: 0,
+            heatmap: None,
         }
     }
 

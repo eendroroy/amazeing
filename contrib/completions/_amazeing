@@ -165,6 +165,8 @@ hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '-o+[SVG file to write with the route drawn]:OUTPUT:_files' \
 '--output=[SVG file to write with the route drawn]:OUTPUT:_files' \
+'--heatmap=[Colour the SVG by visit order or by distance from --start]:HEATMAP:((order\:"The order in which the solver reached cells"
+distance\:"Steps from the source, whatever the solver"))' \
 '-Z+[Drawing size of the SVG]:ZOOM:_default' \
 '--zoom=[Drawing size of the SVG]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
@@ -190,6 +192,8 @@ hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
 dijkstra\:""))' \
 '-o+[SVG file to write with the route drawn]:OUTPUT:_files' \
 '--output=[SVG file to write with the route drawn]:OUTPUT:_files' \
+'--heatmap=[Colour the SVG by visit order or by distance from --start]:HEATMAP:((order\:"The order in which the solver reached cells"
+distance\:"Steps from the source, whatever the solver"))' \
 '-Z+[Drawing size of the SVG]:ZOOM:_default' \
 '--zoom=[Drawing size of the SVG]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \

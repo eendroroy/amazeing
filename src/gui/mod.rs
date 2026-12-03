@@ -233,7 +233,7 @@ impl App {
             return;
         }
         let Some(session) = &self.session else { return };
-        let svg = to_svg(&session.canvas.maze, &self.scheme, 1.0, self.show_perimeter, session.route());
+        let svg = to_svg(&session.canvas.maze, &self.scheme, 1.0, self.show_perimeter, session.route(), &session.heat);
         match write_atomically(&path, |temporary| std::fs::write(temporary, &svg)) {
             Ok(()) => self.notice = Some(format!("Exported {}", path.display())),
             Err(error) => self.error = Some(format!("could not write '{}': {error}", path.display())),
@@ -350,6 +350,9 @@ impl App {
         }
         if pressed(egui::Key::R) {
             session.stop();
+        }
+        if pressed(egui::Key::Period) {
+            session.step();
         }
         if pressed(egui::Key::Space) {
             if session.is_running() {
@@ -558,8 +561,22 @@ impl App {
                 session.clear_selection();
             }
         });
-        if session.path_len() > 0 {
-            ui.label(format!("Path of {} cells.", session.path_len()));
+        if let Some(report) = &session.report {
+            ui.separator();
+            if report.path.is_empty() {
+                ui.label("No path found.");
+            } else {
+                ui.label(format!("Path of {} cells (shortest {}).", report.path.len(), report.shortest));
+            }
+            ui.label(format!("{} cells visited.", report.visited));
+            ui.label(format!("Solved in {:.2} ms.", report.elapsed.as_secs_f64() * 1000.0));
+        }
+        if let Some(stats) = session.maze_stats() {
+            ui.separator();
+            ui.weak(format!(
+                "{} open cells, {} dead ends, {} junctions.",
+                stats.open, stats.dead_ends, stats.junctions
+            ));
         }
     }
 
@@ -570,6 +587,11 @@ impl App {
             let pause = if session.is_paused() { "Resume" } else { "Pause" };
             if ui.add_enabled(running, egui::Button::new(pause)).clicked() {
                 session.toggle_pause();
+            }
+            let stepping = running && session.is_paused();
+            if ui.add_enabled(stepping, egui::Button::new("Step (.)")).clicked() {
+                session.step();
+                ui.ctx().request_repaint();
             }
             if ui.button("Reset (R)").clicked() {
                 session.stop();
@@ -745,5 +767,58 @@ impl eframe::App for App {
         if view.light.is_some() || self.session.as_ref().is_some_and(Session::is_busy) {
             ui.ctx().request_repaint();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        App::new(Options {
+            maze: None,
+            scheme: None,
+            show_perimeter: false,
+        })
+    }
+
+    /// Lays out every panel once, without a window.
+    fn draw(app: &mut App) {
+        for tab in [Tab::Files, Tab::Create, Tab::Solve, Tab::Edit, Tab::Settings] {
+            app.tab = tab;
+            egui::__run_test_ui(|ui| {
+                app.toolbar(ui);
+                app.side_panel(ui);
+                app.playback(ui);
+                app.status(ui, Some((0, 0)));
+                app.shortcuts(ui);
+            });
+        }
+    }
+
+    #[test]
+    fn panels_draw_in_every_state() {
+        let mut app = app();
+        draw(&mut app);
+        app.create.rows = 9;
+        app.create.cols = 9;
+        app.new_grid();
+        draw(&mut app);
+
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_generation((4, 4), false);
+        session.animate_generate(app.create.next_options());
+        session.toggle_pause();
+        draw(&mut app);
+
+        let maze = Maze::new(crate::maze::UnitShape::Square, 4, 4, OPEN);
+        app.show(PathBuf::from("open.maze"), maze);
+        app.solve.heatmap = Some(crate::engine::HeatKind::Order);
+        app.solve.all_paths = true;
+        let options = app.solve.options();
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_solving((0, 0), false, options);
+        session.pick_for_solving((3, 3), true, options);
+        draw(&mut app);
     }
 }

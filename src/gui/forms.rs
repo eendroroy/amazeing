@@ -1,7 +1,7 @@
 //! The settings shown in the Create and Solve tabs.
 
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
-use crate::engine::{GenerateOptions, GeneratorKind, SolveOptions, SolverKind};
+use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, SolveOptions, SolverKind};
 use crate::maze::{Random, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
@@ -21,6 +21,14 @@ fn choose<T: Clone + PartialEq + Display>(ui: &mut egui::Ui, label: &str, value:
             }
         });
     *value != before
+}
+
+fn heat_name(kind: Option<HeatKind>) -> &'static str {
+    match kind {
+        None => "off",
+        Some(HeatKind::Order) => "visit order",
+        Some(HeatKind::Distance) => "distance",
+    }
 }
 
 pub(super) struct CreateForm {
@@ -117,6 +125,7 @@ pub(super) struct SolveForm {
     pub(super) heuristic: ArgHeuristic,
     pub(super) all_paths: bool,
     pub(super) max_paths: usize,
+    pub(super) heatmap: Option<HeatKind>,
 }
 
 impl Default for SolveForm {
@@ -126,6 +135,7 @@ impl Default for SolveForm {
             heuristic: ArgHeuristic::default(),
             all_paths: false,
             max_paths: 100,
+            heatmap: None,
         }
     }
 }
@@ -137,6 +147,7 @@ impl SolveForm {
             heuristic: self.heuristic.heuristic(),
             all_paths: self.all_paths,
             max_paths: self.max_paths,
+            heatmap: self.heatmap,
         }
     }
 
@@ -146,6 +157,15 @@ impl SolveForm {
         if matches!(self.solver, SolverKind::AStar | SolverKind::BeamSearch | SolverKind::GreedyBestFirst) {
             changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
         }
+        let before = self.heatmap;
+        egui::ComboBox::from_label("Heatmap")
+            .selected_text(heat_name(self.heatmap))
+            .show_ui(ui, |ui| {
+                for kind in [None, Some(HeatKind::Order), Some(HeatKind::Distance)] {
+                    ui.selectable_value(&mut self.heatmap, kind, heat_name(kind));
+                }
+            });
+        changed |= self.heatmap != before;
         changed |= ui.checkbox(&mut self.all_paths, "Show every path").changed();
         if self.all_paths {
             ui.horizontal(|ui| {

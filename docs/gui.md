@@ -58,6 +58,12 @@ See [Algorithms](../README.md#algorithms) for how the generators differ.
 3. Hold `F` (source) or `Shift`+`F` (destination) and move the pointer to drag an end around.
 4. Click **Animate** (`Space`) to watch the search. **Clear** removes both ends.
 
+Under the controls, the app shows the length of the route and of a shortest one, the cells the solver visited (for
+`dead-end-filling`, the cells it filled in), the time of one solve, and the maze's open cells, dead ends and junctions.
+
+**Heatmap** colours cells by the order the solver reached them, or by their distance from the source. It is included
+in **Export SVG**.
+
 Tick **Show every path** to draw all routes that do not repeat a cell, with the shortest highlighted. **Path limit**
 (default 100) caps how many are drawn; the app says when the search stopped early.
 
@@ -65,7 +71,7 @@ For `a-star`, `dijkstra` is safe on every shape, `manhattan` suits square grids 
 
 ## Animations
 
-**Pause** / **Resume** (`Space`) holds a run, **Reset** (`R`) stops it and removes its traces, and the slider sets the
+**Pause** / **Resume** (`Space`) holds a run, **Step** (`.`) advances a held run by one step, **Reset** (`R`) stops it and removes its traces, and the slider sets the
 speed in steps per second. Resetting an unfinished generation brings back the blank grid.
 
 ## Edit a maze
@@ -110,6 +116,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | Hold `F` / `Shift`+`F` on Solve | Drag the source / destination with the pointer |
 | Drag / `Shift`+drag on Edit | Open / block cells |
 | `Space` | Start an animation (Create, Solve); pause or resume it |
+| `.` | Take one step while paused |
 | `R` | Reset |
 | `Ctrl`/`Cmd`+`S` | Save the maze |
 | `Ctrl`/`Cmd`+`I` | Save a PNG of the canvas |

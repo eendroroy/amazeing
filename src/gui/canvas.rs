@@ -5,6 +5,7 @@ use crate::gui::hit_grid::HitGrid;
 use crate::gui::lighting::{EffectOptions, Light, light_cell};
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank};
+use crate::svg::blend;
 use eframe::egui::{
     self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
 };
@@ -282,6 +283,7 @@ fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
         Mark::Traversed => color(scheme.color_traversed),
         Mark::Path => color(scheme.color_path),
         Mark::BestPath => mix(color(scheme.color_path), Color32::WHITE, 0.55),
+        Mark::Heat(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
     }
 }
 

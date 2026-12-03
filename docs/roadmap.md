@@ -52,6 +52,8 @@ fair races and sharing.
 
 ### 2.1 Statistics
 
+**Done.**
+
 - For a solve: cells visited, path length, path length compared with the shortest, time taken.
 - For a maze: open cells, dead ends, junctions.
 - Count from the solver traces in the engine, so the app and `solve` report the same numbers.
@@ -59,10 +61,14 @@ fair races and sharing.
 
 ### 2.2 Single step
 
+**Done** (stepping backwards is not).
+
 - A **Step** button and a key while paused, advancing one trace event.
 - Stepping backwards is a separate, later item: it needs the history of cell changes to be kept.
 
 ### 2.3 Heatmap
+
+**Done.**
 
 - Colour cells by visit order after a solve, or by distance from the source.
 - Add two colours to the theme as optional values, so existing scheme files still load.

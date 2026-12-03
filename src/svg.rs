@@ -1,13 +1,21 @@
 //! Maze drawings as SVG.
 
 use crate::cli::ColorScheme;
+use crate::engine::Heat;
 use crate::geometry::{factory_for, perimeter_inset};
 use crate::maze::{BLOCK, Maze, Node, OPEN};
 use std::fmt::Write;
 
 /// Draws the maze as the window does. A non-empty `path` is highlighted, with its first and
-/// last cells shown as the source and destination.
-pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, zoom: f32, show_perimeter: bool, path: &[Node]) -> String {
+/// last cells shown as the source and destination. `heat` colours cells underneath it.
+pub(crate) fn to_svg(
+    maze: &Maze,
+    scheme: &ColorScheme,
+    zoom: f32,
+    show_perimeter: bool,
+    path: &[Node],
+    heat: &Heat,
+) -> String {
     let factory = factory_for(maze.unit_shape, zoom);
     let (width, height) = factory.wh_for(maze.rows(), maze.cols());
 
@@ -24,6 +32,9 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, zoom: f32, show_perimete
                 .collect()
         })
         .collect();
+    for &(node, level) in heat {
+        fills[node.row][node.col] = blend(scheme.color_heat_low, scheme.color_heat_high, level);
+    }
     for node in path {
         fills[node.row][node.col] = scheme.color_path;
     }
@@ -65,6 +76,16 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, zoom: f32, show_perimete
     svg
 }
 
+/// The colour `level`/255 of the way from `low` to `high`.
+pub(crate) fn blend(low: u32, high: u32, level: u8) -> u32 {
+    let channel = |shift: u32| {
+        let (low, high) = ((low >> shift) & 0xff, (high >> shift) & 0xff);
+        let level = u32::from(level);
+        ((low * (255 - level) + high * level) / 255) << shift
+    };
+    channel(16) | channel(8) | channel(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,7 +101,7 @@ mod tests {
             let factory = NodeFactory::new(5, 6);
             let path = [factory.at(1, 0).unwrap(), factory.at(1, 1).unwrap(), factory.at(1, 2).unwrap()];
 
-            let svg = to_svg(&maze, &scheme, 1.0, true, &path);
+            let svg = to_svg(&maze, &scheme, 1.0, true, &path, &vec![]);
 
             assert_eq!(svg.matches("<polygon").count(), 29, "{shape}");
             for color in [scheme.color_path, scheme.color_source, scheme.color_destination] {
@@ -88,5 +109,18 @@ mod tests {
             }
             assert!(svg.contains("stroke=") && svg.ends_with("</svg>\n"), "{shape}");
         }
+    }
+
+    #[test]
+    fn heat_colours_cells_without_hiding_the_path() {
+        let scheme = ColorScheme::default();
+        let maze = Maze::new(UnitShape::Square, 1, 3, OPEN);
+        let f = NodeFactory::new(1, 3);
+        let at = |c| f.at(0, c).unwrap();
+        let heat = vec![(at(0), 0), (at(1), 255), (at(2), 255)];
+        let svg = to_svg(&maze, &scheme, 1.0, false, &[at(0)], &heat);
+        assert_eq!(svg.matches(&format!("{:06x}", scheme.color_heat_high)).count(), 2);
+        assert_eq!(svg.matches(&format!("{:06x}", scheme.color_heat_low)).count(), 0);
+        assert_eq!(blend(0x000000, 0xff8000, 128), 0x804000);
     }
 }

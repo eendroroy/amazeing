@@ -15,6 +15,19 @@ pub(crate) struct ColorScheme {
     pub(crate) color_destination: u32,
     pub(crate) color_traversed: u32,
     pub(crate) color_perimeter: u32,
+    /// Ends of the heatmap gradient; schemes may leave them out.
+    #[serde(default = "default_heat_low")]
+    pub(crate) color_heat_low: u32,
+    #[serde(default = "default_heat_high")]
+    pub(crate) color_heat_high: u32,
+}
+
+fn default_heat_low() -> u32 {
+    0x2f5d8c
+}
+
+fn default_heat_high() -> u32 {
+    0xf2a93b
 }
 
 /// Twilight Aurora.
@@ -31,6 +44,8 @@ impl Default for ColorScheme {
             color_destination: 0x4d9f99,
             color_traversed: 0x283946,
             color_perimeter: 0x53838a,
+            color_heat_low: default_heat_low(),
+            color_heat_high: default_heat_high(),
         }
     }
 }
@@ -157,6 +172,15 @@ mod tests {
             }
             assert_ne!(scheme.color_source, scheme.color_destination, "{name}: endpoints must differ");
         }
+    }
+
+    #[test]
+    fn heat_colors_are_optional() {
+        let plain = example_scheme("parchment");
+        assert_eq!((plain.color_heat_low, plain.color_heat_high), (default_heat_low(), default_heat_high()));
+        let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/scheme/parchment.toml"));
+        let own: ColorScheme = toml::from_str(&(text.unwrap() + "\ncolor_heat_low = 0x010203\n")).unwrap();
+        assert_eq!(own.color_heat_low, 0x010203);
     }
 
     #[test]

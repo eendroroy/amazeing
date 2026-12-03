@@ -245,6 +245,7 @@ mod tests {
             heuristic: manhattan_heuristic,
             all_paths,
             max_paths: 10,
+            heatmap: None,
         };
         (Maze::new(UnitShape::Square, 3, 3, OPEN), selection, options)
     }

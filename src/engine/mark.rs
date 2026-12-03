@@ -11,6 +11,8 @@ pub(crate) enum Mark {
     Traversed,
     Path,
     BestPath,
+    /// A heatmap level, from 0 to 255.
+    Heat(u8),
 }
 
 /// Cell changes to apply in order.

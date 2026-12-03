@@ -21,6 +21,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
                 heuristic: dijkstra_heuristic,
                 all_paths: false,
                 max_paths: 0,
+                heatmap: None,
             };
             let path = solve_maze(&maze, start, end, &options);
             if path.last() != Some(&end) {
@@ -31,7 +32,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
         _ => vec![],
     };
 
-    let svg = to_svg(&maze, &scheme, args.zoom, global.show_perimeter, &path);
+    let svg = to_svg(&maze, &scheme, args.zoom, global.show_perimeter, &path, &vec![]);
     if let Err(error) = write_atomically(&args.output, |temporary| fs::write(temporary, &svg)) {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
     }

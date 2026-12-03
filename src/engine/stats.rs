@@ -86,6 +86,7 @@ mod tests {
             heuristic: manhattan_heuristic,
             all_paths: false,
             max_paths: 0,
+            heatmap: None,
         }
     }
 

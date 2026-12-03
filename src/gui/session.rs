@@ -3,7 +3,8 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::{
-    GenerateOptions, Generation, LiveSolve, Progress, Selection, SolveOptions, Solving, blank_maze, generate_maze,
+    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Progress, Selection, SolveOptions, SolveReport,
+    Solving, blank_maze, generate_maze, heat, maze_stats, solve_report,
 };
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::Canvas;
@@ -37,6 +38,14 @@ pub(super) struct Session {
     /// Fraction of a trace step carried between frames.
     budget: f32,
     pub(super) steps: usize,
+    /// Steps asked for while paused and not yet taken.
+    owed: usize,
+    /// Statistics of the shown solve.
+    pub(super) report: Option<SolveReport>,
+    /// Heatmap levels of the shown solve.
+    pub(super) heat: Heat,
+    /// Cached statistics of the maze; cleared when it changes.
+    stats: Option<MazeStats>,
     pub(super) message: Option<String>,
 }
 
@@ -55,6 +64,10 @@ impl Session {
             stroke_open: false,
             budget: 0.0,
             steps: 0,
+            owed: 0,
+            report: None,
+            heat: vec![],
+            stats: None,
             message: None,
         }
     }
@@ -89,10 +102,11 @@ impl Session {
             Run::Solving(run) => run.is_searching(),
             _ => self.live.is_searching(),
         };
-        searching || self.is_running() && !self.is_paused()
+        searching || self.is_running() && (!self.is_paused() || self.owed > 0)
     }
 
     /// Cells in the route currently shown without animation.
+    #[cfg(test)]
     pub(super) fn path_len(&self) -> usize {
         self.live.path_len()
     }
@@ -119,6 +133,41 @@ impl Session {
         }
     }
 
+    /// Advances a paused run by one step.
+    pub(super) fn step(&mut self) {
+        if self.is_running() && self.is_paused() {
+            self.owed += 1;
+        }
+    }
+
+    /// Statistics of the maze, once there is one.
+    pub(super) fn maze_stats(&mut self) -> Option<MazeStats> {
+        if self.draft {
+            return None;
+        }
+        Some(*self.stats.get_or_insert_with(|| maze_stats(&self.canvas.maze)))
+    }
+
+    /// Records statistics and draws the heatmap for the picked ends.
+    fn describe_solve(&mut self, options: SolveOptions) {
+        let Some((source, destination)) = self.selection.endpoints() else {
+            return;
+        };
+        let maze = &self.canvas.maze;
+        self.report = Some(solve_report(maze, source, destination, &options));
+        let Some(kind) = options.heatmap else { return };
+        self.heat = heat(maze, source, destination, &options, kind);
+        // The route and the picked cells stay on top.
+        let route = self.report.as_ref().map(|report| report.path.as_slice()).unwrap_or_default();
+        let marks: Vec<_> = self
+            .heat
+            .iter()
+            .filter(|(node, _)| !self.selection.is_pinned(*node) && !route.contains(node))
+            .map(|&(node, level)| (node, Mark::Heat(level)))
+            .collect();
+        self.canvas.apply(&marks);
+    }
+
     pub(super) fn can_undo(&self) -> bool {
         !self.undo.is_empty() && !self.is_running()
     }
@@ -139,6 +188,7 @@ impl Session {
             stroke.push(((row, col), old));
         }
         self.canvas.set_cell((row, col), value);
+        self.stats = None;
         self.unsaved = true;
     }
 
@@ -155,6 +205,7 @@ impl Session {
         for (cell, value) in self.undo.pop().into_iter().flatten().rev() {
             self.canvas.set_cell(cell, value);
         }
+        self.stats = None;
         self.unsaved = true;
     }
 
@@ -175,6 +226,9 @@ impl Session {
         self.live = LiveSolve::default();
         self.steps = 0;
         self.budget = 0.0;
+        self.owed = 0;
+        self.report = None;
+        self.heat.clear();
         self.message = None;
         self.redraw();
     }
@@ -224,6 +278,7 @@ impl Session {
         if self.live.path_len() == 0 {
             self.message = Some("No path found.".to_owned());
         }
+        self.describe_solve(options);
     }
 
     pub(super) fn animate_solve(&mut self, options: SolveOptions) {
@@ -261,6 +316,8 @@ impl Session {
 
     fn finish_generation(&mut self, maze: Maze) {
         self.canvas.set_maze(maze);
+        self.stats = None;
+        self.owed = 0;
         self.canvas.apply(&self.selection.marks());
         self.draft = false;
         self.unsaved = true;
@@ -274,6 +331,23 @@ impl Session {
         }
         let whole = self.budget.floor() as usize;
         self.budget -= whole as f32;
+
+        // A requested step runs the paused work for just that long.
+        if self.owed > 0 && self.is_running() && self.is_paused() {
+            let before = self.steps;
+            self.toggle_pause();
+            self.advance(self.owed, options);
+            if self.is_running() {
+                self.toggle_pause();
+            }
+            self.owed = self.owed.saturating_sub(self.steps - before);
+            return;
+        }
+        self.advance(whole, options);
+    }
+
+    fn advance(&mut self, whole: usize, options: SolveOptions) {
+        let mut solved = false;
 
         match &mut self.run {
             Run::Idle => {
@@ -328,6 +402,7 @@ impl Session {
                         Progress::Running if marks.is_empty() => break,
                         Progress::Running => {}
                         Progress::Finished(path) => {
+                            solved = true;
                             self.message = Some(if path.is_empty() {
                                 "No path found.".to_owned()
                             } else {
@@ -343,6 +418,9 @@ impl Session {
                 }
             }
         }
+        if solved {
+            self.describe_solve(options);
+        }
     }
 
     pub(super) fn save(&mut self, path: &Path) -> Result<(), String> {
@@ -357,7 +435,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{GeneratorKind, SolverKind};
+    use crate::engine::{GeneratorKind, HeatKind, SolverKind};
     use crate::file::load_maze_from_file;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::node::WeightDirection;
@@ -368,6 +446,7 @@ mod tests {
         heuristic: manhattan_heuristic,
         all_paths: false,
         max_paths: 10,
+        heatmap: None,
     };
 
     fn generate_options() -> GenerateOptions {
@@ -438,6 +517,62 @@ mod tests {
         animated.animate_generate(generate_options());
         finish(&mut animated);
         assert_eq!(instant.canvas.maze.data, animated.canvas.maze.data);
+    }
+
+    /// Waits for owed steps to be taken.
+    fn settle(session: &mut Session) {
+        while session.is_busy() {
+            session.tick(0.0, SOLVE);
+            std::thread::yield_now();
+        }
+    }
+
+    #[test]
+    fn a_paused_run_advances_one_step_at_a_time() {
+        let mut session = draft();
+        session.step();
+        session.animate_generate(generate_options());
+        session.toggle_pause();
+        assert!(!session.is_busy());
+        for expected in 1..=3 {
+            session.step();
+            settle(&mut session);
+            assert_eq!(session.steps, expected);
+            assert!(session.is_paused());
+        }
+        while session.is_running() {
+            session.step();
+            settle(&mut session);
+        }
+        assert!(!session.draft);
+    }
+
+    #[test]
+    fn solving_reports_statistics_and_draws_a_heatmap() {
+        let maze = Maze::new(UnitShape::Square, 3, 4, OPEN);
+        let mut session = Session::open(PathBuf::from("x.maze"), maze, &ColorScheme::default());
+        assert_eq!(session.maze_stats().unwrap().open, 12);
+        let options = SolveOptions {
+            heatmap: Some(HeatKind::Distance),
+            ..SOLVE
+        };
+        session.pick_for_solving((0, 0), false, options);
+        session.pick_for_solving((0, 3), true, options);
+        let report = session.report.as_ref().unwrap();
+        assert_eq!((report.path.len(), report.shortest), (4, 4));
+        assert_eq!(session.heat.len(), 12);
+
+        session.animate_solve(options);
+        assert!(session.report.is_none() && session.heat.is_empty());
+        while session.is_busy() {
+            session.tick(64.0, options);
+            std::thread::yield_now();
+        }
+        assert!(session.report.is_some() && !session.heat.is_empty());
+
+        session.paint((2, 2), BLOCK);
+        assert!(session.report.is_none() && session.heat.is_empty());
+        assert_eq!(session.maze_stats().unwrap().open, 11);
     }
 
     #[test]

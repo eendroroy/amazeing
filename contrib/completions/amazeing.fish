@@ -148,6 +148,8 @@ octile\t''
 hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
 dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s o -l output -d 'SVG file to write with the route drawn' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l heatmap -d 'Colour the SVG by visit order or by distance from --start' -r -f -a "order\t'The order in which the solver reached cells'
+distance\t'Steps from the source, whatever the solver'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s Z -l zoom -d 'Drawing size of the SVG' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
@@ -169,6 +171,8 @@ octile\t''
 hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
 dijkstra\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s o -l output -d 'SVG file to write with the route drawn' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l heatmap -d 'Colour the SVG by visit order or by distance from --start' -r -f -a "order\t'The order in which the solver reached cells'
+distance\t'Steps from the source, whatever the solver'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s Z -l zoom -d 'Drawing size of the SVG' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'

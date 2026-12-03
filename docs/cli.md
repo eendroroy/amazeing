@@ -101,6 +101,7 @@ amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maz
 | `--solver <NAME>` | `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower` |
 | `--heuristic <NAME>` | Guide for the distance-guided solvers |
 | `-o`, `--output <FILE>`, `-Z`, `--zoom` | Also write an SVG with the route |
+| `--heatmap <order\|distance>` | Colour the SVG by visit order or distance (needs `--output`) |
 
 ```sh
 amazeing solve --maze assets/maze/001_005_005_square.maze --start 0,0 --end 4,4 --solver a-star
@@ -124,7 +125,7 @@ square
 
 ## Colour scheme files
 
-All ten values are RGB numbers. The files in `assets/scheme/` are ready to use or copy:
+All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, are optional. The files in `assets/scheme/` are ready to use or copy:
 
 ```toml
 color_bg = 0x100e0b
@@ -137,6 +138,8 @@ color_source = 0xbe966f
 color_destination = 0x8aafbe
 color_traversed = 0x3a382f
 color_perimeter = 0x8e897a
+color_heat_low = 0x2f5d8c
+color_heat_high = 0xf2a93b
 ```
 
 ## Shell completions

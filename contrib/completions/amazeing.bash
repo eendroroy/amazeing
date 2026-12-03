@@ -333,7 +333,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__solve)
-            opts="-m -o -Z -C -P -h --maze --start --end --solver --heuristic --output --zoom --colors --show-perimeter --help"
+            opts="-m -o -Z -C -P -h --maze --start --end --solver --heuristic --output --heatmap --zoom --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -369,6 +369,10 @@ _amazeing() {
                     ;;
                 -o)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --heatmap)
+                    COMPREPLY=($(compgen -W "order distance" -- "${cur}"))
                     return 0
                     ;;
                 --zoom)
