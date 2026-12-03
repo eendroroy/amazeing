@@ -148,8 +148,8 @@ Run the app on GitHub Pages. Needed first:
 - A different rendering library or custom GPU drawing, unless measurements show the current one is too slow.
 - 3D mazes.
 
-## Open questions
+## Left to do
 
-1. Should the headless commands in 1.2 come back, given the recent move to the app?
-2. Which matters more next: race mode (a showcase) or play mode (a game)?
-3. Is a browser version worth the engine rewrite it needs?
+- Try the browser version in real browsers.
+- Step backwards through a run (2.2).
+- A step-by-step algorithm interface in place of the paired plain and `_stream` functions (5.2).
