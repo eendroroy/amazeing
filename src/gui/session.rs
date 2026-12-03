@@ -1,0 +1,477 @@
+//! What the window is working on: the maze, the picked cells and any run in progress.
+//! Holds no widgets, so it can be tested without a window.
+
+use crate::cli::ColorScheme;
+use crate::engine::{
+    GenerateOptions, Generation, LiveSolve, Progress, Selection, SolveOptions, Solving, blank_maze, generate_maze,
+};
+use crate::file::dump_maze_to_file;
+use crate::gui::canvas::Canvas;
+use crate::maze::{Maze, Node, UnitShape, VOID};
+use std::path::{Path, PathBuf};
+
+pub(super) enum Run {
+    Idle,
+    Generating(Generation),
+    Solving(Solving),
+}
+
+pub(super) struct Session {
+    pub(super) canvas: Canvas,
+    /// The file the maze was loaded from or last saved to.
+    pub(super) path: Option<PathBuf>,
+    pub(super) selection: Selection,
+    /// A blank grid waiting to be generated.
+    pub(super) draft: bool,
+    /// Whether the maze differs from the file at `path`.
+    pub(super) unsaved: bool,
+    pub(super) run: Run,
+    /// The route following the selection, when no animation is shown.
+    live: LiveSolve,
+    /// The maze as it was before an animated generation.
+    before_run: Option<Maze>,
+    /// Earlier values of the cells changed by each paint stroke.
+    undo: Vec<Vec<((usize, usize), i8)>>,
+    /// Whether the last undo entry is still being painted.
+    stroke_open: bool,
+    /// Fraction of a trace step carried between frames.
+    budget: f32,
+    pub(super) steps: usize,
+    pub(super) message: Option<String>,
+}
+
+impl Session {
+    fn new(canvas: Canvas, path: Option<PathBuf>, draft: bool) -> Self {
+        Self {
+            canvas,
+            path,
+            selection: Selection::default(),
+            draft,
+            unsaved: false,
+            run: Run::Idle,
+            live: LiveSolve::default(),
+            before_run: None,
+            undo: vec![],
+            stroke_open: false,
+            budget: 0.0,
+            steps: 0,
+            message: None,
+        }
+    }
+
+    pub(super) fn open(path: PathBuf, maze: Maze, scheme: &ColorScheme) -> Self {
+        Self::new(Canvas::new(maze, scheme), Some(path), false)
+    }
+
+    pub(super) fn blank(shape: UnitShape, rows: usize, cols: usize, scheme: &ColorScheme) -> Self {
+        Self::new(Canvas::new(blank_maze(shape, rows, cols, 1.0), scheme), None, true)
+    }
+
+    pub(super) fn is_running(&self) -> bool {
+        match &self.run {
+            Run::Idle => false,
+            Run::Generating(run) => run.is_running(),
+            Run::Solving(run) => run.is_running(),
+        }
+    }
+
+    pub(super) fn is_paused(&self) -> bool {
+        match &self.run {
+            Run::Idle => false,
+            Run::Generating(run) => run.is_paused(),
+            Run::Solving(run) => run.is_paused(),
+        }
+    }
+
+    /// Whether another frame is needed without waiting for input.
+    pub(super) fn is_busy(&self) -> bool {
+        let searching = match &self.run {
+            Run::Solving(run) => run.is_searching(),
+            _ => self.live.is_searching(),
+        };
+        searching || self.is_running() && !self.is_paused()
+    }
+
+    /// Cells in the route currently shown without animation.
+    pub(super) fn path_len(&self) -> usize {
+        self.live.path_len()
+    }
+
+    /// The route currently shown without animation; empty when there is none.
+    pub(super) fn route(&self) -> &[Node] {
+        self.live.path()
+    }
+
+    pub(super) fn toggle_pause(&mut self) {
+        match &mut self.run {
+            Run::Idle => {}
+            Run::Generating(run) => run.toggle_pause(),
+            Run::Solving(run) => run.toggle_pause(),
+        }
+    }
+
+    /// The cell that visual effects should centre on.
+    pub(super) fn focus(&self) -> Option<Node> {
+        match &self.run {
+            Run::Idle => None,
+            Run::Generating(run) => run.focus(),
+            Run::Solving(run) => run.focus(),
+        }
+    }
+
+    pub(super) fn can_undo(&self) -> bool {
+        !self.undo.is_empty() && !self.is_running()
+    }
+
+    /// Opens or blocks a cell of a finished maze. Cells outside the maze stay outside.
+    pub(super) fn paint(&mut self, (row, col): (usize, usize), value: i8) {
+        let old = self.canvas.maze.data[row][col];
+        if self.draft || self.is_running() || old == value || old == VOID {
+            return;
+        }
+        // The first change removes any route or trace, which no longer fits.
+        if !self.stroke_open {
+            self.clear_selection();
+            self.undo.push(vec![]);
+            self.stroke_open = true;
+        }
+        if let Some(stroke) = self.undo.last_mut() {
+            stroke.push(((row, col), old));
+        }
+        self.canvas.set_cell((row, col), value);
+        self.unsaved = true;
+    }
+
+    pub(super) fn end_stroke(&mut self) {
+        self.stroke_open = false;
+    }
+
+    pub(super) fn undo(&mut self) {
+        if !self.can_undo() {
+            return;
+        }
+        self.clear_selection();
+        self.stroke_open = false;
+        for (cell, value) in self.undo.pop().into_iter().flatten().rev() {
+            self.canvas.set_cell(cell, value);
+        }
+        self.unsaved = true;
+    }
+
+    /// Repaints the maze with only the picked cells marked.
+    fn redraw(&mut self) {
+        self.canvas.reset_colors();
+        self.canvas.apply(&self.selection.marks());
+    }
+
+    /// Stops any run and removes its traces and routes, keeping the picked cells.
+    pub(super) fn stop(&mut self) {
+        if let Some(maze) = self.before_run.take()
+            && self.is_running()
+        {
+            self.canvas.set_maze(maze);
+        }
+        self.run = Run::Idle;
+        self.live = LiveSolve::default();
+        self.steps = 0;
+        self.budget = 0.0;
+        self.message = None;
+        self.redraw();
+    }
+
+    pub(super) fn clear_selection(&mut self) {
+        self.selection = Selection::default();
+        self.stop();
+    }
+
+    /// Picks a cell as a starting point for generation. Only blank grids accept these.
+    pub(super) fn pick_for_generation(&mut self, (row, col): (usize, usize), as_destination: bool) {
+        if !self.draft || self.is_running() {
+            return;
+        }
+        let Some(node) = self.canvas.node(row, col) else { return };
+        self.selection.pick_for_generation(node, self.canvas.maze[node], as_destination);
+        self.redraw();
+    }
+
+    /// Picks an end of the route, and shows the route once both are chosen.
+    pub(super) fn pick_for_solving(&mut self, (row, col): (usize, usize), as_destination: bool, options: SolveOptions) {
+        if self.draft || self.is_running() {
+            return;
+        }
+        let Some(node) = self.canvas.node(row, col) else { return };
+        if self
+            .selection
+            .pick_for_solving(node, self.canvas.maze[node], as_destination)
+            .is_empty()
+        {
+            return;
+        }
+        self.solve(options);
+    }
+
+    /// Shows the route between the picked cells at once.
+    pub(super) fn solve(&mut self, options: SolveOptions) {
+        if self.draft {
+            return;
+        }
+        self.stop();
+        if self.selection.endpoints().is_none() {
+            return;
+        }
+        let marks = self.live.solve(&self.canvas.maze, &self.selection, options);
+        self.canvas.apply(&marks);
+        if self.live.path_len() == 0 {
+            self.message = Some("No path found.".to_owned());
+        }
+    }
+
+    pub(super) fn animate_solve(&mut self, options: SolveOptions) {
+        if self.draft {
+            return;
+        }
+        self.stop();
+        let mut run = Solving::default();
+        if run.start(self.canvas.maze.clone(), &self.selection, options) {
+            self.run = Run::Solving(run);
+        }
+    }
+
+    pub(super) fn generate(&mut self, options: GenerateOptions) {
+        if !self.draft || self.is_running() || !options.can_start(&self.selection) {
+            return;
+        }
+        let mut maze = self.canvas.maze.clone();
+        generate_maze(&mut maze, &self.selection.sources, self.selection.destination, &options);
+        self.finish_generation(maze);
+    }
+
+    pub(super) fn animate_generate(&mut self, options: GenerateOptions) {
+        if !self.draft || self.is_running() {
+            return;
+        }
+        let mut run = Generation::default();
+        if run.start(self.canvas.maze.clone(), &self.selection, options) {
+            self.before_run = Some(self.canvas.maze.clone());
+            self.steps = 0;
+            self.message = None;
+            self.run = Run::Generating(run);
+        }
+    }
+
+    fn finish_generation(&mut self, maze: Maze) {
+        self.canvas.set_maze(maze);
+        self.canvas.apply(&self.selection.marks());
+        self.draft = false;
+        self.unsaved = true;
+        self.before_run = None;
+    }
+
+    /// Advances the run by `steps` trace steps, which may be a fraction, and collects results.
+    pub(super) fn tick(&mut self, steps: f32, options: SolveOptions) {
+        if self.is_running() && !self.is_paused() {
+            self.budget += steps;
+        }
+        let whole = self.budget.floor() as usize;
+        self.budget -= whole as f32;
+
+        match &mut self.run {
+            Run::Idle => {
+                if !self.draft {
+                    let marks = self.live.poll_alternatives(&self.canvas.maze, &self.selection, options);
+                    self.canvas.apply(&marks);
+                    if let Some(summary) = self.live.take_summary() {
+                        self.message = Some(summary);
+                    }
+                }
+            }
+            Run::Generating(run) => {
+                if !run.is_running() {
+                    return;
+                }
+                // One at a time, to count the steps that actually arrive.
+                for _ in 0..whole {
+                    let (marks, progress) = run.poll(1, &self.selection);
+                    if !marks.is_empty() {
+                        self.steps += 1;
+                        self.canvas.apply(&marks);
+                    }
+                    match progress {
+                        Progress::Running if marks.is_empty() => break,
+                        Progress::Running => {}
+                        Progress::Finished(maze) => {
+                            self.finish_generation(maze);
+                            break;
+                        }
+                        Progress::Failed => {
+                            self.message = Some("Generation stopped unexpectedly.".to_owned());
+                            break;
+                        }
+                    }
+                }
+            }
+            Run::Solving(run) => {
+                self.canvas.apply(&run.poll_alternatives(&self.selection));
+                if let Some(summary) = run.take_summary() {
+                    self.message = Some(summary);
+                }
+                if !run.is_running() {
+                    return;
+                }
+                for _ in 0..whole {
+                    let (marks, progress) = run.poll(1, &self.canvas.maze, &self.selection, options);
+                    if !marks.is_empty() {
+                        self.steps += 1;
+                        self.canvas.apply(&marks);
+                    }
+                    match progress {
+                        Progress::Running if marks.is_empty() => break,
+                        Progress::Running => {}
+                        Progress::Finished(path) => {
+                            self.message = Some(if path.is_empty() {
+                                "No path found.".to_owned()
+                            } else {
+                                format!("Path of {} cells.", path.len())
+                            });
+                            break;
+                        }
+                        Progress::Failed => {
+                            self.message = Some("Solving stopped unexpectedly.".to_owned());
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pub(super) fn save(&mut self, path: &Path) -> Result<(), String> {
+        dump_maze_to_file(path, &self.canvas.maze)
+            .map_err(|error| format!("could not save '{}': {error}", path.display()))?;
+        self.path = Some(path.to_owned());
+        self.unsaved = false;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::{GeneratorKind, SolverKind};
+    use crate::file::load_maze_from_file;
+    use crate::maze::heuristics::manhattan_heuristic;
+    use crate::maze::node::WeightDirection;
+    use crate::maze::{BLOCK, OPEN};
+
+    const SOLVE: SolveOptions = SolveOptions {
+        solver: SolverKind::Bfs,
+        heuristic: manhattan_heuristic,
+        all_paths: false,
+        max_paths: 10,
+    };
+
+    fn generate_options() -> GenerateOptions {
+        GenerateOptions {
+            generator: GeneratorKind::Dfs,
+            heuristic: manhattan_heuristic,
+            jumble_factor: 0,
+            weight_direction: WeightDirection::Forward,
+            max_extra_cycles: 0,
+        }
+    }
+
+    fn draft() -> Session {
+        let mut session = Session::blank(UnitShape::Square, 9, 9, &ColorScheme::default());
+        session.pick_for_generation((4, 4), false);
+        assert_eq!(session.selection.sources.len(), 1);
+        session
+    }
+
+    fn open_cells(maze: &Maze) -> Vec<(usize, usize)> {
+        (0..maze.rows())
+            .flat_map(|r| (0..maze.cols()).map(move |c| (r, c)))
+            .filter(|&(r, c)| maze.data[r][c] == OPEN)
+            .collect()
+    }
+
+    /// Runs frames until nothing more will happen.
+    fn finish(session: &mut Session) {
+        while session.is_busy() {
+            session.tick(64.0, SOLVE);
+            std::thread::yield_now();
+        }
+    }
+
+    #[test]
+    fn generate_then_solve_and_save() {
+        let mut session = draft();
+        session.pick_for_solving((4, 4), false, SOLVE);
+        session.generate(generate_options());
+        assert!(!session.draft && session.unsaved);
+
+        let open = open_cells(&session.canvas.maze);
+        session.clear_selection();
+        session.pick_for_solving(open[0], false, SOLVE);
+        assert_eq!(session.path_len(), 0);
+        session.pick_for_solving(*open.last().unwrap(), true, SOLVE);
+        assert!(session.path_len() > 1);
+
+        session.animate_solve(SOLVE);
+        assert!(session.is_running());
+        finish(&mut session);
+        assert!(session.steps > 0);
+        assert!(session.message.as_deref().unwrap().starts_with("Path of"));
+
+        let path = std::env::temp_dir().join(format!("amazeing-session-{}.maze", std::process::id()));
+        session.save(&path).unwrap();
+        assert!(!session.unsaved);
+        assert_eq!(load_maze_from_file(&path).unwrap().data, session.canvas.maze.data);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn painting_edits_cells_and_undoes_by_stroke() {
+        let mut maze = Maze::new(UnitShape::Square, 2, 3, OPEN);
+        maze.data[0][0] = VOID;
+        let mut session = Session::open(PathBuf::from("x.maze"), maze.clone(), &ColorScheme::default());
+        session.paint((0, 0), OPEN);
+        session.paint((0, 1), OPEN);
+        assert!(!session.unsaved && !session.can_undo());
+
+        session.paint((0, 1), BLOCK);
+        session.paint((0, 2), BLOCK);
+        session.end_stroke();
+        session.paint((1, 0), BLOCK);
+        session.end_stroke();
+        assert_eq!(session.canvas.maze.data, [[VOID, BLOCK, BLOCK], [BLOCK, OPEN, OPEN]]);
+        assert!(session.unsaved);
+
+        session.undo();
+        assert_eq!(session.canvas.maze.data, [[VOID, BLOCK, BLOCK], [OPEN, OPEN, OPEN]]);
+        session.undo();
+        assert_eq!(session.canvas.maze.data, maze.data);
+        assert!(!session.can_undo());
+    }
+
+    #[test]
+    fn animated_generation_can_pause_stop_and_finish() {
+        let mut session = draft();
+        let blank = session.canvas.maze.data.clone();
+        session.animate_generate(generate_options());
+        session.toggle_pause();
+        session.tick(1000.0, SOLVE);
+        assert!(session.is_paused() && session.steps == 0 && !session.is_busy());
+
+        session.stop();
+        assert!(!session.is_running() && session.draft);
+        assert_eq!(session.canvas.maze.data, blank);
+
+        session.animate_generate(generate_options());
+        session.tick(0.5, SOLVE);
+        assert_eq!(session.steps, 0, "half a step is carried over");
+        finish(&mut session);
+        assert!(!session.draft && session.unsaved && session.steps > 0);
+        assert!(session.canvas.maze.data.iter().flatten().any(|&cell| cell == OPEN));
+        assert!(session.canvas.maze.data.iter().flatten().any(|&cell| cell == BLOCK));
+    }
+}

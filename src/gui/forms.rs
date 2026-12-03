@@ -1,0 +1,137 @@
+//! The settings shown in the Create and Solve tabs.
+
+use crate::cli::{ArgHeuristic, ArgWeightDirection};
+use crate::engine::{GenerateOptions, GeneratorKind, SolveOptions, SolverKind};
+use crate::maze::UnitShape;
+use clap::ValueEnum;
+use eframe::egui;
+use std::fmt::Display;
+
+/// Largest grid side offered; bigger mazes can still be opened from files.
+pub(super) const MAX_SIDE: usize = 500;
+
+/// A drop-down over `values`. Returns whether the choice changed.
+fn choose<T: Clone + PartialEq + Display>(ui: &mut egui::Ui, label: &str, value: &mut T, values: &[T]) -> bool {
+    let before = value.clone();
+    egui::ComboBox::from_label(label)
+        .selected_text(value.to_string())
+        .show_ui(ui, |ui| {
+            for option in values {
+                ui.selectable_value(value, option.clone(), option.to_string());
+            }
+        });
+    *value != before
+}
+
+pub(super) struct CreateForm {
+    pub(super) shape: UnitShape,
+    pub(super) rows: usize,
+    pub(super) cols: usize,
+    pub(super) generator: GeneratorKind,
+    pub(super) heuristic: ArgHeuristic,
+    pub(super) direction: ArgWeightDirection,
+    pub(super) jumble: u32,
+    pub(super) extra_cycles: usize,
+}
+
+impl Default for CreateForm {
+    fn default() -> Self {
+        Self {
+            shape: UnitShape::Hexagon,
+            rows: 41,
+            cols: 61,
+            generator: GeneratorKind::default(),
+            heuristic: ArgHeuristic::default(),
+            direction: ArgWeightDirection::default(),
+            jumble: 2,
+            extra_cycles: 0,
+        }
+    }
+}
+
+impl CreateForm {
+    pub(super) fn options(&self) -> GenerateOptions {
+        GenerateOptions {
+            generator: self.generator,
+            heuristic: self.heuristic.heuristic(),
+            jumble_factor: self.jumble,
+            weight_direction: self.direction.direction(),
+            max_extra_cycles: self.extra_cycles,
+        }
+    }
+
+    pub(super) fn grid_ui(&mut self, ui: &mut egui::Ui) {
+        choose(ui, "Shape", &mut self.shape, &UnitShape::ALL);
+        for (label, value) in [("Rows", &mut self.rows), ("Columns", &mut self.cols)] {
+            ui.horizontal(|ui| {
+                ui.add(egui::DragValue::new(value).range(1..=MAX_SIDE));
+                ui.label(label);
+            });
+        }
+    }
+
+    pub(super) fn generator_ui(&mut self, ui: &mut egui::Ui) {
+        choose(ui, "Generator", &mut self.generator, GeneratorKind::value_variants());
+        if matches!(self.generator, GeneratorKind::AStar | GeneratorKind::BeamSearch) {
+            choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
+            ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
+        }
+        if self.generator == GeneratorKind::AStar {
+            choose(ui, "Weighting", &mut self.direction, ArgWeightDirection::value_variants());
+        }
+        ui.horizontal(|ui| {
+            ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
+            ui.label("Extra loops");
+        });
+    }
+
+    pub(super) fn needs_destination(&self) -> bool {
+        self.generator.needs_destination()
+    }
+}
+
+pub(super) struct SolveForm {
+    pub(super) solver: SolverKind,
+    pub(super) heuristic: ArgHeuristic,
+    pub(super) all_paths: bool,
+    pub(super) max_paths: usize,
+}
+
+impl Default for SolveForm {
+    fn default() -> Self {
+        Self {
+            solver: SolverKind::default(),
+            heuristic: ArgHeuristic::default(),
+            all_paths: false,
+            max_paths: 100,
+        }
+    }
+}
+
+impl SolveForm {
+    pub(super) fn options(&self) -> SolveOptions {
+        SolveOptions {
+            solver: self.solver,
+            heuristic: self.heuristic.heuristic(),
+            all_paths: self.all_paths,
+            max_paths: self.max_paths,
+        }
+    }
+
+    /// Returns whether anything that affects the route changed.
+    pub(super) fn ui(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut changed = choose(ui, "Solver", &mut self.solver, SolverKind::value_variants());
+        if matches!(self.solver, SolverKind::AStar | SolverKind::BeamSearch | SolverKind::GreedyBestFirst) {
+            changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
+        }
+        changed |= ui.checkbox(&mut self.all_paths, "Show every path").changed();
+        if self.all_paths {
+            ui.horizontal(|ui| {
+                let limit = egui::DragValue::new(&mut self.max_paths).range(1..=10_000);
+                changed |= ui.add(limit).changed();
+                ui.label("Path limit");
+            });
+        }
+        changed
+    }
+}

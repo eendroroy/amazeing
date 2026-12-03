@@ -1,0 +1,44 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// Where the file list starts when no maze was named, if it exists.
+const BUNDLED_MAZES: &str = "assets/maze";
+
+/// The `.maze` files directly inside `folder`, sorted by name.
+pub(super) fn maze_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let entries = fs::read_dir(folder).map_err(|e| format!("could not list '{}': {e}", folder.display()))?;
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|e| e == "maze") && path.is_file())
+        .collect();
+    files.sort();
+    Ok(files)
+}
+
+pub(super) fn starting_folder(maze: Option<&Path>) -> PathBuf {
+    match maze.and_then(Path::parent) {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.to_owned(),
+        Some(_) => PathBuf::from("."),
+        None if Path::new(BUNDLED_MAZES).is_dir() => PathBuf::from(BUNDLED_MAZES),
+        None => PathBuf::from("."),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_maze_files_are_listed_in_order() {
+        let folder = std::env::temp_dir().join(format!("amazeing-gui-list-{}", std::process::id()));
+        fs::create_dir_all(folder.join("c.maze")).unwrap();
+        for name in ["b.maze", "a.maze", "notes.txt"] {
+            fs::write(folder.join(name), "square\n1").unwrap();
+        }
+        assert_eq!(maze_files(&folder).unwrap(), [folder.join("a.maze"), folder.join("b.maze")]);
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(maze_files(&folder).unwrap_err().contains("could not list"));
+        assert_eq!(starting_folder(Some(Path::new("a.maze"))), Path::new("."));
+        assert_eq!(starting_folder(Some(Path::new("x/a.maze"))), Path::new("x"));
+    }
+}

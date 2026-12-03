@@ -1,6 +1,6 @@
 # amazeing
 
-Amazeing is a maze generator/solver application with simulation/visualization.
+Amazeing is a maze generator, solver and editor with animated visualization.
 
 ![title_animation_1.gif](assets/image/title_animation_1.gif)
 ![title_animation_2.gif](assets/image/title_animation_2.gif)
@@ -14,83 +14,27 @@ Clone the repository and build the project:
 git clone https://github.com/eendroroy/amazeing.git
 cd amazeing
 make install # this will install shell-completions
-amazeing --help
+amazeing            # opens the app
 ```
 
-### Key/Mouse events
+## Usage guides
 
-| Input | Action | Available in |
-|---|---|---|
-| `Q` or `Escape` | Quit the current view | All interactive modes |
-| `Ctrl`+`I` | Save the current screen as a PNG in the current directory | All interactive modes |
-| `Ctrl`+`S` | Save the maze | Non-simulation create with a `--maze` path; view update mode |
-| `Space` | Start generation or a solve simulation; pause/resume a running simulation | Create; solve simulation (`--verbose`/`-v`) |
-| `R` | Reset the simulation and clear selections | Create and solve simulations |
-| Hold `F` and move mouse | Move the source to an open cell under the mouse | Non-simulation solve |
-| Hold `Shift`+`F` and move mouse | Move the destination to an open cell under the mouse | Non-simulation solve |
-| Left click | Toggle a source in create; select a source in solve | Create and solve |
-| `Shift`+left click | Select the destination | Create and solve |
-| Left click / `Shift`+left click | Open / block a cell | View update mode (`--update`/`-u`) |
-
-Select sources and the destination before starting generation. A destination is required for `a-star`
-generation. Non-simulation solve runs automatically once a source and destination are selected.
-
-For solving, optional `--start ROW,COL` and `--end ROW,COL` select zero-based maze cells, for example
-`amazeing solve --maze assets/maze/001_005_005_square.maze --start 0,0 --end 4,4`.
-Each must be an open cell within the maze. Either endpoint may be omitted and selected with the mouse.
-With both supplied, non-simulation solving starts automatically; in simulation press `Space` to start as usual.
-In simulation, reset clears both selections. In a config file, use `start = "0,0"` and `end = "4,4"` in `[solve]`;
-see `assets/configs/solve-endpoints.toml`.
-
-To add occasional alternative routes, pass `create --max-extra-cycles N`. The default is `0`, which leaves
-generation unchanged. Eligible blocked cells connect only to an existing component. Cells adding one independent
-cycle are preferred; a cell adding multiple cycles can be used if it fits the remaining budget. The randomized,
-greedy selection does not guarantee a globally maximal result, and reports the actual count when it falls short.
-Loops may appear anywhere and do not guarantee an
-alternative between selected endpoints. Existing generators may already produce cycles or disconnected regions,
-particularly with multiple sources, so the option limits **additional** cycles rather than total cycles.
-
-To list every alternative route, pass `solve --all-paths` (optionally `--max-paths N`, default `100`). All simple
-paths (no repeated cell) between the selected source and destination are drawn in the path colour and the shortest
-one is highlighted in a lighter colour. This works with and without `--verbose`; in simulations the routes appear
-when the solve finishes, and selection stays locked until reset. Mazes without cycles have exactly one path, so use
-`create --max-extra-cycles N` to get alternatives. The number of paths grows quickly with cycles; when the cap is
-reached a notice is printed and the shortest route is still included.
-
-When run in a terminal, missing mandatory values (the command, `--rows`/`--cols` for `create`, `--maze` for
-`view`/`solve`, and `--maze` for `create` without `--verbose`) are asked interactively; invalid answers are asked
-again. When stdin or stdout is not a terminal, the usual argument error is shown instead.
-
-All command parameters can also be supplied in a TOML file with `--config`:
-
-```toml
-command = "create"
-zoom = 1.5
-show_perimeter = true
-
-[create]
-rows = 20
-cols = 30
-maze = "maze.maze"
-unit_shape = "hexagon"
-procedure = "dfs"
-```
-
-Run it with `amazeing --config maze.toml`. The file uses root-level keys for global options and a `[create]`,
-`[view]`, or `[solve]` table for that command's options. TOML keys use the CLI option names with underscores
-(for example, `show_perimeter` for `--show-perimeter`); list-valued options such as `effect` use TOML arrays.
-Command-line options may be added to override values in the file, but the command must match the file's
-`command`. CLI options take precedence over config values.
-For `create` and `solve`, a config file's `fps` is ignored when `verbose = false`, unless `--verbose` is
-provided on the command line. An explicit CLI `--fps` still requires `--verbose`.
-
-Example configurations for each command are available in `assets/configs/`. Run these from the repository root
-so their relative paths resolve correctly:
+- [App guide](docs/gui.md): creating, solving, editing, exporting and shortcuts.
+- [Command line guide](docs/cli.md): opening the app, SVG export, file formats and shell completions.
 
 ```sh
-amazeing --config assets/configs/create.toml
-amazeing --config assets/configs/solve.toml
+amazeing                                                   # open the app
+amazeing export --maze FILE.maze --output FILE.svg         # draw a maze without a window
 ```
+
+## Algorithms
+
+"Extra loops" on the Create tab adds occasional alternative routes; `0` leaves generation unchanged. Eligible
+blocked cells connect only to an existing component, preferring cells that add one independent cycle. The randomized,
+greedy selection may fall short of the requested number. Existing generators may already produce cycles or
+disconnected regions, so this limits **additional** cycles. Mazes without cycles have exactly one path between two
+cells. The number of paths grows quickly with cycles, so "Show every path" stops at its limit or after a fixed search
+budget, says so, and still includes the shortest path.
 
 ### Algorithm behavior
 
@@ -111,7 +55,6 @@ amazeing --config assets/configs/solve.toml
 For A* solving, Dijkstra (zero heuristic) is safe for every unit shape; Manhattan is suitable for square grids
 and Hex for hexagon grids. Other heuristic and shape combinations may overestimate
 distance, so A* can return a non-shortest path.
-Corrected A* cost scaling and parent selection can change traversal order and animation compared with earlier versions.
 
 Generation accepts multiple sources; they may grow separate components, and a selected destination does not
 guarantee connectivity. Except for directed procedures, generation does not require a destination. Trace events
@@ -122,14 +65,12 @@ The existing DFS and BFS generation rules count blocked neighbors against the sh
 near a boundary or VOID region they can leave a selected source blocked or leave nearby cells untouched.
 Greedy best-first is available only for solving.
 
-Shapes `brick` (`bk`, offset rectangles, hexagon topology) and `cairo` (`cp`, Cairo pentagonal tiling with five
-neighbours per cell) are also available. Use Dijkstra for A* on `cairo`; Manhattan and Hex heuristics are not
+The `brick` (offset rectangles, hexagon topology) and `cairo` (Cairo pentagonal tiling with five
+neighbours per cell) shapes are also available. Use Dijkstra for A* on `cairo`; Manhattan and Hex heuristics are not
 admissible there. Brick uses the Hex heuristic like hexagons.
 
-Further shape: `herringbone` (`hb`, interlocking horizontal/vertical bricks, 6 neighbours). Use Dijkstra
-for A* on it. `--cols` counts tile groups (2 cells per group).
-
-**Breaking change:** the `hexagon-rectangle` shape was removed; maze files that use it can no longer be loaded.
+`herringbone` has interlocking horizontal and vertical bricks with 6 neighbours. Use Dijkstra
+for A* on it. Its column count is in tile groups (2 cells per group).
 
 Mouse selection uses a spatial index and snaps clicks in the gaps between cells to the nearest cell.
 
@@ -150,24 +91,13 @@ timings, use `cargo bench --bench benchmarks -- --test`. Per-benchmark sample co
 measurement times are configured in `benches/bench-config.toml`; edits are included when the benchmark target
 is rebuilt. Sample counts must be between 10 and 1000, and durations must be positive.
 
-**Breaking change:** `iddfs` (`i`), `aldous-broder` (`ab`), and `simulated-annealing-search` (`sas`)
-are no longer available as CLI procedures or library functions. For solving, use `bfs` for shortest paths
-or `dfs` for depth-first traversal; for generation, use `dfs`, `bfs`, or `prim`. These alternatives produce
-different traversal patterns and are not exact replacements.
-
-**Breaking change:** `bidirectional-bfs` (`bb`), `bidirectional-greedy-best-first` (`bgbf`), and
-`bidirectional-a-start` (`ba`) are no longer available as CLI procedures or library functions. Replace them
-with `bfs`, `greedy-best-first`, and `a-star`, respectively, for solving; for generation use `a-star`,
-`beam-search`, `dfs`, `bfs`, or `prim`. These alternatives use a single search direction and produce different
-traversal patterns.
-
 ## Color schemes
 
 The default palette is **Twilight Aurora**, with dark blue maze tones, a reddish visiting trail, and a pale
-yellow visiting peak. Select another scheme with the global `--colors` (`-C`) option:
+yellow visiting peak. Choose another on the Settings tab, or start with `--colors` (`-C`):
 
 ```sh
-amazeing --colors assets/scheme/parchment.toml view --maze assets/maze/001_005_005_square.maze
+amazeing --colors assets/scheme/parchment.toml gui --maze assets/maze/001_005_005_square.maze
 ```
 
 The collection contains nine soft dark themes: `twilight-aurora`, `ocean-night`, `ember-night`, `violet-night`, `forest-night`,
@@ -175,10 +105,10 @@ The collection contains nine soft dark themes: `twilight-aurora`, `ocean-night`,
 Their base colors increase in relative luminance from background to block, traversed, open, and visiting; the
 visiting peak is lighter still, with at least 2:1 base-color contrast against every other semantic color and
 4:1 against open cells. Visiting uses a distinct color with at least 2:1 contrast against open cells.
-Simulation effects modify displayed colour and geometry while a verbose run is active. The effects compose:
+Effects modify displayed colour and geometry while an animation runs. The effects compose:
 torch and glow shape the frontier's light and tint, chromatic wave adds soft moving brightness rings, and the
 fish-eye, gravity-well, and shockwave combine into one bounded deformation instead of overwriting one another.
-For a restrained animated look, try `effect = ["chromatic-wave", "fish-eye"]` in the create example config.
+For a restrained animated look, try chromatic wave with fish-eye.
 Glow and luminance effects are deliberately softened to preserve cell and path contrast; color schemes remain
 unchanged when effects are disabled.
 The older numbered and color-named schemes are also still available in `assets/scheme/`.

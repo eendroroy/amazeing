@@ -1,82 +1,6 @@
-use crate::maze::Rank;
-use crate::render::helper::gradient;
-use macroquad::color::Color;
 use serde::Deserialize;
 use std::fs;
 use std::path::Path;
-
-fn lighten(color: Color, amount: f32) -> Color {
-    Color::new(
-        color.r + (1.0 - color.r) * amount,
-        color.g + (1.0 - color.g) * amount,
-        color.b + (1.0 - color.b) * amount,
-        color.a,
-    )
-}
-
-/// A resolved color palette used by the UI when rendering a maze.
-#[derive(Debug, Clone)]
-pub struct Colors {
-    pub(crate) color_bg: Color,
-    pub(crate) color_block: Color,
-    pub(crate) color_open: Color,
-    pub(crate) color_visiting: Color,
-    pub(crate) color_visiting_gradient: Vec<Color>,
-    pub(crate) color_path: Color,
-    /// Highlight for the shortest route when alternative paths are shown.
-    pub(crate) color_best_path: Color,
-    pub(crate) color_source: Color,
-    pub(crate) color_destination: Color,
-    pub(crate) color_traversed: Color,
-    pub(crate) color_perimeter: Color,
-}
-
-impl Colors {
-    /// Default Twilight Aurora palette with `steps` gradient shades for the visiting animation.
-    pub fn new(steps: usize) -> Self {
-        Self {
-            color_bg: Color::from_hex(0x070a0d),
-            color_block: Color::from_hex(0x162128),
-            color_open: Color::from_hex(0x547083),
-            color_visiting: Color::from_hex(0xdd9aa5),
-            color_visiting_gradient: gradient(Color::from_hex(0xfff8cc), Color::from_hex(0xdd9aa5), steps),
-            color_path: Color::from_hex(0xbd8e6c),
-            color_best_path: lighten(Color::from_hex(0xbd8e6c), 0.55),
-            color_source: Color::from_hex(0x9b954b),
-            color_destination: Color::from_hex(0x4d9f99),
-            color_traversed: Color::from_hex(0x283946),
-            color_perimeter: Color::from_hex(0x53838a),
-        }
-    }
-
-    /// Build a palette from a user-supplied `ColorScheme` TOML with `steps` gradient shades.
-    pub fn from(scheme: ColorScheme, steps: usize) -> Self {
-        Self {
-            color_bg: Color::from_hex(scheme.color_bg),
-            color_block: Color::from_hex(scheme.color_block),
-            color_open: Color::from_hex(scheme.color_open),
-            color_visiting: Color::from_hex(scheme.color_visiting),
-            color_visiting_gradient: gradient(
-                Color::from_hex(scheme.color_visiting_peak),
-                Color::from_hex(scheme.color_visiting),
-                steps,
-            ),
-            color_path: Color::from_hex(scheme.color_path),
-            color_best_path: lighten(Color::from_hex(scheme.color_path), 0.55),
-            color_source: Color::from_hex(scheme.color_source),
-            color_destination: Color::from_hex(scheme.color_destination),
-            color_traversed: Color::from_hex(scheme.color_traversed),
-            color_perimeter: Color::from_hex(scheme.color_perimeter),
-        }
-    }
-
-    /// Returns the gradient color corresponding to the given rank value.
-    pub fn shed_color(&self, rank: &Rank) -> &Color {
-        self.color_visiting_gradient
-            .get((Rank::MAX - rank) as usize)
-            .unwrap_or(&self.color_visiting)
-    }
-}
 
 /// Deserialised representation of an `assets/scheme/*.toml` color-scheme file.
 #[derive(Debug, Clone, Deserialize)]
@@ -91,6 +15,24 @@ pub(crate) struct ColorScheme {
     pub(crate) color_destination: u32,
     pub(crate) color_traversed: u32,
     pub(crate) color_perimeter: u32,
+}
+
+/// Twilight Aurora.
+impl Default for ColorScheme {
+    fn default() -> Self {
+        Self {
+            color_bg: 0x070a0d,
+            color_block: 0x162128,
+            color_open: 0x547083,
+            color_visiting: 0xdd9aa5,
+            color_path: 0xbd8e6c,
+            color_visiting_peak: 0xfff8cc,
+            color_source: 0x9b954b,
+            color_destination: 0x4d9f99,
+            color_traversed: 0x283946,
+            color_perimeter: 0x53838a,
+        }
+    }
 }
 
 impl ColorScheme {
@@ -227,20 +169,7 @@ mod tests {
 
     #[test]
     fn default_matches_twilight_aurora_scheme() {
-        for steps in [1, 8, 64] {
-            let default = Colors::new(steps);
-            let scheme = Colors::from(example_scheme("twilight-aurora"), steps);
-            assert_eq!(default.color_bg, scheme.color_bg);
-            assert_eq!(default.color_block, scheme.color_block);
-            assert_eq!(default.color_open, scheme.color_open);
-            assert_eq!(default.color_visiting, scheme.color_visiting);
-            assert_eq!(default.color_visiting_gradient, scheme.color_visiting_gradient);
-            assert_eq!(default.color_path, scheme.color_path);
-            assert_eq!(default.color_source, scheme.color_source);
-            assert_eq!(default.color_destination, scheme.color_destination);
-            assert_eq!(default.color_traversed, scheme.color_traversed);
-            assert_eq!(default.color_perimeter, scheme.color_perimeter);
-        }
+        assert_eq!(format!("{:?}", ColorScheme::default()), format!("{:?}", example_scheme("twilight-aurora")));
     }
 
     #[test]
@@ -262,19 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn colors_new_and_shed_color_work() {
-        let colors = Colors::new(4);
-        assert_eq!(colors.color_visiting_gradient.len(), 4);
-
-        let c = colors.shed_color(&Rank::MAX);
-        assert_eq!(c.r, colors.color_visiting_gradient[0].r);
-
-        let fallback = colors.shed_color(&(Rank::MAX - 9999));
-        assert_eq!(fallback.r, colors.color_visiting.r);
-    }
-
-    #[test]
-    fn color_scheme_from_file_and_palette_from_scheme_work() {
+    fn color_scheme_loads_from_file() {
         let path = std::env::temp_dir().join(format!(
             "amazeing_scheme_{}.toml",
             std::time::SystemTime::now()
@@ -295,9 +212,7 @@ mod tests {
         writeln!(f, "color_traversed=0x888888").unwrap();
         writeln!(f, "color_perimeter=0x999999").unwrap();
 
-        let scheme = ColorScheme::load(&path).unwrap();
-        let colors = Colors::from(scheme, 3);
-        assert_eq!(colors.color_visiting_gradient.len(), 3);
+        assert_eq!(ColorScheme::load(&path).unwrap().color_perimeter, 0x999999);
 
         let _ = std::fs::remove_file(path);
     }

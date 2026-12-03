@@ -1,25 +1,9 @@
-use crate::cli::{ArgHeuristic, ArgUnitShape, ArgWeightDirection};
+use crate::cli::{ArgHeuristic, ArgWeightDirection};
+use crate::maze::NodeHeuFn;
 use crate::maze::heuristics::{
     chebyshev_heuristic, dijkstra_heuristic, euclidean_heuristic, hex_heuristic, manhattan_heuristic, octile_heuristic,
 };
 use crate::maze::node::WeightDirection;
-use crate::maze::{NodeHeuFn, UnitShape};
-
-impl ArgUnitShape {
-    pub fn shape(&self) -> UnitShape {
-        match self {
-            ArgUnitShape::Triangle => UnitShape::Triangle,
-            ArgUnitShape::Square => UnitShape::Square,
-            ArgUnitShape::Rhombus => UnitShape::Rhombus,
-            ArgUnitShape::Hexagon => UnitShape::Hexagon,
-            ArgUnitShape::Octagon => UnitShape::Octagon,
-            ArgUnitShape::OctagonSquare => UnitShape::OctagonSquare,
-            ArgUnitShape::Brick => UnitShape::Brick,
-            ArgUnitShape::Cairo => UnitShape::Cairo,
-            ArgUnitShape::Herringbone => UnitShape::Herringbone,
-        }
-    }
-}
 
 impl ArgHeuristic {
     pub fn heuristic(&self) -> NodeHeuFn {

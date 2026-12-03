@@ -1,0 +1,115 @@
+# Using the app
+
+[Back to the README](../README.md) · [Command line guide](cli.md)
+
+The app creates, solves and edits mazes in one window.
+
+```sh
+amazeing                                                       # open the app
+amazeing gui --maze assets/maze/001_005_005_square.maze        # open it on a maze
+```
+
+## The window
+
+- **Toolbar** (top): fit, perimeter, save a PNG, and the file name box with **Save** and **Export SVG**.
+- **Side panel** (left): the **Files**, **Create**, **Solve**, **Edit** and **Settings** tabs.
+- **Canvas** (centre): the maze.
+- **Playback and status** (bottom): pause, reset, speed, step count and messages, then the file, shape, size, zoom
+  and the cell under the pointer (as `row,column`, counted from 0).
+
+Drag to pan and scroll or pinch to zoom. `0` fits the maze to the window again.
+
+## Open a maze
+
+1. On **Files**, click a maze in the list. The list shows the `.maze` files of one folder: the folder of the maze you
+   started with, otherwise `assets/maze` if it exists, otherwise the current directory.
+2. To list another folder, type its path in **Folder** and press `Enter`, or click **Refresh**.
+
+You can also drop a maze file on the window.
+
+## Create a maze
+
+1. On **Create**, choose a **Shape**, **Rows** and **Columns** (1 to 500) and click **New grid**. Triangle and
+   octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area.
+2. Choose a **Generator**:
+
+   | Generator | Extra settings |
+   |---|---|
+   | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill` | none |
+   | `beam-search` | Heuristic, Jumble |
+   | `a-star` | Heuristic, Jumble, Weighting; needs a destination |
+
+3. Optionally set **Extra loops** to open some alternative routes.
+4. Click cells to add sources; click a source again to remove it. Shift-click sets the destination.
+5. Click **Generate** for the result at once, or **Animate** (`Space`) to watch it being built.
+
+See [Algorithms](../README.md#algorithms) for how the generators differ.
+
+## Solve a maze
+
+1. On **Solve**, choose a **Solver**: `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`,
+   `dead-end-filling` or `wall-follower`. The last three that are guided by distance (`greedy-best-first`,
+   `beam-search`, `a-star`) also take a **Heuristic**.
+2. Click an open cell for the source and Shift-click another for the destination. The route appears at once and
+   follows later changes to the settings.
+3. Hold `F` (source) or `Shift`+`F` (destination) and move the pointer to drag an end around.
+4. Click **Animate** (`Space`) to watch the search. **Clear** removes both ends.
+
+Tick **Show every path** to draw all routes that do not repeat a cell, with the shortest highlighted. **Path limit**
+(default 100) caps how many are drawn; the app says when the search stopped early.
+
+For `a-star`, `dijkstra` is safe on every shape, `manhattan` suits square grids and `hex` suits hexagon grids.
+
+## Animations
+
+**Pause** / **Resume** (`Space`) holds a run, **Reset** (`R`) stops it and removes its traces, and the slider sets the
+speed in steps per second. Resetting an unfinished generation brings back the blank grid.
+
+## Edit a maze
+
+On **Edit**, drag to open cells and Shift-drag to block them. Pan with the right or middle button here. **Undo**
+(`Ctrl`/`Cmd`+`Z`) takes back one stroke at a time.
+
+## Save and export
+
+| What | How | Where it goes |
+|---|---|---|
+| Maze | **Save** (`Ctrl`/`Cmd`+`S`) | The path in the toolbar box |
+| SVG drawing, with the shown route | **Export SVG** | The same path with a `.svg` extension |
+| Picture of the canvas | **Save PNG** (`Ctrl`/`Cmd`+`I`) | `maze_<time>_<rows>_<cols>.png` in the current directory |
+
+The file name box appears once a maze is generated or opened and no animation is running. A new grid is named
+`maze_<rows>_<cols>_<shape>.maze` in the listed folder. To overwrite a different existing file, press the button a
+second time.
+
+Opening another maze, making a new grid or closing the window asks before discarding unsaved changes.
+
+## Settings
+
+- **Theme:** nine built-in colour themes, plus `custom` when you start with `--colors`.
+- **Animation effects:** `torch`, `fish-eye`, `glow`, `shockwave-pulse`, `gravity-well`, `chromatic-wave`. They can be
+  combined and apply while an animation runs.
+- **Presets:** type a name and click **Save preset** to keep the Create, Solve and display settings; click a name to
+  load it. Saving under the same name replaces it. Names may use letters, digits, spaces, `-` and `_`.
+
+Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.config/amazeing/presets`), or
+`%APPDATA%\amazeing\presets` on Windows.
+
+## Shortcuts
+
+| Input | Action |
+|---|---|
+| Drag (right or middle drag on Edit) | Pan |
+| Scroll or pinch | Zoom |
+| `0` | Fit the maze to the window |
+| Click / `Shift`+click on Create | Add or remove a source / set the destination |
+| Click / `Shift`+click on Solve | Set the source / destination |
+| Hold `F` / `Shift`+`F` on Solve | Drag the source / destination with the pointer |
+| Drag / `Shift`+drag on Edit | Open / block cells |
+| `Space` | Start an animation (Create, Solve); pause or resume it |
+| `R` | Reset |
+| `Ctrl`/`Cmd`+`S` | Save the maze |
+| `Ctrl`/`Cmd`+`I` | Save a PNG of the canvas |
+| `Ctrl`/`Cmd`+`Z` | Undo an edit (Edit) |
+
+Shortcuts are ignored while you type in a text box.

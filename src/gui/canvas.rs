@@ -1,0 +1,331 @@
+use crate::cli::ColorScheme;
+use crate::engine::Mark;
+use crate::geometry::{BORDER, Point, cell_layout, perimeter_inset};
+use crate::gui::hit_grid::HitGrid;
+use crate::gui::lighting::{EffectOptions, Light, light_cell};
+use crate::gui::viewport::Viewport;
+use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank};
+use eframe::egui::{
+    self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
+};
+use std::sync::Arc;
+
+/// Scroll distance to zoom factor.
+const SCROLL_ZOOM: f32 = 0.002;
+
+pub(super) fn color(hex: u32) -> Color32 {
+    let [_, r, g, b] = hex.to_be_bytes();
+    Color32::from_rgb(r, g, b)
+}
+
+/// Shades between the newest visited cell and older ones, by trace rank.
+const GRADIENT_STEPS: f32 = 32.0;
+
+/// Screen distance between the samples of a fast paint stroke.
+const STROKE_SPACING: f32 = 3.0;
+
+/// What the pointer did on the canvas this frame.
+#[derive(Default)]
+pub(super) struct Pointed {
+    pub(super) hovered: Option<(usize, usize)>,
+    pub(super) clicked: Option<(usize, usize)>,
+    /// Cells the pointer was dragged over while painting.
+    pub(super) painted: Vec<(usize, usize)>,
+    pub(super) stroke_ended: bool,
+}
+
+/// How the canvas should treat this frame.
+pub(super) struct View {
+    pub(super) perimeter: bool,
+    /// The primary button paints cells instead of panning.
+    pub(super) painting: bool,
+    pub(super) effects: EffectOptions,
+    pub(super) light: Option<Light>,
+}
+
+/// A maze laid out for drawing, with the current pan and zoom.
+pub(super) struct Canvas {
+    pub(super) maze: Maze,
+    size: Vec2,
+    polygons: Vec<Vec<Point>>,
+    /// What is highlighted on every cell, row by row.
+    marks: Vec<Option<Mark>>,
+    /// Where the current paint stroke was last seen.
+    stroke: Option<Pos2>,
+    scheme: ColorScheme,
+    hit_grid: HitGrid,
+    view: Viewport,
+    /// Keeps the maze fitted to the window until the user pans or zooms.
+    follow_fit: bool,
+    /// The mesh last drawn, reused while nothing moves.
+    mesh: Option<(Viewport, Pos2, Arc<Mesh>)>,
+}
+
+impl Canvas {
+    pub(super) fn new(maze: Maze, scheme: &ColorScheme) -> Self {
+        let ((width, height), polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), 1.0);
+        let hit_grid = HitGrid::new(polygons.iter().map(Vec::as_slice), BORDER);
+        let marks = vec![None; polygons.len()];
+        Self {
+            maze,
+            marks,
+            stroke: None,
+            scheme: scheme.clone(),
+            size: vec2(width as f32, height as f32),
+            polygons,
+            hit_grid,
+            view: Viewport { scale: 1.0, offset: Vec2::ZERO },
+            follow_fit: true,
+            mesh: None,
+        }
+    }
+
+    /// Replaces the maze with another of the same shape and size, keeping the view.
+    pub(super) fn set_maze(&mut self, maze: Maze) {
+        debug_assert_eq!((maze.rows(), maze.cols()), (self.maze.rows(), self.maze.cols()));
+        self.maze = maze;
+        self.reset_colors();
+    }
+
+    pub(super) fn reset_colors(&mut self) {
+        self.marks.fill(None);
+        self.mesh = None;
+    }
+
+    pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
+        self.scheme = scheme.clone();
+        self.mesh = None;
+    }
+
+    pub(super) fn apply(&mut self, marks: &[(Node, Mark)]) {
+        if marks.is_empty() {
+            return;
+        }
+        for &(node, mark) in marks {
+            self.marks[node.row * self.maze.cols() + node.col] = Some(mark);
+        }
+        self.mesh = None;
+    }
+
+    /// Changes one cell of the maze itself.
+    pub(super) fn set_cell(&mut self, (row, col): (usize, usize), value: i8) {
+        self.maze.data[row][col] = value;
+        self.marks[row * self.maze.cols() + col] = None;
+        self.mesh = None;
+    }
+
+    fn fills(&self) -> Vec<Color32> {
+        let cells = self.maze.data.iter().flatten().zip(&self.marks);
+        cells.map(|(&cell, &mark)| fill(&self.scheme, cell, mark)).collect()
+    }
+
+    pub(super) fn node(&self, row: usize, col: usize) -> Option<Node> {
+        NodeFactory::new(self.maze.rows(), self.maze.cols()).at(row, col)
+    }
+
+    pub(super) fn fit(&mut self) {
+        self.follow_fit = true;
+    }
+
+    pub(super) fn scale(&self) -> f32 {
+        self.view.scale
+    }
+
+    /// Row and column of the cell at a maze position, if it is part of the maze.
+    fn cell_at(&self, point: Point) -> Option<(usize, usize)> {
+        let index = self.hit_grid.query(point, |i| self.polygons[i].as_slice())?;
+        let (row, col) = (index / self.maze.cols(), index % self.maze.cols());
+        matches!(self.maze.data[row][col], OPEN | BLOCK).then_some((row, col))
+    }
+
+    /// Draws the maze into the remaining space, handling pan, zoom and painting.
+    pub(super) fn show(&mut self, ui: &mut egui::Ui, options: &View) -> Pointed {
+        let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        let fitted = Viewport::fit(self.size, area.size());
+        if self.follow_fit {
+            self.view = fitted;
+        }
+
+        let pans = if options.painting {
+            response.dragged_by(PointerButton::Secondary) || response.dragged_by(PointerButton::Middle)
+        } else {
+            response.dragged()
+        };
+        if pans {
+            self.view.offset += response.drag_delta();
+            self.follow_fit = false;
+        }
+        let pointer = response.hover_pos();
+        if let Some(pointer) = pointer {
+            let factor = ui.input(|i| i.zoom_delta() * (i.smooth_scroll_delta().y * SCROLL_ZOOM).exp());
+            if factor != 1.0 {
+                self.view.zoom_at(factor, pointer - area.min, fitted.scale);
+                self.follow_fit = false;
+            }
+        }
+
+        let painter = ui.painter_at(area);
+        painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
+        painter.add(Shape::Mesh(match options.light {
+            Some(light) => Arc::new(self.build_mesh(area.min, Some((&options.effects, light)))),
+            None => self.mesh(area.min),
+        }));
+        if options.perimeter {
+            let inset = Vec2::splat(perimeter_inset(1.0));
+            let corner = |world: Vec2| area.min + self.view.offset + world * self.view.scale;
+            painter.rect_stroke(
+                Rect::from_min_max(corner(inset), corner(self.size - inset)),
+                0.0,
+                Stroke::new(1.0, color(self.scheme.color_perimeter)),
+                StrokeKind::Middle,
+            );
+        }
+
+        let hovered = pointer.and_then(|p| self.cell_under(area, p));
+        let (painted, stroke_ended) = self.paint_stroke(ui, &response, area, options.painting);
+        Pointed {
+            hovered,
+            clicked: hovered.filter(|_| response.clicked()),
+            painted,
+            stroke_ended,
+        }
+    }
+
+    fn cell_under(&self, area: Rect, pointer: Pos2) -> Option<(usize, usize)> {
+        self.cell_at(self.view.to_world(pointer - area.min))
+    }
+
+    /// Cells crossed since the last frame while the primary button is held.
+    fn paint_stroke(
+        &mut self,
+        ui: &egui::Ui,
+        response: &egui::Response,
+        area: Rect,
+        painting: bool,
+    ) -> (Vec<(usize, usize)>, bool) {
+        let down = painting && response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down());
+        let Some(now) = response.interact_pointer_pos().filter(|_| down) else {
+            // A press and release within one frame arrives only as a click.
+            if painting && response.clicked() && self.stroke.is_none() {
+                let cell = response.interact_pointer_pos().and_then(|p| self.cell_under(area, p));
+                return (cell.into_iter().collect(), true);
+            }
+            return (vec![], self.stroke.take().is_some());
+        };
+        let from = self.stroke.replace(now).unwrap_or(now);
+        let samples = (from.distance(now) / STROKE_SPACING).ceil().max(1.0) as usize;
+        let mut cells: Vec<_> = (1..=samples)
+            .filter_map(|i| self.cell_under(area, from.lerp(now, i as f32 / samples as f32)))
+            .collect();
+        cells.dedup();
+        (cells, false)
+    }
+
+    /// A triangle fan per cell; void cells are left to the background.
+    fn build_mesh(&self, origin: Pos2, light: Option<(&EffectOptions, Light)>) -> Mesh {
+        let focus = light.map(|(_, light)| centre(&self.polygons[light.cell.row * self.maze.cols() + light.cell.col]));
+        let mut mesh = Mesh::default();
+        let mut corners = vec![];
+        let cells = self.maze.data.iter().flatten().zip(&self.polygons).zip(self.fills());
+        for (index, ((cell, polygon), mut fill)) in cells.enumerate() {
+            if !matches!(*cell, OPEN | BLOCK) {
+                continue;
+            }
+            corners.clone_from(polygon);
+            if let (Some((effects, light)), Some(focus)) = (light, focus) {
+                let position = (index / self.maze.cols(), index % self.maze.cols());
+                fill = light_cell(effects, light, focus, position, fill, &mut corners);
+            }
+            let base = mesh.vertices.len() as u32;
+            mesh.vertices.extend(corners.iter().map(|&(x, y)| epaint::Vertex {
+                pos: origin + self.view.offset + vec2(x, y) * self.view.scale,
+                uv: epaint::WHITE_UV,
+                color: fill,
+            }));
+            for i in 1..corners.len() as u32 - 1 {
+                mesh.indices.extend([base, base + i, base + i + 1]);
+            }
+        }
+        mesh
+    }
+
+    fn mesh(&mut self, origin: Pos2) -> Arc<Mesh> {
+        if let Some((view, at, mesh)) = &self.mesh
+            && *view == self.view
+            && *at == origin
+        {
+            return mesh.clone();
+        }
+        let mesh = Arc::new(self.build_mesh(origin, None));
+        self.mesh = Some((self.view, origin, mesh.clone()));
+        mesh
+    }
+}
+
+fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
+    let Some(mark) = mark else {
+        return color(match cell {
+            OPEN => scheme.color_open,
+            BLOCK => scheme.color_block,
+            _ => scheme.color_bg,
+        });
+    };
+    match mark {
+        Mark::Open => color(scheme.color_open),
+        Mark::Block => color(scheme.color_block),
+        Mark::Source => color(scheme.color_source),
+        Mark::Destination => color(scheme.color_destination),
+        Mark::Visiting(rank) => {
+            let age = Rank::MAX.saturating_sub(rank) as f32 / GRADIENT_STEPS;
+            mix(color(scheme.color_visiting_peak), color(scheme.color_visiting), age)
+        }
+        Mark::Traversed => color(scheme.color_traversed),
+        Mark::Path => color(scheme.color_path),
+        Mark::BestPath => mix(color(scheme.color_path), Color32::WHITE, 0.55),
+    }
+}
+
+fn centre(points: &[Point]) -> Point {
+    let sum = points.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0, a.1 + p.1));
+    (sum.0 / points.len() as f32, sum.1 / points.len() as f32)
+}
+
+fn mix(from: Color32, to: Color32, amount: f32) -> Color32 {
+    from.lerp_to_gamma(to, amount.clamp(0.0, 1.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cli::ArgEffect;
+    use crate::maze::{UnitShape, VOID};
+    use clap::ValueEnum;
+
+    #[test]
+    fn mesh_and_hit_test_skip_void_cells() {
+        for shape in UnitShape::ALL {
+            let mut maze = Maze::new(shape, 3, 4, OPEN);
+            maze.data[0][0] = VOID;
+            let canvas = Canvas::new(maze, &ColorScheme::default());
+            let mesh = canvas.build_mesh(Pos2::ZERO, None);
+            let visible: usize = canvas.polygons[1..].iter().map(Vec::len).sum();
+            assert_eq!(mesh.vertices.len(), visible, "{shape}");
+            assert!(mesh.is_valid(), "{shape}");
+
+            let at = |i: usize| canvas.cell_at(centre(&canvas.polygons[i]));
+            assert_eq!(at(5), Some((1, 1)), "{shape}");
+            assert_ne!(at(0), Some((0, 0)), "{shape}");
+
+            let light = Light {
+                cell: canvas.node(1, 1).unwrap(),
+                time: 1.0,
+                glow: Color32::WHITE,
+            };
+            let effects = EffectOptions::from_args(ArgEffect::value_variants());
+            let lit = canvas.build_mesh(Pos2::ZERO, Some((&effects, light)));
+            assert!(lit.is_valid(), "{shape}");
+            assert_eq!(lit.vertices.len(), mesh.vertices.len(), "{shape}");
+            assert_ne!(lit.vertices, mesh.vertices, "{shape}");
+        }
+    }
+}

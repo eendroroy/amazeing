@@ -1,0 +1,196 @@
+//! Named sets of settings, kept as TOML files in the user's configuration folder.
+
+use crate::file::write_atomically;
+use crate::gui::forms::{CreateForm, MAX_SIDE, SolveForm};
+use crate::gui::lighting::Effects;
+use crate::maze::UnitShape;
+use clap::ValueEnum;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+
+/// Settings that are not part of the Create and Solve forms.
+#[derive(Debug, Clone)]
+pub(super) struct Look {
+    pub(super) theme: String,
+    pub(super) effects: Effects,
+    pub(super) speed: f32,
+    pub(super) perimeter: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Preset {
+    shape: String,
+    rows: usize,
+    cols: usize,
+    generator: String,
+    generator_heuristic: String,
+    weighting: String,
+    jumble: u32,
+    extra_loops: usize,
+    solver: String,
+    solver_heuristic: String,
+    all_paths: bool,
+    max_paths: usize,
+    theme: String,
+    effects: Vec<String>,
+    speed: f32,
+    perimeter: bool,
+}
+
+/// Where presets live, if the environment names a home for them.
+pub(super) fn folder() -> Option<PathBuf> {
+    let set = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = if cfg!(windows) {
+        set("APPDATA")
+    } else {
+        set("XDG_CONFIG_HOME").or_else(|| set("HOME").map(|home| home.join(".config")))
+    };
+    Some(base?.join("amazeing").join("presets"))
+}
+
+fn file(folder: &Path, name: &str) -> Result<PathBuf, String> {
+    let valid = |c: char| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_');
+    if name.is_empty() || !name.chars().all(valid) {
+        return Err("A preset name may use letters, digits, spaces, '-' and '_'.".to_owned());
+    }
+    Ok(folder.join(format!("{name}.toml")))
+}
+
+/// Names of the saved presets, sorted.
+pub(super) fn list(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|e| e == "toml"))
+        .filter_map(|path| Some(path.file_stem()?.to_str()?.to_owned()))
+        .collect();
+    names.sort();
+    names
+}
+
+fn name_of(value: &impl ValueEnum) -> String {
+    value.to_possible_value().expect("no value is hidden").get_name().to_owned()
+}
+
+fn parse<T: ValueEnum>(value: &str) -> Result<T, String> {
+    T::from_str(value, true).map_err(|_| format!("unknown value '{value}'"))
+}
+
+pub(super) fn save(
+    folder: &Path,
+    name: &str,
+    create: &CreateForm,
+    solve: &SolveForm,
+    look: &Look,
+) -> Result<(), String> {
+    let path = file(folder, name)?;
+    let preset = Preset {
+        shape: create.shape.to_string(),
+        rows: create.rows,
+        cols: create.cols,
+        generator: name_of(&create.generator),
+        generator_heuristic: name_of(&create.heuristic),
+        weighting: name_of(&create.direction),
+        jumble: create.jumble,
+        extra_loops: create.extra_cycles,
+        solver: name_of(&solve.solver),
+        solver_heuristic: name_of(&solve.heuristic),
+        all_paths: solve.all_paths,
+        max_paths: solve.max_paths,
+        theme: look.theme.clone(),
+        effects: look.effects.0.iter().map(name_of).collect(),
+        speed: look.speed,
+        perimeter: look.perimeter,
+    };
+    let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
+    fs::create_dir_all(folder)
+        .and_then(|()| write_atomically(&path, |temporary| fs::write(temporary, &text)))
+        .map_err(|e| format!("could not save '{}': {e}", path.display()))
+}
+
+/// Reads a preset. Nothing is changed by the caller unless the whole file is valid.
+pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, Look), String> {
+    let path = file(folder, name)?;
+    let invalid = |e: String| format!("invalid preset '{}': {e}", path.display());
+    let text = fs::read_to_string(&path).map_err(|e| format!("could not read '{}': {e}", path.display()))?;
+    let preset: Preset = toml::from_str(&text).map_err(|e| invalid(e.to_string()))?;
+
+    let create = CreateForm {
+        shape: UnitShape::from_str(&preset.shape).map_err(invalid)?,
+        rows: preset.rows.clamp(1, MAX_SIDE),
+        cols: preset.cols.clamp(1, MAX_SIDE),
+        generator: parse(&preset.generator).map_err(invalid)?,
+        heuristic: parse(&preset.generator_heuristic).map_err(invalid)?,
+        direction: parse(&preset.weighting).map_err(invalid)?,
+        jumble: preset.jumble,
+        extra_cycles: preset.extra_loops,
+    };
+    let solve = SolveForm {
+        solver: parse(&preset.solver).map_err(invalid)?,
+        heuristic: parse(&preset.solver_heuristic).map_err(invalid)?,
+        all_paths: preset.all_paths,
+        max_paths: preset.max_paths.max(1),
+    };
+    let effects = preset
+        .effects
+        .iter()
+        .map(|e| parse(e))
+        .collect::<Result<_, _>>()
+        .map_err(invalid)?;
+    let look = Look {
+        theme: preset.theme,
+        effects: Effects(effects),
+        speed: if preset.speed.is_finite() { preset.speed } else { 200.0 },
+        perimeter: preset.perimeter,
+    };
+    Ok((create, solve, look))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cli::ArgEffect;
+    use crate::engine::{GeneratorKind, SolverKind};
+
+    #[test]
+    fn presets_round_trip_and_reject_bad_input() {
+        let folder = std::env::temp_dir().join(format!("amazeing-presets-{}", std::process::id()));
+        assert!(list(&folder).is_empty());
+        let create = CreateForm {
+            shape: UnitShape::OctagonSquare,
+            rows: 12,
+            generator: GeneratorKind::AStar,
+            ..Default::default()
+        };
+        let solve = SolveForm {
+            solver: SolverKind::GreedyBestFirst,
+            all_paths: true,
+            ..Default::default()
+        };
+        let look = Look {
+            theme: "parchment".to_owned(),
+            effects: Effects(vec![ArgEffect::FishEye, ArgEffect::Torch]),
+            speed: 50.0,
+            perimeter: true,
+        };
+        save(&folder, "my one", &create, &solve, &look).unwrap();
+        assert_eq!(list(&folder), ["my one"]);
+
+        let (create_read, solve_read, look_read) = load(&folder, "my one").unwrap();
+        assert_eq!((create_read.shape, create_read.rows), (UnitShape::OctagonSquare, 12));
+        assert_eq!(create_read.generator, GeneratorKind::AStar);
+        assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
+        assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment", 50.0, true));
+        assert_eq!(look_read.effects.0, look.effects.0);
+
+        for name in ["", "../up", "a/b", "dot."] {
+            assert!(save(&folder, name, &create, &solve, &look).is_err(), "{name}");
+        }
+        fs::write(folder.join("broken.toml"), "shape = 'circle'").unwrap();
+        assert!(load(&folder, "broken").is_err());
+        fs::remove_dir_all(folder).unwrap();
+    }
+}

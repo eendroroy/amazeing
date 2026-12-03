@@ -1,0 +1,92 @@
+//! Maze drawings as SVG.
+
+use crate::cli::ColorScheme;
+use crate::geometry::{factory_for, perimeter_inset};
+use crate::maze::{BLOCK, Maze, Node, OPEN};
+use std::fmt::Write;
+
+/// Draws the maze as the window does. A non-empty `path` is highlighted, with its first and
+/// last cells shown as the source and destination.
+pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, zoom: f32, show_perimeter: bool, path: &[Node]) -> String {
+    let factory = factory_for(maze.unit_shape, zoom);
+    let (width, height) = factory.wh_for(maze.rows(), maze.cols());
+
+    let mut fills: Vec<Vec<u32>> = maze
+        .data
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|&cell| match cell {
+                    OPEN => scheme.color_open,
+                    BLOCK => scheme.color_block,
+                    _ => scheme.color_bg,
+                })
+                .collect()
+        })
+        .collect();
+    for node in path {
+        fills[node.row][node.col] = scheme.color_path;
+    }
+    if let (Some(source), Some(destination)) = (path.first(), path.last()) {
+        fills[source.row][source.col] = scheme.color_source;
+        fills[destination.row][destination.col] = scheme.color_destination;
+    }
+
+    let mut svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" \
+         viewBox=\"0 0 {width} {height}\">\n<rect width=\"100%\" height=\"100%\" fill=\"#{:06x}\"/>\n",
+        scheme.color_bg
+    );
+    for (r, row) in fills.iter().enumerate() {
+        for (c, &fill) in row.iter().enumerate() {
+            // Void cells already match the background.
+            if fill == scheme.color_bg {
+                continue;
+            }
+            svg.push_str("<polygon points=\"");
+            for (i, (x, y)) in factory.polygon(r, c).into_iter().enumerate() {
+                let separator = if i == 0 { "" } else { " " };
+                let _ = write!(svg, "{separator}{x:.2},{y:.2}");
+            }
+            let _ = writeln!(svg, "\" fill=\"#{fill:06x}\"/>");
+        }
+    }
+    if show_perimeter {
+        let inset = perimeter_inset(zoom);
+        let _ = writeln!(
+            svg,
+            "<rect x=\"{inset}\" y=\"{inset}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#{:06x}\"/>",
+            width as f32 - 2. * inset,
+            height as f32 - 2. * inset,
+            scheme.color_perimeter
+        );
+    }
+    svg.push_str("</svg>\n");
+    svg
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::maze::{NodeFactory, UnitShape, VOID};
+
+    #[test]
+    fn svg_has_one_polygon_per_visible_cell_for_every_shape() {
+        let scheme = ColorScheme::default();
+        for shape in UnitShape::ALL {
+            let mut maze = Maze::new(shape, 5, 6, OPEN);
+            maze.data[0][0] = VOID;
+            maze.data[0][1] = BLOCK;
+            let factory = NodeFactory::new(5, 6);
+            let path = [factory.at(1, 0).unwrap(), factory.at(1, 1).unwrap(), factory.at(1, 2).unwrap()];
+
+            let svg = to_svg(&maze, &scheme, 1.0, true, &path);
+
+            assert_eq!(svg.matches("<polygon").count(), 29, "{shape}");
+            for color in [scheme.color_path, scheme.color_source, scheme.color_destination] {
+                assert_eq!(svg.matches(&format!("fill=\"#{color:06x}\"")).count(), 1, "{shape}");
+            }
+            assert!(svg.contains("stroke=") && svg.ends_with("</svg>\n"), "{shape}");
+        }
+    }
+}

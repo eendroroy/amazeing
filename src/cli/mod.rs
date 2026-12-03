@@ -2,16 +2,9 @@ mod args;
 mod colors;
 #[cfg(test)]
 mod completions;
-mod config;
-mod context;
-mod prompt;
-
-pub(crate) mod conversions;
+mod conversions;
 
 pub(crate) use args::{
-    AmazeingArgs, ArgCommand, ArgEffect, ArgHeuristic, ArgProcedure, ArgUnitShape, ArgWeightDirection, CreateArgs,
-    SolveArgs, SolveCoordinate, ViewArgs,
+    AmazeingArgs, ArgCommand, ArgEffect, ArgHeuristic, ArgWeightDirection, ExportArgs, GuiArgs, SolveCoordinate,
 };
-pub(crate) use colors::{ColorScheme, Colors};
-pub(crate) use context::{AmazeingContext, ContextType, EffectOptions};
-pub(crate) use prompt::parse_or_prompt;
+pub(crate) use colors::ColorScheme;

@@ -1,35 +1,74 @@
-use crate::cli::{ColorScheme, Colors};
-use crate::maze::Maze;
-use crate::render::helper::load_maze_from_file;
-use macroquad::miniquad::window::set_window_size;
-use std::path::{Path, PathBuf};
-
-/// Resize the application window; adds 30px at the bottom for status/title bar.
-pub(super) fn set_screen_size((width, height): (u32, u32)) {
-    set_window_size(width, height + 30);
-}
+use crate::cli::{ColorScheme, SolveCoordinate};
+use crate::file::load_maze_from_file;
+use crate::maze::{Maze, Node, NodeFactory, OPEN};
+use std::path::Path;
 
 /// Load a maze, or exit with a readable message when the file is unusable.
 pub(super) fn load_maze(path: &Path) -> Maze {
     load_maze_from_file(path).unwrap_or_else(|message| exit_with(&message))
 }
 
-fn exit_with(message: &str) -> ! {
+/// The scheme named with `--colors`, if any.
+pub(super) fn load_scheme(path: Option<&Path>) -> Option<ColorScheme> {
+    path.map(|path| ColorScheme::load(path).unwrap_or_else(|message| exit_with(&message)))
+}
+
+pub(super) fn exit_with(message: &str) -> ! {
     clap::Error::raw(clap::error::ErrorKind::InvalidValue, format!("{message}\n")).exit()
 }
 
-/// Build a `Colors` palette from an optional scheme file, or fall back to defaults.
-pub(super) fn get_colors(rows: usize, cols: usize, scheme_path: Option<&PathBuf>) -> Colors {
-    let steps = gradient_steps(rows, cols);
-    match scheme_path {
-        Some(path) => {
-            let scheme = ColorScheme::load(path.as_path()).unwrap_or_else(|message| exit_with(&message));
-            Colors::from(scheme, steps)
-        }
-        None => Colors::new(steps),
+pub(super) fn resolve_node(
+    maze: &Maze,
+    coordinate: Option<SolveCoordinate>,
+    flag: &str,
+) -> Result<Option<Node>, clap::Error> {
+    let Some(coordinate) = coordinate else {
+        return Ok(None);
+    };
+    let node = NodeFactory::new(maze.rows(), maze.cols())
+        .at(coordinate.row, coordinate.col)
+        .ok_or_else(|| {
+            clap::Error::raw(
+                clap::error::ErrorKind::ValueValidation,
+                format!(
+                    "{flag} {},{} is outside the {}x{} maze",
+                    coordinate.row,
+                    coordinate.col,
+                    maze.rows(),
+                    maze.cols()
+                ),
+            )
+        })?;
+    if maze[node] != OPEN {
+        return Err(clap::Error::raw(
+            clap::error::ErrorKind::ValueValidation,
+            format!("{flag} {},{} is not an open cell", coordinate.row, coordinate.col),
+        ));
     }
+    Ok(Some(node))
 }
 
-fn gradient_steps(rows: usize, cols: usize) -> usize {
-    ((rows + cols) as f32 * 0.25).clamp(8., 64.) as usize
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::maze::{BLOCK, UnitShape, VOID};
+
+    #[test]
+    fn endpoints_must_be_open_and_inside_maze() {
+        let mut maze = Maze::new(UnitShape::Square, 2, 3, OPEN);
+        let factory = NodeFactory::new(2, 3);
+        maze[factory.at(0, 1).unwrap()] = BLOCK;
+        maze[factory.at(1, 1).unwrap()] = VOID;
+        assert_eq!(resolve_node(&maze, None, "--start").unwrap(), None);
+        assert_eq!(resolve_node(&maze, Some(SolveCoordinate { row: 1, col: 2 }), "--start").unwrap(), factory.at(1, 2));
+        for coordinate in [
+            SolveCoordinate { row: 2, col: 0 },
+            SolveCoordinate { row: 0, col: 3 },
+            SolveCoordinate { row: 0, col: 1 },
+            SolveCoordinate { row: 1, col: 1 },
+        ] {
+            let error = resolve_node(&maze, Some(coordinate), "--end").unwrap_err().to_string();
+            assert!(error.contains("--end"));
+        }
+    }
 }

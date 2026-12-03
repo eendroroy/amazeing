@@ -1,0 +1,749 @@
+//! The `eframe` front end: open, create and solve mazes.
+
+mod canvas;
+mod capture;
+mod effects;
+mod files;
+mod forms;
+mod hit_grid;
+mod lighting;
+mod presets;
+mod session;
+mod themes;
+mod viewport;
+
+use crate::cli::{ArgEffect, ColorScheme};
+use crate::file::{load_maze_from_file, write_atomically};
+use crate::maze::{BLOCK, Maze, OPEN};
+use crate::svg::to_svg;
+use clap::ValueEnum;
+use eframe::egui;
+use files::{maze_files, starting_folder};
+use forms::{CreateForm, SolveForm};
+use lighting::{Effects, Light};
+use presets::Look;
+use session::Session;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+pub(crate) struct Options {
+    pub(crate) maze: Option<(PathBuf, Maze)>,
+    /// The scheme given on the command line.
+    pub(crate) scheme: Option<ColorScheme>,
+    pub(crate) show_perimeter: bool,
+}
+
+pub(crate) fn run(options: Options) -> Result<(), String> {
+    let native = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("Amazeing")
+            .with_app_id("amazeing")
+            .with_inner_size([1200.0, 800.0])
+            .with_icon(Arc::new(icon())),
+        multisampling: 4,
+        ..Default::default()
+    };
+    eframe::run_native("amazeing", native, Box::new(|_| Ok(Box::new(App::new(options)))))
+        .map_err(|error| error.to_string())
+}
+
+fn icon() -> egui::IconData {
+    let image = image::load_from_memory(include_bytes!("icon/icon_64x64.png"))
+        .expect("the bundled icon is a PNG")
+        .to_rgba8();
+    egui::IconData {
+        width: image.width(),
+        height: image.height(),
+        rgba: image.into_raw(),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Tab {
+    Files,
+    Create,
+    Solve,
+    Edit,
+    Settings,
+}
+
+/// Something that would throw away unsaved changes, waiting for the user to agree.
+#[derive(Debug, Clone)]
+enum Discard {
+    Load(PathBuf),
+    NewGrid,
+    Close,
+}
+
+struct App {
+    confirm: Option<Discard>,
+    close_confirmed: bool,
+    /// Where the maze is drawn, for PNG snapshots.
+    canvas_area: egui::Rect,
+    captured: (Sender<capture::Saved>, Receiver<capture::Saved>),
+    notice: Option<String>,
+    tab: Tab,
+    folder: String,
+    files: Vec<PathBuf>,
+    session: Option<Session>,
+    create: CreateForm,
+    solve: SolveForm,
+    /// Animation speed in trace steps per second.
+    speed: f32,
+    save_as: String,
+    /// An existing file that a second press of Save will overwrite.
+    overwrite: Option<PathBuf>,
+    /// The `--colors` scheme, offered alongside the built-in themes.
+    custom: Option<ColorScheme>,
+    theme: String,
+    scheme: ColorScheme,
+    effects: Effects,
+    show_perimeter: bool,
+    presets: Vec<String>,
+    preset_name: String,
+    error: Option<String>,
+}
+
+impl App {
+    fn new(options: Options) -> Self {
+        let folder = starting_folder(options.maze.as_ref().map(|(path, _)| path.as_path()));
+        let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
+        let scheme = options.scheme.clone().unwrap_or_default();
+        let mut app = Self {
+            confirm: None,
+            close_confirmed: false,
+            canvas_area: egui::Rect::NOTHING,
+            captured: channel(),
+            notice: None,
+            tab: Tab::Files,
+            folder: folder.display().to_string(),
+            files: vec![],
+            session: None,
+            create: CreateForm::default(),
+            solve: SolveForm::default(),
+            speed: 200.0,
+            save_as: String::new(),
+            overwrite: None,
+            custom: options.scheme,
+            theme: theme.to_owned(),
+            scheme,
+            effects: Effects::default(),
+            presets: presets::folder().map(|f| presets::list(&f)).unwrap_or_default(),
+            preset_name: String::new(),
+            show_perimeter: options.show_perimeter,
+            error: None,
+        };
+        app.list_files();
+        if let Some((path, maze)) = options.maze {
+            app.show(path, maze);
+        }
+        app
+    }
+
+    fn list_files(&mut self) {
+        match maze_files(Path::new(&self.folder)) {
+            Ok(files) => {
+                self.files = files;
+                self.error = None;
+            }
+            Err(error) => {
+                self.files.clear();
+                self.error = Some(error);
+            }
+        }
+    }
+
+    fn show(&mut self, path: PathBuf, maze: Maze) {
+        self.save_as = path.display().to_string();
+        self.session = Some(Session::open(path, maze, &self.scheme));
+        self.overwrite = None;
+        self.error = None;
+    }
+
+    /// Shows the maze at `path`; on failure the current one stays.
+    fn load(&mut self, path: PathBuf) {
+        match load_maze_from_file(&path) {
+            Ok(maze) => self.show(path, maze),
+            Err(error) => self.error = Some(error),
+        }
+    }
+
+    /// Carries out `action`, first asking if it would lose unsaved changes.
+    fn request(&mut self, ctx: &egui::Context, action: Discard) {
+        if self.session.as_ref().is_some_and(|session| session.unsaved) {
+            self.confirm = Some(action);
+        } else {
+            self.perform(ctx, action);
+        }
+    }
+
+    fn perform(&mut self, ctx: &egui::Context, action: Discard) {
+        self.notice = None;
+        match action {
+            Discard::Load(path) => self.load(path),
+            Discard::NewGrid => self.new_grid(),
+            Discard::Close => {
+                self.close_confirmed = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+
+    fn confirm_dialog(&mut self, ctx: &egui::Context) {
+        let Some(action) = self.confirm.clone() else { return };
+        let mut answer = None;
+        let modal = egui::Modal::new(egui::Id::unique("discard")).show(ctx, |ui| {
+            ui.label("This maze has unsaved changes.");
+            ui.horizontal(|ui| {
+                if ui.button("Discard them").clicked() {
+                    answer = Some(true);
+                }
+                if ui.button("Cancel").clicked() {
+                    answer = Some(false);
+                }
+            });
+        });
+        if modal.should_close() {
+            answer = answer.or(Some(false));
+        }
+        if let Some(discard) = answer {
+            self.confirm = None;
+            if discard {
+                self.perform(ctx, action);
+            }
+        }
+    }
+
+    /// Whether `path` may be written; an existing other file needs a second request.
+    fn may_write(&mut self, path: &Path, own: bool) -> bool {
+        if path.exists() && !own && self.overwrite.as_deref() != Some(path) {
+            self.error = Some(format!("'{}' exists. Press again to overwrite it.", path.display()));
+            self.overwrite = Some(path.to_owned());
+            return false;
+        }
+        self.overwrite = None;
+        self.error = None;
+        true
+    }
+
+    fn export_svg(&mut self) {
+        let path = PathBuf::from(self.save_as.trim()).with_extension("svg");
+        if self.session.is_none() || !self.may_write(&path, false) {
+            return;
+        }
+        let Some(session) = &self.session else { return };
+        let svg = to_svg(&session.canvas.maze, &self.scheme, 1.0, self.show_perimeter, session.route());
+        match write_atomically(&path, |temporary| std::fs::write(temporary, &svg)) {
+            Ok(()) => self.notice = Some(format!("Exported {}", path.display())),
+            Err(error) => self.error = Some(format!("could not write '{}': {error}", path.display())),
+        }
+    }
+
+    fn save_image(&self, ctx: &egui::Context) {
+        let Some(session) = &self.session else { return };
+        let millis = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
+        let maze = &session.canvas.maze;
+        let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());
+        capture::save_png(ctx, self.canvas_area, PathBuf::from(name), self.captured.0.clone());
+    }
+
+    fn new_grid(&mut self) {
+        let CreateForm { shape, rows, cols, .. } = self.create;
+        let name = format!("maze_{rows}_{cols}_{shape}.maze");
+        self.save_as = Path::new(&self.folder).join(name).display().to_string();
+        self.session = Some(Session::blank(shape, rows, cols, &self.scheme));
+        self.overwrite = None;
+        self.error = None;
+    }
+
+    fn save(&mut self) {
+        let path = PathBuf::from(self.save_as.trim());
+        let own = self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.path.as_ref() == Some(&path));
+        if self.session.is_none() || !self.may_write(&path, own) {
+            return;
+        }
+        let Some(session) = &mut self.session else { return };
+        match session.save(&path) {
+            Ok(()) => {
+                self.notice = Some(format!("Saved {}", path.display()));
+                self.list_files();
+            }
+            Err(error) => self.error = Some(error),
+        }
+    }
+
+    fn set_theme(&mut self, name: &str) {
+        let scheme = if name == themes::CUSTOM {
+            self.custom.clone()
+        } else {
+            themes::bundled(name)
+        };
+        let Some(scheme) = scheme else { return };
+        if let Some(session) = &mut self.session {
+            session.canvas.set_scheme(&scheme);
+        }
+        self.scheme = scheme;
+        self.theme = name.to_owned();
+    }
+
+    fn save_preset(&mut self) {
+        let Some(folder) = presets::folder() else {
+            self.error = Some("No configuration folder is available for presets.".to_owned());
+            return;
+        };
+        let look = Look {
+            theme: self.theme.clone(),
+            effects: self.effects.clone(),
+            speed: self.speed,
+            perimeter: self.show_perimeter,
+        };
+        let name = self.preset_name.trim();
+        match presets::save(&folder, name, &self.create, &self.solve, &look) {
+            Ok(()) => {
+                self.presets = presets::list(&folder);
+                self.error = None;
+            }
+            Err(error) => self.error = Some(error),
+        }
+    }
+
+    fn load_preset(&mut self, name: &str) {
+        let Some(folder) = presets::folder() else { return };
+        match presets::load(&folder, name) {
+            Ok((create, solve, look)) => {
+                self.create = create;
+                self.solve = solve;
+                self.set_theme(&look.theme);
+                self.effects = look.effects;
+                self.speed = look.speed;
+                self.show_perimeter = look.perimeter;
+                self.preset_name = name.to_owned();
+                self.error = None;
+            }
+            Err(error) => self.error = Some(error),
+        }
+    }
+
+    fn shortcuts(&mut self, ui: &egui::Ui) {
+        // Keys typed into a text field are not shortcuts.
+        if ui.ctx().egui_wants_keyboard_input() {
+            return;
+        }
+        let pressed = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.is_none());
+        let command = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.command);
+        if command(egui::Key::I) {
+            self.save_image(ui.ctx());
+        }
+        if command(egui::Key::S) && self.session.as_ref().is_some_and(|s| !s.draft && !s.is_running()) {
+            self.save();
+        }
+        let Some(session) = &mut self.session else { return };
+        if command(egui::Key::Z) && self.tab == Tab::Edit {
+            session.undo();
+        }
+        if pressed(egui::Key::Num0) {
+            session.canvas.fit();
+        }
+        if pressed(egui::Key::R) {
+            session.stop();
+        }
+        if pressed(egui::Key::Space) {
+            if session.is_running() {
+                session.toggle_pause();
+            } else if self.tab == Tab::Create {
+                session.animate_generate(self.create.options());
+            } else if self.tab == Tab::Solve {
+                session.animate_solve(self.solve.options());
+            }
+        }
+    }
+
+    fn toolbar(&mut self, ui: &mut egui::Ui) {
+        let (mut save, mut export, mut image) = (false, false, false);
+        ui.horizontal(|ui| {
+            if ui.add_enabled(self.session.is_some(), egui::Button::new("Fit (0)")).clicked()
+                && let Some(session) = &mut self.session
+            {
+                session.canvas.fit();
+            }
+            ui.checkbox(&mut self.show_perimeter, "Perimeter");
+            image = ui.add_enabled(self.session.is_some(), egui::Button::new("Save PNG")).clicked();
+            if self.session.as_ref().is_some_and(|s| !s.draft && !s.is_running()) {
+                ui.separator();
+                ui.add(egui::TextEdit::singleline(&mut self.save_as).desired_width(360.0));
+                save = ui.button("Save").clicked();
+                export = ui.button("Export SVG").clicked();
+            }
+        });
+        if save {
+            self.save();
+        }
+        if export {
+            self.export_svg();
+        }
+        if image {
+            self.save_image(ui.ctx());
+        }
+    }
+
+    fn side_panel(&mut self, ui: &mut egui::Ui) {
+        let before = self.tab;
+        ui.horizontal(|ui| {
+            for (tab, name) in [
+                (Tab::Files, "Files"),
+                (Tab::Create, "Create"),
+                (Tab::Solve, "Solve"),
+                (Tab::Edit, "Edit"),
+                (Tab::Settings, "Settings"),
+            ] {
+                ui.selectable_value(&mut self.tab, tab, name);
+            }
+        });
+        ui.separator();
+        // Picks made for one purpose do not carry over to another.
+        if self.tab != before
+            && matches!(self.tab, Tab::Create | Tab::Solve | Tab::Edit)
+            && let Some(session) = &mut self.session
+            && !session.is_running()
+        {
+            session.clear_selection();
+        }
+        match self.tab {
+            Tab::Files => self.files_tab(ui),
+            Tab::Create => self.create_tab(ui),
+            Tab::Solve => self.solve_tab(ui),
+            Tab::Edit => self.edit_tab(ui),
+            Tab::Settings => self.settings_tab(ui),
+        }
+    }
+
+    fn edit_tab(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
+            ui.weak("Open or generate a maze to edit it.");
+            return;
+        };
+        ui.weak("Drag to open cells. Hold Shift to block them. Right-drag to pan.");
+        if ui.add_enabled(session.can_undo(), egui::Button::new("Undo")).clicked() {
+            session.undo();
+        }
+        ui.weak("Save with the box in the toolbar.");
+    }
+
+    fn settings_tab(&mut self, ui: &mut egui::Ui) {
+        let mut theme = None;
+        let custom = self.custom.is_some().then_some(themes::CUSTOM);
+        egui::ComboBox::from_label("Theme")
+            .selected_text(self.theme.as_str())
+            .show_ui(ui, |ui| {
+                for name in custom.into_iter().chain(themes::names()) {
+                    if ui.selectable_label(self.theme == name, name).clicked() {
+                        theme = Some(name);
+                    }
+                }
+            });
+        if let Some(name) = theme {
+            self.set_theme(name);
+        }
+
+        ui.separator();
+        ui.label("Animation effects");
+        for effect in ArgEffect::value_variants() {
+            let mut on = self.effects.0.contains(effect);
+            if ui.checkbox(&mut on, effect.to_string()).changed() {
+                if on {
+                    self.effects.0.push(effect.clone());
+                } else {
+                    self.effects.0.retain(|e| e != effect);
+                }
+            }
+        }
+
+        ui.separator();
+        ui.label("Presets");
+        let mut chosen = None;
+        for name in &self.presets {
+            if ui.selectable_label(*name == self.preset_name, name).clicked() {
+                chosen = Some(name.clone());
+            }
+        }
+        if let Some(name) = chosen {
+            self.load_preset(&name);
+        }
+        ui.add(egui::TextEdit::singleline(&mut self.preset_name).hint_text("Preset name"));
+        let named = !self.preset_name.trim().is_empty();
+        if ui.add_enabled(named, egui::Button::new("Save preset")).clicked() {
+            self.save_preset();
+        }
+        ui.weak("Saves the Create, Solve and display settings. The same name is replaced.");
+    }
+
+    fn files_tab(&mut self, ui: &mut egui::Ui) {
+        ui.label("Folder");
+        let edited = ui.text_edit_singleline(&mut self.folder).lost_focus();
+        let refresh = ui.button("Refresh").clicked();
+        if refresh || edited && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            self.list_files();
+        }
+        ui.separator();
+
+        let mut chosen = None;
+        let current = self.session.as_ref().and_then(|session| session.path.as_ref());
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            if self.files.is_empty() {
+                ui.weak("No .maze files here. You can also drop a file on the window.");
+            }
+            for path in &self.files {
+                let name = path.file_stem().unwrap_or_default().to_string_lossy();
+                if ui.selectable_label(current == Some(path), name).clicked() {
+                    chosen = Some(path.clone());
+                }
+            }
+        });
+        if let Some(path) = chosen {
+            self.request(ui.ctx(), Discard::Load(path));
+        }
+    }
+
+    fn create_tab(&mut self, ui: &mut egui::Ui) {
+        self.create.grid_ui(ui);
+        if ui.button("New grid").clicked() {
+            self.request(ui.ctx(), Discard::NewGrid);
+        }
+        ui.separator();
+
+        let Some(session) = self.session.as_mut().filter(|session| session.draft) else {
+            ui.weak("Make a new grid to generate a maze.");
+            return;
+        };
+        self.create.generator_ui(ui);
+        ui.weak("Click cells to add sources. Shift-click to set the destination.");
+        if self.create.needs_destination() {
+            ui.weak("This generator needs a destination.");
+        }
+        let options = self.create.options();
+        let ready = !session.is_running() && options.can_start(&session.selection);
+        ui.horizontal(|ui| {
+            if ui.add_enabled(ready, egui::Button::new("Generate")).clicked() {
+                session.generate(options);
+            }
+            if ui.add_enabled(ready, egui::Button::new("Animate (Space)")).clicked() {
+                session.animate_generate(options);
+            }
+        });
+    }
+
+    fn solve_tab(&mut self, ui: &mut egui::Ui) {
+        let changed = self.solve.ui(ui);
+        ui.separator();
+        let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
+            ui.weak("Open or generate a maze to solve it.");
+            return;
+        };
+        let options = self.solve.options();
+        if changed && !session.is_running() {
+            session.solve(options);
+        }
+        ui.weak("Click an open cell for the source. Shift-click for the destination.");
+        ui.weak("Hold F to move an end with the pointer.");
+        let ready = !session.is_running() && session.selection.endpoints().is_some();
+        ui.horizontal(|ui| {
+            if ui.add_enabled(ready, egui::Button::new("Animate (Space)")).clicked() {
+                session.animate_solve(options);
+            }
+            if ui.button("Clear").clicked() {
+                session.clear_selection();
+            }
+        });
+        if session.path_len() > 0 {
+            ui.label(format!("Path of {} cells.", session.path_len()));
+        }
+    }
+
+    fn playback(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let Some(session) = &mut self.session else { return };
+            let running = session.is_running();
+            let pause = if session.is_paused() { "Resume" } else { "Pause" };
+            if ui.add_enabled(running, egui::Button::new(pause)).clicked() {
+                session.toggle_pause();
+            }
+            if ui.button("Reset (R)").clicked() {
+                session.stop();
+            }
+            let speed = egui::Slider::new(&mut self.speed, 1.0..=20_000.0)
+                .logarithmic(true)
+                .integer()
+                .text("steps per second");
+            ui.add(speed);
+            if session.steps > 0 {
+                ui.label(format!("{} steps", session.steps));
+            }
+            if let Some(message) = &session.message {
+                ui.label(message);
+            }
+        });
+    }
+
+    fn status(&self, ui: &mut egui::Ui, cell: Option<(usize, usize)>) {
+        if let Some(error) = &self.error {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+            return;
+        }
+        if let Some(notice) = &self.notice
+            && cell.is_none()
+        {
+            ui.label(notice);
+            return;
+        }
+        let Some(session) = &self.session else { return };
+        let maze = &session.canvas.maze;
+        let name = match &session.path {
+            _ if session.draft => "new grid".to_owned(),
+            Some(path) if !session.unsaved => path.display().to_string(),
+            _ => "not saved".to_owned(),
+        };
+        let mut text = format!(
+            "{name}  |  {}  |  {} x {}  |  {:.0}%",
+            maze.unit_shape,
+            maze.rows(),
+            maze.cols(),
+            session.canvas.scale() * 100.0
+        );
+        if let Some((row, col)) = cell {
+            text += &format!("  |  cell {row},{col}");
+        }
+        ui.add(egui::Label::new(text).truncate());
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if let Some(path) = ui.input(|i| i.raw.dropped_files.first().map(|file| file.path().to_owned())) {
+            self.request(ui.ctx(), Discard::Load(path));
+        }
+        if ui.input(|i| i.viewport().close_requested())
+            && !self.close_confirmed
+            && self.session.as_ref().is_some_and(|session| session.unsaved)
+        {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.confirm = Some(Discard::Close);
+        }
+        if let Ok(saved) = self.captured.1.try_recv() {
+            match saved {
+                Ok(path) => self.notice = Some(format!("Saved {}", path.display())),
+                Err(error) => self.error = Some(error),
+            }
+        }
+        if self.confirm.is_none() {
+            self.shortcuts(ui);
+        }
+
+        let options = self.solve.options();
+        if let Some(session) = &mut self.session {
+            // A long pause between frames must not turn into a burst of steps.
+            let elapsed = ui.input(|i| i.stable_dt).min(0.1);
+            session.tick(self.speed * elapsed, options);
+        }
+
+        egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
+        egui::Panel::left("side").default_size(260.0).show(ui, |ui| self.side_panel(ui));
+
+        // The status row is filled after the canvas has reported the hovered cell.
+        let mut status = None;
+        egui::Panel::bottom("bottom").show(ui, |ui| {
+            self.playback(ui);
+            let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+            status = Some(ui.allocate_space(size).1);
+        });
+
+        let view = canvas::View {
+            perimeter: self.show_perimeter,
+            painting: self.tab == Tab::Edit,
+            effects: self.effects.options(),
+            light: self
+                .session
+                .as_ref()
+                .and_then(Session::focus)
+                .filter(|_| !self.effects.0.is_empty())
+                .map(|cell| Light {
+                    cell,
+                    time: ui.input(|i| i.time) as f32,
+                    glow: canvas::color(self.scheme.color_visiting_peak),
+                }),
+        };
+        let mut pointed = canvas::Pointed::default();
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ui, |ui| match &mut self.session {
+                Some(session) => {
+                    self.canvas_area = ui.available_rect_before_wrap();
+                    pointed = session.canvas.show(ui, &view);
+                }
+                None => {
+                    ui.painter()
+                        .rect_filled(ui.max_rect(), 0.0, canvas::color(self.scheme.color_bg));
+                    ui.centered_and_justified(|ui| ui.label("Open a maze file or make a new grid."));
+                }
+            });
+
+        if let Some(cell) = pointed.clicked
+            && let Some(session) = &mut self.session
+        {
+            let shift = ui.input(|i| i.modifiers.shift);
+            match self.tab {
+                Tab::Files | Tab::Edit | Tab::Settings => {}
+                Tab::Create => session.pick_for_generation(cell, shift),
+                Tab::Solve => session.pick_for_solving(cell, shift, self.solve.options()),
+            }
+            ui.ctx().request_repaint();
+        }
+
+        // Holding F drags the source, or with Shift the destination, along with the pointer.
+        if self.tab == Tab::Solve
+            && !ui.ctx().egui_wants_keyboard_input()
+            && ui.input(|i| i.key_down(egui::Key::F))
+            && let Some(cell) = pointed.hovered
+            && let Some(session) = &mut self.session
+        {
+            let shift = ui.input(|i| i.modifiers.shift);
+            let current = if shift {
+                session.selection.destination
+            } else {
+                session.selection.source()
+            };
+            if current.is_none_or(|node| (node.row, node.col) != cell) {
+                session.pick_for_solving(cell, shift, self.solve.options());
+                ui.ctx().request_repaint();
+            }
+        }
+
+        if let Some(session) = &mut self.session
+            && view.painting
+        {
+            let value = if ui.input(|i| i.modifiers.shift) { BLOCK } else { OPEN };
+            for &cell in &pointed.painted {
+                session.paint(cell, value);
+            }
+            if pointed.stroke_ended {
+                session.end_stroke();
+            }
+            if !pointed.painted.is_empty() {
+                ui.ctx().request_repaint();
+            }
+        }
+
+        self.confirm_dialog(ui.ctx());
+
+        if let Some(rect) = status {
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.status(ui, pointed.hovered));
+        }
+        // Effects keep moving while a run is paused.
+        if view.light.is_some() || self.session.as_ref().is_some_and(Session::is_busy) {
+            ui.ctx().request_repaint();
+        }
+    }
+}

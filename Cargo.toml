@@ -4,7 +4,7 @@ version = "0.9.1"
 authors = ["indrajit"]
 edition = "2024"
 rust-version = "1.95.0"
-description = "Amazeing is a maze generator/solver application with simulation/visualization."
+description = "Amazeing is a maze generator, solver and editor with animated visualization."
 documentation = "https://docs.rs/amazeing"
 readme = "README.md"
 homepage = "https://eendroroy.github.io/amazeing"
@@ -12,15 +12,15 @@ repository = "https://github.com/eendroroy/amazeing"
 license = "AGPL-3.0"
 keywords = ["maze"]
 categories = ["algorithms", "visualization"]
-exclude = ["target", "tests", "assets"]
+exclude = ["target", "tests", "assets/*", "!assets/scheme", "!assets/maze"]
 
 [dependencies]
-macroquad = "0.4"
 toml = "1"
 serde = { version = "1", features = ["derive"] }
 clap = { version = "4", features = ["color", "derive"] }
 rand = "0.10"
 image = { version = "0.25", default-features = false, features = ["png"] }
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "wayland", "wgpu", "x11"] }
 
 [dev-dependencies]
 clap_complete = "4"
