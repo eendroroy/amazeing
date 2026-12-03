@@ -1,7 +1,11 @@
 use crate::maze::{BLOCK, Maze, MazeData, NodeFactory, OPEN, Terrain, UnitShape, VOID};
-use std::fs::{self, File};
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::fmt::Write;
+#[cfg(not(target_arch = "wasm32"))]
+use std::fs;
+use std::io;
+use std::path::Path;
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::PathBuf;
 use std::str::FromStr;
 
 /// Open cells with terrain, as written in a file.
@@ -9,11 +13,28 @@ const MUD: i8 = 2;
 const WATER: i8 = 3;
 
 pub(crate) fn dump_maze_to_file(path: &Path, maze: &Maze) -> io::Result<()> {
-    write_atomically(path, |temporary| write_maze(temporary, maze))
+    write_bytes(path, maze_text(maze).as_bytes())
+}
+
+/// Writes a whole file. A browser has no file system, so there it is offered as a download
+/// under the path's file name.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_atomically(path, |temporary| {
+        let mut file = fs::File::create(temporary)?;
+        io::Write::write_all(&mut file, bytes)?;
+        file.sync_all()
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    crate::web::download(path, bytes).map_err(io::Error::other)
 }
 
 /// Writes to a temporary file next to `path`, then renames it into place, so a failed write
 /// leaves any existing file untouched.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn write_atomically(path: &Path, write: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(format!(".{}.tmp", std::process::id()));
@@ -26,11 +47,9 @@ pub(crate) fn write_atomically(path: &Path, write: impl FnOnce(&Path) -> io::Res
     saved
 }
 
-fn write_maze(path: &Path, maze: &Maze) -> io::Result<()> {
-    let mut file = File::create(path)?;
-
-    writeln!(file, "{}", maze.unit_shape)?;
-
+/// The contents of a maze file.
+fn maze_text(maze: &Maze) -> String {
+    let mut text = format!("{}\n", maze.unit_shape);
     let node_factory = NodeFactory::new(maze.rows(), maze.cols());
 
     for r in 0..maze.rows() {
@@ -41,27 +60,37 @@ fn write_maze(path: &Path, maze: &Maze) -> io::Result<()> {
                     Terrain::Mud => MUD,
                     Terrain::Water => WATER,
                 };
-                write!(file, "{value: >2}")?;
-                if c < maze.cols() - 1 {
-                    write!(file, " ")?;
-                }
+                let separator = if c < maze.cols() - 1 { " " } else { "" };
+                let _ = write!(text, "{value: >2}{separator}");
             }
         }
         if r < maze.rows() - 1 {
-            writeln!(file)?;
+            text.push('\n');
         }
     }
-    file.sync_all()
+    text
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn read_text(path: &Path) -> io::Result<String> {
+    fs::read_to_string(path)
+}
+
+/// In a browser only the built-in sample mazes can be read by name.
+#[cfg(target_arch = "wasm32")]
+fn read_text(path: &Path) -> io::Result<String> {
+    crate::web::sample(path)
+        .map(str::to_owned)
+        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
 }
 
 /// Reads a maze file, describing what is wrong with it when it cannot be used.
 pub(crate) fn load_maze_from_file(path: &Path) -> Result<Maze, String> {
-    let file_data =
-        fs::read_to_string(path).map_err(|e| format!("could not read maze file '{}': {e}", path.display()))?;
+    let file_data = read_text(path).map_err(|e| format!("could not read maze file '{}': {e}", path.display()))?;
     parse_maze(&file_data).map_err(|e| format!("invalid maze file '{}': {e}", path.display()))
 }
 
-fn parse_maze(file_data: &str) -> Result<Maze, String> {
+pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, String> {
     let mut lines = file_data.lines().enumerate();
     let (_, shape) = lines.next().ok_or("the file is empty")?;
     let unit_shape = UnitShape::from_str(shape.trim())?;

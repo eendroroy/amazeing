@@ -26,6 +26,18 @@ jobs:
       - name: Check benchmarks run
         run: cargo bench --bench benchmarks -- --test
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default stable
+      - name: Clippy for the browser
+        run: cargo clippy --target wasm32-unknown-unknown -- -D warnings
+
   scheme-generator:
     runs-on: ubuntu-latest
     steps:

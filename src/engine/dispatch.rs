@@ -92,9 +92,13 @@ pub(super) fn spawn_all_paths(
 ) -> std::sync::mpsc::Receiver<AllPaths> {
     let maze = maze.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    let search = move || {
         let _ = sender.send(solve_all_paths(&maze, source, destination, max_paths));
-    });
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::spawn(search);
+    #[cfg(target_arch = "wasm32")]
+    search();
     receiver
 }
 

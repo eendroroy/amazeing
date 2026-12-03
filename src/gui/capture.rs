@@ -1,5 +1,6 @@
 //! Saving the maze as it appears on screen to a PNG file.
 
+use crate::file::write_bytes;
 use eframe::egui::{self, Rect};
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
@@ -29,7 +30,12 @@ pub(super) fn save_png(ctx: &egui::Context, area: Rect, path: PathBuf, done: Sen
         let bytes: Vec<u8> = shot.pixels().iter().flat_map(|p| p.to_array()).collect();
         let [width, _] = shot.resolution();
         let (pixels, width, height) = crop(&bytes, width, area);
-        let saved = image::save_buffer(&path, &pixels, width as u32, height as u32, image::ExtendedColorType::Rgba8)
+        let mut png = std::io::Cursor::new(vec![]);
+        let (width, height) = (width as u32, height as u32);
+        let color = image::ExtendedColorType::Rgba8;
+        let saved = image::write_buffer_with_format(&mut png, &pixels, width, height, color, image::ImageFormat::Png)
+            .map_err(|error| error.to_string())
+            .and_then(|()| write_bytes(&path, png.get_ref()).map_err(|error| error.to_string()))
             .map(|()| path)
             .map_err(|error| format!("could not save the image: {error}"));
         let _ = done.send(saved);

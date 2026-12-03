@@ -1,6 +1,6 @@
 //! Named sets of settings, kept as TOML files in the user's configuration folder.
 
-use crate::file::write_atomically;
+use crate::file::write_bytes;
 use crate::gui::forms::{CreateForm, MAX_SIDE, SolveForm};
 use crate::gui::lighting::Effects;
 use crate::maze::UnitShape;
@@ -117,7 +117,7 @@ pub(super) fn save(
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
     fs::create_dir_all(folder)
-        .and_then(|()| write_atomically(&path, |temporary| fs::write(temporary, &text)))
+        .and_then(|()| write_bytes(&path, text.as_bytes()))
         .map_err(|e| format!("could not save '{}': {e}", path.display()))
 }
 

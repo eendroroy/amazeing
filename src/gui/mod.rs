@@ -16,7 +16,7 @@ mod viewport;
 use crate::animation;
 use crate::cli::{ArgEffect, ColorScheme};
 use crate::engine::{SolverKind, load_mask};
-use crate::file::{load_maze_from_file, write_atomically};
+use crate::file::{load_maze_from_file, write_bytes};
 use crate::maze::{BLOCK, Maze, OPEN, Terrain};
 use crate::svg::to_svg;
 use clap::ValueEnum;
@@ -28,6 +28,7 @@ use presets::Look;
 use race::{MAX_LANES, MIN_LANES, Race};
 use session::Session;
 use std::path::{Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -38,6 +39,28 @@ pub(crate) struct Options {
     pub(crate) show_perimeter: bool,
 }
 
+/// Runs `work` off the interface thread; a browser has only that one.
+fn in_background(work: impl FnOnce() + Send + 'static) {
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::spawn(work);
+    #[cfg(target_arch = "wasm32")]
+    work();
+}
+
+/// Shows the app in the page's canvas.
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Result<(), wasm_bindgen::JsValue> {
+    let options = Options {
+        maze: None,
+        scheme: None,
+        show_perimeter: false,
+    };
+    eframe::WebRunner::new()
+        .start(canvas, eframe::WebOptions::default(), Box::new(|_| Ok(Box::new(App::new(options)))))
+        .await
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn run(options: Options) -> Result<(), String> {
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -52,6 +75,7 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn icon() -> egui::IconData {
     let image = image::load_from_memory(include_bytes!("icon/icon_64x64.png"))
         .expect("the bundled icon is a PNG")
@@ -103,12 +127,19 @@ enum Discard {
     Close,
 }
 
+/// Name and contents of a file read by the browser.
+#[cfg(target_arch = "wasm32")]
+type Dropped = (PathBuf, Vec<u8>);
+
 struct App {
     confirm: Option<Discard>,
     close_confirmed: bool,
     /// Where the maze is drawn, for PNG snapshots.
     canvas_area: egui::Rect,
     captured: (Sender<capture::Saved>, Receiver<capture::Saved>),
+    /// Name and contents of a file dropped on the page, once the browser has read it.
+    #[cfg(target_arch = "wasm32")]
+    dropped: (Sender<Dropped>, Receiver<Dropped>),
     notice: Option<String>,
     tab: Tab,
     folder: String,
@@ -147,6 +178,8 @@ impl App {
             close_confirmed: false,
             canvas_area: egui::Rect::NOTHING,
             captured: channel(),
+            #[cfg(target_arch = "wasm32")]
+            dropped: channel(),
             notice: None,
             tab: Tab::Files,
             folder: folder.display().to_string(),
@@ -174,6 +207,37 @@ impl App {
             app.show(path, maze);
         }
         app
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn take_dropped_file(&mut self, ctx: &egui::Context) {
+        if let Some(path) = ctx.input(|i| i.raw.dropped_files.first().map(|file| file.path().to_owned())) {
+            self.request(ctx, Discard::Load(path));
+        }
+    }
+
+    /// A browser reads files in its own time, and shows them without asking about unsaved changes.
+    #[cfg(target_arch = "wasm32")]
+    fn take_dropped_file(&mut self, ctx: &egui::Context) {
+        if let Some(file) = ctx.input(|i| i.raw.dropped_files.first().cloned()) {
+            let (sender, context) = (self.dropped.0.clone(), ctx.clone());
+            wasm_bindgen_futures::spawn_local(async move {
+                if let Ok(bytes) = file.bytes_async().await {
+                    let _ = sender.send((file.path().to_owned(), bytes));
+                    context.request_repaint();
+                }
+            });
+        }
+        if let Ok((path, bytes)) = self.dropped.1.try_recv() {
+            if self.session.as_ref().is_some_and(|session| session.unsaved) {
+                self.error = Some("Save the current maze before dropping another.".to_owned());
+                return;
+            }
+            match crate::file::parse_maze(&String::from_utf8_lossy(&bytes)) {
+                Ok(maze) => self.show(path, maze),
+                Err(error) => self.error = Some(format!("invalid maze file '{}': {error}", path.display())),
+            }
+        }
     }
 
     fn list_files(&mut self) {
@@ -270,7 +334,7 @@ impl App {
         }
         let Some(session) = &self.session else { return };
         let svg = to_svg(&session.canvas.maze, &self.scheme, 1.0, self.show_perimeter, session.route(), &session.heat);
-        match write_atomically(&path, |temporary| std::fs::write(temporary, &svg)) {
+        match write_bytes(&path, svg.as_bytes()) {
             Ok(()) => self.notice = Some(format!("Exported {}", path.display())),
             Err(error) => self.error = Some(format!("could not write '{}': {error}", path.display())),
         }
@@ -292,7 +356,7 @@ impl App {
         let (scheme, perimeter) = (self.scheme.clone(), self.show_perimeter);
         let (options, done) = (self.solve.options(), self.captured.0.clone());
         self.notice = Some("Writing the GIF…".to_owned());
-        std::thread::spawn(move || {
+        in_background(move || {
             let style = animation::Style {
                 scheme: &scheme,
                 zoom: gif_zoom(&maze),
@@ -306,7 +370,7 @@ impl App {
 
     fn save_image(&self, ctx: &egui::Context) {
         let Some(session) = &self.session else { return };
-        let millis = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
+        let millis = web_time::SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
         let maze = &session.canvas.maze;
         let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());
         capture::save_png(ctx, self.canvas_area, PathBuf::from(name), self.captured.0.clone());
@@ -902,9 +966,7 @@ impl App {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        if let Some(path) = ui.input(|i| i.raw.dropped_files.first().map(|file| file.path().to_owned())) {
-            self.request(ui.ctx(), Discard::Load(path));
-        }
+        self.take_dropped_file(ui.ctx());
         if ui.input(|i| i.viewport().close_requested())
             && !self.close_confirmed
             && self.session.as_ref().is_some_and(|session| session.unsaved)

@@ -25,7 +25,11 @@ impl<T> Default for Playback<T> {
 
 impl<T: Send + 'static> Playback<T> {
     pub(super) fn start(&mut self, work: impl FnOnce(&mut dyn FnMut(Trace)) -> T + Send + 'static) {
-        self.events = Some(worker::spawn(work).0);
+        #[cfg(not(target_arch = "wasm32"))]
+        let events = worker::spawn(work).0;
+        #[cfg(target_arch = "wasm32")]
+        let events = worker::collect(work);
+        self.events = Some(events);
         self.paused = false;
     }
 

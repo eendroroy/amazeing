@@ -121,6 +121,9 @@ keep today's files loading unchanged.
 
 ### 5.2 Browser version
 
+**Builds, not yet tried in a browser**; see [browser version](web.md). Instead of the interface described below, runs
+are computed in full and then replayed.
+
 Run the app on GitHub Pages. Needed first:
 
 - Replace `thread::spawn` in `engine/worker.rs` and `engine/dispatch.rs`, probably with a step-by-step algorithm

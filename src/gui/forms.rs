@@ -93,7 +93,10 @@ impl CreateForm {
                 ui.label(label);
             });
         }
-        ui.add(egui::TextEdit::singleline(&mut self.mask).hint_text("Mask PNG (optional)"));
+        // A browser cannot open a path.
+        if cfg!(not(target_arch = "wasm32")) {
+            ui.add(egui::TextEdit::singleline(&mut self.mask).hint_text("Mask PNG (optional)"));
+        }
     }
 
     pub(super) fn generator_ui(&mut self, ui: &mut egui::Ui) {

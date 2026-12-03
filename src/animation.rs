@@ -2,14 +2,13 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::{GenerateOptions, SolveOptions, generation_order, visit_order};
-use crate::file::write_atomically;
+use crate::file::write_bytes;
 use crate::maze::{Maze, Node, OPEN};
 use crate::raster::Painter;
 use crate::svg::cell_colors;
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, RgbImage, buffer::ConvertBuffer};
-use std::fs::File;
-use std::io::{self, BufWriter};
+use std::io;
 use std::path::Path;
 
 /// How a GIF is drawn.
@@ -27,17 +26,19 @@ const LAST_FRAME_MS: u32 = 2000;
 
 /// Writes `count + 1` frames: `draw(i)` for each group and then `draw(count)` held longer.
 fn encode(path: &Path, count: usize, mut draw: impl FnMut(usize) -> RgbImage) -> Result<(), String> {
-    write_atomically(path, |temporary| {
-        let mut encoder = GifEncoder::new_with_speed(BufWriter::new(File::create(temporary)?), 10);
+    let mut encoded = || {
+        let mut bytes = vec![];
+        let mut encoder = GifEncoder::new_with_speed(&mut bytes, 10);
         encoder.set_repeat(Repeat::Infinite).map_err(io::Error::other)?;
         for index in 0..=count {
             let ms = if index == count { LAST_FRAME_MS } else { FRAME_MS };
             let frame = Frame::from_parts(draw(index).convert(), 0, 0, Delay::from_numer_denom_ms(ms, 1));
             encoder.encode_frame(frame).map_err(io::Error::other)?;
         }
-        Ok(())
-    })
-    .map_err(|error| format!("could not write '{}': {error}", path.display()))
+        drop(encoder);
+        write_bytes(path, &bytes)
+    };
+    encoded().map_err(|error: io::Error| format!("could not write '{}': {error}", path.display()))
 }
 
 /// The cells of group `index` when `total` steps are spread over `count` groups.
@@ -125,6 +126,7 @@ mod tests {
     use crate::maze::{NodeFactory, UnitShape};
     use image::AnimationDecoder;
     use image::codecs::gif::GifDecoder;
+    use std::fs::File;
     use std::io::BufReader;
 
     fn frames(path: &Path) -> Vec<Frame> {

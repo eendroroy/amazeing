@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -5,6 +6,7 @@ use std::path::{Path, PathBuf};
 const BUNDLED_MAZES: &str = "assets/maze";
 
 /// The `.maze` files directly inside `folder`, sorted by name.
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn maze_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
     let entries = fs::read_dir(folder).map_err(|e| format!("could not list '{}': {e}", folder.display()))?;
     let mut files: Vec<PathBuf> = entries
@@ -22,6 +24,12 @@ pub(super) fn starting_folder(maze: Option<&Path>) -> PathBuf {
         None if Path::new(BUNDLED_MAZES).is_dir() => PathBuf::from(BUNDLED_MAZES),
         None => PathBuf::from("."),
     }
+}
+
+/// A browser has no folders: the built-in samples are listed whatever the folder.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn maze_files(_: &std::path::Path) -> Result<Vec<std::path::PathBuf>, String> {
+    Ok(crate::web::sample_names().map(Into::into).collect())
 }
 
 #[cfg(test)]

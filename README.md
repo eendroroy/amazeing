@@ -21,7 +21,8 @@ amazeing            # opens the app
 
 - [App guide](docs/gui.md): creating, solving, editing, exporting and shortcuts.
 - [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
-- [Feature plan](docs/roadmap.md): proposed features, in phases.
+- [Browser version](docs/web.md): building it and how it differs.
+- [Feature plan](docs/roadmap.md): what was planned, in phases.
 
 ```sh
 amazeing                                                   # open the app

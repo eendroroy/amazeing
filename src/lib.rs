@@ -1,3 +1,6 @@
+// A browser build has no command line, leaving parts of the library unused.
+#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
+
 mod animation;
 pub mod app;
 pub mod geometry;
@@ -10,3 +13,5 @@ pub(crate) mod file;
 pub(crate) mod gui;
 pub(crate) mod svg;
 pub(crate) mod util;
+#[cfg(target_arch = "wasm32")]
+mod web;

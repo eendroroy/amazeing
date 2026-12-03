@@ -241,7 +241,7 @@ mod tests {
                 maze[f.at(r, c).unwrap()] = BLOCK;
             }
         }
-        let start = std::time::Instant::now();
+        let start = web_time::Instant::now();
         let found = all_simple_paths(&maze, f.at(0, 0).unwrap(), f.at(58, 58).unwrap(), 100);
         assert!(found.truncated);
         assert!(start.elapsed().as_secs() < 5);
