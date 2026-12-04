@@ -40,11 +40,12 @@ You can also drop a maze file on the window.
 
    | Generator | Extra settings |
    |---|---|
-   | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill` | none |
+   | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk` | none |
    | `beam-search` | Heuristic, Jumble |
    | `a-star` | Heuristic, Jumble, Weighting; needs a destination |
 
-3. Optionally set **Extra loops** to open some alternative routes.
+3. Optionally set **Extra loops** to open some alternative routes, or **Braid** to remove about that share of the
+   dead ends, which also adds loops. A few dead ends have no cell that can be opened and stay.
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
    the same shape, size, settings and sources; otherwise each generation draws a new seed.
@@ -56,8 +57,9 @@ See [Algorithms](../README.md#algorithms) for how the generators differ.
 ## Solve a maze
 
 1. On **Solve**, choose a **Solver**: `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`,
-   `dead-end-filling` or `wall-follower`. The last three that are guided by distance (`greedy-best-first`,
-   `beam-search`, `a-star`) also take a **Heuristic**.
+   `dead-end-filling`, `wall-follower`, `bidirectional-bfs` or `weighted-a-star`. Those guided by distance
+   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`) also take a **Heuristic**, and
+   `weighted-a-star` a **Weight**.
 2. Click an open cell for the source and Shift-click another for the destination. The route appears at once and
    follows later changes to the settings.
 3. Hold `F` (source) or `Shift`+`F` (destination) and move the pointer to drag an end around.
@@ -74,12 +76,17 @@ Tick **Show every path** to draw all routes that do not repeat a cell, with the 
 
 For `a-star`, `dijkstra` is safe on every shape, `manhattan` suits square grids and `hex` suits hexagon grids.
 
+`bidirectional-bfs` searches from both ends and finds a shortest route, on average after visiting fewer cells than
+`bfs`; for some ends it visits more. `weighted-a-star` counts the heuristic **Weight** times: higher weights usually visit fewer cells and may give a
+costlier route. With a heuristic that is safe for the shape, the route costs at most **Weight** times the cheapest. A
+weight of 1 is plain `a-star`, and with `dijkstra` the weight has no effect.
+
 ## Race solvers
 
 On **Race**, tick two to four solvers, click a source and Shift-click a destination, then **Start race**. The solvers
 run side by side on the same maze, each taking the same number of steps. The table shows the finishing place, steps,
 cells visited and path length (the visited count and path are known from the start). `Space` pauses, `R` or **Close**
-returns to the maze. Heuristics follow the Solve tab; effects are not shown while racing.
+returns to the maze. Heuristics follow the Solve tab, and the weight of `weighted-a-star` can be set here too; effects are not shown while racing.
 
 ## Play
 
@@ -97,7 +104,7 @@ speed in steps per second. Resetting an unfinished generation brings back the bl
 On **Edit**, drag to open cells and Shift-drag to block them. Pan with the right or middle button here.
 
 Choose **Mud** or **Water** to paint open cells that cost more to cross, and **Plain** to remove it. Only `a-star`
-takes the cost into account; see [weighted terrain](terrain.md). **Undo**
+and `weighted-a-star` take the cost into account; see [weighted terrain](terrain.md). **Undo**
 (`Ctrl`/`Cmd`+`Z`) takes back one stroke at a time.
 
 ## Save and export

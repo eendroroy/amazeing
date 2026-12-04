@@ -745,6 +745,9 @@ impl App {
                 self.race = None;
             }
         }
+        if self.racers.contains(&SolverKind::WeightedAStar) && self.solve.weight_ui(ui) {
+            self.race = None;
+        }
         ui.separator();
         let Some(session) = self.session.as_ref().filter(|session| !session.draft) else {
             ui.weak("Open or generate a maze to race on.");
@@ -869,7 +872,7 @@ impl App {
                 ui.selectable_value(&mut self.brush, terrain, name);
             }
         });
-        ui.weak("Only a-star avoids costly ground; use its dijkstra heuristic for the cheapest route.");
+        ui.weak("Only a-star and weighted-a-star avoid costly ground; a-star with dijkstra finds the cheapest route.");
         if ui.add_enabled(session.can_undo(), egui::Button::new("Undo")).clicked() {
             session.undo();
         }
@@ -1399,6 +1402,43 @@ mod tests {
         app.new_grid();
         assert!(app.error.is_some());
         assert!(!app.session.as_ref().unwrap().draft);
+    }
+
+    #[test]
+    fn no_tab_makes_the_side_panel_wider() {
+        // The panel's width less its margins.
+        const CONTENT_WIDTH: f32 = SIDE_WIDTH - 16.0;
+        let mut app = app();
+        app.show(PathBuf::from("w.maze"), Maze::new(crate::maze::UnitShape::Square, 5, 5, OPEN));
+        let options = app.solve.options();
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_solving((0, 0), false, options);
+        session.pick_for_solving((4, 4), true, options);
+        app.solve.solver = SolverKind::WeightedAStar;
+        app.racers = vec![SolverKind::Bfs, SolverKind::WeightedAStar];
+        app.start_race();
+        let draft = |app: &mut App| {
+            app.create.rows = 9;
+            app.create.cols = 9;
+            app.new_grid();
+        };
+        let check = |app: &mut App, tabs: &[Tab]| {
+            for &tab in tabs {
+                app.tab = tab;
+                let mut width = 0.0;
+                egui::__run_test_ui(|ui| {
+                    let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(CONTENT_WIDTH, 2000.0));
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                        app.side_panel(ui);
+                        width = ui.min_rect().width();
+                    });
+                });
+                assert!(width <= CONTENT_WIDTH + 0.5, "tab {} is {width} wide", tab as u8);
+            }
+        };
+        check(&mut app, &[Tab::Race, Tab::Files, Tab::Solve, Tab::Play, Tab::Edit, Tab::Settings]);
+        draft(&mut app);
+        check(&mut app, &[Tab::Create]);
     }
 
     #[test]

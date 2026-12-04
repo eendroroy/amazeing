@@ -114,6 +114,68 @@ pub fn add_sparse_cycles(maze: &mut Maze, random: &mut Random, limit: usize, pro
     added
 }
 
+/// Removes about `percent` of the dead ends by opening a blocked cell beside each, which adds
+/// loops. Separate areas are never joined and `protected` cells are not opened. Some dead ends
+/// have no cell that can be opened, so a high share may not be reached.
+pub fn braid(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Node]) {
+    if percent == 0 {
+        return;
+    }
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let factory = NodeFactory::new(rows, cols);
+    let index = |node: Node| node.row * cols + node.col;
+    let nodes: Vec<Node> = (0..rows)
+        .flat_map(|row| (0..cols).map(move |col| (row, col)))
+        .filter_map(|(row, col)| factory.at(row, col))
+        .collect();
+    let mut components = Components::new(rows * cols);
+    for &node in nodes.iter().filter(|&&node| maze[node] == OPEN) {
+        for neighbor in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            components.union(index(node), index(neighbor));
+        }
+    }
+    let is_dead_end =
+        |maze: &Maze, node: Node| maze[node] == OPEN && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1;
+    let mut dead_ends: Vec<Node> = nodes.iter().copied().filter(|&node| is_dead_end(maze, node)).collect();
+    let total = dead_ends.len();
+    let wanted = (total * usize::from(percent.min(100))).div_ceil(100);
+    random.shuffle(&mut dead_ends);
+
+    let mut removed = 0;
+    for dead_end in dead_ends {
+        if removed >= wanted {
+            break;
+        }
+        if !is_dead_end(maze, dead_end) {
+            continue;
+        }
+        let area = components.root(index(dead_end));
+        // Cells that lead back into the same area, with how many dead ends each would remove
+        // and how many loops it would add.
+        let mut choices = vec![];
+        for wall in dead_end.neighbours_block_iter(maze, &maze.unit_shape) {
+            if protected.contains(&wall) {
+                continue;
+            }
+            let open: Vec<Node> = wall.neighbours_open_iter(maze, &maze.unit_shape).collect();
+            if open.len() < 2 || open.iter().any(|&node| components.root(index(node)) != area) {
+                continue;
+            }
+            let ends = open.iter().filter(|&&node| is_dead_end(maze, node)).count();
+            choices.push((wall, ends, open.len() - 1));
+        }
+        let Some(&(_, ends, loops)) = choices.iter().max_by_key(|&&(_, ends, loops)| (ends, std::cmp::Reverse(loops)))
+        else {
+            continue;
+        };
+        choices.retain(|&(_, e, l)| (e, l) == (ends, loops));
+        let (wall, ..) = choices[random.below(choices.len())];
+        maze[wall] = OPEN;
+        components.union(index(wall), area);
+        removed += ends;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,6 +322,54 @@ mod tests {
             let before = cycle_rank(&maze);
             assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), increment, &[]), increment, "{shape}");
             assert_eq!(cycle_rank(&maze), before + increment, "{shape}");
+        }
+    }
+
+    fn dead_ends(maze: &Maze) -> usize {
+        crate::engine::maze_stats(maze).dead_ends
+    }
+
+    fn areas(maze: &Maze) -> usize {
+        let open = crate::engine::maze_stats(maze).open;
+        let edges: usize = {
+            let factory = NodeFactory::new(maze.rows(), maze.cols());
+            (0..maze.rows() * maze.cols())
+                .filter_map(|i| factory.at(i / maze.cols(), i % maze.cols()))
+                .filter(|&node| maze[node] == OPEN)
+                .map(|node| node.neighbours_open_iter(maze, &maze.unit_shape).count())
+                .sum::<usize>()
+                / 2
+        };
+        cycle_rank(maze) + open - edges
+    }
+
+    #[test]
+    fn braiding_removes_dead_ends_without_joining_areas() {
+        for shape in UnitShape::ALL {
+            let factory = NodeFactory::new(31, 31);
+            let sources = [factory.at(3, 3).unwrap(), factory.at(27, 27).unwrap()];
+            let mut maze = Maze::new(shape, 31, 31, BLOCK);
+            crate::maze::generator::dfs(&mut maze, &mut Random::new(5), &sources, &mut None);
+            let (before, separate) = (dead_ends(&maze), areas(&maze));
+
+            let mut unchanged = maze.clone();
+            braid(&mut unchanged, &mut Random::new(1), 0, &[]);
+            assert_eq!(unchanged.data, maze.data);
+
+            let braided = |percent| {
+                let mut copy = maze.clone();
+                braid(&mut copy, &mut Random::new(1), percent, &sources);
+                assert_eq!(areas(&copy), separate, "{shape} {percent}%");
+                for (old, new) in maze.data.iter().flatten().zip(copy.data.iter().flatten()) {
+                    assert!(old == new || (*old, *new) == (BLOCK, OPEN));
+                }
+                copy
+            };
+            let (half, full) = (braided(50), braided(100));
+            eprintln!("{shape}: dead ends {before} -> {} -> {}", dead_ends(&half), dead_ends(&full));
+            assert!(dead_ends(&full) < dead_ends(&half), "{shape}");
+            assert!(dead_ends(&half) < before, "{shape}");
+            assert_eq!(braided(100).data, full.data);
         }
     }
 

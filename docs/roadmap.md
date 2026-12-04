@@ -142,9 +142,12 @@ Run the app on GitHub Pages. Needed first:
 - Release housekeeping: raise the version (still 0.9.1 although commands were removed) and write release notes that
   list the removed commands.
 
+## Next: algorithms
+
+The existing algorithms can now be compared, so new ones have their own [plan](algorithms.md).
+
 ## Not planned
 
-- More generators or solvers, until the existing ones can be compared.
 - A different rendering library or custom GPU drawing, unless measurements show the current one is too slow.
 - 3D mazes.
 

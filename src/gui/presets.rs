@@ -1,5 +1,6 @@
 //! Named sets of settings, kept as TOML files in the user's configuration folder.
 
+use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::file::write_bytes;
 use crate::gui::forms::{CreateForm, MAX_SIDE, SolveForm};
 use crate::gui::lighting::Effects;
@@ -29,8 +30,13 @@ struct Preset {
     weighting: String,
     jumble: u32,
     extra_loops: usize,
+    #[serde(default)]
+    braid: u8,
     solver: String,
     solver_heuristic: String,
+    // Missing from presets saved before weighted-a-star.
+    #[serde(default = "default_weight")]
+    solver_weight: f32,
     all_paths: bool,
     max_paths: usize,
     theme: String,
@@ -47,6 +53,10 @@ struct Preset {
     /// The mask image itself, in hexadecimal, so a preset is complete on its own.
     #[serde(default)]
     mask_png: Option<String>,
+}
+
+fn default_weight() -> f32 {
+    DEFAULT_WEIGHT
 }
 
 /// Where presets live, if the environment names a home for them.
@@ -134,8 +144,10 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         weighting: name_of(&create.direction),
         jumble: create.jumble,
         extra_loops: create.extra_cycles,
+        braid: create.braid,
         solver: name_of(&solve.solver),
         solver_heuristic: name_of(&solve.heuristic),
+        solver_weight: solve.weight,
         all_paths: solve.all_paths,
         max_paths: solve.max_paths,
         theme: look.theme.clone(),
@@ -169,6 +181,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         direction: parse(&preset.weighting).map_err(invalid)?,
         jumble: preset.jumble,
         extra_cycles: preset.extra_loops,
+        braid: preset.braid.min(100),
         seed: preset.seed,
         keep_seed: preset.keep_seed,
         mask: String::new(),
@@ -177,6 +190,11 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,
         heuristic: parse(&preset.solver_heuristic).map_err(invalid)?,
+        weight: if preset.solver_weight.is_finite() {
+            preset.solver_weight.clamp(1.0, MAX_WEIGHT)
+        } else {
+            DEFAULT_WEIGHT
+        },
         all_paths: preset.all_paths,
         max_paths: preset.max_paths.max(1),
         heatmap: preset.heatmap.as_deref().map(parse).transpose().map_err(invalid)?,
@@ -210,12 +228,14 @@ mod tests {
             shape: UnitShape::OctagonSquare,
             rows: 12,
             generator: GeneratorKind::AStar,
+            braid: 40,
             seed: u32::MAX,
             keep_seed: true,
             ..Default::default()
         };
         let solve = SolveForm {
             solver: SolverKind::GreedyBestFirst,
+            weight: 3.5,
             all_paths: true,
             heatmap: Some(HeatKind::Distance),
             ..Default::default()
@@ -231,18 +251,19 @@ mod tests {
 
         let (create_read, solve_read, look_read) = load(&folder, "my one").unwrap();
         assert_eq!((create_read.shape, create_read.rows), (UnitShape::OctagonSquare, 12));
-        assert_eq!(create_read.generator, GeneratorKind::AStar);
-        assert_eq!(solve_read.heatmap, Some(HeatKind::Distance));
+        assert_eq!((create_read.generator, create_read.braid), (GeneratorKind::AStar, 40));
+        assert_eq!((solve_read.heatmap, solve_read.weight), (Some(HeatKind::Distance), 3.5));
         assert_eq!((create_read.seed, create_read.keep_seed), (u32::MAX, true));
 
         let saved = fs::read_to_string(folder.join("my one.toml")).unwrap();
         let old: String = saved
             .lines()
-            .filter(|l| !l.contains("seed"))
+            .filter(|l| !l.contains("seed") && !l.contains("weight ="))
             .map(|l| format!("{l}\n"))
             .collect();
         fs::write(folder.join("old.toml"), old).unwrap();
-        let (create_old, ..) = load(&folder, "old").unwrap();
+        let (create_old, solve_old, _) = load(&folder, "old").unwrap();
+        assert_eq!(solve_old.weight, DEFAULT_WEIGHT);
         assert_eq!((create_old.seed, create_old.keep_seed), (0, false));
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment", 50.0, true));

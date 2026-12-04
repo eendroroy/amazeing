@@ -449,6 +449,76 @@ fn hunt_and_kill_impl(
     }
 }
 
+pub fn random_walk(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    random_walk_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+}
+
+pub fn random_walk_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+    let mut tracer = None;
+    random_walk_impl(maze, random, sources, &mut tracer, emit, true);
+}
+
+/// Wanders from each source, carving as it goes. When boxed in, it starts again from a cell
+/// picked at random among those passed by, unlike hunt-and-kill's scan from the top.
+fn random_walk_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+
+    let mut parent: HashMap<Node, Node> = HashMap::new();
+    // Blocked cells seen next to the maze: possible places to start again.
+    let mut passed: Vec<Node> = vec![];
+    let mut starts = sources
+        .iter()
+        .copied()
+        .filter(|&source| maze[source] == BLOCK)
+        .collect::<Vec<_>>();
+    starts.reverse();
+
+    loop {
+        let mut current = if let Some(source) = starts.pop() {
+            source
+        } else if !passed.is_empty() {
+            let node = passed.swap_remove(random.below(passed.len()));
+            if !can_carve(maze, node) {
+                continue;
+            }
+            node
+        } else {
+            return;
+        };
+        if maze[current] != BLOCK {
+            continue;
+        }
+        loop {
+            maze[current] = OPEN;
+            emit_step(current, &parent, tracer, emit, needs_trace);
+            let options: Vec<Node> = current
+                .neighbours_block_iter(maze, &maze.unit_shape)
+                .filter(|node| can_carve(maze, *node))
+                .collect();
+            if options.is_empty() {
+                break;
+            }
+            let next = options[random.below(options.len())];
+            for &node in &options {
+                parent.insert(node, current);
+                if node != next {
+                    passed.push(node);
+                }
+            }
+            current = next;
+        }
+    }
+}
+
 pub fn kruskal(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};

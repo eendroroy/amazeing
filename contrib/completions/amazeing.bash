@@ -130,7 +130,7 @@ _amazeing() {
                     return 0
                     ;;
                 --solver)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star" -- "${cur}"))
                     return 0
                     ;;
                 --colors)
@@ -149,7 +149,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -Z -C -P -h --output --shape --rows --cols --generator --seed --mask --source --destination --heuristic --jumble --weighting --extra-loops --gif --zoom --frames --colors --show-perimeter --help"
+            opts="-o -Z -C -P -h --output --shape --rows --cols --generator --seed --mask --source --destination --heuristic --jumble --weighting --extra-loops --braid --gif --zoom --frames --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -176,7 +176,7 @@ _amazeing() {
                     return 0
                     ;;
                 --generator)
-                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk" -- "${cur}"))
                     return 0
                     ;;
                 --seed)
@@ -208,6 +208,10 @@ _amazeing() {
                     return 0
                     ;;
                 --extra-loops)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --braid)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -357,7 +361,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__solve)
-            opts="-m -o -Z -C -P -h --maze --start --end --solver --heuristic --output --heatmap --zoom --colors --show-perimeter --help"
+            opts="-m -o -Z -C -P -h --maze --start --end --solver --heuristic --weight --output --heatmap --zoom --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -380,11 +384,15 @@ _amazeing() {
                     return 0
                     ;;
                 --solver)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star" -- "${cur}"))
                     return 0
                     ;;
                 --heuristic)
                     COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra" -- "${cur}"))
+                    return 0
+                    ;;
+                --weight)
+                    COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
                 --output)

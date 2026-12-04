@@ -69,6 +69,7 @@ fn build(args: &GenerateArgs, seed: u32, style: &Style) -> Result<Maze, String> 
         jumble_factor: args.jumble,
         weight_direction: args.weighting.direction(),
         max_extra_cycles: args.extra_loops,
+        braid: args.braid,
         seed,
     };
     if let Some(gif) = &args.gif {

@@ -21,6 +21,8 @@ pub(crate) enum GeneratorKind {
     BeamSearch,
     #[clap(alias = "a")]
     AStar,
+    #[clap(alias = "rw")]
+    RandomWalk,
 }
 
 impl GeneratorKind {
@@ -48,6 +50,10 @@ pub(crate) enum SolverKind {
     DeadEndFilling,
     #[clap(alias = "wf")]
     WallFollower,
+    #[clap(alias = "bbfs")]
+    BidirectionalBfs,
+    #[clap(alias = "wa")]
+    WeightedAStar,
 }
 
 fn write_name(value: &impl ValueEnum, f: &mut Formatter<'_>) -> Result {

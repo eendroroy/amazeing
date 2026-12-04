@@ -20,6 +20,7 @@ pub(super) fn run(global: &AmazeingArgs, args: SolveArgs) {
     let options = SolveOptions {
         solver: args.solver,
         heuristic: args.heuristic.heuristic(),
+        weight: args.weight,
         all_paths: false,
         max_paths: 0,
         heatmap: None,

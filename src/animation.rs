@@ -120,6 +120,7 @@ pub(crate) fn generation_gif(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::DEFAULT_WEIGHT;
     use crate::engine::{GeneratorKind, SolverKind, blank_maze};
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::node::WeightDirection;
@@ -161,6 +162,7 @@ mod tests {
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 1,
+            braid: 0,
             seed: 4,
         };
         let (a, b) = (folder.join("a.gif"), folder.join("b.gif"));
@@ -176,6 +178,7 @@ mod tests {
         let solve = SolveOptions {
             solver: SolverKind::Bfs,
             heuristic: manhattan_heuristic,
+            weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 0,
             heatmap: None,

@@ -14,6 +14,8 @@ pub(crate) struct GenerateOptions {
     pub(crate) jumble_factor: u32,
     pub(crate) weight_direction: WeightDirection,
     pub(crate) max_extra_cycles: usize,
+    /// Percentage of dead ends to open up afterwards.
+    pub(crate) braid: u8,
     /// The same seed, settings and sources give the same maze.
     pub(crate) seed: u32,
 }
@@ -24,11 +26,24 @@ impl GenerateOptions {
     }
 }
 
+fn braid_requested(maze: &mut Maze, random: &mut Random, sources: &[Node], destination: Option<Node>, percent: u8) {
+    let mut protected = sources.to_vec();
+    protected.extend(destination);
+    crate::maze::cycles::braid(maze, random, percent, &protected);
+}
+
+/// The weight weighted-a-star uses unless another is chosen.
+pub(crate) const DEFAULT_WEIGHT: f32 = 2.0;
+/// The largest weight offered.
+pub(crate) const MAX_WEIGHT: f32 = 10.0;
+
 /// How to solve a maze.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SolveOptions {
     pub(crate) solver: SolverKind,
     pub(crate) heuristic: NodeHeuFn,
+    /// How strongly weighted-a-star follows its heuristic; other solvers ignore it.
+    pub(crate) weight: f32,
     pub(crate) all_paths: bool,
     pub(crate) max_paths: usize,
     pub(crate) heatmap: Option<HeatKind>,
@@ -63,6 +78,10 @@ pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: 
         SolverKind::BeamSearch => solver::beam_search(maze, source, destination, heuristic, tracer),
         SolverKind::GreedyBestFirst => solver::greedy_best_first(maze, source, destination, heuristic, tracer),
         SolverKind::AStar => solver::a_star(maze, source, destination, heuristic, tracer),
+        SolverKind::BidirectionalBfs => solver::bidirectional_bfs(maze, source, destination, tracer),
+        SolverKind::WeightedAStar => {
+            solver::weighted_a_star(maze, source, destination, heuristic, options.weight, tracer)
+        }
     }
 }
 
@@ -118,6 +137,10 @@ pub(super) fn solve_maze_stream(
         SolverKind::BeamSearch => solver::beam_search_stream(maze, source, destination, heuristic, emit),
         SolverKind::GreedyBestFirst => solver::greedy_best_first_stream(maze, source, destination, heuristic, emit),
         SolverKind::AStar => solver::a_star_stream(maze, source, destination, heuristic, emit),
+        SolverKind::BidirectionalBfs => solver::bidirectional_bfs_stream(maze, source, destination, emit),
+        SolverKind::WeightedAStar => {
+            solver::weighted_a_star_stream(maze, source, destination, heuristic, options.weight, emit)
+        }
     }
 }
 
@@ -133,6 +156,7 @@ pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Opti
         GeneratorKind::Kruskal => generator::kruskal(maze, random, sources, tracer),
         GeneratorKind::GrowingTree => generator::growing_tree(maze, random, sources, tracer),
         GeneratorKind::HuntAndKill => generator::hunt_and_kill(maze, random, sources, tracer),
+        GeneratorKind::RandomWalk => generator::random_walk(maze, random, sources, tracer),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search(maze, random, sources, target, heuristic, jumble, tracer)
@@ -154,6 +178,7 @@ pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Opti
         }
     }
     add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
+    braid_requested(maze, random, sources, destination, options.braid);
 }
 
 pub(super) fn generate_maze_stream(
@@ -172,6 +197,7 @@ pub(super) fn generate_maze_stream(
         GeneratorKind::Kruskal => generator::kruskal_stream(maze, random, sources, emit),
         GeneratorKind::GrowingTree => generator::growing_tree_stream(maze, random, sources, emit),
         GeneratorKind::HuntAndKill => generator::hunt_and_kill_stream(maze, random, sources, emit),
+        GeneratorKind::RandomWalk => generator::random_walk_stream(maze, random, sources, emit),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search_stream(maze, random, sources, target, heuristic, jumble, emit)
@@ -185,6 +211,7 @@ pub(super) fn generate_maze_stream(
         }
     }
     add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
+    braid_requested(maze, random, sources, destination, options.braid);
 }
 
 #[cfg(test)]
@@ -198,6 +225,7 @@ mod tests {
         SolveOptions {
             solver,
             heuristic: manhattan_heuristic,
+            weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 0,
             heatmap: None,
@@ -211,6 +239,7 @@ mod tests {
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,
+            braid: 0,
             seed: 1,
         }
     }
@@ -273,6 +302,7 @@ mod tests {
         let source = NodeFactory::new(3, 3).at(2, 1).unwrap();
         let options = GenerateOptions {
             max_extra_cycles: 1,
+            braid: 0,
             ..generate_options(GeneratorKind::Bfs)
         };
         for streaming in [false, true] {
@@ -298,6 +328,26 @@ mod tests {
     }
 
     #[test]
+    fn random_walk_carves_a_loopless_maze_over_much_of_every_shape() {
+        let source = NodeFactory::new(31, 31).at(15, 15).unwrap();
+        for shape in UnitShape::ALL {
+            let mut maze = Maze::new(shape, 31, 31, BLOCK);
+            generate_maze(&mut maze, &[source], None, &generate_options(GeneratorKind::RandomWalk));
+            assert_eq!(maze[source], OPEN);
+            let stats = crate::engine::maze_stats(&maze);
+            assert!(stats.open > 31 * 31 / 5, "{shape}: {}", stats.open);
+            // A connected tree has one fewer link than it has cells.
+            let factory = NodeFactory::new(31, 31);
+            let links: usize = (0..31 * 31)
+                .filter_map(|i| factory.at(i / 31, i % 31))
+                .filter(|&node| maze[node] == OPEN)
+                .map(|node| node.neighbours_open_iter(&maze, &shape).count())
+                .sum();
+            assert_eq!(links / 2, stats.open - 1, "{shape}");
+        }
+    }
+
+    #[test]
     fn a_seed_repeats_the_maze_in_both_modes_on_every_shape() {
         let factory = NodeFactory::new(15, 15);
         let sources = [factory.at(7, 7).unwrap(), factory.at(2, 3).unwrap()];
@@ -307,6 +357,7 @@ mod tests {
                 let options = GenerateOptions {
                     jumble_factor: 5,
                     max_extra_cycles: 3,
+                    braid: 25,
                     ..generate_options(generator)
                 };
                 let build = |seed: u32, streamed: bool| {

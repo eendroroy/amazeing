@@ -16,7 +16,7 @@ mod stats;
 mod worker;
 
 pub(crate) use blank::blank_maze;
-pub(crate) use dispatch::{GenerateOptions, SolveOptions, generate_maze, solve_maze};
+pub(crate) use dispatch::{DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, SolveOptions, generate_maze, solve_maze};
 pub(crate) use generation::Generation;
 pub(crate) use heat::{Heat, HeatKind, heat};
 pub(crate) use mark::{Mark, Marks};

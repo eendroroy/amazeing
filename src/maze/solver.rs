@@ -96,11 +96,12 @@ fn weighted_traverse(
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
+    weight: f32,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    weighted_traverse_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
+    weighted_traverse_impl(maze, source, destination, heu, weight, tracer, &mut noop, needs_trace)
 }
 
 fn weighted_traverse_emit(
@@ -108,17 +109,20 @@ fn weighted_traverse_emit(
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
+    weight: f32,
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    weighted_traverse_impl(maze, source, destination, heu, tracer, emit, true)
+    weighted_traverse_impl(maze, source, destination, heu, weight, tracer, emit, true)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn weighted_traverse_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
+    weight: f32,
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
     needs_trace: bool,
@@ -126,6 +130,8 @@ fn weighted_traverse_impl(
     validate(maze, source, destination);
 
     let capacity = maze.rows() * maze.cols();
+    // How strongly the heuristic counts against the cost so far.
+    let estimate = |node: Node| (heu(node, destination) as f32 * weight) as u32;
 
     let mut storage: BinaryHeap<DNodeWeightedForward> = BinaryHeap::with_capacity(capacity);
     let mut distance = vec![u32::MAX; capacity];
@@ -135,7 +141,7 @@ fn weighted_traverse_impl(
     storage.push(DNodeWeightedForward {
         node: source,
         cost: 0,
-        heu_cost: heu(source, destination),
+        heu_cost: estimate(source),
     });
 
     while let Some(node) = storage.pop() {
@@ -160,7 +166,7 @@ fn weighted_traverse_impl(
                 storage.push(DNodeWeightedForward {
                     node: next,
                     cost: next_cost,
-                    heu_cost: next_cost.saturating_add(heu(next, destination)),
+                    heu_cost: next_cost.saturating_add(estimate(next)),
                 });
             }
         }
@@ -194,6 +200,104 @@ pub fn dfs_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn F
     let pop = |s: &mut VecDeque<Node>| s.pop_back();
     let mut tracer = None;
     traverse_emit(maze, source, destination, push, pop, &mut tracer, emit)
+}
+
+/// Breadth-first search from both ends at once, which finds a shortest route.
+pub fn bidirectional_bfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    bidirectional_bfs_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+}
+
+pub fn bidirectional_bfs_stream(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    emit: &mut dyn FnMut(Trace),
+) -> Vec<Node> {
+    let mut tracer = None;
+    bidirectional_bfs_impl(maze, source, destination, &mut tracer, emit, true)
+}
+
+/// One of the two searches of [`bidirectional_bfs`].
+struct Side {
+    parent: Vec<Option<Node>>,
+    /// Steps from this side's end; `usize::MAX` where it has not been.
+    distance: Vec<usize>,
+    /// The cells to expand next, all equally far away.
+    layer: Vec<Node>,
+}
+
+impl Side {
+    fn new(start: Node, cells: usize, cols: usize) -> Self {
+        let mut distance = vec![usize::MAX; cells];
+        distance[start.row * cols + start.col] = 0;
+        Self {
+            parent: vec![None; cells],
+            distance,
+            layer: vec![start],
+        }
+    }
+}
+
+/// Expands whole layers, always from the side with fewer cells waiting. Every meeting found in
+/// a layer is compared, because the first one need not give the shortest route.
+fn bidirectional_bfs_impl(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) -> Vec<Node> {
+    validate(maze, source, destination);
+
+    let cols = maze.cols();
+    let cells = maze.rows() * cols;
+    let index = |node: Node| node.row * cols + node.col;
+    let mut sides = [Side::new(source, cells, cols), Side::new(destination, cells, cols)];
+
+    if source == destination {
+        emit_indexed_step(source, &sides[0].parent, cols, tracer, emit, needs_trace);
+        return vec![source];
+    }
+
+    while sides.iter().all(|side| !side.layer.is_empty()) {
+        let turn = usize::from(sides[1].layer.len() < sides[0].layer.len());
+        let [first, second] = &mut sides;
+        let (side, other) = if turn == 0 { (first, second) } else { (second, first) };
+        // Length, then the cells either side of the meeting: this side's and the other's.
+        let mut meeting: Option<(usize, Node, Node)> = None;
+        let mut next_layer = Vec::new();
+
+        for current in std::mem::take(&mut side.layer) {
+            emit_indexed_step(current, &side.parent, cols, tracer, emit, needs_trace);
+            let steps = side.distance[index(current)] + 1;
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
+                let across = other.distance[index(next)];
+                if across != usize::MAX && meeting.is_none_or(|(best, ..)| steps + across < best) {
+                    meeting = Some((steps + across, current, next));
+                }
+                if side.distance[index(next)] == usize::MAX {
+                    side.distance[index(next)] = steps;
+                    side.parent[index(next)] = Some(current);
+                    next_layer.push(next);
+                }
+            }
+        }
+        side.layer = next_layer;
+
+        if let Some((_, here, there)) = meeting {
+            let (forward, backward) = if turn == 0 { (here, there) } else { (there, here) };
+            let mut path = reconstruct_indexed_path(forward, &sides[0].parent, cols);
+            let mut rest = reconstruct_indexed_path(backward, &sides[1].parent, cols);
+            rest.reverse();
+            path.append(&mut rest);
+            return path;
+        }
+    }
+
+    Vec::new()
 }
 
 pub fn dead_end_filling(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
@@ -521,7 +625,7 @@ fn greedy_best_first_impl(
 }
 
 pub fn a_star(maze: &Maze, source: Node, destination: Node, heu: NodeHeuFn, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    weighted_traverse(maze, source, destination, heu, tracer)
+    weighted_traverse(maze, source, destination, heu, 1.0, tracer)
 }
 
 pub fn a_star_stream(
@@ -532,7 +636,32 @@ pub fn a_star_stream(
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
     let mut tracer = None;
-    weighted_traverse_emit(maze, source, destination, heu, &mut tracer, emit)
+    weighted_traverse_emit(maze, source, destination, heu, 1.0, &mut tracer, emit)
+}
+
+/// A* with the heuristic counted `weight` times. A weight above 1 usually visits fewer cells;
+/// if the heuristic never overestimates, the route costs at most `weight` times the cheapest.
+pub fn weighted_a_star(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    heu: NodeHeuFn,
+    weight: f32,
+    tracer: &mut Option<Tracer>,
+) -> Vec<Node> {
+    weighted_traverse(maze, source, destination, heu, weight, tracer)
+}
+
+pub fn weighted_a_star_stream(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    heu: NodeHeuFn,
+    weight: f32,
+    emit: &mut dyn FnMut(Trace),
+) -> Vec<Node> {
+    let mut tracer = None;
+    weighted_traverse_emit(maze, source, destination, heu, weight, &mut tracer, emit)
 }
 
 #[cfg(test)]
@@ -585,6 +714,8 @@ mod tests {
                     ("bfs", bfs(&maze, source, destination, &mut None)),
                     ("astar", a_star(&maze, source, destination, dijkstra_heuristic, &mut None)),
                     ("dead-end", dead_end_filling(&maze, source, destination, &mut None)),
+                    ("both-ends", bidirectional_bfs(&maze, source, destination, &mut None)),
+                    ("weight 1", weighted_a_star(&maze, source, destination, dijkstra_heuristic, 1.0, &mut None)),
                 ] {
                     assert_eq!(path.len(), expected, "{shape} seed {seed}: {name}");
                     assert!(
@@ -614,6 +745,70 @@ mod tests {
             assert_eq!(bfs(&maze, source, target, &mut None), expected);
             assert_eq!(a_star(&maze, source, target, dijkstra_heuristic, &mut None), expected);
         }
+    }
+
+    #[test]
+    fn bidirectional_bfs_matches_bfs_between_every_pair_and_streams_alike() {
+        for shape in UnitShape::ALL {
+            let mut maze = Maze::new(shape, 6, 6, OPEN);
+            for (row, col) in [(1, 1), (1, 2), (2, 4), (3, 1), (4, 3)] {
+                maze.data[row][col] = BLOCK;
+            }
+            let factory = NodeFactory::new(6, 6);
+            let open: Vec<Node> = (0..36)
+                .filter_map(|i| factory.at(i / 6, i % 6))
+                .filter(|&node| maze[node] == OPEN)
+                .collect();
+            for &source in &open {
+                for &destination in &open {
+                    let path = bidirectional_bfs(&maze, source, destination, &mut None);
+                    let expected = reference_distance(&maze, source, destination).map_or(0, |d| d + 1);
+                    assert_eq!(path.len(), expected, "{shape} {source:?} {destination:?}");
+                    if expected > 0 {
+                        assert_eq!((path[0], path[expected - 1]), (source, destination));
+                    }
+                    assert!(
+                        path.windows(2)
+                            .all(|pair| pair[0].neighbours_open_iter(&maze, &shape).any(|n| n == pair[1]))
+                    );
+                    let mut tracer = Some(Vec::new());
+                    bidirectional_bfs(&maze, source, destination, &mut tracer);
+                    let mut streamed = Vec::new();
+                    let route = bidirectional_bfs_stream(&maze, source, destination, &mut |s| streamed.push(s));
+                    assert_eq!((route, Some(streamed)), (path, tracer));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn weighted_a_star_stays_within_its_weight_and_visits_less() {
+        let maze = open_grid(20, 20);
+        let factory = NodeFactory::new(20, 20);
+        let (source, destination) = (factory.at(0, 0).unwrap(), factory.at(19, 19).unwrap());
+        let run = |weight| {
+            let mut steps = 0;
+            let path = weighted_a_star_stream(&maze, source, destination, manhattan_heuristic, weight, &mut |_| {
+                steps += 1;
+            });
+            (path.len() - 1, steps)
+        };
+        let (exact, exact_steps) = run(1.0);
+        let (fast, fast_steps) = run(3.0);
+        assert_eq!(exact, 38);
+        assert!(fast <= 3 * exact);
+        assert!(fast_steps < exact_steps, "{fast_steps} {exact_steps}");
+
+        // Mud around a longer clear way: the bound is on cost, not on cells.
+        let mut rough = open_grid(5, 5);
+        for col in 1..4 {
+            rough.set_terrain(0, col, crate::maze::Terrain::Water);
+        }
+        let end = NodeFactory::new(5, 5).at(0, 4).unwrap();
+        let cost = |path: Vec<Node>| path.iter().skip(1).map(|&node| rough.cost(node)).sum::<u32>();
+        let from = NodeFactory::new(5, 5).at(0, 0).unwrap();
+        let cheapest = cost(a_star(&rough, from, end, dijkstra_heuristic, &mut None));
+        assert!(cost(weighted_a_star(&rough, from, end, manhattan_heuristic, 2.0, &mut None)) <= 2 * cheapest);
     }
 
     #[test]

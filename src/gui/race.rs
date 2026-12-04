@@ -126,12 +126,14 @@ impl Race {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::DEFAULT_WEIGHT;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{NodeFactory, OPEN, UnitShape};
 
     const OPTIONS: SolveOptions = SolveOptions {
         solver: SolverKind::Bfs,
         heuristic: manhattan_heuristic,
+        weight: DEFAULT_WEIGHT,
         all_paths: true,
         max_paths: 10,
         heatmap: None,

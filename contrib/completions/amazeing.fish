@@ -57,7 +57,9 @@ greedy-best-first\t''
 beam-search\t''
 a-star\t''
 dead-end-filling\t''
-wall-follower\t''"
+wall-follower\t''
+bidirectional-bfs\t''
+weighted-a-star\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help'
@@ -73,7 +75,9 @@ greedy-best-first\t''
 beam-search\t''
 a-star\t''
 dead-end-filling\t''
-wall-follower\t''"
+wall-follower\t''
+bidirectional-bfs\t''
+weighted-a-star\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s h -l help -d 'Print help'
@@ -88,7 +92,8 @@ kruskal\t''
 growing-tree\t''
 hunt-and-kill\t''
 beam-search\t''
-a-star\t''"
+a-star\t''
+random-walk\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l mask -d 'PNG whose dark pixels give the maze its outline' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l source -d 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)' -r
@@ -103,6 +108,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l jumble -d
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l weighting -d 'Cost direction for a-star' -r -f -a "forward\t''
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l extra-loops -d 'Open up to this many extra routes' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l braid -d 'Percentage of dead ends to remove, adding loops' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l gif -d 'Also write an animated .gif of the generation' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s Z -l zoom -d 'Drawing size of the GIF' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l frames -d 'Most frames of the GIF' -r
@@ -120,7 +126,8 @@ kruskal\t''
 growing-tree\t''
 hunt-and-kill\t''
 beam-search\t''
-a-star\t''"
+a-star\t''
+random-walk\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l mask -d 'PNG whose dark pixels give the maze its outline' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l source -d 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)' -r
@@ -135,6 +142,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l jumble -d 'Rando
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l weighting -d 'Cost direction for a-star' -r -f -a "forward\t''
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l extra-loops -d 'Open up to this many extra routes' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l braid -d 'Percentage of dead ends to remove, adding loops' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l gif -d 'Also write an animated .gif of the generation' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s Z -l zoom -d 'Drawing size of the GIF' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l frames -d 'Most frames of the GIF' -r
@@ -150,13 +158,16 @@ greedy-best-first\t''
 beam-search\t''
 a-star\t''
 dead-end-filling\t''
-wall-follower\t''"
-complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l heuristic -d 'Guide for greedy-best-first, beam-search and a-star' -r -f -a "manhattan\t''
+wall-follower\t''
+bidirectional-bfs\t''
+weighted-a-star\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l heuristic -d 'Guide for greedy-best-first, beam-search, a-star and weighted-a-star' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
 octile\t''
 hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
 dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l weight -d 'How strongly weighted-a-star follows its guide, from 1 to 10' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s o -l output -d 'SVG file to write with the route drawn' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l heatmap -d 'Colour the SVG by visit order or by distance from --start' -r -f -a "order\t'The order in which the solver reached cells'
 distance\t'Steps from the source, whatever the solver'"
@@ -173,13 +184,16 @@ greedy-best-first\t''
 beam-search\t''
 a-star\t''
 dead-end-filling\t''
-wall-follower\t''"
-complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l heuristic -d 'Guide for greedy-best-first, beam-search and a-star' -r -f -a "manhattan\t''
+wall-follower\t''
+bidirectional-bfs\t''
+weighted-a-star\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l heuristic -d 'Guide for greedy-best-first, beam-search, a-star and weighted-a-star' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
 octile\t''
 hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
 dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l weight -d 'How strongly weighted-a-star follows its guide, from 1 to 10' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s o -l output -d 'SVG file to write with the route drawn' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l heatmap -d 'Colour the SVG by visit order or by distance from --start' -r -f -a "order\t'The order in which the solver reached cells'
 distance\t'Steps from the source, whatever the solver'"

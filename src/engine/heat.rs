@@ -53,6 +53,7 @@ pub(crate) fn heat(maze: &Maze, source: Node, destination: Node, options: &Solve
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::DEFAULT_WEIGHT;
     use crate::engine::SolverKind;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{BLOCK, NodeFactory, OPEN, UnitShape};
@@ -66,6 +67,7 @@ mod tests {
         let options = SolveOptions {
             solver: SolverKind::Bfs,
             heuristic: manhattan_heuristic,
+            weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 0,
             heatmap: None,

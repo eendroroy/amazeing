@@ -1,3 +1,4 @@
+use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind};
 use crate::maze::UnitShape;
 use clap::builder::Styles;
@@ -100,6 +101,13 @@ pub struct ExportArgs {
     pub solver: SolverKind,
 }
 
+fn weight(value: &str) -> Result<f32, String> {
+    match value.parse() {
+        Ok(weight) if (1.0..=MAX_WEIGHT).contains(&weight) => Ok(weight),
+        _ => Err(format!("expected a number from 1 to {MAX_WEIGHT}")),
+    }
+}
+
 fn shape(value: &str) -> Result<UnitShape, String> {
     value.parse()
 }
@@ -157,6 +165,10 @@ pub struct GenerateArgs {
     #[clap(long, default_value_t = 0)]
     pub extra_loops: usize,
 
+    /// Percentage of dead ends to remove, adding loops
+    #[clap(long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=100))]
+    pub braid: u8,
+
     /// Also write an animated .gif of the generation
     #[clap(long)]
     pub gif: Option<PathBuf>,
@@ -187,9 +199,13 @@ pub struct SolveArgs {
     #[clap(long, value_enum, default_value_t)]
     pub solver: SolverKind,
 
-    /// Guide for greedy-best-first, beam-search and a-star
+    /// Guide for greedy-best-first, beam-search, a-star and weighted-a-star
     #[clap(long, value_enum, default_value_t)]
     pub heuristic: ArgHeuristic,
+
+    /// How strongly weighted-a-star follows its guide, from 1 to 10
+    #[clap(long, default_value_t = DEFAULT_WEIGHT, value_parser = weight)]
+    pub weight: f32,
 
     /// SVG file to write with the route drawn
     #[clap(long, short)]

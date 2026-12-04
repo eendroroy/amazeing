@@ -80,13 +80,14 @@ there is no path between the two cells, or `--output` is the maze file itself.
 | `-o`, `--output <FILE>` | Maze file to write (required); an existing file is replaced |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 (required) |
 | `--shape <NAME>` | Cell shape (default `square`) |
-| `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star` |
+| `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk` |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
 | `--mask <FILE>` | PNG whose dark pixels give the maze its outline |
 | `--source <ROW,COL>` | Cell to grow from, repeatable (default: the middle) |
 | `--destination <ROW,COL>` | Target for `beam-search`; required for `a-star` |
 | `--heuristic`, `--jumble`, `--weighting` | Settings of `a-star` and `beam-search` |
 | `--extra-loops <N>` | Open up to this many extra routes |
+| `--braid <PERCENT>` | Remove about this share of the dead ends, adding loops (default `0`) |
 | `--gif <FILE>` | Also write an animation of the generation |
 | `-Z`, `--zoom`, `--frames` | Size (default `0.5`) and frame limit (default `200`) of that GIF |
 
@@ -102,8 +103,9 @@ amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maz
 |---|---|
 | `-m`, `--maze <FILE>` | Maze to solve (required) |
 | `--start <ROW,COL>`, `--end <ROW,COL>` | Open cells to join (required) |
-| `--solver <NAME>` | `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower` |
+| `--solver <NAME>` | `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star` |
 | `--heuristic <NAME>` | Guide for the distance-guided solvers |
+| `--weight <N>` | How strongly `weighted-a-star` follows its guide, 1 to 10 (default `2`); no effect with the default `dijkstra` heuristic |
 | `-o`, `--output <FILE>`, `-Z`, `--zoom` | Also write an SVG with the route |
 | `--heatmap <order\|distance>` | Colour the SVG by visit order or distance (needs `--output`) |
 

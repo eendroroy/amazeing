@@ -116,6 +116,7 @@ mod tests {
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,
+            braid: 0,
             seed: 1,
         }
     }

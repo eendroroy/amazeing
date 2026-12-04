@@ -89,6 +89,7 @@ pub(crate) fn solve_report(maze: &Maze, source: Node, destination: Node, options
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::DEFAULT_WEIGHT;
     use crate::engine::SolverKind;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{BLOCK, Terrain, UnitShape};
@@ -98,6 +99,7 @@ mod tests {
         SolveOptions {
             solver,
             heuristic: manhattan_heuristic,
+            weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 0,
             heatmap: None,

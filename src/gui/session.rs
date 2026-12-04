@@ -2,6 +2,7 @@
 //! Holds no widgets, so it can be tested without a window.
 
 use crate::cli::ColorScheme;
+use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::{
     GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Play, Progress, Selection, SolveOptions,
     SolveReport, SolverKind, Solving, apply_mask, blank_maze, generate_maze, heat, maze_stats, solve_maze,
@@ -130,6 +131,7 @@ impl Session {
             let options = SolveOptions {
                 solver: SolverKind::Bfs,
                 heuristic: dijkstra_heuristic,
+                weight: DEFAULT_WEIGHT,
                 all_paths: false,
                 max_paths: 0,
                 heatmap: None,
@@ -540,6 +542,7 @@ mod tests {
     const SOLVE: SolveOptions = SolveOptions {
         solver: SolverKind::Bfs,
         heuristic: manhattan_heuristic,
+        weight: DEFAULT_WEIGHT,
         all_paths: false,
         max_paths: 10,
         heatmap: None,
@@ -552,6 +555,7 @@ mod tests {
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,
+            braid: 0,
             seed: 5,
         }
     }

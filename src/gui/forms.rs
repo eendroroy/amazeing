@@ -1,6 +1,7 @@
 //! The settings shown in the Create and Solve tabs.
 
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
+use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, SolveOptions, SolverKind, load_mask};
 use crate::maze::{Random, UnitShape};
 use clap::ValueEnum;
@@ -11,11 +12,15 @@ use std::path::Path;
 /// Largest grid side offered; bigger mazes can still be opened from files.
 pub(super) const MAX_SIDE: usize = 500;
 
+const LIST_HEIGHT: f32 = 400.0;
+
 /// A drop-down over `values`. Returns whether the choice changed.
 fn choose<T: Clone + PartialEq + Display>(ui: &mut egui::Ui, label: &str, value: &mut T, values: &[T]) -> bool {
     let before = value.clone();
     egui::ComboBox::from_label(label)
         .selected_text(value.to_string())
+        // Tall enough to show every generator and solver without scrolling.
+        .height(LIST_HEIGHT)
         .show_ui(ui, |ui| {
             for option in values {
                 ui.selectable_value(value, option.clone(), option.to_string());
@@ -41,6 +46,7 @@ pub(super) struct CreateForm {
     pub(super) direction: ArgWeightDirection,
     pub(super) jumble: u32,
     pub(super) extra_cycles: usize,
+    pub(super) braid: u8,
     pub(super) seed: u32,
     /// Whether to reuse `seed` rather than draw a new one for each generation.
     pub(super) keep_seed: bool,
@@ -61,6 +67,7 @@ impl Default for CreateForm {
             direction: ArgWeightDirection::default(),
             jumble: 2,
             extra_cycles: 0,
+            braid: 0,
             seed: 0,
             keep_seed: false,
             mask: String::new(),
@@ -77,6 +84,7 @@ impl CreateForm {
             jumble_factor: self.jumble,
             weight_direction: self.direction.direction(),
             max_extra_cycles: self.extra_cycles,
+            braid: self.braid,
             seed: self.seed,
         }
     }
@@ -138,6 +146,7 @@ impl CreateForm {
             ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
             ui.label("Extra loops");
         });
+        ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"));
         ui.horizontal(|ui| {
             // Typing a seed means it should be used.
             if ui.add(egui::DragValue::new(&mut self.seed).speed(1.0)).changed() {
@@ -156,6 +165,7 @@ impl CreateForm {
 pub(super) struct SolveForm {
     pub(super) solver: SolverKind,
     pub(super) heuristic: ArgHeuristic,
+    pub(super) weight: f32,
     pub(super) all_paths: bool,
     pub(super) max_paths: usize,
     pub(super) heatmap: Option<HeatKind>,
@@ -166,6 +176,7 @@ impl Default for SolveForm {
         Self {
             solver: SolverKind::default(),
             heuristic: ArgHeuristic::default(),
+            weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 100,
             heatmap: None,
@@ -174,10 +185,21 @@ impl Default for SolveForm {
 }
 
 impl SolveForm {
+    /// The weight as a control of its own, for a race that includes weighted-a-star.
+    pub(super) fn weight_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT).text("Weight");
+        let changed = ui.add(slider).changed();
+        if self.heuristic == ArgHeuristic::Dijkstra {
+            ui.weak("No effect with the dijkstra heuristic.");
+        }
+        changed
+    }
+
     pub(super) fn options(&self) -> SolveOptions {
         SolveOptions {
             solver: self.solver,
             heuristic: self.heuristic.heuristic(),
+            weight: self.weight,
             all_paths: self.all_paths,
             max_paths: self.max_paths,
             heatmap: self.heatmap,
@@ -187,8 +209,14 @@ impl SolveForm {
     /// Returns whether anything that affects the route changed.
     pub(super) fn ui(&mut self, ui: &mut egui::Ui) -> bool {
         let mut changed = choose(ui, "Solver", &mut self.solver, SolverKind::value_variants());
-        if matches!(self.solver, SolverKind::AStar | SolverKind::BeamSearch | SolverKind::GreedyBestFirst) {
+        if matches!(
+            self.solver,
+            SolverKind::AStar | SolverKind::BeamSearch | SolverKind::GreedyBestFirst | SolverKind::WeightedAStar
+        ) {
             changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
+        }
+        if self.solver == SolverKind::WeightedAStar {
+            changed |= self.weight_ui(ui);
         }
         let before = self.heatmap;
         egui::ComboBox::from_label("Heatmap")

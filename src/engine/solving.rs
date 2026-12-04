@@ -236,6 +236,7 @@ impl LiveSolve {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::DEFAULT_WEIGHT;
     use crate::engine::SolverKind;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{NodeFactory, OPEN, UnitShape};
@@ -246,6 +247,7 @@ mod tests {
         let options = SolveOptions {
             solver: SolverKind::Bfs,
             heuristic: manhattan_heuristic,
+            weight: DEFAULT_WEIGHT,
             all_paths,
             max_paths: 10,
             heatmap: None,

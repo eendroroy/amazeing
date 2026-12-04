@@ -1,6 +1,7 @@
 use crate::animation::{Style, solve_gif};
 use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
 use crate::cli::{AmazeingArgs, ExportArgs};
+use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::SolverKind;
 use crate::engine::{SolveOptions, solve_maze};
 use crate::file::write_atomically;
@@ -71,6 +72,7 @@ fn options(solver: SolverKind) -> SolveOptions {
     SolveOptions {
         solver,
         heuristic: dijkstra_heuristic,
+        weight: DEFAULT_WEIGHT,
         all_paths: false,
         max_paths: 0,
         heatmap: None,
