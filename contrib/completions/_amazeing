@@ -67,7 +67,7 @@ _arguments "${_arguments_options[@]}" : \
 '--zoom=[Drawing size]:ZOOM:_default' \
 '--start=[Draw the shortest path from this zero-based ROW,COL cell (needs --end)]:ROW,COL:_default' \
 '--end=[Draw the shortest path to this zero-based ROW,COL cell (needs --start)]:ROW,COL:_default' \
-'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star)' \
+'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux)' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '-P[Draw maze bound (perimeter)]' \
@@ -87,7 +87,7 @@ _arguments "${_arguments_options[@]}" : \
 '--zoom=[Drawing size]:ZOOM:_default' \
 '--start=[Draw the shortest path from this zero-based ROW,COL cell (needs --end)]:ROW,COL:_default' \
 '--end=[Draw the shortest path to this zero-based ROW,COL cell (needs --start)]:ROW,COL:_default' \
-'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star)' \
+'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux)' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '-P[Draw maze bound (perimeter)]' \
@@ -170,7 +170,7 @@ _arguments "${_arguments_options[@]}" : \
 '--maze=[Maze file to solve]:MAZE:_files' \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--end=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
-'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star)' \
+'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux)' \
 '--heuristic=[Guide for greedy-best-first, beam-search, a-star and weighted-a-star]:HEURISTIC:((manhattan\:""
 euclidean\:""
 chebyshev\:""
@@ -198,7 +198,7 @@ _arguments "${_arguments_options[@]}" : \
 '--maze=[Maze file to solve]:MAZE:_files' \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--end=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
-'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star)' \
+'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux)' \
 '--heuristic=[Guide for greedy-best-first, beam-search, a-star and weighted-a-star]:HEURISTIC:((manhattan\:""
 euclidean\:""
 chebyshev\:""

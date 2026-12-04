@@ -59,7 +59,9 @@ a-star\t''
 dead-end-filling\t''
 wall-follower\t''
 bidirectional-bfs\t''
-weighted-a-star\t''"
+weighted-a-star\t''
+bidirectional-a-star\t''
+tremaux\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help'
@@ -77,7 +79,9 @@ a-star\t''
 dead-end-filling\t''
 wall-follower\t''
 bidirectional-bfs\t''
-weighted-a-star\t''"
+weighted-a-star\t''
+bidirectional-a-star\t''
+tremaux\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s h -l help -d 'Print help'
@@ -160,7 +164,9 @@ a-star\t''
 dead-end-filling\t''
 wall-follower\t''
 bidirectional-bfs\t''
-weighted-a-star\t''"
+weighted-a-star\t''
+bidirectional-a-star\t''
+tremaux\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l heuristic -d 'Guide for greedy-best-first, beam-search, a-star and weighted-a-star' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
@@ -186,7 +192,9 @@ a-star\t''
 dead-end-filling\t''
 wall-follower\t''
 bidirectional-bfs\t''
-weighted-a-star\t''"
+weighted-a-star\t''
+bidirectional-a-star\t''
+tremaux\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l heuristic -d 'Guide for greedy-best-first, beam-search, a-star and weighted-a-star' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''

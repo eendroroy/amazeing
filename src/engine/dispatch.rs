@@ -79,6 +79,8 @@ pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: 
         SolverKind::GreedyBestFirst => solver::greedy_best_first(maze, source, destination, heuristic, tracer),
         SolverKind::AStar => solver::a_star(maze, source, destination, heuristic, tracer),
         SolverKind::BidirectionalBfs => solver::bidirectional_bfs(maze, source, destination, tracer),
+        SolverKind::BidirectionalAStar => solver::bidirectional_a_star(maze, source, destination, heuristic, tracer),
+        SolverKind::Tremaux => solver::tremaux(maze, source, destination, tracer),
         SolverKind::WeightedAStar => {
             solver::weighted_a_star(maze, source, destination, heuristic, options.weight, tracer)
         }
@@ -138,6 +140,10 @@ pub(super) fn solve_maze_stream(
         SolverKind::GreedyBestFirst => solver::greedy_best_first_stream(maze, source, destination, heuristic, emit),
         SolverKind::AStar => solver::a_star_stream(maze, source, destination, heuristic, emit),
         SolverKind::BidirectionalBfs => solver::bidirectional_bfs_stream(maze, source, destination, emit),
+        SolverKind::BidirectionalAStar => {
+            solver::bidirectional_a_star_stream(maze, source, destination, heuristic, emit)
+        }
+        SolverKind::Tremaux => solver::tremaux_stream(maze, source, destination, emit),
         SolverKind::WeightedAStar => {
             solver::weighted_a_star_stream(maze, source, destination, heuristic, options.weight, emit)
         }

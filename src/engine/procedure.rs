@@ -54,6 +54,10 @@ pub(crate) enum SolverKind {
     BidirectionalBfs,
     #[clap(alias = "wa")]
     WeightedAStar,
+    #[clap(alias = "ba")]
+    BidirectionalAStar,
+    #[clap(alias = "tm")]
+    Tremaux,
 }
 
 fn write_name(value: &impl ValueEnum, f: &mut Formatter<'_>) -> Result {

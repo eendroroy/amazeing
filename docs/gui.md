@@ -57,8 +57,9 @@ See [Algorithms](../README.md#algorithms) for how the generators differ.
 ## Solve a maze
 
 1. On **Solve**, choose a **Solver**: `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`,
-   `dead-end-filling`, `wall-follower`, `bidirectional-bfs` or `weighted-a-star`. Those guided by distance
-   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`) also take a **Heuristic**, and
+   `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star` or
+   `tremaux`. Those guided by distance
+   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`, `bidirectional-a-star`) also take a **Heuristic**, and
    `weighted-a-star` a **Weight**.
 2. Click an open cell for the source and Shift-click another for the destination. The route appears at once and
    follows later changes to the settings.
@@ -80,6 +81,10 @@ For `a-star`, `dijkstra` is safe on every shape, `manhattan` suits square grids 
 `bfs`; for some ends it visits more. `weighted-a-star` counts the heuristic **Weight** times: higher weights usually visit fewer cells and may give a
 costlier route. With a heuristic that is safe for the shape, the route costs at most **Weight** times the cheapest. A
 weight of 1 is plain `a-star`, and with `dijkstra` the weight has no effect.
+
+`bidirectional-a-star` runs `a-star` from both ends; it finds the cheapest route with the same heuristics that make
+`a-star` safe on the shape. `tremaux` walks the maze one cell at a time, stepping back from dead ends. It finds a route
+wherever one exists, not necessarily a short one, and its step count includes the steps back.
 
 ## Race solvers
 
@@ -103,8 +108,8 @@ speed in steps per second. Resetting an unfinished generation brings back the bl
 
 On **Edit**, drag to open cells and Shift-drag to block them. Pan with the right or middle button here.
 
-Choose **Mud** or **Water** to paint open cells that cost more to cross, and **Plain** to remove it. Only `a-star`
-and `weighted-a-star` take the cost into account; see [weighted terrain](terrain.md). **Undo**
+Choose **Mud** or **Water** to paint open cells that cost more to cross, and **Plain** to remove it. Only `a-star`,
+`weighted-a-star` and `bidirectional-a-star` take the cost into account; see [weighted terrain](terrain.md). **Undo**
 (`Ctrl`/`Cmd`+`Z`) takes back one stroke at a time.
 
 ## Save and export

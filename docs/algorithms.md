@@ -2,14 +2,14 @@
 
 [Back to the README](../README.md) · [Feature plan](roadmap.md) · [App guide](gui.md) · [Command line guide](cli.md)
 
-New generators and solvers, now that seeds, statistics and race mode make them comparable. Phases 1 and 2 are built; the rest
+New generators and solvers, now that seeds, statistics and race mode make them comparable. Phases 1 to 3 are built; the rest
 is open to change.
 
 ## What is there now
 
 - **Generators:** bfs, dfs, prim, kruskal, growing-tree, hunt-and-kill, beam-search, a-star, random-walk.
 - **Solvers:** bfs, dfs, greedy-best-first, beam-search, a-star (dijkstra is one of its heuristics),
-  dead-end-filling, wall-follower, bidirectional-bfs, weighted-a-star.
+  dead-end-filling, wall-follower, bidirectional-bfs, weighted-a-star, bidirectional-a-star, tremaux.
 
 ## What a new algorithm must do
 
@@ -92,7 +92,7 @@ Each numbered item is one reviewable change with its own commit. A phase is fini
 
 ### Phase 3: Smarter searches and walkers
 
-**Status:** not started. Needs 1.1 for the meeting logic.
+**Status:** done.
 
 - **3.1 `bidirectional-a-star`.** Done when its path cost matches dijkstra, with and without terrain.
 - **3.2 `tremaux`.** Done when it finds a route on mazes with loops wherever one exists.

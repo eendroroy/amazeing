@@ -708,7 +708,9 @@ impl App {
             self.race = None;
         }
         match self.tab {
-            Tab::Race => self.race_tab(ui),
+            Tab::Race => {
+                egui::ScrollArea::vertical().show(ui, |ui| self.race_tab(ui));
+            }
             Tab::Play => self.play_tab(ui),
             Tab::Files => self.files_tab(ui),
             Tab::Create => self.create_tab(ui),
@@ -872,7 +874,7 @@ impl App {
                 ui.selectable_value(&mut self.brush, terrain, name);
             }
         });
-        ui.weak("Only a-star and weighted-a-star avoid costly ground; a-star with dijkstra finds the cheapest route.");
+        ui.weak("Only the a-star solvers avoid costly ground; a-star with dijkstra finds the cheapest route.");
         if ui.add_enabled(session.can_undo(), egui::Button::new("Undo")).clicked() {
             session.undo();
         }

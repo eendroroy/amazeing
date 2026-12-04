@@ -59,6 +59,8 @@ budget, says so, and still includes the shortest path.
 | Wall follower | No | Yes | Right-hand rule walk with loop erasure. Always finishes on mazes without cycles; with cycles it may return no path (the destination is on an island) and the result need not be shortest. |
 | Bidirectional BFS | No | Yes | Searches from both ends, a whole layer at a time; finds a shortest path. Ignores terrain cost. |
 | Weighted A* | No | Yes | A* with the heuristic multiplied by a weight; usually visits less, and with an admissible heuristic costs at most weight times the cheapest. |
+| Bidirectional A* | No | Yes | A* from both ends; cheapest route with a consistent heuristic, terrain included. |
+| Trémaux | No | Yes | Walks and backtracks, marking cells; finds a route if there is one, not necessarily shortest. |
 
 For A* solving, Dijkstra (zero heuristic) is safe for every unit shape; Manhattan is suitable for square grids
 and Hex for hexagon grids. Other heuristic and shape combinations may overestimate

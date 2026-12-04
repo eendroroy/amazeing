@@ -5,6 +5,7 @@ use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
 use super::{NodeHeuFn, OPEN, Pop, Push, Rank, Trace, Tracer};
 use crate::maze::node::{DNodeWeightedForward, Node};
+use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
 #[inline]
@@ -298,6 +299,171 @@ fn bidirectional_bfs_impl(
     }
 
     Vec::new()
+}
+
+/// A* from both ends at once.
+pub fn bidirectional_a_star(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    heu: NodeHeuFn,
+    tracer: &mut Option<Tracer>,
+) -> Vec<Node> {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    bidirectional_a_star_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
+}
+
+pub fn bidirectional_a_star_stream(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    heu: NodeHeuFn,
+    emit: &mut dyn FnMut(Trace),
+) -> Vec<Node> {
+    let mut tracer = None;
+    bidirectional_a_star_impl(maze, source, destination, heu, &mut tracer, emit, true)
+}
+
+/// One of the two searches of [`bidirectional_a_star`].
+struct WeightedSide {
+    open: BinaryHeap<Reverse<(i64, Node, u32)>>,
+    distance: Vec<u32>,
+    parent: Vec<Option<Node>>,
+}
+
+/// Both searches order cells by the cost so far plus half the difference of the estimates to
+/// the two ends, so their priorities can be added: once the two smallest together reach twice
+/// the best meeting, nothing cheaper is left. This needs a heuristic that never drops by more
+/// than the step taken; with others the route may not be the cheapest.
+#[allow(clippy::too_many_arguments)]
+fn bidirectional_a_star_impl(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    heu: NodeHeuFn,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) -> Vec<Node> {
+    validate(maze, source, destination);
+
+    let cols = maze.cols();
+    let cells = maze.rows() * cols;
+    let index = |node: Node| node.row * cols + node.col;
+    // Twice the priority, to stay in whole numbers.
+    let key = |side: usize, node: Node, cost: u32| {
+        let towards = i64::from(heu(node, destination)) - i64::from(heu(source, node));
+        2 * i64::from(cost) + if side == 0 { towards } else { -towards }
+    };
+    let mut sides = [source, destination].map(|_| WeightedSide {
+        open: BinaryHeap::new(),
+        distance: vec![u32::MAX; cells],
+        parent: vec![None; cells],
+    });
+    for (side, start) in [source, destination].into_iter().enumerate() {
+        sides[side].distance[index(start)] = 0;
+        sides[side].open.push(Reverse((key(side, start, 0), start, 0)));
+    }
+
+    if source == destination {
+        emit_indexed_step(source, &sides[0].parent, cols, tracer, emit, needs_trace);
+        return vec![source];
+    }
+
+    // The cheapest route found so far and the cell where its halves meet.
+    let mut best: Option<(u32, Node)> = None;
+    while let (Some(&Reverse((first, ..))), Some(&Reverse((second, ..)))) = (sides[0].open.peek(), sides[1].open.peek())
+    {
+        if best.is_some_and(|(cost, _)| first + second >= 2 * i64::from(cost)) {
+            break;
+        }
+        let turn = usize::from(sides[1].open.len() < sides[0].open.len());
+        let Some(Reverse((_, current, cost))) = sides[turn].open.pop() else {
+            break;
+        };
+        if cost != sides[turn].distance[index(current)] {
+            continue;
+        }
+        emit_indexed_step(current, &sides[turn].parent, cols, tracer, emit, needs_trace);
+
+        for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
+            // Costs are for entering a cell, so the backward search pays for the cell it leaves.
+            let entered = if turn == 0 { next } else { current };
+            let next_cost = cost.saturating_add(HEURISTIC_SCALE.saturating_mul(maze.cost(entered)));
+            if next_cost >= sides[turn].distance[index(next)] {
+                continue;
+            }
+            sides[turn].distance[index(next)] = next_cost;
+            sides[turn].parent[index(next)] = Some(current);
+            sides[turn].open.push(Reverse((key(turn, next, next_cost), next, next_cost)));
+            let across = sides[1 - turn].distance[index(next)];
+            if across != u32::MAX && best.is_none_or(|(cost, _)| next_cost.saturating_add(across) < cost) {
+                best = Some((next_cost.saturating_add(across), next));
+            }
+        }
+    }
+
+    let Some((_, meeting)) = best else {
+        return Vec::new();
+    };
+    let mut path = reconstruct_indexed_path(meeting, &sides[0].parent, cols);
+    let mut rest = reconstruct_indexed_path(meeting, &sides[1].parent, cols);
+    rest.pop();
+    rest.reverse();
+    path.append(&mut rest);
+    path
+}
+
+/// Trémaux's method: walk on, marking where you have been, and step back when there is nothing
+/// new to try. Unlike following a wall, it copes with loops.
+pub fn tremaux(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    tremaux_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+}
+
+pub fn tremaux_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
+    let mut tracer = None;
+    tremaux_impl(maze, source, destination, &mut tracer, emit, true)
+}
+
+/// Every step is one move of the walker, including the moves back.
+fn tremaux_impl(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) -> Vec<Node> {
+    validate(maze, source, destination);
+
+    let cols = maze.cols();
+    let mut marked = vec![false; maze.rows() * cols];
+    marked[source.row * cols + source.col] = true;
+    let mut path = vec![source];
+
+    while let Some(&current) = path.last() {
+        wall_follower_step(&path, tracer, emit, needs_trace);
+        if current == destination {
+            break;
+        }
+        let fresh = current
+            .neighbours_open_iter(maze, &maze.unit_shape)
+            .find(|next| !marked[next.row * cols + next.col]);
+        match fresh {
+            Some(next) => {
+                marked[next.row * cols + next.col] = true;
+                path.push(next);
+            }
+            None => {
+                path.pop();
+            }
+        }
+    }
+
+    path
 }
 
 pub fn dead_end_filling(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
@@ -667,6 +833,7 @@ pub fn weighted_a_star_stream(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::maze::NodeHeuFn;
     use crate::maze::heuristics::{dijkstra_heuristic, hex_heuristic, manhattan_heuristic};
     use crate::maze::{BLOCK, NodeFactory, OPEN, UnitShape};
 
@@ -809,6 +976,92 @@ mod tests {
         let from = NodeFactory::new(5, 5).at(0, 0).unwrap();
         let cheapest = cost(a_star(&rough, from, end, dijkstra_heuristic, &mut None));
         assert!(cost(weighted_a_star(&rough, from, end, manhattan_heuristic, 2.0, &mut None)) <= 2 * cheapest);
+    }
+
+    /// A grid with some cells blocked and some costly, differing by `seed`.
+    fn rough_grid(shape: UnitShape, seed: u32) -> Maze {
+        let mut random = crate::maze::Random::new(seed);
+        let mut maze = Maze::new(shape, 9, 9, OPEN);
+        for row in 0..9 {
+            for col in 0..9 {
+                match random.below(10) {
+                    0..=2 => maze.data[row][col] = BLOCK,
+                    3 => maze.set_terrain(row, col, crate::maze::Terrain::Mud),
+                    4 => maze.set_terrain(row, col, crate::maze::Terrain::Water),
+                    _ => {}
+                }
+            }
+        }
+        maze.data[0][0] = OPEN;
+        maze.data[8][8] = OPEN;
+        maze
+    }
+
+    fn cost_of(maze: &Maze, path: &[Node]) -> u32 {
+        path.iter().skip(1).map(|&node| maze.cost(node)).sum()
+    }
+
+    fn assert_route(maze: &Maze, path: &[Node], source: Node, destination: Node) {
+        assert_eq!((path.first(), path.last()), (Some(&source), Some(&destination)));
+        assert!(
+            path.windows(2)
+                .all(|pair| { pair[0].neighbours_open_iter(maze, &maze.unit_shape).any(|n| n == pair[1]) })
+        );
+    }
+
+    #[test]
+    fn bidirectional_a_star_costs_the_same_as_dijkstra_with_and_without_terrain() {
+        let factory = NodeFactory::new(9, 9);
+        let source = factory.at(0, 0).unwrap();
+        for shape in UnitShape::ALL {
+            let mut heuristics: Vec<NodeHeuFn> = vec![dijkstra_heuristic];
+            match shape {
+                UnitShape::Square => heuristics.push(manhattan_heuristic),
+                UnitShape::Hexagon => heuristics.push(hex_heuristic),
+                _ => {}
+            }
+            for seed in 0..60 {
+                let maze = rough_grid(shape, seed);
+                for destination in [factory.at(8, 8).unwrap(), factory.at(0, 0).unwrap()] {
+                    let cheapest = a_star(&maze, source, destination, dijkstra_heuristic, &mut None);
+                    for &heu in &heuristics {
+                        let path = bidirectional_a_star(&maze, source, destination, heu, &mut None);
+                        assert_eq!(path.is_empty(), cheapest.is_empty(), "{shape} {seed}");
+                        if path.is_empty() {
+                            continue;
+                        }
+                        assert_route(&maze, &path, source, destination);
+                        assert_eq!(cost_of(&maze, &path), cost_of(&maze, &cheapest), "{shape} {seed}");
+                        let mut streamed = 0;
+                        let again =
+                            bidirectional_a_star_stream(&maze, source, destination, heu, &mut |_| streamed += 1);
+                        assert_eq!(again, path);
+                        assert!(streamed > 0);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tremaux_finds_a_route_wherever_there_is_one() {
+        let factory = NodeFactory::new(9, 9);
+        let (source, destination) = (factory.at(0, 0).unwrap(), factory.at(8, 8).unwrap());
+        for shape in UnitShape::ALL {
+            for seed in 0..60 {
+                let maze = rough_grid(shape, seed);
+                let reachable = reference_distance(&maze, source, destination).is_some();
+                let mut tracer = Some(Vec::new());
+                let path = tremaux(&maze, source, destination, &mut tracer);
+                assert_eq!(!path.is_empty(), reachable, "{shape} {seed}");
+                if reachable {
+                    assert_route(&maze, &path, source, destination);
+                }
+                let mut streamed = Vec::new();
+                tremaux_stream(&maze, source, destination, &mut |step| streamed.push(step));
+                assert_eq!(Some(streamed), tracer);
+            }
+        }
     }
 
     #[test]

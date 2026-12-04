@@ -211,7 +211,11 @@ impl SolveForm {
         let mut changed = choose(ui, "Solver", &mut self.solver, SolverKind::value_variants());
         if matches!(
             self.solver,
-            SolverKind::AStar | SolverKind::BeamSearch | SolverKind::GreedyBestFirst | SolverKind::WeightedAStar
+            SolverKind::AStar
+                | SolverKind::BeamSearch
+                | SolverKind::GreedyBestFirst
+                | SolverKind::WeightedAStar
+                | SolverKind::BidirectionalAStar
         ) {
             changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
         }
