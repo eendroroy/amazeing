@@ -199,7 +199,7 @@ pub struct SolveArgs {
     #[clap(long, value_enum, default_value_t)]
     pub solver: SolverKind,
 
-    /// Guide for greedy-best-first, beam-search, a-star and weighted-a-star
+    /// Guide for greedy-best-first, beam-search, ida-star and the a-star variants
     #[clap(long, value_enum, default_value_t)]
     pub heuristic: ArgHeuristic,
 

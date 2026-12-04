@@ -171,7 +171,7 @@ _arguments "${_arguments_options[@]}" : \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--end=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
 '--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower)' \
-'--heuristic=[Guide for greedy-best-first, beam-search, a-star and weighted-a-star]:HEURISTIC:((manhattan\:""
+'--heuristic=[Guide for greedy-best-first, beam-search, ida-star and the a-star variants]:HEURISTIC:((manhattan\:""
 euclidean\:""
 chebyshev\:""
 octile\:""
@@ -199,7 +199,7 @@ _arguments "${_arguments_options[@]}" : \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--end=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
 '--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower)' \
-'--heuristic=[Guide for greedy-best-first, beam-search, a-star and weighted-a-star]:HEURISTIC:((manhattan\:""
+'--heuristic=[Guide for greedy-best-first, beam-search, ida-star and the a-star variants]:HEURISTIC:((manhattan\:""
 euclidean\:""
 chebyshev\:""
 octile\:""
