@@ -22,11 +22,14 @@ pub enum UnitShape {
     Rhombitrihexagonal,
     SnubHexagonal,
     TruncatedTrihexagonal,
+    FloretPentagonal,
+    Deltoidal,
+    TetrakisSquare,
 }
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 15] = [
+    pub const ALL: [UnitShape; 18] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
@@ -42,6 +45,9 @@ impl UnitShape {
         UnitShape::Rhombitrihexagonal,
         UnitShape::SnubHexagonal,
         UnitShape::TruncatedTrihexagonal,
+        UnitShape::FloretPentagonal,
+        UnitShape::Deltoidal,
+        UnitShape::TetrakisSquare,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -61,6 +67,9 @@ impl UnitShape {
             UnitShape::Rhombitrihexagonal => "rhombitrihexagonal",
             UnitShape::SnubHexagonal => "snub-hexagonal",
             UnitShape::TruncatedTrihexagonal => "truncated-trihexagonal",
+            UnitShape::FloretPentagonal => "floret-pentagonal",
+            UnitShape::Deltoidal => "deltoidal",
+            UnitShape::TetrakisSquare => "tetrakis-square",
         }
     }
 
@@ -73,6 +82,9 @@ impl UnitShape {
             UnitShape::Rhombitrihexagonal => &tiling::RHOMBITRIHEXAGONAL,
             UnitShape::SnubHexagonal => &tiling::SNUB_HEXAGONAL,
             UnitShape::TruncatedTrihexagonal => &tiling::TRUNCATED_TRIHEXAGONAL,
+            UnitShape::FloretPentagonal => &tiling::FLORET_PENTAGONAL,
+            UnitShape::Deltoidal => &tiling::DELTOIDAL,
+            UnitShape::TetrakisSquare => &tiling::TETRAKIS_SQUARE,
             _ => return None,
         })
     }

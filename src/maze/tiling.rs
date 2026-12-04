@@ -200,6 +200,32 @@ fn unit_triangles(cells: &[Vec<Corner>], period: Corner) -> Vec<Vec<Corner>> {
     triangles
 }
 
+/// The tiling with a cell around every corner of `of`, joining the centres of the cells there.
+fn dual(of: &Tiling, block: (usize, usize), scale: f32) -> Tiling {
+    let period = of.period;
+    let around: Vec<_> = surroundings(&of.cells, period).collect();
+    let mut cells = vec![];
+    let mut seen: Vec<Corner> = vec![];
+    for &corner in of.cells.iter().flatten() {
+        let inside = wrapped(corner, period);
+        if seen.iter().any(|&other| same(other, inside)) {
+            continue;
+        }
+        seen.push(inside);
+        let mut centres: Vec<Corner> = around
+            .iter()
+            .filter(|(_, _, _, cell)| cell.iter().any(|&c| same(c, inside)))
+            .map(|(_, _, _, cell)| centroid(cell))
+            .collect();
+        centres.sort_by(|p, q| {
+            let angle = |c: &Corner| (c.1 - inside.1).atan2(c.0 - inside.0);
+            angle(p).total_cmp(&angle(q))
+        });
+        cells.push(centres);
+    }
+    build(block, period, scale, cells)
+}
+
 /// Sides of an equilateral triangle: half the square root of three.
 fn half_root_three() -> f64 {
     3f64.sqrt() / 2.0
@@ -317,3 +343,17 @@ pub static TRUNCATED_TRIHEXAGONAL: LazyLock<Tiling> = LazyLock::new(|| {
     }
     build((4, 3), period, 24.0, cells)
 });
+
+/// Octagons and squares, used only to make the tetrakis square tiling.
+static TRUNCATED_SQUARE: LazyLock<Tiling> = LazyLock::new(|| {
+    let side = 1.0 + 2f64.sqrt();
+    let cells = vec![
+        regular((0.0, 0.0), unit_radius(8), 8, PI / 8.0),
+        regular((side / 2.0, side / 2.0), unit_radius(4), 4, 0.0),
+    ];
+    build((1, 2), (side, side), 24.0, cells)
+});
+
+pub static FLORET_PENTAGONAL: LazyLock<Tiling> = LazyLock::new(|| dual(&SNUB_HEXAGONAL, (4, 3), 48.0));
+pub static DELTOIDAL: LazyLock<Tiling> = LazyLock::new(|| dual(&RHOMBITRIHEXAGONAL, (4, 3), 44.0));
+pub static TETRAKIS_SQUARE: LazyLock<Tiling> = LazyLock::new(|| dual(&TRUNCATED_SQUARE, (2, 2), 30.0));

@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn every_tiling_covers_its_period_exactly() {
-        assert_eq!(tiled().count(), 6);
+        assert_eq!(tiled().count(), 9);
         for (shape, tiling) in tiled() {
             let factory = TiledFactory::of(tiling, 1.);
             let total: f32 = (0..tiling.block.0 * tiling.block.1)
@@ -132,13 +132,16 @@ mod tests {
     #[test]
     fn cells_have_the_neighbour_counts_of_their_tiling() {
         use std::collections::BTreeSet;
-        let expected: [(UnitShape, &[usize]); 6] = [
+        let expected: [(UnitShape, &[usize]); 9] = [
             (UnitShape::ElongatedTriangular, &[3, 4]),
             (UnitShape::Trihexagonal, &[3, 6]),
             (UnitShape::SnubSquare, &[3, 4]),
             (UnitShape::Rhombitrihexagonal, &[3, 4, 6]),
             (UnitShape::SnubHexagonal, &[3, 6]),
             (UnitShape::TruncatedTrihexagonal, &[4, 6, 12]),
+            (UnitShape::FloretPentagonal, &[5]),
+            (UnitShape::Deltoidal, &[4]),
+            (UnitShape::TetrakisSquare, &[3]),
         ];
         for (shape, counts) in expected {
             let tiling = shape.tiling().unwrap();

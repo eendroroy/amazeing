@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 7 are built, except item 7.2; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 8 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -172,6 +172,9 @@ polygons ([list](https://en.wikipedia.org/wiki/List_of_Euclidean_uniform_tilings
 **Done when** the same checks as phase 6 pass.
 
 ## Phase 8: Dual tilings
+
+**Built, except 8.4.** `triakis-triangular` was left out for the same reason as `truncated-hexagonal`. The `rhombus`
+grid covers none of these.
 
 First check what the present `rhombus` grid already covers.
 
