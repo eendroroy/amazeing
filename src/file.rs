@@ -216,7 +216,11 @@ mod tests {
     fn every_bundled_maze_loads() {
         let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/maze");
         for entry in fs::read_dir(directory).unwrap() {
-            load_maze_from_file(&entry.unwrap().path()).unwrap();
+            let path = entry.unwrap().path();
+            // The folder may also hold files such as `.DS_Store`.
+            if path.extension().is_some_and(|extension| extension == "maze") {
+                load_maze_from_file(&path).unwrap();
+            }
         }
     }
 }
