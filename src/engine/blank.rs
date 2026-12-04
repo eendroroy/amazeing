@@ -1,5 +1,6 @@
 use crate::geometry::{factory_for, perimeter_inset};
 use crate::maze::circular::ring_cells;
+use crate::maze::penrose::COLUMN;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, UnitShape};
 use crate::util::IsDivisible;
 
@@ -11,6 +12,8 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
     let (rows, cols) = match shape {
         UnitShape::Triangle | UnitShape::OctagonSquare => ((rows * 2).odd_floor(), cols),
         UnitShape::Herringbone => (rows, cols * 2),
+        // Columns are narrower than the rows are high.
+        UnitShape::Penrose => (rows, (cols as f64 / COLUMN).round() as usize),
         // The shorter side is about the width of the circle, in cells.
         UnitShape::Circular => {
             let rings = (rows.min(cols) / 2 + 1).max(2);

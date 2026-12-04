@@ -1,3 +1,4 @@
+use crate::maze::penrose::Penrose;
 use crate::maze::voronoi::Voronoi;
 use crate::maze::{BLOCK, Maze, OPEN, UnitShape, circular};
 use crate::util::IsDivisible;
@@ -164,6 +165,15 @@ impl Node {
             }
         } else if let UnitShape::Voronoi(seed) = *unit_shape {
             let layout = Voronoi::of(self.rows, self.cols, seed);
+            for (slot, &next) in all.iter_mut().zip(layout.neighbours(self.row * self.cols + self.col)) {
+                *slot = Some(Self {
+                    row: next / self.cols,
+                    col: next % self.cols,
+                    ..self
+                });
+            }
+        } else if *unit_shape == UnitShape::Penrose {
+            let layout = Penrose::of(self.rows, self.cols);
             for (slot, &next) in all.iter_mut().zip(layout.neighbours(self.row * self.cols + self.col)) {
                 *slot = Some(Self {
                     row: next / self.cols,

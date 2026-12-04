@@ -7,6 +7,7 @@ mod herringbone;
 mod hexagon;
 mod octagon;
 mod octagon_sq;
+mod penrose;
 pub(crate) mod polygon;
 mod regular;
 mod rhombus;
@@ -22,6 +23,7 @@ pub(crate) use herringbone::HerringboneUnitShapeFactory;
 pub(crate) use hexagon::HexagonUnitShapeFactory;
 pub(crate) use octagon::OctagonUnitShapeFactory;
 pub(crate) use octagon_sq::OctagonSquareUnitShapeFactory;
+pub(crate) use penrose::PenroseFactory;
 pub(crate) use rhombus::RhombusUnitShapeFactory;
 pub(crate) use square::SquareUnitShapeFactory;
 pub(crate) use tiled::TiledFactory;
@@ -123,6 +125,7 @@ pub(crate) fn factory_for(unit_shape: UnitShape, zoom: f32) -> Box<dyn UnitShape
         UnitShape::Brick => Box::new(BrickUnitShapeFactory::new(zoom)),
         UnitShape::Cairo => Box::new(CairoUnitShapeFactory::new(zoom)),
         UnitShape::Circular => Box::new(CircularFactory::new(zoom)),
+        UnitShape::Penrose => Box::new(PenroseFactory::new(zoom)),
         UnitShape::Voronoi(seed) => Box::new(VoronoiFactory::of(seed, zoom)),
         UnitShape::Herringbone => Box::new(HerringboneUnitShapeFactory::new(zoom)),
         _ => unreachable!("tilings are handled above"),

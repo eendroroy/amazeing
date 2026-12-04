@@ -34,7 +34,8 @@ You can also drop a maze file on the window.
    octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area. A
    `circular` grid is rings around a centre cell, about as many cells across as the smaller of **Rows** and
    **Columns**; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
-   seed**, which moves its cells.
+   seed**, which moves its cells. A `penrose` grid is a ragged patch of rhombi; it
+   gets a little over twice the columns, to cover the same area.
    To give the maze an outline, enter a PNG path in **Mask PNG** before **New grid**: dark pixels are inside the maze,
    light or transparent ones outside. The picture is stretched over the grid, only the largest connected part is kept,
    and strokes thinner than about three cells may stay closed.

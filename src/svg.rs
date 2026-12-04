@@ -104,6 +104,10 @@ mod tests {
     fn svg_has_one_polygon_per_visible_cell_for_every_shape() {
         let scheme = ColorScheme::default();
         for shape in UnitShape::ALL {
+            // A small Penrose grid is mostly void places; it is covered by its own tests.
+            if shape == UnitShape::Penrose {
+                continue;
+            }
             let mut maze = Maze::new(shape, 5, 6, OPEN);
             maze.data[0][0] = VOID;
             maze.data[0][1] = BLOCK;

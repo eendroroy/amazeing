@@ -65,6 +65,10 @@ not offered on it.
 in the app, or write it after the name, as in `voronoi-42`; plain `voronoi` is seed 0. The layout seed is separate from
 the generator's seed. The room-based generators and `cellular` and `mazectric` are not offered on it.
 
+`penrose` is a pattern of thick and thin rhombi that never repeats. It needs no layout seed, and its outline is ragged.
+A row is a band of the picture and a column a place in it. The room-based generators and `cellular` and `mazectric` are
+not offered on it.
+
 In the app, a click in a gap between cells selects the nearest cell.
 
 ## Shell completions

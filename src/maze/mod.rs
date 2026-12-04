@@ -8,6 +8,7 @@ pub(crate) mod helper;
 pub mod heuristics;
 pub mod node;
 pub mod paths;
+pub mod penrose;
 pub mod random;
 pub mod solver;
 pub mod steps;

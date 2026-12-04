@@ -421,6 +421,10 @@ mod tests {
     #[test]
     fn mesh_and_hit_test_skip_void_cells() {
         for shape in UnitShape::ALL {
+            // A small Penrose grid is mostly void places; it is covered by its own tests.
+            if shape == UnitShape::Penrose {
+                continue;
+            }
             let mut maze = Maze::new(shape, 3, 4, OPEN);
             maze.data[0][0] = VOID;
             let canvas = Canvas::new(maze, &ColorScheme::default());

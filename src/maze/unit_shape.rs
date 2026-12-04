@@ -33,11 +33,13 @@ pub enum UnitShape {
     Basketweave,
     /// Irregular cells around scattered points, placed by the seed; see [`crate::maze::voronoi`].
     Voronoi(u32),
+    /// Rhombi that never repeat; see [`crate::maze::penrose`].
+    Penrose,
 }
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 24] = [
+    pub const ALL: [UnitShape; 25] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
@@ -62,6 +64,7 @@ impl UnitShape {
         UnitShape::Pythagorean,
         UnitShape::Basketweave,
         UnitShape::Voronoi(0),
+        UnitShape::Penrose,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -90,6 +93,7 @@ impl UnitShape {
             UnitShape::Pythagorean => "pythagorean",
             UnitShape::Basketweave => "basketweave",
             UnitShape::Voronoi(_) => "voronoi",
+            UnitShape::Penrose => "penrose",
         }
     }
 
@@ -124,7 +128,9 @@ impl UnitShape {
             UnitShape::Hexagon | UnitShape::Brick => 6,
             UnitShape::Cairo => 5,
             // The rim is no wall here, so a rim cell counts only the neighbours it has.
-            UnitShape::Circular | UnitShape::Voronoi(_) => node.neighbours_iter(self).count().max(1),
+            UnitShape::Circular | UnitShape::Voronoi(_) | UnitShape::Penrose => {
+                node.neighbours_iter(self).count().max(1)
+            }
             UnitShape::Herringbone => 6,
             UnitShape::Octagon => 4,
             UnitShape::OctagonSquare => {

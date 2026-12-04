@@ -907,9 +907,43 @@ mod tests {
     }
 
     #[test]
+    fn the_penrose_grid_draws_and_braids() {
+        let blank = crate::engine::blank_maze(UnitShape::Penrose, 21, 21, 1.0);
+        let cells = blank.data.iter().flatten().filter(|&&c| c == BLOCK).count();
+        let drawn = |maze: &Maze| {
+            let svg = crate::svg::to_svg(maze, &Default::default(), 1.0, false, &[], &vec![]);
+            svg.matches("<polygon").count()
+        };
+        assert!(cells > 300);
+        assert_eq!(drawn(&blank), cells);
+
+        let source = crate::engine::middle_cell(&blank).unwrap();
+        let mut maze = blank.clone();
+        generate_maze(&mut maze, &[source], None, &generate_options(GeneratorKind::Dfs));
+        let before = crate::engine::maze_stats(&maze);
+        let braided = GenerateOptions {
+            braid: 100,
+            ..generate_options(GeneratorKind::Dfs)
+        };
+        let mut looped = blank.clone();
+        generate_maze(&mut looped, &[source], None, &braided);
+        let after = crate::engine::maze_stats(&looped);
+        assert!(before.loops == 0 && after.loops > 0 && after.dead_ends < before.dead_ends);
+    }
+
+    #[test]
     fn every_algorithm_runs_on_the_newer_shapes() {
         use UnitShape::*;
-        for shape in [Circular, PrismaticPentagonal, Kisrhombille, Pythagorean, Basketweave, Voronoi(0), Voronoi(9)] {
+        for shape in [
+            Circular,
+            PrismaticPentagonal,
+            Kisrhombille,
+            Pythagorean,
+            Basketweave,
+            Voronoi(0),
+            Voronoi(9),
+            Penrose,
+        ] {
             every_algorithm_runs_on(shape);
         }
     }

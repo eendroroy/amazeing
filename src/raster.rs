@@ -131,6 +131,10 @@ mod tests {
     #[test]
     fn every_shape_paints_its_cells() {
         for shape in UnitShape::ALL {
+            // A small Penrose grid is mostly void places; it is covered by its own tests.
+            if shape == UnitShape::Penrose {
+                continue;
+            }
             let painter = Painter::new(shape, 5, 5, 1.0).unwrap();
             let mut colors = vec![vec![0u32; 5]; 5];
             let blank = painter.draw(&colors, 0, None);
