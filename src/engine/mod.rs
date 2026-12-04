@@ -28,7 +28,7 @@ pub(crate) use heat::{Heat, HeatKind, heat};
 pub(crate) use mark::{Mark, Marks};
 pub(crate) use mask::{apply_mask, load_mask};
 pub(crate) use order::{generation_order, visit_order};
-pub(crate) use play::{Play, farthest_pair, visible};
+pub(crate) use play::{FOLLOWERS, Play, farthest_pair, place_chaser, place_keys, tour, visible};
 pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind};
 pub(crate) use selection::Selection;

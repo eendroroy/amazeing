@@ -19,6 +19,9 @@ pub(super) fn color(hex: u32) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
+/// Red in every theme, so that a chaser is never mistaken.
+const ENEMY: u32 = 0xe5_39_35;
+
 /// Shades between the newest visited cell and older ones, by trace rank.
 const GRADIENT_STEPS: f32 = 32.0;
 
@@ -315,6 +318,9 @@ fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
         Mark::Traversed => color(scheme.color_traversed),
         Mark::Path => color(scheme.color_path),
         Mark::BestPath => mix(color(scheme.color_path), Color32::WHITE, 0.55),
+        Mark::Key => mix(color(scheme.color_destination), Color32::WHITE, 0.55),
+        Mark::Enemy => color(ENEMY),
+        Mark::Rival => mix(color(scheme.color_source), Color32::WHITE, 0.55),
         Mark::Heat(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
     }
 }

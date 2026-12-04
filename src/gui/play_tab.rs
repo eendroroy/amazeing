@@ -1,7 +1,8 @@
 //! The Play tab: walking a maze, shared codes, fog and best times.
 
 use super::App;
-use crate::gui::session::Session;
+use crate::engine::{FOLLOWERS, Play, SolverKind};
+use crate::gui::session::{CATCH_PENALTY, Modes, Session};
 use crate::gui::share::{self, Challenge, Recipe};
 use eframe::egui;
 
@@ -12,6 +13,11 @@ pub(super) struct PlayForm {
     pub(super) radius: usize,
     /// Percentage of mud and water in a maze made from the Create settings.
     pub(super) terrain: u8,
+    pub(super) keys: usize,
+    pub(super) chaser: Option<SolverKind>,
+    pub(super) rival: Option<SolverKind>,
+    /// Cells the rival walks in a second.
+    pub(super) pace: u32,
     /// Whether the finished walk has been counted towards the best times.
     pub(super) recorded: bool,
 }
@@ -23,6 +29,10 @@ impl Default for PlayForm {
             fog: false,
             radius: 4,
             terrain: 0,
+            keys: 0,
+            chaser: None,
+            rival: None,
+            pace: 3,
             recorded: false,
         }
     }
@@ -34,6 +44,28 @@ enum Ask {
     FromSettings,
     Open,
     Share,
+}
+
+/// A combo box choosing a solver, or none.
+fn follower(ui: &mut egui::Ui, label: &str, value: &mut Option<SolverKind>) {
+    let name = |solver: Option<SolverKind>| solver.map_or("off".to_owned(), |s| s.to_string());
+    egui::ComboBox::from_label(label).selected_text(name(*value)).show_ui(ui, |ui| {
+        for solver in std::iter::once(None).chain(FOLLOWERS.map(Some)) {
+            ui.selectable_value(value, solver, name(solver));
+        }
+    });
+}
+
+/// Times are kept apart for walks under different rules. Racing does not change the walk.
+fn best_key(code: &str, modes: Modes) -> String {
+    let mut key = share::key(code);
+    if modes.keys > 0 {
+        key += &format!("-k{}", modes.keys);
+    }
+    if let Some(solver) = modes.chaser {
+        key += &format!("-{solver}");
+    }
+    key
 }
 
 fn today() -> u64 {
@@ -86,13 +118,45 @@ impl App {
         self.walk_ui(ui);
     }
 
+    fn modes(&self) -> Modes {
+        Modes {
+            keys: self.play.keys,
+            chaser: self.play.chaser,
+            rival: self.play.rival.map(|solver| (solver, self.play.pace)),
+        }
+    }
+
+    fn modes_ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.add(egui::DragValue::new(&mut self.play.keys).range(0..=10));
+            ui.label("Keys to collect");
+        });
+        follower(ui, "Chaser", &mut self.play.chaser);
+        follower(ui, "Race", &mut self.play.rival);
+        if self.play.rival.is_some() {
+            ui.add(egui::Slider::new(&mut self.play.pace, 1..=20).text("Pace"));
+        }
+    }
+
     fn walk_ui(&mut self, ui: &mut egui::Ui) {
+        self.modes_ui(ui);
+        let modes = self.modes();
         let fog = self.play.fog.then_some(self.play.radius);
         let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
             ui.weak("Open or generate a maze to play it.");
             return;
         };
         session.set_fog(fog);
+        // A walk keeps its rules: changing them ends it.
+        if session.modes != modes {
+            session.modes = modes;
+            if session.play.is_some() {
+                session.stop();
+            }
+        }
+        if let Some((started, None)) = session.clock {
+            session.rival_after(started.elapsed().as_secs_f64());
+        }
         ui.weak("Click the start, Shift-click the goal, then Play.");
         ui.weak("Move by dragging over neighbouring cells, or with the arrow keys.");
         let ready = session.selection.endpoints().is_some();
@@ -114,12 +178,20 @@ impl App {
             });
         }
         if let Some((started, taken)) = session.clock {
-            ui.label(format!("{:.1} s", taken.unwrap_or_else(|| started.elapsed()).as_secs_f64()));
+            let caught = session.play.as_ref().map_or(0, |play| play.caught);
+            let running = started.elapsed() + CATCH_PENALTY * caught as u32;
+            ui.label(format!("{:.1} s", taken.unwrap_or(running).as_secs_f64()));
             if taken.is_none() {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
             }
         }
-        if let Some(best) = session.challenged().and_then(|code| self.settings.best.get(&share::key(code))) {
+        if let Some(play) = session.play.as_ref().filter(|play| !play.keys.is_empty()) {
+            ui.label(format!("{} keys left", play.keys.len()));
+        }
+        if let Some(best) = session
+            .challenged()
+            .and_then(|code| self.settings.best.get(&best_key(code, modes)))
+        {
             ui.label(format!("Best {best:.1} s"));
         }
         if let Some(message) = &session.message {
@@ -130,13 +202,16 @@ impl App {
     /// Counts a finished walk of a shared maze towards its best time.
     pub(super) fn record_time(&mut self) {
         let Some(session) = &self.session else { return };
-        let (Some(code), Some((_, Some(taken)))) = (session.challenged(), session.clock) else {
+        // Being caught stops the clock too, but is no time to remember.
+        let won = session.play.as_ref().is_some_and(Play::is_won);
+        let (true, Some(code), Some((_, Some(taken)))) = (won, session.challenged(), session.clock) else {
             return;
         };
         if std::mem::replace(&mut self.play.recorded, true) {
             return;
         }
-        self.settings.record(&share::key(code), taken.as_secs_f64());
+        let key = best_key(code, session.modes);
+        self.settings.record(&key, taken.as_secs_f64());
         self.keep_settings();
     }
 

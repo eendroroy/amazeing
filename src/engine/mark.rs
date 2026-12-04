@@ -3,6 +3,12 @@ use crate::maze::{Node, Rank};
 /// What a cell should look like; each front end maps this to a colour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mark {
+    /// A key lying in a walk.
+    Key,
+    /// The chaser of a walk.
+    Enemy,
+    /// A solver walking against the player.
+    Rival,
     Open,
     Block,
     Source,

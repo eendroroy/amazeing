@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 9 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 10 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -203,6 +203,10 @@ that it also works in a browser.
 **Done when** a shared code gives the same maze in the app and the browser.
 
 ## Phase 10: Challenge play modes
+
+**Built.** The one door is the goal itself. The chaser moves in turns with you
+rather than on a clock, and catching costs time instead of ending the walk: fetching keys from dead ends would otherwise
+often be impossible.
 
 | Item | Mode | What happens | Size |
 |---|---|---|---|

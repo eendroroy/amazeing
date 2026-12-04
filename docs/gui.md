@@ -125,7 +125,15 @@ begins again.
   hidden before **Play** too, so that it cannot be studied off the clock.
 - **Time and best:** the clock starts with **Play**. The best time of each code is kept, between its own start and goal.
   A browser keeps best times in its local storage.
+- **Keys to collect:** the goal counts only once every key is picked up. Keys lie in dead ends where there are enough.
+- **Chaser:** a red enemy follows you with the chosen solver. It moves when you do, after resting for ten moves, and
+  misses every third. When it reaches you, 10 seconds are added and it goes back to its lair to rest again, so a walk
+  can always be finished.
+- **Race:** a solver walks its route against you at **Pace** cells a second.
 - **Mud and water:** on a maze with terrain, the lowest total cost wins rather than the fewest moves.
+
+The same maze, start and goal always get the same keys and chaser. Best times are kept apart for each number of keys and
+chaser.
 
 ## Animations
 
