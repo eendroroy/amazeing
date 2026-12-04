@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn every_tiling_covers_its_period_exactly() {
-        assert_eq!(tiled().count(), 9);
+        assert_eq!(tiled().count(), 13);
         for (shape, tiling) in tiled() {
             let factory = TiledFactory::of(tiling, 1.);
             let total: f32 = (0..tiling.block.0 * tiling.block.1)

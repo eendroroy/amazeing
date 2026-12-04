@@ -27,11 +27,15 @@ pub enum UnitShape {
     TetrakisSquare,
     /// Rings around a centre; see [`crate::maze::circular`].
     Circular,
+    PrismaticPentagonal,
+    Kisrhombille,
+    Pythagorean,
+    Basketweave,
 }
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 19] = [
+    pub const ALL: [UnitShape; 23] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
@@ -51,6 +55,10 @@ impl UnitShape {
         UnitShape::Deltoidal,
         UnitShape::TetrakisSquare,
         UnitShape::Circular,
+        UnitShape::PrismaticPentagonal,
+        UnitShape::Kisrhombille,
+        UnitShape::Pythagorean,
+        UnitShape::Basketweave,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -74,6 +82,10 @@ impl UnitShape {
             UnitShape::Deltoidal => "deltoidal",
             UnitShape::TetrakisSquare => "tetrakis-square",
             UnitShape::Circular => "circular",
+            UnitShape::PrismaticPentagonal => "prismatic-pentagonal",
+            UnitShape::Kisrhombille => "kisrhombille",
+            UnitShape::Pythagorean => "pythagorean",
+            UnitShape::Basketweave => "basketweave",
         }
     }
 
@@ -89,6 +101,10 @@ impl UnitShape {
             UnitShape::FloretPentagonal => &tiling::FLORET_PENTAGONAL,
             UnitShape::Deltoidal => &tiling::DELTOIDAL,
             UnitShape::TetrakisSquare => &tiling::TETRAKIS_SQUARE,
+            UnitShape::PrismaticPentagonal => &tiling::PRISMATIC_PENTAGONAL,
+            UnitShape::Kisrhombille => &tiling::KISRHOMBILLE,
+            UnitShape::Pythagorean => &tiling::PYTHAGOREAN,
+            UnitShape::Basketweave => &tiling::BASKETWEAVE,
             _ => return None,
         })
     }

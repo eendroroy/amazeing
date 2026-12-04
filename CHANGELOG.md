@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Shapes `prismatic-pentagonal`, `kisrhombille`, `pythagorean` and `basketweave`.
+
 ## 0.10.2
 
 ### Added

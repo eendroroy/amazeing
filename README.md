@@ -25,7 +25,7 @@ amazeing            # opens the app
 - [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
 - [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
-- [Plan](docs/plan.md): proposed algorithms, shapes and modes.
+- [Shapes plan](docs/shapes-plan.md): which cell shapes were built or left out.
 - [Changelog](CHANGELOG.md)
 
 ```sh
@@ -51,7 +51,9 @@ cells).
 
 Repeating tilings are also offered: `elongated-triangular`, `trihexagonal` (kagome), `snub-square`,
 `rhombitrihexagonal`, `snub-hexagonal` and `truncated-trihexagonal` (cells of 4, 6 and 12 sides), and the duals
-`floret-pentagonal`, `deltoidal` and `tetrakis-square`. One grid block of rows and columns holds one repeat of the
+`floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal` and `kisrhombille` (30-60-90 triangles).
+Two more repeat without meeting edge to edge: `pythagorean` (squares of two sizes) and `basketweave` (pairs of bricks);
+cells that share part of an edge are neighbours. One grid block of rows and columns holds one repeat of the
 pattern, so their outline need not be as wide as it is high for equal rows and columns. On `trihexagonal` the `bfs`,
 `prim`, `kruskal` and `beam-search` generators stop early and leave much of the grid unused.
 

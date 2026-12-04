@@ -1,5 +1,5 @@
 //! Repeating tilings described by their polygons. Which cells are neighbours (those sharing an
-//! edge) is worked out from the polygons, so a new tiling only has to say where its cells are.
+//! edge, or part of one) is worked out from the polygons, so a new tiling only has to say where its cells are.
 //!
 //! Each tiling repeats on a rectangle. The cells of one rectangle are laid out as a block of
 //! `block.0` rows and `block.1` columns of the maze grid. Lengths are in edges of the pattern,
@@ -104,6 +104,20 @@ fn surroundings(
     })
 }
 
+/// The part of `edge` that `other` runs along, as fractions of its length.
+fn overlap(edge: (Corner, Corner), other: (Corner, Corner)) -> Option<(f64, f64)> {
+    let (a, b) = edge;
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let off_line = |p: Corner| (dx * (p.1 - a.1) - dy * (p.0 - a.0)).abs() > 1e-6;
+    if off_line(other.0) || off_line(other.1) {
+        return None;
+    }
+    let along = |p: Corner| ((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy);
+    let (c, d) = (along(other.0), along(other.1));
+    let (from, to) = (c.min(d).max(0.0), c.max(d).min(1.0));
+    (to - from > 1e-6).then_some((from, to))
+}
+
 fn build(block: (usize, usize), period: Corner, scale: f32, cells: Vec<Vec<Corner>>) -> Tiling {
     let mut cells = one_period(cells, period);
     assert_eq!(cells.len(), block.0 * block.1, "a block must hold exactly one period");
@@ -129,19 +143,35 @@ fn build(block: (usize, usize), period: Corner, scale: f32, cells: Vec<Vec<Corne
             let mut found: Vec<(f64, (isize, isize))> = vec![];
             for i in 0..cell.len() {
                 let (a, b) = (cell[i], cell[(i + 1) % cell.len()]);
-                let beside = around.iter().find(|(other, dx, dy, corners)| {
-                    (*other, *dx, *dy) != (at, 0, 0)
-                        && corners.iter().any(|&c| same(c, a))
-                        && corners.iter().any(|&c| same(c, b))
-                });
-                let &(other, dx, dy, _) = beside.expect("every edge of a tiling is shared");
-                let (row, col) = ((at / block.1) as isize, (at % block.1) as isize);
-                let offset = (
-                    dy * block.0 as isize + (other / block.1) as isize - row,
-                    dx * block.1 as isize + (other % block.1) as isize - col,
-                );
-                let angle = ((a.1 + b.1) / 2.0 - centre.1).atan2((a.0 + b.0) / 2.0 - centre.0);
-                found.push((angle, offset));
+                let others = || around.iter().filter(|(other, dx, dy, _)| (*other, *dx, *dy) != (at, 0, 0));
+                let mut add = |&(other, dx, dy, _): &(usize, isize, isize, Vec<Corner>), middle: Corner| {
+                    let (row, col) = ((at / block.1) as isize, (at % block.1) as isize);
+                    let offset = (
+                        dy * block.0 as isize + (other / block.1) as isize - row,
+                        dx * block.1 as isize + (other % block.1) as isize - col,
+                    );
+                    let angle = (middle.1 - centre.1).atan2(middle.0 - centre.0);
+                    found.push((angle, offset));
+                };
+                let whole =
+                    others().find(|(_, _, _, corners)| [a, b].iter().all(|&end| corners.iter().any(|&c| same(c, end))));
+                if let Some(beside) = whole {
+                    add(beside, ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0));
+                } else {
+                    // The edge is split between cells that each share a part of it.
+                    let mut covered = 0.0;
+                    for beside in others() {
+                        let corners = &beside.3;
+                        for j in 0..corners.len() {
+                            if let Some((from, to)) = overlap((a, b), (corners[j], corners[(j + 1) % corners.len()])) {
+                                covered += to - from;
+                                let along = (from + to) / 2.0;
+                                add(beside, (a.0 + (b.0 - a.0) * along, a.1 + (b.1 - a.1) * along));
+                            }
+                        }
+                    }
+                    assert!((covered - 1.0).abs() < 1e-6, "every edge of a tiling is shared");
+                }
             }
             found.sort_by(|a, b| a.0.total_cmp(&b.0));
             found.into_iter().map(|(_, offset)| offset).collect()
@@ -357,3 +387,33 @@ static TRUNCATED_SQUARE: LazyLock<Tiling> = LazyLock::new(|| {
 pub static FLORET_PENTAGONAL: LazyLock<Tiling> = LazyLock::new(|| dual(&SNUB_HEXAGONAL, (4, 3), 48.0));
 pub static DELTOIDAL: LazyLock<Tiling> = LazyLock::new(|| dual(&RHOMBITRIHEXAGONAL, (4, 3), 44.0));
 pub static TETRAKIS_SQUARE: LazyLock<Tiling> = LazyLock::new(|| dual(&TRUNCATED_SQUARE, (2, 2), 30.0));
+pub static PRISMATIC_PENTAGONAL: LazyLock<Tiling> = LazyLock::new(|| dual(&ELONGATED_TRIANGULAR, (4, 1), 32.0));
+pub static KISRHOMBILLE: LazyLock<Tiling> = LazyLock::new(|| dual(&TRUNCATED_TRIHEXAGONAL, (6, 4), 30.0));
+
+/// The rectangle with its top-left corner at `(x, y)`.
+fn rectangle(x: f64, y: f64, width: f64, height: f64) -> Vec<Corner> {
+    vec![(x, y), (x + width, y), (x + width, y + height), (x, y + height)]
+}
+
+pub static PYTHAGOREAN: LazyLock<Tiling> = LazyLock::new(|| {
+    // Squares of side 2 and 1, each pair repeating along (2, 1) and (-1, 2).
+    let cells = (0..5)
+        .flat_map(|i| {
+            let (x, y) = (f64::from(2 * i), f64::from(i));
+            [rectangle(x, y, 2.0, 2.0), rectangle(x + 2.0, y, 1.0, 1.0)]
+        })
+        .collect();
+    build((5, 2), (5.0, 5.0), 24.0, cells)
+});
+
+pub static BASKETWEAVE: LazyLock<Tiling> = LazyLock::new(|| {
+    // Squares of two bricks, lying and standing in turn.
+    let mut cells = vec![];
+    for (x, y) in [(0.0, 0.0), (2.0, 2.0)] {
+        cells.extend([rectangle(x, y, 2.0, 1.0), rectangle(x, y + 1.0, 2.0, 1.0)]);
+    }
+    for (x, y) in [(2.0, 0.0), (0.0, 2.0)] {
+        cells.extend([rectangle(x, y, 1.0, 2.0), rectangle(x + 1.0, y, 1.0, 2.0)]);
+    }
+    build((4, 2), (4.0, 4.0), 28.0, cells)
+});

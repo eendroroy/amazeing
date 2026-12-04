@@ -907,8 +907,15 @@ mod tests {
     }
 
     #[test]
-    fn every_algorithm_runs_on_the_circular_grid() {
-        let blank = crate::engine::blank_maze(UnitShape::Circular, 21, 21, 1.0);
+    fn every_algorithm_runs_on_the_newer_shapes() {
+        use UnitShape::*;
+        for shape in [Circular, PrismaticPentagonal, Kisrhombille, Pythagorean, Basketweave] {
+            every_algorithm_runs_on(shape);
+        }
+    }
+
+    fn every_algorithm_runs_on(shape: UnitShape) {
+        let blank = crate::engine::blank_maze(shape, 21, 21, 1.0);
         let source = crate::engine::middle_cell(&blank).unwrap();
         let factory = NodeFactory::new(blank.rows(), blank.cols());
         let goal = factory.at(blank.rows() - 3, 5).unwrap();
@@ -931,7 +938,7 @@ mod tests {
             let mut maze = blank.clone();
             finished(async |steps| generate_with(&mut maze, &[source], Some(goal), options, steps).await);
             let open = |maze: &Maze| maze.data.iter().flatten().filter(|&&c| c == OPEN).count();
-            assert!(open(&maze) > 20, "{kind}: {}", open(&maze));
+            assert!(open(&maze) > 20, "{shape} {kind}: {}", open(&maze));
             // Solve between the two open cells that are farthest apart in numbering.
             let cells: Vec<Node> = (0..maze.rows())
                 .flat_map(|r| (0..maze.cols()).filter_map(move |c| factory.at(r, c)))
@@ -951,14 +958,14 @@ mod tests {
                 let path = solve_maze(&maze, from, to, &options);
                 // Some solvers give up honestly on a maze with loops, but a route given must be one.
                 for pair in path.windows(2) {
-                    assert!(pair[0].neighbours(&maze.unit_shape).contains(&pair[1]), "{kind} {solver}");
+                    assert!(pair[0].neighbours(&maze.unit_shape).contains(&pair[1]), "{shape} {kind} {solver}");
                 }
-                assert!(path.iter().all(|&node| maze[node] == OPEN), "{kind} {solver}");
+                assert!(path.iter().all(|&node| maze[node] == OPEN), "{shape} {kind} {solver}");
                 if !path.is_empty() {
-                    assert_eq!((path[0], *path.last().unwrap()), (from, to), "{kind} {solver}");
+                    assert_eq!((path[0], *path.last().unwrap()), (from, to), "{shape} {kind} {solver}");
                 }
                 // On a loop-free maze every solver finds the way, if there is one.
-                assert_eq!(path.is_empty(), shortest.is_empty(), "{kind} {solver}");
+                assert_eq!(path.is_empty(), shortest.is_empty(), "{shape} {kind} {solver}");
             }
         }
     }
