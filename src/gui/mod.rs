@@ -98,6 +98,12 @@ fn icon() -> egui::IconData {
     }
 }
 
+/// Height of the strip naming the solver above each race lane.
+const LANE_TITLE_HEIGHT: f32 = 24.0;
+
+/// Starting width of the side panel; it can be dragged wider.
+const SIDE_WIDTH: f32 = 210.0;
+
 /// A drawing size that keeps a GIF of `maze` around 800 pixels on its longer side.
 fn gif_zoom(maze: &Maze) -> f32 {
     let ((width, height), _) = crate::geometry::cell_layout(maze.unit_shape, 1, 1, 1.0);
@@ -671,7 +677,11 @@ impl App {
 
     fn side_panel(&mut self, ui: &mut egui::Ui) {
         let before = self.tab;
-        ui.horizontal(|ui| {
+        // Short enough that a slider, its value and its name fit the panel.
+        ui.spacing_mut().slider_width = 70.0;
+        ui.horizontal_wrapped(|ui| {
+            // Close together, so the tabs take two rows rather than three.
+            ui.spacing_mut().item_spacing.x = 2.0;
             for (tab, name) in [
                 (Tab::Files, "Files"),
                 (Tab::Create, "Create"),
@@ -744,7 +754,7 @@ impl App {
         ui.weak("Click an open cell for the source. Shift-click for the destination.");
         ui.weak("Heuristics follow the Solve tab.");
         let (mut start, mut close) = (false, false);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             start = ui.add_enabled(ready, egui::Button::new("Start race")).clicked();
             close = ui.add_enabled(self.race.is_some(), egui::Button::new("Close (R)")).clicked();
         });
@@ -756,21 +766,24 @@ impl App {
         }
         let Some(race) = &self.race else { return };
         ui.separator();
-        egui::Grid::new("race results").striped(true).show(ui, |ui| {
-            for heading in ["Solver", "Place", "Steps", "Visited", "Path", "Cost"] {
-                ui.strong(heading);
-            }
-            ui.end_row();
-            for lane in &race.lanes {
-                ui.label(lane.solver.to_string());
-                ui.label(lane.place.map_or("-".to_owned(), |place| place.to_string()));
-                ui.label(lane.steps.to_string());
-                ui.label(lane.report.visited.to_string());
-                let path = lane.report.path.len();
-                ui.label(if path == 0 { "none".to_owned() } else { path.to_string() });
-                ui.label(lane.report.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
+        // The table is wider than the panel, so it scrolls rather than widening it.
+        egui::ScrollArea::horizontal().show(ui, |ui| {
+            egui::Grid::new("race results").striped(true).show(ui, |ui| {
+                for heading in ["Solver", "Place", "Steps", "Visited", "Path", "Cost"] {
+                    ui.strong(heading);
+                }
                 ui.end_row();
-            }
+                for lane in &race.lanes {
+                    ui.label(lane.solver.to_string());
+                    ui.label(lane.place.map_or("-".to_owned(), |place| place.to_string()));
+                    ui.label(lane.steps.to_string());
+                    ui.label(lane.report.visited.to_string());
+                    let path = lane.report.path.len();
+                    ui.label(if path == 0 { "none".to_owned() } else { path.to_string() });
+                    ui.label(lane.report.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
+                    ui.end_row();
+                }
+            });
         });
     }
 
@@ -781,19 +794,30 @@ impl App {
         let columns = 2;
         let rows = race.lanes.len().div_ceil(columns);
         let size = egui::vec2(area.width() / columns as f32, area.height() / rows as f32);
+        let background = canvas::color(self.scheme.color_bg);
+        // Black or white, whichever reads on the theme's background.
+        let text = if egui::Rgba::from(background).intensity() > 0.18 {
+            egui::Color32::BLACK
+        } else {
+            egui::Color32::WHITE
+        };
         for (index, lane) in race.lanes.iter_mut().enumerate() {
             let corner = area.min + egui::vec2((index % columns) as f32, (index / columns) as f32) * size;
             let cell = egui::Rect::from_min_size(corner, size).shrink(2.0);
             let builder = egui::UiBuilder::new().max_rect(cell).id_salt(("lane", index));
             ui.scope_builder(builder, |ui| {
-                lane.canvas.show(ui, view);
+                // The name gets its own strip, so it never covers the maze.
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let strip = ui.allocate_space(egui::vec2(cell.width(), LANE_TITLE_HEIGHT)).1;
+                ui.painter().rect_filled(strip, 0.0, background);
                 ui.painter().text(
-                    cell.left_top() + egui::vec2(6.0, 4.0),
-                    egui::Align2::LEFT_TOP,
+                    strip.left_center() + egui::vec2(6.0, 0.0),
+                    egui::Align2::LEFT_CENTER,
                     lane.solver.to_string(),
                     egui::FontId::proportional(16.0),
-                    egui::Color32::WHITE,
+                    text,
                 );
+                lane.canvas.show(ui, view);
             });
         }
     }
@@ -838,7 +862,7 @@ impl App {
             return;
         };
         ui.weak("Drag to open cells. Hold Shift to block them. Right-drag to pan.");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for (terrain, name) in
                 [(Terrain::Plain, "Plain"), (Terrain::Mud, "Mud (5)"), (Terrain::Water, "Water (10)")]
             {
@@ -899,7 +923,7 @@ impl App {
         }
         ui.weak("Saves the Create, Solve and display settings. The same name is replaced.");
         #[cfg(not(target_arch = "wasm32"))]
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.button("Export…").clicked() {
                 self.export_preset_dialog();
             }
@@ -958,7 +982,7 @@ impl App {
         }
         let options = self.create.options();
         let ready = !session.is_running() && options.can_start(&session.selection);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.add_enabled(ready, egui::Button::new("Generate")).clicked() {
                 session.generate(self.create.next_options());
             }
@@ -983,7 +1007,7 @@ impl App {
         ui.weak("Hold F to move an end with the pointer.");
         let ready = !session.is_running() && session.selection.endpoints().is_some();
         let mut export = false;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.add_enabled(ready, egui::Button::new("Animate (Space)")).clicked() {
                 session.animate_solve(options);
             }
@@ -1130,7 +1154,9 @@ impl eframe::App for App {
         }
 
         egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
-        egui::Panel::left("side").default_size(260.0).show(ui, |ui| self.side_panel(ui));
+        egui::Panel::left("side")
+            .default_size(SIDE_WIDTH)
+            .show(ui, |ui| self.side_panel(ui));
 
         // The status row is filled after the canvas has reported the hovered cell.
         let mut status = None;
