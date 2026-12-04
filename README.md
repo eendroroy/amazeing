@@ -6,6 +6,8 @@ Amazeing is a maze generator, solver and editor with animated visualization.
 ![title_animation_2.gif](assets/image/title_animation_2.gif)
 ![title_animation_3.gif](assets/image/title_animation_3.gif)
 
+Try it in the browser: <https://eendroroy.github.io/amazeing/app/>
+
 ## Installation
 
 Clone the repository and build the project:
@@ -23,6 +25,7 @@ amazeing            # opens the app
 - [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
 - [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
+- [Plan](docs/plan.md): proposed algorithms, shapes and modes.
 - [Changelog](CHANGELOG.md)
 
 ```sh

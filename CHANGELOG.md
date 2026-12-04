@@ -7,11 +7,18 @@
 - The `create`, `view` and `solve` window commands of 0.9, with their options, prompts and configuration files. The
   app replaces them; `solve` is now a command that needs no window and has different options.
 - The macroquad renderer.
+- The `iddfs`, `bidirectional-greedy-best-first`, `simulated-annealing-search`, `aldous-broder` and
+  `bidirectional-a-start` procedures. The new `bidirectional-a-star` solves only.
 
 ### Added
 
 - A desktop app to create, solve, edit and save mazes.
 - Seeded generation, and `generate` and `solve` commands that need no window.
+- Generators: `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division` and
+  `sidewinder`.
+- Solvers: `dead-end-filling`, `wall-follower`, `left-wall-follower`, `weighted-a-star`, `bidirectional-a-star`,
+  `tremaux`, `flood-fill` and `ida-star`.
+- An option to braid a maze, removing dead ends.
 - Solve statistics, single stepping and heatmaps.
 - Race mode and play mode.
 - SVG, PNG and GIF export.

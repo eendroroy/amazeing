@@ -19,8 +19,10 @@ Some open cells cost more to cross, which shows where Dijkstra and A* differ fro
 
 ## Solvers
 
-- `a-star` adds the cost of the cell it enters. With the `dijkstra` heuristic it is Dijkstra's algorithm and finds a
-  cheapest route. The other heuristics never overestimate while every cost is at least 1.
+- `a-star`, `weighted-a-star`, `bidirectional-a-star` and `ida-star` add the cost of each cell they enter. With the
+  `dijkstra` heuristic `a-star` is Dijkstra's algorithm and finds a cheapest route. A heuristic that never
+  overestimates the steps left also never overestimates the cost, because every cell costs at least 1; see
+  [heuristics](algorithms.md#heuristics) for which are safe on which shape.
 - The other solvers ignore terrain. Their routes are still valid, only not necessarily cheap.
 - Statistics report the cost of the route and of a cheapest one when the maze has terrain.
 
