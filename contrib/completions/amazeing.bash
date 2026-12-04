@@ -16,6 +16,9 @@ _amazeing() {
             ",$1")
                 cmd="amazeing"
                 ;;
+            amazeing,C)
+                cmd="amazeing__subcmd__compare"
+                ;;
             amazeing,E)
                 cmd="amazeing__subcmd__export"
                 ;;
@@ -27,6 +30,9 @@ _amazeing() {
                 ;;
             amazeing,S)
                 cmd="amazeing__subcmd__solve"
+                ;;
+            amazeing,compare)
+                cmd="amazeing__subcmd__compare"
                 ;;
             amazeing,export)
                 cmd="amazeing__subcmd__export"
@@ -42,6 +48,9 @@ _amazeing() {
                 ;;
             amazeing,solve)
                 cmd="amazeing__subcmd__solve"
+                ;;
+            amazeing__subcmd__help,compare)
+                cmd="amazeing__subcmd__help__subcmd__compare"
                 ;;
             amazeing__subcmd__help,export)
                 cmd="amazeing__subcmd__help__subcmd__export"
@@ -65,12 +74,66 @@ _amazeing() {
 
     case "${cmd}" in
         amazeing)
-            opts="-C -P -h -V --colors --show-perimeter --help --version gui G export E generate M solve S help"
+            opts="-C -P -h -V --colors --show-perimeter --help --version gui G export E generate M solve S compare C help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
+                --colors)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                -C)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        amazeing__subcmd__compare)
+            opts="-C -P -h --shape --rows --cols --generator --solver --seeds --first-seed --heuristic --csv --colors --show-perimeter --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --shape)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --rows)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --cols)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --generator)
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder" -- "${cur}"))
+                    return 0
+                    ;;
+                --solver)
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower" -- "${cur}"))
+                    return 0
+                    ;;
+                --seeds)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --first-seed)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --heuristic)
+                    COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra" -- "${cur}"))
+                    return 0
+                    ;;
                 --colors)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
@@ -277,8 +340,22 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__help)
-            opts="gui export generate solve help"
+            opts="gui export generate solve compare help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        amazeing__subcmd__help__subcmd__compare)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi

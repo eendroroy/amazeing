@@ -37,6 +37,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('M', 'M', [CompletionResultType]::ParameterValue, 'Generate a maze file, without opening a window')
             [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
             [CompletionResult]::new('S', 'S', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
+            [CompletionResult]::new('compare', 'compare', [CompletionResultType]::ParameterValue, 'Compare generators or solvers over many seeded mazes')
+            [CompletionResult]::new('C', 'C', [CompletionResultType]::ParameterValue, 'Compare generators or solvers over many seeded mazes')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -198,11 +200,48 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
         }
+        'amazeing;compare' {
+            [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'Cell shape of the mazes')
+            [CompletionResult]::new('--rows', '--rows', [CompletionResultType]::ParameterName, 'Rows of the area each maze covers')
+            [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area each maze covers')
+            [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'Generators to compare, separated by commas (default: all that suit the shape)')
+            [CompletionResult]::new('--solver', '--solver', [CompletionResultType]::ParameterName, 'Solvers to run on every maze, separated by commas')
+            [CompletionResult]::new('--seeds', '--seeds', [CompletionResultType]::ParameterName, 'How many seeds to average over')
+            [CompletionResult]::new('--first-seed', '--first-seed', [CompletionResultType]::ParameterName, 'The first seed; the rest follow it')
+            [CompletionResult]::new('--heuristic', '--heuristic', [CompletionResultType]::ParameterName, 'Guide for the generators and solvers that use one')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--csv', '--csv', [CompletionResultType]::ParameterName, 'Print comma-separated values')
+            [CompletionResult]::new('-P', '-P ', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('--show-perimeter', '--show-perimeter', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'amazeing;C' {
+            [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'Cell shape of the mazes')
+            [CompletionResult]::new('--rows', '--rows', [CompletionResultType]::ParameterName, 'Rows of the area each maze covers')
+            [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area each maze covers')
+            [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'Generators to compare, separated by commas (default: all that suit the shape)')
+            [CompletionResult]::new('--solver', '--solver', [CompletionResultType]::ParameterName, 'Solvers to run on every maze, separated by commas')
+            [CompletionResult]::new('--seeds', '--seeds', [CompletionResultType]::ParameterName, 'How many seeds to average over')
+            [CompletionResult]::new('--first-seed', '--first-seed', [CompletionResultType]::ParameterName, 'The first seed; the rest follow it')
+            [CompletionResult]::new('--heuristic', '--heuristic', [CompletionResultType]::ParameterName, 'Guide for the generators and solvers that use one')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--csv', '--csv', [CompletionResultType]::ParameterName, 'Print comma-separated values')
+            [CompletionResult]::new('-P', '-P ', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('--show-perimeter', '--show-perimeter', [CompletionResultType]::ParameterName, 'Draw maze bound (perimeter)')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
         'amazeing;help' {
             [CompletionResult]::new('gui', 'gui', [CompletionResultType]::ParameterValue, 'Open the window (the default)')
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Export a Maze as SVG, PNG or GIF, without opening a window')
             [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Generate a maze file, without opening a window')
             [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
+            [CompletionResult]::new('compare', 'compare', [CompletionResultType]::ParameterValue, 'Compare generators or solvers over many seeded mazes')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -216,6 +255,9 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;help;solve' {
+            break
+        }
+        'amazeing;help;compare' {
             break
         }
         'amazeing;help;help' {

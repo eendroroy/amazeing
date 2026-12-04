@@ -1,7 +1,7 @@
 use crate::animation::{Style, generation_gif};
 use crate::app::common::{exit_with, load_scheme};
 use crate::cli::{AmazeingArgs, GenerateArgs, SolveCoordinate};
-use crate::engine::{GenerateOptions, apply_mask, blank_maze, generate_maze, load_mask};
+use crate::engine::{GenerateOptions, apply_mask, blank_maze, generate_maze, load_mask, middle_cell};
 use crate::file::dump_maze_to_file;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, Random};
 
@@ -19,16 +19,6 @@ pub(super) fn run(global: &AmazeingArgs, args: GenerateArgs) {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
     }
     println!("seed {seed}");
-}
-
-/// The blank cell closest to the middle of the grid.
-fn middle(maze: &Maze) -> Option<Node> {
-    let (row, col) = (maze.rows() / 2, maze.cols() / 2);
-    (0..maze.rows())
-        .flat_map(|r| (0..maze.cols()).map(move |c| (r, c)))
-        .filter(|&(r, c)| maze.data[r][c] == BLOCK)
-        .min_by_key(|&(r, c)| r.abs_diff(row).pow(2) + c.abs_diff(col).pow(2))
-        .and_then(|(r, c)| NodeFactory::new(maze.rows(), maze.cols()).at(r, c))
 }
 
 /// A cell of the blank grid named on the command line.
@@ -56,7 +46,7 @@ fn build(args: &GenerateArgs, seed: u32, style: &Style) -> Result<Maze, String> 
         .map(|&at| pick(&maze, at, "--source"))
         .collect::<Result<Vec<_>, _>>()?;
     if sources.is_empty() {
-        sources.push(middle(&maze).ok_or("the grid is too small to hold a maze")?);
+        sources.push(middle_cell(&maze).ok_or("the grid is too small to hold a maze")?);
     }
     sources.dedup();
     let destination = args.destination.map(|at| pick(&maze, at, "--destination")).transpose()?;

@@ -36,6 +36,8 @@ complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "generate" -d 'Gen
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "M" -d 'Generate a maze file, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "solve" -d 'Solve a maze file and print statistics, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "S" -d 'Solve a maze file and print statistics, without opening a window'
+complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "compare" -d 'Compare generators or solvers over many seeded mazes'
+complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "C" -d 'Compare generators or solvers over many seeded mazes'
 complete -c amazeing -n "__fish_amazeing_needs_command" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand gui" -s m -l maze -d 'Maze file to open' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand gui" -s C -l colors -d 'Color file (.toml) path' -r -F
@@ -227,8 +229,91 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s Z -l zoom -d 'Dr
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -s h -l help -d 'Print help (see more with \'--help\')'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "gui" -d 'Open the window (the default)'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "export" -d 'Export a Maze as SVG, PNG or GIF, without opening a window'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "generate" -d 'Generate a maze file, without opening a window'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "solve" -d 'Solve a maze file and print statistics, without opening a window'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l shape -d 'Cell shape of the mazes' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l rows -d 'Rows of the area each maze covers' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l cols -d 'Columns of the area each maze covers' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l generator -d 'Generators to compare, separated by commas (default: all that suit the shape)' -r -f -a "bfs\t''
+dfs\t''
+prim\t''
+kruskal\t''
+growing-tree\t''
+hunt-and-kill\t''
+beam-search\t''
+a-star\t''
+random-walk\t''
+loop-erased-walk\t''
+recursive-division\t''
+sidewinder\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l solver -d 'Solvers to run on every maze, separated by commas' -r -f -a "bfs\t''
+dfs\t''
+greedy-best-first\t''
+beam-search\t''
+a-star\t''
+dead-end-filling\t''
+wall-follower\t''
+bidirectional-bfs\t''
+weighted-a-star\t''
+bidirectional-a-star\t''
+tremaux\t''
+flood-fill\t''
+ida-star\t''
+left-wall-follower\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l seeds -d 'How many seeds to average over' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l first-seed -d 'The first seed; the rest follow it' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l heuristic -d 'Guide for the generators and solvers that use one' -r -f -a "manhattan\t''
+euclidean\t''
+chebyshev\t''
+octile\t''
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
+dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l csv -d 'Print comma-separated values'
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l shape -d 'Cell shape of the mazes' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l rows -d 'Rows of the area each maze covers' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l cols -d 'Columns of the area each maze covers' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l generator -d 'Generators to compare, separated by commas (default: all that suit the shape)' -r -f -a "bfs\t''
+dfs\t''
+prim\t''
+kruskal\t''
+growing-tree\t''
+hunt-and-kill\t''
+beam-search\t''
+a-star\t''
+random-walk\t''
+loop-erased-walk\t''
+recursive-division\t''
+sidewinder\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l solver -d 'Solvers to run on every maze, separated by commas' -r -f -a "bfs\t''
+dfs\t''
+greedy-best-first\t''
+beam-search\t''
+a-star\t''
+dead-end-filling\t''
+wall-follower\t''
+bidirectional-bfs\t''
+weighted-a-star\t''
+bidirectional-a-star\t''
+tremaux\t''
+flood-fill\t''
+ida-star\t''
+left-wall-follower\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l seeds -d 'How many seeds to average over' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l first-seed -d 'The first seed; the rest follow it' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l heuristic -d 'Guide for the generators and solvers that use one' -r -f -a "manhattan\t''
+euclidean\t''
+chebyshev\t''
+octile\t''
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
+dijkstra\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l csv -d 'Print comma-separated values'
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand C" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve compare help" -f -a "gui" -d 'Open the window (the default)'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve compare help" -f -a "export" -d 'Export a Maze as SVG, PNG or GIF, without opening a window'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve compare help" -f -a "generate" -d 'Generate a maze file, without opening a window'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve compare help" -f -a "solve" -d 'Solve a maze file and print statistics, without opening a window'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve compare help" -f -a "compare" -d 'Compare generators or solvers over many seeded mazes'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from gui export generate solve compare help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'

@@ -1,5 +1,5 @@
 use crate::geometry::{factory_for, perimeter_inset};
-use crate::maze::{BLOCK, Maze, UnitShape};
+use crate::maze::{BLOCK, Maze, Node, NodeFactory, UnitShape};
 use crate::util::IsDivisible;
 
 /// An empty grid ready for generation. Cells whose centre falls inside the perimeter are
@@ -27,4 +27,14 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
         }
     }
     maze
+}
+
+/// The blank cell closest to the middle of the grid.
+pub(crate) fn middle_cell(maze: &Maze) -> Option<Node> {
+    let (row, col) = (maze.rows() / 2, maze.cols() / 2);
+    (0..maze.rows())
+        .flat_map(|r| (0..maze.cols()).map(move |c| (r, c)))
+        .filter(|&(r, c)| maze.data[r][c] == BLOCK)
+        .min_by_key(|&(r, c)| r.abs_diff(row).pow(2) + c.abs_diff(col).pow(2))
+        .and_then(|(r, c)| NodeFactory::new(maze.rows(), maze.cols()).at(r, c))
 }

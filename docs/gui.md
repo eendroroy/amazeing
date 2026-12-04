@@ -70,7 +70,9 @@ See [Algorithms](algorithms.md) for how the generators differ.
 4. Click **Animate** (`Space`) to watch the search. **Clear** removes both ends.
 
 Under the controls, the app shows the length of the route and of a shortest one, the cells the solver visited (for
-`dead-end-filling`, the cells it filled in), the time of one solve, and the maze's open cells, dead ends and junctions.
+`dead-end-filling`, the cells it filled in), the time of one solve, and the maze's open cells, dead ends, junctions,
+loops and average corridor length, followed by the shortest route's share of the open cells, its turns and the branches
+off it ([what these mean](algorithms.md#texture)). `amazeing compare` averages them over many seeds.
 
 **Heatmap** colours cells by the order the solver reached them, or by their distance from the source. It is included
 in **Export SVG**.

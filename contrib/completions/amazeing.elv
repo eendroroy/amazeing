@@ -34,6 +34,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand M 'Generate a maze file, without opening a window'
             cand solve 'Solve a maze file and print statistics, without opening a window'
             cand S 'Solve a maze file and print statistics, without opening a window'
+            cand compare 'Compare generators or solvers over many seeded mazes'
+            cand C 'Compare generators or solvers over many seeded mazes'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;gui'= {
@@ -186,11 +188,46 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
         }
+        &'amazeing;compare'= {
+            cand --shape 'Cell shape of the mazes'
+            cand --rows 'Rows of the area each maze covers'
+            cand --cols 'Columns of the area each maze covers'
+            cand --generator 'Generators to compare, separated by commas (default: all that suit the shape)'
+            cand --solver 'Solvers to run on every maze, separated by commas'
+            cand --seeds 'How many seeds to average over'
+            cand --first-seed 'The first seed; the rest follow it'
+            cand --heuristic 'Guide for the generators and solvers that use one'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand --csv 'Print comma-separated values'
+            cand -P 'Draw maze bound (perimeter)'
+            cand --show-perimeter 'Draw maze bound (perimeter)'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
+        }
+        &'amazeing;C'= {
+            cand --shape 'Cell shape of the mazes'
+            cand --rows 'Rows of the area each maze covers'
+            cand --cols 'Columns of the area each maze covers'
+            cand --generator 'Generators to compare, separated by commas (default: all that suit the shape)'
+            cand --solver 'Solvers to run on every maze, separated by commas'
+            cand --seeds 'How many seeds to average over'
+            cand --first-seed 'The first seed; the rest follow it'
+            cand --heuristic 'Guide for the generators and solvers that use one'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand --csv 'Print comma-separated values'
+            cand -P 'Draw maze bound (perimeter)'
+            cand --show-perimeter 'Draw maze bound (perimeter)'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
+        }
         &'amazeing;help'= {
             cand gui 'Open the window (the default)'
             cand export 'Export a Maze as SVG, PNG or GIF, without opening a window'
             cand generate 'Generate a maze file, without opening a window'
             cand solve 'Solve a maze file and print statistics, without opening a window'
+            cand compare 'Compare generators or solvers over many seeded mazes'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;help;gui'= {
@@ -200,6 +237,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;help;generate'= {
         }
         &'amazeing;help;solve'= {
+        }
+        &'amazeing;help;compare'= {
         }
         &'amazeing;help;help'= {
         }

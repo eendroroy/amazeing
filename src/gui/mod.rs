@@ -17,6 +17,7 @@ mod viewport;
 use crate::animation;
 use crate::cli::{ArgEffect, ColorScheme};
 use crate::engine::SolverKind;
+use crate::engine::ratio;
 use crate::file::{load_maze_from_file, write_bytes};
 use crate::maze::{BLOCK, Maze, OPEN, Terrain};
 use crate::svg::to_svg;
@@ -1043,12 +1044,25 @@ impl App {
             }
             ui.label(format!("Solved in {:.2} ms.", report.elapsed.as_secs_f64() * 1000.0));
         }
+        let solution = session.report.as_ref().map(|report| report.solution);
         if let Some(stats) = session.maze_stats() {
             ui.separator();
             ui.weak(format!(
-                "{} open cells, {} dead ends, {} junctions.",
-                stats.open, stats.dead_ends, stats.junctions
+                "{} open cells, {} dead ends, {} junctions, {} loops, corridors of {:.1}.",
+                stats.open,
+                stats.dead_ends,
+                stats.junctions,
+                stats.loops,
+                stats.corridor_length()
             ));
+            if let Some(solution) = solution.filter(|solution| solution.cells > 0) {
+                ui.weak(format!(
+                    "Solution: {:.1}% of open cells, {} turns, {} branches.",
+                    100.0 * ratio(solution.cells, stats.open),
+                    solution.turns,
+                    solution.branches
+                ));
+            }
         }
         if export {
             self.export_gif();

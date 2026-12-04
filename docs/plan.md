@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Nothing here is built. Order and scope are open to change.
+A proposal, researched in December 2026. Phase 1 is built; the rest is not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -64,6 +64,8 @@ several tessellations and perfect to braided routing; it has no other topologies
   ([example](https://beeline-web.onrender.com/about/)).
 
 ## Phase 1: Measure
+
+**Built.** See the [texture table](algorithms.md#texture) and the [`compare` command](cli.md#compare).
 
 Comes first, so that every later addition can be compared.
 

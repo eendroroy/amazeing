@@ -103,6 +103,35 @@ every other row and column, in step with the source.
 Works row by row. The top row is one corridor; in each later row, cells are joined sideways into runs, and each run is
 joined upwards at a random point. This gives a strong directional bias.
 
+### Texture
+
+Averages over 30 seeds (1 to 30) on a 41 by 41 square grid, with default settings and one source. The solution runs
+from the first open cell to the last. Print the same table with:
+
+```sh
+amazeing compare --seeds 30
+```
+
+| Generator | Open cells | Dead ends % | Junctions % | Loops | Corridor | Solution | Solution % | Turns | Branches |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `bfs` | 924.3 | 29.5 | 25.7 | 0.0 | 1.7 | 82.0 | 8.9 | 33.9 | 43.5 |
+| `dfs` | 914.8 | 16.3 | 15.4 | 0.0 | 3.9 | 211.1 | 23.1 | 116.8 | 39.3 |
+| `prim` | 1022.5 | 29.7 | 25.9 | 0.0 | 1.7 | 85.5 | 8.4 | 35.0 | 45.6 |
+| `kruskal` | 1015.8 | 34.5 | 25.7 | 0.0 | 1.6 | 120.1 | 11.8 | 53.6 | 68.2 |
+| `growing-tree` | 915.9 | 26.5 | 23.9 | 0.0 | 1.9 | 95.9 | 10.5 | 45.5 | 42.4 |
+| `hunt-and-kill` | 918.0 | 16.3 | 15.6 | 0.0 | 3.7 | 129.1 | 14.1 | 69.2 | 28.9 |
+| `beam-search` | 1024.5 | 30.5 | 26.2 | 0.0 | 1.7 | 83.0 | 8.1 | 30.6 | 48.3 |
+| `a-star` | 913.6 | 17.2 | 16.3 | 0.0 | 3.6 | 198.2 | 21.7 | 106.3 | 38.4 |
+| `random-walk` | 909.0 | 16.3 | 15.4 | 0.0 | 3.5 | 154.9 | 17.0 | 86.1 | 34.6 |
+| `loop-erased-walk` | 909.0 | 24.4 | 22.3 | 0.0 | 2.0 | 107.1 | 11.8 | 47.2 | 43.2 |
+| `recursive-division` | 881.0 | 13.5 | 12.0 | 0.0 | 2.9 | 143.5 | 16.3 | 41.3 | 37.0 |
+| `sidewinder` | 881.0 | 13.5 | 12.1 | 0.0 | 2.9 | 97.5 | 11.1 | 16.4 | 23.5 |
+
+**Open cells**, dead ends, junctions and loops describe the whole maze; dead ends and junctions are shares of its open
+cells, and loops counts the independent cycles. **Corridor** is the average length of a run of cells with exactly two
+open neighbours. **Solution** is the length of a shortest route in cells, **Solution %** its share of the open cells,
+**Turns** the places where it changes heading by more than 30 degrees, and **Branches** the openings leading off it.
+
 ## Options after generating
 
 - **Extra loops** opens blocked cells inside an already connected area, to make alternative routes. `0` changes

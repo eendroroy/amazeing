@@ -1,6 +1,8 @@
 //! Renderer-independent run logic, shared by every front end.
 
 mod blank;
+#[cfg(not(target_arch = "wasm32"))]
+mod compare;
 mod dispatch;
 mod generation;
 mod heat;
@@ -16,6 +18,11 @@ mod stats;
 mod worker;
 
 pub(crate) use blank::blank_maze;
+// The commands that use these do not exist in a browser.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use blank::middle_cell;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use compare::{CompareOptions, compare};
 pub(crate) use dispatch::{DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, SolveOptions, generate_maze, solve_maze};
 pub(crate) use generation::Generation;
 pub(crate) use heat::{Heat, HeatKind, heat};
@@ -27,4 +34,4 @@ pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind};
 pub(crate) use selection::Selection;
 pub(crate) use solving::{LiveSolve, Solving};
-pub(crate) use stats::{MazeStats, SolveReport, maze_stats, solve_report};
+pub(crate) use stats::{MazeStats, SolveReport, maze_stats, ratio, solve_report};

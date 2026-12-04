@@ -1,10 +1,12 @@
 //! Numbers that describe a maze and how a solver went about it.
 
 use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_stream};
+use crate::geometry::cell_layout;
 use crate::maze::helper::frontier_only;
 use crate::maze::heuristics::dijkstra_heuristic;
 use crate::maze::{Maze, Node, NodeFactory, OPEN, Trace, solver};
 use std::collections::HashSet;
+use std::f32::consts::{PI, TAU};
 use std::time::Duration;
 use web_time::Instant;
 
@@ -20,25 +22,113 @@ pub(crate) struct MazeStats {
     pub(crate) dead_ends: usize,
     /// Open cells with three or more open neighbours.
     pub(crate) junctions: usize,
+    /// Independent loops: links between open neighbours beyond what a tree would need.
+    pub(crate) loops: usize,
+    /// Open cells with two open neighbours, and the runs they form.
+    pub(crate) corridor_cells: usize,
+    pub(crate) corridors: usize,
+}
+
+impl MazeStats {
+    /// Average cells in a run of two-neighbour cells; zero without one.
+    pub(crate) fn corridor_length(&self) -> f64 {
+        ratio(self.corridor_cells, self.corridors)
+    }
+}
+
+pub(crate) fn ratio(part: usize, whole: usize) -> f64 {
+    if whole == 0 { 0.0 } else { part as f64 / whole as f64 }
+}
+
+/// How a route runs through its maze.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct RouteStats {
+    pub(crate) cells: usize,
+    /// Changes of direction of more than 30 degrees.
+    pub(crate) turns: usize,
+    /// Open neighbours of route cells that are not on the route.
+    pub(crate) branches: usize,
+}
+
+pub(crate) fn route_stats(maze: &Maze, route: &[Node]) -> RouteStats {
+    let (_, polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), 1.0);
+    let centre = |node: Node| {
+        let corners = &polygons[node.row * maze.cols() + node.col];
+        let sum = corners.iter().fold((0.0, 0.0), |sum, p| (sum.0 + p.0, sum.1 + p.1));
+        (sum.0 / corners.len() as f32, sum.1 / corners.len() as f32)
+    };
+    let heading = |a: Node, b: Node| {
+        let (a, b) = (centre(a), centre(b));
+        (b.1 - a.1).atan2(b.0 - a.0)
+    };
+    let turns = route
+        .windows(3)
+        .filter(|w| {
+            let change = (heading(w[1], w[2]) - heading(w[0], w[1])).abs();
+            change.min(TAU - change) > PI / 6.0 + 0.01
+        })
+        .count();
+    let on_route: HashSet<Node> = route.iter().copied().collect();
+    let branches = route
+        .iter()
+        .flat_map(|node| node.neighbours_open_iter(maze, &maze.unit_shape))
+        .filter(|next| !on_route.contains(next))
+        .count();
+    RouteStats {
+        cells: route.len(),
+        turns,
+        branches,
+    }
 }
 
 pub(crate) fn maze_stats(maze: &Maze) -> MazeStats {
     let factory = NodeFactory::new(maze.rows(), maze.cols());
-    let mut stats = MazeStats::default();
-    for row in 0..maze.rows() {
-        for col in 0..maze.cols() {
-            let Some(node) = factory.at(row, col).filter(|&node| maze[node] == OPEN) else {
-                continue;
-            };
-            stats.open += 1;
-            match node.neighbours_open_iter(maze, &maze.unit_shape).count() {
-                1 => stats.dead_ends += 1,
-                3.. => stats.junctions += 1,
-                _ => {}
+    let open: Vec<Node> = (0..maze.rows())
+        .flat_map(|row| (0..maze.cols()).map(move |col| (row, col)))
+        .filter_map(|(row, col)| factory.at(row, col))
+        .filter(|&node| maze[node] == OPEN)
+        .collect();
+    let degree = |node: Node| node.neighbours_open_iter(maze, &maze.unit_shape).count();
+    let mut stats = MazeStats {
+        open: open.len(),
+        ..Default::default()
+    };
+    let mut links = 0;
+    for &node in &open {
+        let degree = degree(node);
+        links += degree;
+        match degree {
+            1 => stats.dead_ends += 1,
+            2 => stats.corridor_cells += 1,
+            3.. => stats.junctions += 1,
+            _ => {}
+        }
+    }
+    let areas = count_groups(maze, &open, |_| true);
+    stats.loops = (links / 2 + areas).saturating_sub(open.len());
+    stats.corridors = count_groups(maze, &open, |node| degree(node) == 2);
+    stats
+}
+
+/// Connected groups among the cells of `open` that `wanted` accepts.
+fn count_groups(maze: &Maze, open: &[Node], wanted: impl Fn(Node) -> bool) -> usize {
+    let mut seen = HashSet::new();
+    let mut groups = 0;
+    for &first in open {
+        if !wanted(first) || !seen.insert(first) {
+            continue;
+        }
+        groups += 1;
+        let mut pending = vec![first];
+        while let Some(node) = pending.pop() {
+            for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+                if wanted(next) && seen.insert(next) {
+                    pending.push(next);
+                }
             }
         }
     }
-    stats
+    groups
 }
 
 /// A solver's route and the work it took.
@@ -50,6 +140,8 @@ pub(crate) struct SolveReport {
     pub(crate) visited: usize,
     /// Cells in a shortest route; zero when there is none.
     pub(crate) shortest: usize,
+    /// Measures of that shortest route, whatever the solver found.
+    pub(crate) solution: RouteStats,
     /// Route cost and cheapest cost, for mazes with terrain.
     pub(crate) cost: Option<(u32, u32)>,
     /// Time for one run without recording steps.
@@ -77,11 +169,13 @@ pub(crate) fn solve_report(maze: &Maze, source: Node, destination: Node, options
         let cheapest = solver::a_star(maze, source, destination, dijkstra_heuristic, &mut None);
         (route_cost(maze, &path), route_cost(maze, &cheapest))
     });
+    let shortest = solver::bfs(maze, source, destination, &mut None);
     SolveReport {
         cost,
         path,
         visited: seen.len(),
-        shortest: solver::bfs(maze, source, destination, &mut None).len(),
+        shortest: shortest.len(),
+        solution: route_stats(maze, &shortest),
         elapsed,
     }
 }
@@ -119,10 +213,35 @@ mod tests {
             MazeStats {
                 open: 5,
                 dead_ends: 4,
-                junctions: 1
+                junctions: 1,
+                ..Default::default()
             }
         );
         assert_eq!(maze_stats(&Maze::new(UnitShape::Square, 2, 2, BLOCK)), MazeStats::default());
+    }
+
+    #[test]
+    fn measures_loops_corridors_and_routes() {
+        // A ring with a two-cell tail.
+        let (o, b) = (OPEN, BLOCK);
+        let maze = Maze::from(UnitShape::Square, vec![vec![o, o, o, b, b], vec![o, b, o, b, b], vec![o, o, o, o, o]]);
+        let stats = maze_stats(&maze);
+        assert_eq!((stats.open, stats.loops, stats.junctions, stats.dead_ends), (10, 1, 1, 1));
+        assert_eq!((stats.corridor_cells, stats.corridors), (8, 2));
+        assert_eq!(stats.corridor_length(), 4.0);
+
+        let factory = NodeFactory::new(3, 5);
+        let at = |r, c| factory.at(r, c).unwrap();
+        let route = [at(0, 0), at(0, 1), at(0, 2), at(1, 2), at(2, 2), at(2, 3), at(2, 4)];
+        assert_eq!(
+            route_stats(&maze, &route),
+            RouteStats {
+                cells: 7,
+                turns: 2,
+                branches: 2
+            }
+        );
+        assert_eq!(route_stats(&maze, &[]), RouteStats::default());
     }
 
     #[test]

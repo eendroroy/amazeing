@@ -3,6 +3,8 @@
 #[cfg(not(target_arch = "wasm32"))]
 mod common;
 #[cfg(not(target_arch = "wasm32"))]
+mod compare;
+#[cfg(not(target_arch = "wasm32"))]
 mod export;
 #[cfg(not(target_arch = "wasm32"))]
 mod generate;
@@ -31,6 +33,7 @@ pub fn run() {
         Some(ArgCommand::Gui(command)) => gui::run(&args, command),
         Some(ArgCommand::Generate(command)) => generate::run(&args, command),
         Some(ArgCommand::Solve(command)) => solve::run(&args, command),
+        Some(ArgCommand::Compare(command)) => compare::run(command),
         None => gui::run(&args, GuiArgs::default()),
     }
 }

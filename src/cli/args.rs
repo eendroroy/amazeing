@@ -61,6 +61,9 @@ pub enum ArgCommand {
     /// Solve a maze file and print statistics, without opening a window
     #[clap(visible_alias = "S")]
     Solve(SolveArgs),
+    /// Compare generators or solvers over many seeded mazes
+    #[clap(visible_alias = "C")]
+    Compare(CompareArgs),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Parser)]
@@ -218,6 +221,45 @@ pub struct SolveArgs {
     /// Drawing size of the SVG
     #[clap(long, short = 'Z', default_value_t = 1f32, value_parser = positive_number)]
     pub zoom: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct CompareArgs {
+    /// Cell shape of the mazes
+    #[clap(long, default_value = "square", value_parser = shape)]
+    pub shape: UnitShape,
+
+    /// Rows of the area each maze covers
+    #[clap(long, default_value_t = 41, value_parser = clap::value_parser!(u32).range(1..=500))]
+    pub rows: u32,
+
+    /// Columns of the area each maze covers
+    #[clap(long, default_value_t = 41, value_parser = clap::value_parser!(u32).range(1..=500))]
+    pub cols: u32,
+
+    /// Generators to compare, separated by commas (default: all that suit the shape)
+    #[clap(long, value_enum, value_delimiter = ',')]
+    pub generator: Vec<GeneratorKind>,
+
+    /// Solvers to run on every maze, separated by commas
+    #[clap(long, value_enum, value_delimiter = ',')]
+    pub solver: Vec<SolverKind>,
+
+    /// How many seeds to average over
+    #[clap(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=10_000))]
+    pub seeds: u32,
+
+    /// The first seed; the rest follow it
+    #[clap(long, default_value_t = 1)]
+    pub first_seed: u32,
+
+    /// Guide for the generators and solvers that use one
+    #[clap(long, value_enum, default_value_t)]
+    pub heuristic: ArgHeuristic,
+
+    /// Print comma-separated values
+    #[clap(long)]
+    pub csv: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

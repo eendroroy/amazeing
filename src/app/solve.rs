@@ -1,6 +1,6 @@
 use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
 use crate::cli::{AmazeingArgs, SolveArgs};
-use crate::engine::{SolveOptions, SolveReport, heat, maze_stats, solve_report};
+use crate::engine::{SolveOptions, SolveReport, heat, maze_stats, ratio, solve_report};
 use crate::file::write_atomically;
 use crate::svg::to_svg;
 use std::fs;
@@ -46,6 +46,12 @@ pub(super) fn run(global: &AmazeingArgs, args: SolveArgs) {
     println!("open cells     {}", stats.open);
     println!("dead ends      {}", stats.dead_ends);
     println!("junctions      {}", stats.junctions);
+    println!("loops          {}", stats.loops);
+    println!("corridor       {:.1}", stats.corridor_length());
+    let solution = report.solution;
+    println!("solution share {:.1}%", 100.0 * ratio(solution.cells, stats.open));
+    println!("solution turns {}", solution.turns);
+    println!("branches       {}", solution.branches);
 }
 
 fn describe(report: &SolveReport) -> String {

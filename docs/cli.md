@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [App guide](gui.md)
 
-The command line opens the app, and generates, solves and exports mazes without a window. Editing is done in the
+The command line opens the app, and generates, solves, compares and exports mazes without a window. Editing is done in the
 [app](gui.md).
 
 ```text
@@ -16,6 +16,7 @@ amazeing [OPTIONS] [COMMAND]
 | `export` | `E` | Write a maze as SVG, PNG or GIF without opening a window |
 | `generate` | `M` | Write a new maze file |
 | `solve` | `S` | Solve a maze file and print statistics |
+| `compare` | `C` | Average measures or solver results over many seeds |
 | `help` | | Show help; `amazeing <command> --help` also works |
 
 ## Options for every command
@@ -116,7 +117,37 @@ amazeing solve --maze assets/maze/001_005_005_square.maze --start 0,0 --end 4,4 
 ```
 
 It prints the cells in the route and in a shortest route, the cells the solver visited (for `dead-end-filling`, the
-cells it filled in), the time of one solve, and the maze's open cells, dead ends and junctions.
+cells it filled in), the time of one solve, and the maze's open cells, dead ends, junctions, loops and average corridor
+length, with the shortest route's share of the open cells, turns and branches. [Algorithms](algorithms.md#texture)
+defines these measures.
+
+## `compare`
+
+Builds mazes from a list of seeds and prints averages, one row for each generator:
+
+```sh
+amazeing compare --seeds 30
+```
+
+Naming solvers prints one row for each generator and solver instead: how often a route was found, its length against a
+shortest one, and the share of open cells visited. Both ends are the first and last open cells.
+
+```sh
+amazeing compare --generator dfs,prim --solver bfs,a-star --csv
+```
+
+| Option | Meaning |
+|---|---|
+| `--shape` | Cell shape (default `square`) |
+| `--rows`, `--cols` | Size (default `41` by `41`) |
+| `--generator <LIST>` | Generators, separated by commas (default: all that accept the shape) |
+| `--solver <LIST>` | Solvers, separated by commas |
+| `--seeds <N>` | Number of mazes for each generator (default `20`) |
+| `--first-seed <N>` | The first seed; the rest follow it (default `1`) |
+| `--heuristic` | Distance estimate for generators and solvers that use one |
+| `--csv` | Print comma-separated values |
+
+The same options print the same table.
 
 ## Pictures
 

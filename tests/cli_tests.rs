@@ -174,3 +174,21 @@ fn mistakes_are_explained_without_writing_files() {
     fails(&["solve", "-m", "split.maze", "--start", "0,1", "--end", "0,2"], "not an open cell");
     fails(&["solve", "-m", "split.maze", "--start", "0,0", "--end", "0,0", "-o", "split.maze"], "maze file itself");
 }
+
+#[test]
+fn compare_prints_a_table_that_repeats() {
+    let folder = Folder::new("compare");
+    let run = |extra: &[&str]| {
+        let mut args = vec!["compare", "--rows", "15", "--cols", "15", "--seeds", "2", "--csv"];
+        args.extend(extra);
+        let output = folder.run(&args);
+        assert!(output.status.success(), "{}", text(&output.stderr));
+        text(&output.stdout).to_string()
+    };
+    let mazes = run(&["--generator", "dfs,prim"]);
+    assert!(mazes.starts_with("generator,open,dead ends %"), "{mazes}");
+    assert_eq!(mazes.lines().count(), 3);
+    assert_eq!(mazes, run(&["--generator", "dfs,prim"]));
+    let solvers = run(&["--generator", "dfs", "--solver", "bfs,a-star"]);
+    assert_eq!(solvers.lines().count(), 3);
+}
