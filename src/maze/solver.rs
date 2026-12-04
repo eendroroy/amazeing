@@ -1272,6 +1272,47 @@ mod tests {
         assert!(cost(weighted_a_star(&rough, from, end, manhattan_heuristic, 2.0, &mut None)) <= 2 * cheapest);
     }
 
+    #[test]
+    fn weighted_a_star_keeps_its_bound_and_streams_alike_on_every_shape() {
+        let factory = NodeFactory::new(9, 9);
+        let source = factory.at(0, 0).unwrap();
+        for shape in UnitShape::ALL {
+            // Only pairs that never overestimate carry the bound.
+            let mut heuristics: Vec<NodeHeuFn> = vec![dijkstra_heuristic];
+            match shape.to_string().as_str() {
+                "square" | "octagon" => heuristics.extend([manhattan_heuristic as NodeHeuFn, hex_heuristic]),
+                "hexagon" | "brick" => heuristics.push(hex_heuristic),
+                _ => {}
+            }
+            for seed in 0..60 {
+                let maze = rough_grid(shape, seed);
+                for destination in [factory.at(8, 8).unwrap(), source] {
+                    let cheapest = a_star(&maze, source, destination, dijkstra_heuristic, &mut None);
+                    for &heu in &heuristics {
+                        for weight in [1.0, 2.0, 10.0] {
+                            let case = format!("{shape} seed {seed} weight {weight}");
+                            let mut tracer = Some(Vec::new());
+                            let path = weighted_a_star(&maze, source, destination, heu, weight, &mut tracer);
+                            let mut streamed = Vec::new();
+                            let again = weighted_a_star_stream(&maze, source, destination, heu, weight, &mut |step| {
+                                streamed.push(step)
+                            });
+                            assert_eq!((again, Some(streamed)), (path.clone(), tracer), "{case}");
+
+                            assert_eq!(path.is_empty(), cheapest.is_empty(), "{case}");
+                            if path.is_empty() {
+                                continue;
+                            }
+                            assert_route(&maze, &path, source, destination);
+                            let bound = weight * cost_of(&maze, &cheapest) as f32;
+                            assert!(cost_of(&maze, &path) as f32 <= bound, "{case}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// A grid with some cells blocked and some costly, differing by `seed`.
     fn rough_grid(shape: UnitShape, seed: u32) -> Maze {
         let mut random = crate::maze::Random::new(seed);
