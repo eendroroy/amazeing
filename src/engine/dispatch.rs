@@ -1,4 +1,5 @@
 use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind};
+use crate::maze::automaton::{self, Rule};
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
@@ -16,6 +17,10 @@ pub(crate) struct GenerateOptions {
     pub(crate) max_extra_cycles: usize,
     /// Percentage of dead ends to open up afterwards.
     pub(crate) braid: u8,
+    /// Percentage of open cells to take back from the ends of dead ends afterwards.
+    pub(crate) sparse: u8,
+    /// How often growing-tree and growing-forest take the newest candidate, in percent.
+    pub(crate) mix: u8,
     /// The same seed, settings and sources give the same maze.
     pub(crate) seed: u32,
 }
@@ -30,6 +35,12 @@ fn braid_requested(maze: &mut Maze, random: &mut Random, sources: &[Node], desti
     let mut protected = sources.to_vec();
     protected.extend(destination);
     crate::maze::cycles::braid(maze, random, percent, &protected);
+}
+
+fn thin_requested(maze: &mut Maze, random: &mut Random, sources: &[Node], destination: Option<Node>, percent: u8) {
+    let mut protected = sources.to_vec();
+    protected.extend(destination);
+    crate::maze::cycles::thin(maze, random, percent, &protected);
 }
 
 /// The weight weighted-a-star uses unless another is chosen.
@@ -166,7 +177,7 @@ pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Opti
         GeneratorKind::Dfs => generator::dfs(maze, random, sources, tracer),
         GeneratorKind::Prim => generator::prim(maze, random, sources, tracer),
         GeneratorKind::Kruskal => generator::kruskal(maze, random, sources, tracer),
-        GeneratorKind::GrowingTree => generator::growing_tree(maze, random, sources, tracer),
+        GeneratorKind::GrowingTree => generator::growing_tree_mixed(maze, random, sources, options.mix, tracer),
         GeneratorKind::HuntAndKill => generator::hunt_and_kill(maze, random, sources, tracer),
         GeneratorKind::RandomWalk => generator::random_walk(maze, random, sources, tracer),
         GeneratorKind::LoopErasedWalk => generator::loop_erased_walk(maze, random, sources, tracer),
@@ -176,6 +187,11 @@ pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Opti
         GeneratorKind::Eller => generator::eller(maze, random, sources, tracer),
         GeneratorKind::AldousBroder => generator::aldous_broder(maze, random, sources, tracer),
         GeneratorKind::Wilson => generator::wilson(maze, random, sources, tracer),
+        GeneratorKind::GrowingForest => generator::growing_forest(maze, random, sources, options.mix, tracer),
+        GeneratorKind::Cellular => automaton::cellular(maze, random, sources, Rule::Maze, tracer),
+        GeneratorKind::Mazectric => automaton::cellular(maze, random, sources, Rule::Mazectric, tracer),
+        GeneratorKind::Spiral => generator::spiral(maze, random, sources, tracer),
+        GeneratorKind::Unicursal => generator::unicursal(maze, random, sources, tracer),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search(maze, random, sources, target, heuristic, jumble, tracer)
@@ -198,6 +214,7 @@ pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Opti
     }
     add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
     braid_requested(maze, random, sources, destination, options.braid);
+    thin_requested(maze, random, sources, destination, options.sparse);
 }
 
 pub(super) fn generate_maze_stream(
@@ -214,7 +231,7 @@ pub(super) fn generate_maze_stream(
         GeneratorKind::Dfs => generator::dfs_stream(maze, random, sources, emit),
         GeneratorKind::Prim => generator::prim_stream(maze, random, sources, emit),
         GeneratorKind::Kruskal => generator::kruskal_stream(maze, random, sources, emit),
-        GeneratorKind::GrowingTree => generator::growing_tree_stream(maze, random, sources, emit),
+        GeneratorKind::GrowingTree => generator::growing_tree_mixed_stream(maze, random, sources, options.mix, emit),
         GeneratorKind::HuntAndKill => generator::hunt_and_kill_stream(maze, random, sources, emit),
         GeneratorKind::RandomWalk => generator::random_walk_stream(maze, random, sources, emit),
         GeneratorKind::LoopErasedWalk => generator::loop_erased_walk_stream(maze, random, sources, emit),
@@ -224,6 +241,11 @@ pub(super) fn generate_maze_stream(
         GeneratorKind::Eller => generator::eller_stream(maze, random, sources, emit),
         GeneratorKind::AldousBroder => generator::aldous_broder_stream(maze, random, sources, emit),
         GeneratorKind::Wilson => generator::wilson_stream(maze, random, sources, emit),
+        GeneratorKind::GrowingForest => generator::growing_forest_stream(maze, random, sources, options.mix, emit),
+        GeneratorKind::Cellular => automaton::cellular_stream(maze, random, sources, Rule::Maze, emit),
+        GeneratorKind::Mazectric => automaton::cellular_stream(maze, random, sources, Rule::Mazectric, emit),
+        GeneratorKind::Spiral => generator::spiral_stream(maze, random, sources, emit),
+        GeneratorKind::Unicursal => generator::unicursal_stream(maze, random, sources, emit),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search_stream(maze, random, sources, target, heuristic, jumble, emit)
@@ -238,6 +260,7 @@ pub(super) fn generate_maze_stream(
     }
     add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
     braid_requested(maze, random, sources, destination, options.braid);
+    thin_requested(maze, random, sources, destination, options.sparse);
 }
 
 #[cfg(test)]
@@ -266,6 +289,8 @@ mod tests {
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,
             braid: 0,
+            sparse: 0,
+            mix: 50,
             seed: 1,
         }
     }
@@ -332,6 +357,8 @@ mod tests {
         let options = GenerateOptions {
             max_extra_cycles: 1,
             braid: 0,
+            sparse: 0,
+            mix: 50,
             ..generate_options(GeneratorKind::Bfs)
         };
         for streaming in [false, true] {
@@ -389,6 +416,9 @@ mod tests {
                 let factory = NodeFactory::new(rows, cols);
                 let source = factory.at(row, col).unwrap();
                 for &generator in GeneratorKind::value_variants().iter().filter(|kind| kind.works_on_rooms()) {
+                    if generator == GeneratorKind::Unicursal {
+                        continue;
+                    }
                     for seed in 0..20 {
                         let mut maze = Maze::new(UnitShape::Square, rows, cols, BLOCK);
                         let options = GenerateOptions {
@@ -409,6 +439,142 @@ mod tests {
                         assert_eq!(reached, stats.open, "{generator} {rows}x{cols} seed {seed}");
                     }
                 }
+            }
+        }
+    }
+
+    /// Open cells, dead ends, junctions and how many open cells the first one reaches.
+    fn shape_of(maze: &Maze) -> (usize, usize, usize, usize) {
+        let (rows, cols) = (maze.rows(), maze.cols());
+        let factory = NodeFactory::new(rows, cols);
+        let open: Vec<Node> = (0..rows * cols)
+            .filter_map(|i| factory.at(i / cols, i % cols))
+            .filter(|&node| maze[node] == OPEN)
+            .collect();
+        let reached = open
+            .iter()
+            .filter(|&&node| !solver::bfs(maze, open[0], node, &mut None).is_empty())
+            .count();
+        let stats = crate::engine::maze_stats(maze);
+        (stats.open, stats.dead_ends, stats.junctions, reached)
+    }
+
+    #[test]
+    fn spiral_and_unicursal_are_single_paths_through_their_rooms() {
+        for (rows, cols) in [(4, 4), (4, 11), (10, 5), (21, 21), (23, 18)] {
+            for (row, col) in [(0, 0), (1, 1), (rows - 1, cols - 1), (rows / 2, 0)] {
+                let source = NodeFactory::new(rows, cols).at(row, col).unwrap();
+                for generator in [GeneratorKind::Spiral, GeneratorKind::Unicursal] {
+                    for seed in 0..10 {
+                        let mut maze = Maze::new(UnitShape::Square, rows, cols, BLOCK);
+                        let options = GenerateOptions {
+                            seed,
+                            ..generate_options(generator)
+                        };
+                        generate_maze(&mut maze, &[source], None, &options);
+                        assert_eq!(maze[source], OPEN);
+                        let (mut high, mut wide) = ((rows - row % 2).div_ceil(2), (cols - col % 2).div_ceil(2));
+                        if generator == GeneratorKind::Unicursal {
+                            (high, wide) = (high / 2 * 2, wide / 2 * 2);
+                        }
+                        let (open, dead_ends, junctions, reached) = shape_of(&maze);
+                        let case = format!("{generator} {rows}x{cols} from {row},{col} seed {seed}");
+                        assert_eq!((open, dead_ends, junctions, reached), (2 * high * wide - 1, 2, 0, open), "{case}");
+                    }
+                }
+            }
+        }
+        let small = Maze::new(UnitShape::Square, 3, 9, BLOCK);
+        assert!(GeneratorKind::Unicursal.refusal(&small, 1).is_some());
+        assert_eq!(GeneratorKind::Spiral.refusal(&small, 1), None);
+    }
+
+    #[test]
+    fn growing_forest_makes_one_loopless_maze_on_every_shape_at_every_mix() {
+        let factory = NodeFactory::new(41, 41);
+        let source = factory.at(20, 20).unwrap();
+        for shape in UnitShape::ALL {
+            for mix in [0, 50, 100] {
+                let mut maze = Maze::new(shape, 41, 41, BLOCK);
+                let options = GenerateOptions {
+                    mix,
+                    ..generate_options(GeneratorKind::GrowingForest)
+                };
+                generate_maze(&mut maze, &[source], None, &options);
+                let stats = crate::engine::maze_stats(&maze);
+                assert_eq!(maze[source], OPEN);
+                assert_eq!(stats.loops, 0, "{shape} {mix}");
+                assert!(stats.open > 41 * 41 / 5, "{shape} {mix}: {}", stats.open);
+                assert_eq!(shape_of(&maze).3, stats.open, "{shape} {mix}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_higher_mix_gives_longer_corridors() {
+        let source = NodeFactory::new(41, 41).at(20, 20).unwrap();
+        let corridor = |mix| {
+            let mut maze = Maze::new(UnitShape::Square, 41, 41, BLOCK);
+            let options = GenerateOptions {
+                mix,
+                ..generate_options(GeneratorKind::GrowingTree)
+            };
+            generate_maze(&mut maze, &[source], None, &options);
+            crate::engine::maze_stats(&maze).corridor_length()
+        };
+        assert!(corridor(100) > corridor(50));
+        assert!(corridor(50) > corridor(0));
+    }
+
+    #[test]
+    fn automaton_mazes_are_connected_and_keep_every_source() {
+        let factory = NodeFactory::new(33, 47);
+        let sources = [factory.at(0, 0).unwrap(), factory.at(32, 46).unwrap()];
+        for generator in [GeneratorKind::Cellular, GeneratorKind::Mazectric] {
+            for shape in [UnitShape::Square, UnitShape::Octagon] {
+                for seed in 0..10 {
+                    let mut maze = Maze::new(shape, 33, 47, BLOCK);
+                    let options = GenerateOptions {
+                        seed,
+                        ..generate_options(generator)
+                    };
+                    generate_maze(&mut maze, &sources, None, &options);
+                    assert!(sources.iter().all(|&source| maze[source] == OPEN));
+                    let (open, _, _, reached) = shape_of(&maze);
+                    assert_eq!(reached, open, "{generator} {shape} {seed}");
+                    assert!((300..1300).contains(&open), "{generator} {shape} {seed}: {open}");
+                }
+            }
+            assert!(generator.refusal(&Maze::new(UnitShape::Hexagon, 9, 9, BLOCK), 1).is_some());
+        }
+    }
+
+    #[test]
+    fn sparse_shortens_dead_ends_without_cutting_or_removing_ends() {
+        let factory = NodeFactory::new(31, 31);
+        let (source, destination) = (factory.at(15, 15).unwrap(), factory.at(1, 1).unwrap());
+        for shape in UnitShape::ALL {
+            let build = |sparse| {
+                let mut maze = Maze::new(shape, 31, 31, BLOCK);
+                let options = GenerateOptions {
+                    sparse,
+                    ..generate_options(GeneratorKind::Dfs)
+                };
+                generate_maze(&mut maze, &[source], Some(destination), &options);
+                maze
+            };
+            let (full, thinned, bare) = (build(0), build(30), build(100));
+            let open = shape_of(&full).0;
+            assert_eq!(shape_of(&thinned).0, open - open * 30 / 100, "{shape}");
+            for maze in [&thinned, &bare] {
+                let (left, _, _, reached) = shape_of(maze);
+                assert_eq!(reached, left, "{shape}");
+                assert_eq!(maze[source], OPEN);
+                assert_eq!(maze[destination], full[destination]);
+            }
+            // With everything trimmed, only the way between the two ends is left.
+            if full[destination] == OPEN {
+                assert_eq!(shape_of(&bare).0, solver::bfs(&full, source, destination, &mut None).len(), "{shape}");
             }
         }
     }
@@ -461,6 +627,8 @@ mod tests {
                     jumble_factor: 5,
                     max_extra_cycles: 3,
                     braid: 25,
+                    sparse: 0,
+                    mix: 50,
                     ..generate_options(generator)
                 };
                 let sources = if generator.refusal(&Maze::new(shape, 15, 15, BLOCK), 1).is_some() {

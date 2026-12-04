@@ -1,3 +1,4 @@
+pub mod automaton;
 pub mod constants;
 pub mod cycles;
 pub mod generator;

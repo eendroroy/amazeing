@@ -47,6 +47,8 @@ pub(super) struct CreateForm {
     pub(super) jumble: u32,
     pub(super) extra_cycles: usize,
     pub(super) braid: u8,
+    pub(super) sparse: u8,
+    pub(super) mix: u8,
     pub(super) seed: u32,
     /// Whether to reuse `seed` rather than draw a new one for each generation.
     pub(super) keep_seed: bool,
@@ -68,6 +70,8 @@ impl Default for CreateForm {
             jumble: 2,
             extra_cycles: 0,
             braid: 0,
+            sparse: 0,
+            mix: 50,
             seed: 0,
             keep_seed: false,
             mask: String::new(),
@@ -85,6 +89,8 @@ impl CreateForm {
             weight_direction: self.direction.direction(),
             max_extra_cycles: self.extra_cycles,
             braid: self.braid,
+            sparse: self.sparse,
+            mix: self.mix,
             seed: self.seed,
         }
     }
@@ -142,11 +148,15 @@ impl CreateForm {
         if self.generator == GeneratorKind::AStar {
             choose(ui, "Weighting", &mut self.direction, ArgWeightDirection::value_variants());
         }
+        if matches!(self.generator, GeneratorKind::GrowingTree | GeneratorKind::GrowingForest) {
+            ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text("Newest"));
+        }
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
             ui.label("Extra loops");
         });
         ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"));
+        ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"));
         ui.horizontal(|ui| {
             // Typing a seed means it should be used.
             if ui.add(egui::DragValue::new(&mut self.seed).speed(1.0)).changed() {

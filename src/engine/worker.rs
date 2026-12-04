@@ -153,6 +153,8 @@ mod tests {
                     weight_direction: WeightDirection::Backward,
                     max_extra_cycles: 3,
                     braid: 25,
+                    sparse: 0,
+                    mix: 50,
                     seed: 4,
                 };
                 compare(&format!("{shape} {generator}"), |emit| {

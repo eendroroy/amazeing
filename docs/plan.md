@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 and 2 are built; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 3 are built; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -95,6 +95,8 @@ These work on rooms at every other row and column, so square and octagon grids o
 **Done when** each makes a loop-free maze through every room and refuses other grids with a reason.
 
 ## Phase 3: More generators and options
+
+**Built.** The `cellular` item became two generators, `cellular` and `mazectric`.
 
 | Item | Name | Idea | Notes | Size |
 |---|---|---|---|---|

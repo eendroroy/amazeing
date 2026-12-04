@@ -32,6 +32,11 @@ struct Preset {
     extra_loops: usize,
     #[serde(default)]
     braid: u8,
+    #[serde(default)]
+    sparse: u8,
+    // Missing from presets saved before the setting.
+    #[serde(default = "default_mix")]
+    mix: u8,
     solver: String,
     solver_heuristic: String,
     // Missing from presets saved before weighted-a-star.
@@ -53,6 +58,10 @@ struct Preset {
     /// The mask image itself, in hexadecimal, so a preset is complete on its own.
     #[serde(default)]
     mask_png: Option<String>,
+}
+
+fn default_mix() -> u8 {
+    50
 }
 
 fn default_weight() -> f32 {
@@ -145,6 +154,8 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         jumble: create.jumble,
         extra_loops: create.extra_cycles,
         braid: create.braid,
+        sparse: create.sparse,
+        mix: create.mix,
         solver: name_of(&solve.solver),
         solver_heuristic: name_of(&solve.heuristic),
         solver_weight: solve.weight,
@@ -182,6 +193,8 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         jumble: preset.jumble,
         extra_cycles: preset.extra_loops,
         braid: preset.braid.min(100),
+        sparse: preset.sparse.min(100),
+        mix: preset.mix.min(100),
         seed: preset.seed,
         keep_seed: preset.keep_seed,
         mask: String::new(),
@@ -229,6 +242,8 @@ mod tests {
             rows: 12,
             generator: GeneratorKind::AStar,
             braid: 40,
+            sparse: 15,
+            mix: 80,
             seed: u32::MAX,
             keep_seed: true,
             ..Default::default()
@@ -252,6 +267,7 @@ mod tests {
         let (create_read, solve_read, look_read) = load(&folder, "my one").unwrap();
         assert_eq!((create_read.shape, create_read.rows), (UnitShape::OctagonSquare, 12));
         assert_eq!((create_read.generator, create_read.braid), (GeneratorKind::AStar, 40));
+        assert_eq!((create_read.sparse, create_read.mix), (15, 80));
         assert_eq!((solve_read.heatmap, solve_read.weight), (Some(HeatKind::Distance), 3.5));
         assert_eq!((create_read.seed, create_read.keep_seed), (u32::MAX, true));
 

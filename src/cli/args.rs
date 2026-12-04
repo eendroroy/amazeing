@@ -172,6 +172,14 @@ pub struct GenerateArgs {
     #[clap(long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=100))]
     pub braid: u8,
 
+    /// Percentage of open cells to take back from the ends of dead ends
+    #[clap(long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=100))]
+    pub sparse: u8,
+
+    /// How often growing-tree and growing-forest extend their newest cell, in percent
+    #[clap(long, default_value_t = 50, value_parser = clap::value_parser!(u8).range(0..=100))]
+    pub mix: u8,
+
     /// Also write an animated .gif of the generation
     #[clap(long)]
     pub gif: Option<PathBuf>,

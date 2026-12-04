@@ -38,6 +38,16 @@ pub(crate) enum GeneratorKind {
     AldousBroder,
     #[clap(alias = "wi")]
     Wilson,
+    #[clap(alias = "gf")]
+    GrowingForest,
+    #[clap(alias = "ca")]
+    Cellular,
+    #[clap(alias = "mz")]
+    Mazectric,
+    #[clap(alias = "sp")]
+    Spiral,
+    #[clap(alias = "uc")]
+    Unicursal,
 }
 
 impl GeneratorKind {
@@ -49,16 +59,21 @@ impl GeneratorKind {
     /// Whether the generator links rooms on every other row and column.
     pub(crate) fn works_on_rooms(self) -> bool {
         use GeneratorKind::*;
-        matches!(self, RecursiveDivision | Sidewinder | BinaryTree | Eller | AldousBroder | Wilson)
+        matches!(self, RecursiveDivision | Sidewinder | BinaryTree | Eller | AldousBroder | Wilson | Spiral | Unicursal)
     }
 
     /// Why this generator cannot work on `maze` from this many sources, if it cannot.
     /// Octagon grids have the same neighbours as square ones.
     pub(crate) fn refusal(self, maze: &Maze, sources: usize) -> Option<&'static str> {
-        if !self.works_on_rooms() {
+        let cellular = matches!(self, GeneratorKind::Cellular | GeneratorKind::Mazectric);
+        if !cellular && !self.works_on_rooms() {
             None
         } else if !matches!(maze.unit_shape, UnitShape::Square | UnitShape::Octagon) {
             Some("works on square and octagon grids only")
+        } else if cellular {
+            None
+        } else if self == GeneratorKind::Unicursal && (maze.rows() < 4 || maze.cols() < 4) {
+            Some("needs at least 4 rows and 4 columns")
         } else if maze.data.iter().flatten().any(|&cell| cell == VOID) {
             Some("needs a whole grid, without a mask")
         } else if sources > 1 {

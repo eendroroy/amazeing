@@ -163,6 +163,8 @@ mod tests {
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 1,
             braid: 0,
+            sparse: 0,
+            mix: 50,
             seed: 4,
         };
         let (a, b) = (folder.join("a.gif"), folder.join("b.gif"));

@@ -115,7 +115,7 @@ _amazeing() {
                     return 0
                     ;;
                 --generator)
-                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal" -- "${cur}"))
                     return 0
                     ;;
                 --solver)
@@ -212,7 +212,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -Z -C -P -h --output --shape --rows --cols --generator --seed --mask --source --destination --heuristic --jumble --weighting --extra-loops --braid --gif --zoom --frames --colors --show-perimeter --help"
+            opts="-o -Z -C -P -h --output --shape --rows --cols --generator --seed --mask --source --destination --heuristic --jumble --weighting --extra-loops --braid --sparse --mix --gif --zoom --frames --colors --show-perimeter --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -239,7 +239,7 @@ _amazeing() {
                     return 0
                     ;;
                 --generator)
-                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal" -- "${cur}"))
                     return 0
                     ;;
                 --seed)
@@ -275,6 +275,14 @@ _amazeing() {
                     return 0
                     ;;
                 --braid)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --sparse)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --mix)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

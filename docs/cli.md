@@ -81,7 +81,7 @@ there is no path between the two cells, or `--output` is the maze file itself.
 | `-o`, `--output <FILE>` | Maze file to write (required); an existing file is replaced |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 (required) |
 | `--shape <NAME>` | Cell shape (default `square`) |
-| `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson` (the last six: whole square or octagon grids, one source) |
+| `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal` ([limits](algorithms.md#generators)) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
 | `--mask <FILE>` | PNG whose dark pixels give the maze its outline |
 | `--source <ROW,COL>` | Cell to grow from, repeatable (default: the middle) |
@@ -89,6 +89,8 @@ there is no path between the two cells, or `--output` is the maze file itself.
 | `--heuristic`, `--jumble`, `--weighting` | Settings of `a-star` and `beam-search` |
 | `--extra-loops <N>` | Open up to this many extra routes |
 | `--braid <PERCENT>` | Remove about this share of the dead ends, adding loops (default `0`) |
+| `--sparse <PERCENT>` | Take back this share of the open cells from the ends of dead ends (default `0`) |
+| `--mix <PERCENT>` | How often `growing-tree` and `growing-forest` extend their newest cell (default `50`) |
 | `--gif <FILE>` | Also write an animation of the generation |
 | `-Z`, `--zoom`, `--frames` | Size (default `0.5`) and frame limit (default `200`) of that GIF |
 

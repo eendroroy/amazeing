@@ -176,6 +176,42 @@ pub fn braid(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Nod
     }
 }
 
+/// Shortens dead ends until about `percent` of the open cells are walls again, or none is left.
+/// Only the tips are removed, so nothing is cut apart, and `protected` cells stay.
+pub fn thin(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Node]) {
+    if percent == 0 {
+        return;
+    }
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let factory = NodeFactory::new(rows, cols);
+    let open: Vec<Node> = (0..rows * cols)
+        .filter_map(|i| factory.at(i / cols, i % cols))
+        .filter(|&node| maze[node] == OPEN)
+        .collect();
+    let mut wanted = open.len() * usize::from(percent.min(100)) / 100;
+    let is_tip = |maze: &Maze, node: Node| {
+        maze[node] == OPEN
+            && !protected.contains(&node)
+            && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1
+    };
+    let mut tips: Vec<Node> = open.into_iter().filter(|&node| is_tip(maze, node)).collect();
+    // Round by round, so that every dead end shortens at about the same rate.
+    while wanted > 0 && !tips.is_empty() {
+        random.shuffle(&mut tips);
+        let mut next = vec![];
+        for tip in tips {
+            if wanted == 0 || !is_tip(maze, tip) {
+                continue;
+            }
+            let behind = tip.neighbours_open_iter(maze, &maze.unit_shape).next();
+            maze[tip] = BLOCK;
+            wanted -= 1;
+            next.extend(behind.filter(|&node| is_tip(maze, node)));
+        }
+        tips = next;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

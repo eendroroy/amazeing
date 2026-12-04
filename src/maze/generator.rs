@@ -328,22 +328,62 @@ fn can_carve(maze: &Maze, node: Node) -> bool {
     maze[node] == BLOCK && node.neighbours_block_iter(maze, &maze.unit_shape).count() >= maze.unit_shape.sides(node) - 1
 }
 
+/// The usual share of the newest candidate in a growing tree or forest, in percent.
+pub const DEFAULT_MIX: u8 = 50;
+
 pub fn growing_tree(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
+    growing_tree_mixed(maze, random, sources, DEFAULT_MIX, tracer);
+}
+
+/// Like [`growing_tree`], taking the newest candidate `mix` percent of the time.
+pub fn growing_tree_mixed(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    mix: u8,
+    tracer: &mut Option<Tracer>,
+) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    growing_tree_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    growing_tree_impl(maze, random, sources, mix, tracer, &mut noop, needs_trace);
 }
 
 pub fn growing_tree_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    growing_tree_impl(maze, random, sources, &mut tracer, emit, true);
+    growing_tree_mixed_stream(maze, random, sources, DEFAULT_MIX, emit);
 }
 
-/// Growing tree: picks the newest candidate (DFS-like) or a random one (Prim-like) with equal odds.
+pub fn growing_tree_mixed_stream(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    mix: u8,
+    emit: &mut dyn FnMut(Trace),
+) {
+    let mut tracer = None;
+    growing_tree_impl(maze, random, sources, mix, &mut tracer, emit, true);
+}
+
+/// The next candidate: the newest `mix` percent of the time, otherwise any of them. The usual
+/// mix tosses a coin, so that seeds from before the setting still give the same maze.
+fn take_candidate(candidates: &mut Vec<Node>, random: &mut Random, mix: u8) -> Node {
+    let newest = if mix == DEFAULT_MIX {
+        random.coin()
+    } else {
+        random.below(100) < usize::from(mix)
+    };
+    if newest {
+        candidates.pop().expect("there is a candidate")
+    } else {
+        candidates.swap_remove(random.below(candidates.len()))
+    }
+}
+
+/// Growing tree: picks the newest candidate (DFS-like) or a random one (Prim-like).
 fn growing_tree_impl(
     maze: &mut Maze,
     random: &mut Random,
     sources: &[Node],
+    mix: u8,
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
     needs_trace: bool,
@@ -365,11 +405,7 @@ fn growing_tree_impl(
     }
 
     while !candidates.is_empty() {
-        let current = if random.coin() {
-            candidates.pop().unwrap()
-        } else {
-            candidates.swap_remove(random.below(candidates.len()))
-        };
+        let current = take_candidate(&mut candidates, random, mix);
         if !can_carve(maze, current) {
             continue;
         }
@@ -650,8 +686,7 @@ fn loop_erased_walk_impl(
     }
 }
 
-/// The cells that the room generators (sidewinder, recursive division, binary tree, Eller,
-/// Aldous-Broder and Wilson) treat as rooms: every other row and column,
+/// The cells that the room generators (see `GeneratorKind::works_on_rooms`) treat as rooms: every other row and column,
 /// lined up with the source. The cells between two rooms are the possible passages, and the
 /// rest stay blocked. For square and octagon grids.
 struct Rooms {
@@ -717,6 +752,250 @@ forms!(binary_tree, binary_tree_stream, binary_tree_impl);
 forms!(eller, eller_stream, eller_impl);
 forms!(aldous_broder, aldous_broder_stream, aldous_broder_impl);
 forms!(wilson, wilson_stream, wilson_impl);
+forms!(spiral, spiral_stream, spiral_impl);
+forms!(unicursal, unicursal_stream, unicursal_impl);
+
+pub fn growing_forest(maze: &mut Maze, random: &mut Random, sources: &[Node], mix: u8, tracer: &mut Option<Tracer>) {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    growing_forest_impl(maze, random, sources, mix, tracer, &mut noop, needs_trace);
+}
+
+pub fn growing_forest_stream(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    mix: u8,
+    emit: &mut dyn FnMut(Trace),
+) {
+    let mut tracer = None;
+    growing_forest_impl(maze, random, sources, mix, &mut tracer, emit, true);
+}
+
+/// Growing forest: many trees grow from scattered cells at once, and a cell touching different
+/// trees joins them. Cells never touch the same tree twice, so no loop closes.
+fn growing_forest_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    mix: u8,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    /// Cells for each tree that is planted besides the sources.
+    const SPACING: usize = 60;
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    if sources.is_empty() {
+        return;
+    }
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let index = |node: Node| node.row * cols + node.col;
+    let mut trees = crate::maze::cycles::Components::new(rows * cols);
+    let mut parent: HashMap<Node, Node> = HashMap::new();
+    let mut candidates: Vec<Node> = vec![];
+
+    let mut seeds: Vec<Node> = factory_cells(rows, cols)
+        .into_iter()
+        .filter(|&node| maze[node] == BLOCK)
+        .collect();
+    let planted = sources.len() + seeds.len() / SPACING + 1;
+    random.shuffle(&mut seeds);
+    let mut count = 0;
+    for &node in sources.iter().chain(&seeds) {
+        if count == planted {
+            break;
+        }
+        // A tree starts clear of the others.
+        if maze[node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).next().is_none() {
+            maze[node] = OPEN;
+            emit_step(node, &parent, tracer, emit, needs_trace);
+            for next in node.neighbours_block(maze, &maze.unit_shape) {
+                parent.insert(next, node);
+                candidates.push(next);
+            }
+            count += 1;
+        }
+    }
+
+    while !candidates.is_empty() {
+        let current = take_candidate(&mut candidates, random, mix);
+        if maze[current] != BLOCK {
+            continue;
+        }
+        let around = current.neighbours_open(maze, &maze.unit_shape);
+        let mut roots: Vec<usize> = around.iter().map(|&node| trees.root(index(node))).collect();
+        roots.sort_unstable();
+        roots.dedup();
+        if around.is_empty() || roots.len() != around.len() {
+            continue;
+        }
+        maze[current] = OPEN;
+        for &node in &around {
+            trees.union(index(current), index(node));
+        }
+        emit_step(current, &parent, tracer, emit, needs_trace);
+        let mut next: Vec<Node> = current.neighbours_block(maze, &maze.unit_shape);
+        random.shuffle(&mut next);
+        for node in next {
+            parent.insert(node, current);
+            candidates.push(node);
+        }
+    }
+
+    keep_reached_and_regrow(maze, random, sources, &mut parent, tracer, emit, needs_trace);
+}
+
+/// Opens a chain of neighbouring rooms, with the passages between them.
+fn open_chain(
+    maze: &mut Maze,
+    rooms: &Rooms,
+    chain: impl IntoIterator<Item = (usize, usize)>,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    let parent = HashMap::new();
+    let mut open = |maze: &mut Maze, node: Node| {
+        maze[node] = OPEN;
+        emit_step(node, &parent, tracer, emit, needs_trace);
+    };
+    let mut previous = None;
+    for room in chain {
+        if let Some(previous) = previous {
+            open(maze, rooms.between(previous, room));
+        }
+        open(maze, rooms.at(2 * room.0, 2 * room.1));
+        previous = Some(room);
+    }
+}
+
+/// One corridor winding from the first room to the middle.
+fn spiral_impl(
+    maze: &mut Maze,
+    _random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let (mut top, mut bottom, mut left, mut right) = (0, rooms.rows, 0, rooms.cols);
+    let mut chain = Vec::with_capacity(rooms.rows * rooms.cols);
+    // Each turn uses up one side of what remains; the bounds are one past the last room.
+    while top < bottom && left < right {
+        chain.extend((left..right).map(|col| (top, col)));
+        top += 1;
+        chain.extend((top..bottom).map(|row| (row, right - 1)));
+        right -= 1;
+        if top < bottom {
+            chain.extend((left..right).rev().map(|col| (bottom - 1, col)));
+            bottom -= 1;
+        }
+        if left < right {
+            chain.extend((top..bottom).rev().map(|row| (row, left)));
+            left += 1;
+        }
+    }
+    open_chain(maze, &rooms, chain, tracer, emit, needs_trace);
+}
+
+/// A single path with no junctions: a random tree joins blocks of two by two rooms, the walk
+/// around that tree visits every room of every block once, and the round is cut at one place.
+/// A row or column of rooms left over by an odd count is not used. Needs four rows and columns.
+fn unicursal_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let (high, wide) = (rooms.rows / 2, rooms.cols / 2);
+    if high == 0 || wide == 0 {
+        return;
+    }
+    // The unused row or column goes on the side away from the source.
+    let skip = |count: usize, at: usize| usize::from(count % 2 == 1 && at == count - 1);
+    let offset = (skip(rooms.rows, source.row / 2), skip(rooms.cols, source.col / 2));
+    let (height, width) = (2 * high, 2 * wide);
+    let room = |row: usize, col: usize| row * width + col;
+
+    let mut links: Vec<Vec<usize>> = vec![Vec::with_capacity(2); height * width];
+    let join = |links: &mut Vec<Vec<usize>>, a: usize, b: usize| {
+        links[a].push(b);
+        links[b].push(a);
+    };
+    let cut = |links: &mut Vec<Vec<usize>>, a: usize, b: usize| {
+        links[a].retain(|&n| n != b);
+        links[b].retain(|&n| n != a);
+    };
+    for row in (0..height).step_by(2) {
+        for col in (0..width).step_by(2) {
+            join(&mut links, room(row, col), room(row, col + 1));
+            join(&mut links, room(row + 1, col), room(row + 1, col + 1));
+            join(&mut links, room(row, col), room(row + 1, col));
+            join(&mut links, room(row, col + 1), room(row + 1, col + 1));
+        }
+    }
+
+    // A random depth-first tree over the blocks, opening the two ring sides it crosses.
+    let mut seen = vec![false; high * wide];
+    seen[0] = true;
+    let mut stack = vec![(0, 0)];
+    while let Some(&(row, col)) = stack.last() {
+        let next: Vec<(usize, usize)> = [
+            (row > 0).then(|| (row - 1, col)),
+            (col + 1 < wide).then(|| (row, col + 1)),
+            (row + 1 < high).then(|| (row + 1, col)),
+            (col > 0).then(|| (row, col - 1)),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|&(r, c)| !seen[r * wide + c])
+        .collect();
+        if next.is_empty() {
+            stack.pop();
+            continue;
+        }
+        let (r, c) = next[random.below(next.len())];
+        seen[r * wide + c] = true;
+        stack.push((r, c));
+        let (first_row, first_col) = (2 * row.min(r), 2 * col.min(c));
+        if row == r {
+            let (a, b) = (first_col + 1, first_col + 2);
+            cut(&mut links, room(first_row, a), room(first_row + 1, a));
+            cut(&mut links, room(first_row, b), room(first_row + 1, b));
+            join(&mut links, room(first_row, a), room(first_row, b));
+            join(&mut links, room(first_row + 1, a), room(first_row + 1, b));
+        } else {
+            let (a, b) = (first_row + 1, first_row + 2);
+            cut(&mut links, room(a, first_col), room(a, first_col + 1));
+            cut(&mut links, room(b, first_col), room(b, first_col + 1));
+            join(&mut links, room(a, first_col), room(b, first_col));
+            join(&mut links, room(a, first_col + 1), room(b, first_col + 1));
+        }
+    }
+
+    let start = random.below(height * width);
+    let end = links[start][random.below(2)];
+    cut(&mut links, start, end);
+    let mut chain = Vec::with_capacity(height * width);
+    let (mut previous, mut current) = (start, start);
+    loop {
+        chain.push((current / width + offset.0, current % width + offset.1));
+        let Some(&next) = links[current].iter().find(|&&n| n != previous) else {
+            break;
+        };
+        (previous, current) = (current, next);
+    }
+    open_chain(maze, &rooms, chain, tracer, emit, needs_trace);
+}
 
 /// Every room links to the one above it or the one to its left, chosen at random.
 fn binary_tree_impl(
@@ -1045,6 +1324,21 @@ fn kruskal_impl(
         open_cell(maze, node, &mut components);
     }
 
+    keep_reached_and_regrow(maze, random, sources, &mut parent, tracer, emit, needs_trace);
+}
+
+/// Finishes a maze grown in separate pieces: drops what no source reaches and grows on from
+/// what is left, without closing a loop.
+fn keep_reached_and_regrow(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    parent: &mut HashMap<Node, Node>,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    let (rows, cols) = (maze.rows(), maze.cols());
     // Fragments that could only be joined by closing a loop are dropped so every open cell is
     // reachable from a source.
     let mut reachable: HashSet<Node> = sources.iter().copied().collect();
@@ -1072,7 +1366,7 @@ fn kruskal_impl(
             if can_carve(maze, candidate) {
                 maze[candidate] = OPEN;
                 parent.insert(candidate, node);
-                emit_step(candidate, &parent, tracer, emit, needs_trace);
+                emit_step(candidate, parent, tracer, emit, needs_trace);
                 frontier.push(candidate);
             }
         }

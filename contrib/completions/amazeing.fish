@@ -112,7 +112,12 @@ sidewinder\t''
 binary-tree\t''
 eller\t''
 aldous-broder\t''
-wilson\t''"
+wilson\t''
+growing-forest\t''
+cellular\t''
+mazectric\t''
+spiral\t''
+unicursal\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l mask -d 'PNG whose dark pixels give the maze its outline' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l source -d 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)' -r
@@ -128,6 +133,8 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l weighting
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l extra-loops -d 'Open up to this many extra routes' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l braid -d 'Percentage of dead ends to remove, adding loops' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l sparse -d 'Percentage of open cells to take back from the ends of dead ends' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l mix -d 'How often growing-tree and growing-forest extend their newest cell, in percent' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l gif -d 'Also write an animated .gif of the generation' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s Z -l zoom -d 'Drawing size of the GIF' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l frames -d 'Most frames of the GIF' -r
@@ -153,7 +160,12 @@ sidewinder\t''
 binary-tree\t''
 eller\t''
 aldous-broder\t''
-wilson\t''"
+wilson\t''
+growing-forest\t''
+cellular\t''
+mazectric\t''
+spiral\t''
+unicursal\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l mask -d 'PNG whose dark pixels give the maze its outline' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l source -d 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)' -r
@@ -169,6 +181,8 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l weighting -d 'Co
 backward\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l extra-loops -d 'Open up to this many extra routes' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l braid -d 'Percentage of dead ends to remove, adding loops' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l sparse -d 'Percentage of open cells to take back from the ends of dead ends' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l mix -d 'How often growing-tree and growing-forest extend their newest cell, in percent' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l gif -d 'Also write an animated .gif of the generation' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s Z -l zoom -d 'Drawing size of the GIF' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l frames -d 'Most frames of the GIF' -r
@@ -255,7 +269,12 @@ sidewinder\t''
 binary-tree\t''
 eller\t''
 aldous-broder\t''
-wilson\t''"
+wilson\t''
+growing-forest\t''
+cellular\t''
+mazectric\t''
+spiral\t''
+unicursal\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l solver -d 'Solvers to run on every maze, separated by commas' -r -f -a "bfs\t''
 dfs\t''
 greedy-best-first\t''
@@ -300,7 +319,12 @@ sidewinder\t''
 binary-tree\t''
 eller\t''
 aldous-broder\t''
-wilson\t''"
+wilson\t''
+growing-forest\t''
+cellular\t''
+mazectric\t''
+spiral\t''
+unicursal\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l solver -d 'Solvers to run on every maze, separated by commas' -r -f -a "bfs\t''
 dfs\t''
 greedy-best-first\t''

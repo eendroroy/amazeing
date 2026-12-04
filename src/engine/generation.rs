@@ -113,6 +113,8 @@ mod tests {
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,
             braid: 0,
+            sparse: 0,
+            mix: 50,
             seed: 1,
         }
     }

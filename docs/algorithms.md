@@ -40,8 +40,15 @@ Starting from the same shape, size, mask, sources, settings and seed gives the s
 | [`eller`](#eller) | `el` | Row by row, with sets | Square and octagon grids, no mask, one source |
 | [`aldous-broder`](#aldous-broder) | `ab` | Unbiased, by a random walk | Square and octagon grids, no mask, one source |
 | [`wilson`](#wilson) | `wi` | Unbiased, by loop-erased walks | Square and octagon grids, no mask, one source |
+| [`growing-forest`](#growing-forest) | `gf` | Many trees that merge | |
+| [`cellular`](#cellular-and-mazectric) | `ca` | Automaton, with loops | Square and octagon grids |
+| [`mazectric`](#cellular-and-mazectric) | `mz` | Automaton, longer corridors | Square and octagon grids |
+| [`spiral`](#spiral) | `sp` | One winding corridor | Square and octagon grids, no mask, one source |
+| [`unicursal`](#unicursal) | `uc` | One path with no junctions | Square and octagon grids, no mask, one source, at least 4 by 4 |
 
-Apart from the last six, which link **rooms** on every other row and column, generators work on every shape and accept several **sources**. These may grow separate areas
+`recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `spiral` and `unicursal` link
+**rooms** on every other row and column of a square or octagon grid. `cellular` and `mazectric` need such a grid too,
+but accept masks and several sources. The others work on every shape and accept several **sources**. These may grow separate areas
 that do not connect, and choosing a destination does not guarantee that it can be reached.
 
 ### dfs
@@ -68,7 +75,8 @@ loop-free maze reachable from the sources.
 
 ### growing-tree
 
-Like `prim`, but takes either the newest candidate (long corridors) or a random one (branching), with equal odds.
+Like `prim`, but takes either the newest candidate (long corridors) or a random one (branching). The
+**mix** setting is the share of picks that take the newest (default 50).
 
 ### hunt-and-kill
 
@@ -128,6 +136,28 @@ From a room outside the maze, walks at random until it reaches the maze, erasing
 walk. It gives every maze on the rooms equally often, like `aldous-broder`. `loop-erased-walk` is an adaptation of this
 idea to every shape, and does not have that property.
 
+### growing-forest
+
+Plants a tree at each source and at scattered cells, and grows them all like `growing-tree`, with the same **mix**
+setting. A cell touching two different trees joins them. Pieces that could only be joined by a loop are removed and the
+rest grows on, so the result is one loop-free maze.
+
+### cellular and mazectric
+
+Starts with walls at random and repeats a rule: a wall appears where exactly three of the eight surrounding cells are
+walls, and stays while one to five (`cellular`) or one to four (`mazectric`) of them are. The areas this leaves apart
+are then joined by the shortest tunnels. These mazes have loops, including small open patches. The automaton is
+computed first, so an animation shows its result spreading from the sources.
+
+### spiral
+
+One corridor winding from a corner to the middle through every room. The seed makes no difference.
+
+### unicursal
+
+A single path with no junctions: a random tree joins blocks of two by two rooms, and the walk around the tree is cut at
+one place. A row or column of rooms left over by an odd count is not used.
+
 ### Texture
 
 Averages over 30 seeds (1 to 30) on a 41 by 41 square grid, with default settings and one source. The solution runs
@@ -155,6 +185,11 @@ amazeing compare --seeds 30
 | `eller` | 881.0 | 14.2 | 12.3 | 0.0 | 2.8 | 129.5 | 14.7 | 33.5 | 35.2 |
 | `aldous-broder` | 881.0 | 14.5 | 12.8 | 0.0 | 2.7 | 124.7 | 14.2 | 33.6 | 34.5 |
 | `wilson` | 881.0 | 14.6 | 12.7 | 0.0 | 2.7 | 131.0 | 14.9 | 35.9 | 36.6 |
+| `growing-forest` | 1010.2 | 26.7 | 24.2 | 0.0 | 1.9 | 119.0 | 11.8 | 57.5 | 51.9 |
+| `cellular` | 913.4 | 11.1 | 26.7 | 80.4 | 2.4 | 78.0 | 8.5 | 28.6 | 34.6 |
+| `mazectric` | 866.5 | 9.0 | 16.1 | 34.4 | 3.8 | 84.8 | 9.8 | 22.8 | 24.6 |
+| `spiral` | 881.0 | 0.2 | 0.0 | 0.0 | 879.0 | 81.0 | 9.2 | 1.0 | 1.0 |
+| `unicursal` | 799.0 | 0.3 | 0.0 | 0.0 | 797.0 | 359.1 | 44.9 | 59.7 | 2.0 |
 
 **Open cells**, dead ends, junctions and loops describe the whole maze; dead ends and junctions are shares of its open
 cells, and loops counts the independent cycles. **Corridor** is the average length of a run of cells with exactly two
@@ -167,8 +202,10 @@ open neighbours. **Solution** is the length of a shortest route in cells, **Solu
   nothing. The choice is random and greedy and may fall short of the number asked for.
 - **Braid** (0–100%) removes that share of dead ends by opening a cell beside each. It never joins separate areas,
   leaves sources and the destination alone, and a few dead ends with no suitable cell remain.
+- **Sparse** (0–100%) turns that share of the open cells back into walls, a tip of a dead end at a time. Nothing is cut
+  apart, and sources and the destination stay.
 
-Braid runs after extra loops. A maze without loops has exactly one path between two connected cells.
+Braid runs after extra loops, and sparse last. A maze without loops has exactly one path between two connected cells.
 
 ## Solvers
 

@@ -40,15 +40,18 @@ You can also drop a maze file on the window.
 
    | Generator | Extra settings |
    |---|---|
-   | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson` | none |
+   | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `cellular`, `mazectric`, `spiral`, `unicursal` | none |
+   | `growing-tree`, `growing-forest` | Newest (the mix) |
    | `beam-search` | Heuristic, Jumble |
    | `a-star` | Heuristic, Jumble, Weighting; needs a destination |
 
-   `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder` and `wilson` work only on square and octagon grids without a mask, from a single source.
-   The source decides which rows and columns hold the rooms.
+   `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `spiral` and `unicursal` work only on
+   square and octagon grids without a mask, from a single source, which decides which rows and columns hold the rooms.
+   `cellular` and `mazectric` need a square or octagon grid.
 
 3. Optionally set **Extra loops** to open some alternative routes, or **Braid** to remove about that share of the
    dead ends, which also adds loops. A few dead ends have no cell that can be opened and stay.
+   **Sparse** takes back about that share of the open cells from the ends of dead ends, leaving more wall.
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
    the same shape, size, settings and sources; otherwise each generation draws a new seed.

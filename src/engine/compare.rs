@@ -89,6 +89,8 @@ fn build(options: &CompareOptions, generator: GeneratorKind, seed: u32) -> Resul
         weight_direction: WeightDirection::Backward,
         max_extra_cycles: 0,
         braid: 0,
+        sparse: 0,
+        mix: 50,
         seed,
     };
     generate_maze(&mut maze, &[source], destination, &settings);
