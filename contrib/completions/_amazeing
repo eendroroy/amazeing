@@ -103,7 +103,7 @@ _arguments "${_arguments_options[@]}" : \
 '--shape=[triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk)' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
 '--mask=[PNG whose dark pixels give the maze its outline]:MASK:_files' \
 '*--source=[Zero-based ROW,COL cell to grow from; may be repeated (default\: the middle)]:ROW,COL:_default' \
@@ -137,7 +137,7 @@ _arguments "${_arguments_options[@]}" : \
 '--shape=[triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk)' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
 '--mask=[PNG whose dark pixels give the maze its outline]:MASK:_files' \
 '*--source=[Zero-based ROW,COL cell to grow from; may be repeated (default\: the middle)]:ROW,COL:_default' \

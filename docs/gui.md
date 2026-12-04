@@ -40,7 +40,7 @@ You can also drop a maze file on the window.
 
    | Generator | Extra settings |
    |---|---|
-   | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk` | none |
+   | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`, `loop-erased-walk` | none |
    | `beam-search` | Heuristic, Jumble |
    | `a-star` | Heuristic, Jumble, Weighting; needs a destination |
 

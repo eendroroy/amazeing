@@ -97,7 +97,8 @@ growing-tree\t''
 hunt-and-kill\t''
 beam-search\t''
 a-star\t''
-random-walk\t''"
+random-walk\t''
+loop-erased-walk\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l mask -d 'PNG whose dark pixels give the maze its outline' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l source -d 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)' -r
@@ -131,7 +132,8 @@ growing-tree\t''
 hunt-and-kill\t''
 beam-search\t''
 a-star\t''
-random-walk\t''"
+random-walk\t''
+loop-erased-walk\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l mask -d 'PNG whose dark pixels give the maze its outline' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l source -d 'Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)' -r

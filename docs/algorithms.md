@@ -2,12 +2,12 @@
 
 [Back to the README](../README.md) · [Feature plan](roadmap.md) · [App guide](gui.md) · [Command line guide](cli.md)
 
-New generators and solvers, now that seeds, statistics and race mode make them comparable. Phases 1 to 3 are built; the rest
+New generators and solvers, now that seeds, statistics and race mode make them comparable. Phases 1 to 4 are built; the rest
 is open to change.
 
 ## What is there now
 
-- **Generators:** bfs, dfs, prim, kruskal, growing-tree, hunt-and-kill, beam-search, a-star, random-walk.
+- **Generators:** bfs, dfs, prim, kruskal, growing-tree, hunt-and-kill, beam-search, a-star, random-walk, loop-erased-walk.
 - **Solvers:** bfs, dfs, greedy-best-first, beam-search, a-star (dijkstra is one of its heuristics),
   dead-end-filling, wall-follower, bidirectional-bfs, weighted-a-star, bidirectional-a-star, tremaux.
 
@@ -99,7 +99,12 @@ Each numbered item is one reviewable change with its own commit. A phase is fini
 
 ### Phase 4: Experiment
 
-**Status:** not started.
+**Status:** done; kept.
+
+Measured on 101×101 mazes of square, hexagon, cairo, triangle, octagon-square and herringbone, five seeds each: it opens
+about as many cells as `dfs` (about 10% fewer on octagon-square), with a number of dead ends between `dfs` and `prim`.
+A 500×500 maze takes well under half a second. On one seed each of four of those shapes, the walks themselves carved 82%
+to 93% of the maze and the final filling in did the rest.
 
 - **4.1 Prototype `loop-erased-walk`.** Measure carved share and running time on every shape.
 - **4.2 Keep or drop it.** Add it only if 4.1 gives good mazes; otherwise record why here.

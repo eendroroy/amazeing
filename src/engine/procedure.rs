@@ -23,6 +23,8 @@ pub(crate) enum GeneratorKind {
     AStar,
     #[clap(alias = "rw")]
     RandomWalk,
+    #[clap(alias = "lew")]
+    LoopErasedWalk,
 }
 
 impl GeneratorKind {

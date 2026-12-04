@@ -519,6 +519,137 @@ fn random_walk_impl(
     }
 }
 
+pub fn loop_erased_walk(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    loop_erased_walk_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+}
+
+pub fn loop_erased_walk_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+    let mut tracer = None;
+    loop_erased_walk_impl(maze, random, sources, &mut tracer, emit, true);
+}
+
+/// Wilson's method adapted to blocked cells: walk from somewhere untouched until the maze is one
+/// step away, forgetting any loop on the way, then carve the walk. A walk also forgets back to
+/// an earlier cell when it brushes past it, so that carving never closes a loop. This does not
+/// sample mazes uniformly as the original does. What no walk reached is filled in at the end.
+fn loop_erased_walk_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    if sources.is_empty() {
+        return;
+    }
+
+    /// Walks that may fail, one after another, before only filling in remains.
+    const PATIENCE: usize = 50;
+    /// Steps after which a walk is given up.
+    const LONGEST_WALK: usize = 2_000;
+
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let factory = crate::maze::NodeFactory::new(rows, cols);
+    let cells: Vec<Node> = (0..rows)
+        .flat_map(|row| (0..cols).map(move |col| (row, col)))
+        .filter_map(|(row, col)| factory.at(row, col))
+        .collect();
+    let index = |node: Node| node.row * cols + node.col;
+    let open_around = |maze: &Maze, node: Node| node.neighbours_open_iter(maze, &maze.unit_shape).count();
+
+    let mut parent: HashMap<Node, Node> = HashMap::new();
+    for &source in sources {
+        if maze[source] == BLOCK {
+            maze[source] = OPEN;
+            emit_step(source, &parent, tracer, emit, needs_trace);
+        }
+    }
+
+    // Where each cell is on the walk in progress.
+    let mut place: Vec<Option<usize>> = vec![None; rows * cols];
+    let mut starts: Vec<Node> = cells.clone();
+    let mut failures = 0;
+    while failures < PATIENCE && !starts.is_empty() {
+        let start = starts[random.below(starts.len())];
+        if !can_carve(maze, start) || open_around(maze, start) != 0 {
+            starts.retain(|&node| can_carve(maze, node) && open_around(maze, node) == 0);
+            continue;
+        }
+
+        let mut walk = vec![start];
+        place[index(start)] = Some(0);
+        let mut arrived = false;
+        for _ in 0..LONGEST_WALK {
+            let last = walk[walk.len() - 1];
+            let options: Vec<Node> = last
+                .neighbours_block_iter(maze, &maze.unit_shape)
+                .filter(|&node| can_carve(maze, node))
+                .collect();
+            if options.is_empty() {
+                break;
+            }
+            let next = options[random.below(options.len())];
+            // Cut back to the earliest cell of the walk that `next` is, or touches.
+            let touched = std::iter::once(next)
+                .chain(next.neighbours_iter(&maze.unit_shape))
+                .filter(|&node| node != last)
+                .filter_map(|node| place[index(node)].map(|at| (at, node)))
+                .min();
+            if let Some((at, node)) = touched {
+                let keep = if node == next { at } else { at + 1 };
+                for dropped in walk.drain(keep..) {
+                    place[index(dropped)] = None;
+                }
+            }
+            place[index(next)] = Some(walk.len());
+            walk.push(next);
+            if open_around(maze, next) == 1 {
+                arrived = true;
+                break;
+            }
+        }
+
+        for &node in &walk {
+            place[index(node)] = None;
+        }
+        if !arrived {
+            failures += 1;
+            continue;
+        }
+        failures = 0;
+        // From the maze outwards, so each cell joins what is already carved.
+        for &node in walk.iter().rev() {
+            if !can_carve(maze, node) {
+                break;
+            }
+            if let Some(anchor) = node.neighbours_open_iter(maze, &maze.unit_shape).next() {
+                parent.insert(node, anchor);
+            }
+            maze[node] = OPEN;
+            emit_step(node, &parent, tracer, emit, needs_trace);
+        }
+    }
+
+    let joins = |maze: &Maze, node: Node| can_carve(maze, node) && open_around(maze, node) == 1;
+    let mut edge: Vec<Node> = cells.into_iter().filter(|&node| joins(maze, node)).collect();
+    while !edge.is_empty() {
+        let node = edge.swap_remove(random.below(edge.len()));
+        if !joins(maze, node) {
+            continue;
+        }
+        if let Some(anchor) = node.neighbours_open_iter(maze, &maze.unit_shape).next() {
+            parent.insert(node, anchor);
+        }
+        maze[node] = OPEN;
+        emit_step(node, &parent, tracer, emit, needs_trace);
+        edge.extend(node.neighbours_block_iter(maze, &maze.unit_shape));
+    }
+}
+
 pub fn kruskal(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};

@@ -55,6 +55,7 @@ budget, says so, and still includes the shortest path.
 | Growing tree | Yes | No | Takes the newest candidate (DFS-like) or a random one (Prim-like) with equal odds, giving a mix of long corridors and branching. |
 | Hunt and kill | Yes | No | Random walk until stuck, then scans for an unopened cell next to the carved maze and resumes from there. |
 | Random walk | Yes | No | Wanders while it can carve, then starts again from a random cell passed earlier. |
+| Loop-erased walk | Yes | No | Adapted from Wilson's method; not a uniform sample of mazes. Fills what walks miss. |
 | Dead-end filling | No | Yes | Fills every dead end within the source's region, then runs BFS on what remains; finds a shortest path and animates the filled cells. |
 | Wall follower | No | Yes | Right-hand rule walk with loop erasure. Always finishes on mazes without cycles; with cycles it may return no path (the destination is on an island) and the result need not be shortest. |
 | Bidirectional BFS | No | Yes | Searches from both ends, a whole layer at a time; finds a shortest path. Ignores terrain cost. |

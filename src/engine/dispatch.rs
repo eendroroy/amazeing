@@ -163,6 +163,7 @@ pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Opti
         GeneratorKind::GrowingTree => generator::growing_tree(maze, random, sources, tracer),
         GeneratorKind::HuntAndKill => generator::hunt_and_kill(maze, random, sources, tracer),
         GeneratorKind::RandomWalk => generator::random_walk(maze, random, sources, tracer),
+        GeneratorKind::LoopErasedWalk => generator::loop_erased_walk(maze, random, sources, tracer),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search(maze, random, sources, target, heuristic, jumble, tracer)
@@ -204,6 +205,7 @@ pub(super) fn generate_maze_stream(
         GeneratorKind::GrowingTree => generator::growing_tree_stream(maze, random, sources, emit),
         GeneratorKind::HuntAndKill => generator::hunt_and_kill_stream(maze, random, sources, emit),
         GeneratorKind::RandomWalk => generator::random_walk_stream(maze, random, sources, emit),
+        GeneratorKind::LoopErasedWalk => generator::loop_erased_walk_stream(maze, random, sources, emit),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search_stream(maze, random, sources, target, heuristic, jumble, emit)
@@ -334,14 +336,17 @@ mod tests {
     }
 
     #[test]
-    fn random_walk_carves_a_loopless_maze_over_much_of_every_shape() {
+    fn walking_generators_carve_a_loopless_maze_over_much_of_every_shape() {
         let source = NodeFactory::new(31, 31).at(15, 15).unwrap();
-        for shape in UnitShape::ALL {
+        for (shape, generator) in UnitShape::ALL
+            .into_iter()
+            .flat_map(|shape| [GeneratorKind::RandomWalk, GeneratorKind::LoopErasedWalk].map(|kind| (shape, kind)))
+        {
             let mut maze = Maze::new(shape, 31, 31, BLOCK);
-            generate_maze(&mut maze, &[source], None, &generate_options(GeneratorKind::RandomWalk));
+            generate_maze(&mut maze, &[source], None, &generate_options(generator));
             assert_eq!(maze[source], OPEN);
             let stats = crate::engine::maze_stats(&maze);
-            assert!(stats.open > 31 * 31 / 5, "{shape}: {}", stats.open);
+            assert!(stats.open > 31 * 31 / 5, "{shape} {generator}: {}", stats.open);
             // A connected tree has one fewer link than it has cells.
             let factory = NodeFactory::new(31, 31);
             let links: usize = (0..31 * 31)
@@ -349,7 +354,7 @@ mod tests {
                 .filter(|&node| maze[node] == OPEN)
                 .map(|node| node.neighbours_open_iter(&maze, &shape).count())
                 .sum();
-            assert_eq!(links / 2, stats.open - 1, "{shape}");
+            assert_eq!(links / 2, stats.open - 1, "{shape} {generator}");
         }
     }
 
