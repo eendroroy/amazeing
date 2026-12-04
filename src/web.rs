@@ -43,6 +43,23 @@ pub(crate) fn download(path: &Path, bytes: &[u8]) -> Result<(), String> {
     offer().map_err(|error| format!("the browser refused the download: {error:?}"))
 }
 
+/// The name the settings are kept under in the browser's storage.
+const STORAGE_KEY: &str = "amazeing-settings";
+
+fn storage() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok().flatten()
+}
+
+pub(crate) fn stored() -> Option<String> {
+    storage()?.get_item(STORAGE_KEY).ok().flatten()
+}
+
+pub(crate) fn store(text: &str) -> Result<(), String> {
+    storage()
+        .and_then(|storage| storage.set_item(STORAGE_KEY, text).ok())
+        .ok_or_else(|| "the browser would not keep the best time".to_owned())
+}
+
 /// Starts the app in the element with id `amazeing`.
 pub(crate) fn start() {
     wasm_bindgen_futures::spawn_local(async {

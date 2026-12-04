@@ -100,11 +100,11 @@ pub(super) fn list(folder: &Path) -> Vec<String> {
     names
 }
 
-fn name_of(value: &impl ValueEnum) -> String {
+pub(super) fn name_of(value: &impl ValueEnum) -> String {
     value.to_possible_value().expect("no value is hidden").get_name().to_owned()
 }
 
-fn parse<T: ValueEnum>(value: &str) -> Result<T, String> {
+pub(super) fn parse<T: ValueEnum>(value: &str) -> Result<T, String> {
     T::from_str(value, true).map_err(|_| format!("unknown value '{value}'"))
 }
 

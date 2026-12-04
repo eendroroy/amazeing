@@ -18,9 +18,8 @@ mod stats;
 mod worker;
 
 pub(crate) use blank::blank_maze;
-// The commands that use these do not exist in a browser.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use blank::middle_cell;
+// The command that uses these does not exist in a browser.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use compare::{CompareOptions, compare};
 pub(crate) use dispatch::{DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, SolveOptions, generate_maze, solve_maze};
@@ -29,7 +28,7 @@ pub(crate) use heat::{Heat, HeatKind, heat};
 pub(crate) use mark::{Mark, Marks};
 pub(crate) use mask::{apply_mask, load_mask};
 pub(crate) use order::{generation_order, visit_order};
-pub(crate) use play::Play;
+pub(crate) use play::{Play, farthest_pair, visible};
 pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind};
 pub(crate) use selection::Selection;

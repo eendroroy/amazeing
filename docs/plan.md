@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 8 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 9 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -188,6 +188,9 @@ First check what the present `rhombus` grid already covers.
 **Done when** the same checks as phase 6 pass.
 
 ## Phase 9: Simple play modes
+
+**Built.** Fog uses steps from the walker, not line of sight. A drawn maze is shared as a code rather than a preset, so
+that it also works in a browser.
 
 | Item | Mode | What happens | Size |
 |---|---|---|---|

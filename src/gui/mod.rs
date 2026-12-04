@@ -7,10 +7,12 @@ mod files;
 mod forms;
 mod hit_grid;
 mod lighting;
+mod play_tab;
 mod presets;
 mod race;
 mod session;
 mod settings;
+mod share;
 mod themes;
 mod viewport;
 
@@ -26,6 +28,7 @@ use eframe::egui;
 use files::{maze_files, starting_folder};
 use forms::{CreateForm, SolveForm};
 use lighting::{Effects, Light};
+use play_tab::PlayForm;
 use presets::Look;
 use race::{MAX_LANES, MIN_LANES, Race};
 use session::Session;
@@ -58,7 +61,11 @@ pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Resul
         show_perimeter: false,
     };
     eframe::WebRunner::new()
-        .start(canvas, eframe::WebOptions::default(), Box::new(|_| Ok(Box::new(App::new(options, Default::default())))))
+        .start(
+            canvas,
+            eframe::WebOptions::default(),
+            Box::new(|_| Ok(Box::new(App::new(options, settings::load_stored())))),
+        )
         .await
 }
 
@@ -142,6 +149,7 @@ enum Tab {
 enum Discard {
     Load(PathBuf),
     NewGrid,
+    Challenge(String),
     Close,
 }
 
@@ -171,6 +179,7 @@ struct App {
     /// The solvers ticked on the Race tab.
     racers: Vec<SolverKind>,
     race: Option<Race>,
+    play: PlayForm,
     create: CreateForm,
     solve: SolveForm,
     /// Animation speed in trace steps per second.
@@ -218,6 +227,7 @@ impl App {
             brush: Terrain::Plain,
             racers: vec![SolverKind::Bfs, SolverKind::AStar],
             race: None,
+            play: PlayForm::default(),
             create: CreateForm::default(),
             solve: SolveForm::default(),
             speed: 200.0,
@@ -374,6 +384,7 @@ impl App {
         match action {
             Discard::Load(path) => self.load(path),
             Discard::NewGrid => self.new_grid(),
+            Discard::Challenge(code) => self.open_challenge(&code),
             Discard::Close => {
                 self.close_confirmed = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -505,6 +516,19 @@ impl App {
                 self.list_files();
             }
             Err(error) => self.error = Some(error),
+        }
+    }
+
+    /// Writes the settings now, rather than only when the window closes.
+    fn keep_settings(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        if let Err(error) = settings::store(&self.current_settings()) {
+            self.error = Some(error);
+        }
+        if let Some(path) = &self.settings_file
+            && let Err(error) = settings::save(path, &self.current_settings())
+        {
+            self.error = Some(error);
         }
     }
 
@@ -703,6 +727,16 @@ impl App {
             && !session.is_running()
         {
             session.clear_selection();
+            // A shared maze comes back with its own ends.
+            if self.tab == Tab::Play {
+                session.pick_challenge_ends();
+            }
+        }
+        // Fog belongs to its tab.
+        if self.tab != Tab::Play
+            && let Some(session) = &mut self.session
+        {
+            session.set_fog(None);
         }
         // A race belongs to its tab.
         if self.tab != Tab::Race {
@@ -712,7 +746,9 @@ impl App {
             Tab::Race => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.race_tab(ui));
             }
-            Tab::Play => self.play_tab(ui),
+            Tab::Play => {
+                egui::ScrollArea::vertical().show(ui, |ui| self.play_tab(ui));
+            }
             Tab::Files => self.files_tab(ui),
             Tab::Create => self.create_tab(ui),
             Tab::Solve => self.solve_tab(ui),
@@ -828,31 +864,6 @@ impl App {
         }
     }
 
-    fn play_tab(&mut self, ui: &mut egui::Ui) {
-        let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
-            ui.weak("Open or generate a maze to play it.");
-            return;
-        };
-        ui.weak("Click the start, Shift-click the goal, then Play.");
-        ui.weak("Move by dragging over neighbouring cells, or with the arrow keys.");
-        let ready = session.selection.endpoints().is_some();
-        ui.horizontal(|ui| {
-            let label = if session.play.is_some() { "Restart" } else { "Play" };
-            if ui.add_enabled(ready, egui::Button::new(label)).clicked() {
-                session.start_play();
-            }
-            if ui.button("Clear").clicked() {
-                session.clear_selection();
-            }
-        });
-        if let Some(play) = &session.play {
-            ui.label(format!("{} moves", play.moves));
-        }
-        if let Some(message) = &session.message {
-            ui.label(message);
-        }
-    }
-
     /// Whether the primary button acts on cells instead of panning.
     fn drags_cells(&self) -> bool {
         match self.tab {
@@ -863,10 +874,20 @@ impl App {
     }
 
     fn edit_tab(&mut self, ui: &mut egui::Ui) {
-        let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
-            ui.weak("Open or generate a maze to edit it.");
+        let Some(session) = &mut self.session else {
+            ui.weak("Open, generate or draw a maze to edit it.");
             return;
         };
+        if session.draft {
+            ui.weak("Generate this grid, or draw on it yourself.");
+            if ui
+                .add_enabled(!session.is_running(), egui::Button::new("Draw by hand"))
+                .clicked()
+            {
+                session.draw_by_hand();
+            }
+            return;
+        }
         ui.weak("Drag to open cells. Hold Shift to block them. Right-drag to pan.");
         ui.horizontal_wrapped(|ui| {
             for (terrain, name) in
@@ -1270,6 +1291,8 @@ impl eframe::App for App {
             }
         }
 
+        self.record_time();
+
         if let Some(session) = &mut self.session
             && view.painting
             && self.tab == Tab::Edit
@@ -1427,6 +1450,25 @@ mod tests {
         app.new_grid();
         assert!(app.error.is_some());
         assert!(!app.session.as_ref().unwrap().draft);
+    }
+
+    #[test]
+    fn a_code_opens_its_maze_and_a_finished_walk_is_remembered() {
+        let mut app = app();
+        app.tab = Tab::Play;
+        app.open_challenge("m1;square;1x3;0.0;0.2;3o");
+        let session = app.session.as_mut().unwrap();
+        session.start_play();
+        session.play_to((0, 1));
+        app.record_time();
+        assert!(app.settings.best.is_empty(), "not there yet");
+        app.session.as_mut().unwrap().play_to((0, 2));
+        app.record_time();
+        assert_eq!(app.settings.best.len(), 1);
+        egui::__run_test_ui(|ui| app.play_tab(ui));
+
+        app.open_challenge("nonsense");
+        assert!(app.error.is_some() && app.session.is_some(), "the maze stays");
     }
 
     #[test]

@@ -114,6 +114,19 @@ On **Play**, click a start, Shift-click a goal and click **Play**. Move by dragg
 the arrow keys; right-drag pans. At the goal the app shows a shortest route and compares your moves with it. **Restart**
 begins again.
 
+- **Daily maze:** a 31 × 31 maze that is the same for everyone on one date (counted in UTC).
+- **New from Create settings:** a maze from the shape, size, generator and seed on Create, with the share of mud and
+  water set by **Terrain**. The generator starts from a cell near the middle, and the mask is not used.
+- **Copy code** puts a code for the maze in the box and on the clipboard; **Open code** opens one. A code of a maze made
+  by the two buttons above holds its settings and seed (it starts `r1`). Any other maze is written out cell by cell,
+  with the start and goal you picked (`m1`); on a large maze that code is long. A code from another release may give a
+  different maze if a generator has changed since.
+- **Fog** shows only the cells within **Sight** steps of you, walls or not. The whole maze returns at the goal. A maze with a code is
+  hidden before **Play** too, so that it cannot be studied off the clock.
+- **Time and best:** the clock starts with **Play**. The best time of each code is kept, between its own start and goal.
+  A browser keeps best times in its local storage.
+- **Mud and water:** on a maze with terrain, the lowest total cost wins rather than the fewest moves.
+
 ## Animations
 
 **Pause** / **Resume** (`Space`) holds a run, **Step** (`.`) advances a held run by one step, **Reset** (`R`) stops it and removes its traces, and the slider sets the
@@ -126,6 +139,9 @@ On **Edit**, drag to open cells and Shift-drag to block them. Pan with the right
 Choose **Mud** or **Water** to paint open cells that cost more to cross, and **Plain** to remove it. Only `a-star`,
 `weighted-a-star`, `bidirectional-a-star` and `ida-star` take the cost into account; see [weighted terrain](terrain.md). **Undo**
 (`Ctrl`/`Cmd`+`Z`) takes back one stroke at a time.
+
+To draw a maze from nothing, make a **New grid** on Create and press **Draw by hand** on Edit. Pick a start and goal on
+Play and use **Copy code** to challenge someone with it.
 
 ## Save and export
 

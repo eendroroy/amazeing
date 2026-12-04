@@ -6,13 +6,15 @@ use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::{
     GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Play, Progress, Selection, SolveOptions,
     SolveReport, SolverKind, Solving, apply_mask, blank_maze, generate_maze, heat, maze_stats, solve_maze,
-    solve_report,
+    solve_report, visible,
 };
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::Canvas;
 use crate::maze::heuristics::dijkstra_heuristic;
 use crate::maze::{Maze, Node, OPEN, Rank, Terrain, UnitShape, VOID};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+use web_time::Instant;
 
 /// A cell, its value and its terrain as they were before being painted.
 type Before = ((usize, usize), i8, Terrain);
@@ -52,6 +54,12 @@ pub(super) struct Session {
     pub(super) heat: Heat,
     /// A walk by hand between the picked cells.
     pub(super) play: Option<Play>,
+    /// When the walk began and, once it reached the goal, how long it took.
+    pub(super) clock: Option<(Instant, Option<Duration>)>,
+    /// How many steps around the walker can be seen; none shows the whole maze.
+    fog: Option<usize>,
+    /// The code of this maze and the ends it is meant to be played between.
+    pub(super) challenge: Option<(String, Node, Node)>,
     /// Cached statistics of the maze; cleared when it changes.
     stats: Option<MazeStats>,
     pub(super) message: Option<String>,
@@ -76,6 +84,9 @@ impl Session {
             report: None,
             heat: vec![],
             play: None,
+            clock: None,
+            fog: None,
+            challenge: None,
             stats: None,
             message: None,
         }
@@ -116,7 +127,61 @@ impl Session {
         }
         self.stop();
         self.play = Some(Play::new(source, destination));
+        self.clock = Some((Instant::now(), None));
         self.canvas.apply(&[(source, Mark::Visiting(Rank::MAX))]);
+        self.show_fog();
+    }
+
+    /// A maze that came with its own ends, ready to be played.
+    pub(super) fn challenge(maze: Maze, code: String, start: Node, goal: Node, scheme: &ColorScheme) -> Self {
+        let mut session = Self::new(Canvas::new(maze, scheme), None, false);
+        session.challenge = Some((code, start, goal));
+        session.unsaved = true;
+        session.pick_challenge_ends();
+        session
+    }
+
+    pub(super) fn pick_challenge_ends(&mut self) {
+        let Some((_, start, goal)) = &self.challenge else { return };
+        self.selection = Selection {
+            sources: vec![*start],
+            destination: Some(*goal),
+        };
+        self.stop();
+    }
+
+    /// The code, if the picked ends are the ones it gives.
+    pub(super) fn challenged(&self) -> Option<&str> {
+        let (code, start, goal) = self.challenge.as_ref()?;
+        (self.selection.endpoints() == Some((*start, *goal))).then_some(code)
+    }
+
+    /// Lets a blank grid be drawn on by hand instead of generated.
+    pub(super) fn draw_by_hand(&mut self) {
+        if self.draft && !self.is_running() {
+            self.clear_selection();
+            self.draft = false;
+            self.unsaved = true;
+        }
+    }
+
+    pub(super) fn set_fog(&mut self, radius: Option<usize>) {
+        if self.fog != radius {
+            self.fog = radius;
+            self.show_fog();
+        }
+    }
+
+    /// Hides what the walker cannot see. The whole maze returns at the goal.
+    fn show_fog(&mut self) {
+        // A shared maze is hidden before the walk too, so it cannot be studied off the clock.
+        let waiting = self.challenged().and(self.selection.source());
+        let eye = match &self.play {
+            Some(play) => (!play.is_won()).then_some(play.position),
+            None => waiting,
+        };
+        let seen = eye.zip(self.fog).map(|(cell, radius)| visible(&self.canvas.maze, cell, radius));
+        self.canvas.set_fog(seen);
     }
 
     /// Moves the walker onto a neighbouring open cell.
@@ -124,32 +189,52 @@ impl Session {
         let Some(to) = self.canvas.node(row, col) else { return };
         let Some(play) = &mut self.play else { return };
         let Some(left) = play.step(&self.canvas.maze, to) else { return };
-        let (won, moves) = (play.is_won(), play.moves);
+        let (won, moves, cost) = (play.is_won(), play.moves, play.cost);
         self.canvas.apply(&[(left, Mark::Traversed), (to, Mark::Visiting(Rank::MAX))]);
+        self.show_fog();
         if won {
-            // Every route includes both ends, so moves are one fewer than cells.
+            self.finish_play(moves, cost);
+        }
+    }
+
+    /// Stops the clock, shows the best route and says how the walk compares with it.
+    fn finish_play(&mut self, moves: usize, cost: u32) {
+        if let Some((started, taken)) = &mut self.clock {
+            *taken = Some(started.elapsed());
+        }
+        let maze = &self.canvas.maze;
+        let Some((source, destination)) = self.selection.endpoints() else {
+            return;
+        };
+        let route = |solver| {
             let options = SolveOptions {
-                solver: SolverKind::Bfs,
+                solver,
                 heuristic: dijkstra_heuristic,
                 weight: DEFAULT_WEIGHT,
                 all_paths: false,
                 max_paths: 0,
                 heatmap: None,
             };
-            let maze = &self.canvas.maze;
-            let Some((source, destination)) = self.selection.endpoints() else {
-                return;
-            };
-            let shortest = solve_maze(maze, source, destination, &options);
-            let marks: Vec<_> = shortest
-                .iter()
-                .filter(|node| !self.selection.is_pinned(**node))
-                .map(|&node| (node, Mark::Path))
-                .collect();
-            self.canvas.apply(&marks);
-            let best = shortest.len().saturating_sub(1);
-            self.message = Some(format!("Reached in {moves} moves; the shortest takes {best}."));
-        }
+            solve_maze(maze, source, destination, &options)
+        };
+        let shortest = route(SolverKind::Bfs);
+        // Every route includes both ends, so moves are one fewer than cells.
+        let best = shortest.len().saturating_sub(1);
+        let (shown, message) = if maze.has_terrain() {
+            // On costly ground the cheapest route wins, however long it is.
+            let cheapest = route(SolverKind::AStar);
+            let least: u32 = cheapest.iter().skip(1).map(|n| maze.terrain(n.row, n.col).cost()).sum();
+            (cheapest, format!("Reached at a cost of {cost}; the cheapest route costs {least}."))
+        } else {
+            (shortest, format!("Reached in {moves} moves; the shortest takes {best}."))
+        };
+        let marks: Vec<_> = shown
+            .iter()
+            .filter(|node| !self.selection.is_pinned(**node))
+            .map(|&node| (node, Mark::Path))
+            .collect();
+        self.canvas.apply(&marks);
+        self.message = Some(message);
     }
 
     /// Moves towards the neighbour lying closest to the direction `(x, y)` on screen.
@@ -285,6 +370,7 @@ impl Session {
         self.canvas.set_cell((row, col), value);
         self.canvas.set_terrain((row, col), terrain);
         self.stats = None;
+        self.challenge = None;
         self.unsaved = true;
     }
 
@@ -303,6 +389,7 @@ impl Session {
             self.canvas.set_terrain(cell, terrain);
         }
         self.stats = None;
+        self.challenge = None;
         self.unsaved = true;
     }
 
@@ -327,8 +414,11 @@ impl Session {
         self.report = None;
         self.heat.clear();
         self.play = None;
+        self.clock = None;
+        self.canvas.set_fog(None);
         self.message = None;
         self.redraw();
+        self.show_fog();
     }
 
     pub(super) fn clear_selection(&mut self) {
@@ -702,6 +792,41 @@ mod tests {
         assert_eq!(session.message.as_deref(), Some("Reached in 4 moves; the shortest takes 2."));
         session.stop();
         assert!(session.play.is_none());
+    }
+
+    #[test]
+    fn a_challenge_is_timed_and_terrain_is_judged_by_cost() {
+        let mut maze = Maze::new(UnitShape::Square, 2, 3, OPEN);
+        maze.set_terrain(0, 1, Terrain::Water);
+        let f = crate::maze::NodeFactory::new(2, 3);
+        let (start, goal) = (f.at(0, 0).unwrap(), f.at(0, 2).unwrap());
+        let mut session = Session::challenge(maze, "code".to_owned(), start, goal, &ColorScheme::default());
+        assert_eq!(session.challenged(), Some("code"));
+        session.set_fog(Some(1));
+        session.start_play();
+        session.play_to((0, 1));
+        assert!(session.clock.unwrap().1.is_none());
+        session.play_to((0, 2));
+        assert!(session.clock.unwrap().1.is_some());
+        assert_eq!(session.message.as_deref(), Some("Reached at a cost of 11; the cheapest route costs 4."));
+
+        session.pick_for_solving((1, 0), false, SOLVE);
+        assert_eq!(session.challenged(), None, "other ends are another walk");
+        session.pick_challenge_ends();
+        assert_eq!(session.challenged(), Some("code"));
+        session.paint((1, 1), BLOCK, Terrain::Plain);
+        assert!(session.challenge.is_none(), "a changed maze no longer matches the code");
+    }
+
+    #[test]
+    fn a_blank_grid_can_be_drawn_by_hand() {
+        let mut session = Session::blank(UnitShape::Square, 5, 5, &ColorScheme::default());
+        session.paint((2, 2), OPEN, Terrain::Plain);
+        assert!(!session.can_undo(), "a draft is not painted");
+        session.draw_by_hand();
+        session.paint((2, 2), OPEN, Terrain::Plain);
+        assert_eq!(session.canvas.maze.data[2][2], OPEN);
+        assert!(session.unsaved && session.can_undo());
     }
 
     #[test]

@@ -51,6 +51,8 @@ pub(super) struct Canvas {
     polygons: Vec<Vec<Point>>,
     /// What is highlighted on every cell, row by row.
     marks: Vec<Option<Mark>>,
+    /// Cells hidden by fog, row by row; empty when everything is shown.
+    hidden: Vec<bool>,
     /// Where the current paint stroke was last seen.
     stroke: Option<Pos2>,
     scheme: ColorScheme,
@@ -70,6 +72,7 @@ impl Canvas {
         Self {
             maze,
             marks,
+            hidden: vec![],
             stroke: None,
             scheme: scheme.clone(),
             size: vec2(width as f32, height as f32),
@@ -91,6 +94,15 @@ impl Canvas {
     pub(super) fn reset_colors(&mut self) {
         self.marks.fill(None);
         self.mesh = None;
+    }
+
+    /// Shows only the cells marked true; none shows everything.
+    pub(super) fn set_fog(&mut self, visible: Option<Vec<bool>>) {
+        let hidden: Vec<bool> = visible.into_iter().flatten().map(|seen| !seen).collect();
+        if hidden != self.hidden {
+            self.hidden = hidden;
+            self.mesh = None;
+        }
     }
 
     pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
@@ -120,6 +132,7 @@ impl Canvas {
         let cells = self.maze.data.iter().flatten().zip(&self.marks).enumerate();
         cells
             .map(|(index, (&cell, &mark))| match mark {
+                _ if self.hidden.get(index) == Some(&true) => color(self.scheme.color_block),
                 // Unmarked open ground shows its terrain.
                 None | Some(Mark::Open) if cell == OPEN => {
                     color(open_color(&self.scheme, self.maze.terrain(index / cols, index % cols)))
@@ -347,6 +360,16 @@ mod tests {
         assert_eq!(canvas.fills(), [color(scheme.color_open), color(scheme.color_mud)]);
         canvas.apply(&[(canvas.node(0, 1).unwrap(), Mark::Path)]);
         assert_eq!(canvas.fills()[1], color(scheme.color_path));
+    }
+
+    #[test]
+    fn fog_hides_cells_until_lifted() {
+        let scheme = ColorScheme::default();
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 2, OPEN), &scheme);
+        canvas.set_fog(Some(vec![true, false]));
+        assert_eq!(canvas.fills(), [color(scheme.color_open), color(scheme.color_block)]);
+        canvas.set_fog(None);
+        assert_eq!(canvas.fills(), [color(scheme.color_open); 2]);
     }
 
     #[test]
