@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 4 are built; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 5 are built; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -123,6 +123,8 @@ Solvers that only see where they are.
 **Done when** each stops with a clear result when there is no route, and its step counts are explained in race mode.
 
 ## Phase 5: Fillers and searches
+
+**Built.**
 
 Solvers that see the whole maze.
 

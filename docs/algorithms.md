@@ -228,6 +228,10 @@ Braid runs after extra loops, and sparse last. A maze without loops has exactly 
 | [`random-mouse`](#solver-random-mouse) | `rm` | A path, or gives up | No | No |
 | [`pledge`](#solver-pledge) | `pl` | A path; may miss one | No | No |
 | [`chain`](#solver-chain) | `ch` | A path | No | No |
+| [`cul-de-sac-filling`](#solver-cul-de-sac-filling) | `csf` | Shortest in steps | No | No |
+| [`blind-alley-filling`](#solver-blind-alley-filling) | `baf` | Shortest in steps | No | No |
+| [`flood-all-shortest`](#solver-flood-all-shortest) | `fas` | Shortest in steps, marking all of them | No | No |
+| [`fringe-search`](#solver-fringe-search) | `fr` | Cheapest, with a safe heuristic | Yes | Yes |
 
 All solvers work on every shape. The app and the command line say so when a solver found no path although one exists.
 
@@ -284,6 +288,19 @@ ground. It gives up when it repeats itself, or after 100,000 moves.
 for the nearest cell further along the line. It finds a path whenever one exists. Its steps are its moves; the searching
 around walls is not shown or counted.
 
+<a id="solver-cul-de-sac-filling"></a>**cul-de-sac-filling** fills dead ends, and also corridors that leave a junction and
+come straight back to it, until neither is left. No cell of any route is filled, and the shortest route is returned.
+
+<a id="solver-blind-alley-filling"></a>**blind-alley-filling** fills every cell that is on no route between the two ends,
+leaving exactly the cells of all routes that do not repeat a cell. It returns the shortest.
+
+<a id="solver-flood-all-shortest"></a>**flood-all-shortest** floods from the destination until it reaches the source.
+The app marks the cells of **every** shortest route (in steps); one of them is the returned path.
+
+<a id="solver-fringe-search"></a>**fringe-search** works through a list of cells depth first up to a limit on the
+estimated total cost, then raises the limit for those it put off. Unlike `ida-star` it remembers costs, and with a safe
+heuristic it finds the cheapest route.
+
 <a id="solver-tremaux"></a>**tremaux** walks, marks where it has been and backtracks from dead ends. It finds a path
 whenever one exists.
 
@@ -291,7 +308,8 @@ whenever one exists.
 rest is open, and updates its distances each time it finds a wall. It is slow on very large mazes.
 
 `tremaux`, `flood-fill`, `random-mouse`, `pledge`, `chain` and the wall followers move one cell at a time, including
-back the way they came, so their step counts in a race are not directly comparable with the searches.
+back the way they came, so their step counts in a race are not directly comparable with the searches. The fillers take
+one step for each cell they fill.
 
 ## Heuristics
 

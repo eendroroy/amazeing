@@ -2,7 +2,7 @@ use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_stream, spawn
 use crate::engine::playback::{Playback, Progress};
 use crate::engine::{Mark, Marks, Selection, SolverKind};
 use crate::maze::paths::AllPaths;
-use crate::maze::{Maze, Node, Trace};
+use crate::maze::{Maze, Node, Trace, fillers};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 /// Marks for `nodes`, leaving the selected cells as they are.
@@ -31,6 +31,16 @@ fn all_path_marks(paths: &[Vec<Node>], selection: &Selection) -> Marks {
         marks.extend(marks_for(best, Mark::BestPath, selection));
     }
     marks
+}
+
+/// For `flood-all-shortest`, marks for the cells of every shortest route.
+fn every_shortest(maze: &Maze, selection: &Selection, path: &[Node], options: &SolveOptions) -> Marks {
+    match selection.endpoints() {
+        Some((source, destination)) if options.solver == SolverKind::FloodAllShortest && !path.is_empty() => {
+            marks_for(&fillers::shortest_cells(maze, source, destination), Mark::Path, selection)
+        }
+        _ => vec![],
+    }
 }
 
 // ── animated ─────────────────────────────────────────────────────────────────
@@ -106,6 +116,7 @@ impl Solving {
             Progress::Finished(solution) => {
                 marks.extend(marks_for(self.trace.keys(), Mark::Traversed, selection));
                 marks.extend(marks_for(&solution, Mark::Path, selection));
+                marks.extend(every_shortest(maze, selection, &solution, &options));
                 if options.all_paths
                     && let Some((source, destination)) = selection.endpoints()
                 {
@@ -197,6 +208,10 @@ impl LiveSolve {
 
         self.path = solve_maze(maze, source, destination, &options);
 
+        let others = every_shortest(maze, selection, &self.path, &options);
+        // Kept with the other paths, so that the next solve clears them.
+        self.alternatives.push(others.iter().map(|&(node, _)| node).collect());
+        marks.extend(others);
         marks.extend(marks_for(&self.path, Mark::Path, selection));
         marks.extend(selection.marks());
         marks
@@ -252,6 +267,21 @@ mod tests {
             heatmap: None,
         };
         (Maze::new(UnitShape::Square, 3, 3, OPEN), selection, options)
+    }
+
+    #[test]
+    fn every_shortest_route_is_marked_and_cleared_again() {
+        let (maze, selection, mut options) = setup(false);
+        options.solver = SolverKind::FloodAllShortest;
+        let mut live = LiveSolve::default();
+        let marked = |marks: &Marks, wanted: Mark| {
+            let cells = marks.iter().filter(|(_, mark)| *mark == wanted).map(|&(node, _)| node);
+            cells.collect::<std::collections::HashSet<_>>().len()
+        };
+        // Every cell of an open grid between two corners, but the corners themselves.
+        assert_eq!(marked(&live.solve(&maze, &selection, options), Mark::Path), 7);
+        options.solver = SolverKind::Bfs;
+        assert_eq!(marked(&live.solve(&maze, &selection, options), Mark::Open), 7);
     }
 
     #[test]

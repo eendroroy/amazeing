@@ -1,6 +1,7 @@
 pub mod automaton;
 pub mod constants;
 pub mod cycles;
+pub mod fillers;
 pub mod generator;
 pub(crate) mod helper;
 pub mod heuristics;

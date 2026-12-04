@@ -67,7 +67,7 @@ _arguments "${_arguments_options[@]}" : \
 '--zoom=[Drawing size]:ZOOM:_default' \
 '--start=[Draw the shortest path from this zero-based ROW,COL cell (needs --end)]:ROW,COL:_default' \
 '--end=[Draw the shortest path to this zero-based ROW,COL cell (needs --start)]:ROW,COL:_default' \
-'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain)' \
+'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '-P[Draw maze bound (perimeter)]' \
@@ -87,7 +87,7 @@ _arguments "${_arguments_options[@]}" : \
 '--zoom=[Drawing size]:ZOOM:_default' \
 '--start=[Draw the shortest path from this zero-based ROW,COL cell (needs --end)]:ROW,COL:_default' \
 '--end=[Draw the shortest path to this zero-based ROW,COL cell (needs --start)]:ROW,COL:_default' \
-'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain)' \
+'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '-P[Draw maze bound (perimeter)]' \
@@ -174,7 +174,7 @@ _arguments "${_arguments_options[@]}" : \
 '--maze=[Maze file to solve]:MAZE:_files' \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--end=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
-'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain)' \
+'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
 '--heuristic=[Guide for greedy-best-first, beam-search, ida-star and the a-star variants]:HEURISTIC:((manhattan\:""
 euclidean\:""
 chebyshev\:""
@@ -202,7 +202,7 @@ _arguments "${_arguments_options[@]}" : \
 '--maze=[Maze file to solve]:MAZE:_files' \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--end=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
-'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain)' \
+'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
 '--heuristic=[Guide for greedy-best-first, beam-search, ida-star and the a-star variants]:HEURISTIC:((manhattan\:""
 euclidean\:""
 chebyshev\:""
@@ -230,7 +230,7 @@ _arguments "${_arguments_options[@]}" : \
 '--rows=[Rows of the area each maze covers]:ROWS:_default' \
 '--cols=[Columns of the area each maze covers]:COLS:_default' \
 '*--generator=[Generators to compare, separated by commas (default\: all that suit the shape)]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
-'*--solver=[Solvers to run on every maze, separated by commas]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain)' \
+'*--solver=[Solvers to run on every maze, separated by commas]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
 '--seeds=[How many seeds to average over]:SEEDS:_default' \
 '--first-seed=[The first seed; the rest follow it]:FIRST_SEED:_default' \
 '--heuristic=[Guide for the generators and solvers that use one]:HEURISTIC:((manhattan\:""
@@ -254,7 +254,7 @@ _arguments "${_arguments_options[@]}" : \
 '--rows=[Rows of the area each maze covers]:ROWS:_default' \
 '--cols=[Columns of the area each maze covers]:COLS:_default' \
 '*--generator=[Generators to compare, separated by commas (default\: all that suit the shape)]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
-'*--solver=[Solvers to run on every maze, separated by commas]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain)' \
+'*--solver=[Solvers to run on every maze, separated by commas]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
 '--seeds=[How many seeds to average over]:SEEDS:_default' \
 '--first-seed=[The first seed; the rest follow it]:FIRST_SEED:_default' \
 '--heuristic=[Guide for the generators and solvers that use one]:HEURISTIC:((manhattan\:""

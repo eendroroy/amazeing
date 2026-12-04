@@ -227,6 +227,7 @@ impl SolveForm {
                 | SolverKind::WeightedAStar
                 | SolverKind::BidirectionalAStar
                 | SolverKind::IdaStar
+                | SolverKind::FringeSearch
         ) {
             changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
         }

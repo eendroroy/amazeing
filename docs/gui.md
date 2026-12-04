@@ -64,8 +64,8 @@ See [Algorithms](algorithms.md) for how the generators differ.
 
 1. On **Solve**, choose a **Solver**: `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`,
    `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star`,
-   `tremaux`, `flood-fill`, `ida-star`, `left-wall-follower`, `random-mouse`, `pledge` or `chain`. Those guided by distance
-   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`) also take a **Heuristic**, and
+   `tremaux`, `flood-fill`, `ida-star`, `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest` or `fringe-search`. Those guided by distance
+   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`) also take a **Heuristic**, and
    `weighted-a-star` a **Weight**.
 2. Click an open cell for the source and Shift-click another for the destination. The route appears at once and
    follows later changes to the settings.

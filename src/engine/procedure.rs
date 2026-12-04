@@ -122,6 +122,14 @@ pub(crate) enum SolverKind {
     Pledge,
     #[clap(alias = "ch")]
     Chain,
+    #[clap(alias = "csf")]
+    CulDeSacFilling,
+    #[clap(alias = "baf")]
+    BlindAlleyFilling,
+    #[clap(alias = "fas")]
+    FloodAllShortest,
+    #[clap(alias = "fr")]
+    FringeSearch,
 }
 
 fn write_name(value: &impl ValueEnum, f: &mut Formatter<'_>) -> Result {

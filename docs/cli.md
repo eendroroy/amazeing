@@ -108,7 +108,7 @@ The generators and solvers, with their short aliases, are described in [Algorith
 |---|---|
 | `-m`, `--maze <FILE>` | Maze to solve (required) |
 | `--start <ROW,COL>`, `--end <ROW,COL>` | Open cells to join (required) |
-| `--solver <NAME>` | `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star`, `tremaux`, `flood-fill`, `ida-star`, `left-wall-follower`, `random-mouse`, `pledge`, `chain` |
+| `--solver <NAME>` | `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star`, `tremaux`, `flood-fill`, `ida-star`, `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search` |
 | `--heuristic <NAME>` | Guide for the distance-guided solvers |
 | `--weight <N>` | How strongly `weighted-a-star` follows its guide, 1 to 10 (default `2`); no effect with the default `dijkstra` heuristic |
 | `-o`, `--output <FILE>`, `-Z`, `--zoom` | Also write an SVG with the route |

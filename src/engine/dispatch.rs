@@ -4,7 +4,8 @@ use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
 use crate::maze::{
-    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, Trace, generator, paths, solver, walkers,
+    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, Trace, fillers, generator, paths, solver,
+    walkers,
 };
 
 /// How to generate a maze.
@@ -98,6 +99,10 @@ pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: 
         SolverKind::RandomMouse => walkers::random_mouse(maze, source, destination, tracer),
         SolverKind::Pledge => walkers::pledge(maze, source, destination, tracer),
         SolverKind::Chain => walkers::chain(maze, source, destination, tracer),
+        SolverKind::CulDeSacFilling => fillers::cul_de_sac_filling(maze, source, destination, tracer),
+        SolverKind::BlindAlleyFilling => fillers::blind_alley_filling(maze, source, destination, tracer),
+        SolverKind::FloodAllShortest => fillers::flood_all_shortest(maze, source, destination, tracer),
+        SolverKind::FringeSearch => fillers::fringe_search(maze, source, destination, heuristic, tracer),
         SolverKind::WeightedAStar => {
             solver::weighted_a_star(maze, source, destination, heuristic, options.weight, tracer)
         }
@@ -167,6 +172,10 @@ pub(super) fn solve_maze_stream(
         SolverKind::RandomMouse => walkers::random_mouse_stream(maze, source, destination, emit),
         SolverKind::Pledge => walkers::pledge_stream(maze, source, destination, emit),
         SolverKind::Chain => walkers::chain_stream(maze, source, destination, emit),
+        SolverKind::CulDeSacFilling => fillers::cul_de_sac_filling_stream(maze, source, destination, emit),
+        SolverKind::BlindAlleyFilling => fillers::blind_alley_filling_stream(maze, source, destination, emit),
+        SolverKind::FloodAllShortest => fillers::flood_all_shortest_stream(maze, source, destination, emit),
+        SolverKind::FringeSearch => fillers::fringe_search_stream(maze, source, destination, heuristic, emit),
         SolverKind::WeightedAStar => {
             solver::weighted_a_star_stream(maze, source, destination, heuristic, options.weight, emit)
         }
@@ -319,7 +328,12 @@ mod tests {
             let mut emitted = 0usize;
             let streamed = solve_maze_stream(&maze, s, d, &options, &mut |_| emitted += 1);
             assert!(!streamed.is_empty(), "{solver}");
-            assert!(emitted > 0 || solver == SolverKind::DeadEndFilling, "{solver}");
+            // Fillers have nothing to fill in an open grid.
+            let fills = matches!(
+                solver,
+                SolverKind::DeadEndFilling | SolverKind::CulDeSacFilling | SolverKind::BlindAlleyFilling
+            );
+            assert!(emitted > 0 || fills, "{solver}");
         }
     }
 
@@ -358,7 +372,10 @@ mod tests {
         for shape in UnitShape::ALL {
             for seed in 0..12 {
                 let (mut maze, source, destination) = looped(shape, seed, 15);
-                for kind in [RandomMouse, Pledge, Chain] {
+                let shortest = solver::bfs(&maze, source, destination, &mut None).len();
+                for kind in
+                    [RandomMouse, Pledge, Chain, CulDeSacFilling, BlindAlleyFilling, FloodAllShortest, FringeSearch]
+                {
                     let case = format!("{shape} {kind} seed {seed}");
                     let path = solve_maze(&maze, source, destination, &solve_options(kind));
                     let streamed = solve_maze_stream(&maze, source, destination, &solve_options(kind), &mut |_| {});
@@ -366,6 +383,9 @@ mod tests {
                     // Pledge is not sure to arrive.
                     if kind != Pledge || !path.is_empty() {
                         assert_route(&maze, &path, source, destination, &case);
+                    }
+                    if matches!(kind, CulDeSacFilling | BlindAlleyFilling | FloodAllShortest) {
+                        assert_eq!(path.len(), shortest, "{case}");
                     }
                 }
                 // Nothing may be claimed where there is no way.
@@ -380,6 +400,75 @@ mod tests {
                     let path = solve_maze(&maze, source, destination, &solve_options(kind));
                     assert!(path.last() != Some(&destination), "{shape} {kind} seed {seed}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn fringe_search_is_as_cheap_as_dijkstra_over_terrain() {
+        use crate::maze::Terrain;
+        use crate::maze::heuristics::{dijkstra_heuristic, hex_heuristic};
+        let cost = |maze: &Maze, path: &[Node]| path.iter().skip(1).map(|&n| maze.cost(n)).sum::<u32>();
+        for shape in UnitShape::ALL {
+            for seed in 0..20 {
+                let (mut maze, source, destination) = looped(shape, seed, 17);
+                let factory = NodeFactory::new(17, 17);
+                let mut random = Random::new(seed);
+                for i in 0..17 * 17 {
+                    let node = factory.at(i / 17, i % 17).unwrap();
+                    if maze[node] == OPEN && node != source && random.below(4) == 0 {
+                        let terrain = if random.coin() { Terrain::Mud } else { Terrain::Water };
+                        maze.set_terrain(node.row, node.col, terrain);
+                    }
+                }
+                let mut heuristics: Vec<NodeHeuFn> = vec![dijkstra_heuristic];
+                match shape {
+                    UnitShape::Square | UnitShape::Octagon => heuristics.push(manhattan_heuristic),
+                    UnitShape::Hexagon => heuristics.push(hex_heuristic),
+                    _ => {}
+                }
+                let best = cost(&maze, &solver::a_star(&maze, source, destination, dijkstra_heuristic, &mut None));
+                for heu in heuristics {
+                    let path = fillers::fringe_search(&maze, source, destination, heu, &mut None);
+                    assert_route(&maze, &path, source, destination, &format!("{shape} {seed}"));
+                    assert_eq!(cost(&maze, &path), best, "{shape} {seed}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fillers_keep_every_route_and_blind_alley_nothing_more() {
+        for shape in UnitShape::ALL {
+            for seed in 0..40 {
+                let (maze, source, destination) = looped(shape, seed, 9);
+                if source == destination {
+                    continue;
+                }
+                let found = paths::all_simple_paths(&maze, source, destination, 100_000);
+                if found.truncated {
+                    continue;
+                }
+                let on_route: std::collections::HashSet<Node> = found.paths.iter().flatten().copied().collect();
+                let left = |kind| {
+                    let mut filled = std::collections::HashSet::new();
+                    solve_maze_stream(&maze, source, destination, &solve_options(kind), &mut |step| {
+                        filled.extend(step.keys().copied());
+                    });
+                    (0..81)
+                        .filter_map(|i| NodeFactory::new(9, 9).at(i / 9, i % 9))
+                        .filter(|&node| maze[node] == OPEN && !filled.contains(&node))
+                        .filter(|&node| !solver::bfs(&maze, source, node, &mut None).is_empty())
+                        .collect::<std::collections::HashSet<Node>>()
+                };
+                assert_eq!(left(SolverKind::BlindAlleyFilling), on_route, "{shape} {seed}");
+                assert!(left(SolverKind::CulDeSacFilling).is_superset(&on_route), "{shape} {seed}");
+                // The cells of the shortest routes are those of the paths of that length.
+                let length = found.paths.iter().map(Vec::len).min().unwrap();
+                let short: std::collections::HashSet<Node> =
+                    found.paths.iter().filter(|p| p.len() == length).flatten().copied().collect();
+                let cells = fillers::shortest_cells(&maze, source, destination);
+                assert_eq!(cells.into_iter().collect::<std::collections::HashSet<_>>(), short, "{shape} {seed}");
             }
         }
     }
