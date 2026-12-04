@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 3 are built; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 4 are built; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -109,6 +109,8 @@ These work on rooms at every other row and column, so square and octagon grids o
 **Done when** each passes the [checks for any addition](#checks-for-any-addition).
 
 ## Phase 4: Walkers
+
+**Built.** `chain` reports its moves only, not its searching.
 
 Solvers that only see where they are.
 

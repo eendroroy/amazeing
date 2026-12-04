@@ -4,7 +4,7 @@ use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
 use crate::maze::{
-    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, Trace, generator, paths, solver,
+    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, Trace, generator, paths, solver, walkers,
 };
 
 /// How to generate a maze.
@@ -95,6 +95,9 @@ pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: 
         SolverKind::FloodFill => solver::flood_fill(maze, source, destination, tracer),
         SolverKind::IdaStar => solver::ida_star(maze, source, destination, heuristic, tracer),
         SolverKind::LeftWallFollower => solver::left_wall_follower(maze, source, destination, tracer),
+        SolverKind::RandomMouse => walkers::random_mouse(maze, source, destination, tracer),
+        SolverKind::Pledge => walkers::pledge(maze, source, destination, tracer),
+        SolverKind::Chain => walkers::chain(maze, source, destination, tracer),
         SolverKind::WeightedAStar => {
             solver::weighted_a_star(maze, source, destination, heuristic, options.weight, tracer)
         }
@@ -161,6 +164,9 @@ pub(super) fn solve_maze_stream(
         SolverKind::FloodFill => solver::flood_fill_stream(maze, source, destination, emit),
         SolverKind::IdaStar => solver::ida_star_stream(maze, source, destination, heuristic, emit),
         SolverKind::LeftWallFollower => solver::left_wall_follower_stream(maze, source, destination, emit),
+        SolverKind::RandomMouse => walkers::random_mouse_stream(maze, source, destination, emit),
+        SolverKind::Pledge => walkers::pledge_stream(maze, source, destination, emit),
+        SolverKind::Chain => walkers::chain_stream(maze, source, destination, emit),
         SolverKind::WeightedAStar => {
             solver::weighted_a_star_stream(maze, source, destination, heuristic, options.weight, emit)
         }
@@ -314,6 +320,93 @@ mod tests {
             let streamed = solve_maze_stream(&maze, s, d, &options, &mut |_| emitted += 1);
             assert!(!streamed.is_empty(), "{solver}");
             assert!(emitted > 0 || solver == SolverKind::DeadEndFilling, "{solver}");
+        }
+    }
+
+    /// A maze for each shape, with loops, some cells open in clusters and ends far apart.
+    fn looped(shape: UnitShape, seed: u32, size: usize) -> (Maze, Node, Node) {
+        let factory = NodeFactory::new(size, size);
+        let source = factory.at(size / 2, size / 2).unwrap();
+        let mut maze = Maze::new(shape, size, size, BLOCK);
+        let options = GenerateOptions {
+            seed,
+            braid: 60,
+            max_extra_cycles: 4,
+            ..generate_options(GeneratorKind::Dfs)
+        };
+        generate_maze(&mut maze, &[source], None, &options);
+        let destination = (0..size * size)
+            .rev()
+            .filter_map(|i| factory.at(i / size, i % size))
+            .find(|&node| maze[node] == OPEN)
+            .unwrap();
+        (maze, source, destination)
+    }
+
+    fn assert_route(maze: &Maze, path: &[Node], source: Node, destination: Node, case: &str) {
+        assert_eq!((path.first(), path.last()), (Some(&source), Some(&destination)), "{case}");
+        for step in path.windows(2) {
+            assert!(step[0].neighbours_open_iter(maze, &maze.unit_shape).any(|n| n == step[1]), "{case}");
+        }
+        let distinct: std::collections::HashSet<_> = path.iter().collect();
+        assert_eq!(distinct.len(), path.len(), "{case}: a cell is repeated");
+    }
+
+    #[test]
+    fn newer_solvers_return_connected_routes_or_none() {
+        use SolverKind::*;
+        for shape in UnitShape::ALL {
+            for seed in 0..12 {
+                let (mut maze, source, destination) = looped(shape, seed, 15);
+                for kind in [RandomMouse, Pledge, Chain] {
+                    let case = format!("{shape} {kind} seed {seed}");
+                    let path = solve_maze(&maze, source, destination, &solve_options(kind));
+                    let streamed = solve_maze_stream(&maze, source, destination, &solve_options(kind), &mut |_| {});
+                    assert_eq!(path, streamed, "{case}");
+                    // Pledge is not sure to arrive.
+                    if kind != Pledge || !path.is_empty() {
+                        assert_route(&maze, &path, source, destination, &case);
+                    }
+                }
+                // Nothing may be claimed where there is no way.
+                for next in destination.neighbours_open_iter(&maze, &shape).collect::<Vec<_>>() {
+                    maze[next] = BLOCK;
+                }
+                if source == destination || maze[source] != OPEN {
+                    continue;
+                }
+                // A random walker spends its whole step limit here, so a few seeds are enough.
+                for &kind in SolverKind::value_variants().iter().filter(|_| seed < 2) {
+                    let path = solve_maze(&maze, source, destination, &solve_options(kind));
+                    assert!(path.last() != Some(&destination), "{shape} {kind} seed {seed}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn chain_crosses_open_ground_and_pledge_where_it_can() {
+        for shape in UnitShape::ALL {
+            let factory = NodeFactory::new(21, 21);
+            let open = Maze::new(shape, 21, 21, OPEN);
+            let mut random = Random::new(1);
+            for _ in 0..50 {
+                let mut pick = || factory.at(random.below(21), random.below(21)).unwrap();
+                let (source, destination) = (pick(), pick());
+                let mut kinds = vec![SolverKind::Chain];
+                // Pledge keeps one direction, which only some lattices let it correct along the way.
+                if matches!(shape, UnitShape::Hexagon | UnitShape::OctagonSquare) {
+                    kinds.push(SolverKind::Pledge);
+                }
+                // Some corners of some grids touch no other cell.
+                if solver::bfs(&open, source, destination, &mut None).is_empty() {
+                    continue;
+                }
+                for kind in kinds {
+                    let path = solve_maze(&open, source, destination, &solve_options(kind));
+                    assert_route(&open, &path, source, destination, &format!("{shape} {kind}"));
+                }
+            }
         }
     }
 

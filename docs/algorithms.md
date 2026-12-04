@@ -225,6 +225,9 @@ Braid runs after extra loops, and sparse last. A maze without loops has exactly 
 | [`flood-fill`](#solver-flood-fill) | `ff` | A path | No | No |
 | [`wall-follower`](#solver-wall-follower) | `wf` | A path; may miss one when there are loops | No | No |
 | [`left-wall-follower`](#solver-left-wall-follower) | `lwf` | A path; may miss one when there are loops | No | No |
+| [`random-mouse`](#solver-random-mouse) | `rm` | A path, or gives up | No | No |
+| [`pledge`](#solver-pledge) | `pl` | A path; may miss one | No | No |
+| [`chain`](#solver-chain) | `ch` | A path | No | No |
 
 All solvers work on every shape. The app and the command line say so when a solver found no path although one exists.
 
@@ -269,14 +272,26 @@ gives up.
 
 <a id="solver-left-wall-follower"></a>**left-wall-follower** is the same with the left hand, so the two can race.
 
+<a id="solver-random-mouse"></a>**random-mouse** takes a random way at every cell and turns back only at dead ends.
+The same ends always give the same walk. It **gives up after 100,000 moves**, which large mazes easily exceed.
+
+<a id="solver-pledge"></a>**pledge** heads the way the destination lay at the start, follows a wall with its right
+hand when that way is shut, and adds up its turns, using the angles between cells, to know when to leave the wall.
+The method is made for getting out of a maze, so it can walk past a destination inside one, above all across open
+ground. It gives up when it repeats itself, or after 100,000 moves.
+
+<a id="solver-chain"></a>**chain** follows a straight line to the destination and, where a wall is in the way, searches
+for the nearest cell further along the line. It finds a path whenever one exists. Its steps are its moves; the searching
+around walls is not shown or counted.
+
 <a id="solver-tremaux"></a>**tremaux** walks, marks where it has been and backtracks from dead ends. It finds a path
 whenever one exists.
 
 <a id="solver-flood-fill"></a>**flood-fill** is the micromouse method. It sees only the neighbouring cells, assumes the
 rest is open, and updates its distances each time it finds a wall. It is slow on very large mazes.
 
-`tremaux`, `flood-fill` and the wall followers move one cell at a time, including back the way they came, so their step
-counts in a race are not directly comparable with the searches.
+`tremaux`, `flood-fill`, `random-mouse`, `pledge`, `chain` and the wall followers move one cell at a time, including
+back the way they came, so their step counts in a race are not directly comparable with the searches.
 
 ## Heuristics
 

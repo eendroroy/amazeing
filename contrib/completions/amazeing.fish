@@ -66,7 +66,10 @@ bidirectional-a-star\t''
 tremaux\t''
 flood-fill\t''
 ida-star\t''
-left-wall-follower\t''"
+left-wall-follower\t''
+random-mouse\t''
+pledge\t''
+chain\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help'
@@ -89,7 +92,10 @@ bidirectional-a-star\t''
 tremaux\t''
 flood-fill\t''
 ida-star\t''
-left-wall-follower\t''"
+left-wall-follower\t''
+random-mouse\t''
+pledge\t''
+chain\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s h -l help -d 'Print help'
@@ -205,7 +211,10 @@ bidirectional-a-star\t''
 tremaux\t''
 flood-fill\t''
 ida-star\t''
-left-wall-follower\t''"
+left-wall-follower\t''
+random-mouse\t''
+pledge\t''
+chain\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l heuristic -d 'Guide for greedy-best-first, beam-search, ida-star and the a-star variants' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
@@ -236,7 +245,10 @@ bidirectional-a-star\t''
 tremaux\t''
 flood-fill\t''
 ida-star\t''
-left-wall-follower\t''"
+left-wall-follower\t''
+random-mouse\t''
+pledge\t''
+chain\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand S" -l heuristic -d 'Guide for greedy-best-first, beam-search, ida-star and the a-star variants' -r -f -a "manhattan\t''
 euclidean\t''
 chebyshev\t''
@@ -288,7 +300,10 @@ bidirectional-a-star\t''
 tremaux\t''
 flood-fill\t''
 ida-star\t''
-left-wall-follower\t''"
+left-wall-follower\t''
+random-mouse\t''
+pledge\t''
+chain\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l seeds -d 'How many seeds to average over' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l first-seed -d 'The first seed; the rest follow it' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand compare" -l heuristic -d 'Guide for the generators and solvers that use one' -r -f -a "manhattan\t''
@@ -338,7 +353,10 @@ bidirectional-a-star\t''
 tremaux\t''
 flood-fill\t''
 ida-star\t''
-left-wall-follower\t''"
+left-wall-follower\t''
+random-mouse\t''
+pledge\t''
+chain\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l seeds -d 'How many seeds to average over' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l first-seed -d 'The first seed; the rest follow it' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand C" -l heuristic -d 'Guide for the generators and solvers that use one' -r -f -a "manhattan\t''

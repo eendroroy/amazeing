@@ -1,6 +1,6 @@
 use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_stream, spawn_all_paths};
 use crate::engine::playback::{Playback, Progress};
-use crate::engine::{Mark, Marks, Selection};
+use crate::engine::{Mark, Marks, Selection, SolverKind};
 use crate::maze::paths::AllPaths;
 use crate::maze::{Maze, Node, Trace};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -76,9 +76,11 @@ impl Solving {
         };
         self.trace.clear();
         self.focus = Some(source);
-        self.playback.start(maze.rows() * maze.cols(), move |emit| {
-            solve_maze_stream(&maze, source, destination, &options, emit)
-        });
+        // A random walk takes many times more steps than there are cells, so keep them short.
+        let walks = matches!(options.solver, SolverKind::RandomMouse | SolverKind::Pledge);
+        let size = if walks { usize::MAX } else { maze.rows() * maze.cols() };
+        self.playback
+            .start(size, move |emit| solve_maze_stream(&maze, source, destination, &options, emit));
         true
     }
 
@@ -235,7 +237,6 @@ impl LiveSolve {
 mod tests {
     use super::*;
     use crate::engine::DEFAULT_WEIGHT;
-    use crate::engine::SolverKind;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{NodeFactory, OPEN, UnitShape};
 

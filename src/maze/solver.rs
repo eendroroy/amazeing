@@ -753,7 +753,12 @@ fn single_step(node: Node, tracer: &mut Option<Tracer>, emit: &mut dyn FnMut(Tra
     }
 }
 
-fn wall_follower_step(path: &[Node], tracer: &mut Option<Tracer>, emit: &mut dyn FnMut(Trace), needs_trace: bool) {
+pub(crate) fn wall_follower_step(
+    path: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
     if needs_trace {
         let step: Trace = path
             .iter()

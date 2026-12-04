@@ -12,6 +12,7 @@ pub mod structure;
 pub mod terrain;
 pub(crate) mod types;
 pub mod unit_shape;
+pub mod walkers;
 
 pub use constants::{BLOCK, OPEN, VOID};
 pub use node::{DNodeWeightedBackward, DNodeWeightedForward, Node, NodeFactory};

@@ -116,6 +116,12 @@ pub(crate) enum SolverKind {
     IdaStar,
     #[clap(alias = "lwf")]
     LeftWallFollower,
+    #[clap(alias = "rm")]
+    RandomMouse,
+    #[clap(alias = "pl")]
+    Pledge,
+    #[clap(alias = "ch")]
+    Chain,
 }
 
 fn write_name(value: &impl ValueEnum, f: &mut Formatter<'_>) -> Result {
