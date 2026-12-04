@@ -1,4 +1,4 @@
-use crate::maze::{BLOCK, Maze, OPEN, UnitShape};
+use crate::maze::{BLOCK, Maze, OPEN, UnitShape, circular};
 use crate::util::IsDivisible;
 use std::cmp::Ordering;
 use std::ops::{Add, Sub};
@@ -160,6 +160,11 @@ impl Node {
         if let Some(tiling) = unit_shape.tiling() {
             for (slot, &(dr, dc)) in all.iter_mut().zip(tiling.neighbours(self.row, self.col)) {
                 *slot = self.offset(dr, dc);
+            }
+        } else if *unit_shape == UnitShape::Circular {
+            let around = circular::neighbours(self.row, self.col, self.rows);
+            for (slot, (row, col)) in all.iter_mut().zip(around) {
+                *slot = (col < self.cols).then_some(Self { row, col, ..self });
             }
         } else {
             all[..8].copy_from_slice(&self.regular_neighbours(*unit_shape));

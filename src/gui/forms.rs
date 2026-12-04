@@ -123,6 +123,9 @@ impl CreateForm {
 
     pub(super) fn grid_ui(&mut self, ui: &mut egui::Ui) {
         choose(ui, "Shape", &mut self.shape, &UnitShape::ALL);
+        if self.shape == UnitShape::Circular {
+            ui.weak("The smaller of rows and columns is the width of the circle.");
+        }
         for (label, value) in [("Rows", &mut self.rows), ("Columns", &mut self.cols)] {
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(value).range(1..=MAX_SIDE));

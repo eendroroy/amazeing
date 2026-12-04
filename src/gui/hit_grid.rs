@@ -91,7 +91,8 @@ fn bounding_box(poly: &[Point]) -> (Point, Point) {
     })
 }
 
-/// Point-in-convex-polygon for either winding order; points on an edge count as inside.
+/// Whether `p` is in the polygon, of either winding order. In a convex one, points on an edge count
+/// as inside.
 pub(crate) fn contains(poly: &[Point], p: Point) -> bool {
     let n = poly.len();
     if n < 3 {
@@ -104,10 +105,36 @@ pub(crate) fn contains(poly: &[Point], p: Point) -> bool {
         positive |= cross > 0.;
         negative |= cross < 0.;
         if positive && negative {
-            return false;
+            // Outside, unless the polygon is not convex.
+            return !is_convex(poly) && crosses_oddly(poly, p);
         }
     }
     true
+}
+
+fn is_convex(poly: &[Point]) -> bool {
+    let n = poly.len();
+    let (mut positive, mut negative) = (false, false);
+    for i in 0..n {
+        let (a, b, c) = (poly[i], poly[(i + 1) % n], poly[(i + 2) % n]);
+        let turn = (b.0 - a.0) * (c.1 - b.1) - (b.1 - a.1) * (c.0 - b.0);
+        positive |= turn > 1e-3;
+        negative |= turn < -1e-3;
+    }
+    !(positive && negative)
+}
+
+/// Whether a ray to the right of `p` crosses the edges an odd number of times.
+fn crosses_oddly(poly: &[Point], p: Point) -> bool {
+    let n = poly.len();
+    (0..n)
+        .filter(|&i| {
+            let (a, b) = (poly[i], poly[(i + 1) % n]);
+            (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0)
+        })
+        .count()
+        % 2
+        == 1
 }
 
 fn distance_to(poly: &[Point], p: Point) -> f32 {
@@ -169,7 +196,8 @@ mod tests {
             let tolerance = BORDER;
             let grid = HitGrid::new(polys.iter().map(|p| p.as_slice()), tolerance);
             let at = |p| grid.query(p, |i| polys[i].as_slice());
-            for (i, poly) in polys.iter().enumerate() {
+            // A place past the end of a ring has no polygon.
+            for (i, poly) in polys.iter().enumerate().filter(|(_, poly)| !poly.is_empty()) {
                 let n = poly.len() as f32;
                 let centre = (poly.iter().map(|p| p.0).sum::<f32>() / n, poly.iter().map(|p| p.1).sum::<f32>() / n);
                 assert_eq!(at(centre), Some(i), "{shape} cell {i}");

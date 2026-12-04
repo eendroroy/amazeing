@@ -2,6 +2,7 @@
 
 mod brick;
 mod cairo;
+mod circular;
 mod herringbone;
 mod hexagon;
 mod octagon;
@@ -15,6 +16,7 @@ mod triangle;
 
 pub(crate) use brick::BrickUnitShapeFactory;
 pub(crate) use cairo::CairoUnitShapeFactory;
+pub(crate) use circular::CircularFactory;
 pub(crate) use herringbone::HerringboneUnitShapeFactory;
 pub(crate) use hexagon::HexagonUnitShapeFactory;
 pub(crate) use octagon::OctagonUnitShapeFactory;
@@ -87,12 +89,18 @@ pub(crate) trait UnitShapeFactory: Send + Sync {
     fn polygon(&self, r: usize, c: usize) -> Vec<Point> {
         regular_polygon(self.mbr(), self.wh(), self.sides(r, c) as u8, self.rotation(r, c), (r, c), self.xys(r, c))
     }
+
+    /// Like [`Self::polygon`], for a grid of `rows` rows: only the circular grid, drawn about its
+    /// middle, depends on that.
+    fn polygon_in(&self, r: usize, c: usize, _rows: usize) -> Vec<Point> {
+        self.polygon(r, c)
+    }
 }
 
 /// Canvas size and the polygon of every cell, row by row, for a `rows` x `cols` maze.
 pub fn cell_layout(unit_shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> ((u32, u32), Vec<Vec<Point>>) {
     let factory = factory_for(unit_shape, zoom);
-    let polygons = (0..rows * cols).map(|i| factory.polygon(i / cols, i % cols)).collect();
+    let polygons = (0..rows * cols).map(|i| factory.polygon_in(i / cols, i % cols, rows)).collect();
     (factory.wh_for(rows, cols), polygons)
 }
 
@@ -110,6 +118,7 @@ pub(crate) fn factory_for(unit_shape: UnitShape, zoom: f32) -> Box<dyn UnitShape
         UnitShape::OctagonSquare => Box::new(OctagonSquareUnitShapeFactory::new(zoom)),
         UnitShape::Brick => Box::new(BrickUnitShapeFactory::new(zoom)),
         UnitShape::Cairo => Box::new(CairoUnitShapeFactory::new(zoom)),
+        UnitShape::Circular => Box::new(CircularFactory::new(zoom)),
         UnitShape::Herringbone => Box::new(HerringboneUnitShapeFactory::new(zoom)),
         _ => unreachable!("tilings are handled above"),
     }
@@ -128,7 +137,7 @@ mod tests {
             let inset = perimeter_inset(zoom);
             (0..13 * 12)
                 .map(|i| {
-                    let points = factory.polygon(i / 12, i % 12);
+                    let points = factory.polygon_in(i / 12, i % 12, 13);
                     let x = points.iter().map(|p| p.0).sum::<f32>() / points.len() as f32;
                     let y = points.iter().map(|p| p.1).sum::<f32>() / points.len() as f32;
                     x > inset && x < width as f32 - inset && y > inset && y < height as f32 - inset

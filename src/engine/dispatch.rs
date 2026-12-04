@@ -905,4 +905,61 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn every_algorithm_runs_on_the_circular_grid() {
+        let blank = crate::engine::blank_maze(UnitShape::Circular, 21, 21, 1.0);
+        let source = crate::engine::middle_cell(&blank).unwrap();
+        let factory = NodeFactory::new(blank.rows(), blank.cols());
+        let goal = factory.at(blank.rows() - 3, 5).unwrap();
+        for &kind in GeneratorKind::value_variants() {
+            if kind.refusal(&blank, 1).is_some() {
+                continue;
+            }
+            let options = GenerateOptions {
+                generator: kind,
+                heuristic: crate::maze::heuristics::dijkstra_heuristic,
+                jumble_factor: 0,
+                weight_direction: WeightDirection::Forward,
+                max_extra_cycles: 0,
+                braid: 0,
+                sparse: 0,
+                terrain: 10,
+                mix: 50,
+                seed: 5,
+            };
+            let mut maze = blank.clone();
+            finished(async |steps| generate_with(&mut maze, &[source], Some(goal), options, steps).await);
+            let open = |maze: &Maze| maze.data.iter().flatten().filter(|&&c| c == OPEN).count();
+            assert!(open(&maze) > 20, "{kind}: {}", open(&maze));
+            // Solve between the two open cells that are farthest apart in numbering.
+            let cells: Vec<Node> = (0..maze.rows())
+                .flat_map(|r| (0..maze.cols()).filter_map(move |c| factory.at(r, c)))
+                .filter(|&node| maze[node] == OPEN)
+                .collect();
+            let (from, to) = (cells[0], cells[cells.len() - 1]);
+            let shortest = solver::bfs(&maze, from, to, &mut None);
+            for &solver in SolverKind::value_variants() {
+                let options = SolveOptions {
+                    solver,
+                    heuristic: crate::maze::heuristics::dijkstra_heuristic,
+                    weight: DEFAULT_WEIGHT,
+                    all_paths: false,
+                    max_paths: 10,
+                    heatmap: None,
+                };
+                let path = solve_maze(&maze, from, to, &options);
+                // Some solvers give up honestly on a maze with loops, but a route given must be one.
+                for pair in path.windows(2) {
+                    assert!(pair[0].neighbours(&maze.unit_shape).contains(&pair[1]), "{kind} {solver}");
+                }
+                assert!(path.iter().all(|&node| maze[node] == OPEN), "{kind} {solver}");
+                if !path.is_empty() {
+                    assert_eq!((path[0], *path.last().unwrap()), (from, to), "{kind} {solver}");
+                }
+                // On a loop-free maze every solver finds the way, if there is one.
+                assert_eq!(path.is_empty(), shortest.is_empty(), "{kind} {solver}");
+            }
+        }
+    }
 }

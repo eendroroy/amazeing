@@ -4,7 +4,7 @@ use crate::geometry::{BORDER, Point, perimeter_inset};
 use crate::gui::hit_grid::HitGrid;
 use crate::gui::lighting::{EffectOptions, Light, light_cell};
 use crate::gui::viewport::Viewport;
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology};
+use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::svg::{blend, open_color};
 use eframe::egui::{
     self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
@@ -309,8 +309,17 @@ impl Canvas {
                 uv: epaint::WHITE_UV,
                 color: fill,
             }));
-            for i in 1..corners.len() as u32 - 1 {
-                mesh.indices.extend([base, base + i, base + i + 1]);
+            let count = corners.len() as u32;
+            if self.maze.unit_shape == UnitShape::Circular && index >= self.maze.cols() {
+                // A ring cell is not convex: join its two arcs piece by piece.
+                for i in 0..(count / 2).saturating_sub(1) {
+                    let (outer, inner) = (base + i, base + count - 1 - i);
+                    mesh.indices.extend([outer, outer + 1, inner - 1, outer, inner - 1, inner]);
+                }
+            } else {
+                for i in 1..count.saturating_sub(1) {
+                    mesh.indices.extend([base, base + i, base + i + 1]);
+                }
             }
         }
         mesh

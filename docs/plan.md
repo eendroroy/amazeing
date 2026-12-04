@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 12 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 12 are built, except items 7.2 and 8.4, and so is item 13.2; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -252,7 +252,7 @@ convert.
 | Item | Topology | Notes | Size |
 |---|---|---|---|
 | 13.1 | Wrap-around (torus and cylinder) | For shapes whose pattern allows it | M |
-| 13.2 | Circular (theta) | Rings of cells that split as they widen | M |
+| 13.2 | Circular (theta), built as `circular` | Rings of cells that split as they widen | M |
 | 13.3 | Voronoi | Irregular cells from seeded points | M |
 | 13.4 | Penrose | Non-repeating rhombi | M |
 

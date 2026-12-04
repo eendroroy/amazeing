@@ -1,4 +1,5 @@
 pub mod automaton;
+pub mod circular;
 pub mod constants;
 pub mod cycles;
 pub mod fillers;

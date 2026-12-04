@@ -25,11 +25,13 @@ pub enum UnitShape {
     FloretPentagonal,
     Deltoidal,
     TetrakisSquare,
+    /// Rings around a centre; see [`crate::maze::circular`].
+    Circular,
 }
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 18] = [
+    pub const ALL: [UnitShape; 19] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
@@ -48,6 +50,7 @@ impl UnitShape {
         UnitShape::FloretPentagonal,
         UnitShape::Deltoidal,
         UnitShape::TetrakisSquare,
+        UnitShape::Circular,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -70,6 +73,7 @@ impl UnitShape {
             UnitShape::FloretPentagonal => "floret-pentagonal",
             UnitShape::Deltoidal => "deltoidal",
             UnitShape::TetrakisSquare => "tetrakis-square",
+            UnitShape::Circular => "circular",
         }
     }
 
@@ -99,6 +103,8 @@ impl UnitShape {
             UnitShape::Rhombus => 4,
             UnitShape::Hexagon | UnitShape::Brick => 6,
             UnitShape::Cairo => 5,
+            // The rim is no wall here, so a rim cell counts only the neighbours it has.
+            UnitShape::Circular => node.neighbours_iter(self).count().max(1),
             UnitShape::Herringbone => 6,
             UnitShape::Octagon => 4,
             UnitShape::OctagonSquare => {

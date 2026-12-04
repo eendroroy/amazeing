@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2
+
+### Added
+
+- A `circular` shape: rings of cells around a centre.
+
 ## 0.10.1
 
 ### Changed

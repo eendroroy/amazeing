@@ -116,7 +116,14 @@ const SIDE_WIDTH: f32 = 210.0;
 /// A drawing size that keeps a GIF of `maze` around 800 pixels on its longer side.
 fn gif_zoom(maze: &Maze) -> f32 {
     let ((width, height), _) = crate::geometry::cell_layout(maze.unit_shape, 1, 1, 1.0);
-    let side = (width as usize * maze.cols()).max(height as usize * maze.rows()) as f32;
+    let side = match maze.unit_shape {
+        crate::maze::UnitShape::Circular => {
+            crate::geometry::factory_for(maze.unit_shape, 1.0)
+                .wh_for(maze.rows(), maze.cols())
+                .0 as f32
+        }
+        _ => (width as usize * maze.cols()).max(height as usize * maze.rows()) as f32,
+    };
     (800.0 / side).clamp(0.1, 1.0)
 }
 

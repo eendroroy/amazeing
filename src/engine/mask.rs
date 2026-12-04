@@ -54,9 +54,10 @@ pub(crate) fn apply_mask(maze: &mut Maze, mask: &RgbaImage) -> Result<usize, Str
     let factory = factory_for(maze.unit_shape, 1.0);
     let (width, height) = factory.wh_for(maze.rows(), maze.cols());
     let inset = perimeter_inset(1.0);
+    let rows = maze.rows();
     for (r, row) in maze.data.iter_mut().enumerate() {
         for (c, cell) in row.iter_mut().enumerate().filter(|(_, cell)| **cell == BLOCK) {
-            let points = factory.polygon(r, c);
+            let points = factory.polygon_in(r, c, rows);
             let x = points.iter().map(|p| p.0).sum::<f32>() / points.len() as f32;
             let y = points.iter().map(|p| p.1).sum::<f32>() / points.len() as f32;
             let across = (x - inset) / (width as f32 - 2.0 * inset);

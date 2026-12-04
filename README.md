@@ -55,6 +55,10 @@ Repeating tilings are also offered: `elongated-triangular`, `trihexagonal` (kago
 pattern, so their outline need not be as wide as it is high for equal rows and columns. On `trihexagonal` the `bfs`,
 `prim`, `kruskal` and `beam-search` generators stop early and leave much of the grid unused.
 
+`circular` is a centre cell inside rings of wedge-shaped cells, which split in two as the rings widen. The smaller of
+rows and columns sets about how many cells it is across. The room-based generators and `cellular` and `mazectric` are
+not offered on it.
+
 In the app, a click in a gap between cells selects the nearest cell.
 
 ## Shell completions

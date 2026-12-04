@@ -61,7 +61,8 @@ several sources each has its own stack, and they take turns.
 Keeps a bag of candidate cells and opens a random one each time. Despite the name it is not first in, first out.
 
 Near the boundary or a masked region, the opening rule of `dfs` and `bfs`, which counts blocked neighbours against the
-shape's full number of sides, can leave nearby cells untouched or even leave a source blocked.
+shape's full number of sides, can leave nearby cells untouched or even leave a source blocked. On `circular` the rim is
+not treated as a wall: only the neighbours a cell has are counted.
 
 ### prim
 
@@ -325,7 +326,7 @@ A heuristic estimates the distance left to the destination. It is **safe** when 
 | `octile` | `o` | Diagonal-move distance | Square and octagon grids |
 | `hex` | `x` | Steps on a hexagon grid | Hexagon, brick, square and octagon grids |
 
-On other shapes, including all the tilings, use `dijkstra`; on `cairo` and `herringbone`, `manhattan` and `hex` are known to overestimate.
+On other shapes, including all the tilings and `circular`, use `dijkstra`; on `cairo` and `herringbone`, `manhattan` and `hex` are known to overestimate.
 
 Heuristics are used by the `a-star` and `beam-search` generators and by the solvers marked in the table above.
 

@@ -1,6 +1,6 @@
 //! Maze pictures as pixels, drawn without a window.
 
-use crate::geometry::{Point, cell_layout, perimeter_inset};
+use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset};
 use crate::maze::UnitShape;
 use image::{Rgb, RgbImage};
 
@@ -26,16 +26,20 @@ fn fill(image: &mut RgbImage, points: &[Point], color: Rgb<u8>) {
     };
     for y in span(top, bottom, image.height()) {
         let centre = y as f32 + 0.5;
-        let (mut left, mut right) = (f32::MAX, f32::MIN);
+        // A line crosses a cell more than twice only where the cell is not convex.
+        let mut crossings = Vec::with_capacity(2);
         for (i, a) in points.iter().enumerate() {
             let b = points[(i + 1) % points.len()];
             if (a.1 <= centre) != (b.1 <= centre) {
                 let x = a.0 + (centre - a.1) / (b.1 - a.1) * (b.0 - a.0);
-                (left, right) = (left.min(x), right.max(x));
+                crossings.push(x);
             }
         }
-        for x in span(left, right, image.width()) {
-            image.put_pixel(x, y, color);
+        crossings.sort_by(f32::total_cmp);
+        for pair in crossings.as_chunks::<2>().0 {
+            for x in span(pair[0], pair[1], image.width()) {
+                image.put_pixel(x, y, color);
+            }
         }
     }
 }
@@ -55,7 +59,14 @@ impl Painter {
         let ((width, height), _) = cell_layout(shape, 1, 1, zoom);
         // Checked on an estimate first, so an absurd size is refused before it is laid out.
         let cell = u64::from(width.max(1)).saturating_mul(u64::from(height.max(1)));
-        let estimate = cell.saturating_mul((rows * cols) as u64) / 16;
+        let estimate = match shape {
+            // The circular grid's cells share one circle, sized by its rings.
+            UnitShape::Circular => {
+                let (width, height) = factory_for(shape, zoom).wh_for(rows, cols);
+                u64::from(width).saturating_mul(u64::from(height))
+            }
+            _ => cell.saturating_mul((rows * cols) as u64),
+        } / 16;
         let too_large = || "the picture would be too large; use a smaller --zoom".to_owned();
         if estimate > MAX_PIXELS * 4 {
             return Err(too_large());

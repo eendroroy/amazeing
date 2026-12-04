@@ -59,11 +59,12 @@ pub(crate) fn to_svg(
     for (r, row) in fills.iter().enumerate() {
         for (c, &fill) in row.iter().enumerate() {
             // Void cells already match the background.
-            if fill == scheme.color_bg {
+            let corners = factory.polygon_in(r, c, maze.rows());
+            if fill == scheme.color_bg || corners.is_empty() {
                 continue;
             }
             svg.push_str("<polygon points=\"");
-            for (i, (x, y)) in factory.polygon(r, c).into_iter().enumerate() {
+            for (i, (x, y)) in corners.into_iter().enumerate() {
                 let separator = if i == 0 { "" } else { " " };
                 let _ = write!(svg, "{separator}{x:.2},{y:.2}");
             }
@@ -111,7 +112,9 @@ mod tests {
 
             let svg = to_svg(&maze, &scheme, 1.0, true, &path, &vec![]);
 
-            assert_eq!(svg.matches("<polygon").count(), 29, "{shape}");
+            // Rings of 1, 6, 12, 12 and 24 cells leave only 6 places each in these 5 rows.
+            let visible = if shape == UnitShape::Circular { 24 } else { 29 };
+            assert_eq!(svg.matches("<polygon").count(), visible, "{shape}");
             for color in [scheme.color_path, scheme.color_source, scheme.color_destination] {
                 assert_eq!(svg.matches(&format!("fill=\"#{color:06x}\"")).count(), 1, "{shape}");
             }

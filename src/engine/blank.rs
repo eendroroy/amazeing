@@ -1,4 +1,5 @@
 use crate::geometry::{factory_for, perimeter_inset};
+use crate::maze::circular::ring_cells;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, UnitShape};
 use crate::util::IsDivisible;
 
@@ -10,6 +11,11 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
     let (rows, cols) = match shape {
         UnitShape::Triangle | UnitShape::OctagonSquare => ((rows * 2).odd_floor(), cols),
         UnitShape::Herringbone => (rows, cols * 2),
+        // The shorter side is about the width of the circle, in cells.
+        UnitShape::Circular => {
+            let rings = (rows.min(cols) / 2 + 1).max(2);
+            (rings, ring_cells(rings - 1))
+        }
         _ => (rows, cols),
     };
     let factory = factory_for(shape, zoom);
@@ -18,7 +24,7 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
     let mut maze = Maze::new_void(shape, rows, cols);
     for (r, row) in maze.data.iter_mut().enumerate() {
         for (c, cell) in row.iter_mut().enumerate() {
-            let points = factory.polygon(r, c);
+            let points = factory.polygon_in(r, c, rows);
             let x = points.iter().map(|p| p.0).sum::<f32>() / points.len() as f32;
             let y = points.iter().map(|p| p.1).sum::<f32>() / points.len() as f32;
             if x >= inset && x <= width as f32 - inset && y >= inset && y <= height as f32 - inset {
@@ -31,7 +37,10 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
 
 /// The blank cell closest to the middle of the grid.
 pub(crate) fn middle_cell(maze: &Maze) -> Option<Node> {
-    let (row, col) = (maze.rows() / 2, maze.cols() / 2);
+    let (row, col) = match maze.unit_shape {
+        UnitShape::Circular => (0, 0),
+        _ => (maze.rows() / 2, maze.cols() / 2),
+    };
     (0..maze.rows())
         .flat_map(|r| (0..maze.cols()).map(move |c| (r, c)))
         .filter(|&(r, c)| maze.data[r][c] == BLOCK)
