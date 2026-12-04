@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- Animated runs are worked out as they are shown instead of on a background thread or, in the browser, all in advance.
+
 ### Added
 
+- Going back through the steps of a paused run.
 - Generators for square and octagon grids: `binary-tree`, `eller`, `aldous-broder` and `wilson`.
 - Generators `growing-forest` (any shape), and `cellular`, `mazectric`, `spiral` and `unicursal` (square and octagon
   grids).

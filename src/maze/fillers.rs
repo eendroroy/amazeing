@@ -5,6 +5,7 @@ use super::helper::{emit_step, reconstruct_path, validate};
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::types::{Rank, Trace, Tracer};
 use super::{Maze, Node, NodeHeuFn};
+use crate::maze::steps::{Emitter, finished, streamed, traced};
 use std::collections::{HashMap, VecDeque};
 
 /// The open cells that can be reached, and a way to report one being filled in.
@@ -57,15 +58,12 @@ impl<'a> Filling<'a> {
         node == self.source || node == self.destination
     }
 
-    fn fill(&mut self, node: Node, tracer: &mut Option<Tracer>, emit: &mut dyn FnMut(Trace), needs_trace: bool) {
+    async fn fill(&mut self, node: Node, steps: &Emitter) {
         let at = self.index(node);
         self.open[at] = false;
-        if needs_trace {
+        if steps.wants() {
             let step = Trace::from([(node, Rank::MAX)]);
-            if let Some(tracer) = tracer {
-                tracer.push(step.clone());
-            }
-            emit(step);
+            steps.emit(step).await;
         }
     }
 
@@ -89,14 +87,14 @@ impl<'a> Filling<'a> {
 
     /// Fills dead ends until none is left, then every corridor that leaves a junction and comes
     /// straight back to it, until neither is found.
-    fn culs_de_sac(&mut self, tracer: &mut Option<Tracer>, emit: &mut dyn FnMut(Trace), needs_trace: bool) {
+    async fn culs_de_sac(&mut self, steps: &Emitter) {
         loop {
             let mut changed = false;
             let mut ends: VecDeque<Node> = self.order.iter().copied().filter(|&n| self.is_open(n)).collect();
             while let Some(node) = ends.pop_front() {
                 if self.is_open(node) && !self.is_end(node) && self.ways(node).count() <= 1 {
                     ends.extend(self.ways(node));
-                    self.fill(node, tracer, emit, needs_trace);
+                    self.fill(node, steps).await;
                     changed = true;
                 }
             }
@@ -118,7 +116,7 @@ impl<'a> Filling<'a> {
                     }
                     if node == junction && !corridor.is_empty() {
                         for cell in corridor {
-                            self.fill(cell, tracer, emit, needs_trace);
+                            self.fill(cell, steps).await;
                         }
                         changed = true;
                     }
@@ -189,14 +187,11 @@ impl<'a> Filling<'a> {
 macro_rules! filler {
     ($plain:ident, $stream:ident, $implementation:ident) => {
         pub fn $plain(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-            let needs_trace = tracer.is_some();
-            let mut noop = |_| {};
-            $implementation(maze, source, destination, tracer, &mut noop, needs_trace)
+            traced(tracer, async |steps| $implementation(maze, source, destination, steps).await)
         }
 
         pub fn $stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-            let mut tracer = None;
-            $implementation(maze, source, destination, &mut tracer, emit, true)
+            streamed(emit, async |steps| $implementation(maze, source, destination, steps).await)
         }
     };
 }
@@ -205,31 +200,17 @@ filler!(cul_de_sac_filling, cul_de_sac_filling_stream, cul_de_sac_impl);
 filler!(blind_alley_filling, blind_alley_filling_stream, blind_alley_impl);
 filler!(flood_all_shortest, flood_all_shortest_stream, flood_impl);
 
-fn cul_de_sac_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn cul_de_sac_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
     let mut filling = Filling::new(maze, source, destination);
     if !filling.is_open(destination) {
         return Vec::new();
     }
-    filling.culs_de_sac(tracer, emit, needs_trace);
+    filling.culs_de_sac(steps).await;
     filling.route()
 }
 
-fn blind_alley_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn blind_alley_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
     let mut filling = Filling::new(maze, source, destination);
     if !filling.is_open(destination) {
@@ -239,21 +220,26 @@ fn blind_alley_impl(
     for at in (0..filling.order.len()).rev() {
         let node = filling.order[at];
         if !keep[filling.index(node)] {
-            filling.fill(node, tracer, emit, needs_trace);
+            filling.fill(node, steps).await;
         }
     }
     filling.route()
 }
 
 /// Steps from `from` to every cell, as far as the layer that holds `until`.
-fn flood(maze: &Maze, from: Node, until: Node, mut reached: impl FnMut(Node, &HashMap<Node, Node>)) -> Vec<usize> {
+async fn flood(
+    maze: &Maze,
+    from: Node,
+    until: Node,
+    mut reached: impl AsyncFnMut(Node, &HashMap<Node, Node>),
+) -> Vec<usize> {
     let cols = maze.cols();
     let index = |node: Node| node.row * cols + node.col;
     let mut distance = vec![usize::MAX; maze.rows() * cols];
     distance[index(from)] = 0;
     let mut parent = HashMap::new();
     let mut queue = VecDeque::from([from]);
-    reached(from, &parent);
+    reached(from, &parent).await;
     while let Some(node) = queue.pop_front() {
         let next_distance = distance[index(node)] + 1;
         if next_distance > distance[index(until)] {
@@ -263,7 +249,7 @@ fn flood(maze: &Maze, from: Node, until: Node, mut reached: impl FnMut(Node, &Ha
             if distance[index(next)] == usize::MAX {
                 distance[index(next)] = next_distance;
                 parent.insert(next, node);
-                reached(next, &parent);
+                reached(next, &parent).await;
                 queue.push_back(next);
             }
         }
@@ -276,7 +262,7 @@ pub fn shortest_cells(maze: &Maze, source: Node, destination: Node) -> Vec<Node>
     validate(maze, source, destination);
     let cols = maze.cols();
     let index = |node: Node| node.row * cols + node.col;
-    let to = flood(maze, destination, source, |_, _| {});
+    let to = finished(async |_| flood(maze, destination, source, async |_, _| {}).await);
     if to[index(source)] == usize::MAX {
         return Vec::new();
     }
@@ -300,19 +286,13 @@ pub fn shortest_cells(maze: &Maze, source: Node, destination: Node) -> Vec<Node>
 }
 
 /// Floods from the destination until the source is reached, then goes down the distances.
-fn flood_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn flood_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
     let cols = maze.cols();
-    let to = flood(maze, destination, source, |node, parent| {
-        emit_step(node, parent, tracer, emit, needs_trace);
-    });
+    let to = flood(maze, destination, source, async |node, parent| {
+        emit_step(node, parent, steps).await;
+    })
+    .await;
     if to[source.row * cols + source.col] == usize::MAX {
         return Vec::new();
     }
@@ -339,9 +319,7 @@ pub fn fringe_search(
     heu: NodeHeuFn,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    fringe_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| fringe_impl(maze, source, destination, heu, steps).await)
 }
 
 pub fn fringe_search_stream(
@@ -351,20 +329,17 @@ pub fn fringe_search_stream(
     heu: NodeHeuFn,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    fringe_impl(maze, source, destination, heu, &mut tracer, emit, true)
+    streamed(emit, async |steps| fringe_impl(maze, source, destination, heu, steps).await)
 }
 
 /// Fringe search: goes through a list of cells depth first, up to a limit on the estimated total
 /// cost, putting off those over it for the next round. Unlike `ida-star` it remembers costs.
-fn fringe_impl(
+pub(crate) async fn fringe_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
     let cols = maze.cols();
@@ -389,7 +364,7 @@ fn fringe_impl(
                 later.push((node, so_far));
                 continue;
             }
-            emit_step(node, &parent, tracer, emit, needs_trace);
+            emit_step(node, &parent, steps).await;
             if node == destination {
                 return reconstruct_path(node, &parent);
             }

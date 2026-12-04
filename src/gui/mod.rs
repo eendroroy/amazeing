@@ -5,6 +5,7 @@ mod capture;
 mod effects;
 mod files;
 mod forms;
+mod history;
 mod hit_grid;
 mod lighting;
 mod play_tab;
@@ -651,6 +652,9 @@ impl App {
         if pressed(egui::Key::Period) {
             session.step();
         }
+        if pressed(egui::Key::Comma) {
+            session.step_back();
+        }
         if pressed(egui::Key::Space) {
             if session.is_running() {
                 session.toggle_pause();
@@ -1107,6 +1111,9 @@ impl App {
                 session.toggle_pause();
             }
             let stepping = running && session.is_paused();
+            if ui.add_enabled(session.can_step_back(), egui::Button::new("Back (,)")).clicked() {
+                session.step_back();
+            }
             if ui.add_enabled(stepping, egui::Button::new("Step (.)")).clicked() {
                 session.step();
                 ui.ctx().request_repaint();

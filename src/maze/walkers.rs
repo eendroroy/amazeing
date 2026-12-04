@@ -7,6 +7,7 @@ use super::solver::wall_follower_step;
 use super::types::{Trace, Tracer};
 use super::{Maze, Node, OPEN};
 use crate::geometry::cell_layout;
+use crate::maze::steps::{Emitter, streamed, traced};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::f32::consts::{PI, TAU};
@@ -46,14 +47,11 @@ impl Trail {
 macro_rules! forms {
     ($plain:ident, $stream:ident, $implementation:ident) => {
         pub fn $plain(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-            let needs_trace = tracer.is_some();
-            let mut noop = |_| {};
-            $implementation(maze, source, destination, tracer, &mut noop, needs_trace)
+            traced(tracer, async |steps| $implementation(maze, source, destination, steps).await)
         }
 
         pub fn $stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-            let mut tracer = None;
-            $implementation(maze, source, destination, &mut tracer, emit, true)
+            streamed(emit, async |steps| $implementation(maze, source, destination, steps).await)
         }
     };
 }
@@ -64,14 +62,7 @@ forms!(chain, chain_stream, chain_impl);
 
 /// Takes a random way at every cell, turning back only at dead ends. The same ends always give
 /// the same walk.
-fn random_mouse_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn random_mouse_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
     let cols = maze.cols();
     let seed = (source.row * cols + source.col) as u32 ^ ((destination.row * cols + destination.col) as u32) << 16;
@@ -79,7 +70,7 @@ fn random_mouse_impl(
     let mut trail = Trail::new(source);
     let (mut current, mut back) = (source, None);
     let mut ways = Vec::with_capacity(8);
-    wall_follower_step(&trail.path, tracer, emit, needs_trace);
+    wall_follower_step(&trail.path, steps).await;
     for _ in 0..STEP_LIMIT {
         if current == destination {
             return trail.path;
@@ -98,7 +89,7 @@ fn random_mouse_impl(
         };
         (back, current) = (Some(current), next);
         trail.visit(current);
-        wall_follower_step(&trail.path, tracer, emit, needs_trace);
+        wall_follower_step(&trail.path, steps).await;
     }
     Vec::new()
 }
@@ -123,14 +114,7 @@ fn wrap(angle: f32) -> f32 {
 /// Pledge's method: heads in the direction the destination lay at the start. When that way is
 /// shut it follows a wall with the right hand, adding up its turns, and leaves the wall once it
 /// faces that direction again without having wound round. It gives up on repeating itself.
-fn pledge_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn pledge_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
     /// How far from the chosen direction a way may point and still count as going that way.
     const AHEAD: f32 = 61.0 * PI / 180.0;
@@ -149,7 +133,7 @@ fn pledge_impl(
     let mut turned = 0.0f32;
     let mut following = false;
     let mut seen = HashSet::new();
-    wall_follower_step(&trail.path, tracer, emit, needs_trace);
+    wall_follower_step(&trail.path, steps).await;
     for _ in 0..STEP_LIMIT {
         if current == destination {
             return trail.path;
@@ -203,7 +187,7 @@ fn pledge_impl(
         };
         (back, current) = (Some(current), next);
         trail.visit(current);
-        wall_follower_step(&trail.path, tracer, emit, needs_trace);
+        wall_follower_step(&trail.path, steps).await;
     }
     Vec::new()
 }
@@ -257,14 +241,7 @@ fn guide_line(maze: &Maze, source: Node, destination: Node) -> Vec<Node> {
 /// The chain algorithm: follows a straight line to the destination, and where a wall is in the
 /// way, searches outwards for the nearest open cell further along the line. Only its moves are
 /// reported, not the searching.
-fn chain_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn chain_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
     let line = guide_line(maze, source, destination);
     // Some corners of some grids touch no other cell, and have no line to follow.
@@ -276,7 +253,7 @@ fn chain_impl(
     let mut trail = Trail::new(source);
     let mut current = source;
     let mut reached = 0;
-    wall_follower_step(&trail.path, tracer, emit, needs_trace);
+    wall_follower_step(&trail.path, steps).await;
     while current != destination {
         let ahead = line[reached + 1];
         let way = if maze[ahead] == OPEN && current.neighbours_open_iter(maze, &maze.unit_shape).any(|n| n == ahead) {
@@ -304,7 +281,7 @@ fn chain_impl(
         };
         for &node in &way[1..] {
             trail.visit(node);
-            wall_follower_step(&trail.path, tracer, emit, needs_trace);
+            wall_follower_step(&trail.path, steps).await;
         }
         current = way[way.len() - 1];
         reached = place[&current];

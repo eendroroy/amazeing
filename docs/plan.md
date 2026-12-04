@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 11 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 12 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -243,6 +243,9 @@ convert.
 | 12.3 | Step backwards through a run | M |
 
 **Done when** every algorithm uses the interface with unchanged results and traces.
+
+**Built.** Each algorithm is one `async` function that waits after each step it shows (`maze::steps`). The plain and
+`_stream` functions stay as thin wrappers over it.
 
 ## Phase 13: Flat topologies
 

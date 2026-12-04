@@ -1,50 +1,37 @@
-use crate::engine::worker::{self, Event, Routes};
 use crate::maze::Trace;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use crate::maze::steps::{Run, Step};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
-/// How a background run ended during the latest poll.
+/// How a run ended during the latest poll.
 #[derive(Debug)]
 pub(crate) enum Progress<T> {
     Running,
     Finished(T),
-    /// The worker stopped without producing a result.
+    /// The run stopped without producing a result.
     Failed,
 }
 
-/// Start, pause and consume one streamed run.
+/// Start, pause and consume one run. The algorithm does its work only as steps are asked for,
+/// so nothing is computed ahead of what is shown.
 pub(super) struct Playback<T> {
-    events: Option<Receiver<Event<T>>>,
+    run: Option<Run<T>>,
     paused: bool,
-    /// Set while replaying a run that recorded short traces.
-    routes: Option<Routes>,
 }
 
 impl<T> Default for Playback<T> {
     fn default() -> Self {
-        Self {
-            events: None,
-            paused: false,
-            routes: None,
-        }
+        Self { run: None, paused: false }
     }
 }
 
-impl<T: Send + 'static> Playback<T> {
-    /// Starts `work`, a run over a maze of `cells` cells.
-    pub(super) fn start(&mut self, cells: usize, work: impl FnOnce(&mut dyn FnMut(Trace)) -> T + Send + 'static) {
-        let short = worker::is_short(cells, cfg!(target_arch = "wasm32"));
-        self.routes = short.then(Routes::default);
-        let work = move |emit: &mut dyn FnMut(Trace)| worker::sized(short, || work(emit));
-        #[cfg(not(target_arch = "wasm32"))]
-        let events = worker::spawn(work).0;
-        #[cfg(target_arch = "wasm32")]
-        let events = worker::collect(work);
-        self.events = Some(events);
+impl<T: 'static> Playback<T> {
+    pub(super) fn start(&mut self, run: Run<T>) {
+        self.run = Some(run);
         self.paused = false;
     }
 
     pub(super) fn is_running(&self) -> bool {
-        self.events.is_some()
+        self.run.is_some()
     }
 
     pub(super) fn is_paused(&self) -> bool {
@@ -55,29 +42,59 @@ impl<T: Send + 'static> Playback<T> {
         self.paused = !self.paused;
     }
 
-    /// Handles at most `max_steps` waiting steps, so the caller stays responsive.
+    /// Takes at most `max_steps` steps, so the caller stays responsive.
     pub(super) fn poll(&mut self, max_steps: usize, mut step: impl FnMut(Trace)) -> Progress<T> {
         if self.paused {
             return Progress::Running;
         }
         for _ in 0..max_steps {
-            let Some(events) = &self.events else { break };
-            match events.try_recv() {
-                Ok(Event::Step(trace)) => step(match &mut self.routes {
-                    Some(routes) => routes.rebuild(trace),
-                    None => trace,
-                }),
-                Ok(Event::Done(result)) => {
-                    self.events = None;
+            let Some(run) = &mut self.run else { break };
+            // A run that panicked is dropped and never resumed.
+            match catch_unwind(AssertUnwindSafe(|| run.step())) {
+                Ok(Step::Trace(trace)) => step(trace),
+                Ok(Step::Done(result)) => {
+                    self.run = None;
                     return Progress::Finished(result);
                 }
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => {
-                    self.events = None;
+                Err(_) => {
+                    self.run = None;
                     return Progress::Failed;
                 }
             }
         }
         Progress::Running
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_come_in_order_before_the_result() {
+        let mut playback = Playback::default();
+        playback.start(Run::new(async |steps| {
+            steps.emit(Trace::new()).await;
+            steps.emit(Trace::new()).await;
+            42
+        }));
+        let mut seen = 0;
+        assert!(matches!(playback.poll(1, |_| seen += 1), Progress::Running));
+        assert_eq!(seen, 1);
+        playback.toggle_pause();
+        assert!(matches!(playback.poll(9, |_| seen += 1), Progress::Running));
+        assert_eq!(seen, 1);
+        playback.toggle_pause();
+        assert!(matches!(playback.poll(9, |_| seen += 1), Progress::Finished(42)));
+        assert_eq!(seen, 2);
+        assert!(!playback.is_running());
+    }
+
+    #[test]
+    fn a_failed_run_is_not_treated_as_completion() {
+        let mut playback = Playback::<()>::default();
+        playback.start(Run::new(async |_| panic!("failure")));
+        assert!(matches!(playback.poll(1, |_| {}), Progress::Failed));
+        assert!(!playback.is_running());
     }
 }

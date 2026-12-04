@@ -5,24 +5,15 @@ use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
 use super::{NodeHeuFn, OPEN, Pop, Push, Rank, Trace, Tracer};
 use crate::maze::node::{DNodeWeightedForward, Node};
+use crate::maze::steps::{Emitter, streamed, traced};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
 #[inline]
-fn emit_indexed_step(
-    current: Node,
-    parent: &[Option<Node>],
-    cols: usize,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
-    if needs_trace {
+async fn emit_indexed_step(current: Node, parent: &[Option<Node>], cols: usize, steps: &Emitter) {
+    if steps.wants() {
         let step = reconstruct_indexed_trace_path(current, parent, cols);
-        if let Some(t) = tracer {
-            t.push(step.clone());
-        }
-        emit(step);
+        steps.emit(step).await;
     }
 }
 
@@ -34,9 +25,7 @@ fn traverse(
     pop: Pop,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    traverse_impl(maze, source, destination, push, pop, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| traverse_impl(maze, source, destination, push, pop, steps).await)
 }
 
 fn traverse_emit(
@@ -45,22 +34,19 @@ fn traverse_emit(
     destination: Node,
     push: Push,
     pop: Pop,
-    tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    traverse_impl(maze, source, destination, push, pop, tracer, emit, true)
+    streamed(emit, async |steps| traverse_impl(maze, source, destination, push, pop, steps).await)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn traverse_impl(
+pub(crate) async fn traverse_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     push: Push,
     pop: Pop,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
 
@@ -74,7 +60,7 @@ fn traverse_impl(
     push(&mut storage, source);
 
     while let Some(current) = pop(&mut storage) {
-        emit_indexed_step(current, &parent, cols, tracer, emit, needs_trace);
+        emit_indexed_step(current, &parent, cols, steps).await;
 
         if current == destination {
             return reconstruct_indexed_path(destination, &parent, cols);
@@ -100,9 +86,7 @@ fn weighted_traverse(
     weight: f32,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    weighted_traverse_impl(maze, source, destination, heu, weight, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| weighted_traverse_impl(maze, source, destination, heu, weight, steps).await)
 }
 
 fn weighted_traverse_emit(
@@ -111,22 +95,19 @@ fn weighted_traverse_emit(
     destination: Node,
     heu: NodeHeuFn,
     weight: f32,
-    tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    weighted_traverse_impl(maze, source, destination, heu, weight, tracer, emit, true)
+    streamed(emit, async |steps| weighted_traverse_impl(maze, source, destination, heu, weight, steps).await)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn weighted_traverse_impl(
+pub(crate) async fn weighted_traverse_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
     weight: f32,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
 
@@ -152,7 +133,7 @@ fn weighted_traverse_impl(
             continue;
         }
 
-        emit_indexed_step(current, &parent, maze.cols(), tracer, emit, needs_trace);
+        emit_indexed_step(current, &parent, maze.cols(), steps).await;
 
         if current == destination {
             return reconstruct_indexed_path(destination, &parent, maze.cols());
@@ -185,8 +166,13 @@ pub fn bfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tra
 pub fn bfs_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
     let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
     let pop = |s: &mut VecDeque<Node>| s.pop_front();
-    let mut tracer = None;
-    traverse_emit(maze, source, destination, push, pop, &mut tracer, emit)
+    traverse_emit(maze, source, destination, push, pop, emit)
+}
+
+pub(crate) async fn bfs_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
+    let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
+    let pop = |s: &mut VecDeque<Node>| s.pop_front();
+    traverse_impl(maze, source, destination, push, pop, steps).await
 }
 
 pub fn dfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
@@ -199,15 +185,18 @@ pub fn dfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tra
 pub fn dfs_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
     let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
     let pop = |s: &mut VecDeque<Node>| s.pop_back();
-    let mut tracer = None;
-    traverse_emit(maze, source, destination, push, pop, &mut tracer, emit)
+    traverse_emit(maze, source, destination, push, pop, emit)
+}
+
+pub(crate) async fn dfs_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
+    let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
+    let pop = |s: &mut VecDeque<Node>| s.pop_back();
+    traverse_impl(maze, source, destination, push, pop, steps).await
 }
 
 /// Breadth-first search from both ends at once, which finds a shortest route.
 pub fn bidirectional_bfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    bidirectional_bfs_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| bidirectional_bfs_impl(maze, source, destination, steps).await)
 }
 
 pub fn bidirectional_bfs_stream(
@@ -216,8 +205,7 @@ pub fn bidirectional_bfs_stream(
     destination: Node,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    bidirectional_bfs_impl(maze, source, destination, &mut tracer, emit, true)
+    streamed(emit, async |steps| bidirectional_bfs_impl(maze, source, destination, steps).await)
 }
 
 /// One of the two searches of [`bidirectional_bfs`].
@@ -243,14 +231,7 @@ impl Side {
 
 /// Expands whole layers, always from the side with fewer cells waiting. Every meeting found in
 /// a layer is compared, because the first one need not give the shortest route.
-fn bidirectional_bfs_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn bidirectional_bfs_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
 
     let cols = maze.cols();
@@ -259,7 +240,7 @@ fn bidirectional_bfs_impl(
     let mut sides = [Side::new(source, cells, cols), Side::new(destination, cells, cols)];
 
     if source == destination {
-        emit_indexed_step(source, &sides[0].parent, cols, tracer, emit, needs_trace);
+        emit_indexed_step(source, &sides[0].parent, cols, steps).await;
         return vec![source];
     }
 
@@ -272,7 +253,7 @@ fn bidirectional_bfs_impl(
         let mut next_layer = Vec::new();
 
         for current in std::mem::take(&mut side.layer) {
-            emit_indexed_step(current, &side.parent, cols, tracer, emit, needs_trace);
+            emit_indexed_step(current, &side.parent, cols, steps).await;
             let steps = side.distance[index(current)] + 1;
             for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                 let across = other.distance[index(next)];
@@ -309,9 +290,7 @@ pub fn bidirectional_a_star(
     heu: NodeHeuFn,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    bidirectional_a_star_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| bidirectional_a_star_impl(maze, source, destination, heu, steps).await)
 }
 
 pub fn bidirectional_a_star_stream(
@@ -321,8 +300,7 @@ pub fn bidirectional_a_star_stream(
     heu: NodeHeuFn,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    bidirectional_a_star_impl(maze, source, destination, heu, &mut tracer, emit, true)
+    streamed(emit, async |steps| bidirectional_a_star_impl(maze, source, destination, heu, steps).await)
 }
 
 /// One of the two searches of [`bidirectional_a_star`].
@@ -337,14 +315,12 @@ struct WeightedSide {
 /// the best meeting, nothing cheaper is left. This needs a heuristic that never drops by more
 /// than the step taken; with others the route may not be the cheapest.
 #[allow(clippy::too_many_arguments)]
-fn bidirectional_a_star_impl(
+pub(crate) async fn bidirectional_a_star_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
 
@@ -367,7 +343,7 @@ fn bidirectional_a_star_impl(
     }
 
     if source == destination {
-        emit_indexed_step(source, &sides[0].parent, cols, tracer, emit, needs_trace);
+        emit_indexed_step(source, &sides[0].parent, cols, steps).await;
         return vec![source];
     }
 
@@ -385,7 +361,7 @@ fn bidirectional_a_star_impl(
         if cost != sides[turn].distance[index(current)] {
             continue;
         }
-        emit_indexed_step(current, &sides[turn].parent, cols, tracer, emit, needs_trace);
+        emit_indexed_step(current, &sides[turn].parent, cols, steps).await;
 
         for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
             // Costs are for entering a cell, so the backward search pays for the cell it leaves.
@@ -418,25 +394,15 @@ fn bidirectional_a_star_impl(
 /// Trémaux's method: walk on, marking where you have been, and step back when there is nothing
 /// new to try. Unlike following a wall, it copes with loops.
 pub fn tremaux(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    tremaux_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| tremaux_impl(maze, source, destination, steps).await)
 }
 
 pub fn tremaux_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    let mut tracer = None;
-    tremaux_impl(maze, source, destination, &mut tracer, emit, true)
+    streamed(emit, async |steps| tremaux_impl(maze, source, destination, steps).await)
 }
 
 /// Every step is one move of the walker, including the moves back.
-fn tremaux_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn tremaux_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
 
     let cols = maze.cols();
@@ -445,7 +411,7 @@ fn tremaux_impl(
     let mut path = vec![source];
 
     while let Some(&current) = path.last() {
-        wall_follower_step(&path, tracer, emit, needs_trace);
+        wall_follower_step(&path, steps).await;
         if current == destination {
             break;
         }
@@ -577,33 +543,23 @@ impl<'a> Distances<'a> {
 /// The micromouse method: walks towards the destination as if everything unseen were open,
 /// and works the distances out again whenever a wall it discovers is in the way.
 pub fn flood_fill(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    flood_fill_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| flood_fill_impl(maze, source, destination, steps).await)
 }
 
 pub fn flood_fill_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    let mut tracer = None;
-    flood_fill_impl(maze, source, destination, &mut tracer, emit, true)
+    streamed(emit, async |steps| flood_fill_impl(maze, source, destination, steps).await)
 }
 
 /// Every step is one move of the walker. It sees only the cells next to it. The route returned
 /// is the walk with its loops cut out, which need not be shortest.
-fn flood_fill_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn flood_fill_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
 
     let mut distances = Distances::new(maze, destination);
     let mut current = source;
     let mut path = vec![source];
     let mut position: HashMap<Node, usize> = HashMap::from([(source, 0)]);
-    wall_follower_step(&path, tracer, emit, needs_trace);
+    wall_follower_step(&path, steps).await;
 
     while current != destination {
         for node in distances.around(current) {
@@ -634,7 +590,7 @@ fn flood_fill_impl(
             }
         }
         current = next;
-        wall_follower_step(&path, tracer, emit, needs_trace);
+        wall_follower_step(&path, steps).await;
     }
     path
 }
@@ -652,9 +608,7 @@ pub fn ida_star(
     heu: NodeHeuFn,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    ida_star_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| ida_star_impl(maze, source, destination, heu, steps).await)
 }
 
 pub fn ida_star_stream(
@@ -664,19 +618,16 @@ pub fn ida_star_stream(
     heu: NodeHeuFn,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    ida_star_impl(maze, source, destination, heu, &mut tracer, emit, true)
+    streamed(emit, async |steps| ida_star_impl(maze, source, destination, heu, steps).await)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn ida_star_impl(
+pub(crate) async fn ida_star_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
 
@@ -685,7 +636,7 @@ fn ida_star_impl(
     let mut on_path = vec![false; maze.rows() * cols];
     let mut path: Vec<Node> = Vec::new();
     let mut limit = heu(source, destination);
-    let mut steps = 0;
+    let mut taken = 0;
 
     loop {
         // The smallest estimate that went over the limit becomes the next limit.
@@ -698,11 +649,11 @@ fn ida_star_impl(
             }
             path.push(current);
             on_path[index(current)] = true;
-            steps += 1;
-            if steps > IDA_STEP_LIMIT {
+            taken += 1;
+            if taken > IDA_STEP_LIMIT {
                 return Vec::new();
             }
-            wall_follower_step(&path, tracer, emit, needs_trace);
+            wall_follower_step(&path, steps).await;
             if current == destination {
                 return path;
             }
@@ -733,33 +684,22 @@ fn ida_star_impl(
 }
 
 pub fn dead_end_filling(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    dead_end_filling_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| dead_end_filling_impl(maze, source, destination, steps).await)
 }
 
 pub fn dead_end_filling_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    let mut tracer = None;
-    dead_end_filling_impl(maze, source, destination, &mut tracer, emit, true)
+    streamed(emit, async |steps| dead_end_filling_impl(maze, source, destination, steps).await)
 }
 
-fn single_step(node: Node, tracer: &mut Option<Tracer>, emit: &mut dyn FnMut(Trace), needs_trace: bool) {
-    if needs_trace {
+async fn single_step(node: Node, steps: &Emitter) {
+    if steps.wants() {
         let step: Trace = HashMap::from([(node, 0)]);
-        if let Some(tracer) = tracer {
-            tracer.push(step.clone());
-        }
-        emit(step);
+        steps.emit(step).await;
     }
 }
 
-pub(crate) fn wall_follower_step(
-    path: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
-    if needs_trace {
+pub(crate) async fn wall_follower_step(path: &[Node], steps: &Emitter) {
+    if steps.wants() {
         let step: Trace = path
             .iter()
             .rev()
@@ -770,24 +710,14 @@ pub(crate) fn wall_follower_step(
                 Some(entry)
             })
             .collect();
-        if let Some(tracer) = tracer {
-            tracer.push(step.clone());
-        }
-        emit(step);
+        steps.emit(step).await;
     }
 }
 
 /// Repeatedly fills dead ends (open cells with at most one open neighbour, other than the
 /// endpoints) in the source's region; what remains holds every route, and the shortest one is
 /// returned. Correct on mazes with loops.
-fn dead_end_filling_impl(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) -> Vec<Node> {
+pub(crate) async fn dead_end_filling_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
 
     let cols = maze.cols();
@@ -824,7 +754,7 @@ fn dead_end_filling_impl(
             continue;
         }
         region[index(node)] = false;
-        single_step(node, tracer, emit, needs_trace);
+        single_step(node, steps).await;
         for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
             let i = index(next);
             if region[i] {
@@ -856,20 +786,15 @@ fn dead_end_filling_impl(
 }
 
 pub fn wall_follower(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    wall_follower_impl(maze, source, destination, Hand::Right, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| wall_follower_impl(maze, source, destination, Hand::Right, steps).await)
 }
 
 pub fn wall_follower_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    let mut tracer = None;
-    wall_follower_impl(maze, source, destination, Hand::Right, &mut tracer, emit, true)
+    streamed(emit, async |steps| wall_follower_impl(maze, source, destination, Hand::Right, steps).await)
 }
 
 pub fn left_wall_follower(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    wall_follower_impl(maze, source, destination, Hand::Left, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| wall_follower_impl(maze, source, destination, Hand::Left, steps).await)
 }
 
 pub fn left_wall_follower_stream(
@@ -878,13 +803,12 @@ pub fn left_wall_follower_stream(
     destination: Node,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    wall_follower_impl(maze, source, destination, Hand::Left, &mut tracer, emit, true)
+    streamed(emit, async |steps| wall_follower_impl(maze, source, destination, Hand::Left, steps).await)
 }
 
 /// Which wall a follower keeps to.
 #[derive(Clone, Copy)]
-enum Hand {
+pub(crate) enum Hand {
     Right,
     Left,
 }
@@ -893,14 +817,12 @@ enum Hand {
 /// finishes on loop-free mazes; with loops it can circle forever around an island, in which
 /// case it gives up (empty path) when a (cell, heading) state repeats.
 #[allow(clippy::too_many_arguments)]
-fn wall_follower_impl(
+pub(crate) async fn wall_follower_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     hand: Hand,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
 
@@ -910,7 +832,7 @@ fn wall_follower_impl(
     let mut current = source;
     let mut back: Option<Node> = None;
 
-    wall_follower_step(&path, tracer, emit, needs_trace);
+    wall_follower_step(&path, steps).await;
     while current != destination {
         if !state_seen.insert((current, back)) {
             return Vec::new();
@@ -940,7 +862,7 @@ fn wall_follower_impl(
         }
         back = Some(current);
         current = next;
-        wall_follower_step(&path, tracer, emit, needs_trace);
+        wall_follower_step(&path, steps).await;
     }
     path
 }
@@ -952,9 +874,7 @@ pub fn beam_search(
     heu: NodeHeuFn,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    beam_search_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| beam_search_impl(maze, source, destination, heu, steps).await)
 }
 
 pub fn beam_search_stream(
@@ -964,18 +884,15 @@ pub fn beam_search_stream(
     heu: NodeHeuFn,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    beam_search_impl(maze, source, destination, heu, &mut tracer, emit, true)
+    streamed(emit, async |steps| beam_search_impl(maze, source, destination, heu, steps).await)
 }
 
-fn beam_search_impl(
+pub(crate) async fn beam_search_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
 
@@ -990,7 +907,7 @@ fn beam_search_impl(
         let mut next_candidates: Vec<Node> = Vec::new();
 
         for current in current_layer {
-            emit_step(current, &parent, tracer, emit, needs_trace);
+            emit_step(current, &parent, steps).await;
 
             if current == destination {
                 return reconstruct_path(destination, &parent);
@@ -1022,9 +939,7 @@ pub fn greedy_best_first(
     heu: NodeHeuFn,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    greedy_best_first_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
+    traced(tracer, async |steps| greedy_best_first_impl(maze, source, destination, heu, steps).await)
 }
 
 pub fn greedy_best_first_stream(
@@ -1034,18 +949,15 @@ pub fn greedy_best_first_stream(
     heu: NodeHeuFn,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    greedy_best_first_impl(maze, source, destination, heu, &mut tracer, emit, true)
+    streamed(emit, async |steps| greedy_best_first_impl(maze, source, destination, heu, steps).await)
 }
 
-fn greedy_best_first_impl(
+pub(crate) async fn greedy_best_first_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
 
@@ -1068,7 +980,7 @@ fn greedy_best_first_impl(
             continue;
         }
 
-        emit_step(current, &parent, tracer, emit, needs_trace);
+        emit_step(current, &parent, steps).await;
 
         if current == destination {
             return reconstruct_path(destination, &parent);
@@ -1100,8 +1012,7 @@ pub fn a_star_stream(
     heu: NodeHeuFn,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    weighted_traverse_emit(maze, source, destination, heu, 1.0, &mut tracer, emit)
+    weighted_traverse_emit(maze, source, destination, heu, 1.0, emit)
 }
 
 /// A* with the heuristic counted `weight` times. A weight above 1 usually visits fewer cells;
@@ -1125,8 +1036,7 @@ pub fn weighted_a_star_stream(
     weight: f32,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    let mut tracer = None;
-    weighted_traverse_emit(maze, source, destination, heu, weight, &mut tracer, emit)
+    weighted_traverse_emit(maze, source, destination, heu, weight, emit)
 }
 
 #[cfg(test)]

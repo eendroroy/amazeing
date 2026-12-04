@@ -3,7 +3,9 @@
 use crate::cli::ColorScheme;
 use crate::engine::{Progress, Selection, SolveOptions, SolveReport, SolverKind, Solving, solve_report};
 use crate::gui::canvas::Canvas;
+use crate::gui::session::FRAME_BUDGET;
 use crate::maze::Maze;
+use web_time::Instant;
 
 pub(super) const MIN_LANES: usize = 2;
 pub(super) const MAX_LANES: usize = 4;
@@ -95,12 +97,12 @@ impl Race {
         let whole = self.budget.floor() as usize;
         self.budget -= whole as f32;
 
+        let started = Instant::now();
         for _ in 0..whole {
-            // Only the lanes with the fewest steps move, so a slow worker cannot fall behind.
+            // Only the lanes with the fewest steps move, so that all stay level.
             let running = self.lanes.iter().filter(|lane| lane.run.is_running());
             let Some(round) = running.map(|lane| lane.steps).min() else { return };
             let place = self.lanes.iter().filter(|lane| lane.place.is_some()).count() + 1;
-            let mut waiting = false;
             for lane in &mut self.lanes {
                 if !lane.run.is_running() || lane.steps > round {
                     continue;
@@ -111,12 +113,11 @@ impl Race {
                     lane.steps += 1;
                     lane.canvas.apply(&marks);
                 }
-                match progress {
-                    Progress::Running => waiting |= marks.is_empty(),
-                    Progress::Finished(_) | Progress::Failed => lane.place = Some(place),
+                if matches!(progress, Progress::Finished(_) | Progress::Failed) {
+                    lane.place = Some(place);
                 }
             }
-            if waiting {
+            if started.elapsed() >= FRAME_BUDGET {
                 break;
             }
         }

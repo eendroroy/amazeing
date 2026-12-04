@@ -1,4 +1,4 @@
-use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_stream, spawn_all_paths};
+use crate::engine::dispatch::{SolveOptions, solve_maze, solve_run, spawn_all_paths};
 use crate::engine::playback::{Playback, Progress};
 use crate::engine::{Mark, Marks, Selection, SolverKind};
 use crate::maze::paths::AllPaths;
@@ -86,11 +86,7 @@ impl Solving {
         };
         self.trace.clear();
         self.focus = Some(source);
-        // A random walk takes many times more steps than there are cells, so keep them short.
-        let walks = matches!(options.solver, SolverKind::RandomMouse | SolverKind::Pledge);
-        let size = if walks { usize::MAX } else { maze.rows() * maze.cols() };
-        self.playback
-            .start(size, move |emit| solve_maze_stream(&maze, source, destination, &options, emit));
+        self.playback.start(solve_run(maze, source, destination, options));
         true
     }
 

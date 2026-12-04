@@ -9,6 +9,7 @@ pub mod node;
 pub mod paths;
 pub mod random;
 pub mod solver;
+pub mod steps;
 pub mod structure;
 pub mod terrain;
 pub mod tiling;

@@ -28,6 +28,9 @@ const GRADIENT_STEPS: f32 = 32.0;
 /// Screen distance between the samples of a fast paint stroke.
 const STROKE_SPACING: f32 = 3.0;
 
+/// A cell, by its index, and what was highlighted on it before and after a step.
+pub(super) type Change = (usize, Option<Mark>, Option<Mark>);
+
 /// What the pointer did on the canvas this frame.
 #[derive(Default)]
 pub(super) struct Pointed {
@@ -110,6 +113,34 @@ impl Canvas {
 
     pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
         self.scheme = scheme.clone();
+        self.mesh = None;
+    }
+
+    #[cfg(test)]
+    pub(super) fn marks(&self) -> &[Option<Mark>] {
+        &self.marks
+    }
+
+    /// Like [`Self::apply`], returning what changed so that it can be undone.
+    pub(super) fn apply_recorded(&mut self, marks: &[(Node, Mark)]) -> Vec<Change> {
+        let cols = self.maze.cols();
+        let changes = marks.iter().map(|&(node, mark)| {
+            let index = node.row * cols + node.col;
+            let old = self.marks[index].replace(mark);
+            (index, old, Some(mark))
+        });
+        let changes = changes.collect();
+        self.mesh = None;
+        changes
+    }
+
+    /// Undoes recorded changes, or makes them again.
+    pub(super) fn replay(&mut self, changes: &[Change], backwards: bool) {
+        if backwards {
+            changes.iter().rev().for_each(|&(index, old, _)| self.marks[index] = old);
+        } else {
+            changes.iter().for_each(|&(index, _, new)| self.marks[index] = new);
+        }
         self.mesh = None;
     }
 

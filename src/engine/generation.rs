@@ -1,4 +1,4 @@
-use crate::engine::dispatch::{GenerateOptions, generate_maze_stream};
+use crate::engine::dispatch::{GenerateOptions, generation_run};
 use crate::engine::playback::{Playback, Progress};
 use crate::engine::{Mark, Marks, Selection};
 use crate::maze::{Maze, Node, Trace};
@@ -38,17 +38,14 @@ impl Generation {
     }
 
     /// Starts generating if enough cells are selected.
-    pub(crate) fn start(&mut self, mut maze: Maze, selection: &Selection, options: GenerateOptions) -> bool {
+    pub(crate) fn start(&mut self, maze: Maze, selection: &Selection, options: GenerateOptions) -> bool {
         if !options.can_start(selection) || options.generator.refusal(&maze, selection.sources.len()).is_some() {
             return false;
         }
         self.walkers.clear();
         self.focus = selection.source();
-        let selection = selection.clone();
-        self.playback.start(maze.rows() * maze.cols(), move |emit| {
-            generate_maze_stream(&mut maze, &selection.sources, selection.destination, &options, emit);
-            maze
-        });
+        let run = generation_run(maze, selection.sources.clone(), selection.destination, options);
+        self.playback.start(run);
         true
     }
 

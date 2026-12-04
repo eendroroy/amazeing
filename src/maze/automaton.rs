@@ -5,6 +5,7 @@ use super::helper::{emit_step, validate_node};
 use super::random::Random;
 use super::types::{Trace, Tracer};
 use super::{BLOCK, Maze, Node, NodeFactory, OPEN, VOID};
+use crate::maze::steps::{Emitter, streamed, traced};
 use std::collections::{HashMap, VecDeque};
 
 /// Which walls stay standing. A wall appears beside exactly three walls in both rules.
@@ -20,9 +21,7 @@ pub enum Rule {
 const ROUNDS: usize = 100;
 
 pub fn cellular(maze: &mut Maze, random: &mut Random, sources: &[Node], rule: Rule, tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    cellular_impl(maze, random, sources, rule, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| cellular_impl(maze, random, sources, rule, steps).await)
 }
 
 pub fn cellular_stream(
@@ -32,21 +31,12 @@ pub fn cellular_stream(
     rule: Rule,
     emit: &mut dyn FnMut(Trace),
 ) {
-    let mut tracer = None;
-    cellular_impl(maze, random, sources, rule, &mut tracer, emit, true);
+    streamed(emit, async |steps| cellular_impl(maze, random, sources, rule, steps).await)
 }
 
 /// Runs the automaton from random walls, tunnels between the separate areas it leaves, then
 /// shows the result spreading out from the sources.
-fn cellular_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    rule: Rule,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn cellular_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], rule: Rule, steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     if sources.is_empty() {
         return;
@@ -79,7 +69,7 @@ fn cellular_impl(
         }
     }
     while let Some(node) = queue.pop_front() {
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
         for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
             if !std::mem::replace(&mut reached[next.row * cols + next.col], true) {
                 parent.insert(next, node);

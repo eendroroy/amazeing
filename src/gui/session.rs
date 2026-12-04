@@ -10,11 +10,16 @@ use crate::engine::{
 };
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::Canvas;
+use crate::gui::history::History;
 use crate::maze::heuristics::dijkstra_heuristic;
 use crate::maze::{Maze, Node, OPEN, Rank, Terrain, UnitShape, VOID};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use web_time::Instant;
+
+/// How long one frame may spend taking steps. A run is worked out as it is shown, so this keeps
+/// the window responsive when steps are slow.
+pub(super) const FRAME_BUDGET: Duration = Duration::from_millis(12);
 
 /// Time added to a walk for each time the chaser reaches the walker.
 pub(super) const CATCH_PENALTY: Duration = Duration::from_secs(10);
@@ -75,6 +80,8 @@ pub(super) struct Session {
     pub(super) steps: usize,
     /// Steps asked for while paused and not yet taken.
     owed: usize,
+    /// The shown steps of the run in progress.
+    history: History,
     /// Statistics of the shown solve.
     pub(super) report: Option<SolveReport>,
     /// Heatmap levels of the shown solve.
@@ -112,6 +119,7 @@ impl Session {
             budget: 0.0,
             steps: 0,
             owed: 0,
+            history: History::default(),
             report: None,
             heat: vec![],
             play: None,
@@ -436,6 +444,18 @@ impl Session {
         }
     }
 
+    pub(super) fn can_step_back(&self) -> bool {
+        self.is_running() && self.is_paused() && self.history.can_go_back()
+    }
+
+    /// Takes the latest step of a paused run off the screen. Going forward again shows it again.
+    pub(super) fn step_back(&mut self) {
+        if self.can_step_back() && self.history.back(&mut self.canvas) {
+            self.steps -= 1;
+            self.owed = 0;
+        }
+    }
+
     /// Statistics of the maze, once there is one.
     pub(super) fn maze_stats(&mut self) -> Option<MazeStats> {
         if self.draft {
@@ -529,6 +549,7 @@ impl Session {
         self.steps = 0;
         self.budget = 0.0;
         self.owed = 0;
+        self.history.clear();
         self.report = None;
         self.heat.clear();
         self.play = None;
@@ -622,6 +643,7 @@ impl Session {
         if run.start(self.canvas.maze.clone(), &self.selection, options) {
             self.before_run = Some(self.canvas.maze.clone());
             self.steps = 0;
+            self.history.clear();
             self.message = None;
             self.run = Run::Generating(run);
         }
@@ -631,6 +653,7 @@ impl Session {
         self.canvas.set_maze(maze);
         self.stats = None;
         self.owed = 0;
+        self.history.clear();
         self.canvas.apply(&self.selection.marks());
         self.draft = false;
         self.unsaved = true;
@@ -661,6 +684,7 @@ impl Session {
 
     fn advance(&mut self, whole: usize, options: SolveOptions) {
         let mut solved = false;
+        let started = Instant::now();
 
         match &mut self.run {
             Run::Idle => {
@@ -676,15 +700,19 @@ impl Session {
                 if !run.is_running() {
                     return;
                 }
-                // One at a time, to count the steps that actually arrive.
+                // One at a time, to count the steps that show something.
                 for _ in 0..whole {
+                    if self.history.forward(&mut self.canvas) {
+                        self.steps += 1;
+                        continue;
+                    }
                     let (marks, progress) = run.poll(1, &self.selection);
                     if !marks.is_empty() {
                         self.steps += 1;
-                        self.canvas.apply(&marks);
+                        self.history.record(self.canvas.apply_recorded(&marks));
                     }
                     match progress {
-                        Progress::Running if marks.is_empty() => break,
+                        Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
                         Progress::Running => {}
                         Progress::Finished(maze) => {
                             self.finish_generation(maze);
@@ -706,15 +734,20 @@ impl Session {
                     return;
                 }
                 for _ in 0..whole {
+                    if self.history.forward(&mut self.canvas) {
+                        self.steps += 1;
+                        continue;
+                    }
                     let (marks, progress) = run.poll(1, &self.canvas.maze, &self.selection, options);
                     if !marks.is_empty() {
                         self.steps += 1;
-                        self.canvas.apply(&marks);
+                        self.history.record(self.canvas.apply_recorded(&marks));
                     }
                     match progress {
-                        Progress::Running if marks.is_empty() => break,
+                        Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
                         Progress::Running => {}
                         Progress::Finished(path) => {
+                            self.history.clear();
                             solved = true;
                             self.message = Some(if path.is_empty() {
                                 "No path found.".to_owned()
@@ -834,6 +867,49 @@ mod tests {
         animated.animate_generate(generate_options());
         finish(&mut animated);
         assert_eq!(instant.canvas.maze.data, animated.canvas.maze.data);
+    }
+
+    #[test]
+    fn a_paused_run_steps_back_and_forward_over_what_it_showed() {
+        for solving in [false, true] {
+            let mut session = draft();
+            if solving {
+                session.pick_for_solving((4, 4), false, SOLVE);
+                session.generate(generate_options());
+                let open = open_cells(&session.canvas.maze);
+                session.clear_selection();
+                session.pick_for_solving(open[0], false, SOLVE);
+                session.pick_for_solving(*open.last().unwrap(), true, SOLVE);
+                session.animate_solve(SOLVE);
+            } else {
+                session.animate_generate(generate_options());
+            }
+            session.toggle_pause();
+            assert!(!session.can_step_back());
+            let mut shown = vec![session.canvas.marks().to_vec()];
+            for _ in 0..4 {
+                session.step();
+                settle(&mut session);
+                shown.push(session.canvas.marks().to_vec());
+            }
+            for taken in (0..4).rev() {
+                session.step_back();
+                assert_eq!(session.steps, taken);
+                assert_eq!(session.canvas.marks(), shown[taken], "solving {solving} step {taken}");
+            }
+            assert!(!session.can_step_back());
+            // Two of the old steps again, then on past them.
+            for (taken, marks) in shown.iter().enumerate().skip(1) {
+                session.step();
+                settle(&mut session);
+                assert_eq!((session.steps, session.canvas.marks()), (taken, marks.as_slice()));
+            }
+            session.step();
+            settle(&mut session);
+            assert_eq!(session.steps, 5);
+            session.stop();
+            assert!(!session.can_step_back());
+        }
     }
 
     /// Waits for owed steps to be taken.

@@ -1,4 +1,5 @@
-use super::{Maze, Node, OPEN, Rank, Trace, Tracer};
+use super::{Maze, Node, OPEN, Rank, Trace};
+use crate::maze::steps::Emitter;
 use std::cell::Cell;
 use std::collections::HashMap;
 
@@ -9,23 +10,13 @@ thread_local! {
 /// Runs `work` with trace steps cut down to the cell just reached. Building whole routes at
 /// every step is far too slow on large mazes when only the visited cells matter.
 pub(crate) fn frontier_only<T>(work: impl FnOnce() -> T) -> T {
-    limited(1, work)
-}
-
-/// Runs `work` with trace steps cut down to the cell just reached and the one before it, enough
-/// to rebuild the routes later without keeping every one of them.
-pub(crate) fn linked_only<T>(work: impl FnOnce() -> T) -> T {
-    limited(2, work)
-}
-
-fn limited<T>(limit: usize, work: impl FnOnce() -> T) -> T {
     struct Restore(usize);
     impl Drop for Restore {
         fn drop(&mut self) {
             TRACE_LIMIT.set(self.0);
         }
     }
-    let _restore = Restore(TRACE_LIMIT.replace(limit));
+    let _restore = Restore(TRACE_LIMIT.replace(1));
     work()
 }
 
@@ -34,19 +25,10 @@ pub(crate) fn trace_limit() -> usize {
     TRACE_LIMIT.get()
 }
 
-pub(crate) fn emit_step(
-    current: Node,
-    parent: &HashMap<Node, Node>,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
-    if needs_trace {
+pub(crate) async fn emit_step(current: Node, parent: &HashMap<Node, Node>, steps: &Emitter) {
+    if steps.wants() {
         let step = reconstruct_trace_path(current, parent);
-        if let Some(tracer) = tracer {
-            tracer.push(step.clone());
-        }
-        emit(step);
+        steps.emit(step).await;
     }
 }
 

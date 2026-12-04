@@ -15,7 +15,6 @@ mod procedure;
 mod selection;
 mod solving;
 mod stats;
-mod worker;
 
 pub(crate) use blank::blank_maze;
 pub(crate) use blank::middle_cell;

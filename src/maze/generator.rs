@@ -4,6 +4,7 @@ use super::types::{Trace, Tracer};
 use super::{BLOCK, Maze, Node, NodeHeuFn, OPEN};
 use crate::maze::node::DNodeWeighted;
 use crate::maze::random::Random;
+use crate::maze::steps::{Emitter, streamed, traced};
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
 fn randomized_priority(random: &mut Random, cost: u32, heuristic: u32, jumble_factor: u32) -> u32 {
@@ -13,24 +14,14 @@ fn randomized_priority(random: &mut Random, cost: u32, heuristic: u32, jumble_fa
 }
 
 pub fn bfs(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    bfs_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| bfs_impl(maze, random, sources, steps).await)
 }
 
 pub fn bfs_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    bfs_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| bfs_impl(maze, random, sources, steps).await)
 }
 
-fn bfs_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn bfs_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| {
         validate_node(maze, *source);
     });
@@ -52,7 +43,7 @@ fn bfs_impl(
 
         if neighbour_count >= maze.unit_shape.sides(current) - 1 {
             maze[current] = OPEN;
-            emit_step(current, &parent, tracer, emit, needs_trace);
+            emit_step(current, &parent, steps).await;
             for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
                 parent.insert(next, current);
                 storage.push(next);
@@ -62,35 +53,22 @@ fn bfs_impl(
 }
 
 pub fn dfs(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    dfs_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| dfs_impl(maze, random, sources, steps).await)
 }
 
 pub fn dfs_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    dfs_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| dfs_impl(maze, random, sources, steps).await)
 }
 
 pub fn prim(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    prim_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| prim_impl(maze, random, sources, steps).await)
 }
 
 pub fn prim_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    prim_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| prim_impl(maze, random, sources, steps).await)
 }
 
-fn prim_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn prim_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     if sources.is_empty() {
         return;
     }
@@ -110,7 +88,7 @@ fn prim_impl(
         visited.insert(*source);
         maze[*source] = OPEN;
 
-        emit_step(*source, &parent, tracer, emit, needs_trace);
+        emit_step(*source, &parent, steps).await;
 
         for n in source.neighbours_block_iter(maze, &maze.unit_shape) {
             frontier.push((n, *source));
@@ -136,7 +114,7 @@ fn prim_impl(
         visited.insert(current);
         maze[current] = OPEN;
 
-        emit_step(current, &parent, tracer, emit, needs_trace);
+        emit_step(current, &parent, steps).await;
 
         for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
             if !visited.contains(&next) {
@@ -155,9 +133,7 @@ pub fn beam_search(
     jumble_factor: u32,
     tracer: &mut Option<Tracer>,
 ) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    beam_search_impl(maze, random, sources, destination, heu, jumble_factor, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| beam_search_impl(maze, random, sources, destination, heu, jumble_factor, steps).await)
 }
 
 pub fn beam_search_stream(
@@ -169,21 +145,18 @@ pub fn beam_search_stream(
     jumble_factor: u32,
     emit: &mut dyn FnMut(Trace),
 ) {
-    let mut tracer = None;
-    beam_search_impl(maze, random, sources, destination, heu, jumble_factor, &mut tracer, emit, true);
+    streamed(emit, async |steps| beam_search_impl(maze, random, sources, destination, heu, jumble_factor, steps).await)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn beam_search_impl(
+pub(crate) async fn beam_search_impl(
     maze: &mut Maze,
     random: &mut Random,
     sources: &[Node],
     destination: Node,
     heu: NodeHeuFn,
     jumble_factor: u32,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) {
     const BEAM_WIDTH: usize = 16;
 
@@ -197,7 +170,7 @@ fn beam_search_impl(
     for source in sources {
         discovered.insert(*source);
         maze[*source] = OPEN;
-        emit_step(*source, &parent, tracer, emit, needs_trace);
+        emit_step(*source, &parent, steps).await;
 
         for next in source.neighbours_block_iter(maze, &maze.unit_shape) {
             frontier.push((next, *source));
@@ -240,7 +213,7 @@ fn beam_search_impl(
             maze[node] = OPEN;
             carved_any = true;
 
-            emit_step(node, &parent, tracer, emit, needs_trace);
+            emit_step(node, &parent, steps).await;
 
             for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
                 frontier.push((next, node));
@@ -260,7 +233,7 @@ fn beam_search_impl(
                 parent.insert(node, connector);
                 maze[node] = OPEN;
 
-                emit_step(node, &parent, tracer, emit, needs_trace);
+                emit_step(node, &parent, steps).await;
 
                 for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
                     frontier.push((next, node));
@@ -274,14 +247,7 @@ fn beam_search_impl(
     }
 }
 
-fn dfs_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn dfs_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| {
         validate_node(maze, *source);
     });
@@ -310,7 +276,7 @@ fn dfs_impl(
                 if neighbours.len() >= maze.unit_shape.sides(current) - 1 {
                     random.shuffle(&mut neighbours);
                     maze[current] = OPEN;
-                    emit_step(current, &parent, tracer, emit, needs_trace);
+                    emit_step(current, &parent, steps).await;
                     for next in neighbours {
                         parent.insert(next, current);
                         storage.push_back(next);
@@ -343,9 +309,7 @@ pub fn growing_tree_mixed(
     mix: u8,
     tracer: &mut Option<Tracer>,
 ) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    growing_tree_impl(maze, random, sources, mix, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| growing_tree_impl(maze, random, sources, mix, steps).await)
 }
 
 pub fn growing_tree_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
@@ -359,8 +323,7 @@ pub fn growing_tree_mixed_stream(
     mix: u8,
     emit: &mut dyn FnMut(Trace),
 ) {
-    let mut tracer = None;
-    growing_tree_impl(maze, random, sources, mix, &mut tracer, emit, true);
+    streamed(emit, async |steps| growing_tree_impl(maze, random, sources, mix, steps).await)
 }
 
 /// The next candidate: the newest `mix` percent of the time, otherwise any of them. The usual
@@ -379,14 +342,12 @@ fn take_candidate(candidates: &mut Vec<Node>, random: &mut Random, mix: u8) -> N
 }
 
 /// Growing tree: picks the newest candidate (DFS-like) or a random one (Prim-like).
-fn growing_tree_impl(
+pub(crate) async fn growing_tree_impl(
     maze: &mut Maze,
     random: &mut Random,
     sources: &[Node],
     mix: u8,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) {
     sources.iter().for_each(|source| validate_node(maze, *source));
 
@@ -396,7 +357,7 @@ fn growing_tree_impl(
     for source in sources {
         if maze[*source] == BLOCK {
             maze[*source] = OPEN;
-            emit_step(*source, &parent, tracer, emit, needs_trace);
+            emit_step(*source, &parent, steps).await;
             for node in source.neighbours_block(maze, &maze.unit_shape) {
                 parent.insert(node, *source);
                 candidates.push(node);
@@ -410,7 +371,7 @@ fn growing_tree_impl(
             continue;
         }
         maze[current] = OPEN;
-        emit_step(current, &parent, tracer, emit, needs_trace);
+        emit_step(current, &parent, steps).await;
         let mut next: Vec<Node> = current.neighbours_block(maze, &maze.unit_shape);
         random.shuffle(&mut next);
         for node in next {
@@ -421,36 +382,26 @@ fn growing_tree_impl(
 }
 
 pub fn hunt_and_kill(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    hunt_and_kill_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| hunt_and_kill_impl(maze, random, sources, steps).await)
 }
 
 pub fn hunt_and_kill_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    hunt_and_kill_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| hunt_and_kill_impl(maze, random, sources, steps).await)
 }
 
 /// Hunt-and-kill: random walks that stop when boxed in, then a row-major scan "hunts" for a
 /// blocked cell next to the maze and resumes from it. Produces long winding corridors.
-fn hunt_and_kill_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn hunt_and_kill_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
 
     let mut parent: HashMap<Node, Node> = HashMap::new();
     let (rows, cols) = (maze.rows(), maze.cols());
     let factory = crate::maze::NodeFactory::new(rows, cols);
 
-    let mut walk_from = |maze: &mut Maze, random: &mut Random, start: Node, parent: &mut HashMap<Node, Node>| {
+    let walk_from = async |maze: &mut Maze, random: &mut Random, start: Node, parent: &mut HashMap<Node, Node>| {
         let mut current = start;
         maze[current] = OPEN;
-        emit_step(current, parent, tracer, emit, needs_trace);
+        emit_step(current, parent, steps).await;
         loop {
             let options: Vec<Node> = current
                 .neighbours_block_iter(maze, &maze.unit_shape)
@@ -462,14 +413,14 @@ fn hunt_and_kill_impl(
             let next = options[random.below(options.len())];
             parent.insert(next, current);
             maze[next] = OPEN;
-            emit_step(next, parent, tracer, emit, needs_trace);
+            emit_step(next, parent, steps).await;
             current = next;
         }
     };
 
     for source in sources {
         if maze[*source] == BLOCK {
-            walk_from(maze, random, *source, &mut parent);
+            walk_from(maze, random, *source, &mut parent).await;
         }
     }
 
@@ -481,31 +432,21 @@ fn hunt_and_kill_impl(
         let Some(node) = hunted else { return };
         let anchor = node.neighbours_open_iter(maze, &maze.unit_shape).next().unwrap();
         parent.insert(node, anchor);
-        walk_from(maze, random, node, &mut parent);
+        walk_from(maze, random, node, &mut parent).await;
     }
 }
 
 pub fn random_walk(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    random_walk_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| random_walk_impl(maze, random, sources, steps).await)
 }
 
 pub fn random_walk_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    random_walk_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| random_walk_impl(maze, random, sources, steps).await)
 }
 
 /// Wanders from each source, carving as it goes. When boxed in, it starts again from a cell
 /// picked at random among those passed by, unlike hunt-and-kill's scan from the top.
-fn random_walk_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn random_walk_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
 
     let mut parent: HashMap<Node, Node> = HashMap::new();
@@ -535,7 +476,7 @@ fn random_walk_impl(
         }
         loop {
             maze[current] = OPEN;
-            emit_step(current, &parent, tracer, emit, needs_trace);
+            emit_step(current, &parent, steps).await;
             let options: Vec<Node> = current
                 .neighbours_block_iter(maze, &maze.unit_shape)
                 .filter(|node| can_carve(maze, *node))
@@ -556,28 +497,18 @@ fn random_walk_impl(
 }
 
 pub fn loop_erased_walk(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    loop_erased_walk_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| loop_erased_walk_impl(maze, random, sources, steps).await)
 }
 
 pub fn loop_erased_walk_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    loop_erased_walk_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| loop_erased_walk_impl(maze, random, sources, steps).await)
 }
 
 /// Wilson's method adapted to blocked cells: walk from somewhere untouched until the maze is one
 /// step away, forgetting any loop on the way, then carve the walk. A walk also forgets back to
 /// an earlier cell when it brushes past it, so that carving never closes a loop. This does not
 /// sample mazes uniformly as the original does. What no walk reached is filled in at the end.
-fn loop_erased_walk_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn loop_erased_walk_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     if sources.is_empty() {
         return;
@@ -601,7 +532,7 @@ fn loop_erased_walk_impl(
     for &source in sources {
         if maze[source] == BLOCK {
             maze[source] = OPEN;
-            emit_step(source, &parent, tracer, emit, needs_trace);
+            emit_step(source, &parent, steps).await;
         }
     }
 
@@ -666,7 +597,7 @@ fn loop_erased_walk_impl(
                 parent.insert(node, anchor);
             }
             maze[node] = OPEN;
-            emit_step(node, &parent, tracer, emit, needs_trace);
+            emit_step(node, &parent, steps).await;
         }
     }
 
@@ -681,7 +612,7 @@ fn loop_erased_walk_impl(
             parent.insert(node, anchor);
         }
         maze[node] = OPEN;
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
         edge.extend(node.neighbours_block_iter(maze, &maze.unit_shape));
     }
 }
@@ -736,14 +667,11 @@ impl Rooms {
 macro_rules! forms {
     ($plain:ident, $stream:ident, $implementation:ident) => {
         pub fn $plain(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-            let needs_trace = tracer.is_some();
-            let mut noop = |_| {};
-            $implementation(maze, random, sources, tracer, &mut noop, needs_trace);
+            traced(tracer, async |steps| $implementation(maze, random, sources, steps).await)
         }
 
         pub fn $stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-            let mut tracer = None;
-            $implementation(maze, random, sources, &mut tracer, emit, true);
+            streamed(emit, async |steps| $implementation(maze, random, sources, steps).await)
         }
     };
 }
@@ -756,9 +684,7 @@ forms!(spiral, spiral_stream, spiral_impl);
 forms!(unicursal, unicursal_stream, unicursal_impl);
 
 pub fn growing_forest(maze: &mut Maze, random: &mut Random, sources: &[Node], mix: u8, tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    growing_forest_impl(maze, random, sources, mix, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| growing_forest_impl(maze, random, sources, mix, steps).await)
 }
 
 pub fn growing_forest_stream(
@@ -768,20 +694,17 @@ pub fn growing_forest_stream(
     mix: u8,
     emit: &mut dyn FnMut(Trace),
 ) {
-    let mut tracer = None;
-    growing_forest_impl(maze, random, sources, mix, &mut tracer, emit, true);
+    streamed(emit, async |steps| growing_forest_impl(maze, random, sources, mix, steps).await)
 }
 
 /// Growing forest: many trees grow from scattered cells at once, and a cell touching different
 /// trees joins them. Cells never touch the same tree twice, so no loop closes.
-fn growing_forest_impl(
+pub(crate) async fn growing_forest_impl(
     maze: &mut Maze,
     random: &mut Random,
     sources: &[Node],
     mix: u8,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) {
     /// Cells for each tree that is planted besides the sources.
     const SPACING: usize = 60;
@@ -809,7 +732,7 @@ fn growing_forest_impl(
         // A tree starts clear of the others.
         if maze[node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).next().is_none() {
             maze[node] = OPEN;
-            emit_step(node, &parent, tracer, emit, needs_trace);
+            emit_step(node, &parent, steps).await;
             for next in node.neighbours_block(maze, &maze.unit_shape) {
                 parent.insert(next, node);
                 candidates.push(next);
@@ -834,7 +757,7 @@ fn growing_forest_impl(
         for &node in &around {
             trees.union(index(current), index(node));
         }
-        emit_step(current, &parent, tracer, emit, needs_trace);
+        emit_step(current, &parent, steps).await;
         let mut next: Vec<Node> = current.neighbours_block(maze, &maze.unit_shape);
         random.shuffle(&mut next);
         for node in next {
@@ -843,42 +766,28 @@ fn growing_forest_impl(
         }
     }
 
-    keep_reached_and_regrow(maze, random, sources, &mut parent, tracer, emit, needs_trace);
+    keep_reached_and_regrow(maze, random, sources, &mut parent, steps).await;
 }
 
 /// Opens a chain of neighbouring rooms, with the passages between them.
-fn open_chain(
-    maze: &mut Maze,
-    rooms: &Rooms,
-    chain: impl IntoIterator<Item = (usize, usize)>,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+async fn open_chain(maze: &mut Maze, rooms: &Rooms, chain: impl IntoIterator<Item = (usize, usize)>, steps: &Emitter) {
     let parent = HashMap::new();
-    let mut open = |maze: &mut Maze, node: Node| {
+    let open = async |maze: &mut Maze, node: Node| {
         maze[node] = OPEN;
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
     };
     let mut previous = None;
     for room in chain {
         if let Some(previous) = previous {
-            open(maze, rooms.between(previous, room));
+            open(maze, rooms.between(previous, room)).await;
         }
-        open(maze, rooms.at(2 * room.0, 2 * room.1));
+        open(maze, rooms.at(2 * room.0, 2 * room.1)).await;
         previous = Some(room);
     }
 }
 
 /// One corridor winding from the first room to the middle.
-fn spiral_impl(
-    maze: &mut Maze,
-    _random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn spiral_impl(maze: &mut Maze, _random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     let Some(&source) = sources.first() else { return };
     let rooms = Rooms::new(maze, source);
@@ -899,20 +808,13 @@ fn spiral_impl(
             left += 1;
         }
     }
-    open_chain(maze, &rooms, chain, tracer, emit, needs_trace);
+    open_chain(maze, &rooms, chain, steps).await;
 }
 
 /// A single path with no junctions: a random tree joins blocks of two by two rooms, the walk
 /// around that tree visits every room of every block once, and the round is cut at one place.
 /// A row or column of rooms left over by an odd count is not used. Needs four rows and columns.
-fn unicursal_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn unicursal_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     let Some(&source) = sources.first() else { return };
     let rooms = Rooms::new(maze, source);
@@ -994,35 +896,28 @@ fn unicursal_impl(
         };
         (previous, current) = (current, next);
     }
-    open_chain(maze, &rooms, chain, tracer, emit, needs_trace);
+    open_chain(maze, &rooms, chain, steps).await;
 }
 
 /// Every room links to the one above it or the one to its left, chosen at random.
-fn binary_tree_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn binary_tree_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     let Some(&source) = sources.first() else { return };
     let rooms = Rooms::new(maze, source);
     let parent = HashMap::new();
-    let mut open = |maze: &mut Maze, node: Node| {
+    let open = async |maze: &mut Maze, node: Node| {
         maze[node] = OPEN;
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
     };
 
     for row in 0..rooms.rows {
         for col in 0..rooms.cols {
-            open(maze, rooms.at(2 * row, 2 * col));
+            open(maze, rooms.at(2 * row, 2 * col)).await;
             let up = row > 0 && (col == 0 || random.coin());
             if up {
-                open(maze, rooms.at(2 * row - 1, 2 * col));
+                open(maze, rooms.at(2 * row - 1, 2 * col)).await;
             } else if col > 0 {
-                open(maze, rooms.at(2 * row, 2 * col - 1));
+                open(maze, rooms.at(2 * row, 2 * col - 1)).await;
             }
         }
     }
@@ -1031,21 +926,14 @@ fn binary_tree_impl(
 /// Eller: works row by row, knowing which rooms of the row are already connected. Neighbours
 /// from different sets may be joined, every set continues downwards at least once, and the last
 /// row joins whatever is still apart.
-fn eller_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn eller_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     let Some(&source) = sources.first() else { return };
     let rooms = Rooms::new(maze, source);
     let parent = HashMap::new();
-    let mut open = |maze: &mut Maze, node: Node| {
+    let open = async |maze: &mut Maze, node: Node| {
         maze[node] = OPEN;
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
     };
     let mut sets = crate::maze::cycles::Components::new(rooms.rows * rooms.cols);
     let index = |row: usize, col: usize| row * rooms.cols + col;
@@ -1053,10 +941,10 @@ fn eller_impl(
     for row in 0..rooms.rows {
         let last = row + 1 == rooms.rows;
         for col in 0..rooms.cols {
-            open(maze, rooms.at(2 * row, 2 * col));
+            open(maze, rooms.at(2 * row, 2 * col)).await;
             if col > 0 && sets.root(index(row, col)) != sets.root(index(row, col - 1)) && (last || random.coin()) {
                 sets.union(index(row, col), index(row, col - 1));
-                open(maze, rooms.at(2 * row, 2 * col - 1));
+                open(maze, rooms.at(2 * row, 2 * col - 1)).await;
             }
         }
         if last {
@@ -1069,7 +957,7 @@ fn eller_impl(
             for (position, &(_, col)) in set.iter().enumerate() {
                 if position == sure || random.coin() {
                     sets.union(index(row, col), index(row + 1, col));
-                    open(maze, rooms.at(2 * row + 1, 2 * col));
+                    open(maze, rooms.at(2 * row + 1, 2 * col)).await;
                 }
             }
         }
@@ -1078,27 +966,20 @@ fn eller_impl(
 
 /// Aldous-Broder: wanders over the rooms at random and carves the way into each room it enters
 /// for the first time. Every maze on the rooms is equally likely.
-fn aldous_broder_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn aldous_broder_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     let Some(&source) = sources.first() else { return };
     let rooms = Rooms::new(maze, source);
     let parent = HashMap::new();
-    let mut open = |maze: &mut Maze, node: Node| {
+    let open = async |maze: &mut Maze, node: Node| {
         maze[node] = OPEN;
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
     };
 
     let mut visited = vec![false; rooms.rows * rooms.cols];
     let mut room = (source.row / 2, source.col / 2);
     visited[room.0 * rooms.cols + room.1] = true;
-    open(maze, source);
+    open(maze, source).await;
     let mut remaining = visited.len() - 1;
     let mut around = Vec::with_capacity(4);
     while remaining > 0 {
@@ -1109,8 +990,8 @@ fn aldous_broder_impl(
         if !*seen {
             *seen = true;
             remaining -= 1;
-            open(maze, rooms.between(room, next));
-            open(maze, rooms.at(2 * next.0, 2 * next.1));
+            open(maze, rooms.between(room, next)).await;
+            open(maze, rooms.at(2 * next.0, 2 * next.1)).await;
         }
         room = next;
     }
@@ -1119,27 +1000,20 @@ fn aldous_broder_impl(
 /// Wilson: from each room not yet in the maze, walks at random until the maze is reached, keeping
 /// only the last way out of every room, which erases the loops, then carves that way. Every maze
 /// on the rooms is equally likely.
-fn wilson_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn wilson_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     let Some(&source) = sources.first() else { return };
     let rooms = Rooms::new(maze, source);
     let parent = HashMap::new();
-    let mut open = |maze: &mut Maze, node: Node| {
+    let open = async |maze: &mut Maze, node: Node| {
         maze[node] = OPEN;
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
     };
     let index = |room: (usize, usize)| room.0 * rooms.cols + room.1;
 
     let mut joined = vec![false; rooms.rows * rooms.cols];
     joined[index((source.row / 2, source.col / 2))] = true;
-    open(maze, source);
+    open(maze, source).await;
     let mut way_out = vec![(0, 0); joined.len()];
     let mut around = Vec::with_capacity(4);
     for start in 0..joined.len() {
@@ -1154,53 +1028,43 @@ fn wilson_impl(
         let mut room = start;
         while !joined[index(room)] {
             joined[index(room)] = true;
-            open(maze, rooms.at(2 * room.0, 2 * room.1));
+            open(maze, rooms.at(2 * room.0, 2 * room.1)).await;
             let next = way_out[index(room)];
-            open(maze, rooms.between(room, next));
+            open(maze, rooms.between(room, next)).await;
             room = next;
         }
     }
 }
 
 pub fn sidewinder(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    sidewinder_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| sidewinder_impl(maze, random, sources, steps).await)
 }
 
 pub fn sidewinder_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    sidewinder_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| sidewinder_impl(maze, random, sources, steps).await)
 }
 
 /// Row by row: carves runs eastwards and joins each run to the row above at one random room.
-fn sidewinder_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn sidewinder_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     let Some(&source) = sources.first() else { return };
     let rooms = Rooms::new(maze, source);
     let parent = HashMap::new();
-    let mut open = |maze: &mut Maze, node: Node| {
+    let open = async |maze: &mut Maze, node: Node| {
         maze[node] = OPEN;
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
     };
 
     for row in 0..rooms.rows {
         let mut first = 0;
         for col in 0..rooms.cols {
-            open(maze, rooms.at(2 * row, 2 * col));
+            open(maze, rooms.at(2 * row, 2 * col)).await;
             let last = col + 1 == rooms.cols;
             if !last && (row == 0 || random.coin()) {
-                open(maze, rooms.at(2 * row, 2 * col + 1));
+                open(maze, rooms.at(2 * row, 2 * col + 1)).await;
             } else if row > 0 {
                 let up = first + random.below(col - first + 1);
-                open(maze, rooms.at(2 * row - 1, 2 * up));
+                open(maze, rooms.at(2 * row - 1, 2 * up)).await;
                 first = col + 1;
             }
         }
@@ -1208,26 +1072,16 @@ fn sidewinder_impl(
 }
 
 pub fn recursive_division(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    recursive_division_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| recursive_division_impl(maze, random, sources, steps).await)
 }
 
 pub fn recursive_division_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    recursive_division_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| recursive_division_impl(maze, random, sources, steps).await)
 }
 
 /// Splits the grid in two with a wall that has one gap, then splits each half the same way.
 /// Only the gaps and the single rooms are ever opened; whatever is left forms the walls.
-fn recursive_division_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn recursive_division_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
     let Some(&source) = sources.first() else { return };
     let rooms = Rooms::new(maze, source);
@@ -1252,32 +1106,22 @@ fn recursive_division_impl(
             rooms.at(2 * gap, 2 * (col + left) - 1)
         };
         maze[opened] = OPEN;
-        emit_step(opened, &parent, tracer, emit, needs_trace);
+        emit_step(opened, &parent, steps).await;
     }
 }
 
 pub fn kruskal(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    kruskal_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| kruskal_impl(maze, random, sources, steps).await)
 }
 
 pub fn kruskal_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    let mut tracer = None;
-    kruskal_impl(maze, random, sources, &mut tracer, emit, true);
+    streamed(emit, async |steps| kruskal_impl(maze, random, sources, steps).await)
 }
 
 /// Kruskal: visits blocked cells in random order and opens one only when its open neighbours
 /// all belong to different components, so merging never closes a loop. Regions that can only be
 /// joined by closing a loop are removed afterwards.
-fn kruskal_impl(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
-) {
+pub(crate) async fn kruskal_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));
 
     let (rows, cols) = (maze.rows(), maze.cols());
@@ -1285,7 +1129,7 @@ fn kruskal_impl(
     let mut components = crate::maze::cycles::Components::new(rows * cols);
     let mut parent: HashMap<Node, Node> = HashMap::new();
 
-    let mut open_cell = |maze: &mut Maze, node: Node, components: &mut crate::maze::cycles::Components| {
+    let mut open_cell = async |maze: &mut Maze, node: Node, components: &mut crate::maze::cycles::Components| {
         let neighbours = node.neighbours_open(maze, &maze.unit_shape);
         let mut roots: Vec<usize> = neighbours.iter().map(|n| components.root(index(*n))).collect();
         roots.sort_unstable();
@@ -1301,7 +1145,7 @@ fn kruskal_impl(
         for neighbour in &neighbours {
             components.union(index(node), index(*neighbour));
         }
-        emit_step(node, &parent, tracer, emit, needs_trace);
+        emit_step(node, &parent, steps).await;
         true
     };
 
@@ -1314,29 +1158,27 @@ fn kruskal_impl(
     rooms.extend(candidates);
     for node in rooms {
         if maze[node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).next().is_none() {
-            open_cell(maze, node, &mut components);
+            open_cell(maze, node, &mut components).await;
         }
     }
 
     let mut cells: Vec<Node> = all_cells.into_iter().filter(|node| maze[*node] == BLOCK).collect();
     random.shuffle(&mut cells);
     for node in cells {
-        open_cell(maze, node, &mut components);
+        open_cell(maze, node, &mut components).await;
     }
 
-    keep_reached_and_regrow(maze, random, sources, &mut parent, tracer, emit, needs_trace);
+    keep_reached_and_regrow(maze, random, sources, &mut parent, steps).await;
 }
 
 /// Finishes a maze grown in separate pieces: drops what no source reaches and grows on from
 /// what is left, without closing a loop.
-fn keep_reached_and_regrow(
+async fn keep_reached_and_regrow(
     maze: &mut Maze,
     random: &mut Random,
     sources: &[Node],
     parent: &mut HashMap<Node, Node>,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) {
     let (rows, cols) = (maze.rows(), maze.cols());
     // Fragments that could only be joined by closing a loop are dropped so every open cell is
@@ -1366,7 +1208,7 @@ fn keep_reached_and_regrow(
             if can_carve(maze, candidate) {
                 maze[candidate] = OPEN;
                 parent.insert(candidate, node);
-                emit_step(candidate, parent, tracer, emit, needs_trace);
+                emit_step(candidate, parent, steps).await;
                 frontier.push(candidate);
             }
         }
@@ -1390,9 +1232,7 @@ pub fn a_star<T: DNodeWeighted>(
     jumble_factor: u32,
     tracer: &mut Option<Tracer>,
 ) {
-    let needs_trace = tracer.is_some();
-    let mut noop = |_| {};
-    a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, tracer, &mut noop, needs_trace);
+    traced(tracer, async |steps| a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, steps).await)
 }
 
 pub fn a_star_stream<T: DNodeWeighted>(
@@ -1404,21 +1244,18 @@ pub fn a_star_stream<T: DNodeWeighted>(
     jumble_factor: u32,
     emit: &mut dyn FnMut(Trace),
 ) {
-    let mut tracer = None;
-    a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, &mut tracer, emit, true);
+    streamed(emit, async |steps| a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, steps).await)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn a_star_impl<T: DNodeWeighted>(
+pub(crate) async fn a_star_impl<T: DNodeWeighted>(
     maze: &mut Maze,
     random: &mut Random,
     sources: &[Node],
     destination: Node,
     heu: NodeHeuFn,
     jumble_factor: u32,
-    tracer: &mut Option<Tracer>,
-    emit: &mut dyn FnMut(Trace),
-    needs_trace: bool,
+    steps: &Emitter,
 ) {
     sources.iter().for_each(|source| {
         validate_node(maze, *source);
@@ -1440,7 +1277,7 @@ fn a_star_impl<T: DNodeWeighted>(
 
         if neighbours.len() >= maze.unit_shape.sides(current) - 1 {
             maze[current] = OPEN;
-            emit_step(current, &parent, tracer, emit, needs_trace);
+            emit_step(current, &parent, steps).await;
             for next in neighbours {
                 parent.insert(next, current);
                 let next_cost = cost.saturating_add(HEURISTIC_SCALE);

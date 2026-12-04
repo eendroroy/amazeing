@@ -137,7 +137,8 @@ chaser.
 
 ## Animations
 
-**Pause** / **Resume** (`Space`) holds a run, **Step** (`.`) advances a held run by one step, **Reset** (`R`) stops it and removes its traces, and the slider sets the
+**Pause** / **Resume** (`Space`) holds a run, **Step** (`.`) advances a held run by one step, **Back** (`,`) takes the latest step off again (very long runs
+forget their oldest steps; a finished run cannot be gone back over), **Reset** (`R`) stops it and removes its traces, and the slider sets the
 speed in steps per second. Resetting an unfinished generation brings back the blank grid.
 
 ## Edit a maze
@@ -197,6 +198,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | Drag / `Shift`+drag on Edit | Open / block cells |
 | `Space` | Start an animation (Create, Solve); pause or resume it |
 | `.` | Take one step while paused |
+| `,` | Go back one step while paused |
 | `R` | Reset |
 | Arrow keys | Move (Play) |
 | `Ctrl`/`Cmd`+`S` | Save the maze |

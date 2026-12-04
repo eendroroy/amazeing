@@ -24,6 +24,6 @@ The GitHub Pages workflow publishes it under `/app/`.
 - Saving a maze, SVG, PNG or GIF downloads the file.
 - Presets, system file dialogs and mask paths are not available.
 - Best times on the Play tab, with the theme in use when one is set, are kept in the browser's local storage.
-- There are no background threads, so a run is computed in full before it is replayed. Large mazes can pause the page
-  while this happens.
+- There are no background threads. Animated runs are worked out as they are shown, as on the desktop, but showing a
+  solve at once and searching for all paths can pause the page on a large maze.
 - There is no command line.
