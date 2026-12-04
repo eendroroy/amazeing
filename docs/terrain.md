@@ -1,6 +1,6 @@
 # Weighted terrain: design
 
-[Back to the feature plan](roadmap.md)
+[Back to the README](../README.md)
 
 Some open cells cost more to cross, which shows where Dijkstra and A* differ from breadth-first search.
 

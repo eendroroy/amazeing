@@ -23,7 +23,6 @@ amazeing            # opens the app
 - [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
 - [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
-- [Feature plan](docs/roadmap.md): what was planned, in phases.
 - [Changelog](CHANGELOG.md)
 
 ```sh
