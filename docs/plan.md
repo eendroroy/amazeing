@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 5 are built; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 6 are built; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -138,6 +138,8 @@ Solvers that see the whole maze.
 **Done when** routes match Dijkstra or breadth-first search wherever a shortest route is promised.
 
 ## Phase 6: Tilings with up to eight neighbours
+
+**Built.** Only `dijkstra` is a safe heuristic on these; no others were worked out.
 
 Each repeating shape is a neighbour table, a polygon layout and a name, as `cairo` and `herringbone` were.
 

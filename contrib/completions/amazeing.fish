@@ -108,7 +108,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s C -l colors -d '
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand E" -s h -l help -d 'Print help'
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s o -l output -d 'Maze file to write' -r -F
-complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l shape -d 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l shape -d 'A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l rows -d 'Rows of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l cols -d 'Columns of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l generator -r -f -a "bfs\t''
@@ -156,7 +156,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colo
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s P -l show-perimeter -d 'Draw maze bound (perimeter)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -s o -l output -d 'Maze file to write' -r -F
-complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l shape -d 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l shape -d 'A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l rows -d 'Rows of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l cols -d 'Columns of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand M" -l generator -r -f -a "bfs\t''

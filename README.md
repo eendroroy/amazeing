@@ -47,7 +47,14 @@ amazeing solve -m FILE.maze --start 0,0 --end 40,60        # route and statistic
 
 Besides the common shapes there are `brick` (offset rectangles, joined like hexagons), `cairo` (pentagons with five
 neighbours each) and `herringbone` (interlocking bricks with six neighbours; its column count is in tile groups of two
-cells). In the app, a click in a gap between cells selects the nearest cell.
+cells).
+
+Repeating tilings are also offered: `elongated-triangular`, `trihexagonal` (kagome), `snub-square`,
+`rhombitrihexagonal` and `snub-hexagonal`. One grid block of rows and columns holds one repeat of the
+pattern, so their outline need not be as wide as it is high for equal rows and columns. On `trihexagonal` the `bfs`,
+`prim`, `kruskal` and `beam-search` generators stop early and leave much of the grid unused.
+
+In the app, a click in a gap between cells selects the nearest cell.
 
 ## Shell completions
 

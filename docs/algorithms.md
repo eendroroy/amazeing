@@ -325,7 +325,7 @@ A heuristic estimates the distance left to the destination. It is **safe** when 
 | `octile` | `o` | Diagonal-move distance | Square and octagon grids |
 | `hex` | `x` | Steps on a hexagon grid | Hexagon, brick, square and octagon grids |
 
-On other shapes use `dijkstra`; on `cairo` and `herringbone`, `manhattan` and `hex` are known to overestimate.
+On other shapes, including all the tilings, use `dijkstra`; on `cairo` and `herringbone`, `manhattan` and `hex` are known to overestimate.
 
 Heuristics are used by the `a-star` and `beam-search` generators and by the solvers marked in the table above.
 

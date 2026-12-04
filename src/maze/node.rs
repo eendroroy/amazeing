@@ -98,6 +98,9 @@ const HERRINGBONE_OFFSETS: [[&[(isize, isize)]; 2]; 4] = [
     ],
 ];
 
+/// The most neighbours any cell has, on any shape.
+pub const MOST_NEIGHBOURS: usize = 8;
+
 impl Node {
     #[inline]
     fn left(self, steps: usize) -> Option<Self> {
@@ -153,7 +156,19 @@ impl Node {
     }
 
     pub fn neighbours_iter(self, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'static {
-        let opts: [Option<Node>; 8] = match unit_shape {
+        let mut all = [None; MOST_NEIGHBOURS];
+        if let Some(tiling) = unit_shape.tiling() {
+            for (slot, &(dr, dc)) in all.iter_mut().zip(tiling.neighbours(self.row, self.col)) {
+                *slot = self.offset(dr, dc);
+            }
+        } else {
+            all[..8].copy_from_slice(&self.regular_neighbours(*unit_shape));
+        }
+        all.into_iter().flatten()
+    }
+
+    fn regular_neighbours(self, unit_shape: UnitShape) -> [Option<Node>; 8] {
+        let opts: [Option<Node>; 8] = match &unit_shape {
             UnitShape::Triangle => match self.row % 4 {
                 0 => [self.down(1), self.left_down(1), self.up(1), None, None, None, None, None],
                 1 => [self.right_up(1), self.down(1), self.up(1), None, None, None, None, None],
@@ -214,8 +229,9 @@ impl Node {
             }
             UnitShape::Herringbone => self.lookup(HERRINGBONE_OFFSETS[self.row % 4][self.col % 2]),
             UnitShape::Cairo => self.lookup(&CAIRO_OFFSETS[self.row % 2][self.col % 2]),
+            _ => unreachable!("tilings are looked up from their description"),
         };
-        opts.into_iter().flatten()
+        opts
     }
 
     pub fn neighbours(self, unit_shape: &UnitShape) -> Vec<Node> {

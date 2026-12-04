@@ -1,4 +1,5 @@
 use crate::maze::Node;
+use crate::maze::tiling::{self, Tiling};
 use crate::util::IsDivisible;
 use std::fmt::Display;
 use std::str::FromStr;
@@ -15,11 +16,16 @@ pub enum UnitShape {
     Brick,
     Cairo,
     Herringbone,
+    ElongatedTriangular,
+    Trihexagonal,
+    SnubSquare,
+    Rhombitrihexagonal,
+    SnubHexagonal,
 }
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 9] = [
+    pub const ALL: [UnitShape; 14] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
@@ -29,6 +35,11 @@ impl UnitShape {
         UnitShape::Brick,
         UnitShape::Cairo,
         UnitShape::Herringbone,
+        UnitShape::ElongatedTriangular,
+        UnitShape::Trihexagonal,
+        UnitShape::SnubSquare,
+        UnitShape::Rhombitrihexagonal,
+        UnitShape::SnubHexagonal,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -42,10 +53,30 @@ impl UnitShape {
             UnitShape::Brick => "brick",
             UnitShape::Cairo => "cairo",
             UnitShape::Herringbone => "herringbone",
+            UnitShape::ElongatedTriangular => "elongated-triangular",
+            UnitShape::Trihexagonal => "trihexagonal",
+            UnitShape::SnubSquare => "snub-square",
+            UnitShape::Rhombitrihexagonal => "rhombitrihexagonal",
+            UnitShape::SnubHexagonal => "snub-hexagonal",
         }
     }
 
+    /// The description of a shape drawn from its polygons; `None` for the older shapes.
+    pub fn tiling(self) -> Option<&'static Tiling> {
+        Some(match self {
+            UnitShape::ElongatedTriangular => &tiling::ELONGATED_TRIANGULAR,
+            UnitShape::Trihexagonal => &tiling::TRIHEXAGONAL,
+            UnitShape::SnubSquare => &tiling::SNUB_SQUARE,
+            UnitShape::Rhombitrihexagonal => &tiling::RHOMBITRIHEXAGONAL,
+            UnitShape::SnubHexagonal => &tiling::SNUB_HEXAGONAL,
+            _ => return None,
+        })
+    }
+
     pub fn sides(&self, node: Node) -> usize {
+        if let Some(tiling) = self.tiling() {
+            return tiling.neighbours(node.row, node.col).len();
+        }
         match self {
             UnitShape::Triangle => 3,
             UnitShape::Square => 4,
@@ -61,6 +92,7 @@ impl UnitShape {
                     4
                 }
             }
+            _ => unreachable!("tilings are handled above"),
         }
     }
 }
@@ -68,18 +100,10 @@ impl UnitShape {
 impl FromStr for UnitShape {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "triangle" => Ok(UnitShape::Triangle),
-            "square" => Ok(UnitShape::Square),
-            "rhombus" => Ok(UnitShape::Rhombus),
-            "hexagon" => Ok(UnitShape::Hexagon),
-            "octagon" => Ok(UnitShape::Octagon),
-            "octagon-square" => Ok(UnitShape::OctagonSquare),
-            "brick" => Ok(UnitShape::Brick),
-            "cairo" => Ok(UnitShape::Cairo),
-            "herringbone" => Ok(UnitShape::Herringbone),
-            _ => Err(format!("Unrecognized UnitShape: {}", s)),
-        }
+        UnitShape::ALL
+            .into_iter()
+            .find(|shape| shape.as_str() == s)
+            .ok_or_else(|| format!("Unrecognized UnitShape: {s}"))
     }
 }
 

@@ -121,7 +121,7 @@ pub struct GenerateArgs {
     #[clap(long, short)]
     pub output: PathBuf,
 
-    /// triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone
+    /// A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)
     #[clap(long, default_value = "square", value_parser = shape)]
     pub shape: UnitShape,
 

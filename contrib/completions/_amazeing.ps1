@@ -105,7 +105,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing;generate' {
             [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Maze file to write')
             [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Maze file to write')
-            [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone')
+            [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)')
             [CompletionResult]::new('--rows', '--rows', [CompletionResultType]::ParameterName, 'Rows of the area to cover')
             [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area to cover')
             [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'generator')
@@ -135,7 +135,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing;M' {
             [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Maze file to write')
             [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Maze file to write')
-            [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone')
+            [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)')
             [CompletionResult]::new('--rows', '--rows', [CompletionResultType]::ParameterName, 'Rows of the area to cover')
             [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area to cover')
             [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'generator')

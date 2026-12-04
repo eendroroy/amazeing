@@ -100,7 +100,7 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-o+[Maze file to write]:OUTPUT:_files' \
 '--output=[Maze file to write]:OUTPUT:_files' \
-'--shape=[triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone]:SHAPE:_default' \
+'--shape=[A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
@@ -136,7 +136,7 @@ dijkstra\:""))' \
 _arguments "${_arguments_options[@]}" : \
 '-o+[Maze file to write]:OUTPUT:_files' \
 '--output=[Maze file to write]:OUTPUT:_files' \
-'--shape=[triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone]:SHAPE:_default' \
+'--shape=[A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \

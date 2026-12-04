@@ -97,7 +97,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;generate'= {
             cand -o 'Maze file to write'
             cand --output 'Maze file to write'
-            cand --shape 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone'
+            cand --shape 'A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)'
             cand --rows 'Rows of the area to cover'
             cand --cols 'Columns of the area to cover'
             cand --generator 'generator'
@@ -126,7 +126,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;M'= {
             cand -o 'Maze file to write'
             cand --output 'Maze file to write'
-            cand --shape 'triangle, square, rhombus, hexagon, octagon, octagon-square, brick, cairo or herringbone'
+            cand --shape 'A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)'
             cand --rows 'Rows of the area to cover'
             cand --cols 'Columns of the area to cover'
             cand --generator 'generator'

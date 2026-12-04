@@ -9,6 +9,7 @@
   grids).
 - Solvers `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest` and
   `fringe-search`.
+- Shapes `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal` and `snub-hexagonal`.
 - A mix setting for `growing-tree` and `growing-forest`, and a sparse option that shortens dead ends.
 - A `compare` command that averages maze measures, or solver results, over many seeds, as a table or CSV.
 - Loops, average corridor length, and the shortest route's share, turns and branches, beside the dead end and junction

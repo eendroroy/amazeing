@@ -11,6 +11,7 @@ pub mod random;
 pub mod solver;
 pub mod structure;
 pub mod terrain;
+pub mod tiling;
 pub(crate) mod types;
 pub mod unit_shape;
 pub mod walkers;

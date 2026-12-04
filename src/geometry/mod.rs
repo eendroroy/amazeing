@@ -10,6 +10,7 @@ pub(crate) mod polygon;
 mod regular;
 mod rhombus;
 mod square;
+mod tiled;
 mod triangle;
 
 pub(crate) use brick::BrickUnitShapeFactory;
@@ -20,6 +21,7 @@ pub(crate) use octagon::OctagonUnitShapeFactory;
 pub(crate) use octagon_sq::OctagonSquareUnitShapeFactory;
 pub(crate) use rhombus::RhombusUnitShapeFactory;
 pub(crate) use square::SquareUnitShapeFactory;
+pub(crate) use tiled::TiledFactory;
 pub(crate) use triangle::TriangleUnitShapeFactory;
 
 use crate::maze::UnitShape;
@@ -96,6 +98,9 @@ pub fn cell_layout(unit_shape: UnitShape, rows: usize, cols: usize, zoom: f32) -
 
 /// The layout of `unit_shape` at the given zoom.
 pub(crate) fn factory_for(unit_shape: UnitShape, zoom: f32) -> Box<dyn UnitShapeFactory> {
+    if let Some(tiling) = unit_shape.tiling() {
+        return Box::new(TiledFactory::of(tiling, zoom));
+    }
     match unit_shape {
         UnitShape::Triangle => Box::new(TriangleUnitShapeFactory::new(zoom)),
         UnitShape::Square => Box::new(SquareUnitShapeFactory::new(zoom)),
@@ -106,6 +111,7 @@ pub(crate) fn factory_for(unit_shape: UnitShape, zoom: f32) -> Box<dyn UnitShape
         UnitShape::Brick => Box::new(BrickUnitShapeFactory::new(zoom)),
         UnitShape::Cairo => Box::new(CairoUnitShapeFactory::new(zoom)),
         UnitShape::Herringbone => Box::new(HerringboneUnitShapeFactory::new(zoom)),
+        _ => unreachable!("tilings are handled above"),
     }
 }
 
