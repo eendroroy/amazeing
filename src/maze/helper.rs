@@ -3,25 +3,35 @@ use std::cell::Cell;
 use std::collections::HashMap;
 
 thread_local! {
-    static FRONTIER_ONLY: Cell<bool> = const { Cell::new(false) };
+    static TRACE_LIMIT: Cell<usize> = const { Cell::new(usize::MAX) };
 }
 
 /// Runs `work` with trace steps cut down to the cell just reached. Building whole routes at
 /// every step is far too slow on large mazes when only the visited cells matter.
 pub(crate) fn frontier_only<T>(work: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
+    limited(1, work)
+}
+
+/// Runs `work` with trace steps cut down to the cell just reached and the one before it, enough
+/// to rebuild the routes later without keeping every one of them.
+pub(crate) fn linked_only<T>(work: impl FnOnce() -> T) -> T {
+    limited(2, work)
+}
+
+fn limited<T>(limit: usize, work: impl FnOnce() -> T) -> T {
+    struct Restore(usize);
     impl Drop for Restore {
         fn drop(&mut self) {
-            FRONTIER_ONLY.set(self.0);
+            TRACE_LIMIT.set(self.0);
         }
     }
-    let _restore = Restore(FRONTIER_ONLY.replace(true));
+    let _restore = Restore(TRACE_LIMIT.replace(limit));
     work()
 }
 
 /// How many cells of a route each trace step should carry.
 pub(crate) fn trace_limit() -> usize {
-    if FRONTIER_ONLY.get() { 1 } else { usize::MAX }
+    TRACE_LIMIT.get()
 }
 
 pub(crate) fn emit_step(

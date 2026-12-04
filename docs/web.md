@@ -24,5 +24,5 @@ The GitHub Pages workflow publishes it under `/app/`.
 - Saving a maze, SVG, PNG or GIF downloads the file.
 - Presets, remembered settings, system file dialogs and mask paths are not available.
 - There are no background threads, so a run is computed in full before it is replayed. Large mazes can pause the page
-  while this happens, and above 10,000 cells the animation highlights only the newest cell rather than the route to it.
+  while this happens.
 - There is no command line.

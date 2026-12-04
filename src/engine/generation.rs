@@ -1,6 +1,5 @@
 use crate::engine::dispatch::{GenerateOptions, generate_maze_stream};
 use crate::engine::playback::{Playback, Progress};
-use crate::engine::worker::sized;
 use crate::engine::{Mark, Marks, Selection};
 use crate::maze::{Maze, Node, Trace};
 use std::collections::{HashMap, HashSet};
@@ -46,11 +45,8 @@ impl Generation {
         self.walkers.clear();
         self.focus = selection.source();
         let selection = selection.clone();
-        self.playback.start(move |emit| {
-            let cells = maze.rows() * maze.cols();
-            sized(cells, cfg!(target_arch = "wasm32"), || {
-                generate_maze_stream(&mut maze, &selection.sources, selection.destination, &options, emit);
-            });
+        self.playback.start(maze.rows() * maze.cols(), move |emit| {
+            generate_maze_stream(&mut maze, &selection.sources, selection.destination, &options, emit);
             maze
         });
         true

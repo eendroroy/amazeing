@@ -1,5 +1,6 @@
-use crate::maze::Trace;
-use crate::maze::helper::frontier_only;
+use crate::maze::helper::linked_only;
+use crate::maze::{Node, Rank, Trace};
+use std::collections::{HashMap, HashSet};
 #[cfg(not(target_arch = "wasm32"))]
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::mpsc::{self, Receiver};
@@ -7,15 +8,51 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 
 /// Collected runs keep every step in memory; above this many cells, steps carry only the cell
-/// reached rather than the route to it.
+/// reached and the one before it, and [`Routes`] rebuilds the rest during the replay.
 const SHORT_TRACE_CELLS: usize = 10_000;
 
+/// Whether a run over `cells` cells records short traces.
+pub(super) fn is_short(cells: usize, collected: bool) -> bool {
+    collected && cells > SHORT_TRACE_CELLS
+}
+
 /// Runs `work`, with short traces when a browser would otherwise run out of memory.
-pub(super) fn sized<T>(cells: usize, collected: bool, work: impl FnOnce() -> T) -> T {
-    if collected && cells > SHORT_TRACE_CELLS {
-        frontier_only(work)
-    } else {
-        work()
+pub(super) fn sized<T>(short: bool, work: impl FnOnce() -> T) -> T {
+    if short { linked_only(work) } else { work() }
+}
+
+/// The cell each cell was last reached from, as told by short traces.
+#[derive(Default)]
+pub(super) struct Routes {
+    previous: HashMap<Node, Node>,
+}
+
+impl Routes {
+    /// The full route a short trace stands for.
+    pub(super) fn rebuild(&mut self, step: Trace) -> Trace {
+        let Some(current) = step.iter().max_by_key(|(_, rank)| **rank).map(|(&node, _)| node) else {
+            return step;
+        };
+        let Some(&before) = step.keys().find(|&&node| node != current) else {
+            // A cell on its own, such as a source or a filled dead end, keeps its rank.
+            self.previous.remove(&current);
+            return step;
+        };
+        self.previous.insert(current, before);
+
+        let mut route = Trace::from([(current, Rank::MAX)]);
+        let mut seen = HashSet::from([current]);
+        let (mut node, mut rank) = (current, Rank::MAX);
+        while let Some(&before) = self.previous.get(&node) {
+            // Links from different moments could in principle form a ring.
+            if !seen.insert(before) {
+                break;
+            }
+            rank = rank.saturating_sub(1);
+            route.insert(before, rank);
+            node = before;
+        }
+        route
     }
 }
 
@@ -76,9 +113,75 @@ mod tests {
     #[test]
     fn only_large_collected_runs_use_short_traces() {
         use crate::maze::helper::trace_limit;
-        assert_eq!(sized(20_000, true, trace_limit), 1);
-        assert_eq!(sized(20_000, false, trace_limit), usize::MAX);
-        assert_eq!(sized(100, true, trace_limit), usize::MAX);
+        assert_eq!(sized(is_short(20_000, true), trace_limit), 2);
+        assert_eq!(sized(is_short(20_000, false), trace_limit), usize::MAX);
+        assert_eq!(sized(is_short(100, true), trace_limit), usize::MAX);
+    }
+
+    #[test]
+    fn short_traces_rebuild_into_the_full_routes() {
+        use crate::engine::dispatch::{GenerateOptions, SolveOptions, generate_maze_stream, solve_maze_stream};
+        use crate::engine::{GeneratorKind, SolverKind};
+        use crate::maze::heuristics::dijkstra_heuristic;
+        use crate::maze::node::WeightDirection;
+        use crate::maze::{BLOCK, Maze, NodeFactory, OPEN, UnitShape};
+        use clap::ValueEnum;
+
+        fn compare(case: &str, mut run: impl FnMut(&mut dyn FnMut(Trace))) {
+            let mut full = vec![];
+            run(&mut |step| full.push(step));
+            let mut routes = Routes::default();
+            let mut rebuilt = vec![];
+            linked_only(|| run(&mut |step| rebuilt.push(routes.rebuild(step))));
+            assert_eq!(full.len(), rebuilt.len(), "{case}");
+            let wrong = full.iter().zip(&rebuilt).filter(|(a, b)| a != b).count();
+            assert_eq!(wrong, 0, "{case}: {wrong} of {} steps differ", full.len());
+        }
+
+        let factory = NodeFactory::new(11, 11);
+        let (source, destination) = (factory.at(1, 1).unwrap(), factory.at(9, 9).unwrap());
+        for shape in UnitShape::ALL {
+            for &generator in GeneratorKind::value_variants() {
+                let blank = Maze::new(shape, 11, 11, BLOCK);
+                if generator.refusal(&blank, 1).is_some() {
+                    continue;
+                }
+                let options = GenerateOptions {
+                    generator,
+                    heuristic: dijkstra_heuristic,
+                    jumble_factor: 2,
+                    weight_direction: WeightDirection::Backward,
+                    max_extra_cycles: 3,
+                    braid: 25,
+                    seed: 4,
+                };
+                compare(&format!("{shape} {generator}"), |emit| {
+                    generate_maze_stream(&mut blank.clone(), &[source], Some(destination), &options, emit);
+                });
+            }
+
+            let mut maze = Maze::new(shape, 11, 11, OPEN);
+            for (row, cells) in maze.data.iter_mut().enumerate() {
+                for cell in cells.iter_mut().skip(row % 3).step_by(4) {
+                    *cell = BLOCK;
+                }
+            }
+            maze[source] = OPEN;
+            maze[destination] = OPEN;
+            for &solver in SolverKind::value_variants() {
+                let options = SolveOptions {
+                    solver,
+                    heuristic: dijkstra_heuristic,
+                    weight: 2.0,
+                    all_paths: false,
+                    max_paths: 1,
+                    heatmap: None,
+                };
+                compare(&format!("{shape} {solver}"), |emit| {
+                    solve_maze_stream(&maze, source, destination, &options, emit);
+                });
+            }
+        }
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use crate::engine::worker::{self, Event};
+use crate::engine::worker::{self, Event, Routes};
 use crate::maze::Trace;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -15,16 +15,26 @@ pub(crate) enum Progress<T> {
 pub(super) struct Playback<T> {
     events: Option<Receiver<Event<T>>>,
     paused: bool,
+    /// Set while replaying a run that recorded short traces.
+    routes: Option<Routes>,
 }
 
 impl<T> Default for Playback<T> {
     fn default() -> Self {
-        Self { events: None, paused: false }
+        Self {
+            events: None,
+            paused: false,
+            routes: None,
+        }
     }
 }
 
 impl<T: Send + 'static> Playback<T> {
-    pub(super) fn start(&mut self, work: impl FnOnce(&mut dyn FnMut(Trace)) -> T + Send + 'static) {
+    /// Starts `work`, a run over a maze of `cells` cells.
+    pub(super) fn start(&mut self, cells: usize, work: impl FnOnce(&mut dyn FnMut(Trace)) -> T + Send + 'static) {
+        let short = worker::is_short(cells, cfg!(target_arch = "wasm32"));
+        self.routes = short.then(Routes::default);
+        let work = move |emit: &mut dyn FnMut(Trace)| worker::sized(short, || work(emit));
         #[cfg(not(target_arch = "wasm32"))]
         let events = worker::spawn(work).0;
         #[cfg(target_arch = "wasm32")]
@@ -53,7 +63,10 @@ impl<T: Send + 'static> Playback<T> {
         for _ in 0..max_steps {
             let Some(events) = &self.events else { break };
             match events.try_recv() {
-                Ok(Event::Step(trace)) => step(trace),
+                Ok(Event::Step(trace)) => step(match &mut self.routes {
+                    Some(routes) => routes.rebuild(trace),
+                    None => trace,
+                }),
                 Ok(Event::Done(result)) => {
                     self.events = None;
                     return Progress::Finished(result);

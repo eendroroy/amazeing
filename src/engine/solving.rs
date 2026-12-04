@@ -1,6 +1,5 @@
 use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_stream, spawn_all_paths};
 use crate::engine::playback::{Playback, Progress};
-use crate::engine::worker::sized;
 use crate::engine::{Mark, Marks, Selection};
 use crate::maze::paths::AllPaths;
 use crate::maze::{Maze, Node, Trace};
@@ -77,9 +76,8 @@ impl Solving {
         };
         self.trace.clear();
         self.focus = Some(source);
-        self.playback.start(move |emit| {
-            let cells = maze.rows() * maze.cols();
-            sized(cells, cfg!(target_arch = "wasm32"), || solve_maze_stream(&maze, source, destination, &options, emit))
+        self.playback.start(maze.rows() * maze.cols(), move |emit| {
+            solve_maze_stream(&maze, source, destination, &options, emit)
         });
         true
     }
