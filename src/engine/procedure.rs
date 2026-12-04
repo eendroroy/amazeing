@@ -30,6 +30,14 @@ pub(crate) enum GeneratorKind {
     RecursiveDivision,
     #[clap(alias = "sw")]
     Sidewinder,
+    #[clap(alias = "bt")]
+    BinaryTree,
+    #[clap(alias = "el")]
+    Eller,
+    #[clap(alias = "ab")]
+    AldousBroder,
+    #[clap(alias = "wi")]
+    Wilson,
 }
 
 impl GeneratorKind {
@@ -38,10 +46,16 @@ impl GeneratorKind {
         self == GeneratorKind::AStar
     }
 
+    /// Whether the generator links rooms on every other row and column.
+    pub(crate) fn works_on_rooms(self) -> bool {
+        use GeneratorKind::*;
+        matches!(self, RecursiveDivision | Sidewinder | BinaryTree | Eller | AldousBroder | Wilson)
+    }
+
     /// Why this generator cannot work on `maze` from this many sources, if it cannot.
     /// Octagon grids have the same neighbours as square ones.
     pub(crate) fn refusal(self, maze: &Maze, sources: usize) -> Option<&'static str> {
-        if !matches!(self, GeneratorKind::RecursiveDivision | GeneratorKind::Sidewinder) {
+        if !self.works_on_rooms() {
             None
         } else if !matches!(maze.unit_shape, UnitShape::Square | UnitShape::Octagon) {
             Some("works on square and octagon grids only")

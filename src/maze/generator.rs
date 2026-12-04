@@ -650,7 +650,8 @@ fn loop_erased_walk_impl(
     }
 }
 
-/// The cells that sidewinder and recursive division treat as rooms: every other row and column,
+/// The cells that the room generators (sidewinder, recursive division, binary tree, Eller,
+/// Aldous-Broder and Wilson) treat as rooms: every other row and column,
 /// lined up with the source. The cells between two rooms are the possible passages, and the
 /// rest stay blocked. For square and octagon grids.
 struct Rooms {
@@ -676,6 +677,209 @@ impl Rooms {
         self.factory
             .at(self.origin.0 + row, self.origin.1 + col)
             .expect("rooms are inside the grid")
+    }
+
+    /// The rooms next to a room, in the order north, east, south, west.
+    fn next_to(&self, row: usize, col: usize) -> impl Iterator<Item = (usize, usize)> {
+        [
+            (row > 0).then(|| (row - 1, col)),
+            (col + 1 < self.cols).then(|| (row, col + 1)),
+            (row + 1 < self.rows).then(|| (row + 1, col)),
+            (col > 0).then(|| (row, col - 1)),
+        ]
+        .into_iter()
+        .flatten()
+    }
+
+    /// The passage between two neighbouring rooms.
+    fn between(&self, a: (usize, usize), b: (usize, usize)) -> Node {
+        self.at(a.0 + b.0, a.1 + b.1)
+    }
+}
+
+/// A plain and a streaming form around an implementation.
+macro_rules! forms {
+    ($plain:ident, $stream:ident, $implementation:ident) => {
+        pub fn $plain(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
+            let needs_trace = tracer.is_some();
+            let mut noop = |_| {};
+            $implementation(maze, random, sources, tracer, &mut noop, needs_trace);
+        }
+
+        pub fn $stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+            let mut tracer = None;
+            $implementation(maze, random, sources, &mut tracer, emit, true);
+        }
+    };
+}
+
+forms!(binary_tree, binary_tree_stream, binary_tree_impl);
+forms!(eller, eller_stream, eller_impl);
+forms!(aldous_broder, aldous_broder_stream, aldous_broder_impl);
+forms!(wilson, wilson_stream, wilson_impl);
+
+/// Every room links to the one above it or the one to its left, chosen at random.
+fn binary_tree_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let parent = HashMap::new();
+    let mut open = |maze: &mut Maze, node: Node| {
+        maze[node] = OPEN;
+        emit_step(node, &parent, tracer, emit, needs_trace);
+    };
+
+    for row in 0..rooms.rows {
+        for col in 0..rooms.cols {
+            open(maze, rooms.at(2 * row, 2 * col));
+            let up = row > 0 && (col == 0 || random.coin());
+            if up {
+                open(maze, rooms.at(2 * row - 1, 2 * col));
+            } else if col > 0 {
+                open(maze, rooms.at(2 * row, 2 * col - 1));
+            }
+        }
+    }
+}
+
+/// Eller: works row by row, knowing which rooms of the row are already connected. Neighbours
+/// from different sets may be joined, every set continues downwards at least once, and the last
+/// row joins whatever is still apart.
+fn eller_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let parent = HashMap::new();
+    let mut open = |maze: &mut Maze, node: Node| {
+        maze[node] = OPEN;
+        emit_step(node, &parent, tracer, emit, needs_trace);
+    };
+    let mut sets = crate::maze::cycles::Components::new(rooms.rows * rooms.cols);
+    let index = |row: usize, col: usize| row * rooms.cols + col;
+
+    for row in 0..rooms.rows {
+        let last = row + 1 == rooms.rows;
+        for col in 0..rooms.cols {
+            open(maze, rooms.at(2 * row, 2 * col));
+            if col > 0 && sets.root(index(row, col)) != sets.root(index(row, col - 1)) && (last || random.coin()) {
+                sets.union(index(row, col), index(row, col - 1));
+                open(maze, rooms.at(2 * row, 2 * col - 1));
+            }
+        }
+        if last {
+            break;
+        }
+        let mut members: Vec<(usize, usize)> = (0..rooms.cols).map(|col| (sets.root(index(row, col)), col)).collect();
+        members.sort_unstable();
+        for set in members.chunk_by(|a, b| a.0 == b.0) {
+            let sure = random.below(set.len());
+            for (position, &(_, col)) in set.iter().enumerate() {
+                if position == sure || random.coin() {
+                    sets.union(index(row, col), index(row + 1, col));
+                    open(maze, rooms.at(2 * row + 1, 2 * col));
+                }
+            }
+        }
+    }
+}
+
+/// Aldous-Broder: wanders over the rooms at random and carves the way into each room it enters
+/// for the first time. Every maze on the rooms is equally likely.
+fn aldous_broder_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let parent = HashMap::new();
+    let mut open = |maze: &mut Maze, node: Node| {
+        maze[node] = OPEN;
+        emit_step(node, &parent, tracer, emit, needs_trace);
+    };
+
+    let mut visited = vec![false; rooms.rows * rooms.cols];
+    let mut room = (source.row / 2, source.col / 2);
+    visited[room.0 * rooms.cols + room.1] = true;
+    open(maze, source);
+    let mut remaining = visited.len() - 1;
+    let mut around = Vec::with_capacity(4);
+    while remaining > 0 {
+        around.clear();
+        around.extend(rooms.next_to(room.0, room.1));
+        let next = around[random.below(around.len())];
+        let seen = &mut visited[next.0 * rooms.cols + next.1];
+        if !*seen {
+            *seen = true;
+            remaining -= 1;
+            open(maze, rooms.between(room, next));
+            open(maze, rooms.at(2 * next.0, 2 * next.1));
+        }
+        room = next;
+    }
+}
+
+/// Wilson: from each room not yet in the maze, walks at random until the maze is reached, keeping
+/// only the last way out of every room, which erases the loops, then carves that way. Every maze
+/// on the rooms is equally likely.
+fn wilson_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let parent = HashMap::new();
+    let mut open = |maze: &mut Maze, node: Node| {
+        maze[node] = OPEN;
+        emit_step(node, &parent, tracer, emit, needs_trace);
+    };
+    let index = |room: (usize, usize)| room.0 * rooms.cols + room.1;
+
+    let mut joined = vec![false; rooms.rows * rooms.cols];
+    joined[index((source.row / 2, source.col / 2))] = true;
+    open(maze, source);
+    let mut way_out = vec![(0, 0); joined.len()];
+    let mut around = Vec::with_capacity(4);
+    for start in 0..joined.len() {
+        let start = (start / rooms.cols, start % rooms.cols);
+        let mut room = start;
+        while !joined[index(room)] {
+            around.clear();
+            around.extend(rooms.next_to(room.0, room.1));
+            way_out[index(room)] = around[random.below(around.len())];
+            room = way_out[index(room)];
+        }
+        let mut room = start;
+        while !joined[index(room)] {
+            joined[index(room)] = true;
+            open(maze, rooms.at(2 * room.0, 2 * room.1));
+            let next = way_out[index(room)];
+            open(maze, rooms.between(room, next));
+            room = next;
+        }
     }
 }
 

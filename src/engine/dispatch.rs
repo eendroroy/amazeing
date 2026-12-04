@@ -172,6 +172,10 @@ pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Opti
         GeneratorKind::LoopErasedWalk => generator::loop_erased_walk(maze, random, sources, tracer),
         GeneratorKind::RecursiveDivision => generator::recursive_division(maze, random, sources, tracer),
         GeneratorKind::Sidewinder => generator::sidewinder(maze, random, sources, tracer),
+        GeneratorKind::BinaryTree => generator::binary_tree(maze, random, sources, tracer),
+        GeneratorKind::Eller => generator::eller(maze, random, sources, tracer),
+        GeneratorKind::AldousBroder => generator::aldous_broder(maze, random, sources, tracer),
+        GeneratorKind::Wilson => generator::wilson(maze, random, sources, tracer),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search(maze, random, sources, target, heuristic, jumble, tracer)
@@ -216,6 +220,10 @@ pub(super) fn generate_maze_stream(
         GeneratorKind::LoopErasedWalk => generator::loop_erased_walk_stream(maze, random, sources, emit),
         GeneratorKind::RecursiveDivision => generator::recursive_division_stream(maze, random, sources, emit),
         GeneratorKind::Sidewinder => generator::sidewinder_stream(maze, random, sources, emit),
+        GeneratorKind::BinaryTree => generator::binary_tree_stream(maze, random, sources, emit),
+        GeneratorKind::Eller => generator::eller_stream(maze, random, sources, emit),
+        GeneratorKind::AldousBroder => generator::aldous_broder_stream(maze, random, sources, emit),
+        GeneratorKind::Wilson => generator::wilson_stream(maze, random, sources, emit),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search_stream(maze, random, sources, target, heuristic, jumble, emit)
@@ -380,7 +388,7 @@ mod tests {
                 }
                 let factory = NodeFactory::new(rows, cols);
                 let source = factory.at(row, col).unwrap();
-                for generator in [GeneratorKind::RecursiveDivision, GeneratorKind::Sidewinder] {
+                for &generator in GeneratorKind::value_variants().iter().filter(|kind| kind.works_on_rooms()) {
                     for seed in 0..20 {
                         let mut maze = Maze::new(UnitShape::Square, rows, cols, BLOCK);
                         let options = GenerateOptions {
@@ -406,12 +414,33 @@ mod tests {
     }
 
     #[test]
+    fn aldous_broder_and_wilson_give_every_maze_equally_often() {
+        // Three by two rooms can be linked into a tree in 15 ways.
+        let source = NodeFactory::new(5, 3).at(0, 0).unwrap();
+        for generator in [GeneratorKind::AldousBroder, GeneratorKind::Wilson] {
+            let mut counts = std::collections::HashMap::new();
+            for seed in 0..3000 {
+                let mut maze = Maze::new(UnitShape::Square, 5, 3, BLOCK);
+                let options = GenerateOptions {
+                    seed,
+                    ..generate_options(generator)
+                };
+                generate_maze(&mut maze, &[source], None, &options);
+                *counts.entry(maze.data.clone()).or_insert(0) += 1;
+            }
+            assert_eq!(counts.len(), 15, "{generator}");
+            // 200 of each is expected.
+            assert!(counts.values().all(|&n| (150..250).contains(&n)), "{generator}: {counts:?}");
+        }
+    }
+
+    #[test]
     fn square_only_generators_refuse_what_they_cannot_do() {
         let square = Maze::new(UnitShape::Square, 5, 5, BLOCK);
         let hexagon = Maze::new(UnitShape::Hexagon, 5, 5, BLOCK);
         let mut masked = square.clone();
         masked.data[0][0] = crate::maze::VOID;
-        for generator in [GeneratorKind::RecursiveDivision, GeneratorKind::Sidewinder] {
+        for &generator in GeneratorKind::value_variants().iter().filter(|kind| kind.works_on_rooms()) {
             assert_eq!(generator.refusal(&square, 1), None);
             assert_eq!(generator.refusal(&Maze::new(UnitShape::Octagon, 5, 5, BLOCK), 1), None);
             assert!(generator.refusal(&hexagon, 1).is_some());

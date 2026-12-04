@@ -36,8 +36,12 @@ Starting from the same shape, size, mask, sources, settings and seed gives the s
 | [`a-star`](#a-star) | `a` | Growth guided by cost and heuristic | Needs a destination |
 | [`recursive-division`](#recursive-division) | `rd` | Straight walls and rooms | Square and octagon grids, no mask, one source |
 | [`sidewinder`](#sidewinder) | `sw` | Runs joined upwards | Square and octagon grids, no mask, one source |
+| [`binary-tree`](#binary-tree) | `bt` | Each room leads up or left | Square and octagon grids, no mask, one source |
+| [`eller`](#eller) | `el` | Row by row, with sets | Square and octagon grids, no mask, one source |
+| [`aldous-broder`](#aldous-broder) | `ab` | Unbiased, by a random walk | Square and octagon grids, no mask, one source |
+| [`wilson`](#wilson) | `wi` | Unbiased, by loop-erased walks | Square and octagon grids, no mask, one source |
 
-Apart from the last two, generators work on every shape and accept several **sources**. These may grow separate areas
+Apart from the last six, which link **rooms** on every other row and column, generators work on every shape and accept several **sources**. These may grow separate areas
 that do not connect, and choosing a destination does not guarantee that it can be reached.
 
 ### dfs
@@ -103,6 +107,27 @@ every other row and column, in step with the source.
 Works row by row. The top row is one corridor; in each later row, cells are joined sideways into runs, and each run is
 joined upwards at a random point. This gives a strong directional bias.
 
+### binary-tree
+
+Every room links to the room above it or the one to its left. The top row and left column become straight corridors,
+and the whole maze leans towards that corner.
+
+### eller
+
+Works row by row, remembering which rooms of the row are connected. Rooms in different sets may be joined sideways,
+every set continues downwards at least once, and the last row joins what is still apart.
+
+### aldous-broder
+
+Wanders over the rooms at random and carves the way into each room it enters for the first time. Every loop-free maze
+on the rooms is equally likely. It is slow to find the last few rooms.
+
+### wilson
+
+From a room outside the maze, walks at random until it reaches the maze, erasing the loops it makes, then carves the
+walk. It gives every maze on the rooms equally often, like `aldous-broder`. `loop-erased-walk` is an adaptation of this
+idea to every shape, and does not have that property.
+
 ### Texture
 
 Averages over 30 seeds (1 to 30) on a 41 by 41 square grid, with default settings and one source. The solution runs
@@ -126,6 +151,10 @@ amazeing compare --seeds 30
 | `loop-erased-walk` | 909.0 | 24.4 | 22.3 | 0.0 | 2.0 | 107.1 | 11.8 | 47.2 | 43.2 |
 | `recursive-division` | 881.0 | 13.5 | 12.0 | 0.0 | 2.9 | 143.5 | 16.3 | 41.3 | 37.0 |
 | `sidewinder` | 881.0 | 13.5 | 12.1 | 0.0 | 2.9 | 97.5 | 11.1 | 16.4 | 23.5 |
+| `binary-tree` | 881.0 | 12.4 | 12.2 | 0.0 | 3.1 | 81.0 | 9.2 | 17.7 | 19.3 |
+| `eller` | 881.0 | 14.2 | 12.3 | 0.0 | 2.8 | 129.5 | 14.7 | 33.5 | 35.2 |
+| `aldous-broder` | 881.0 | 14.5 | 12.8 | 0.0 | 2.7 | 124.7 | 14.2 | 33.6 | 34.5 |
+| `wilson` | 881.0 | 14.6 | 12.7 | 0.0 | 2.7 | 131.0 | 14.9 | 35.9 | 36.6 |
 
 **Open cells**, dead ends, junctions and loops describe the whole maze; dead ends and junctions are shares of its open
 cells, and loops counts the independent cycles. **Corridor** is the average length of a run of cells with exactly two

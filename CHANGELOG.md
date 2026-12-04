@@ -4,6 +4,7 @@
 
 ### Added
 
+- Generators for square and octagon grids: `binary-tree`, `eller`, `aldous-broder` and `wilson`.
 - A `compare` command that averages maze measures, or solver results, over many seeds, as a table or CSV.
 - Loops, average corridor length, and the shortest route's share, turns and branches, beside the dead end and junction
   counts.

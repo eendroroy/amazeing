@@ -115,7 +115,7 @@ _amazeing() {
                     return 0
                     ;;
                 --generator)
-                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson" -- "${cur}"))
                     return 0
                     ;;
                 --solver)
@@ -239,7 +239,7 @@ _amazeing() {
                     return 0
                     ;;
                 --generator)
-                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson" -- "${cur}"))
                     return 0
                     ;;
                 --seed)

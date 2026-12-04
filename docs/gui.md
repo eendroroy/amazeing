@@ -40,11 +40,11 @@ You can also drop a maze file on the window.
 
    | Generator | Extra settings |
    |---|---|
-   | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder` | none |
+   | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson` | none |
    | `beam-search` | Heuristic, Jumble |
    | `a-star` | Heuristic, Jumble, Weighting; needs a destination |
 
-   `recursive-division` and `sidewinder` work only on square and octagon grids without a mask, from a single source.
+   `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder` and `wilson` work only on square and octagon grids without a mask, from a single source.
    The source decides which rows and columns hold the rooms.
 
 3. Optionally set **Extra loops** to open some alternative routes, or **Braid** to remove about that share of the
