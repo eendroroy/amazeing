@@ -154,6 +154,22 @@ fn mistakes_are_explained_without_writing_files() {
 
     std::fs::write(folder.0.join("split.maze"), "square\n 1 0 1\n").unwrap();
     fails(&["solve", "-m", "split.maze", "--start", "0,0", "--end", "0,2"], "no path");
+    fails(
+        &[
+            "generate",
+            "--rows",
+            "5",
+            "--cols",
+            "5",
+            "--shape",
+            "hexagon",
+            "--generator",
+            "sidewinder",
+            "-o",
+            "x.maze",
+        ],
+        "square and octagon grids only",
+    );
     fails(&["solve", "-m", "split.maze", "--start", "0,0", "--end", "0,0", "--weight", "0.5"], "from 1 to 10");
     fails(&["solve", "-m", "split.maze", "--start", "0,1", "--end", "0,2"], "not an open cell");
     fails(&["solve", "-m", "split.maze", "--start", "0,0", "--end", "0,0", "-o", "split.maze"], "maze file itself");

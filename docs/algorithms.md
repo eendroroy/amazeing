@@ -2,12 +2,13 @@
 
 [Back to the README](../README.md) · [Feature plan](roadmap.md) · [App guide](gui.md) · [Command line guide](cli.md)
 
-New generators and solvers, now that seeds, statistics and race mode make them comparable. Phases 1 to 4 are built; the rest
+New generators and solvers, now that seeds, statistics and race mode make them comparable. Phases 1 to 5 are built; the rest
 is open to change.
 
 ## What is there now
 
-- **Generators:** bfs, dfs, prim, kruskal, growing-tree, hunt-and-kill, beam-search, a-star, random-walk, loop-erased-walk.
+- **Generators:** bfs, dfs, prim, kruskal, growing-tree, hunt-and-kill, beam-search, a-star, random-walk, loop-erased-walk, recursive-division,
+  sidewinder.
 - **Solvers:** bfs, dfs, greedy-best-first, beam-search, a-star (dijkstra is one of its heuristics),
   dead-end-filling, wall-follower, bidirectional-bfs, weighted-a-star, bidirectional-a-star, tremaux.
 
@@ -111,7 +112,8 @@ to 93% of the maze and the final filling in did the rest.
 
 ### Phase 5: Square-only generators
 
-**Status:** not started.
+**Status:** done. Octagon grids are allowed too, having the same neighbours as square ones. Masks and several sources are
+refused.
 
 - **5.1 Shape limits.** The app and command line hide or refuse a generator the shape does not support.
 - **5.2 `recursive-division`.** Needs 5.1.

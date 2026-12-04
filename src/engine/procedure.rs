@@ -1,3 +1,4 @@
+use crate::maze::{Maze, UnitShape, VOID};
 use clap::ValueEnum;
 use std::fmt::{Display, Formatter, Result};
 
@@ -25,12 +26,32 @@ pub(crate) enum GeneratorKind {
     RandomWalk,
     #[clap(alias = "lew")]
     LoopErasedWalk,
+    #[clap(alias = "rd")]
+    RecursiveDivision,
+    #[clap(alias = "sw")]
+    Sidewinder,
 }
 
 impl GeneratorKind {
     /// Whether generation cannot start until a destination is chosen.
     pub(crate) fn needs_destination(self) -> bool {
         self == GeneratorKind::AStar
+    }
+
+    /// Why this generator cannot work on `maze` from this many sources, if it cannot.
+    /// Octagon grids have the same neighbours as square ones.
+    pub(crate) fn refusal(self, maze: &Maze, sources: usize) -> Option<&'static str> {
+        if !matches!(self, GeneratorKind::RecursiveDivision | GeneratorKind::Sidewinder) {
+            None
+        } else if !matches!(maze.unit_shape, UnitShape::Square | UnitShape::Octagon) {
+            Some("works on square and octagon grids only")
+        } else if maze.data.iter().flatten().any(|&cell| cell == VOID) {
+            Some("needs a whole grid, without a mask")
+        } else if sources > 1 {
+            Some("takes a single source")
+        } else {
+            None
+        }
     }
 }
 

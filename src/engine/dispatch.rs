@@ -164,6 +164,8 @@ pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Opti
         GeneratorKind::HuntAndKill => generator::hunt_and_kill(maze, random, sources, tracer),
         GeneratorKind::RandomWalk => generator::random_walk(maze, random, sources, tracer),
         GeneratorKind::LoopErasedWalk => generator::loop_erased_walk(maze, random, sources, tracer),
+        GeneratorKind::RecursiveDivision => generator::recursive_division(maze, random, sources, tracer),
+        GeneratorKind::Sidewinder => generator::sidewinder(maze, random, sources, tracer),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search(maze, random, sources, target, heuristic, jumble, tracer)
@@ -206,6 +208,8 @@ pub(super) fn generate_maze_stream(
         GeneratorKind::HuntAndKill => generator::hunt_and_kill_stream(maze, random, sources, emit),
         GeneratorKind::RandomWalk => generator::random_walk_stream(maze, random, sources, emit),
         GeneratorKind::LoopErasedWalk => generator::loop_erased_walk_stream(maze, random, sources, emit),
+        GeneratorKind::RecursiveDivision => generator::recursive_division_stream(maze, random, sources, emit),
+        GeneratorKind::Sidewinder => generator::sidewinder_stream(maze, random, sources, emit),
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search_stream(maze, random, sources, target, heuristic, jumble, emit)
@@ -359,6 +363,56 @@ mod tests {
     }
 
     #[test]
+    fn square_only_generators_make_a_tree_through_every_room() {
+        for (rows, cols) in [(1, 1), (1, 9), (9, 1), (15, 22), (16, 21)] {
+            for (row, col) in [(0, 0), (1, 1), (0, 1)] {
+                if row >= rows || col >= cols {
+                    continue;
+                }
+                let factory = NodeFactory::new(rows, cols);
+                let source = factory.at(row, col).unwrap();
+                for generator in [GeneratorKind::RecursiveDivision, GeneratorKind::Sidewinder] {
+                    for seed in 0..20 {
+                        let mut maze = Maze::new(UnitShape::Square, rows, cols, BLOCK);
+                        let options = GenerateOptions {
+                            seed,
+                            ..generate_options(generator)
+                        };
+                        generate_maze(&mut maze, &[source], None, &options);
+                        assert_eq!(maze[source], OPEN);
+                        let rooms = (rows - row % 2).div_ceil(2) * (cols - col % 2).div_ceil(2);
+                        let stats = crate::engine::maze_stats(&maze);
+                        // A tree over the rooms has one passage fewer than rooms.
+                        assert_eq!(stats.open, 2 * rooms - 1, "{generator} {rows}x{cols}");
+                        let reached = (0..rows * cols)
+                            .filter_map(|i| factory.at(i / cols, i % cols))
+                            .filter(|&node| maze[node] == OPEN)
+                            .filter(|&node| !solver::bfs(&maze, source, node, &mut None).is_empty())
+                            .count();
+                        assert_eq!(reached, stats.open, "{generator} {rows}x{cols} seed {seed}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn square_only_generators_refuse_what_they_cannot_do() {
+        let square = Maze::new(UnitShape::Square, 5, 5, BLOCK);
+        let hexagon = Maze::new(UnitShape::Hexagon, 5, 5, BLOCK);
+        let mut masked = square.clone();
+        masked.data[0][0] = crate::maze::VOID;
+        for generator in [GeneratorKind::RecursiveDivision, GeneratorKind::Sidewinder] {
+            assert_eq!(generator.refusal(&square, 1), None);
+            assert_eq!(generator.refusal(&Maze::new(UnitShape::Octagon, 5, 5, BLOCK), 1), None);
+            assert!(generator.refusal(&hexagon, 1).is_some());
+            assert!(generator.refusal(&masked, 1).is_some());
+            assert!(generator.refusal(&square, 2).is_some());
+        }
+        assert_eq!(GeneratorKind::Dfs.refusal(&hexagon, 3), None);
+    }
+
+    #[test]
     fn a_seed_repeats_the_maze_in_both_modes_on_every_shape() {
         let factory = NodeFactory::new(15, 15);
         let sources = [factory.at(7, 7).unwrap(), factory.at(2, 3).unwrap()];
@@ -371,13 +425,20 @@ mod tests {
                     braid: 25,
                     ..generate_options(generator)
                 };
+                let sources = if generator.refusal(&Maze::new(shape, 15, 15, BLOCK), 1).is_some() {
+                    continue;
+                } else if generator.refusal(&Maze::new(shape, 15, 15, BLOCK), 2).is_some() {
+                    &sources[..1]
+                } else {
+                    &sources[..]
+                };
                 let build = |seed: u32, streamed: bool| {
                     let mut maze = Maze::new(shape, 15, 15, BLOCK);
                     let options = GenerateOptions { seed, ..options };
                     if streamed {
-                        generate_maze_stream(&mut maze, &sources, destination, &options, &mut |_| {});
+                        generate_maze_stream(&mut maze, sources, destination, &options, &mut |_| {});
                     } else {
-                        generate_maze(&mut maze, &sources, destination, &options);
+                        generate_maze(&mut maze, sources, destination, &options);
                     }
                     maze.data
                 };

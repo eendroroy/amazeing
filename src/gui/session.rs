@@ -391,7 +391,12 @@ impl Session {
     }
 
     pub(super) fn generate(&mut self, options: GenerateOptions) {
-        if !self.draft || self.is_running() || !options.can_start(&self.selection) {
+        let sources = self.selection.sources.len();
+        if !self.draft
+            || self.is_running()
+            || !options.can_start(&self.selection)
+            || options.generator.refusal(&self.canvas.maze, sources).is_some()
+        {
             return;
         }
         let mut maze = self.canvas.maze.clone();

@@ -986,7 +986,11 @@ impl App {
             ui.weak("This generator needs a destination.");
         }
         let options = self.create.options();
-        let ready = !session.is_running() && options.can_start(&session.selection);
+        let refusal = options.generator.refusal(&session.canvas.maze, session.selection.sources.len());
+        if let Some(reason) = refusal {
+            ui.label(format!("{} {reason}.", options.generator));
+        }
+        let ready = !session.is_running() && refusal.is_none() && options.can_start(&session.selection);
         ui.horizontal_wrapped(|ui| {
             if ui.add_enabled(ready, egui::Button::new("Generate")).clicked() {
                 session.generate(self.create.next_options());

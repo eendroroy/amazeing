@@ -176,7 +176,7 @@ _amazeing() {
                     return 0
                     ;;
                 --generator)
-                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder" -- "${cur}"))
                     return 0
                     ;;
                 --seed)

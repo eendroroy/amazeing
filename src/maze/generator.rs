@@ -650,6 +650,129 @@ fn loop_erased_walk_impl(
     }
 }
 
+/// The cells that sidewinder and recursive division treat as rooms: every other row and column,
+/// lined up with the source. The cells between two rooms are the possible passages, and the
+/// rest stay blocked. For square and octagon grids.
+struct Rooms {
+    factory: crate::maze::NodeFactory,
+    origin: (usize, usize),
+    rows: usize,
+    cols: usize,
+}
+
+impl Rooms {
+    fn new(maze: &Maze, source: Node) -> Self {
+        let origin = (source.row % 2, source.col % 2);
+        Self {
+            factory: crate::maze::NodeFactory::new(maze.rows(), maze.cols()),
+            origin,
+            rows: (maze.rows() - origin.0).div_ceil(2),
+            cols: (maze.cols() - origin.1).div_ceil(2),
+        }
+    }
+
+    /// The cell at a position counted in half rooms: even for rooms, odd for passages.
+    fn at(&self, row: usize, col: usize) -> Node {
+        self.factory
+            .at(self.origin.0 + row, self.origin.1 + col)
+            .expect("rooms are inside the grid")
+    }
+}
+
+pub fn sidewinder(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    sidewinder_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+}
+
+pub fn sidewinder_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+    let mut tracer = None;
+    sidewinder_impl(maze, random, sources, &mut tracer, emit, true);
+}
+
+/// Row by row: carves runs eastwards and joins each run to the row above at one random room.
+fn sidewinder_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let parent = HashMap::new();
+    let mut open = |maze: &mut Maze, node: Node| {
+        maze[node] = OPEN;
+        emit_step(node, &parent, tracer, emit, needs_trace);
+    };
+
+    for row in 0..rooms.rows {
+        let mut first = 0;
+        for col in 0..rooms.cols {
+            open(maze, rooms.at(2 * row, 2 * col));
+            let last = col + 1 == rooms.cols;
+            if !last && (row == 0 || random.coin()) {
+                open(maze, rooms.at(2 * row, 2 * col + 1));
+            } else if row > 0 {
+                let up = first + random.below(col - first + 1);
+                open(maze, rooms.at(2 * row - 1, 2 * up));
+                first = col + 1;
+            }
+        }
+    }
+}
+
+pub fn recursive_division(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    recursive_division_impl(maze, random, sources, tracer, &mut noop, needs_trace);
+}
+
+pub fn recursive_division_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
+    let mut tracer = None;
+    recursive_division_impl(maze, random, sources, &mut tracer, emit, true);
+}
+
+/// Splits the grid in two with a wall that has one gap, then splits each half the same way.
+/// Only the gaps and the single rooms are ever opened; whatever is left forms the walls.
+fn recursive_division_impl(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let parent = HashMap::new();
+    // Areas still to split: first row and column of rooms, then how many of each.
+    let mut areas = vec![(0, 0, rooms.rows, rooms.cols)];
+
+    while let Some((row, col, height, width)) = areas.pop() {
+        let opened = if height == 1 && width == 1 {
+            rooms.at(2 * row, 2 * col)
+        } else if height > width || (height == width && random.coin()) {
+            let upper = 1 + random.below(height - 1);
+            let gap = col + random.below(width);
+            areas.push((row + upper, col, height - upper, width));
+            areas.push((row, col, upper, width));
+            rooms.at(2 * (row + upper) - 1, 2 * gap)
+        } else {
+            let left = 1 + random.below(width - 1);
+            let gap = row + random.below(height);
+            areas.push((row, col + left, height, width - left));
+            areas.push((row, col, height, left));
+            rooms.at(2 * gap, 2 * (col + left) - 1)
+        };
+        maze[opened] = OPEN;
+        emit_step(opened, &parent, tracer, emit, needs_trace);
+    }
+}
+
 pub fn kruskal(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};

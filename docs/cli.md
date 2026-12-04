@@ -80,7 +80,7 @@ there is no path between the two cells, or `--output` is the maze file itself.
 | `-o`, `--output <FILE>` | Maze file to write (required); an existing file is replaced |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 (required) |
 | `--shape <NAME>` | Cell shape (default `square`) |
-| `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk` |
+| `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder` (the last two: whole square or octagon grids, one source) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
 | `--mask <FILE>` | PNG whose dark pixels give the maze its outline |
 | `--source <ROW,COL>` | Cell to grow from, repeatable (default: the middle) |

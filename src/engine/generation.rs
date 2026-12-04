@@ -40,7 +40,7 @@ impl Generation {
 
     /// Starts generating if enough cells are selected.
     pub(crate) fn start(&mut self, mut maze: Maze, selection: &Selection, options: GenerateOptions) -> bool {
-        if !options.can_start(selection) {
+        if !options.can_start(selection) || options.generator.refusal(&maze, selection.sources.len()).is_some() {
             return false;
         }
         self.walkers.clear();

@@ -63,6 +63,9 @@ fn build(args: &GenerateArgs, seed: u32, style: &Style) -> Result<Maze, String> 
     if args.generator.needs_destination() && destination.is_none() {
         return Err(format!("--generator {} needs --destination", args.generator));
     }
+    if let Some(reason) = args.generator.refusal(&maze, sources.len()) {
+        return Err(format!("--generator {} {reason}", args.generator));
+    }
     let options = GenerateOptions {
         generator: args.generator,
         heuristic: args.heuristic.heuristic(),
