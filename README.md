@@ -78,8 +78,10 @@ yellow visiting peak. Choose another on the Settings tab, or start with `--color
 amazeing --colors assets/scheme/parchment.toml gui --maze assets/maze/001_005_005_square.maze
 ```
 
-The collection contains nine soft dark themes: `twilight-aurora`, `ocean-night`, `ember-night`, `violet-night`, `forest-night`,
-`parchment`, `mist-blue`, `rose-day`, and `sage-day`. Each file is in `assets/scheme/` with a `.toml` extension.
+The collection contains fifteen dark themes. Nine are soft: `twilight-aurora`, `ocean-night`, `ember-night`, `violet-night`, `forest-night`,
+`parchment`, `mist-blue`, `rose-day`, and `sage-day`. Six are stronger in colour: `neon-grid`, `lava`, `deep-reef`,
+`aurora-pop`, `mono-amber` and `safe-contrast`, the last made to keep the path and ends apart with red-green colour
+blindness. Each file is in `assets/scheme/` with a `.toml` extension.
 Their base colors increase in relative luminance from background to block, traversed, open, and visiting; the
 visiting peak is lighter still, with at least 2:1 base-color contrast against every other semantic color and
 4:1 against open cells. Visiting uses a distinct color with at least 2:1 contrast against open cells.

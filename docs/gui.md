@@ -52,6 +52,8 @@ You can also drop a maze file on the window.
 3. Optionally set **Extra loops** to open some alternative routes, or **Braid** to remove about that share of the
    dead ends, which also adds loops. A few dead ends have no cell that can be opened and stay.
    **Sparse** takes back about that share of the open cells from the ends of dead ends, leaving more wall.
+   **Terrain** turns about that share of the open cells into [mud or water](terrain.md) once the maze is made, the same
+   way each time for a seed. During an animation it appears at the end.
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
    the same shape, size, settings and sources; otherwise each generation draws a new seed.
@@ -115,8 +117,8 @@ the arrow keys; right-drag pans. At the goal the app shows a shortest route and 
 begins again.
 
 - **Daily maze:** a 31 × 31 maze that is the same for everyone on one date (counted in UTC).
-- **New from Create settings:** a maze from the shape, size, generator and seed on Create, with the share of mud and
-  water set by **Terrain**. The generator starts from a cell near the middle, and the mask is not used.
+- **New from Create settings:** a maze from the shape, size, generator and seed on Create, with its share of mud and
+  water (**Terrain**, also shown here). The generator starts from a cell near the middle, and the mask is not used.
 - **Copy code** puts a code for the maze in the box and on the clipboard; **Open code** opens one. A code of a maze made
   by the two buttons above holds its settings and seed (it starts `r1`). Any other maze is written out cell by cell,
   with the start and goal you picked (`m1`); on a large maze that code is long. A code from another release may give a
@@ -171,7 +173,7 @@ Opening another maze, making a new grid or closing the window asks before discar
 
 ## Settings
 
-- **Theme:** nine built-in colour themes, plus `custom` when you start with `--colors`.
+- **Theme:** fifteen built-in colour themes, plus `custom` when you start with `--colors`.
 - **Animation effects:** `torch`, `fish-eye`, `glow`, `shockwave-pulse`, `gravity-well`, `chromatic-wave`. They can be
   combined and apply while an animation runs.
 - **Presets:** type a name and click **Save preset** to keep the Create, Solve and display settings; click a name to

@@ -9,6 +9,9 @@
 ### Added
 
 - Going back through the steps of a paused run.
+- Colour schemes `neon-grid`, `lava`, `deep-reef`, `aurora-pop`, `mono-amber` and `safe-contrast`, the last made to
+  keep the path and ends apart with red-green colour blindness.
+- A **Terrain** setting on the Create tab that gives a share of the generated maze mud and water.
 - Generators for square and octagon grids: `binary-tree`, `eller`, `aldous-broder` and `wilson`.
 - Generators `growing-forest` (any shape), and `cellular`, `mazectric`, `spiral` and `unicursal` (square and octagon
   grids).

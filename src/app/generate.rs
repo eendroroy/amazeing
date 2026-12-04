@@ -64,6 +64,7 @@ fn build(args: &GenerateArgs, seed: u32, style: &Style) -> Result<Maze, String> 
         max_extra_cycles: args.extra_loops,
         braid: args.braid,
         sparse: args.sparse,
+        terrain: 0,
         mix: args.mix,
         seed,
     };

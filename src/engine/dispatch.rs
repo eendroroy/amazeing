@@ -6,8 +6,8 @@ use crate::maze::random::Random;
 use crate::maze::solver::Hand;
 use crate::maze::steps::{Emitter, Run, finished, streamed};
 use crate::maze::{
-    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, Trace, fillers, generator, paths, solver,
-    walkers,
+    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, OPEN, Terrain, Trace, fillers, generator,
+    paths, solver, walkers,
 };
 
 /// How to generate a maze.
@@ -22,6 +22,8 @@ pub(crate) struct GenerateOptions {
     pub(crate) braid: u8,
     /// Percentage of open cells to take back from the ends of dead ends afterwards.
     pub(crate) sparse: u8,
+    /// Percentage of open cells given mud or water at the end.
+    pub(crate) terrain: u8,
     /// How often growing-tree and growing-forest take the newest candidate, in percent.
     pub(crate) mix: u8,
     /// The same seed, settings and sources give the same maze.
@@ -44,6 +46,23 @@ fn thin_requested(maze: &mut Maze, random: &mut Random, sources: &[Node], destin
     let mut protected = sources.to_vec();
     protected.extend(destination);
     crate::maze::cycles::thin(maze, random, percent, &protected);
+}
+
+/// Keeps the terrain's random numbers apart from the generator's.
+const TERRAIN_SALT: u32 = 0x7e11_a100;
+
+fn scatter_terrain(maze: &mut Maze, seed: u32, percent: u8) {
+    if percent == 0 {
+        return;
+    }
+    let mut random = Random::new(seed ^ TERRAIN_SALT);
+    for row in 0..maze.rows() {
+        for col in 0..maze.cols() {
+            if maze.data[row][col] == OPEN && random.below(100) < usize::from(percent) {
+                maze.set_terrain(row, col, if random.coin() { Terrain::Mud } else { Terrain::Water });
+            }
+        }
+    }
 }
 
 /// The weight weighted-a-star uses unless another is chosen.
@@ -222,6 +241,7 @@ async fn generate_with(
     add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
     braid_requested(maze, random, sources, destination, options.braid);
     thin_requested(maze, random, sources, destination, options.sparse);
+    scatter_terrain(maze, options.seed, options.terrain);
 }
 
 /// Generates in one go.
@@ -258,7 +278,7 @@ mod tests {
     use super::*;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::steps::Step;
-    use crate::maze::{BLOCK, NodeFactory, OPEN, UnitShape};
+    use crate::maze::{BLOCK, NodeFactory, UnitShape};
     use clap::ValueEnum;
 
     fn solve_options(solver: SolverKind) -> SolveOptions {
@@ -281,6 +301,7 @@ mod tests {
             max_extra_cycles: 0,
             braid: 0,
             sparse: 0,
+            terrain: 0,
             mix: 50,
             seed: 1,
         }
@@ -516,6 +537,7 @@ mod tests {
             max_extra_cycles: 1,
             braid: 0,
             sparse: 0,
+            terrain: 0,
             mix: 50,
             ..generate_options(GeneratorKind::Bfs)
         };
@@ -775,6 +797,34 @@ mod tests {
     }
 
     #[test]
+    fn terrain_follows_the_seed_and_leaves_the_walls_alone() {
+        let source = NodeFactory::new(21, 21).at(10, 10).unwrap();
+        let build = |terrain, streamed: bool| {
+            let mut maze = Maze::new(UnitShape::Square, 21, 21, BLOCK);
+            let options = GenerateOptions {
+                terrain,
+                ..generate_options(GeneratorKind::Dfs)
+            };
+            if streamed {
+                generate_maze_stream(&mut maze, &[source], None, &options, &mut |_| {});
+            } else {
+                generate_maze(&mut maze, &[source], None, &options);
+            }
+            maze
+        };
+        let (plain, some) = (build(0, false), build(30, false));
+        assert!(!plain.has_terrain() && some.has_terrain());
+        let ground = |maze: &Maze| (0..21 * 21).map(|i| maze.terrain(i / 21, i % 21)).collect::<Vec<_>>();
+        assert_eq!(build(30, true).data, plain.data);
+        assert_eq!(some.data, plain.data);
+        assert_eq!(ground(&build(30, true)), ground(&some));
+        let count = |terrain| ground(&some).iter().filter(|&&t| t == terrain).count();
+        let (mud, water) = (count(Terrain::Mud), count(Terrain::Water));
+        let open = plain.data.iter().flatten().filter(|&&cell| cell == OPEN).count();
+        assert!(mud > 0 && water > 0 && (mud + water) * 2 < open);
+    }
+
+    #[test]
     fn a_seed_repeats_the_maze_in_both_modes_on_every_shape() {
         let factory = NodeFactory::new(15, 15);
         let sources = [factory.at(7, 7).unwrap(), factory.at(2, 3).unwrap()];
@@ -786,6 +836,7 @@ mod tests {
                     max_extra_cycles: 3,
                     braid: 25,
                     sparse: 0,
+                    terrain: 0,
                     mix: 50,
                     ..generate_options(generator)
                 };

@@ -48,6 +48,8 @@ pub(super) struct CreateForm {
     pub(super) extra_cycles: usize,
     pub(super) braid: u8,
     pub(super) sparse: u8,
+    /// Percentage of open cells given mud or water.
+    pub(super) terrain: u8,
     pub(super) mix: u8,
     pub(super) seed: u32,
     /// Whether to reuse `seed` rather than draw a new one for each generation.
@@ -71,6 +73,7 @@ impl Default for CreateForm {
             extra_cycles: 0,
             braid: 0,
             sparse: 0,
+            terrain: 0,
             mix: 50,
             seed: 0,
             keep_seed: false,
@@ -90,6 +93,7 @@ impl CreateForm {
             max_extra_cycles: self.extra_cycles,
             braid: self.braid,
             sparse: self.sparse,
+            terrain: self.terrain,
             mix: self.mix,
             seed: self.seed,
         }
@@ -157,6 +161,7 @@ impl CreateForm {
         });
         ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"));
         ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"));
+        ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"));
         ui.horizontal(|ui| {
             // Typing a seed means it should be used.
             if ui.add(egui::DragValue::new(&mut self.seed).speed(1.0)).changed() {

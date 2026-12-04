@@ -11,8 +11,6 @@ pub(super) struct PlayForm {
     pub(super) code: String,
     pub(super) fog: bool,
     pub(super) radius: usize,
-    /// Percentage of mud and water in a maze made from the Create settings.
-    pub(super) terrain: u8,
     pub(super) keys: usize,
     pub(super) chaser: Option<SolverKind>,
     pub(super) rival: Option<SolverKind>,
@@ -28,7 +26,6 @@ impl Default for PlayForm {
             code: String::new(),
             fog: false,
             radius: 4,
-            terrain: 0,
             keys: 0,
             chaser: None,
             rival: None,
@@ -83,7 +80,7 @@ impl App {
         if ui.button("New from Create settings").clicked() {
             ask = Some(Ask::FromSettings);
         }
-        ui.add(egui::Slider::new(&mut self.play.terrain, 0..=50).suffix("%").text("Terrain"));
+        ui.add(egui::Slider::new(&mut self.create.terrain, 0..=50).suffix("%").text("Terrain"));
         ui.add(
             egui::TextEdit::singleline(&mut self.play.code)
                 .hint_text("Code")
@@ -228,11 +225,8 @@ impl App {
         };
         (form.jumble, form.extra_cycles, form.seed) = (options.jumble_factor, options.max_extra_cycles, options.seed);
         (form.braid, form.sparse, form.mix) = (options.braid, options.sparse, options.mix);
-        let recipe = Recipe {
-            form,
-            terrain: self.play.terrain,
-        };
-        self.challenge(ctx, recipe.code());
+        form.terrain = options.terrain;
+        self.challenge(ctx, Recipe { form }.code());
     }
 
     /// Opens the maze of `code`, first asking if that would lose unsaved changes.

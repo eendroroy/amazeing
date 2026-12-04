@@ -34,6 +34,8 @@ struct Preset {
     braid: u8,
     #[serde(default)]
     sparse: u8,
+    #[serde(default)]
+    terrain: u8,
     // Missing from presets saved before the setting.
     #[serde(default = "default_mix")]
     mix: u8,
@@ -155,6 +157,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         extra_loops: create.extra_cycles,
         braid: create.braid,
         sparse: create.sparse,
+        terrain: create.terrain,
         mix: create.mix,
         solver: name_of(&solve.solver),
         solver_heuristic: name_of(&solve.heuristic),
@@ -194,6 +197,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         extra_cycles: preset.extra_loops,
         braid: preset.braid.min(100),
         sparse: preset.sparse.min(100),
+        terrain: preset.terrain.min(50),
         mix: preset.mix.min(100),
         seed: preset.seed,
         keep_seed: preset.keep_seed,
@@ -243,6 +247,7 @@ mod tests {
             generator: GeneratorKind::AStar,
             braid: 40,
             sparse: 15,
+            terrain: 20,
             mix: 80,
             seed: u32::MAX,
             keep_seed: true,
@@ -268,6 +273,7 @@ mod tests {
         assert_eq!((create_read.shape, create_read.rows), (UnitShape::OctagonSquare, 12));
         assert_eq!((create_read.generator, create_read.braid), (GeneratorKind::AStar, 40));
         assert_eq!((create_read.sparse, create_read.mix), (15, 80));
+        assert_eq!(create_read.terrain, 20);
         assert_eq!((solve_read.heatmap, solve_read.weight), (Some(HeatKind::Distance), 3.5));
         assert_eq!((create_read.seed, create_read.keep_seed), (u32::MAX, true));
 

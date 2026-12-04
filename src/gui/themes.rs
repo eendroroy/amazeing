@@ -12,7 +12,7 @@ macro_rules! bundled {
     };
 }
 
-const BUNDLED: [(&str, &str); 9] = bundled!(
+const BUNDLED: [(&str, &str); 15] = bundled!(
     "twilight-aurora",
     "ocean-night",
     "ember-night",
@@ -21,7 +21,13 @@ const BUNDLED: [(&str, &str); 9] = bundled!(
     "parchment",
     "mist-blue",
     "rose-day",
-    "sage-day"
+    "sage-day",
+    "neon-grid",
+    "lava",
+    "deep-reef",
+    "aurora-pop",
+    "mono-amber",
+    "safe-contrast"
 );
 
 pub(super) fn names() -> impl Iterator<Item = &'static str> {

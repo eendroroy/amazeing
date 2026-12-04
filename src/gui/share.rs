@@ -6,7 +6,7 @@
 use crate::engine::{blank_maze, farthest_pair, generate_maze, middle_cell};
 use crate::gui::forms::{CreateForm, MAX_SIDE};
 use crate::gui::presets::{name_of, parse};
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Random, Terrain, UnitShape, VOID};
+use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Terrain, UnitShape, VOID};
 use std::str::FromStr;
 
 /// A maze to play, with the ends to play it between.
@@ -20,12 +20,7 @@ pub(super) struct Challenge {
 /// The settings behind an `r1` code.
 pub(super) struct Recipe {
     pub(super) form: CreateForm,
-    /// Percentage of open cells given mud or water.
-    pub(super) terrain: u8,
 }
-
-/// Keeps the terrain's random numbers apart from the generator's.
-const TERRAIN_SALT: u32 = 0x7e11_a100;
 
 impl Recipe {
     pub(super) fn code(&self) -> String {
@@ -45,7 +40,7 @@ impl Recipe {
         add("b", form.braid.to_string(), "0".to_owned());
         add("s", form.sparse.to_string(), "0".to_owned());
         add("m", form.mix.to_string(), plain.mix.to_string());
-        add("t", self.terrain.to_string(), "0".to_owned());
+        add("t", form.terrain.to_string(), "0".to_owned());
         code
     }
 
@@ -64,7 +59,6 @@ impl Recipe {
                 keep_seed: true,
                 ..Default::default()
             },
-            terrain: 0,
         };
         for field in rest {
             let (key, value) = field.split_once('=').ok_or_else(|| format!("unknown part '{field}'"))?;
@@ -78,7 +72,7 @@ impl Recipe {
                 "b" => form.braid = percent()?,
                 "s" => form.sparse = percent()?,
                 "m" => form.mix = percent()?,
-                "t" => recipe.terrain = percent()?,
+                "t" => form.terrain = percent()?,
                 _ => return Err(format!("unknown part '{field}'")),
             }
         }
@@ -113,7 +107,6 @@ impl Recipe {
             return Err(format!("{} {reason}.", form.generator));
         }
         generate_maze(&mut maze, &[source], destination, &form.options());
-        scatter_terrain(&mut maze, form.seed, self.terrain);
         let (start, goal) = farthest_pair(&maze).ok_or("this grid is too small to play")?;
         Ok(Challenge {
             code: self.code(),
@@ -121,17 +114,6 @@ impl Recipe {
             start,
             goal,
         })
-    }
-}
-
-fn scatter_terrain(maze: &mut Maze, seed: u32, percent: u8) {
-    let mut random = Random::new(seed ^ TERRAIN_SALT);
-    for row in 0..maze.rows() {
-        for col in 0..maze.cols() {
-            if maze.data[row][col] == OPEN && random.below(100) < usize::from(percent) {
-                maze.set_terrain(row, col, if random.coin() { Terrain::Mud } else { Terrain::Water });
-            }
-        }
     }
 }
 
@@ -285,7 +267,6 @@ pub(super) fn daily(days: u64) -> Recipe {
             keep_seed: true,
             ..Default::default()
         },
-        terrain: 0,
     }
 }
 
@@ -303,9 +284,9 @@ mod tests {
                 cols: 17,
                 generator,
                 seed: 99,
+                terrain: 20,
                 ..Default::default()
             },
-            terrain: 20,
         }
     }
 

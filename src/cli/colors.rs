@@ -79,7 +79,7 @@ mod tests {
     use std::io::Write;
     use std::path::PathBuf;
 
-    const EXAMPLE_SCHEMES: [&str; 9] = [
+    const EXAMPLE_SCHEMES: [&str; 15] = [
         "twilight-aurora",
         "ocean-night",
         "ember-night",
@@ -89,6 +89,12 @@ mod tests {
         "mist-blue",
         "rose-day",
         "sage-day",
+        "neon-grid",
+        "lava",
+        "deep-reef",
+        "aurora-pop",
+        "mono-amber",
+        "safe-contrast",
     ];
 
     fn example_scheme(name: &str) -> ColorScheme {
