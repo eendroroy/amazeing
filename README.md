@@ -25,7 +25,7 @@ amazeing            # opens the app
 - [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
 - [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
-- [Shapes plan](docs/shapes-plan.md): which cell shapes were built or left out.
+- [Shapes plan](docs/shapes-plan.md): cell shapes built, left out and proposed.
 - [Changelog](CHANGELOG.md)
 
 ```sh
@@ -60,6 +60,10 @@ pattern, so their outline need not be as wide as it is high for equal rows and c
 `circular` is a centre cell inside rings of wedge-shaped cells, which split in two as the rings widen. The smaller of
 rows and columns sets about how many cells it is across. The room-based generators and `cellular` and `mazectric` are
 not offered on it.
+
+`voronoi` gives irregular cells around scattered points. A **layout seed** moves the points: choose it under the shape
+in the app, or write it after the name, as in `voronoi-42`; plain `voronoi` is seed 0. The layout seed is separate from
+the generator's seed. The room-based generators and `cellular` and `mazectric` are not offered on it.
 
 In the app, a click in a gap between cells selects the nearest cell.
 

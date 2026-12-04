@@ -59,7 +59,7 @@ pub(crate) fn to_svg(
     for (r, row) in fills.iter().enumerate() {
         for (c, &fill) in row.iter().enumerate() {
             // Void cells already match the background.
-            let corners = factory.polygon_in(r, c, maze.rows());
+            let corners = factory.polygon_in(r, c, maze.rows(), maze.cols());
             if fill == scheme.color_bg || corners.is_empty() {
                 continue;
             }

@@ -31,11 +31,13 @@ pub enum UnitShape {
     Kisrhombille,
     Pythagorean,
     Basketweave,
+    /// Irregular cells around scattered points, placed by the seed; see [`crate::maze::voronoi`].
+    Voronoi(u32),
 }
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 23] = [
+    pub const ALL: [UnitShape; 24] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
@@ -59,6 +61,7 @@ impl UnitShape {
         UnitShape::Kisrhombille,
         UnitShape::Pythagorean,
         UnitShape::Basketweave,
+        UnitShape::Voronoi(0),
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -86,6 +89,7 @@ impl UnitShape {
             UnitShape::Kisrhombille => "kisrhombille",
             UnitShape::Pythagorean => "pythagorean",
             UnitShape::Basketweave => "basketweave",
+            UnitShape::Voronoi(_) => "voronoi",
         }
     }
 
@@ -120,7 +124,7 @@ impl UnitShape {
             UnitShape::Hexagon | UnitShape::Brick => 6,
             UnitShape::Cairo => 5,
             // The rim is no wall here, so a rim cell counts only the neighbours it has.
-            UnitShape::Circular => node.neighbours_iter(self).count().max(1),
+            UnitShape::Circular | UnitShape::Voronoi(_) => node.neighbours_iter(self).count().max(1),
             UnitShape::Herringbone => 6,
             UnitShape::Octagon => 4,
             UnitShape::OctagonSquare => {
@@ -138,16 +142,22 @@ impl UnitShape {
 impl FromStr for UnitShape {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
+        // A Voronoi layout other than the first is named with its seed, as in `voronoi-42`.
+        let seeded = s.strip_prefix("voronoi-").and_then(|seed| seed.parse().ok());
         UnitShape::ALL
             .into_iter()
             .find(|shape| shape.as_str() == s)
+            .or_else(|| seeded.map(UnitShape::Voronoi))
             .ok_or_else(|| format!("Unrecognized UnitShape: {s}"))
     }
 }
 
 impl Display for UnitShape {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.as_str())
+        match self {
+            UnitShape::Voronoi(seed) if *seed != 0 => write!(f, "{}-{seed}", self.as_str()),
+            _ => f.write_str(self.as_str()),
+        }
     }
 }
 
@@ -164,6 +174,9 @@ mod tests {
             assert_eq!(shape.as_str(), s);
         }
         assert!(UnitShape::from_str("unknown").is_err());
+        assert!(UnitShape::from_str("voronoi-x").is_err());
+        let seeded = UnitShape::Voronoi(42);
+        assert_eq!((seeded.to_string().as_str(), UnitShape::from_str("voronoi-42")), ("voronoi-42", Ok(seeded)));
     }
 
     #[test]

@@ -123,6 +123,12 @@ impl CreateForm {
 
     pub(super) fn grid_ui(&mut self, ui: &mut egui::Ui) {
         choose(ui, "Shape", &mut self.shape, &UnitShape::ALL);
+        if let UnitShape::Voronoi(seed) = &mut self.shape {
+            ui.horizontal(|ui| {
+                ui.add(egui::DragValue::new(seed));
+                ui.label("Layout seed");
+            });
+        }
         if self.shape == UnitShape::Circular {
             ui.weak("The smaller of rows and columns is the width of the circle.");
         }

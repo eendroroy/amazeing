@@ -24,7 +24,7 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
     let mut maze = Maze::new_void(shape, rows, cols);
     for (r, row) in maze.data.iter_mut().enumerate() {
         for (c, cell) in row.iter_mut().enumerate() {
-            let points = factory.polygon_in(r, c, rows);
+            let points = factory.polygon_in(r, c, rows, cols);
             let x = points.iter().map(|p| p.0).sum::<f32>() / points.len() as f32;
             let y = points.iter().map(|p| p.1).sum::<f32>() / points.len() as f32;
             if x >= inset && x <= width as f32 - inset && y >= inset && y <= height as f32 - inset {

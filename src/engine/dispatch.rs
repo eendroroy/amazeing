@@ -909,7 +909,7 @@ mod tests {
     #[test]
     fn every_algorithm_runs_on_the_newer_shapes() {
         use UnitShape::*;
-        for shape in [Circular, PrismaticPentagonal, Kisrhombille, Pythagorean, Basketweave] {
+        for shape in [Circular, PrismaticPentagonal, Kisrhombille, Pythagorean, Basketweave, Voronoi(0), Voronoi(9)] {
             every_algorithm_runs_on(shape);
         }
     }

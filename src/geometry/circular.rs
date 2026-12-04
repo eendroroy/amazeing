@@ -73,7 +73,7 @@ impl UnitShapeFactory for CircularFactory {
     }
 
     /// Empty for a place past the end of its ring.
-    fn polygon_in(&self, r: usize, c: usize, rows: usize) -> Vec<Point> {
+    fn polygon_in(&self, r: usize, c: usize, rows: usize, _cols: usize) -> Vec<Point> {
         let count = ring_cells(r);
         if c >= count {
             return Vec::new();

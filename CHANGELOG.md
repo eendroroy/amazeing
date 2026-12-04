@@ -5,6 +5,7 @@
 ### Added
 
 - Shapes `prismatic-pentagonal`, `kisrhombille`, `pythagorean` and `basketweave`.
+- A `voronoi` shape of irregular cells, with a layout seed named as in `voronoi-42`.
 
 ## 0.10.2
 

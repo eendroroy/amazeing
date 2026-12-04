@@ -33,7 +33,8 @@ You can also drop a maze file on the window.
 1. On **Create**, choose a **Shape**, **Rows** and **Columns** (1 to 500) and click **New grid**. Triangle and
    octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area. A
    `circular` grid is rings around a centre cell, about as many cells across as the smaller of **Rows** and
-   **Columns**; the status bar shows its rings and the cells in the outermost one.
+   **Columns**; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
+   seed**, which moves its cells.
    To give the maze an outline, enter a PNG path in **Mask PNG** before **New grid**: dark pixels are inside the maze,
    light or transparent ones outside. The picture is stretched over the grid, only the largest connected part is kept,
    and strokes thinner than about three cells may stay closed.

@@ -17,6 +17,7 @@ pub mod tiling;
 pub mod topology;
 pub(crate) mod types;
 pub mod unit_shape;
+pub mod voronoi;
 pub mod walkers;
 
 pub use constants::{BLOCK, OPEN, VOID};

@@ -13,6 +13,7 @@ mod rhombus;
 mod square;
 mod tiled;
 mod triangle;
+mod voronoi;
 
 pub(crate) use brick::BrickUnitShapeFactory;
 pub(crate) use cairo::CairoUnitShapeFactory;
@@ -25,6 +26,7 @@ pub(crate) use rhombus::RhombusUnitShapeFactory;
 pub(crate) use square::SquareUnitShapeFactory;
 pub(crate) use tiled::TiledFactory;
 pub(crate) use triangle::TriangleUnitShapeFactory;
+pub(crate) use voronoi::VoronoiFactory;
 
 use crate::maze::UnitShape;
 use regular::regular_polygon;
@@ -90,9 +92,9 @@ pub(crate) trait UnitShapeFactory: Send + Sync {
         regular_polygon(self.mbr(), self.wh(), self.sides(r, c) as u8, self.rotation(r, c), (r, c), self.xys(r, c))
     }
 
-    /// Like [`Self::polygon`], for a grid of `rows` rows: only the circular grid, drawn about its
-    /// middle, depends on that.
-    fn polygon_in(&self, r: usize, c: usize, _rows: usize) -> Vec<Point> {
+    /// Like [`Self::polygon`], for a grid of a known size, which the circular and Voronoi grids
+    /// depend on.
+    fn polygon_in(&self, r: usize, c: usize, _rows: usize, _cols: usize) -> Vec<Point> {
         self.polygon(r, c)
     }
 }
@@ -100,7 +102,9 @@ pub(crate) trait UnitShapeFactory: Send + Sync {
 /// Canvas size and the polygon of every cell, row by row, for a `rows` x `cols` maze.
 pub fn cell_layout(unit_shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> ((u32, u32), Vec<Vec<Point>>) {
     let factory = factory_for(unit_shape, zoom);
-    let polygons = (0..rows * cols).map(|i| factory.polygon_in(i / cols, i % cols, rows)).collect();
+    let polygons = (0..rows * cols)
+        .map(|i| factory.polygon_in(i / cols, i % cols, rows, cols))
+        .collect();
     (factory.wh_for(rows, cols), polygons)
 }
 
@@ -119,6 +123,7 @@ pub(crate) fn factory_for(unit_shape: UnitShape, zoom: f32) -> Box<dyn UnitShape
         UnitShape::Brick => Box::new(BrickUnitShapeFactory::new(zoom)),
         UnitShape::Cairo => Box::new(CairoUnitShapeFactory::new(zoom)),
         UnitShape::Circular => Box::new(CircularFactory::new(zoom)),
+        UnitShape::Voronoi(seed) => Box::new(VoronoiFactory::of(seed, zoom)),
         UnitShape::Herringbone => Box::new(HerringboneUnitShapeFactory::new(zoom)),
         _ => unreachable!("tilings are handled above"),
     }
@@ -137,7 +142,7 @@ mod tests {
             let inset = perimeter_inset(zoom);
             (0..13 * 12)
                 .map(|i| {
-                    let points = factory.polygon_in(i / 12, i % 12, 13);
+                    let points = factory.polygon_in(i / 12, i % 12, 13, 12);
                     let x = points.iter().map(|p| p.0).sum::<f32>() / points.len() as f32;
                     let y = points.iter().map(|p| p.1).sum::<f32>() / points.len() as f32;
                     x > inset && x < width as f32 - inset && y > inset && y < height as f32 - inset
