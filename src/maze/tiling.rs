@@ -291,3 +291,29 @@ pub static SNUB_HEXAGONAL: LazyLock<Tiling> = LazyLock::new(|| {
     }
     build((6, 3), period, 32.0, cells)
 });
+
+/// Radius of a regular polygon with unit sides.
+fn unit_radius(sides: usize) -> f64 {
+    0.5 / (PI / sides as f64).sin()
+}
+
+/// Distance from the middle of a regular twelve-sided cell with unit sides to a side.
+fn twelve_apothem() -> f64 {
+    (2.0 + 3f64.sqrt()) / 2.0
+}
+
+pub static TRUNCATED_TRIHEXAGONAL: LazyLock<Tiling> = LazyLock::new(|| {
+    let d = 2.0 * twelve_apothem() + 1.0;
+    let (centres, period) = triangular_lattice(d);
+    let mut cells = vec![];
+    for &centre in &centres {
+        cells.push(regular(centre, unit_radius(12), 12, PI / 12.0));
+        cells.extend(squares_around(centre, twelve_apothem()));
+        // Hexagons sit in the middle of each triangle of the lattice.
+        let third = d * 3f64.sqrt() / 6.0;
+        for (x, y) in [(d / 2.0, third), (d, 2.0 * third)] {
+            cells.push(regular((centre.0 + x, centre.1 + y), 1.0, 6, 0.0));
+        }
+    }
+    build((4, 3), period, 24.0, cells)
+});

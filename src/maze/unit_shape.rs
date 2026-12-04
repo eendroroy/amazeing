@@ -21,11 +21,12 @@ pub enum UnitShape {
     SnubSquare,
     Rhombitrihexagonal,
     SnubHexagonal,
+    TruncatedTrihexagonal,
 }
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 14] = [
+    pub const ALL: [UnitShape; 15] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
@@ -40,6 +41,7 @@ impl UnitShape {
         UnitShape::SnubSquare,
         UnitShape::Rhombitrihexagonal,
         UnitShape::SnubHexagonal,
+        UnitShape::TruncatedTrihexagonal,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -58,6 +60,7 @@ impl UnitShape {
             UnitShape::SnubSquare => "snub-square",
             UnitShape::Rhombitrihexagonal => "rhombitrihexagonal",
             UnitShape::SnubHexagonal => "snub-hexagonal",
+            UnitShape::TruncatedTrihexagonal => "truncated-trihexagonal",
         }
     }
 
@@ -69,6 +72,7 @@ impl UnitShape {
             UnitShape::SnubSquare => &tiling::SNUB_SQUARE,
             UnitShape::Rhombitrihexagonal => &tiling::RHOMBITRIHEXAGONAL,
             UnitShape::SnubHexagonal => &tiling::SNUB_HEXAGONAL,
+            UnitShape::TruncatedTrihexagonal => &tiling::TRUNCATED_TRIHEXAGONAL,
             _ => return None,
         })
     }

@@ -50,7 +50,7 @@ neighbours each) and `herringbone` (interlocking bricks with six neighbours; its
 cells).
 
 Repeating tilings are also offered: `elongated-triangular`, `trihexagonal` (kagome), `snub-square`,
-`rhombitrihexagonal` and `snub-hexagonal`. One grid block of rows and columns holds one repeat of the
+`rhombitrihexagonal`, `snub-hexagonal` and `truncated-trihexagonal` (cells of 4, 6 and 12 sides). One grid block of rows and columns holds one repeat of the
 pattern, so their outline need not be as wide as it is high for equal rows and columns. On `trihexagonal` the `bfs`,
 `prim`, `kruskal` and `beam-search` generators stop early and leave much of the grid unused.
 

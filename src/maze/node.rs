@@ -99,7 +99,7 @@ const HERRINGBONE_OFFSETS: [[&[(isize, isize)]; 2]; 4] = [
 ];
 
 /// The most neighbours any cell has, on any shape.
-pub const MOST_NEIGHBOURS: usize = 8;
+pub const MOST_NEIGHBOURS: usize = 12;
 
 impl Node {
     #[inline]

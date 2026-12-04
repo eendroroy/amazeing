@@ -100,7 +100,10 @@ mod tests {
             assert!(kept > all / 4 && kept < all * 3 / 4, "{shape}: {kept} of {all}");
 
             let shaped = maze.clone();
-            let source = regions(&maze)[0][regions(&maze)[0].len() / 2];
+            // dfs only opens a source with at most one neighbour missing, so take an inner cell.
+            let region = regions(&maze).remove(0);
+            let inner = |node: &&Node| node.neighbours_block_iter(&maze, &shape).count() == shape.sides(**node);
+            let source = *region[region.len() / 2..].iter().find(inner).unwrap();
             generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
             for (made, blank) in maze.data.iter().flatten().zip(shaped.data.iter().flatten()) {
                 assert_eq!(*made == VOID, *blank == VOID, "{shape}");

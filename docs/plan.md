@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 6 are built; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 7 are built, except item 7.2; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -155,6 +155,10 @@ Each repeating shape is a neighbour table, a polygon layout and a name, as `cair
 tested, and every generator and solver that claims all shapes passes.
 
 ## Phase 7: Tilings with large cells
+
+**Built, except 7.2.** `truncated-hexagonal` was tried and left out: its cells meet in threes everywhere, so a maze of
+open cells with no loops can hardly branch, and only a few percent of the grid ever opened. The eleven regular-polygon
+tilings are therefore not complete.
 
 | Item | What | Vertices | Neighbours | Size |
 |---|---|---|---|---|
