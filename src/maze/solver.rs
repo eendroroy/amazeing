@@ -1157,11 +1157,11 @@ mod tests {
             for seed in 0..50u64 {
                 let mut maze = Maze::new(shape, 8, 8, OPEN);
                 let mut random = seed + 1;
-                for row in 0..8 {
-                    for col in 0..8 {
+                for row in maze.data.iter_mut().take(8) {
+                    for cell in row.iter_mut().take(8) {
                         random = random.wrapping_mul(6364136223846793005).wrapping_add(1);
                         if random >> 61 < 2 {
-                            maze.data[row][col] = BLOCK;
+                            *cell = BLOCK;
                         }
                     }
                 }
