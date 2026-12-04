@@ -1,5 +1,5 @@
 use crate::maze::node::Node;
-use crate::maze::{MazeData, OPEN, Terrain, UnitShape, VOID};
+use crate::maze::{Grid, MazeData, OPEN, Terrain, UnitShape, VOID};
 use std::collections::BTreeMap;
 use std::ops::{Index, IndexMut};
 
@@ -9,6 +9,19 @@ pub struct Maze {
     pub data: MazeData,
     /// Cells that cost more than usual to cross, by row and column.
     terrain: BTreeMap<(usize, usize), Terrain>,
+    /// Named settings of the topology, kept with the maze in its file.
+    pub settings: BTreeMap<String, String>,
+}
+
+impl Maze {
+    /// The grid the cells lie on.
+    pub fn grid(&self) -> Grid {
+        Grid {
+            shape: self.unit_shape,
+            rows: self.rows(),
+            cols: self.cols(),
+        }
+    }
 }
 
 impl Maze {
@@ -17,6 +30,7 @@ impl Maze {
             unit_shape,
             data: vec![vec![default; cols]; rows],
             terrain: BTreeMap::new(),
+            settings: BTreeMap::new(),
         }
     }
     pub fn new_void(unit_shape: UnitShape, rows: usize, cols: usize) -> Self {
@@ -28,6 +42,7 @@ impl Maze {
             unit_shape,
             data,
             terrain: BTreeMap::new(),
+            settings: BTreeMap::new(),
         }
     }
 

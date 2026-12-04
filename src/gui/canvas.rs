@@ -1,10 +1,10 @@
 use crate::cli::ColorScheme;
 use crate::engine::Mark;
-use crate::geometry::{BORDER, Point, cell_layout, perimeter_inset};
+use crate::geometry::{BORDER, Point, perimeter_inset};
 use crate::gui::hit_grid::HitGrid;
 use crate::gui::lighting::{EffectOptions, Light, light_cell};
 use crate::gui::viewport::Viewport;
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain};
+use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology};
 use crate::svg::{blend, open_color};
 use eframe::egui::{
     self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
@@ -69,7 +69,7 @@ pub(super) struct Canvas {
 
 impl Canvas {
     pub(super) fn new(maze: Maze, scheme: &ColorScheme) -> Self {
-        let ((width, height), polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), 1.0);
+        let ((width, height), polygons) = maze.grid().layout(1.0);
         let hit_grid = HitGrid::new(polygons.iter().map(Vec::as_slice), BORDER);
         let marks = vec![None; polygons.len()];
         Self {

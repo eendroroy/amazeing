@@ -15,6 +15,7 @@
 - Play modes: a daily maze, codes that share a maze to play, fog, best times, cost-based scoring on mud and water, and
   drawing a grid by hand.
 - Keys that unlock the goal, a chaser, and racing a solver on foot.
+- A `Topology` interface over the grids, and `name=value` settings after the shape in maze files.
 - A `compare` command that averages maze measures, or solver results, over many seeds, as a table or CSV.
 - Loops, average corridor length, and the shortest route's share, turns and branches, beside the dead end and junction
   counts.

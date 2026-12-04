@@ -166,7 +166,8 @@ PNG and GIF pictures are limited to 40 million pixels; lower `--zoom` for large 
 A maze is a text file. The first line names the shape: `triangle`, `square`, `rhombus`, `hexagon`, `octagon`,
 `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`,
 `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal` or
-`tetrakis-square`. `--shape` takes the same names. Each further line is a row of cells separated by spaces:
+`tetrakis-square`. `--shape` takes the same names. The first line may carry settings after the name, as
+`name=value` words; they are kept when the maze is saved, and no release so far gives any of them a meaning. Each further line is a row of cells separated by spaces:
 `1` open, `0` blocked, `-1` outside the maze. `2` (mud) and `3` (water) are open cells that cost 5 and 10 to
 enter; see [weighted terrain](terrain.md).
 

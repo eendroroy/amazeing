@@ -49,7 +49,11 @@ pub(crate) fn write_atomically(path: &Path, write: impl FnOnce(&Path) -> io::Res
 
 /// The contents of a maze file.
 fn maze_text(maze: &Maze) -> String {
-    let mut text = format!("{}\n", maze.unit_shape);
+    let mut text = maze.unit_shape.to_string();
+    for (key, value) in &maze.settings {
+        let _ = write!(text, " {key}={value}");
+    }
+    text.push('\n');
     let node_factory = NodeFactory::new(maze.rows(), maze.cols());
 
     for r in 0..maze.rows() {
@@ -92,8 +96,16 @@ pub(crate) fn load_maze_from_file(path: &Path) -> Result<Maze, String> {
 
 pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, String> {
     let mut lines = file_data.lines().enumerate();
-    let (_, shape) = lines.next().ok_or("the file is empty")?;
-    let unit_shape = UnitShape::from_str(shape.trim())?;
+    let (_, header) = lines.next().ok_or("the file is empty")?;
+    // The shape, then any settings of it.
+    let mut words = header.split_whitespace();
+    let unit_shape = UnitShape::from_str(words.next().unwrap_or_default())?;
+    let settings = words
+        .map(|word| match word.split_once('=') {
+            Some((key, value)) if !key.is_empty() => Ok((key.to_owned(), value.to_owned())),
+            _ => Err(format!("line 1: '{word}' is not a setting of the form name=value")),
+        })
+        .collect::<Result<_, _>>()?;
 
     let mut data = MazeData::new();
     let mut terrain = vec![];
@@ -124,6 +136,7 @@ pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, String> {
         return Err("the file has no maze rows".to_owned());
     }
     let mut maze = Maze::from(unit_shape, data);
+    maze.settings = settings;
     for (row, col, kind) in terrain {
         maze.set_terrain(row, col, kind);
     }
@@ -173,6 +186,18 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "square\n 1  2  3\n 0 -1  1");
         let _ = fs::remove_file(path);
         assert!(parse_maze("square\n 4\n").is_err());
+    }
+
+    #[test]
+    fn settings_beside_the_shape_are_kept() {
+        let text = "square seed=7 source=middle\n 1  0";
+        let maze = parse_maze(text).unwrap();
+        assert_eq!(maze.settings.get("seed").map(String::as_str), Some("7"));
+        assert_eq!(maze_text(&maze), text);
+        assert!(parse_maze("square\n 1").unwrap().settings.is_empty());
+        for bad in ["square seed\n 1", "square =7\n 1"] {
+            assert!(parse_maze(bad).unwrap_err().contains("not a setting"), "{bad}");
+        }
     }
 
     #[test]

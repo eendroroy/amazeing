@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [Algorithms](algorithms.md) · [App guide](gui.md)
 
-A proposal, researched in December 2026. Phases 1 to 10 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
+A proposal, researched in December 2026. Phases 1 to 11 are built, except items 7.2 and 8.4; the rest are not. Order and scope are open to change.
 
 Sizes are rough: **S** is about a day's work, **M** several days, **L** more.
 
@@ -217,6 +217,10 @@ often be impossible.
 **Done when** keys and enemies are placed from the seed and every maze can be finished.
 
 ## Phase 11: Graph model
+
+**Built in a first form.** `Topology` gives cell counts, neighbours and polygons, and the app draws through it; the
+algorithms still address cells by row and column, which a topology that is not a grid will have to change. Files may
+carry `name=value` settings after the shape, which nothing writes yet.
 
 The step that unusual topologies depend on. Decide it deliberately.
 
