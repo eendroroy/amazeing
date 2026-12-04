@@ -130,7 +130,7 @@ _amazeing() {
                     return 0
                     ;;
                 --solver)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower" -- "${cur}"))
                     return 0
                     ;;
                 --colors)
@@ -384,7 +384,7 @@ _amazeing() {
                     return 0
                     ;;
                 --solver)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower" -- "${cur}"))
                     return 0
                     ;;
                 --heuristic)

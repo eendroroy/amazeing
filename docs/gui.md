@@ -60,9 +60,9 @@ See [Algorithms](../README.md#algorithms) for how the generators differ.
 ## Solve a maze
 
 1. On **Solve**, choose a **Solver**: `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`,
-   `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star` or
-   `tremaux`. Those guided by distance
-   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`, `bidirectional-a-star`) also take a **Heuristic**, and
+   `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star`,
+   `tremaux`, `flood-fill`, `ida-star` or `left-wall-follower`. Those guided by distance
+   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`) also take a **Heuristic**, and
    `weighted-a-star` a **Weight**.
 2. Click an open cell for the source and Shift-click another for the destination. The route appears at once and
    follows later changes to the settings.
@@ -89,6 +89,11 @@ weight of 1 is plain `a-star`, and with `dijkstra` the weight has no effect.
 `a-star` safe on the shape. `tremaux` walks the maze one cell at a time, stepping back from dead ends. It finds a route
 wherever one exists, not necessarily a short one, and its step count includes the steps back.
 
+`flood-fill` moves like a micromouse: it sees only neighbouring cells, assumes the rest is open and replans when a wall
+is in the way. Its steps are moves too, and its route need not be short. On the largest mazes it takes several seconds to solve. `ida-star` uses little memory but repeats a lot
+of work; it gives up after 100,000 steps, which happens on large mazes and quickly where there are many loops.
+`left-wall-follower` is `wall-follower` with the other hand on the wall.
+
 ## Race solvers
 
 On **Race**, tick two to four solvers, click a source and Shift-click a destination, then **Start race**. The solvers
@@ -112,7 +117,7 @@ speed in steps per second. Resetting an unfinished generation brings back the bl
 On **Edit**, drag to open cells and Shift-drag to block them. Pan with the right or middle button here.
 
 Choose **Mud** or **Water** to paint open cells that cost more to cross, and **Plain** to remove it. Only `a-star`,
-`weighted-a-star` and `bidirectional-a-star` take the cost into account; see [weighted terrain](terrain.md). **Undo**
+`weighted-a-star`, `bidirectional-a-star` and `ida-star` take the cost into account; see [weighted terrain](terrain.md). **Undo**
 (`Ctrl`/`Cmd`+`Z`) takes back one stroke at a time.
 
 ## Save and export

@@ -216,6 +216,7 @@ impl SolveForm {
                 | SolverKind::GreedyBestFirst
                 | SolverKind::WeightedAStar
                 | SolverKind::BidirectionalAStar
+                | SolverKind::IdaStar
         ) {
             changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
         }

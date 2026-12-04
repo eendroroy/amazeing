@@ -64,6 +64,9 @@ budget, says so, and still includes the shortest path.
 | Weighted A* | No | Yes | A* with the heuristic multiplied by a weight; usually visits less, and with an admissible heuristic costs at most weight times the cheapest. |
 | Bidirectional A* | No | Yes | A* from both ends; cheapest route with a consistent heuristic, terrain included. |
 | Trémaux | No | Yes | Walks and backtracks, marking cells; finds a route if there is one, not necessarily shortest. |
+| Flood fill | No | Yes | Micromouse walk that replans as it discovers walls; route need not be shortest. |
+| IDA* | No | Yes | Cost-limited depth-first searches; gives up after 100,000 steps. |
+| Left wall follower | No | Yes | Wall follower with the left hand; same limits. |
 
 For A* solving, Dijkstra (zero heuristic) is safe for every unit shape; Manhattan is suitable for square grids
 and Hex for hexagon grids. Other heuristic and shape combinations may overestimate

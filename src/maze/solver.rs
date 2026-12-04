@@ -466,6 +466,272 @@ fn tremaux_impl(
     path
 }
 
+/// Distances to the destination over every cell not known to be a wall.
+struct Distances<'a> {
+    maze: &'a Maze,
+    walls: Vec<bool>,
+    steps: Vec<u32>,
+    /// Walls found since the distances were last brought up to date.
+    found: Vec<Node>,
+}
+
+impl<'a> Distances<'a> {
+    fn new(maze: &'a Maze, destination: Node) -> Self {
+        let cells = maze.rows() * maze.cols();
+        let mut distances = Self {
+            maze,
+            walls: vec![false; cells],
+            steps: vec![u32::MAX; cells],
+            found: Vec::new(),
+        };
+        let at = distances.index(destination);
+        distances.steps[at] = 0;
+        distances.spread(BinaryHeap::from([Reverse((0, destination))]));
+        distances
+    }
+
+    fn index(&self, node: Node) -> usize {
+        node.row * self.maze.cols() + node.col
+    }
+
+    fn around(&self, node: Node) -> impl Iterator<Item = Node> + 'static {
+        let (rows, cols) = (self.maze.rows(), self.maze.cols());
+        node.neighbours_iter(&self.maze.unit_shape)
+            .filter(move |next| next.row < rows && next.col < cols)
+    }
+
+    /// Lowers distances outwards from the cells in `queue`.
+    fn spread(&mut self, mut queue: BinaryHeap<Reverse<(u32, Node)>>) {
+        while let Some(Reverse((steps, node))) = queue.pop() {
+            if steps != self.steps[self.index(node)] {
+                continue;
+            }
+            for next in self.around(node) {
+                let at = self.index(next);
+                if !self.walls[at] && steps + 1 < self.steps[at] {
+                    self.steps[at] = steps + 1;
+                    queue.push(Reverse((steps + 1, next)));
+                }
+            }
+        }
+    }
+
+    fn add_wall(&mut self, node: Node) {
+        let at = self.index(node);
+        if !self.walls[at] {
+            self.walls[at] = true;
+            self.found.push(node);
+        }
+    }
+
+    /// Works out again only the distances that relied on the walls found since last time.
+    fn repair(&mut self) {
+        let mut doubtful = BinaryHeap::new();
+        for wall in std::mem::take(&mut self.found) {
+            let at = self.index(wall);
+            self.steps[at] = u32::MAX;
+            for next in self.around(wall) {
+                doubtful.push(Reverse((self.steps[self.index(next)], next)));
+            }
+        }
+
+        // Nearest first, so a cell's support has been judged before the cell is.
+        let mut lost = Vec::new();
+        while let Some(Reverse((steps, node))) = doubtful.pop() {
+            let at = self.index(node);
+            if steps == 0 || steps == u32::MAX || self.steps[at] != steps {
+                continue;
+            }
+            let supported = self.around(node).any(|next| self.steps[self.index(next)] == steps - 1);
+            if !supported {
+                self.steps[at] = u32::MAX;
+                lost.push(node);
+                for next in self.around(node) {
+                    if self.steps[self.index(next)] == steps + 1 {
+                        doubtful.push(Reverse((steps + 1, next)));
+                    }
+                }
+            }
+        }
+
+        let mut queue = BinaryHeap::new();
+        for node in lost {
+            let nearest = self.around(node).map(|next| self.steps[self.index(next)]).min();
+            if let Some(steps) = nearest.filter(|&steps| steps < u32::MAX) {
+                let at = self.index(node);
+                self.steps[at] = steps + 1;
+                queue.push(Reverse((steps + 1, node)));
+            }
+        }
+        self.spread(queue);
+    }
+
+    /// A neighbour of `node` closer to the destination, as far as is known.
+    fn downhill(&self, node: Node) -> Option<Node> {
+        let here = self.steps[self.index(node)];
+        self.around(node)
+            .find(|&next| !self.walls[self.index(next)] && self.steps[self.index(next)] < here)
+    }
+}
+
+/// The micromouse method: walks towards the destination as if everything unseen were open,
+/// and works the distances out again whenever a wall it discovers is in the way.
+pub fn flood_fill(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    flood_fill_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+}
+
+pub fn flood_fill_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
+    let mut tracer = None;
+    flood_fill_impl(maze, source, destination, &mut tracer, emit, true)
+}
+
+/// Every step is one move of the walker. It sees only the cells next to it. The route returned
+/// is the walk with its loops cut out, which need not be shortest.
+fn flood_fill_impl(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) -> Vec<Node> {
+    validate(maze, source, destination);
+
+    let mut distances = Distances::new(maze, destination);
+    let mut current = source;
+    let mut path = vec![source];
+    let mut position: HashMap<Node, usize> = HashMap::from([(source, 0)]);
+    wall_follower_step(&path, tracer, emit, needs_trace);
+
+    while current != destination {
+        for node in distances.around(current) {
+            if maze[node] != OPEN {
+                distances.add_wall(node);
+            }
+        }
+        let next = match distances.downhill(current) {
+            Some(next) => next,
+            None => {
+                distances.repair();
+                match distances.downhill(current) {
+                    Some(next) => next,
+                    None => return Vec::new(),
+                }
+            }
+        };
+
+        match position.get(&next).copied() {
+            Some(at) => {
+                path.drain(at + 1..).for_each(|node| {
+                    position.remove(&node);
+                });
+            }
+            None => {
+                position.insert(next, path.len());
+                path.push(next);
+            }
+        }
+        current = next;
+        wall_follower_step(&path, tracer, emit, needs_trace);
+    }
+    path
+}
+
+/// How many cells [`ida_star`] may visit before it gives up.
+const IDA_STEP_LIMIT: usize = 100_000;
+
+/// Iterative deepening A*: depth-first searches with a growing cost limit. It remembers little
+/// but repeats much work, above all with loops, so it gives up (an empty path) after
+/// 100,000 steps.
+pub fn ida_star(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    heu: NodeHeuFn,
+    tracer: &mut Option<Tracer>,
+) -> Vec<Node> {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    ida_star_impl(maze, source, destination, heu, tracer, &mut noop, needs_trace)
+}
+
+pub fn ida_star_stream(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    heu: NodeHeuFn,
+    emit: &mut dyn FnMut(Trace),
+) -> Vec<Node> {
+    let mut tracer = None;
+    ida_star_impl(maze, source, destination, heu, &mut tracer, emit, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ida_star_impl(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    heu: NodeHeuFn,
+    tracer: &mut Option<Tracer>,
+    emit: &mut dyn FnMut(Trace),
+    needs_trace: bool,
+) -> Vec<Node> {
+    validate(maze, source, destination);
+
+    let cols = maze.cols();
+    let index = |node: Node| node.row * cols + node.col;
+    let mut on_path = vec![false; maze.rows() * cols];
+    let mut path: Vec<Node> = Vec::new();
+    let mut limit = heu(source, destination);
+    let mut steps = 0;
+
+    loop {
+        // The smallest estimate that went over the limit becomes the next limit.
+        let mut over = u32::MAX;
+        // Cells still to try, each with the length of the path leading to it and its cost.
+        let mut pending = vec![(source, 0, 0u32)];
+        while let Some((current, depth, cost)) = pending.pop() {
+            for dropped in path.drain(depth..) {
+                on_path[index(dropped)] = false;
+            }
+            path.push(current);
+            on_path[index(current)] = true;
+            steps += 1;
+            if steps > IDA_STEP_LIMIT {
+                return Vec::new();
+            }
+            wall_follower_step(&path, tracer, emit, needs_trace);
+            if current == destination {
+                return path;
+            }
+            let first = pending.len();
+            for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
+                if on_path[index(next)] {
+                    continue;
+                }
+                let next_cost = cost.saturating_add(HEURISTIC_SCALE.saturating_mul(maze.cost(next)));
+                let estimate = next_cost.saturating_add(heu(next, destination));
+                if estimate > limit {
+                    over = over.min(estimate);
+                } else {
+                    pending.push((next, depth + 1, next_cost));
+                }
+            }
+            // Try them in neighbour order.
+            pending[first..].reverse();
+        }
+        for dropped in path.drain(..) {
+            on_path[index(dropped)] = false;
+        }
+        if over == u32::MAX {
+            return Vec::new();
+        }
+        limit = over;
+    }
+}
+
 pub fn dead_end_filling(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
@@ -587,21 +853,46 @@ fn dead_end_filling_impl(
 pub fn wall_follower(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
     let needs_trace = tracer.is_some();
     let mut noop = |_| {};
-    wall_follower_impl(maze, source, destination, tracer, &mut noop, needs_trace)
+    wall_follower_impl(maze, source, destination, Hand::Right, tracer, &mut noop, needs_trace)
 }
 
 pub fn wall_follower_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
     let mut tracer = None;
-    wall_follower_impl(maze, source, destination, &mut tracer, emit, true)
+    wall_follower_impl(maze, source, destination, Hand::Right, &mut tracer, emit, true)
 }
 
-/// Right-hand wall follower using each cell's neighbour order as its rotation. It always
+pub fn left_wall_follower(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
+    let needs_trace = tracer.is_some();
+    let mut noop = |_| {};
+    wall_follower_impl(maze, source, destination, Hand::Left, tracer, &mut noop, needs_trace)
+}
+
+pub fn left_wall_follower_stream(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    emit: &mut dyn FnMut(Trace),
+) -> Vec<Node> {
+    let mut tracer = None;
+    wall_follower_impl(maze, source, destination, Hand::Left, &mut tracer, emit, true)
+}
+
+/// Which wall a follower keeps to.
+#[derive(Clone, Copy)]
+enum Hand {
+    Right,
+    Left,
+}
+
+/// Wall follower using each cell's neighbour order as its rotation. It always
 /// finishes on loop-free mazes; with loops it can circle forever around an island, in which
 /// case it gives up (empty path) when a (cell, heading) state repeats.
+#[allow(clippy::too_many_arguments)]
 fn wall_follower_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
+    hand: Hand,
     tracer: &mut Option<Tracer>,
     emit: &mut dyn FnMut(Trace),
     needs_trace: bool,
@@ -622,7 +913,10 @@ fn wall_follower_impl(
         let ring: Vec<Node> = current.neighbours_iter(&maze.unit_shape).collect();
         let start = back.and_then(|b| ring.iter().position(|n| *n == b)).unwrap_or(0);
         let next = (1..=ring.len())
-            .map(|step| ring[(start + ring.len() - step % ring.len()) % ring.len()])
+            .map(|step| match hand {
+                Hand::Right => ring[(start + ring.len() - step % ring.len()) % ring.len()],
+                Hand::Left => ring[(start + step) % ring.len()],
+            })
             .find(|node| maze[*node] == OPEN);
         let Some(next) = next else {
             return Vec::new();
@@ -1062,6 +1356,111 @@ mod tests {
                 assert_eq!(Some(streamed), tracer);
             }
         }
+    }
+
+    #[test]
+    fn repaired_distances_match_distances_worked_out_afresh() {
+        for shape in UnitShape::ALL {
+            let mut random = crate::maze::Random::new(7);
+            let maze = Maze::new(shape, 12, 12, OPEN);
+            let factory = NodeFactory::new(12, 12);
+            let destination = factory.at(6, 6).unwrap();
+            let mut repaired = Distances::new(&maze, destination);
+            for _ in 0..30 {
+                for _ in 0..3 {
+                    let wall = factory.at(random.below(12), random.below(12)).unwrap();
+                    if wall != destination {
+                        repaired.add_wall(wall);
+                    }
+                }
+                repaired.repair();
+                let mut fresh = Distances::new(&maze, destination);
+                fresh.walls.clone_from(&repaired.walls);
+                fresh.steps.fill(u32::MAX);
+                let at = fresh.index(destination);
+                fresh.steps[at] = 0;
+                fresh.spread(BinaryHeap::from([Reverse((0, destination))]));
+                let open = |d: &Distances| -> Vec<u32> {
+                    d.steps
+                        .iter()
+                        .zip(&d.walls)
+                        .filter(|(_, wall)| !**wall)
+                        .map(|(s, _)| *s)
+                        .collect()
+                };
+                assert_eq!(open(&repaired), open(&fresh), "{shape}");
+            }
+        }
+    }
+
+    #[test]
+    fn flood_fill_walks_to_the_destination_wherever_there_is_a_route() {
+        let factory = NodeFactory::new(9, 9);
+        let (source, destination) = (factory.at(0, 0).unwrap(), factory.at(8, 8).unwrap());
+        for shape in UnitShape::ALL {
+            for seed in 0..60 {
+                let maze = rough_grid(shape, seed);
+                let reachable = reference_distance(&maze, source, destination).is_some();
+                let mut tracer = Some(Vec::new());
+                let path = flood_fill(&maze, source, destination, &mut tracer);
+                assert_eq!(!path.is_empty(), reachable, "{shape} {seed}");
+                if reachable {
+                    assert_route(&maze, &path, source, destination);
+                }
+                let mut streamed = Vec::new();
+                flood_fill_stream(&maze, source, destination, &mut |step| streamed.push(step));
+                assert_eq!(Some(streamed), tracer);
+            }
+        }
+    }
+
+    #[test]
+    fn ida_star_is_cheapest_on_trees_and_gives_up_rather_than_running_on() {
+        let factory = NodeFactory::new(15, 15);
+        let source = factory.at(7, 7).unwrap();
+        for shape in UnitShape::ALL {
+            let mut maze = Maze::new(shape, 15, 15, BLOCK);
+            crate::maze::generator::dfs(&mut maze, &mut crate::maze::Random::new(3), &[source], &mut None);
+            for destination in (0..225).filter_map(|i| factory.at(i / 15, i % 15)).step_by(7) {
+                if maze[destination] != OPEN {
+                    continue;
+                }
+                let path = ida_star(&maze, source, destination, dijkstra_heuristic, &mut None);
+                let expected = reference_distance(&maze, source, destination).map_or(0, |d| d + 1);
+                assert_eq!(path.len(), expected, "{shape} {destination:?}");
+                let mut steps = 0;
+                let streamed = ida_star_stream(&maze, source, destination, dijkstra_heuristic, &mut |_| steps += 1);
+                assert_eq!(streamed, path);
+                assert!(steps > 0);
+            }
+        }
+
+        // An open grid has far too many routes to try with no heuristic to cut them off.
+        let open = open_grid(30, 30);
+        let factory = NodeFactory::new(30, 30);
+        let (from, to) = (factory.at(0, 0).unwrap(), factory.at(29, 29).unwrap());
+        let mut steps = 0;
+        let path = ida_star_stream(&open, from, to, dijkstra_heuristic, &mut |_| steps += 1);
+        assert!(path.is_empty());
+        assert_eq!(steps, IDA_STEP_LIMIT);
+    }
+
+    #[test]
+    fn the_left_hand_follower_takes_the_other_way_round() {
+        // A ring around one blocked cell, crossed from one side to the other.
+        let mut maze = open_grid(3, 3);
+        maze.data[1][1] = BLOCK;
+        let factory = NodeFactory::new(3, 3);
+        let (source, destination) = (factory.at(1, 0).unwrap(), factory.at(1, 2).unwrap());
+        let right = wall_follower(&maze, source, destination, &mut None);
+        let left = left_wall_follower(&maze, source, destination, &mut None);
+        assert_route(&maze, &right, source, destination);
+        assert_route(&maze, &left, source, destination);
+        assert_ne!(left, right);
+        let mut steps = 0;
+        let streamed = left_wall_follower_stream(&maze, source, destination, &mut |_| steps += 1);
+        assert_eq!(streamed, left);
+        assert!(steps > 0);
     }
 
     #[test]

@@ -81,6 +81,12 @@ pub(crate) enum SolverKind {
     BidirectionalAStar,
     #[clap(alias = "tm")]
     Tremaux,
+    #[clap(alias = "ff")]
+    FloodFill,
+    #[clap(alias = "ida")]
+    IdaStar,
+    #[clap(alias = "lwf")]
+    LeftWallFollower,
 }
 
 fn write_name(value: &impl ValueEnum, f: &mut Formatter<'_>) -> Result {

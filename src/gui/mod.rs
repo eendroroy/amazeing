@@ -1028,7 +1028,12 @@ impl App {
         if let Some(report) = &session.report {
             ui.separator();
             if report.path.is_empty() {
-                ui.label("No path found.");
+                // Some solvers give up, or miss a route that is there.
+                ui.label(if report.shortest == 0 {
+                    "No path found."
+                } else {
+                    "This solver found no path, though there is one."
+                });
             } else {
                 ui.label(format!("Path of {} cells (shortest {}).", report.path.len(), report.shortest));
             }

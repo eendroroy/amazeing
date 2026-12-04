@@ -81,6 +81,9 @@ pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: 
         SolverKind::BidirectionalBfs => solver::bidirectional_bfs(maze, source, destination, tracer),
         SolverKind::BidirectionalAStar => solver::bidirectional_a_star(maze, source, destination, heuristic, tracer),
         SolverKind::Tremaux => solver::tremaux(maze, source, destination, tracer),
+        SolverKind::FloodFill => solver::flood_fill(maze, source, destination, tracer),
+        SolverKind::IdaStar => solver::ida_star(maze, source, destination, heuristic, tracer),
+        SolverKind::LeftWallFollower => solver::left_wall_follower(maze, source, destination, tracer),
         SolverKind::WeightedAStar => {
             solver::weighted_a_star(maze, source, destination, heuristic, options.weight, tracer)
         }
@@ -144,6 +147,9 @@ pub(super) fn solve_maze_stream(
             solver::bidirectional_a_star_stream(maze, source, destination, heuristic, emit)
         }
         SolverKind::Tremaux => solver::tremaux_stream(maze, source, destination, emit),
+        SolverKind::FloodFill => solver::flood_fill_stream(maze, source, destination, emit),
+        SolverKind::IdaStar => solver::ida_star_stream(maze, source, destination, heuristic, emit),
+        SolverKind::LeftWallFollower => solver::left_wall_follower_stream(maze, source, destination, emit),
         SolverKind::WeightedAStar => {
             solver::weighted_a_star_stream(maze, source, destination, heuristic, options.weight, emit)
         }
@@ -263,7 +269,10 @@ mod tests {
         let (s, d) = (f.at(0, 0).unwrap(), f.at(2, 2).unwrap());
 
         // The wall follower needs a maze without open areas; it has its own test.
-        for &solver in SolverKind::value_variants().iter().filter(|s| **s != SolverKind::WallFollower) {
+        for &solver in SolverKind::value_variants()
+            .iter()
+            .filter(|s| !matches!(s, SolverKind::WallFollower | SolverKind::LeftWallFollower))
+        {
             let options = solve_options(solver);
             let path = solve_maze(&maze, s, d, &options);
             assert_eq!((path.first(), path.last()), (Some(&s), Some(&d)), "{solver}");

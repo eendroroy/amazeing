@@ -27,7 +27,9 @@ pub(super) fn run(global: &AmazeingArgs, args: SolveArgs) {
     };
     let report = solve_report(&maze, start, end, &options);
     if report.path.is_empty() {
-        exit_with(&format!("{} found no path from --start to --end", args.solver));
+        // Some solvers give up, or miss a route that is there.
+        let there = if report.shortest > 0 { ", though there is one" } else { "" };
+        exit_with(&format!("{} found no path from --start to --end{there}", args.solver));
     }
     if let Some(output) = &args.output {
         let levels = args

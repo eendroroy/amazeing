@@ -2,15 +2,15 @@
 
 [Back to the README](../README.md) · [Feature plan](roadmap.md) · [App guide](gui.md) · [Command line guide](cli.md)
 
-New generators and solvers, now that seeds, statistics and race mode make them comparable. Phases 1 to 5 are built; the rest
-is open to change.
+New generators and solvers, now that seeds, statistics and race mode make them comparable. All six phases are built.
 
 ## What is there now
 
 - **Generators:** bfs, dfs, prim, kruskal, growing-tree, hunt-and-kill, beam-search, a-star, random-walk, loop-erased-walk, recursive-division,
   sidewinder.
 - **Solvers:** bfs, dfs, greedy-best-first, beam-search, a-star (dijkstra is one of its heuristics),
-  dead-end-filling, wall-follower, bidirectional-bfs, weighted-a-star, bidirectional-a-star, tremaux.
+  dead-end-filling, wall-follower, bidirectional-bfs, weighted-a-star, bidirectional-a-star, tremaux,
+  flood-fill, ida-star, left-wall-follower.
 
 ## What a new algorithm must do
 
@@ -121,7 +121,8 @@ refused.
 
 ### Phase 6: Optional
 
-**Status:** not started. Decide after phase 3 whether these are still wanted.
+**Status:** done. The left hand is a solver of its own, `left-wall-follower`, rather than a setting, so that the two can
+race. `ida-star` gives up after 100,000 steps.
 
 - **6.1 `flood-fill`.**
 - **6.2 `ida-star`**, with a step limit.
