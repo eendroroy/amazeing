@@ -20,6 +20,7 @@ amazeing            # opens the app
 ## Usage guides
 
 - [App guide](docs/gui.md): creating, solving, editing, exporting and shortcuts.
+- [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
 - [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
 - [Feature plan](docs/roadmap.md): what was planned, in phases.
@@ -34,66 +35,17 @@ amazeing solve -m FILE.maze --start 0,0 --end 40,60        # route and statistic
 
 ## Algorithms
 
-"Extra loops" on the Create tab adds occasional alternative routes; `0` leaves generation unchanged. Eligible
-blocked cells connect only to an existing component, preferring cells that add one independent cycle. The randomized,
-greedy selection may fall short of the requested number. Existing generators may already produce cycles or
-disconnected regions, so this limits **additional** cycles. Mazes without cycles have exactly one path between two
-cells. The number of paths grows quickly with cycles, so "Show every path" stops at its limit or after a fixed search
-budget, says so, and still includes the shortest path.
+- **Generators (12):** `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`,
+  `loop-erased-walk`, `beam-search`, `a-star`, `recursive-division`, `sidewinder`.
+- **Solvers (14):** `dfs`, `bfs`, `bidirectional-bfs`, `dead-end-filling`, `a-star`, `bidirectional-a-star`, `ida-star`,
+  `weighted-a-star`, `greedy-best-first`, `beam-search`, `tremaux`, `flood-fill`, `wall-follower`,
+  `left-wall-follower`.
 
-### Algorithm behavior
+[Algorithms](docs/algorithms.md) describes how each one works, what it guarantees, its limits and the heuristics.
 
-| Procedure | Generate | Solve | Notes |
-|---|---|---|---|
-| DFS | Yes | Yes | Randomized stack growth per source; solving uses a stack and need not find a shortest path. |
-| BFS | Yes | Yes | Generation uses a randomized frontier rather than a FIFO queue; solving uses FIFO and finds a shortest path. |
-| Prim | Yes | No | Randomly chooses a frontier cell with exactly one open neighbor; differs from BFS at boundaries, VOID cells and with multiple sources. |
-| A* | Yes | Yes | Generation requires a destination and uses randomized heuristic-guided growth; it is not a shortest-path search. Solving uses path cost and heuristic. |
-| Greedy best-first | No | Yes | Prioritizes the heuristic, rather than total path cost; no shortest-path guarantee. |
-| Beam | Yes | Yes | Limits each layer of candidate cells to 16. Generation uses randomized heuristic priorities and a frontier fallback; solving can miss a reachable path. |
-| Kruskal | Yes | No | Seeds non-adjacent "rooms" (sources first), then opens cells that join different components; regions that could only be joined by closing a loop are pruned, so the maze is a tree reachable from the sources. |
-| Growing tree | Yes | No | Takes the newest candidate (DFS-like) or a random one (Prim-like) with equal odds, giving a mix of long corridors and branching. |
-| Hunt and kill | Yes | No | Random walk until stuck, then scans for an unopened cell next to the carved maze and resumes from there. |
-| Random walk | Yes | No | Wanders while it can carve, then starts again from a random cell passed earlier. |
-| Loop-erased walk | Yes | No | Adapted from Wilson's method; not a uniform sample of mazes. Fills what walks miss. |
-| Recursive division | Yes | No | Splits the grid with walls that have one gap. Square and octagon grids only. |
-| Sidewinder | Yes | No | Row by row runs joined upwards. Square and octagon grids only. |
-| Dead-end filling | No | Yes | Fills every dead end within the source's region, then runs BFS on what remains; finds a shortest path and animates the filled cells. |
-| Wall follower | No | Yes | Right-hand rule walk with loop erasure. Always finishes on mazes without cycles; with cycles it may return no path (the destination is on an island) and the result need not be shortest. |
-| Bidirectional BFS | No | Yes | Searches from both ends, a whole layer at a time; finds a shortest path. Ignores terrain cost. |
-| Weighted A* | No | Yes | A* with the heuristic multiplied by a weight; usually visits less, and with an admissible heuristic costs at most weight times the cheapest. |
-| Bidirectional A* | No | Yes | A* from both ends; cheapest route with a consistent heuristic, terrain included. |
-| Trémaux | No | Yes | Walks and backtracks, marking cells; finds a route if there is one, not necessarily shortest. |
-| Flood fill | No | Yes | Micromouse walk that replans as it discovers walls; route need not be shortest. |
-| IDA* | No | Yes | Cost-limited depth-first searches; gives up after 100,000 steps. |
-| Left wall follower | No | Yes | Wall follower with the left hand; same limits. |
-
-For A* solving, Dijkstra (zero heuristic) is safe for every unit shape; Manhattan is suitable for square grids
-and Hex for hexagon grids. Other heuristic and shape combinations may overestimate
-distance, so A* can return a non-shortest path.
-
-Generation accepts multiple sources; they may grow separate components, and a selected destination does not
-guarantee connectivity. Except for directed procedures, generation does not require a destination. Trace events
-contain paths to the active frontier, not a complete history; reset discards the old event queue and, in the
-default unwind-enabled builds, cancels its worker at its next trace emission. Pausing applies bounded backpressure
-rather than accumulating unlimited traces.
-The existing DFS and BFS generation rules count blocked neighbors against the shape's full side count;
-near a boundary or VOID region they can leave a selected source blocked or leave nearby cells untouched.
-Greedy best-first is available only for solving.
-
-The `brick` (offset rectangles, hexagon topology) and `cairo` (Cairo pentagonal tiling with five
-neighbours per cell) shapes are also available. Use Dijkstra for A* on `cairo`; Manhattan and Hex heuristics are not
-admissible there. Brick uses the Hex heuristic like hexagons.
-
-`herringbone` has interlocking horizontal and vertical bricks with 6 neighbours. Use Dijkstra
-for A* on it. Its column count is in tile groups (2 cells per group).
-
-Mouse selection uses a spatial index and snaps clicks in the gaps between cells to the nearest cell.
-
-On bounded-degree maze graphs, ordinary BFS/DFS take linear time and memory in the explored cells; heap-based
-searches generally add logarithmic priority-queue overhead. Beam search has different completion and memory
-trade-offs. Simulation trace reconstruction additionally
-costs space and time proportional to the displayed path at each emitted step.
+Besides the common shapes there are `brick` (offset rectangles, joined like hexagons), `cairo` (pentagons with five
+neighbours each) and `herringbone` (interlocking bricks with six neighbours; its column count is in tile groups of two
+cells). In the app, a click in a gap between cells selects the nearest cell.
 
 ## Shell completions
 

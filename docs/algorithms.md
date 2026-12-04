@@ -1,0 +1,214 @@
+# Algorithms
+
+[Back to the README](../README.md) · [App guide](gui.md) · [Command line guide](cli.md) · [Algorithm plan](algorithm-plan.md)
+
+Every generator and solver in amazeing: 12 generators and 14 solvers. Names are the ones used in the app and on the
+command line, where the short alias works too.
+
+- [How mazes are modelled](#how-mazes-are-modelled)
+- [Generators](#generators)
+- [Options after generating](#options-after-generating)
+- [Solvers](#solvers)
+- [Heuristics](#heuristics)
+- [Comparing solvers](#comparing-solvers)
+
+## How mazes are modelled
+
+Walls are **blocked cells**, not edges between cells. A generator starts from a grid of blocked cells and opens some of
+them. Many textbook algorithms assume walls on edges, so the versions here are adapted and may not keep their textbook
+properties. Each cell's neighbours depend on the shape of the grid.
+
+Starting from the same shape, size, mask, sources, settings and seed gives the same maze.
+
+## Generators
+
+| Name | Alias | Texture or method | Limits |
+|---|---|---|---|
+| [`dfs`](#dfs) (default) | `d` | Long corridors | |
+| [`bfs`](#bfs) | `b` | Random growth from a bag of cells | |
+| [`prim`](#prim) | `p` | Short, bushy branches | |
+| [`kruskal`](#kruskal) | `k` | Joins scattered pieces | |
+| [`growing-tree`](#growing-tree) | `gt` | Between `dfs` and `prim` | |
+| [`hunt-and-kill`](#hunt-and-kill) | `hk` | Random walks, restarted by scanning | |
+| [`random-walk`](#random-walk) | `rw` | A wanderer that restarts from its own trail | |
+| [`loop-erased-walk`](#loop-erased-walk) | `lew` | Walks that drop their own loops | |
+| [`beam-search`](#beam-search) | `bs` | Growth pulled towards a destination | |
+| [`a-star`](#a-star) | `a` | Growth guided by cost and heuristic | Needs a destination |
+| [`recursive-division`](#recursive-division) | `rd` | Straight walls and rooms | Square and octagon grids, no mask, one source |
+| [`sidewinder`](#sidewinder) | `sw` | Runs joined upwards | Square and octagon grids, no mask, one source |
+
+Apart from the last two, generators work on every shape and accept several **sources**. These may grow separate areas
+that do not connect, and choosing a destination does not guarantee that it can be reached.
+
+### dfs
+
+Randomized depth-first growth: follows one path, opening random neighbours, and backs up when it cannot go on. With
+several sources each has its own stack, and they take turns.
+
+### bfs
+
+Keeps a bag of candidate cells and opens a random one each time. Despite the name it is not first in, first out.
+
+Near the boundary or a masked region, the opening rule of `dfs` and `bfs`, which counts blocked neighbours against the
+shape's full number of sides, can leave nearby cells untouched or even leave a source blocked.
+
+### prim
+
+Picks a random cell on the edge of the maze and opens it if exactly one of its neighbours is open.
+
+### kruskal
+
+First opens a random set of cells that do not touch each other ("rooms", the sources first), then opens cells that join
+different pieces without closing a loop. Pieces that could only be joined by a loop are removed, so the result is one
+loop-free maze reachable from the sources.
+
+### growing-tree
+
+Like `prim`, but takes either the newest candidate (long corridors) or a random one (branching), with equal odds.
+
+### hunt-and-kill
+
+Walks at random until it is boxed in, then scans the grid row by row for an unopened cell next to the maze and starts
+again from there.
+
+### random-walk
+
+Wanders from each source, opening cells while it can. When stuck it restarts from a random cell it passed earlier.
+
+### loop-erased-walk
+
+Adapted from Wilson's method. A walk starts at an untouched cell and goes on until it is next to the maze, erasing any
+loop it makes; the walk is then opened. Long walks are abandoned, and after repeated failures the remaining space is
+filled in. It does **not** sample all mazes with equal odds, which is why it does not carry Wilson's name. It opens
+about as many cells as `dfs`, with a number of dead ends between `dfs` and `prim`.
+
+### beam-search
+
+Each round scores the edge cells by their distance to a destination, plus random noise, and works on the best 16.
+Without a destination it aims at the first source. Settings: **heuristic** and **jumble** (the amount of noise).
+
+### a-star
+
+Opens cells in order of the cost to reach them plus the heuristic to the destination. It is a way of drawing a maze,
+not a shortest-path search. Settings: **heuristic**, **jumble** (default 2) and **weighting** (`backward` or
+`forward`).
+
+### recursive-division
+
+Splits the grid across its longer side with a wall that has one gap, then does the same in each part. Rooms lie on
+every other row and column, in step with the source.
+
+### sidewinder
+
+Works row by row. The top row is one corridor; in each later row, cells are joined sideways into runs, and each run is
+joined upwards at a random point. This gives a strong directional bias.
+
+## Options after generating
+
+- **Extra loops** opens blocked cells inside an already connected area, to make alternative routes. `0` changes
+  nothing. The choice is random and greedy and may fall short of the number asked for.
+- **Braid** (0–100%) removes that share of dead ends by opening a cell beside each. It never joins separate areas,
+  leaves sources and the destination alone, and a few dead ends with no suitable cell remain.
+
+Braid runs after extra loops. A maze without loops has exactly one path between two connected cells.
+
+## Solvers
+
+| Name | Alias | Finds | Uses terrain cost | Uses a heuristic |
+|---|---|---|---|---|
+| [`dfs`](#solver-dfs) (default) | `d` | A path | No | No |
+| [`bfs`](#solver-bfs) | `b` | Shortest in steps | No | No |
+| [`bidirectional-bfs`](#solver-bidirectional-bfs) | `bbfs` | Shortest in steps | No | No |
+| [`dead-end-filling`](#solver-dead-end-filling) | `def` | Shortest in steps | No | No |
+| [`a-star`](#solver-a-star) | `a` | Cheapest, with a safe heuristic | Yes | Yes |
+| [`bidirectional-a-star`](#solver-bidirectional-a-star) | `ba` | Cheapest, with a safe heuristic | Yes | Yes |
+| [`ida-star`](#solver-ida-star) | `ida` | Cheapest, with a safe heuristic, or gives up | Yes | Yes |
+| [`weighted-a-star`](#solver-weighted-a-star) | `wa` | Within the weight of the cheapest, with a safe heuristic | Yes | Yes |
+| [`greedy-best-first`](#solver-greedy-best-first) | `gbf` | A path | No | Yes |
+| [`beam-search`](#solver-beam-search) | `bs` | A path; may miss one | No | Yes |
+| [`tremaux`](#solver-tremaux) | `tm` | A path | No | No |
+| [`flood-fill`](#solver-flood-fill) | `ff` | A path | No | No |
+| [`wall-follower`](#solver-wall-follower) | `wf` | A path; may miss one when there are loops | No | No |
+| [`left-wall-follower`](#solver-left-wall-follower) | `lwf` | A path; may miss one when there are loops | No | No |
+
+All solvers work on every shape. The app and the command line say so when a solver found no path although one exists.
+
+### Searches
+
+<a id="solver-dfs"></a>**dfs** follows one branch as far as it can before trying another. The path it finds can be far
+from the shortest.
+
+<a id="solver-bfs"></a>**bfs** spreads out one step at a time, so the first path to reach the destination is a shortest
+one in steps.
+
+<a id="solver-bidirectional-bfs"></a>**bidirectional-bfs** spreads from both ends, a whole layer at a time from the
+smaller side, until they meet. It usually visits fewer cells than `bfs`, though not always.
+
+<a id="solver-a-star"></a>**a-star** explores in order of the cost so far plus the heuristic to the destination. With
+the `dijkstra` heuristic it is Dijkstra's algorithm.
+
+<a id="solver-weighted-a-star"></a>**weighted-a-star** multiplies the heuristic by a **weight** from 1 to 10 (default
+2). A higher weight usually visits less and accepts a worse route. With a safe heuristic, the route costs at most the
+weight times the cheapest. It has no effect with `dijkstra`, the default heuristic.
+
+<a id="solver-bidirectional-a-star"></a>**bidirectional-a-star** runs from both ends with balanced estimates and stops
+only when no better meeting is possible. It can visit more cells than `a-star`.
+
+<a id="solver-ida-star"></a>**ida-star** repeats depth-first searches with a rising cost limit. It needs little memory
+but repeats a lot of work, and **gives up after 100,000 steps**, which large mazes with loops can easily reach.
+
+<a id="solver-greedy-best-first"></a>**greedy-best-first** always goes to the cell that looks closest to the
+destination, ignoring the cost so far.
+
+<a id="solver-beam-search"></a>**beam-search** is a layered search that keeps only the 16 most promising cells of each
+layer, so it can miss a path that exists.
+
+### Methods that fill or walk
+
+<a id="solver-dead-end-filling"></a>**dead-end-filling** fills dead ends until none are left, then searches what
+remains. The animation shows the cells being filled.
+
+<a id="solver-wall-follower"></a>**wall-follower** walks with the right hand on a wall and drops the loops from its
+route. It always arrives in a maze without loops; with loops the destination may be on a separate "island", and it then
+gives up.
+
+<a id="solver-left-wall-follower"></a>**left-wall-follower** is the same with the left hand, so the two can race.
+
+<a id="solver-tremaux"></a>**tremaux** walks, marks where it has been and backtracks from dead ends. It finds a path
+whenever one exists.
+
+<a id="solver-flood-fill"></a>**flood-fill** is the micromouse method. It sees only the neighbouring cells, assumes the
+rest is open, and updates its distances each time it finds a wall. It is slow on very large mazes.
+
+`tremaux`, `flood-fill` and the wall followers move one cell at a time, including back the way they came, so their step
+counts in a race are not directly comparable with the searches.
+
+## Heuristics
+
+A heuristic estimates the distance left to the destination. It is **safe** when it never overestimates, which the
+"cheapest" and "within the weight" promises above depend on.
+
+| Name | Alias | Estimate | Safe on |
+|---|---|---|---|
+| `dijkstra` (default) | `d` | Always zero | Every shape |
+| `manhattan` | `m` | Row difference plus column difference | Square and octagon grids |
+| `euclidean` | `e` | Straight line | Square and octagon grids |
+| `chebyshev` | `c` | The larger of the two differences | Square and octagon grids |
+| `octile` | `o` | Diagonal-move distance | Square and octagon grids |
+| `hex` | `x` | Steps on a hexagon grid | Hexagon, brick, square and octagon grids |
+
+On other shapes use `dijkstra`; on `cairo` and `herringbone`, `manhattan` and `hex` are known to overestimate.
+
+Heuristics are used by the `a-star` and `beam-search` generators and by the solvers marked in the table above.
+
+## Comparing solvers
+
+- **Statistics** under the Solve controls, and from `amazeing solve`, show the route length, the shortest length, the
+  cells visited, the time taken and, with [terrain](terrain.md), the cost.
+- **Race mode** runs two to four solvers side by side; see the [app guide](gui.md#race-solvers).
+- **Heatmap** colours cells by visit order or by distance from the source.
+- **Show every path** lists all simple paths, up to a limit (default 100) and a fixed amount of work. It says when it
+  stopped early, and always includes a shortest path.
+
+`bfs` and `dfs` take time and memory in proportion to the cells they explore; the priority-queue searches add a
+logarithmic factor. An animated run also spends time and memory building the displayed path at each step.

@@ -144,7 +144,8 @@ Run the app on GitHub Pages. Needed first:
 
 ## Next: algorithms
 
-The existing algorithms can now be compared, so new ones have their own [plan](algorithms.md).
+The existing algorithms can now be compared, so new ones have their own [plan](algorithm-plan.md). What is built is described in
+[algorithms](algorithms.md).
 
 ## Not planned
 

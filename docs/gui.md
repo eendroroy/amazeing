@@ -55,7 +55,7 @@ You can also drop a maze file on the window.
 4. Click cells to add sources; click a source again to remove it. Shift-click sets the destination.
 5. Click **Generate** for the result at once, or **Animate** (`Space`) to watch it being built.
 
-See [Algorithms](../README.md#algorithms) for how the generators differ.
+See [Algorithms](algorithms.md) for how the generators differ.
 
 ## Solve a maze
 
@@ -93,6 +93,8 @@ wherever one exists, not necessarily a short one, and its step count includes th
 is in the way. Its steps are moves too, and its route need not be short. On the largest mazes it takes several seconds to solve. `ida-star` uses little memory but repeats a lot
 of work; it gives up after 100,000 steps, which happens on large mazes and quickly where there are many loops.
 `left-wall-follower` is `wall-follower` with the other hand on the wall.
+
+See [Algorithms](algorithms.md#solvers) for what each solver guarantees.
 
 ## Race solvers
 

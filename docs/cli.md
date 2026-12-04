@@ -99,6 +99,8 @@ amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maz
 
 ## `solve`
 
+The generators and solvers, with their short aliases, are described in [Algorithms](algorithms.md).
+
 | Option | Meaning |
 |---|---|
 | `-m`, `--maze <FILE>` | Maze to solve (required) |

@@ -1,16 +1,8 @@
 # Algorithm plan
 
-[Back to the README](../README.md) · [Feature plan](roadmap.md) · [App guide](gui.md) · [Command line guide](cli.md)
+[Back to the README](../README.md) · [Feature plan](roadmap.md) · [App guide](gui.md) · [Command line guide](cli.md) · [Algorithms](algorithms.md)
 
-New generators and solvers, now that seeds, statistics and race mode make them comparable. All six phases are built.
-
-## What is there now
-
-- **Generators:** bfs, dfs, prim, kruskal, growing-tree, hunt-and-kill, beam-search, a-star, random-walk, loop-erased-walk, recursive-division,
-  sidewinder.
-- **Solvers:** bfs, dfs, greedy-best-first, beam-search, a-star (dijkstra is one of its heuristics),
-  dead-end-filling, wall-follower, bidirectional-bfs, weighted-a-star, bidirectional-a-star, tremaux,
-  flood-fill, ida-star, left-wall-follower.
+New generators and solvers, now that seeds, statistics and race mode make them comparable. All six phases are built; the [algorithm reference](algorithms.md) describes the result.
 
 ## What a new algorithm must do
 
@@ -134,7 +126,7 @@ race. `ida-star` gives up after 100,000 steps.
   algorithm first.
 - The kind in `engine/procedure.rs` with a short alias, and both dispatch functions in `engine/dispatch.rs`.
 - Controls in `gui/forms.rs` for any new setting, also saved in presets and offered on the command line.
-- `make completions`, the [app guide](gui.md) and the [command line guide](cli.md).
+- `make completions`, the [algorithm reference](algorithms.md), the [app guide](gui.md) and the [command line guide](cli.md).
 
 ## Tests
 
