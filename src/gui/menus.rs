@@ -269,7 +269,7 @@ impl App {
         match self.tool {
             Tool::Pan => "Drag to move the view.",
             Tool::Start if self.tab == Tab::Build && session.draft => {
-                "Click to pick the start; click again to remove it. Shift-click sets an optional goal."
+                "Click to pick the start; click again to remove it. Shift-click sets the goal."
             }
             Tool::Start => "Click a cell to set the start. Shift-click sets the goal.",
             Tool::Goal => "Click a cell to set the goal.",

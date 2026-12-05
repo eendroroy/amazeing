@@ -32,6 +32,9 @@ struct Preset {
     extra_loops: usize,
     #[serde(default)]
     braid: u8,
+    // Missing from presets saved before the setting.
+    #[serde(default)]
+    multiple_routes: Option<bool>,
     #[serde(default)]
     sparse: u8,
     #[serde(default)]
@@ -156,6 +159,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         jumble: create.jumble,
         extra_loops: create.extra_cycles,
         braid: create.braid,
+        multiple_routes: Some(create.multiple_routes),
         sparse: create.sparse,
         terrain: create.terrain,
         mix: create.mix,
@@ -196,6 +200,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         jumble: preset.jumble,
         extra_cycles: preset.extra_loops,
         braid: preset.braid.min(100),
+        multiple_routes: preset.multiple_routes.unwrap_or(preset.braid > 0 || preset.extra_loops > 0),
         sparse: preset.sparse.min(100),
         terrain: preset.terrain.min(50),
         mix: preset.mix.min(100),

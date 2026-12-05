@@ -1,6 +1,6 @@
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Random};
 use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, VecDeque};
 
 pub(crate) struct Components {
     parent: Vec<usize>,
@@ -34,6 +34,123 @@ impl Components {
         self.parent[b] = a;
         self.size[a] += self.size[b];
     }
+}
+
+/// The cells of a cheapest way from `source` to `destination` that stays inside the maze and off
+/// `banned`, where an open cell is free and a wall costs one to open.
+fn cheapest_way(maze: &Maze, source: Node, destination: Node, banned: &[Node]) -> Option<Vec<Node>> {
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let factory = NodeFactory::new(rows, cols);
+    let index = |node: Node| node.row * cols + node.col;
+    let mut cost = vec![usize::MAX; rows * cols];
+    let mut from = vec![None; rows * cols];
+    let mut closed = vec![false; rows * cols];
+    banned.iter().for_each(|&node| closed[index(node)] = true);
+    let mut queue = VecDeque::from([source]);
+    cost[index(source)] = 0;
+    while let Some(node) = queue.pop_front() {
+        let neighbors = node
+            .neighbours_open_iter(maze, &maze.unit_shape)
+            .map(|next| (next, 0))
+            .chain(node.neighbours_block_iter(maze, &maze.unit_shape).map(|next| (next, 1)));
+        for (next, step) in neighbors {
+            let total = cost[index(node)] + step;
+            if !closed[index(next)] && total < cost[index(next)] {
+                cost[index(next)] = total;
+                from[index(next)] = Some((node.row, node.col));
+                if step == 0 {
+                    queue.push_front(next);
+                } else {
+                    queue.push_back(next);
+                }
+            }
+        }
+    }
+    from[index(destination)]?;
+    let mut way = vec![destination];
+    while let Some((row, col)) = from[index(way[way.len() - 1])] {
+        way.push(factory.at(row, col).expect("a cell on the way is within the maze"));
+    }
+    way.reverse();
+    Some(way)
+}
+
+/// Opens whatever walls are needed to get from `source` to `destination`, and returns the way.
+fn join(maze: &mut Maze, source: Node, destination: Node) -> Option<Vec<Node>> {
+    maze[source] = OPEN;
+    let way = cheapest_way(maze, source, destination, &[])?;
+    way.iter().for_each(|&node| maze[node] = OPEN);
+    Some(way)
+}
+
+/// Leaves exactly one route from `source` to `destination`, by walling up every cell that would
+/// close a loop in their area. Other areas are left as they are.
+pub fn one_route(maze: &mut Maze, source: Node, destination: Node) {
+    if source == destination || join(maze, source, destination).is_none() {
+        return;
+    }
+    // A shortest way touches itself nowhere, so it is a safe thing to grow from.
+    let Some(way) = cheapest_way(maze, source, destination, &[]) else {
+        return;
+    };
+    let cols = maze.cols();
+    let index = |node: Node| node.row * cols + node.col;
+    let mut kept = vec![false; maze.rows() * cols];
+    let mut seen = kept.clone();
+    way.iter().for_each(|&node| {
+        kept[index(node)] = true;
+        seen[index(node)] = true;
+    });
+    let mut queue = VecDeque::from(way);
+    let mut loops = vec![];
+    while let Some(node) = queue.pop_front() {
+        for next in node.neighbours_open(maze, &maze.unit_shape) {
+            if kept[index(next)] {
+                continue;
+            }
+            let beside = next
+                .neighbours_open_iter(maze, &maze.unit_shape)
+                .filter(|&other| kept[index(other)])
+                .count();
+            if beside == 1 {
+                kept[index(next)] = true;
+                queue.push_back(next);
+            } else if !seen[index(next)] {
+                loops.push(next);
+            }
+            seen[index(next)] = true;
+        }
+    }
+    // Cells reached only through a walled cell are cut off, so they are walled too.
+    while let Some(node) = loops.pop() {
+        if kept[index(node)] || maze[node] != OPEN {
+            continue;
+        }
+        let beyond = node.neighbours_open(maze, &maze.unit_shape);
+        maze[node] = BLOCK;
+        loops.extend(beyond.into_iter().filter(|&next| !kept[index(next)]));
+    }
+}
+
+/// Makes sure there are at least two routes from `source` to `destination`, where the grid has
+/// room for them: the second one goes round the middle of the first.
+pub fn several_routes(maze: &mut Maze, source: Node, destination: Node) {
+    if source == destination {
+        return;
+    }
+    let Some(way) = join(maze, source, destination) else {
+        return;
+    };
+    if way.len() < 3 {
+        return;
+    }
+    let inner = &way[1..way.len() - 1];
+    let third = inner.len() / 3;
+    let middle = &inner[third..inner.len() - third];
+    // A narrow grid may only leave room to go round a single cell.
+    let other = cheapest_way(maze, source, destination, middle)
+        .or_else(|| cheapest_way(maze, source, destination, &inner[inner.len() / 2..=inner.len() / 2]));
+    other.into_iter().flatten().for_each(|node| maze[node] = OPEN);
 }
 
 /// Add up to `limit` independent cycles, preferring cells that add only one.
@@ -215,6 +332,24 @@ pub fn thin(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Node
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn start_and_goal_get_one_route_or_several_as_asked() {
+        for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle, UnitShape::Octagon] {
+            for seed in 0..5 {
+                let mut maze = Maze::new(shape, 11, 13, BLOCK);
+                let factory = NodeFactory::new(11, 13);
+                let (source, goal) = (factory.at(0, 0).unwrap(), factory.at(10, 12).unwrap());
+                crate::maze::generator::dfs(&mut maze, &mut Random::new(seed), &[source], &mut None);
+                let routes = |maze: &Maze| crate::maze::paths::all_simple_paths(maze, source, goal, 2).paths.len();
+
+                several_routes(&mut maze, source, goal);
+                assert_eq!(routes(&maze), 2, "{shape} seed {seed}");
+                one_route(&mut maze, source, goal);
+                assert_eq!(routes(&maze), 1, "{shape} seed {seed}");
+            }
+        }
+    }
     use crate::maze::{UnitShape, VOID};
 
     fn cycle_rank(maze: &Maze) -> usize {

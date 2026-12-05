@@ -3,7 +3,7 @@
 //! A code starting `r1` holds the settings and seed of a generated maze; one starting `m1` holds
 //! the cells of a maze themselves, for mazes drawn or changed by hand.
 
-use crate::engine::{blank_maze, farthest_pair, generate_maze, middle_cell};
+use crate::engine::{GenerateOptions, Routes, blank_maze, farthest_pair, generate_maze, middle_cell};
 use crate::gui::forms::{CreateForm, MAX_SIDE};
 use crate::gui::presets::{name_of, parse};
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Terrain, UnitShape, VOID};
@@ -106,7 +106,14 @@ impl Recipe {
         if let Some(reason) = form.generator.refusal(&maze, 1) {
             return Err(format!("{} {reason}.", form.generator));
         }
-        generate_maze(&mut maze, &[source], destination, &form.options());
+        // A code carries the loop settings themselves, so its maze is left as they make it.
+        let options = GenerateOptions {
+            max_extra_cycles: form.extra_cycles,
+            braid: form.braid,
+            routes: Routes::AsMade,
+            ..form.options()
+        };
+        generate_maze(&mut maze, &[source], destination, &options);
         let (start, goal) = farthest_pair(&maze).ok_or("this grid is too small to play")?;
         Ok(Challenge {
             code: self.code(),

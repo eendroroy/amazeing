@@ -167,6 +167,7 @@ mod tests {
             terrain: 0,
             mix: 50,
             seed: 4,
+            routes: Default::default(),
         };
         let (a, b) = (folder.join("a.gif"), folder.join("b.gif"));
         let maze = generation_gif(&a, &blank, &[node(4, 4)], None, &options, &style).unwrap();

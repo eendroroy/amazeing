@@ -863,6 +863,7 @@ mod tests {
             terrain: 0,
             mix: 50,
             seed: 5,
+            routes: Default::default(),
         }
     }
 

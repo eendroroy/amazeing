@@ -10,6 +10,16 @@ use crate::maze::{
     paths, solver, walkers,
 };
 
+/// How many routes a maze should leave between its start and its goal.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Routes {
+    /// Whatever the generator and the loop settings give.
+    #[default]
+    AsMade,
+    One,
+    Several,
+}
+
 /// How to generate a maze.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct GenerateOptions {
@@ -28,6 +38,8 @@ pub(crate) struct GenerateOptions {
     pub(crate) mix: u8,
     /// The same seed, settings and sources give the same maze.
     pub(crate) seed: u32,
+    /// Applied once a goal is known.
+    pub(crate) routes: Routes,
 }
 
 impl GenerateOptions {
@@ -241,6 +253,13 @@ async fn generate_with(
     add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
     braid_requested(maze, random, sources, destination, options.braid);
     thin_requested(maze, random, sources, destination, options.sparse);
+    if let (Some(&source), Some(goal)) = (sources.first(), destination) {
+        match options.routes {
+            Routes::AsMade => {}
+            Routes::One => crate::maze::cycles::one_route(maze, source, goal),
+            Routes::Several => crate::maze::cycles::several_routes(maze, source, goal),
+        }
+    }
     scatter_terrain(maze, options.seed, options.terrain);
 }
 
@@ -304,6 +323,7 @@ mod tests {
             terrain: 0,
             mix: 50,
             seed: 1,
+            routes: Default::default(),
         }
     }
 
@@ -968,6 +988,7 @@ mod tests {
                 terrain: 10,
                 mix: 50,
                 seed: 5,
+                routes: Default::default(),
             };
             let mut maze = blank.clone();
             finished(async |steps| generate_with(&mut maze, &[source], Some(goal), options, steps).await);

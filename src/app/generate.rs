@@ -67,6 +67,7 @@ fn build(args: &GenerateArgs, seed: u32, style: &Style) -> Result<Maze, String> 
         terrain: 0,
         mix: args.mix,
         seed,
+        routes: Default::default(),
     };
     if let Some(gif) = &args.gif {
         return generation_gif(gif, &maze, &sources, destination, &options, style);

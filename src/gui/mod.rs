@@ -1190,7 +1190,13 @@ mod tests {
         app.generate_maze(false);
         assert!(app.session.as_ref().unwrap().draft, "no start, no maze");
         app.pick_end((4, 4), false);
-        assert!(app.build_refusal().is_none(), "the goal is optional");
+        assert!(app.build_refusal().unwrap().contains("goal"));
+        app.generate_maze(false);
+        assert!(app.session.as_ref().unwrap().draft, "no goal, no maze");
+        app.pick_end((4, 4), true);
+        assert!(app.build_refusal().unwrap().contains("apart"));
+        app.pick_end((8, 8), true);
+        assert!(app.build_refusal().is_none());
         for _ in 0..2 {
             app.request_unless_replaceable(&ctx, Discard::Generate(false));
             let session = app.session.as_ref().unwrap();

@@ -114,6 +114,7 @@ mod tests {
             terrain: 0,
             mix: 50,
             seed: 1,
+            routes: Default::default(),
         }
     }
 

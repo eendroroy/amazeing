@@ -117,8 +117,14 @@ impl App {
         if session.selection.sources.is_empty() {
             return Some("Pick a start with the Start tool.".to_owned());
         }
-        (self.create.needs_destination() && session.selection.destination.is_none())
-            .then(|| format!("{} needs a goal too.", options.generator))
+        let Some(goal) = session.selection.destination else {
+            return Some("Pick a goal with the Goal tool.".to_owned());
+        };
+        session
+            .selection
+            .sources
+            .contains(&goal)
+            .then(|| "Pick a goal apart from the start.".to_owned())
     }
 
     /// Makes a maze from the settings, making the blank grid first if need be.
@@ -144,7 +150,7 @@ impl App {
             }
         }
         let Some(session) = &mut self.session else { return };
-        if session.selection.sources.is_empty() {
+        if session.selection.sources.is_empty() || session.selection.destination.is_none() {
             return;
         }
         let options = self.create.next_options();
@@ -167,6 +173,8 @@ impl App {
         let maze = session.map(|s| (&s.canvas.maze, s.selection.sources.len()));
         pickers::generator(ui, &mut self.create.generator, maze);
         self.create.seed_ui(ui);
+        ui.checkbox(&mut self.create.multiple_routes, "Multiple routes")
+            .on_hover_text("On: at least two routes from start to goal, where there is room. Off: exactly one.");
         let changed = self.create.changed_options();
         let title = if changed == 0 {
             "More options".to_owned()

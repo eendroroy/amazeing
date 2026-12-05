@@ -3,7 +3,7 @@
 use super::pickers;
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
-use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, SolveOptions, SolverKind, load_mask};
+use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, load_mask};
 use crate::maze::{Random, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
@@ -40,6 +40,8 @@ pub(super) struct CreateForm {
     pub(super) jumble: u32,
     pub(super) extra_cycles: usize,
     pub(super) braid: u8,
+    /// Whether the start and goal get more than one route between them.
+    pub(super) multiple_routes: bool,
     pub(super) sparse: u8,
     /// Percentage of open cells given mud or water.
     pub(super) terrain: u8,
@@ -65,6 +67,7 @@ impl Default for CreateForm {
             jumble: 2,
             extra_cycles: 0,
             braid: 0,
+            multiple_routes: false,
             sparse: 0,
             terrain: 0,
             mix: 50,
@@ -83,12 +86,14 @@ impl CreateForm {
             heuristic: self.heuristic.heuristic(),
             jumble_factor: self.jumble,
             weight_direction: self.direction.direction(),
-            max_extra_cycles: self.extra_cycles,
-            braid: self.braid,
+            // Loops would be walled up again where only one route is wanted.
+            max_extra_cycles: if self.multiple_routes { self.extra_cycles } else { 0 },
+            braid: if self.multiple_routes { self.braid } else { 0 },
             sparse: self.sparse,
             terrain: self.terrain,
             mix: self.mix,
             seed: self.seed,
+            routes: if self.multiple_routes { Routes::Several } else { Routes::One },
         }
     }
 
@@ -147,8 +152,8 @@ impl CreateForm {
         let usual = Self::default();
         [
             self.jumble != usual.jumble,
-            self.extra_cycles != usual.extra_cycles,
-            self.braid != usual.braid,
+            self.multiple_routes && self.extra_cycles != usual.extra_cycles,
+            self.multiple_routes && self.braid != usual.braid,
             self.sparse != usual.sparse,
             self.terrain != usual.terrain,
             self.mix != usual.mix,
@@ -170,12 +175,17 @@ impl CreateForm {
         if matches!(self.generator, GeneratorKind::GrowingTree | GeneratorKind::GrowingForest) {
             ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text("Newest"));
         }
-        ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
-            ui.label("Extra loops").on_hover_text("Opens some alternative routes");
-        });
-        ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"))
-            .on_hover_text("Removes about this share of dead ends, adding loops");
+        let loops = self.multiple_routes;
+        ui.add_enabled_ui(loops, |ui| {
+            ui.horizontal(|ui| {
+                ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
+                ui.label("Extra loops").on_hover_text("Opens some alternative routes");
+            });
+            ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"))
+                .on_hover_text("Removes about this share of dead ends, adding loops");
+        })
+        .response
+        .on_disabled_hover_text("Turn on Multiple routes to add loops");
         ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"))
             .on_hover_text("Takes back open cells from dead ends, leaving more wall");
         ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"))
@@ -192,10 +202,6 @@ impl CreateForm {
                 }
             });
         }
-    }
-
-    pub(super) fn needs_destination(&self) -> bool {
-        self.generator.needs_destination()
     }
 }
 

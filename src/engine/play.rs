@@ -318,6 +318,7 @@ mod tests {
                 terrain: 0,
                 mix: 50,
                 seed,
+                routes: Default::default(),
             };
             generate_maze(&mut maze, &[source], None, &options);
             let (start, goal) = farthest_pair(&maze).unwrap();

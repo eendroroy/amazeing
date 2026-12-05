@@ -56,7 +56,7 @@ type its path in **Folder** and press `Enter`. You can also drop a maze file on 
    | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `cellular`, `mazectric`, `spiral`, `unicursal` | none |
    | `growing-tree`, `growing-forest` | Newest (the mix) |
    | `beam-search` | Heuristic, Jumble |
-   | `a-star` | Heuristic, Jumble, Weighting; needs a goal |
+   | `a-star` | Heuristic, Jumble, Weighting |
 
    `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `spiral` and `unicursal` work only on
    square and octagon grids without a mask, from a single source, which decides which rows and columns hold the rooms.
@@ -73,10 +73,12 @@ type its path in **Folder** and press `Enter`. You can also drop a maze file on 
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
    the same shape, size, settings and sources; otherwise each generation draws a new seed.
-4. Pick a start with the **Start** tool; generation grows from it, and **Generate** stays off until there is one. Click
-   more cells to grow from several, or one again to remove it. A goal, set with **Goal**, is optional except for
-   `a-star`. A new shape or size clears both.
-5. Click **Generate** for the result at once, or **Watch** (`Space`) to see it being built. Generate again as often as
+4. Pick a start with the **Start** tool and a goal with the **Goal** tool (or `Shift`+click); **Generate** stays off
+   until there are both. Click more cells with **Start** to grow from several, or one again to remove it. The route runs
+   from the first start. A new shape or size clears the picks.
+5. Leave **Multiple routes** off for exactly one route from start to goal; tick it for at least two, where the grid has
+   room. **Extra loops** and **Braid** under **More options** need it ticked.
+6. Click **Generate** for the result at once, or **Watch** (`Space`) to see it being built. Generate again as often as
    you like; the app asks first only if unsaved drawing would be lost.
 
 See [Algorithms](algorithms.md) for how the generators differ.
