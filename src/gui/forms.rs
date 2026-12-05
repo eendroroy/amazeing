@@ -1,5 +1,6 @@
-//! The settings shown in the Create and Solve tabs.
+//! The settings shown in the Build and Solve tabs.
 
+use super::pickers;
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, SolveOptions, SolverKind, load_mask};
@@ -27,14 +28,6 @@ fn choose<T: Clone + PartialEq + Display>(ui: &mut egui::Ui, label: &str, value:
             }
         });
     *value != before
-}
-
-fn heat_name(kind: Option<HeatKind>) -> &'static str {
-    match kind {
-        None => "off",
-        Some(HeatKind::Order) => "visit order",
-        Some(HeatKind::Distance) => "distance",
-    }
 }
 
 pub(super) struct CreateForm {
@@ -121,39 +114,52 @@ impl CreateForm {
         self.mask_data.as_ref().map(decode).transpose()
     }
 
-    pub(super) fn grid_ui(&mut self, ui: &mut egui::Ui) {
-        choose(ui, "Shape", &mut self.shape, &UnitShape::ALL);
+    pub(super) fn shape_ui(&mut self, ui: &mut egui::Ui) {
+        pickers::shape(ui, &mut self.shape);
         if let UnitShape::Voronoi(seed) = &mut self.shape {
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(seed));
                 ui.label("Layout seed");
             });
         }
-        if self.shape == UnitShape::Circular {
-            ui.weak("The smaller of rows and columns is the width of the circle.");
-        }
-        for (label, value) in [("Rows", &mut self.rows), ("Columns", &mut self.cols)] {
-            ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(value).range(1..=MAX_SIDE));
-                ui.label(label);
-            });
-        }
-        // A browser cannot open a path.
-        if cfg!(not(target_arch = "wasm32")) {
-            ui.add(egui::TextEdit::singleline(&mut self.mask).hint_text("Mask PNG (optional)"));
-        }
-        if self.mask.trim().is_empty() && self.mask_data.is_some() {
-            ui.horizontal(|ui| {
-                ui.label("Using the preset's mask.");
-                if ui.button("Remove").clicked() {
-                    self.mask_data = None;
-                }
-            });
-        }
+        ui.horizontal(|ui| {
+            ui.add(egui::DragValue::new(&mut self.rows).range(1..=MAX_SIDE));
+            ui.label("×");
+            ui.add(egui::DragValue::new(&mut self.cols).range(1..=MAX_SIDE));
+            ui.label("Size")
+                .on_hover_text("Rows × columns. A circle is as wide as the smaller one.");
+        });
     }
 
-    pub(super) fn generator_ui(&mut self, ui: &mut egui::Ui) {
-        choose(ui, "Generator", &mut self.generator, GeneratorKind::value_variants());
+    pub(super) fn seed_ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            // Typing a seed means it should be used.
+            if ui.add(egui::DragValue::new(&mut self.seed).speed(1.0)).changed() {
+                self.keep_seed = true;
+            }
+            ui.label("Seed");
+            ui.checkbox(&mut self.keep_seed, "Keep");
+        });
+    }
+
+    /// How many of the folded options differ from their defaults.
+    pub(super) fn changed_options(&self) -> usize {
+        let usual = Self::default();
+        [
+            self.jumble != usual.jumble,
+            self.extra_cycles != usual.extra_cycles,
+            self.braid != usual.braid,
+            self.sparse != usual.sparse,
+            self.terrain != usual.terrain,
+            self.mix != usual.mix,
+            !self.mask.trim().is_empty() || self.mask_data.is_some(),
+        ]
+        .into_iter()
+        .filter(|&changed| changed)
+        .count()
+    }
+
+    pub(super) fn more_ui(&mut self, ui: &mut egui::Ui) {
         if matches!(self.generator, GeneratorKind::AStar | GeneratorKind::BeamSearch) {
             choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
             ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
@@ -166,19 +172,26 @@ impl CreateForm {
         }
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
-            ui.label("Extra loops");
+            ui.label("Extra loops").on_hover_text("Opens some alternative routes");
         });
-        ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"));
-        ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"));
-        ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"));
-        ui.horizontal(|ui| {
-            // Typing a seed means it should be used.
-            if ui.add(egui::DragValue::new(&mut self.seed).speed(1.0)).changed() {
-                self.keep_seed = true;
-            }
-            ui.label("Seed");
-            ui.checkbox(&mut self.keep_seed, "Keep");
-        });
+        ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"))
+            .on_hover_text("Removes about this share of dead ends, adding loops");
+        ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"))
+            .on_hover_text("Takes back open cells from dead ends, leaving more wall");
+        ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"))
+            .on_hover_text("Turns this share of open cells into mud or water");
+        // A browser cannot open a path.
+        if cfg!(not(target_arch = "wasm32")) {
+            ui.add(egui::TextEdit::singleline(&mut self.mask).hint_text("Outline: mask PNG path"));
+        }
+        if self.mask.trim().is_empty() && self.mask_data.is_some() {
+            ui.horizontal(|ui| {
+                ui.label("Using the preset's mask.");
+                if ui.button("Remove").clicked() {
+                    self.mask_data = None;
+                }
+            });
+        }
     }
 
     pub(super) fn needs_destination(&self) -> bool {
@@ -230,41 +243,46 @@ impl SolveForm {
         }
     }
 
-    /// Returns whether anything that affects the route changed.
-    pub(super) fn ui(&mut self, ui: &mut egui::Ui) -> bool {
-        let mut changed = choose(ui, "Solver", &mut self.solver, SolverKind::value_variants());
-        if matches!(
-            self.solver,
-            SolverKind::AStar
-                | SolverKind::BeamSearch
-                | SolverKind::GreedyBestFirst
-                | SolverKind::WeightedAStar
-                | SolverKind::BidirectionalAStar
-                | SolverKind::IdaStar
-                | SolverKind::FringeSearch
-        ) {
+    /// The solver drop-down. Returns whether it changed.
+    pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        pickers::solver(ui, egui::ComboBox::from_label("Solver"), &mut self.solver)
+    }
+
+    /// The settings the chosen solvers use. Returns whether any changed.
+    pub(super) fn settings_ui(&mut self, ui: &mut egui::Ui, others: &[SolverKind]) -> bool {
+        let used = |wanted: &dyn Fn(SolverKind) -> bool| wanted(self.solver) || others.iter().any(|&s| wanted(s));
+        let guided = used(&|solver| {
+            matches!(
+                solver,
+                SolverKind::AStar
+                    | SolverKind::BeamSearch
+                    | SolverKind::GreedyBestFirst
+                    | SolverKind::WeightedAStar
+                    | SolverKind::BidirectionalAStar
+                    | SolverKind::IdaStar
+                    | SolverKind::FringeSearch
+            )
+        });
+        let weighted = used(&|solver| solver == SolverKind::WeightedAStar);
+        let mut changed = false;
+        if guided {
             changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
         }
-        if self.solver == SolverKind::WeightedAStar {
+        if weighted {
             changed |= self.weight_ui(ui);
         }
-        let before = self.heatmap;
-        egui::ComboBox::from_label("Heatmap")
-            .selected_text(heat_name(self.heatmap))
-            .show_ui(ui, |ui| {
-                for kind in [None, Some(HeatKind::Order), Some(HeatKind::Distance)] {
-                    ui.selectable_value(&mut self.heatmap, kind, heat_name(kind));
-                }
+        egui::CollapsingHeader::new("More options")
+            .id_salt("solve more")
+            .show(ui, |ui| {
+                changed |= ui.checkbox(&mut self.all_paths, "Show every path").changed();
+                ui.add_enabled_ui(self.all_paths, |ui| {
+                    ui.horizontal(|ui| {
+                        let limit = egui::DragValue::new(&mut self.max_paths).range(1..=10_000);
+                        changed |= ui.add(limit).changed();
+                        ui.label("Path limit");
+                    });
+                });
             });
-        changed |= self.heatmap != before;
-        changed |= ui.checkbox(&mut self.all_paths, "Show every path").changed();
-        if self.all_paths {
-            ui.horizontal(|ui| {
-                let limit = egui::DragValue::new(&mut self.max_paths).range(1..=10_000);
-                changed |= ui.add(limit).changed();
-                ui.label("Path limit");
-            });
-        }
         changed
     }
 }

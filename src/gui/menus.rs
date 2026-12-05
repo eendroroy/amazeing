@@ -1,0 +1,415 @@
+//! The menu bar, the tools beside the maze and the small windows the menus open.
+
+use super::{App, Discard, Tab, themes};
+use crate::cli::ArgEffect;
+use crate::engine::HeatKind;
+use crate::maze::{BLOCK, OPEN, Terrain};
+use clap::ValueEnum;
+use eframe::egui;
+
+/// What a click or drag on the maze does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Tool {
+    Pan,
+    Start,
+    Goal,
+    Open,
+    Wall,
+    Mud,
+    Water,
+    Erase,
+}
+
+impl Tool {
+    pub(super) const ALL: [(Tool, &str, egui::Key); 8] = [
+        (Tool::Pan, "Pan", egui::Key::H),
+        (Tool::Start, "Start", egui::Key::S),
+        (Tool::Goal, "Goal", egui::Key::G),
+        (Tool::Open, "Open", egui::Key::O),
+        (Tool::Wall, "Wall", egui::Key::W),
+        (Tool::Mud, "Mud", egui::Key::M),
+        (Tool::Water, "Water", egui::Key::A),
+        (Tool::Erase, "Erase", egui::Key::E),
+    ];
+
+    pub(super) fn edits(self) -> bool {
+        matches!(self, Tool::Open | Tool::Wall | Tool::Mud | Tool::Water | Tool::Erase)
+    }
+
+    /// The value and terrain to paint, given the cell's present value; none to leave it.
+    pub(super) fn paint(self, present: i8, shift: bool) -> Option<(i8, Terrain)> {
+        match self {
+            Tool::Open => Some((if shift { BLOCK } else { OPEN }, Terrain::Plain)),
+            Tool::Wall => Some((BLOCK, Terrain::Plain)),
+            Tool::Mud => Some((OPEN, Terrain::Mud)),
+            Tool::Water => Some((OPEN, Terrain::Water)),
+            Tool::Erase => (present == OPEN).then_some((OPEN, Terrain::Plain)),
+            Tool::Pan | Tool::Start | Tool::Goal => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Window {
+    Library,
+    Save,
+    Presets,
+    Code,
+    Help,
+}
+
+const SHORTCUTS: [(&str, &str); 11] = [
+    ("H S G", "Pan, start and goal tools"),
+    ("O W M A E", "Open, wall, mud, water and erase tools"),
+    ("Shift+click", "Set the goal"),
+    ("F, Shift+F", "Drag the start or goal (Solve)"),
+    ("Space", "Watch, pause or resume"),
+    (". ,", "Step on or back while paused"),
+    ("R", "Reset"),
+    ("0", "Fit the maze to the window"),
+    ("Ctrl/Cmd+S", "Save"),
+    ("Ctrl/Cmd+Z", "Undo; with Shift, redo"),
+    ("Arrow keys", "Move (Play)"),
+];
+
+impl App {
+    /// Whether there is a maze that can be saved.
+    fn savable(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| !s.draft && !s.is_running())
+    }
+
+    /// Saves to the maze's own file, or asks where.
+    pub(super) fn save_or_ask(&mut self) {
+        let own = self.session.as_ref().and_then(|s| s.path.clone());
+        match own {
+            Some(path) if path.display().to_string() == self.save_as => self.save(),
+            _ => self.window = Some(Window::Save),
+        }
+    }
+
+    pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
+        egui::MenuBar::new().ui(ui, |ui| {
+            ui.menu_button("File", |ui| self.file_menu(ui));
+            ui.menu_button("Edit", |ui| self.edit_menu(ui));
+            ui.menu_button("View", |ui| self.view_menu(ui));
+            ui.separator();
+            if let Some(session) = &self.session {
+                let name = std::path::Path::new(&self.save_as)
+                    .file_name()
+                    .map_or_else(|| "untitled".to_owned(), |n| n.to_string_lossy().into_owned());
+                let mark = if session.unsaved { "  (unsaved)" } else { "" };
+                ui.label(format!("{name}{mark}"));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("?").on_hover_text("Shortcuts").clicked() {
+                    self.window = Some(Window::Help);
+                }
+                let fit = ui.add_enabled(self.session.is_some(), egui::Button::new("Fit"));
+                if fit.on_hover_text("Fit the maze to the window (0)").clicked() {
+                    self.fit();
+                }
+            });
+        });
+    }
+
+    pub(super) fn fit(&mut self) {
+        if let Some(session) = &mut self.session {
+            session.canvas.fit();
+        }
+        super::race_fit(self.race.as_mut());
+    }
+
+    fn file_menu(&mut self, ui: &mut egui::Ui) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if ui.button("Open…").clicked() {
+            self.open_dialog(ui.ctx());
+        }
+        if ui.button("Library…").clicked() {
+            self.list_files();
+            self.window = Some(Window::Library);
+        }
+        ui.separator();
+        let savable = self.savable();
+        if ui.add_enabled(savable, egui::Button::new("Save")).clicked() {
+            self.save_or_ask();
+        }
+        if ui.add_enabled(savable, egui::Button::new("Save as…")).clicked() {
+            self.window = Some(Window::Save);
+        }
+        ui.add_enabled_ui(self.session.is_some(), |ui| {
+            ui.menu_button("Export", |ui| {
+                if ui.add_enabled(savable, egui::Button::new("SVG drawing")).clicked() {
+                    self.export_svg();
+                }
+                if ui.button("PNG of the view").clicked() {
+                    self.save_image(ui.ctx());
+                }
+                let ends = savable && self.session.as_ref().is_some_and(|s| s.selection.endpoints().is_some());
+                let gif = ui.add_enabled(ends, egui::Button::new("GIF of the solve"));
+                if gif.on_disabled_hover_text("Set a start and a goal first").clicked() {
+                    self.export_gif();
+                }
+            });
+        });
+        ui.separator();
+        if ui.button("Presets…").clicked() {
+            self.window = Some(Window::Presets);
+        }
+    }
+
+    fn edit_menu(&mut self, ui: &mut egui::Ui) {
+        let undo = self.session.as_ref().is_some_and(|s| s.can_undo());
+        let redo = self.session.as_ref().is_some_and(|s| s.can_redo());
+        if ui.add_enabled(undo, egui::Button::new("Undo")).clicked()
+            && let Some(session) = &mut self.session
+        {
+            session.undo();
+        }
+        if ui.add_enabled(redo, egui::Button::new("Redo")).clicked()
+            && let Some(session) = &mut self.session
+        {
+            session.redo();
+        }
+        let picked = self
+            .session
+            .as_ref()
+            .is_some_and(|s| !s.selection.sources.is_empty() || s.selection.destination.is_some());
+        if ui.add_enabled(picked, egui::Button::new("Clear start and goal")).clicked()
+            && let Some(session) = &mut self.session
+        {
+            session.clear_selection();
+            self.race = None;
+        }
+    }
+
+    fn view_menu(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(&mut self.show_perimeter, "Perimeter");
+        ui.menu_button("Heatmap", |ui| {
+            let before = self.solve.heatmap;
+            for (kind, name) in
+                [(None, "off"), (Some(HeatKind::Order), "visit order"), (Some(HeatKind::Distance), "distance")]
+            {
+                ui.radio_value(&mut self.solve.heatmap, kind, name);
+            }
+            if self.solve.heatmap != before {
+                self.resolve();
+            }
+        });
+        ui.menu_button("Theme", |ui| {
+            let mut theme = None;
+            let custom = self.custom.is_some().then_some(themes::CUSTOM);
+            for name in custom.into_iter().chain(themes::names()) {
+                if ui.radio(self.theme == name, name).clicked() {
+                    theme = Some(name);
+                }
+            }
+            if let Some(name) = theme {
+                self.set_theme(name);
+            }
+        });
+        ui.menu_button("Effects", |ui| {
+            for effect in ArgEffect::value_variants() {
+                let mut on = self.effects.0.contains(effect);
+                if ui.checkbox(&mut on, effect.to_string()).changed() {
+                    if on {
+                        self.effects.0.push(effect.clone());
+                    } else {
+                        self.effects.0.retain(|e| e != effect);
+                    }
+                }
+            }
+        });
+    }
+
+    /// The tools of the tab. Only Build changes cells.
+    pub(super) fn tools(&self) -> impl Iterator<Item = (Tool, &'static str, egui::Key)> + use<> {
+        let tab = self.tab;
+        let draft = self.session.as_ref().is_some_and(|session| session.draft);
+        Tool::ALL
+            .into_iter()
+            .filter(move |(tool, ..)| tab == Tab::Build || !tool.edits())
+            // A blank grid is given the cells to grow from, not the start of a route.
+            .map(move |(tool, name, key)| match tool {
+                Tool::Start if tab == Tab::Build && draft => (tool, "Source", key),
+                _ => (tool, name, key),
+            })
+    }
+
+    pub(super) fn tool_strip(&mut self, ui: &mut egui::Ui) {
+        // A tool left over from another tab gives way to Start.
+        if !self.tools().any(|(tool, ..)| tool == self.tool) {
+            self.tool = Tool::Start;
+        }
+        let walking = self.tab == Tab::Play && self.session.as_ref().is_some_and(|s| s.play.is_some());
+        for (tool, name, key) in self.tools() {
+            // Each group of tools is set apart: moving, picking and drawing.
+            if matches!(tool, Tool::Start | Tool::Open) {
+                ui.separator();
+            }
+            let button = egui::Button::new(name)
+                .selected(self.tool == tool && !walking)
+                .min_size(egui::vec2(52.0, 32.0))
+                .wrap_mode(egui::TextWrapMode::Extend);
+            if ui
+                .add_enabled(!walking, button)
+                .on_hover_text(format!("{name} ({key:?})"))
+                .on_disabled_hover_text("Walking: drag over cells or use the arrow keys")
+                .clicked()
+            {
+                self.tool = tool;
+            }
+        }
+    }
+
+    /// What a click on the maze will do.
+    pub(super) fn hint(&self) -> &'static str {
+        let Some(session) = &self.session else {
+            return "Press Generate, or open a maze from the File menu.";
+        };
+        if self.race.is_some() {
+            return "Comparing solvers. Reset (R) returns to the maze.";
+        }
+        if self.tab == Tab::Play && session.play.is_some() {
+            return "Drag over neighbouring cells, or use the arrow keys.";
+        }
+        match self.tool {
+            Tool::Pan => "Drag to move the view.",
+            Tool::Start if self.tab == Tab::Build && session.draft => {
+                "Click to add or remove a source. Shift-click sets the goal."
+            }
+            Tool::Start => "Click a cell to set the start. Shift-click sets the goal.",
+            Tool::Goal => "Click a cell to set the goal.",
+            Tool::Open => "Drag to open cells; with Shift, block them. Right-drag pans.",
+            Tool::Wall => "Drag to block cells. Right-drag pans.",
+            Tool::Mud => "Drag to paint mud (cost 5). Right-drag pans.",
+            Tool::Water => "Drag to paint water (cost 10). Right-drag pans.",
+            Tool::Erase => "Drag to remove mud and water. Right-drag pans.",
+        }
+    }
+
+    pub(super) fn windows(&mut self, ctx: &egui::Context) {
+        let Some(window) = self.window else { return };
+        let title = match window {
+            Window::Library => "Library",
+            Window::Save => "Save as",
+            Window::Presets => "Presets",
+            Window::Code => "Open a code",
+            Window::Help => "Shortcuts",
+        };
+        let mut open = true;
+        let mut done = false;
+        egui::Window::new(title)
+            .id(egui::Id::unique("menu window"))
+            .open(&mut open)
+            .collapsible(false)
+            .default_width(340.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .show(ctx, |ui| match window {
+                Window::Library => done = self.library_ui(ui),
+                Window::Save => done = self.save_ui(ui),
+                Window::Presets => self.presets_ui(ui),
+                Window::Code => done = self.code_ui(ui),
+                Window::Help => {
+                    egui::Grid::new("shortcuts").striped(true).show(ui, |ui| {
+                        for (keys, action) in SHORTCUTS {
+                            ui.strong(keys);
+                            ui.label(action);
+                            ui.end_row();
+                        }
+                    });
+                }
+            });
+        // A window may have opened another one.
+        if (done || !open) && self.window == Some(window) {
+            self.window = None;
+        }
+    }
+
+    fn library_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.label("Folder");
+        let edited = ui.text_edit_singleline(&mut self.folder).lost_focus();
+        if edited && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            self.list_files();
+        }
+        ui.separator();
+        let mut chosen = None;
+        let current = self.session.as_ref().and_then(|session| session.path.as_ref());
+        egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+            if self.files.is_empty() {
+                ui.weak("No .maze files here. You can also drop a file on the window.");
+            }
+            for path in &self.files {
+                let name = path.file_stem().unwrap_or_default().to_string_lossy();
+                if ui.selectable_label(current == Some(path), name).clicked() {
+                    chosen = Some(path.clone());
+                }
+            }
+        });
+        let picked = chosen.is_some();
+        if let Some(path) = chosen {
+            self.request(ui.ctx(), Discard::Load(path));
+        }
+        picked
+    }
+
+    fn save_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.add(egui::TextEdit::singleline(&mut self.save_as).desired_width(f32::INFINITY));
+        let mut saved = false;
+        ui.horizontal(|ui| {
+            if ui.add_enabled(self.savable(), egui::Button::new("Save")).clicked() {
+                self.save();
+                saved = self.error.is_none();
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            if ui.button("Choose…").clicked() {
+                self.save_dialog();
+                saved = self.error.is_none();
+            }
+        });
+        if let Some(error) = &self.error {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+        }
+        saved
+    }
+
+    fn presets_ui(&mut self, ui: &mut egui::Ui) {
+        let mut chosen = None;
+        for name in &self.presets {
+            if ui.selectable_label(*name == self.preset_name, name).clicked() {
+                chosen = Some(name.clone());
+            }
+        }
+        if let Some(name) = chosen {
+            self.load_preset(&name);
+        }
+        ui.add(egui::TextEdit::singleline(&mut self.preset_name).hint_text("Preset name"));
+        let named = !self.preset_name.trim().is_empty();
+        if ui.add_enabled(named, egui::Button::new("Save preset")).clicked() {
+            self.save_preset();
+        }
+        ui.weak("Saves the Build, Solve and View settings. The same name is replaced.");
+        #[cfg(not(target_arch = "wasm32"))]
+        ui.horizontal(|ui| {
+            if ui.button("Export…").clicked() {
+                self.export_preset_dialog();
+            }
+            if ui.button("Import…").clicked() {
+                self.import_preset_dialog();
+            }
+        });
+    }
+
+    fn code_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.add(
+            egui::TextEdit::singleline(&mut self.play.code)
+                .hint_text("Code")
+                .desired_width(f32::INFINITY),
+        );
+        let filled = !self.play.code.trim().is_empty();
+        let open = ui.add_enabled(filled, egui::Button::new("Open")).clicked();
+        if open {
+            self.challenge(ui.ctx(), self.play.code.clone());
+        }
+        open
+    }
+}

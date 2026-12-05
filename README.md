@@ -21,7 +21,7 @@ amazeing            # opens the app
 
 ## Usage guides
 
-- [App guide](docs/gui.md): creating, solving, editing, exporting and shortcuts.
+- [App guide](docs/gui.md): building, solving, playing, exporting and shortcuts.
 - [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
 - [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
@@ -85,7 +85,7 @@ is rebuilt. Sample counts must be between 10 and 1000, and durations must be pos
 ## Color schemes
 
 The default palette is **Twilight Aurora**, with dark blue maze tones, a reddish visiting trail, and a pale
-yellow visiting peak. Choose another on the Settings tab, or start with `--colors` (`-C`):
+yellow visiting peak. Choose another under **View ▸ Theme**, or start with `--colors` (`-C`):
 
 ```sh
 amazeing --colors assets/scheme/parchment.toml gui --maze assets/maze/001_005_005_square.maze

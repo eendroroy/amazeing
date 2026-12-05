@@ -1,7 +1,7 @@
 //! Several solvers on one maze, advanced in step.
 
 use crate::cli::ColorScheme;
-use crate::engine::{Progress, Selection, SolveOptions, SolveReport, SolverKind, Solving, solve_report};
+use crate::engine::{Progress, Selection, SolveOptions, SolverKind, Solving};
 use crate::gui::canvas::Canvas;
 use crate::gui::session::FRAME_BUDGET;
 use crate::maze::Maze;
@@ -14,7 +14,6 @@ pub(super) struct Lane {
     pub(super) solver: SolverKind,
     pub(super) canvas: Canvas,
     pub(super) steps: usize,
-    pub(super) report: SolveReport,
     /// Finishing position, starting at 1; lanes ending on the same step share it.
     pub(super) place: Option<usize>,
     run: Solving,
@@ -50,9 +49,9 @@ impl Race {
         if !(MIN_LANES..=MAX_LANES).contains(&solvers.len()) {
             return Err(format!("Choose {MIN_LANES} to {MAX_LANES} solvers."));
         }
-        let Some((source, destination)) = selection.endpoints() else {
-            return Err("Pick a source and a destination first.".to_owned());
-        };
+        if selection.endpoints().is_none() {
+            return Err("Set a start and a goal first.".to_owned());
+        }
         let lanes = solvers
             .iter()
             .map(|&solver| {
@@ -63,7 +62,6 @@ impl Race {
                     solver,
                     canvas,
                     steps: 0,
-                    report: solve_report(maze, source, destination, &options),
                     place: None,
                     run: Solving::default(),
                 };
@@ -177,7 +175,6 @@ mod tests {
         }
         for lane in &race.lanes {
             assert!(lane.place.is_some() && lane.steps > 0, "{}", lane.solver);
-            assert!(lane.report.path.len() >= 13, "{}", lane.solver);
         }
         let bfs = &race.lanes[0];
         let first = race.lanes.iter().min_by_key(|lane| lane.place).unwrap();

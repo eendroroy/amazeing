@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A redesigned window. Three tabs (Build, Solve, Play) replace seven; File, Edit and View menus hold file and display
+  actions; tools beside the maze say what a click does.
+- Generate works again and again without making a new grid, and a new shape or size shows at once.
+- The start and goal stay when changing tab.
+- Racing solvers is now **Compare another** on Solve, with a table of results.
+- Shapes, generators and solvers are listed in groups, shapes with pictures.
+
+### Added
+
+- Redo, and an Erase tool for mud and water.
+
 ## 0.10.3
 
 ### Added

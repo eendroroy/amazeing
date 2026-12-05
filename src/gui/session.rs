@@ -73,6 +73,12 @@ pub(super) struct Session {
     before_run: Option<Maze>,
     /// Earlier values of the cells changed by each paint stroke.
     undo: Vec<Vec<Before>>,
+    /// Strokes taken back, to be done again.
+    redo: Vec<Vec<Before>>,
+    /// Whether the maze holds drawing by hand that is not saved.
+    pub(super) edited: bool,
+    /// Reports of the solvers being compared; cleared with the route.
+    pub(super) compared: Vec<(SolverKind, SolveReport)>,
     /// Whether the last undo entry is still being painted.
     stroke_open: bool,
     /// Fraction of a trace step carried between frames.
@@ -115,6 +121,9 @@ impl Session {
             live: LiveSolve::default(),
             before_run: None,
             undo: vec![],
+            redo: vec![],
+            edited: false,
+            compared: vec![],
             stroke_open: false,
             budget: 0.0,
             steps: 0,
@@ -263,6 +272,7 @@ impl Session {
             self.clear_selection();
             self.draft = false;
             self.unsaved = true;
+            self.edited = true;
         }
     }
 
@@ -496,9 +506,14 @@ impl Session {
         if self.draft || self.is_running() || (old, old_terrain) == (value, terrain) || old == VOID {
             return;
         }
+        // A blocked cell can no longer be an end.
+        let dropped = value != OPEN && self.drop_pick((row, col));
         // The first change removes any route or trace, which no longer fits.
+        if !self.stroke_open || dropped {
+            self.stop();
+        }
         if !self.stroke_open {
-            self.clear_selection();
+            self.redo.clear();
             self.undo.push(vec![]);
             self.stroke_open = true;
         }
@@ -510,25 +525,63 @@ impl Session {
         self.stats = None;
         self.challenge = None;
         self.unsaved = true;
+        self.edited = true;
+    }
+
+    /// Removes a cell from the picks. Returns whether it was one.
+    fn drop_pick(&mut self, (row, col): (usize, usize)) -> bool {
+        let here = |node: &Node| (node.row, node.col) == (row, col);
+        let before = (self.selection.sources.len(), self.selection.destination);
+        self.selection.sources.retain(|node| !here(node));
+        self.selection.destination = self.selection.destination.filter(|node| !here(node));
+        before != (self.selection.sources.len(), self.selection.destination)
     }
 
     pub(super) fn end_stroke(&mut self) {
         self.stroke_open = false;
     }
 
+    pub(super) fn can_redo(&self) -> bool {
+        !self.redo.is_empty() && !self.is_running()
+    }
+
     pub(super) fn undo(&mut self) {
-        if !self.can_undo() {
-            return;
+        if self.can_undo()
+            && let Some(stroke) = self.undo.pop()
+        {
+            let back = self.restore(stroke);
+            self.redo.push(back);
         }
-        self.clear_selection();
+    }
+
+    pub(super) fn redo(&mut self) {
+        if self.can_redo()
+            && let Some(stroke) = self.redo.pop()
+        {
+            let back = self.restore(stroke);
+            self.undo.push(back);
+        }
+    }
+
+    /// Puts back the cells of a stroke, returning what would undo that.
+    fn restore(&mut self, stroke: Vec<Before>) -> Vec<Before> {
         self.stroke_open = false;
-        for (cell, value, terrain) in self.undo.pop().into_iter().flatten().rev() {
+        let mut back = vec![];
+        for (cell, value, terrain) in stroke.into_iter().rev() {
+            let (row, col) = cell;
+            back.push((cell, self.canvas.maze.data[row][col], self.canvas.maze.terrain(row, col)));
+            if value != OPEN {
+                self.drop_pick(cell);
+            }
             self.canvas.set_cell(cell, value);
             self.canvas.set_terrain(cell, terrain);
         }
+        self.stop();
         self.stats = None;
         self.challenge = None;
         self.unsaved = true;
+        self.edited = true;
+        back
     }
 
     /// Repaints the maze with only the picked cells marked.
@@ -551,6 +604,7 @@ impl Session {
         self.owed = 0;
         self.history.clear();
         self.report = None;
+        self.compared.clear();
         self.heat.clear();
         self.play = None;
         self.clock = None;
@@ -774,6 +828,7 @@ impl Session {
             .map_err(|error| format!("could not save '{}': {error}", path.display()))?;
         self.path = Some(path.to_owned());
         self.unsaved = false;
+        self.edited = false;
         Ok(())
     }
 }

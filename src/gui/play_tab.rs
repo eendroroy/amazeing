@@ -1,6 +1,8 @@
 //! The Play tab: walking a maze, shared codes, fog and best times.
 
 use super::App;
+use super::menus::Window;
+use super::panels::primary;
 use crate::engine::{FOLLOWERS, Play, SolverKind};
 use crate::gui::session::{CATCH_PENALTY, Modes, Session};
 use crate::gui::share::{self, Challenge, Recipe};
@@ -37,10 +39,10 @@ impl Default for PlayForm {
 
 /// What a button on the tab asked for.
 enum Ask {
+    This,
     Daily,
     FromSettings,
-    Open,
-    Share,
+    Code,
 }
 
 /// A combo box choosing a solver, or none.
@@ -72,47 +74,75 @@ fn today() -> u64 {
 impl App {
     pub(super) fn play_tab(&mut self, ui: &mut egui::Ui) {
         self.record_time();
-        let mut ask = None;
         let (year, month, day) = share::date(today());
-        if ui.button(format!("Daily maze {year}-{month:02}-{day:02}")).clicked() {
-            ask = Some(Ask::Daily);
-        }
-        if ui.button("New from Create settings").clicked() {
-            ask = Some(Ask::FromSettings);
-        }
-        ui.add(egui::Slider::new(&mut self.create.terrain, 0..=50).suffix("%").text("Terrain"));
-        ui.add(
-            egui::TextEdit::singleline(&mut self.play.code)
-                .hint_text("Code")
-                .desired_width(f32::INFINITY),
-        );
-        let shown = self.session.as_ref().is_some_and(|session| !session.draft);
-        let shareable = self
-            .session
-            .as_ref()
-            .is_some_and(|session| session.challenge.is_some() || session.selection.endpoints().is_some());
+        let challenge = self.session.as_ref().is_some_and(|session| session.challenge.is_some());
+        let mut ask = None;
+        ui.label("Maze");
         ui.horizontal_wrapped(|ui| {
-            let filled = !self.play.code.trim().is_empty();
-            if ui.add_enabled(filled, egui::Button::new("Open code")).clicked() {
-                ask = Some(Ask::Open);
+            if ui.selectable_label(!challenge, "This one").clicked() {
+                ask = Some(Ask::This);
             }
-            if ui.add_enabled(shown && shareable, egui::Button::new("Copy code")).clicked() {
-                ask = Some(Ask::Share);
+            if ui.button("Random").on_hover_text("From the Build settings").clicked() {
+                ask = Some(Ask::FromSettings);
+            }
+            if ui
+                .button("Daily")
+                .on_hover_text(format!("{year}-{month:02}-{day:02}"))
+                .clicked()
+            {
+                ask = Some(Ask::Daily);
+            }
+            if ui.button("Code…").clicked() {
+                ask = Some(Ask::Code);
             }
         });
-        ui.separator();
-        ui.checkbox(&mut self.play.fog, "Fog");
-        if self.play.fog {
-            ui.add(egui::Slider::new(&mut self.play.radius, 1..=20).text("Sight"));
-        }
         match ask {
             Some(Ask::Daily) => self.challenge(ui.ctx(), share::daily(today()).code()),
             Some(Ask::FromSettings) => self.challenge_from_settings(ui.ctx()),
-            Some(Ask::Open) => self.challenge(ui.ctx(), self.play.code.clone()),
-            Some(Ask::Share) => self.share(ui.ctx()),
+            Some(Ask::Code) => self.window = Some(Window::Code),
+            Some(Ask::This) => {
+                if let Some(session) = &mut self.session {
+                    session.pick_challenge_ends();
+                }
+            }
             None => {}
         }
+        egui::CollapsingHeader::new("Rules").show(ui, |ui| {
+            ui.checkbox(&mut self.play.fog, "Fog");
+            if self.play.fog {
+                ui.add(egui::Slider::new(&mut self.play.radius, 1..=20).text("Sight"));
+            }
+            self.modes_ui(ui);
+        });
+        ui.separator();
         self.walk_ui(ui);
+    }
+
+    pub(super) fn play_actions(&mut self, ui: &mut egui::Ui) {
+        let shown = self.session.as_ref().filter(|session| !session.draft);
+        let ready = shown.is_some_and(|session| session.selection.endpoints().is_some());
+        let shareable = shown.is_some_and(|session| session.challenge.is_some()) || ready;
+        let label = if self.session.as_ref().is_some_and(|s| s.play.is_some()) {
+            "Restart"
+        } else {
+            "Start"
+        };
+        let mut share = false;
+        ui.horizontal(|ui| {
+            let start = ui.add_enabled(ready, primary(label));
+            if start.on_disabled_hover_text("Set a start and a goal first").clicked()
+                && let Some(session) = &mut self.session
+            {
+                session.start_play();
+                self.play.recorded = false;
+            }
+            share = ui
+                .add_enabled(shareable, egui::Button::new("Share code").min_size(egui::vec2(0.0, 32.0)))
+                .clicked();
+        });
+        if share {
+            self.share(ui.ctx());
+        }
     }
 
     fn modes(&self) -> Modes {
@@ -129,14 +159,13 @@ impl App {
             ui.label("Keys to collect");
         });
         follower(ui, "Chaser", &mut self.play.chaser);
-        follower(ui, "Race", &mut self.play.rival);
+        follower(ui, "Opponent", &mut self.play.rival);
         if self.play.rival.is_some() {
             ui.add(egui::Slider::new(&mut self.play.pace, 1..=20).text("Pace"));
         }
     }
 
     fn walk_ui(&mut self, ui: &mut egui::Ui) {
-        self.modes_ui(ui);
         let modes = self.modes();
         let fog = self.play.fog.then_some(self.play.radius);
         let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
@@ -154,19 +183,9 @@ impl App {
         if let Some((started, None)) = session.clock {
             session.rival_after(started.elapsed().as_secs_f64());
         }
-        ui.weak("Click the start, Shift-click the goal, then Play.");
-        ui.weak("Move by dragging over neighbouring cells, or with the arrow keys.");
-        let ready = session.selection.endpoints().is_some();
-        ui.horizontal(|ui| {
-            let label = if session.play.is_some() { "Restart" } else { "Play" };
-            if ui.add_enabled(ready, egui::Button::new(label)).clicked() {
-                session.start_play();
-                self.play.recorded = false;
-            }
-            if ui.button("Clear").clicked() {
-                session.clear_selection();
-            }
-        });
+        if session.selection.endpoints().is_none() {
+            ui.weak("Set a start and a goal with the tools beside the maze.");
+        }
         if let Some(play) = &session.play {
             ui.label(if session.canvas.maze.has_terrain() {
                 format!("{} moves, cost {}", play.moves, play.cost)
@@ -230,7 +249,7 @@ impl App {
     }
 
     /// Opens the maze of `code`, first asking if that would lose unsaved changes.
-    fn challenge(&mut self, ctx: &egui::Context, code: String) {
+    pub(super) fn challenge(&mut self, ctx: &egui::Context, code: String) {
         // A maze that came from a code can be had again, so it is not worth asking about.
         let replaceable = self
             .session
