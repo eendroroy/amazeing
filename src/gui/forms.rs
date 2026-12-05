@@ -13,6 +13,7 @@ use std::path::Path;
 /// Largest grid side offered; bigger mazes can still be opened from files.
 pub(super) const MAX_SIDE: usize = 500;
 
+const MAX_ALTERNATES: u8 = 10;
 const LIST_HEIGHT: f32 = 400.0;
 
 /// A drop-down over `values`. Returns whether the choice changed.
@@ -40,8 +41,8 @@ pub(super) struct CreateForm {
     pub(super) jumble: u32,
     pub(super) extra_cycles: usize,
     pub(super) braid: u8,
-    /// Whether the start and goal get more than one route between them.
-    pub(super) multiple_routes: bool,
+    /// The most routes from start to goal besides the first.
+    pub(super) alternates: u8,
     pub(super) sparse: u8,
     /// Percentage of open cells given mud or water.
     pub(super) terrain: u8,
@@ -67,7 +68,7 @@ impl Default for CreateForm {
             jumble: 2,
             extra_cycles: 0,
             braid: 0,
-            multiple_routes: false,
+            alternates: 0,
             sparse: 0,
             terrain: 0,
             mix: 50,
@@ -86,14 +87,17 @@ impl CreateForm {
             heuristic: self.heuristic.heuristic(),
             jumble_factor: self.jumble,
             weight_direction: self.direction.direction(),
-            // Loops would be walled up again where only one route is wanted.
-            max_extra_cycles: if self.multiple_routes { self.extra_cycles } else { 0 },
-            braid: if self.multiple_routes { self.braid } else { 0 },
+            max_extra_cycles: self.extra_cycles,
+            braid: self.braid,
             sparse: self.sparse,
             terrain: self.terrain,
             mix: self.mix,
             seed: self.seed,
-            routes: if self.multiple_routes { Routes::Several } else { Routes::One },
+            routes: if self.limits_routes() {
+                Routes::UpTo(self.alternates + 1)
+            } else {
+                Routes::AsMade
+            },
         }
     }
 
@@ -147,13 +151,31 @@ impl CreateForm {
         });
     }
 
+    /// Extra loops and braid add as many routes as they like, so no limit applies with them.
+    pub(super) fn limits_routes(&self) -> bool {
+        self.extra_cycles == 0 && self.braid == 0
+    }
+
+    pub(super) fn routes_ui(&mut self, ui: &mut egui::Ui) {
+        let limited = self.limits_routes();
+        ui.add_enabled_ui(limited, |ui| {
+            ui.horizontal(|ui| {
+                ui.add(egui::DragValue::new(&mut self.alternates).range(0..=MAX_ALTERNATES));
+                ui.label("Alternate routes")
+                    .on_hover_text("Up to this many routes besides the first, where the maze has room. 0 leaves one.");
+            });
+        })
+        .response
+        .on_disabled_hover_text("Not limited while Extra loops or Braid is set");
+    }
+
     /// How many of the folded options differ from their defaults.
     pub(super) fn changed_options(&self) -> usize {
         let usual = Self::default();
         [
             self.jumble != usual.jumble,
-            self.multiple_routes && self.extra_cycles != usual.extra_cycles,
-            self.multiple_routes && self.braid != usual.braid,
+            self.extra_cycles != usual.extra_cycles,
+            self.braid != usual.braid,
             self.sparse != usual.sparse,
             self.terrain != usual.terrain,
             self.mix != usual.mix,
@@ -175,17 +197,12 @@ impl CreateForm {
         if matches!(self.generator, GeneratorKind::GrowingTree | GeneratorKind::GrowingForest) {
             ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text("Newest"));
         }
-        let loops = self.multiple_routes;
-        ui.add_enabled_ui(loops, |ui| {
-            ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
-                ui.label("Extra loops").on_hover_text("Opens some alternative routes");
-            });
-            ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"))
-                .on_hover_text("Removes about this share of dead ends, adding loops");
-        })
-        .response
-        .on_disabled_hover_text("Turn on Multiple routes to add loops");
+        ui.horizontal(|ui| {
+            ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
+            ui.label("Extra loops").on_hover_text("Opens some alternative routes");
+        });
+        ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"))
+            .on_hover_text("Removes about this share of dead ends, adding loops");
         ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"))
             .on_hover_text("Takes back open cells from dead ends, leaving more wall");
         ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"))

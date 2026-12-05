@@ -4,13 +4,15 @@
 
 ### Changed
 
+- Adding or removing a compared solver updates the view at once.
+- Up to nine solvers can be compared, instead of four.
 - A redesigned window. Three tabs (Build, Solve, Play) replace seven; File, Edit and View menus hold file and display
   actions; tools beside the maze say what a click does.
 - Generate works again and again without making a new grid, and a new shape or size shows at once.
 - The start and goal stay when changing tab.
 - Pick a start and a goal before generating.
-- A **Multiple routes** switch in Build: off leaves exactly one route from start to goal, on at least two. Extra loops
-  and Braid need it on.
+- **Alternate routes** in Build limits how many routes join start and goal besides the first, from 0 to 10.
+- The results on Solve are a short summary; **More statistics** opens every measure in a window.
 - Generators use the cells at the edge of the grid and beside a mask. The same seed or code now gives a different maze.
 - Racing solvers is now **Compare another** on Solve, with a table of results.
 - Shapes, generators and solvers are listed in groups, shapes with pictures.

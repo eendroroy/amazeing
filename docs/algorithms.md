@@ -333,7 +333,7 @@ Heuristics are used by the `a-star` and `beam-search` generators and by the solv
 
 - **Results** on the Solve tab, and from `amazeing solve`, show the route length, the shortest length, the
   cells visited, the time taken and, with [terrain](terrain.md), the cost.
-- **Compare another** runs two to four solvers side by side; see the [app guide](gui.md#compare-solvers).
+- **Compare another** runs two to nine solvers side by side; see the [app guide](gui.md#compare-solvers).
 - **Heatmap** colours cells by visit order or by distance from the source.
 - **Show every path** lists all simple paths, up to a limit (default 100) and a fixed amount of work. It says when it
   stopped early, and always includes a shortest path.

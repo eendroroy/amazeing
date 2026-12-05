@@ -55,6 +55,7 @@ pub(super) enum Window {
     Save,
     Presets,
     Code,
+    Statistics,
     Help,
 }
 
@@ -164,11 +165,13 @@ impl App {
             && let Some(session) = &mut self.session
         {
             session.undo();
+            self.refresh_comparison();
         }
         if ui.add_enabled(redo, egui::Button::new("Redo")).clicked()
             && let Some(session) = &mut self.session
         {
             session.redo();
+            self.refresh_comparison();
         }
         let picked = self
             .session
@@ -260,8 +263,12 @@ impl App {
         let Some(session) = &self.session else {
             return "Press Generate, or open a maze from the File menu.";
         };
-        if self.race.is_some() {
-            return "Comparing solvers. Reset (R) returns to the maze.";
+        if let Some(race) = &self.race {
+            return if race.instant {
+                "Comparing solvers. Watch (Space) races them."
+            } else {
+                "Racing the solvers. Reset (R) stops."
+            };
         }
         if self.tab == Tab::Play && session.play.is_some() {
             return "Drag over neighbouring cells, or use the arrow keys.";
@@ -288,6 +295,7 @@ impl App {
             Window::Save => "Save as",
             Window::Presets => "Presets",
             Window::Code => "Open a code",
+            Window::Statistics => "Statistics",
             Window::Help => "Shortcuts",
         };
         let mut open = true;
@@ -303,6 +311,7 @@ impl App {
                 Window::Save => done = self.save_ui(ui),
                 Window::Presets => self.presets_ui(ui),
                 Window::Code => done = self.code_ui(ui),
+                Window::Statistics => self.statistics_ui(ui),
                 Window::Help => {
                     egui::Grid::new("shortcuts").striped(true).show(ui, |ui| {
                         for (keys, action) in SHORTCUTS {

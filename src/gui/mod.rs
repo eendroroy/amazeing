@@ -641,11 +641,14 @@ impl App {
         }
         // While a race is shown, the playback keys act on it.
         if let Some(race) = &mut self.race {
-            if pressed(egui::Key::Space) {
+            let running = race.is_running();
+            if pressed(egui::Key::Space) && running {
                 race.paused = !race.paused;
+            } else if pressed(egui::Key::Space) {
+                self.watch_solve();
             }
             if pressed(egui::Key::R) {
-                self.race = None;
+                self.resolve();
             }
             if pressed(egui::Key::Num0) {
                 race_fit(self.race.as_mut());
@@ -702,11 +705,12 @@ impl App {
         }
     }
 
-    /// The lanes of a race side by side, two to a row.
-    fn show_race(&mut self, ui: &mut egui::Ui, view: &canvas::View) {
-        let Some(race) = &mut self.race else { return };
+    /// The lanes of a race side by side, two to a row, or three above four lanes.
+    fn show_race(&mut self, ui: &mut egui::Ui, view: &canvas::View) -> canvas::Pointed {
+        let mut pointed = canvas::Pointed::default();
+        let Some(race) = &mut self.race else { return pointed };
         let area = ui.available_rect_before_wrap();
-        let columns = 2;
+        let columns = if race.lanes.len() > 4 { 3 } else { 2 };
         let rows = race.lanes.len().div_ceil(columns);
         let size = egui::vec2(area.width() / columns as f32, area.height() / rows as f32);
         let background = canvas::color(self.scheme.color_bg);
@@ -732,9 +736,13 @@ impl App {
                     egui::FontId::proportional(16.0),
                     text,
                 );
-                lane.canvas.show(ui, view);
+                // The lanes share one maze, so a cell picked in any of them counts.
+                let here = lane.canvas.show(ui, view);
+                pointed.clicked = pointed.clicked.or(here.clicked);
+                pointed.hovered = pointed.hovered.or(here.hovered);
             });
         }
+        pointed
     }
 
     /// Whether the primary button acts on cells instead of panning.
@@ -752,10 +760,11 @@ impl App {
                 if ui.add_enabled(race.is_running(), egui::Button::new(pause)).clicked() {
                     race.paused = !race.paused;
                 }
-                if ui.button("Reset (R)").clicked() {
-                    self.race = None;
-                }
+                let reset = ui.button("Reset (R)").clicked();
                 speed_slider(ui, &mut self.speed);
+                if reset {
+                    self.resolve();
+                }
                 return;
             }
             let Some(session) = &mut self.session else { return };
@@ -903,7 +912,7 @@ impl eframe::App for App {
             .show(ui, |ui| match &mut self.session {
                 _ if self.race.is_some() => {
                     self.canvas_area = ui.available_rect_before_wrap();
-                    self.show_race(ui, &view);
+                    pointed = self.show_race(ui, &view);
                 }
                 Some(session) => {
                     self.canvas_area = ui.available_rect_before_wrap();
@@ -1069,6 +1078,30 @@ mod tests {
         app.export_gif();
         assert!(app.error.as_deref().unwrap().contains("exists"));
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn comparisons_show_as_soon_as_they_are_added_or_removed() {
+        let mut app = app();
+        (app.create.rows, app.create.cols) = (9, 9);
+        app.new_grid();
+        app.pick_end((0, 0), false);
+        app.pick_end((8, 8), true);
+        app.generate_maze(false);
+        app.tab = Tab::Solve;
+
+        app.compare = vec![SolverKind::Dfs];
+        app.resolve();
+        let race = app.race.as_ref().unwrap();
+        assert!(race.instant && !race.is_running() && race.lanes.len() == 2);
+        egui::__run_test_ui(|ui| {
+            app.results_ui(ui);
+            app.statistics_ui(ui);
+        });
+
+        app.compare.clear();
+        app.resolve();
+        assert!(app.race.is_none());
     }
 
     #[test]

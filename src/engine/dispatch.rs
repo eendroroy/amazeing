@@ -16,8 +16,8 @@ pub(crate) enum Routes {
     /// Whatever the generator and the loop settings give.
     #[default]
     AsMade,
-    One,
-    Several,
+    /// At least one and at most this many.
+    UpTo(u8),
 }
 
 /// How to generate a maze.
@@ -256,8 +256,7 @@ async fn generate_with(
     if let (Some(&source), Some(goal)) = (sources.first(), destination) {
         match options.routes {
             Routes::AsMade => {}
-            Routes::One => crate::maze::cycles::one_route(maze, source, goal),
-            Routes::Several => crate::maze::cycles::several_routes(maze, source, goal),
+            Routes::UpTo(limit) => crate::maze::cycles::up_to_routes(maze, random, source, goal, limit.into()),
         }
     }
     scatter_terrain(maze, options.seed, options.terrain);

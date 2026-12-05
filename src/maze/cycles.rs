@@ -85,7 +85,7 @@ fn join(maze: &mut Maze, source: Node, destination: Node) -> Option<Vec<Node>> {
 
 /// Leaves exactly one route from `source` to `destination`, by walling up every cell that would
 /// close a loop in their area. Other areas are left as they are.
-pub fn one_route(maze: &mut Maze, source: Node, destination: Node) {
+fn one_route(maze: &mut Maze, source: Node, destination: Node) {
     if source == destination || join(maze, source, destination).is_none() {
         return;
     }
@@ -132,25 +132,137 @@ pub fn one_route(maze: &mut Maze, source: Node, destination: Node) {
     }
 }
 
-/// Makes sure there are at least two routes from `source` to `destination`, where the grid has
-/// room for them: the second one goes round the middle of the first.
-pub fn several_routes(maze: &mut Maze, source: Node, destination: Node) {
-    if source == destination {
+/// How many walls are tried when looking for further routes, which bounds the time on big mazes.
+const ROUTE_TRIES: usize = 300;
+/// Steps after which counting routes gives up and calls them too many.
+const COUNT_BUDGET: usize = 200_000;
+
+/// Counts the routes from `source` to `destination` that visit no cell twice, up to `cap`.
+fn count_routes(maze: &Maze, source: Node, destination: Node, cap: usize) -> usize {
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let factory = NodeFactory::new(rows, cols);
+    let index = |node: Node| node.row * cols + node.col;
+    let mut links = vec![0; rows * cols];
+    let mut dropped = vec![false; rows * cols];
+    let mut ends = vec![];
+    for node in (0..rows * cols).filter_map(|i| factory.at(i / cols, i % cols)) {
+        if maze[node] == OPEN {
+            links[index(node)] = node.neighbours_open_iter(maze, &maze.unit_shape).count();
+            ends.push(node);
+        }
+    }
+    // Dead ends lead nowhere, so they are dropped first to keep the search small.
+    ends.retain(|&node| links[index(node)] <= 1);
+    while let Some(node) = ends.pop() {
+        if node == source || node == destination || dropped[index(node)] {
+            continue;
+        }
+        dropped[index(node)] = true;
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            links[index(next)] = links[index(next)].saturating_sub(1);
+            if links[index(next)] <= 1 {
+                ends.push(next);
+            }
+        }
+    }
+    let ways = |node: Node, on_way: &[bool]| -> Vec<Node> {
+        node.neighbours_open_iter(maze, &maze.unit_shape)
+            .filter(|&next| !dropped[index(next)] && !on_way[index(next)])
+            .collect()
+    };
+    let mut on_way = vec![false; rows * cols];
+    on_way[index(source)] = true;
+    let mut stack = vec![(source, ways(source, &on_way))];
+    let (mut found, mut work) = (0, 0);
+    while let Some((node, next)) = stack.last_mut() {
+        work += 1;
+        if work > COUNT_BUDGET {
+            return cap;
+        }
+        let Some(next) = next.pop() else {
+            on_way[index(*node)] = false;
+            stack.pop();
+            continue;
+        };
+        if next == destination {
+            found += 1;
+            if found >= cap {
+                return cap;
+            }
+        } else if !on_way[index(next)] {
+            on_way[index(next)] = true;
+            stack.push((next, ways(next, &on_way)));
+        }
+    }
+    found
+}
+
+/// Leaves at least one and at most `limit` routes from `source` to `destination`. There may be
+/// fewer than `limit` where the maze has no room for them.
+pub fn up_to_routes(maze: &mut Maze, random: &mut Random, source: Node, destination: Node, limit: usize) {
+    one_route(maze, source, destination);
+    if limit < 2 || source == destination {
         return;
     }
-    let Some(way) = join(maze, source, destination) else {
+    let Some(way) = cheapest_way(maze, source, destination, &[]) else {
         return;
     };
-    if way.len() < 3 {
-        return;
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let factory = NodeFactory::new(rows, cols);
+    let index = |node: Node| node.row * cols + node.col;
+    // Where along the first route each cell hangs.
+    let mut anchor = vec![None; rows * cols];
+    for (step, &node) in way.iter().enumerate() {
+        anchor[index(node)] = Some(step);
     }
-    let inner = &way[1..way.len() - 1];
-    let third = inner.len() / 3;
-    let middle = &inner[third..inner.len() - third];
-    // A narrow grid may only leave room to go round a single cell.
-    let other = cheapest_way(maze, source, destination, middle)
-        .or_else(|| cheapest_way(maze, source, destination, &inner[inner.len() / 2..=inner.len() / 2]));
-    other.into_iter().flatten().for_each(|node| maze[node] = OPEN);
+    let mut queue = VecDeque::from(way.clone());
+    while let Some(node) = queue.pop_front() {
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            if anchor[index(next)].is_none() {
+                anchor[index(next)] = anchor[index(node)];
+                queue.push_back(next);
+            }
+        }
+    }
+    // Walls joining places that hang apart, with how far apart they are.
+    let mut walls: Vec<(Node, usize)> = (0..rows * cols)
+        .filter_map(|i| factory.at(i / cols, i % cols))
+        .filter(|&node| maze[node] == BLOCK)
+        .filter_map(|node| {
+            let beside = || {
+                node.neighbours_open_iter(maze, &maze.unit_shape)
+                    .filter_map(|next| anchor[index(next)])
+            };
+            let apart = beside().max()? - beside().min()?;
+            (apart > 0).then_some((node, apart))
+        })
+        .collect();
+    random.shuffle(&mut walls);
+    // Long ways round come first, since short cuts hardly count as other routes.
+    walls.sort_by_key(|&(_, apart)| apart < way.len() / 8);
+    let mut routes = 1;
+    for (wall, _) in walls.into_iter().take(ROUTE_TRIES) {
+        if routes >= limit {
+            return;
+        }
+        maze[wall] = OPEN;
+        let now = count_routes(maze, source, destination, limit + 1);
+        if now > routes && now <= limit {
+            routes = now;
+        } else {
+            maze[wall] = BLOCK;
+        }
+    }
+    // Where no single wall gives a second route, a longer way round the middle may.
+    if routes == 1 && way.len() >= 3 {
+        let middle = &way[way.len() / 2..=way.len() / 2];
+        let other = cheapest_way(maze, source, destination, middle).unwrap_or_default();
+        let opened: Vec<Node> = other.into_iter().filter(|&node| maze[node] == BLOCK).collect();
+        opened.iter().for_each(|&node| maze[node] = OPEN);
+        if count_routes(maze, source, destination, limit + 1) > limit {
+            opened.iter().for_each(|&node| maze[node] = BLOCK);
+        }
+    }
 }
 
 /// Add up to `limit` independent cycles, preferring cells that add only one.
@@ -334,19 +446,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn start_and_goal_get_one_route_or_several_as_asked() {
+    fn start_and_goal_get_up_to_the_routes_asked_for() {
         for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle, UnitShape::Octagon] {
-            for seed in 0..5 {
-                let mut maze = Maze::new(shape, 11, 13, BLOCK);
-                let factory = NodeFactory::new(11, 13);
-                let (source, goal) = (factory.at(0, 0).unwrap(), factory.at(10, 12).unwrap());
-                crate::maze::generator::dfs(&mut maze, &mut Random::new(seed), &[source], &mut None);
-                let routes = |maze: &Maze| crate::maze::paths::all_simple_paths(maze, source, goal, 2).paths.len();
-
-                several_routes(&mut maze, source, goal);
-                assert_eq!(routes(&maze), 2, "{shape} seed {seed}");
-                one_route(&mut maze, source, goal);
-                assert_eq!(routes(&maze), 1, "{shape} seed {seed}");
+            for seed in 0..3 {
+                let factory = NodeFactory::new(15, 17);
+                let (source, goal) = (factory.at(0, 0).unwrap(), factory.at(14, 16).unwrap());
+                let mut tree = Maze::new(shape, 15, 17, BLOCK);
+                crate::maze::generator::dfs(&mut tree, &mut Random::new(seed), &[source], &mut None);
+                for limit in [1, 2, 5, 11] {
+                    let mut maze = tree.clone();
+                    up_to_routes(&mut maze, &mut Random::new(seed), source, goal, limit);
+                    let routes = crate::maze::paths::all_simple_paths(&maze, source, goal, 20).paths.len();
+                    assert!((limit.min(2)..=limit).contains(&routes), "{shape} seed {seed}: {routes} for {limit}");
+                }
             }
         }
     }

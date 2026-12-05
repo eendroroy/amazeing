@@ -76,8 +76,9 @@ type its path in **Folder** and press `Enter`. You can also drop a maze file on 
 4. Pick a start with the **Start** tool and a goal with the **Goal** tool (or `Shift`+click); **Generate** stays off
    until there are both. Click more cells with **Start** to grow from several, or one again to remove it. The route runs
    from the first start. A new shape or size clears the picks.
-5. Leave **Multiple routes** off for exactly one route from start to goal; tick it for at least two, where the grid has
-   room. **Extra loops** and **Braid** under **More options** need it ticked.
+5. Set **Alternate routes** (0 to 10) for how many routes from start to goal there may be besides the first. 0 leaves
+   exactly one. A higher number is a limit, not a promise: there are fewer where the maze has no room. With **Extra
+   loops** or **Braid** set under **More options**, no limit applies.
 6. Click **Generate** for the result at once, or **Watch** (`Space`) to see it being built. Generate again as often as
    you like; the app asks first only if unsaved drawing would be lost.
 
@@ -106,11 +107,12 @@ into account; see [weighted terrain](terrain.md).
 3. Hold `F` (start) or `Shift`+`F` (goal) and move the pointer to drag an end around.
 4. Click **Watch** (`Space`) to see the search. **Edit ▸ Clear start and goal** removes both ends.
 
-**Results** lists the route's length, the shortest length, the cells the solver visited (for `dead-end-filling`, the
-cells it filled in), the cost on a maze with terrain, and the time of one solve. **About this maze** gives its open
-cells, dead ends, junctions, loops and average corridor length, then the shortest route's share of the open cells, its
-turns and the branches off it ([what these mean](algorithms.md#texture)). `amazeing compare` averages them over many
-seeds.
+The panel sums up each solver's route length, the cells it visited (for `dead-end-filling`, the cells it filled in) and
+the time of one solve. **More statistics** opens a window that adds the shortest length and how much longer the route
+is, the share of the maze visited, the path per visited cell, turns and branches passed, and on a maze with terrain the
+cost and cheapest cost. Under **About this maze** it gives the open cells, dead ends, junctions, loops and average
+corridor length, then the shortest route's share of the open cells, its turns and the branches off it
+([what these mean](algorithms.md#texture)). `amazeing compare` averages them over many seeds.
 
 **View ▸ Heatmap** colours cells by the order the solver reached them, or by their distance from the start. It is
 included in an SVG export.
@@ -138,9 +140,9 @@ See [Algorithms](algorithms.md#solvers) for what each solver guarantees.
 
 ### Compare solvers
 
-Press **+ Compare another** to add up to three more solvers. The results table gets a column for each, and **Watch**
-runs them side by side on the same maze, each taking the same number of steps; the table then shows the finishing place.
-`Space` pauses and `R` returns to the maze. They share the heuristic and weight; effects are not shown while comparing.
+Press **+ Compare another** to add up to eight more solvers, nine in all. Their routes show side by side at once, with a column for
+each in the results table; removing them all returns to the single maze. **Watch** races them, each taking the same
+number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. They share the heuristic and weight; effects are not shown while comparing.
 
 ## Play
 

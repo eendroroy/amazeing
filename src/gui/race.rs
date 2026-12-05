@@ -1,14 +1,14 @@
 //! Several solvers on one maze, advanced in step.
 
 use crate::cli::ColorScheme;
-use crate::engine::{Progress, Selection, SolveOptions, SolverKind, Solving};
+use crate::engine::{LiveSolve, Progress, Selection, SolveOptions, SolverKind, Solving};
 use crate::gui::canvas::Canvas;
 use crate::gui::session::FRAME_BUDGET;
 use crate::maze::Maze;
 use web_time::Instant;
 
 pub(super) const MIN_LANES: usize = 2;
-pub(super) const MAX_LANES: usize = 4;
+pub(super) const MAX_LANES: usize = 9;
 
 pub(super) struct Lane {
     pub(super) solver: SolverKind,
@@ -34,6 +34,8 @@ pub(super) struct Race {
     pub(super) lanes: Vec<Lane>,
     options: SolveOptions,
     pub(super) paused: bool,
+    /// Whether the routes were drawn at once rather than raced.
+    pub(super) instant: bool,
     budget: f32,
 }
 
@@ -74,8 +76,20 @@ impl Race {
             lanes,
             options,
             paused: false,
+            instant: false,
             budget: 0.0,
         })
+    }
+
+    /// Drops the runs and draws every solver's route straight away.
+    pub(super) fn settle(&mut self, maze: &Maze, selection: &Selection) {
+        for lane in &mut self.lanes {
+            lane.run = Solving::default();
+            let options = lane.options(self.options);
+            let marks = LiveSolve::default().solve(maze, selection, options);
+            lane.canvas.apply(&marks);
+        }
+        self.instant = true;
     }
 
     pub(super) fn is_running(&self) -> bool {
@@ -145,15 +159,15 @@ mod tests {
     }
 
     #[test]
-    fn needs_two_to_four_solvers_and_both_ends() {
+    fn needs_two_to_nine_solvers_and_both_ends() {
         let (maze, selection) = setup();
         let scheme = ColorScheme::default();
         let new = |selection: &Selection, count: usize| {
             Race::new(&maze, selection, &vec![SolverKind::Bfs; count], OPTIONS, &scheme)
         };
-        assert!(new(&selection, 1).is_err() && new(&selection, 5).is_err());
+        assert!(new(&selection, 1).is_err() && new(&selection, 10).is_err());
         assert!(new(&Selection::default(), 2).is_err());
-        assert!(new(&selection, 4).is_ok());
+        assert!(new(&selection, 9).is_ok());
     }
 
     #[test]

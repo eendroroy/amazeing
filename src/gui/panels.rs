@@ -1,6 +1,6 @@
 //! The side panel: the Build, Solve and Play tasks, each with one main button at the bottom.
 
-use super::menus::Tool;
+use super::menus::{Tool, Window};
 use super::pickers;
 use super::race::{MAX_LANES, Race};
 use super::{App, Discard, Tab};
@@ -63,6 +63,7 @@ impl App {
         if self.tab == Tab::Solve && !session.is_running() {
             session.solve(self.solve.options());
         }
+        self.show_comparison();
     }
 
     /// Draws the route again after a setting that changes it.
@@ -73,6 +74,32 @@ impl App {
             && session.play.is_none()
         {
             session.solve(self.solve.options());
+        }
+        self.show_comparison();
+    }
+
+    /// Redraws a shown comparison after the maze changed under it.
+    pub(super) fn refresh_comparison(&mut self) {
+        if self.race.is_some() {
+            self.resolve();
+        }
+    }
+
+    /// Shows the compared solvers' routes side by side, without waiting for Watch.
+    fn show_comparison(&mut self) {
+        if self.tab != Tab::Solve || self.compare.is_empty() {
+            return;
+        }
+        let solvers = self.solvers();
+        let Some(session) = &self.session else { return };
+        if session.draft || session.is_running() || session.play.is_some() {
+            return;
+        }
+        let maze = &session.canvas.maze;
+        // Without both ends there is nothing to compare yet.
+        if let Ok(mut race) = Race::new(maze, &session.selection, &solvers, self.solve.options(), &self.scheme) {
+            race.settle(maze, &session.selection);
+            self.race = Some(race);
         }
     }
 
@@ -173,8 +200,7 @@ impl App {
         let maze = session.map(|s| (&s.canvas.maze, s.selection.sources.len()));
         pickers::generator(ui, &mut self.create.generator, maze);
         self.create.seed_ui(ui);
-        ui.checkbox(&mut self.create.multiple_routes, "Multiple routes")
-            .on_hover_text("On: at least two routes from start to goal, where there is room. Off: exactly one.");
+        self.create.routes_ui(ui);
         let changed = self.create.changed_options();
         let title = if changed == 0 {
             "More options".to_owned()
@@ -281,7 +307,7 @@ impl App {
         self.results_ui(ui);
     }
 
-    fn results_ui(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn results_ui(&mut self, ui: &mut egui::Ui) {
         let solvers = self.solvers();
         let options = self.solve.options();
         let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
@@ -301,60 +327,106 @@ impl App {
                 })
                 .collect();
         }
-        let race = self.race.as_ref();
+        let race = self.race.as_ref().filter(|race| !race.instant);
+        // Big mazes have long numbers, which scroll rather than widen the panel.
         egui::ScrollArea::horizontal().id_salt("results").show(ui, |ui| {
-            egui::Grid::new("results table").striped(true).show(ui, |ui| {
-                ui.strong("");
-                for (solver, _) in &session.compared {
-                    ui.strong(solver.to_string());
+            egui::Grid::new("summary").striped(true).show(ui, |ui| {
+                for heading in ["", "Path", "Visited", "ms"] {
+                    ui.strong(heading);
                 }
                 ui.end_row();
-                let mut row = |name: &str, value: &dyn Fn(usize, &SolveReport) -> String| {
-                    ui.label(name);
-                    for (index, (_, report)) in session.compared.iter().enumerate() {
-                        ui.label(value(index, report));
-                    }
+                for (index, (solver, report)) in session.compared.iter().enumerate() {
+                    let place = race.and_then(|race| race.lanes.get(index)?.place);
+                    let name = place.map_or(solver.to_string(), |place| format!("{place}. {solver}"));
+                    // Long solver names must not widen the panel.
+                    ui.add_sized([80.0, 18.0], egui::Label::new(&name).truncate())
+                        .on_hover_text(name);
+                    ui.label(length(report));
+                    ui.label(report.visited.to_string());
+                    ui.label(milliseconds(report));
                     ui.end_row();
-                };
-                if let Some(race) = race {
-                    row("Place", &|i, _| {
-                        let place = race.lanes.get(i).and_then(|lane| lane.place);
-                        place.map_or("-".to_owned(), |p| p.to_string())
-                    });
                 }
-                row("Path", &|_, r| match r.path.len() {
-                    0 => "none".to_owned(),
-                    n => n.to_string(),
-                });
-                row("Shortest", &|_, r| r.shortest.to_string());
-                row("Visited", &|_, r| r.visited.to_string());
-                if session.canvas.maze.has_terrain() {
-                    row("Cost", &|_, r| r.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
-                }
-                row("Time (ms)", &|_, r| format!("{:.2}", r.elapsed.as_secs_f64() * 1000.0));
             });
         });
-        let solution = session.report.as_ref().map(|report| report.solution);
+        if ui.button("More statistics").clicked() {
+            self.window = Some(Window::Statistics);
+        }
+    }
+
+    /// Every measure of the compared solvers and of the maze.
+    pub(super) fn statistics_ui(&mut self, ui: &mut egui::Ui) {
+        let race = self.race.as_ref().filter(|race| !race.instant);
+        let Some(session) = &mut self.session else { return };
         let stats = session.maze_stats();
-        egui::CollapsingHeader::new("About this maze").show(ui, |ui| {
-            let Some(stats) = stats else { return };
-            egui::Grid::new("about").show(ui, |ui| {
-                let mut row = |name: &str, value: String| {
-                    ui.label(name);
-                    ui.label(value);
+        if session.compared.is_empty() {
+            ui.weak("Pick a start and a goal on Solve to see how the solvers do.");
+        } else {
+            let open = stats.map_or(0, |stats| stats.open);
+            let terrain = session.canvas.maze.has_terrain();
+            egui::ScrollArea::horizontal().id_salt("statistics").show(ui, |ui| {
+                egui::Grid::new("statistics table").striped(true).show(ui, |ui| {
+                    ui.strong("");
+                    for (solver, _) in &session.compared {
+                        ui.strong(solver.to_string());
+                    }
                     ui.end_row();
-                };
-                row("Open cells", stats.open.to_string());
-                row("Dead ends", stats.dead_ends.to_string());
-                row("Junctions", stats.junctions.to_string());
-                row("Loops", stats.loops.to_string());
-                row("Corridor length", format!("{:.1}", stats.corridor_length()));
-                if let Some(solution) = solution.filter(|solution| solution.cells > 0) {
-                    row("Route share", format!("{:.1}%", 100.0 * ratio(solution.cells, stats.open)));
-                    row("Turns", solution.turns.to_string());
-                    row("Branches", solution.branches.to_string());
-                }
+                    let mut row = |name: &str, value: &dyn Fn(usize, &SolveReport) -> String| {
+                        ui.label(name);
+                        for (index, (_, report)) in session.compared.iter().enumerate() {
+                            ui.label(value(index, report));
+                        }
+                        ui.end_row();
+                    };
+                    let percent = |part, whole| format!("{:.1}%", 100.0 * ratio(part, whole));
+                    let found = |report: &SolveReport, value: String| match report.path.len() {
+                        0 => "-".to_owned(),
+                        _ => value,
+                    };
+                    if let Some(race) = race {
+                        row("Place", &|i, _| {
+                            let place = race.lanes.get(i).and_then(|lane| lane.place);
+                            place.map_or("-".to_owned(), |p| p.to_string())
+                        });
+                    }
+                    row("Path", &|_, r| length(r));
+                    row("Shortest", &|_, r| r.shortest.to_string());
+                    row("Longer than shortest", &|_, r| {
+                        let extra = r.path.len().saturating_sub(r.shortest);
+                        found(r, percent(extra, r.shortest))
+                    });
+                    row("Visited", &|_, r| r.visited.to_string());
+                    row("Share of maze visited", &|_, r| percent(r.visited, open));
+                    row("Path per visited cell", &|_, r| found(r, percent(r.path.len(), r.visited)));
+                    row("Turns", &|_, r| found(r, r.route.turns.to_string()));
+                    row("Branches passed", &|_, r| found(r, r.route.branches.to_string()));
+                    if terrain {
+                        row("Cost", &|_, r| r.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
+                        row("Cheapest cost", &|_, r| r.cost.map_or("-".to_owned(), |(_, best)| best.to_string()));
+                    }
+                    row("Time (ms)", &|_, r| milliseconds(r));
+                });
             });
+        }
+        let Some(stats) = stats else { return };
+        let solution = session.report.as_ref().map(|report| report.solution);
+        ui.separator();
+        ui.strong("About this maze");
+        egui::Grid::new("about").striped(true).show(ui, |ui| {
+            let mut row = |name: &str, value: String| {
+                ui.label(name);
+                ui.label(value);
+                ui.end_row();
+            };
+            row("Open cells", stats.open.to_string());
+            row("Dead ends", stats.dead_ends.to_string());
+            row("Junctions", stats.junctions.to_string());
+            row("Loops", stats.loops.to_string());
+            row("Corridor length", format!("{:.1}", stats.corridor_length()));
+            if let Some(solution) = solution.filter(|solution| solution.cells > 0) {
+                row("Route share", format!("{:.1}%", 100.0 * ratio(solution.cells, stats.open)));
+                row("Turns", solution.turns.to_string());
+                row("Branches", solution.branches.to_string());
+            }
         });
     }
 
@@ -373,10 +445,15 @@ impl App {
     pub(super) fn pick_end(&mut self, cell: (usize, usize), goal: bool) {
         let options = self.solve.options();
         let Some(session) = &mut self.session else { return };
+        let ends = session.selection.endpoints();
         if self.tab == Tab::Build && session.draft {
             session.pick_for_generation(cell, goal);
         } else {
             session.pick_for_solving(cell, goal, options);
+        }
+        if self.tab == Tab::Solve && session.selection.endpoints() != ends {
+            self.race = None;
+            self.show_comparison();
         }
     }
 
@@ -384,6 +461,17 @@ impl App {
         let selection = &self.session.as_ref()?.selection;
         if goal { selection.destination } else { selection.source() }
     }
+}
+
+fn length(report: &SolveReport) -> String {
+    match report.path.len() {
+        0 => "none".to_owned(),
+        cells => cells.to_string(),
+    }
+}
+
+fn milliseconds(report: &SolveReport) -> String {
+    format!("{:.2}", report.elapsed.as_secs_f64() * 1000.0)
 }
 
 /// The one main button of a tab.

@@ -142,6 +142,8 @@ pub(crate) struct SolveReport {
     pub(crate) shortest: usize,
     /// Measures of that shortest route, whatever the solver found.
     pub(crate) solution: RouteStats,
+    /// The same measures of the route the solver found.
+    pub(crate) route: RouteStats,
     /// Route cost and cheapest cost, for mazes with terrain.
     pub(crate) cost: Option<(u32, u32)>,
     /// Time for one run without recording steps.
@@ -172,6 +174,7 @@ pub(crate) fn solve_report(maze: &Maze, source: Node, destination: Node, options
     let shortest = solver::bfs(maze, source, destination, &mut None);
     SolveReport {
         cost,
+        route: route_stats(maze, &path),
         path,
         visited: seen.len(),
         shortest: shortest.len(),
