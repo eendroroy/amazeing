@@ -5,7 +5,7 @@ use super::pickers;
 use super::race::{MAX_LANES, Race};
 use super::{App, Discard, Tab};
 use crate::engine::{SolveReport, SolverKind, ratio, solve_report};
-use crate::maze::{Node, VOID};
+use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
 
@@ -96,7 +96,7 @@ impl App {
     }
 
     /// Why Generate cannot run, if it cannot.
-    fn build_refusal(&self) -> Option<String> {
+    pub(super) fn build_refusal(&self) -> Option<String> {
         let options = self.create.options();
         let session = self
             .session
@@ -110,8 +110,15 @@ impl App {
                 return Some(format!("{} {reason}.", options.generator));
             }
         }
-        let goal = self.session.as_ref().is_some_and(|s| s.selection.destination.is_some());
-        (self.create.needs_destination() && !goal).then(|| format!("{} needs a goal.", options.generator))
+        // The picks belong to the grid made from these settings.
+        let Some(session) = session else {
+            return Some("Press New blank grid, then pick a start.".to_owned());
+        };
+        if session.selection.sources.is_empty() {
+            return Some("Pick a start with the Start tool.".to_owned());
+        }
+        (self.create.needs_destination() && session.selection.destination.is_none())
+            .then(|| format!("{} needs a goal too.", options.generator))
     }
 
     /// Makes a maze from the settings, making the blank grid first if need be.
@@ -138,15 +145,7 @@ impl App {
         }
         let Some(session) = &mut self.session else { return };
         if session.selection.sources.is_empty() {
-            // Without a chosen source, start as near the middle as the grid allows.
-            let (rows, cols) = (session.canvas.maze.rows(), session.canvas.maze.cols());
-            let middle = (0..rows)
-                .flat_map(|row| (0..cols).map(move |col| (row, col)))
-                .filter(|&(row, col)| session.canvas.maze.data[row][col] != VOID)
-                .min_by_key(|&(row, col)| row.abs_diff(rows / 2).pow(2) + col.abs_diff(cols / 2).pow(2));
-            if let Some(cell) = middle {
-                session.pick_for_generation(cell, false);
-            }
+            return;
         }
         let options = self.create.next_options();
         if let Some(reason) = options.generator.refusal(&session.canvas.maze, session.selection.sources.len()) {

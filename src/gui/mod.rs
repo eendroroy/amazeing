@@ -260,6 +260,8 @@ impl App {
         }
         if let Some((path, maze)) = options.maze {
             app.show(path, maze);
+        } else {
+            app.new_grid();
         }
         app
     }
@@ -653,7 +655,10 @@ impl App {
         // Space watches, even before there is a maze.
         if pressed(egui::Key::Space) && !self.session.as_ref().is_some_and(Session::is_running) {
             match self.tab {
-                Tab::Build => self.request_unless_replaceable(ui.ctx(), Discard::Generate(true)),
+                Tab::Build if self.build_refusal().is_none() => {
+                    self.request_unless_replaceable(ui.ctx(), Discard::Generate(true));
+                }
+                Tab::Build => {}
                 Tab::Solve => self.watch_solve(),
                 Tab::Play => {}
             }
@@ -1180,6 +1185,12 @@ mod tests {
         let mut app = app();
         (app.create.rows, app.create.cols) = (9, 9);
         let ctx = egui::Context::default();
+        app.new_grid();
+        assert!(app.build_refusal().unwrap().contains("start"));
+        app.generate_maze(false);
+        assert!(app.session.as_ref().unwrap().draft, "no start, no maze");
+        app.pick_end((4, 4), false);
+        assert!(app.build_refusal().is_none(), "the goal is optional");
         for _ in 0..2 {
             app.request_unless_replaceable(&ctx, Discard::Generate(false));
             let session = app.session.as_ref().unwrap();
@@ -1210,9 +1221,6 @@ mod tests {
             egui::__run_test_ui(|ui| app.tool_strip(ui));
             assert_eq!(app.tool == Tool::Wall, tab == Tab::Build);
         }
-        app.tab = Tab::Build;
-        app.new_grid();
-        assert!(app.tools().any(|(_, name, _)| name == "Source"));
     }
 
     #[test]

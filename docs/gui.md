@@ -25,7 +25,7 @@ Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the win
 | Tool | Click or drag | Key | Tabs |
 |---|---|---|---|
 | **Pan** | Moves the view | `H` | All |
-| **Start** | Sets the start; on a blank grid it is called **Source** and adds or removes a source | `S` | All |
+| **Start** | Sets the start; on a blank grid it adds or removes one | `S` | All |
 | **Goal** | Sets the goal | `G` | All |
 | **Open** | Opens cells; with `Shift`, blocks them | `O` | Build |
 | **Wall** | Blocks cells | `W` | Build |
@@ -73,8 +73,9 @@ type its path in **Folder** and press `Enter`. You can also drop a maze file on 
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
    the same shape, size, settings and sources; otherwise each generation draws a new seed.
-4. Optionally pick sources with the **Source** tool, and a goal with **Goal**. Without a source, generation starts near
-   the middle.
+4. Pick a start with the **Start** tool; generation grows from it, and **Generate** stays off until there is one. Click
+   more cells to grow from several, or one again to remove it. A goal, set with **Goal**, is optional except for
+   `a-star`. A new shape or size clears both.
 5. Click **Generate** for the result at once, or **Watch** (`Space`) to see it being built. Generate again as often as
    you like; the app asks first only if unsaved drawing would be lost.
 

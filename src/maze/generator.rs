@@ -39,9 +39,7 @@ pub(crate) async fn bfs_impl(maze: &mut Maze, random: &mut Random, sources: &[No
         let idx = random.below(storage.len());
         let current = storage.swap_remove(idx);
 
-        let neighbour_count = current.neighbours_block_iter(maze, &maze.unit_shape).count();
-
-        if neighbour_count >= maze.unit_shape.sides(current) - 1 {
+        if has_room(maze, current) {
             maze[current] = OPEN;
             emit_step(current, &parent, steps).await;
             for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
@@ -273,7 +271,7 @@ pub(crate) async fn dfs_impl(maze: &mut Maze, random: &mut Random, sources: &[No
             }
             if let Some(current) = storage.pop_back() {
                 let mut neighbours = current.neighbours_block(maze, &maze.unit_shape);
-                if neighbours.len() >= maze.unit_shape.sides(current) - 1 {
+                if has_room(maze, current) {
                     random.shuffle(&mut neighbours);
                     maze[current] = OPEN;
                     emit_step(current, &parent, steps).await;
@@ -290,8 +288,14 @@ pub(crate) async fn dfs_impl(maze: &mut Maze, random: &mut Random, sources: &[No
     }
 }
 
+/// Whether `node` touches at most one open cell, so opening it joins nothing. The edge of the grid
+/// and cells outside the maze are not open cells, so those beside them can be used too.
+fn has_room(maze: &Maze, node: Node) -> bool {
+    node.neighbours_open_iter(maze, &maze.unit_shape).take(2).count() <= 1
+}
+
 fn can_carve(maze: &Maze, node: Node) -> bool {
-    maze[node] == BLOCK && node.neighbours_block_iter(maze, &maze.unit_shape).count() >= maze.unit_shape.sides(node) - 1
+    maze[node] == BLOCK && has_room(maze, node)
 }
 
 /// The usual share of the newest candidate in a growing tree or forest, in percent.
@@ -1275,7 +1279,7 @@ pub(crate) async fn a_star_impl<T: DNodeWeighted>(
 
         let neighbours = current.neighbours_block(maze, &maze.unit_shape);
 
-        if neighbours.len() >= maze.unit_shape.sides(current) - 1 {
+        if has_room(maze, current) {
             maze[current] = OPEN;
             emit_step(current, &parent, steps).await;
             for next in neighbours {
@@ -1296,6 +1300,18 @@ mod tests {
     use super::*;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{BLOCK, DNodeWeightedForward, NodeFactory, OPEN, UnitShape};
+
+    #[test]
+    fn the_cells_at_the_edge_of_a_grid_are_used() {
+        for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle] {
+            let mut maze = Maze::new(shape, 15, 15, BLOCK);
+            let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
+            dfs(&mut maze, &mut Random::new(7), &[source], &mut None);
+            let rim = (0..15).flat_map(|i| [(0, i), (14, i), (i, 0), (i, 14)]);
+            let open = rim.filter(|&(row, col)| maze.data[row][col] == OPEN).count();
+            assert!(open > 10, "{shape}: {open} edge cells open");
+        }
+    }
 
     #[test]
     fn randomized_priorities_do_not_overflow() {

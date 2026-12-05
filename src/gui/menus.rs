@@ -224,15 +224,9 @@ impl App {
     /// The tools of the tab. Only Build changes cells.
     pub(super) fn tools(&self) -> impl Iterator<Item = (Tool, &'static str, egui::Key)> + use<> {
         let tab = self.tab;
-        let draft = self.session.as_ref().is_some_and(|session| session.draft);
         Tool::ALL
             .into_iter()
             .filter(move |(tool, ..)| tab == Tab::Build || !tool.edits())
-            // A blank grid is given the cells to grow from, not the start of a route.
-            .map(move |(tool, name, key)| match tool {
-                Tool::Start if tab == Tab::Build && draft => (tool, "Source", key),
-                _ => (tool, name, key),
-            })
     }
 
     pub(super) fn tool_strip(&mut self, ui: &mut egui::Ui) {
@@ -275,7 +269,7 @@ impl App {
         match self.tool {
             Tool::Pan => "Drag to move the view.",
             Tool::Start if self.tab == Tab::Build && session.draft => {
-                "Click to add or remove a source. Shift-click sets the goal."
+                "Click to pick the start; click again to remove it. Shift-click sets an optional goal."
             }
             Tool::Start => "Click a cell to set the start. Shift-click sets the goal.",
             Tool::Goal => "Click a cell to set the goal.",

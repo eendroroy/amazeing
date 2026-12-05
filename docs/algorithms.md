@@ -60,9 +60,8 @@ several sources each has its own stack, and they take turns.
 
 Keeps a bag of candidate cells and opens a random one each time. Despite the name it is not first in, first out.
 
-Near the boundary or a masked region, the opening rule of `dfs` and `bfs`, which counts blocked neighbours against the
-shape's full number of sides, can leave nearby cells untouched or even leave a source blocked. On `circular` the rim is
-not treated as a wall: only the neighbours a cell has are counted.
+Generators that carve one cell at a time open a cell only if it touches at most one open cell. The edge of the grid and
+cells outside the maze do not count, so cells there are used like any others.
 
 ### prim
 
