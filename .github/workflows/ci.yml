@@ -23,6 +23,25 @@ jobs:
       - name: Check benchmarks run
         run: cargo bench --bench benchmarks -- --test
 
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component llvm-tools-preview && rustup default stable
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Coverage
+        run: cargo cov-lcov
+      - name: Summary
+        run: cargo llvm-cov report --summary-only
+      - name: Keep the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: lcov.info
+
   web:
     runs-on: ubuntu-latest
     steps:

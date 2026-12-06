@@ -106,7 +106,7 @@ _amazeing() {
                     return 0
                     ;;
                 --generator)
-                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk" -- "${cur}"))
                     return 0
                     ;;
                 --seed)
@@ -206,7 +206,7 @@ _amazeing() {
                     return 0
                     ;;
                 --generator)
-                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk" -- "${cur}"))
                     return 0
                     ;;
                 --seed)
@@ -364,11 +364,11 @@ _amazeing() {
                     return 0
                     ;;
                 --chaser)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony" -- "${cur}"))
                     return 0
                     ;;
                 --rival)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony" -- "${cur}"))
                     return 0
                     ;;
                 --fog)
@@ -406,7 +406,7 @@ _amazeing() {
                     return 0
                     ;;
                 --solver)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony" -- "${cur}"))
                     return 0
                     ;;
                 --colors)
@@ -440,7 +440,7 @@ _amazeing() {
                     return 0
                     ;;
                 --solver)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony" -- "${cur}"))
                     return 0
                     ;;
                 --colors)

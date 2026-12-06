@@ -36,7 +36,7 @@ _arguments "${_arguments_options[@]}" : \
 '--shape=[A cell shape, such as square, hexagon or deltoidal]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
 '--start=[Zero-based ROW,COL cell to start from; with --goal, the maze is made at once (needs --rows and --cols)]:ROW,COL:_default' \
 '--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
@@ -52,7 +52,7 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
-'*--solver=[Solvers, separated by commas\: the first is the chosen one, up to eight more are compared]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
+'*--solver=[Solvers, separated by commas\: the first is the chosen one, up to eight more are compared]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony)' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '--watch[Watch the run]' \
@@ -68,8 +68,8 @@ _arguments "${_arguments_options[@]}" : \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
 '--keys=[Keys to collect before the goal counts]:N:_default' \
-'--chaser=[Solver of an enemy that follows the walker]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
-'--rival=[Solver that walks against the player]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
+'--chaser=[Solver of an enemy that follows the walker]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony)' \
+'--rival=[Solver that walks against the player]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony)' \
 '--fog=[Show only the cells within this many steps of the walker]::RADIUS:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
@@ -85,7 +85,7 @@ _arguments "${_arguments_options[@]}" : \
 '--shape=[A cell shape, such as square, hexagon or deltoidal]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
@@ -97,7 +97,7 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--start=[]:ROW,COL:_default' \
 '--goal=[]:ROW,COL:_default' \
-'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
+'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony)' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '-h[Print help]' \

@@ -15,7 +15,7 @@ Clone the repository and build the project:
 ```sh
 git clone https://github.com/eendroroy/amazeing.git
 cd amazeing
-make install # this will install shell-completions
+cargo install --path .
 amazeing            # opens the app
 ```
 
@@ -40,11 +40,11 @@ amazeing export FILE.maze -o FILE.svg                      # draw a maze without
 
 ## Algorithms
 
-- **Generators (21):** `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`,
-  `loop-erased-walk`, `beam-search`, `a-star`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`.
-- **Solvers (21):** `dfs`, `bfs`, `bidirectional-bfs`, `dead-end-filling`, `a-star`, `bidirectional-a-star`, `ida-star`,
+- **Generators (28):** `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`,
+  `loop-erased-walk`, `beam-search`, `a-star`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`.
+- **Solvers (27):** `dfs`, `bfs`, `bidirectional-bfs`, `dead-end-filling`, `a-star`, `bidirectional-a-star`, `ida-star`,
   `weighted-a-star`, `greedy-best-first`, `beam-search`, `tremaux`, `flood-fill`, `wall-follower`,
-  `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search`.
+  `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search`, `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm`, `ant-colony`.
 
 [Algorithms](docs/algorithms.md) describes how each one works, what it guarantees, its limits and the heuristics.
 
@@ -77,7 +77,16 @@ In the app, a click in a gap between cells selects the nearest cell.
 ## Shell completions
 
 The scripts in `contrib/completions/` are committed. After changing command-line options, regenerate them with
-`make completions`; `cargo test` fails while they are out of date.
+`UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`; `cargo test` fails while they are out of date.
+
+## Test coverage
+
+Coverage uses [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov): install it with
+`cargo install cargo-llvm-cov` and add the tools with `rustup component add llvm-tools-preview`. Then
+`cargo cov` prints a summary per file, `cargo cov-html` writes a browsable report to
+`target/llvm-cov/html/`, and `cargo cov-lcov` writes `lcov.info` for other tools; they are aliases in
+`.cargo/config.toml`. The full test suite runs under
+instrumentation, so expect it to take several minutes.
 
 ## Benchmarks
 

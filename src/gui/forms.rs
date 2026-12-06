@@ -197,6 +197,10 @@ impl CreateForm {
         if matches!(self.generator, GeneratorKind::GrowingTree | GeneratorKind::GrowingForest) {
             ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text("Newest"));
         }
+        if self.generator == GeneratorKind::Gradient {
+            ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text("Lean"))
+                .on_hover_text("How often a step goes south or east when it can");
+        }
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
             ui.label("Extra loops").on_hover_text("Opens some alternative routes");
@@ -284,6 +288,8 @@ impl SolveForm {
                     | SolverKind::BidirectionalAStar
                     | SolverKind::IdaStar
                     | SolverKind::FringeSearch
+                    | SolverKind::JumpSearch
+                    | SolverKind::Swarm
             )
         });
         let weighted = used(&|solver| solver == SolverKind::WeightedAStar);

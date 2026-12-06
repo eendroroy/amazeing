@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Seven generators: `houston`, `gradient` (with a Lean setting), `edge-kruskal`, `fractal`, `bsp`, `ant` and
+  `drunkards-walk`. All but `ant` and `drunkards-walk` need a square or octagon grid.
+- Six solvers: `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` and `ant-colony`.
+
 ## 0.11.1
 
 ### Changed

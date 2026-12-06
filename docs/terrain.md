@@ -19,7 +19,7 @@ Some open cells cost more to cross, which shows where Dijkstra and A* differ fro
 
 ## Solvers
 
-- `a-star`, `weighted-a-star`, `bidirectional-a-star` and `ida-star` add the cost of each cell they enter. With the
+- `a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search` and `jump-search` add the cost of each cell they enter. With the
   `dijkstra` heuristic `a-star` is Dijkstra's algorithm and finds a cheapest route. A heuristic that never
   overestimates the steps left also never overestimates the cost, because every cell costs at least 1; see
   [heuristics](algorithms.md#heuristics) for which are safe on which shape.

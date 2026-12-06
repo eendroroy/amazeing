@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [App guide](gui.md) · [Command line guide](cli.md)
 
-Every generator and solver in amazeing: 12 generators and 14 solvers. Names are the ones used in the app and on the
+Every generator and solver in amazeing: 28 generators and 27 solvers. Names are the ones used in the app and on the
 command line, where the short alias works too.
 
 - [How mazes are modelled](#how-mazes-are-modelled)
@@ -45,9 +45,16 @@ Starting from the same shape, size, mask, sources, settings and seed gives the s
 | [`mazectric`](#cellular-and-mazectric) | `mz` | Automaton, longer corridors | Square and octagon grids |
 | [`spiral`](#spiral) | `sp` | One winding corridor | Square and octagon grids, no mask, one source |
 | [`unicursal`](#unicursal) | `uc` | One path with no junctions | Square and octagon grids, no mask, one source, at least 4 by 4 |
+| [`houston`](#houston) | `ho` | Unbiased, quicker than `aldous-broder` | Square and octagon grids, no mask, one source |
+| [`gradient`](#gradient) | `gr` | Corridors leaning to one corner | Square and octagon grids, no mask, one source |
+| [`edge-kruskal`](#edge-kruskal) | `ek` | Kruskal's method on the rooms | Square and octagon grids, no mask, one source |
+| [`fractal`](#fractal) | `fr` | Mazes made of smaller mazes | Square and octagon grids, no mask, one source |
+| [`bsp`](#bsp) | `bp` | Open chambers joined by passages | Square and octagon grids, no mask, one source |
+| [`ant`](#ant) | `an` | Several corridors growing at once | |
+| [`drunkards-walk`](#drunkards-walk) | `dw` | A cave dug by a wanderer | |
 
-`recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `spiral` and `unicursal` link
-**rooms** on every other row and column of a square or octagon grid. `cellular` and `mazectric` need such a grid too,
+`recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`,
+`edge-kruskal`, `fractal`, `bsp`, `spiral` and `unicursal` link **rooms** on every other row and column of a square or octagon grid. `cellular` and `mazectric` need such a grid too,
 but accept masks and several sources. The others work on every shape and accept several **sources**. These may grow separate areas
 that do not connect, and choosing a destination does not guarantee that it can be reached.
 
@@ -158,6 +165,43 @@ One corridor winding from a corner to the middle through every room. The seed ma
 A single path with no junctions: a random tree joins blocks of two by two rooms, and the walk around the tree is cut at
 one place. A row or column of rooms left over by an odd count is not used.
 
+### houston
+
+Wanders over the rooms like `aldous-broder` until about a third of them are in the maze, then finishes the rest with
+walks like `wilson`'s, which are quicker when few rooms remain. Like both, it gives every loop-free maze on the rooms
+the same chance.
+
+### gradient
+
+A depth-first walk over the rooms that goes south or east when it can, **mix** percent of the time (default 50; the app
+calls it **Lean**). At 0 it is a plain depth-first maze; at 100 the corridors run towards the far corner.
+
+### edge-kruskal
+
+Takes every passage between two neighbouring rooms in random order and opens it unless the rooms are already joined.
+This is Kruskal's method as usually taught. `kruskal` above works on single cells and looks different.
+
+### fractal
+
+Halves the rooms again and again, makes each half a maze the same way, then joins the halves by random passages that
+form a tree. Every part of the maze is a smaller maze of the same kind.
+
+### bsp
+
+Binary space partition. It splits the rooms into smaller and smaller blocks, opens every room of a small block as one
+open chamber (with the pillars between rooms left standing), and joins the two sides of each split with one passage.
+Loops form only around the pillars inside a chamber; the passages between chambers form a tree.
+
+### ant
+
+Four walkers carve at once, each going on from its newest cell like `dfs`. A boxed-in walker starts again beside a
+random cell already carved. The maze has no loops.
+
+### drunkards-walk
+
+A wanderer from each source opens every blocked cell it steps on, until about two cells in five are open. The result is
+a cave: wide in places, with loops, and one piece for each source. Cells outside a mask are never opened.
+
 ### Texture
 
 Averages over 30 seeds (1 to 30) on a 41 by 41 square grid, with default settings and one source. The solution runs
@@ -186,6 +230,13 @@ from the first open cell to the last.
 | `mazectric` | 866.5 | 9.0 | 16.1 | 34.4 | 3.8 | 84.8 | 9.8 | 22.8 | 24.6 |
 | `spiral` | 881.0 | 0.2 | 0.0 | 0.0 | 879.0 | 81.0 | 9.2 | 1.0 | 1.0 |
 | `unicursal` | 799.0 | 0.3 | 0.0 | 0.0 | 797.0 | 359.1 | 44.9 | 59.7 | 2.0 |
+| `houston` | 881.0 | 14.5 | 12.8 | 0.0 | 2.7 | 129.7 | 14.7 | 36.9 | 36.0 |
+| `gradient` | 881.0 | 4.4 | 4.1 | 0.0 | 11.0 | 547.3 | 62.1 | 176.1 | 26.7 |
+| `edge-kruskal` | 881.0 | 15.3 | 13.2 | 0.0 | 2.5 | 119.1 | 13.5 | 33.9 | 35.8 |
+| `fractal` | 881.0 | 14.1 | 12.4 | 0.0 | 2.8 | 136.9 | 15.5 | 40.6 | 37.9 |
+| `bsp` | 971.0 | 4.9 | 19.9 | 90.0 | 2.2 | 131.9 | 13.6 | 31.6 | 54.4 |
+| `ant` | 1005.3 | 16.0 | 15.1 | 0.0 | 3.9 | 209.3 | 20.8 | 117.3 | 35.5 |
+| `drunkards-walk` | 672.0 | 1.6 | 87.0 | 492.3 | 1.2 | 56.3 | 8.4 | 12.8 | 74.5 |
 
 **Open cells**, dead ends, junctions and loops describe the whole maze; dead ends and junctions are shares of its open
 cells, and loops counts the independent cycles. **Corridor** is the average length of a run of cells with exactly two
@@ -228,6 +279,12 @@ Braid runs after extra loops, and sparse last. A maze without loops has exactly 
 | [`blind-alley-filling`](#solver-blind-alley-filling) | `baf` | Shortest in steps | No | No |
 | [`flood-all-shortest`](#solver-flood-all-shortest) | `fas` | Shortest in steps, marking all of them | No | No |
 | [`fringe-search`](#solver-fringe-search) | `fr` | Cheapest, with a safe heuristic | Yes | Yes |
+| [`dijkstra`](#solver-dijkstra) | `dj` | Cheapest | Yes | No |
+| [`lee`](#solver-lee) | `le` | Shortest in steps | No | No |
+| [`iterative-deepening`](#solver-iterative-deepening) | `id` | Shortest in steps, or gives up | No | No |
+| [`jump-search`](#solver-jump-search) | `js` | Cheapest, with a safe heuristic | Yes | Yes |
+| [`swarm`](#solver-swarm) | `sw` | A path | No | Yes |
+| [`ant-colony`](#solver-ant-colony) | `ac` | A path, or gives up | No | No |
 
 All solvers work on every shape. The app and the command line say so when a solver found no path although one exists.
 
@@ -297,13 +354,37 @@ The app marks the cells of **every** shortest route (in steps); one of them is t
 estimated total cost, then raises the limit for those it put off. Unlike `ida-star` it remembers costs, and with a safe
 heuristic it finds the cheapest route.
 
+<a id="solver-dijkstra"></a>**dijkstra** is `a-star` with the `dijkstra` heuristic, whatever heuristic is chosen, so it
+can race `a-star` under its own name and finds a cheapest route over terrain.
+
+<a id="solver-lee"></a>**lee** is Lee's wave method: it marks every cell with its distance one wave at a time until the
+wave reaches the destination, then walks back from the destination through cells one wave nearer. The route is a
+shortest one in steps.
+
+<a id="solver-iterative-deepening"></a>**iterative-deepening** repeats depth-first searches with a rising depth limit,
+so the first route found is a shortest one in steps, using little memory. It repeats a lot of work and **gives up after
+100,000 steps**.
+
+<a id="solver-jump-search"></a>**jump-search** is `a-star` over the cells where something happens: the two ends and
+every cell with other than two open neighbours. From each it jumps along every corridor to the next such cell, adding up
+the costs on the way, so long corridors cost one step. With a safe heuristic it finds a cheapest route and usually
+visits far fewer cells than `a-star`. It is named for jump point search but uses corridors, not straight lines, so it
+works on every shape.
+
+<a id="solver-swarm"></a>**swarm** searches from both ends at once, each side always going on from the cell the
+heuristic thinks nearest to the other end, and stops when the two meet. The route is a path, not always a short one.
+
+<a id="solver-ant-colony"></a>**ant-colony** sends ants out from the source in rounds; they prefer cells that earlier
+ants used on short trips. The shortest trip found, with its loops cut, is the route. It gives up when no ant arrives,
+which large mazes with loops can easily cause. The same ends always give the same run.
+
 <a id="solver-tremaux"></a>**tremaux** walks, marks where it has been and backtracks from dead ends. It finds a path
 whenever one exists.
 
 <a id="solver-flood-fill"></a>**flood-fill** is the micromouse method. It sees only the neighbouring cells, assumes the
 rest is open, and updates its distances each time it finds a wall. It is slow on very large mazes.
 
-`tremaux`, `flood-fill`, `random-mouse`, `pledge`, `chain` and the wall followers move one cell at a time, including
+`tremaux`, `flood-fill`, `random-mouse`, `pledge`, `chain`, `ant-colony` and the wall followers move one cell at a time, including
 back the way they came, so their step counts in a race are not directly comparable with the searches. The fillers take
 one step for each cell they fill.
 

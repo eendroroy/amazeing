@@ -54,12 +54,13 @@ type its path in **Folder** and press `Enter`. You can also drop a maze file on 
 
    | Generator | Extra settings, under **More options** |
    |---|---|
-   | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `cellular`, `mazectric`, `spiral`, `unicursal` | none |
+   | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`, `cellular`, `mazectric`, `spiral`, `unicursal` | none |
    | `growing-tree`, `growing-forest` | Newest (the mix) |
+   | `gradient` | Lean (the mix) |
    | `beam-search` | Heuristic, Jumble |
    | `a-star` | Heuristic, Jumble, Weighting |
 
-   `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `spiral` and `unicursal` work only on
+   `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `spiral` and `unicursal` work only on
    square and octagon grids without a mask, from a single source, which decides which rows and columns hold the rooms.
    `cellular` and `mazectric` need a square or octagon grid.
 
@@ -93,15 +94,15 @@ strokes one at a time. A start or goal that you wall over is removed.
 To draw from nothing, press **New blank grid** on Build and use **Open**. While unsaved drawing is on screen, changing
 the shape or size does not replace it.
 
-Only `a-star`, `weighted-a-star`, `bidirectional-a-star`, `ida-star` and `fringe-search` take the cost of mud and water
+Only `a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search` and `jump-search` take the cost of mud and water
 into account; see [weighted terrain](terrain.md).
 
 ## Solve a maze
 
 1. On **Solve**, choose a **Solver** from the grouped list: `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`,
    `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star`,
-   `tremaux`, `flood-fill`, `ida-star`, `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest` or `fringe-search`. Those guided by distance
-   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`) also take a **Heuristic**, and
+   `tremaux`, `flood-fill`, `ida-star`, `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search`, `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` or `ant-colony`. Those guided by distance
+   (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`, `jump-search`, `swarm`) also take a **Heuristic**, and
    `weighted-a-star` a **Weight**.
 2. Set the start with **Start** and the goal with **Goal** (or `Shift`+click). The route appears at once and follows
    later changes to the settings.

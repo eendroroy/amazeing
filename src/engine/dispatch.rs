@@ -6,8 +6,8 @@ use crate::maze::random::Random;
 use crate::maze::solver::Hand;
 use crate::maze::steps::{Emitter, Run, finished, streamed};
 use crate::maze::{
-    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, OPEN, Terrain, Trace, fillers, generator,
-    paths, solver, walkers,
+    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, OPEN, Terrain, Trace, extra, fillers,
+    generator, paths, solver, walkers,
 };
 
 /// How many routes a maze should leave between its start and its goal.
@@ -137,6 +137,14 @@ async fn solve_with(maze: &Maze, source: Node, destination: Node, options: Solve
         SolverKind::BlindAlleyFilling => fillers::blind_alley_impl(maze, s, d, steps).await,
         SolverKind::FloodAllShortest => fillers::flood_impl(maze, s, d, steps).await,
         SolverKind::FringeSearch => fillers::fringe_impl(maze, s, d, heuristic, steps).await,
+        SolverKind::Dijkstra => {
+            solver::weighted_traverse_impl(maze, s, d, crate::maze::heuristics::dijkstra_heuristic, 1.0, steps).await
+        }
+        SolverKind::Lee => extra::lee_impl(maze, s, d, steps).await,
+        SolverKind::IterativeDeepening => extra::iterative_deepening_impl(maze, s, d, steps).await,
+        SolverKind::JumpSearch => extra::jump_search_impl(maze, s, d, heuristic, steps).await,
+        SolverKind::Swarm => extra::swarm_impl(maze, s, d, heuristic, steps).await,
+        SolverKind::AntColony => extra::ant_colony_impl(maze, s, d, steps).await,
         SolverKind::WeightedAStar => solver::weighted_traverse_impl(maze, s, d, heuristic, options.weight, steps).await,
     }
 }
@@ -228,6 +236,13 @@ async fn generate_with(
         GeneratorKind::Mazectric => automaton::cellular_impl(maze, random, sources, Rule::Mazectric, steps).await,
         GeneratorKind::Spiral => generator::spiral_impl(maze, random, sources, steps).await,
         GeneratorKind::Unicursal => generator::unicursal_impl(maze, random, sources, steps).await,
+        GeneratorKind::Houston => generator::houston_impl(maze, random, sources, steps).await,
+        GeneratorKind::Gradient => generator::gradient_impl(maze, random, sources, options.mix, steps).await,
+        GeneratorKind::EdgeKruskal => generator::edge_kruskal_impl(maze, random, sources, steps).await,
+        GeneratorKind::Fractal => generator::fractal_impl(maze, random, sources, steps).await,
+        GeneratorKind::Bsp => generator::bsp_impl(maze, random, sources, steps).await,
+        GeneratorKind::Ant => generator::ant_impl(maze, random, sources, steps).await,
+        GeneratorKind::DrunkardsWalk => generator::drunkards_walk_impl(maze, random, sources, steps).await,
         GeneratorKind::BeamSearch => {
             let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
             generator::beam_search_impl(maze, random, sources, target, heuristic, jumble, steps).await
@@ -390,9 +405,19 @@ mod tests {
             for seed in 0..12 {
                 let (mut maze, source, destination) = looped(shape, seed, 15);
                 let shortest = solver::bfs(&maze, source, destination, &mut None).len();
-                for kind in
-                    [RandomMouse, Pledge, Chain, CulDeSacFilling, BlindAlleyFilling, FloodAllShortest, FringeSearch]
-                {
+                for kind in [
+                    RandomMouse,
+                    Pledge,
+                    Chain,
+                    CulDeSacFilling,
+                    BlindAlleyFilling,
+                    FloodAllShortest,
+                    FringeSearch,
+                    Dijkstra,
+                    Lee,
+                    JumpSearch,
+                    Swarm,
+                ] {
                     let case = format!("{shape} {kind} seed {seed}");
                     let path = solve_maze(&maze, source, destination, &solve_options(kind));
                     let streamed = solve_maze_stream(&maze, source, destination, &solve_options(kind), &mut |_| {});
@@ -401,7 +426,7 @@ mod tests {
                     if kind != Pledge || !path.is_empty() {
                         assert_route(&maze, &path, source, destination, &case);
                     }
-                    if matches!(kind, CulDeSacFilling | BlindAlleyFilling | FloodAllShortest) {
+                    if matches!(kind, CulDeSacFilling | BlindAlleyFilling | FloodAllShortest | Lee) {
                         assert_eq!(path.len(), shortest, "{case}");
                     }
                 }
@@ -449,6 +474,9 @@ mod tests {
                     let path = fillers::fringe_search(&maze, source, destination, heu, &mut None);
                     assert_route(&maze, &path, source, destination, &format!("{shape} {seed}"));
                     assert_eq!(cost(&maze, &path), best, "{shape} {seed}");
+                    let path = crate::maze::extra::jump_search(&maze, source, destination, heu, &mut None);
+                    assert_route(&maze, &path, source, destination, &format!("jump {shape} {seed}"));
+                    assert_eq!(cost(&maze, &path), best, "jump {shape} {seed}");
                 }
             }
         }
@@ -616,7 +644,7 @@ mod tests {
                 let factory = NodeFactory::new(rows, cols);
                 let source = factory.at(row, col).unwrap();
                 for &generator in GeneratorKind::value_variants().iter().filter(|kind| kind.works_on_rooms()) {
-                    if generator == GeneratorKind::Unicursal {
+                    if matches!(generator, GeneratorKind::Unicursal | GeneratorKind::Bsp) {
                         continue;
                     }
                     for seed in 0..20 {
@@ -706,6 +734,89 @@ mod tests {
                 assert_eq!(stats.loops, 0, "{shape} {mix}");
                 assert!(stats.open > 41 * 41 / 5, "{shape} {mix}: {}", stats.open);
                 assert_eq!(shape_of(&maze).3, stats.open, "{shape} {mix}");
+            }
+        }
+    }
+
+    #[test]
+    fn bsp_joins_chambers_and_opens_every_room() {
+        for (rows, cols) in [(1, 1), (1, 9), (9, 1), (15, 22), (16, 21), (41, 41)] {
+            let factory = NodeFactory::new(rows, cols);
+            let source = factory.at(0, 0).unwrap();
+            for seed in 0..20 {
+                let mut maze = Maze::new(UnitShape::Square, rows, cols, BLOCK);
+                let options = GenerateOptions {
+                    seed,
+                    ..generate_options(GeneratorKind::Bsp)
+                };
+                generate_maze(&mut maze, &[source], None, &options);
+                let (open, _, _, reached) = shape_of(&maze);
+                assert_eq!(reached, open, "{rows}x{cols} seed {seed}");
+                for row in (0..rows).step_by(2) {
+                    for col in (0..cols).step_by(2) {
+                        assert_eq!(maze[factory.at(row, col).unwrap()], OPEN, "{rows}x{cols} seed {seed}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ants_make_one_loopless_maze_and_a_walk_makes_a_connected_cave_on_every_shape() {
+        let factory = NodeFactory::new(41, 41);
+        let source = factory.at(20, 20).unwrap();
+        for shape in UnitShape::ALL {
+            for seed in 0..3 {
+                for generator in [GeneratorKind::Ant, GeneratorKind::DrunkardsWalk] {
+                    let mut maze = Maze::new(shape, 41, 41, BLOCK);
+                    let options = GenerateOptions {
+                        seed,
+                        ..generate_options(generator)
+                    };
+                    generate_maze(&mut maze, &[source], None, &options);
+                    let stats = crate::engine::maze_stats(&maze);
+                    let case = format!("{shape} {generator} seed {seed}");
+                    assert_eq!(maze[source], OPEN, "{case}");
+                    assert!(stats.open > 41 * 41 / 8, "{case}: {}", stats.open);
+                    assert_eq!(shape_of(&maze).3, stats.open, "{case}");
+                    if generator == GeneratorKind::Ant {
+                        assert_eq!(stats.loops, 0, "{case}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_stronger_lean_makes_gradient_corridors_run_further() {
+        let source = NodeFactory::new(41, 41).at(0, 0).unwrap();
+        let corridor = |mix| {
+            let mut maze = Maze::new(UnitShape::Square, 41, 41, BLOCK);
+            let options = GenerateOptions {
+                mix,
+                ..generate_options(GeneratorKind::Gradient)
+            };
+            generate_maze(&mut maze, &[source], None, &options);
+            crate::engine::maze_stats(&maze).corridor_length()
+        };
+        assert!(corridor(100) > corridor(0));
+    }
+
+    #[test]
+    fn iterative_deepening_and_the_ants_find_routes_on_small_mazes() {
+        for shape in UnitShape::ALL {
+            for seed in 0..6 {
+                let (maze, source, destination) = looped(shape, seed, 9);
+                if source == destination {
+                    continue;
+                }
+                let shortest = solver::bfs(&maze, source, destination, &mut None).len();
+                let path = solve_maze(&maze, source, destination, &solve_options(SolverKind::IterativeDeepening));
+                let case = format!("{shape} seed {seed}");
+                assert_route(&maze, &path, source, destination, &case);
+                assert_eq!(path.len(), shortest, "{case}");
+                let ants = solve_maze(&maze, source, destination, &solve_options(SolverKind::AntColony));
+                assert_route(&maze, &ants, source, destination, &case);
             }
         }
     }
@@ -1020,7 +1131,9 @@ mod tests {
                     assert_eq!((path[0], *path.last().unwrap()), (from, to), "{shape} {kind} {solver}");
                 }
                 // On a loop-free maze every solver finds the way, if there is one.
-                assert_eq!(path.is_empty(), shortest.is_empty(), "{shape} {kind} {solver}");
+                if !matches!(kind, GeneratorKind::DrunkardsWalk | GeneratorKind::Bsp) {
+                    assert_eq!(path.is_empty(), shortest.is_empty(), "{shape} {kind} {solver}");
+                }
             }
         }
     }

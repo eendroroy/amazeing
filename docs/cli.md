@@ -46,7 +46,7 @@ made, as **Generate** does; with fewer, the window waits for you to pick them.
 |---|---|
 | `--shape <NAME>` | Cell shape; without it the last one used |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 |
-| `--generator <NAME>` | `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal` ([limits](algorithms.md#generators)) |
+| `--generator <NAME>` | `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk` ([limits](algorithms.md#generators)) |
 | `--seed <N>` | Repeat a maze: the same seed and settings give the same result |
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | The two ends; they go together and need `--rows` and `--cols` |
 | `--routes <N>` | Routes between the ends besides the first, 0 to 10; a soft limit |
@@ -73,7 +73,7 @@ Opens the Solve tab on a maze file. With `--start` and `--goal` it shows the rou
 The solvers are `dfs`, `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower`,
 `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star`, `tremaux`, `flood-fill`, `ida-star`,
 `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`,
-`flood-all-shortest` and `fringe-search`; [Algorithms](algorithms.md) describes them.
+`flood-all-shortest`, `fringe-search`, `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` and `ant-colony`; [Algorithms](algorithms.md) describes them.
 
 ```sh
 amazeing solve assets/maze/001_005_005_square.maze --start 0,0 --goal 4,4
@@ -207,5 +207,5 @@ color_water = 0x2f6fb0
 
 ## Shell completions
 
-`make install` installs the program with completions for Zsh, Bash and Fish; `make install-completions` installs only
-the completions. Scripts for those shells, Elvish and PowerShell are in `contrib/completions/`.
+Scripts for Zsh, Bash, Fish, Elvish and PowerShell are in `contrib/completions/`. Copy the one for your shell to where
+it looks for completions, for example `contrib/completions/_amazeing` into a directory on Zsh's `fpath`.

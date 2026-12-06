@@ -40,12 +40,26 @@ const SHAPES: &Groups<UnitShape> = {
 const GENERATORS: &Groups<GeneratorKind> = {
     use GeneratorKind::*;
     &[
-        ("Carving", &[Dfs, Bfs, Prim, Kruskal, GrowingTree, GrowingForest, HuntAndKill]),
+        ("Carving", &[Dfs, Bfs, Prim, Kruskal, GrowingTree, GrowingForest, HuntAndKill, Ant]),
         ("Guided", &[BeamSearch, AStar]),
-        ("Walks", &[RandomWalk, LoopErasedWalk]),
+        ("Walks", &[RandomWalk, LoopErasedWalk, DrunkardsWalk]),
         (
             "Rooms: square and octagon",
-            &[RecursiveDivision, Sidewinder, BinaryTree, Eller, AldousBroder, Wilson, Spiral, Unicursal],
+            &[
+                RecursiveDivision,
+                Sidewinder,
+                BinaryTree,
+                Eller,
+                AldousBroder,
+                Wilson,
+                Houston,
+                Gradient,
+                EdgeKruskal,
+                Fractal,
+                Bsp,
+                Spiral,
+                Unicursal,
+            ],
         ),
         ("Cellular: square and octagon", &[Cellular, Mazectric]),
     ]
@@ -56,9 +70,21 @@ const SOLVERS: &Groups<SolverKind> = {
     &[
         (
             "Shortest or cheapest",
-            &[Bfs, BidirectionalBfs, AStar, BidirectionalAStar, IdaStar, FringeSearch, FloodAllShortest],
+            &[
+                Bfs,
+                BidirectionalBfs,
+                Lee,
+                IterativeDeepening,
+                Dijkstra,
+                AStar,
+                BidirectionalAStar,
+                JumpSearch,
+                IdaStar,
+                FringeSearch,
+                FloodAllShortest,
+            ],
         ),
-        ("Any route", &[Dfs, GreedyBestFirst, BeamSearch, WeightedAStar]),
+        ("Any route", &[Dfs, GreedyBestFirst, BeamSearch, WeightedAStar, Swarm, AntColony]),
         ("Walkers", &[WallFollower, LeftWallFollower, Tremaux, FloodFill, Pledge, Chain, RandomMouse]),
         ("Filling", &[DeadEndFilling, CulDeSacFilling, BlindAlleyFilling]),
     ]

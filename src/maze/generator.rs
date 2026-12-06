@@ -903,6 +903,367 @@ pub(crate) async fn unicursal_impl(maze: &mut Maze, random: &mut Random, sources
     open_chain(maze, &rooms, chain, steps).await;
 }
 
+/// Opens each cell in turn, showing every one.
+async fn open_cells(maze: &mut Maze, cells: impl IntoIterator<Item = Node>, steps: &Emitter) {
+    let parent = HashMap::new();
+    for node in cells {
+        if maze[node] != OPEN {
+            maze[node] = OPEN;
+            emit_step(node, &parent, steps).await;
+        }
+    }
+}
+
+/// Houston: wanders like Aldous-Broder until about a third of the rooms are in, then finishes
+/// the rest with Wilson's walks, which are quicker at the end. Every maze on the rooms is
+/// equally likely, as with either.
+pub(crate) async fn houston_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let total = rooms.rows * rooms.cols;
+    let index = |room: (usize, usize)| room.0 * rooms.cols + room.1;
+    let mut joined = vec![false; total];
+    let mut room = (source.row / 2, source.col / 2);
+    joined[index(room)] = true;
+    open_cells(maze, [source], steps).await;
+
+    // First phase: a wander, until enough rooms are in.
+    let enough = total.div_ceil(3);
+    let mut count = 1;
+    let mut around = Vec::with_capacity(4);
+    while count < enough {
+        around.clear();
+        around.extend(rooms.next_to(room.0, room.1));
+        let next = around[random.below(around.len())];
+        if !joined[index(next)] {
+            joined[index(next)] = true;
+            count += 1;
+            let cells = [rooms.between(room, next), rooms.at(2 * next.0, 2 * next.1)];
+            open_cells(maze, cells, steps).await;
+        }
+        room = next;
+    }
+
+    // Second phase: walks from the rooms still out, as Wilson does.
+    let mut way_out = vec![(0, 0); total];
+    for start in 0..total {
+        let start = (start / rooms.cols, start % rooms.cols);
+        let mut room = start;
+        while !joined[index(room)] {
+            around.clear();
+            around.extend(rooms.next_to(room.0, room.1));
+            way_out[index(room)] = around[random.below(around.len())];
+            room = way_out[index(room)];
+        }
+        let mut room = start;
+        while !joined[index(room)] {
+            joined[index(room)] = true;
+            let next = way_out[index(room)];
+            open_cells(maze, [rooms.at(2 * room.0, 2 * room.1), rooms.between(room, next)], steps).await;
+            room = next;
+        }
+    }
+}
+
+/// Gradient: a depth-first walk over the rooms that, `mix` percent of the time, goes south or
+/// east when it can. At 0 it is a plain depth-first maze; at 100 corridors lean towards the far
+/// corner.
+pub(crate) async fn gradient_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], mix: u8, steps: &Emitter) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let index = |room: (usize, usize)| room.0 * rooms.cols + room.1;
+    let mut visited = vec![false; rooms.rows * rooms.cols];
+    let start = (source.row / 2, source.col / 2);
+    visited[index(start)] = true;
+    open_cells(maze, [source], steps).await;
+    let mut stack = vec![start];
+    while let Some(&room) = stack.last() {
+        let options: Vec<(usize, usize)> =
+            rooms.next_to(room.0, room.1).filter(|&next| !visited[index(next)]).collect();
+        if options.is_empty() {
+            stack.pop();
+            continue;
+        }
+        let leaning: Vec<(usize, usize)> = options
+            .iter()
+            .copied()
+            .filter(|&next| next.0 > room.0 || next.1 > room.1)
+            .collect();
+        let next = if !leaning.is_empty() && random.below(100) < usize::from(mix) {
+            leaning[random.below(leaning.len())]
+        } else {
+            options[random.below(options.len())]
+        };
+        visited[index(next)] = true;
+        open_cells(maze, [rooms.between(room, next), rooms.at(2 * next.0, 2 * next.1)], steps).await;
+        stack.push(next);
+    }
+}
+
+/// Edge Kruskal: takes every passage between two rooms in random order and opens it unless the
+/// rooms are already joined. This is Kruskal's method as taught, on the rooms.
+pub(crate) async fn edge_kruskal_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let index = |room: (usize, usize)| room.0 * rooms.cols + room.1;
+    let mut edges: Vec<((usize, usize), (usize, usize))> = Vec::new();
+    for row in 0..rooms.rows {
+        for col in 0..rooms.cols {
+            if col + 1 < rooms.cols {
+                edges.push(((row, col), (row, col + 1)));
+            }
+            if row + 1 < rooms.rows {
+                edges.push(((row, col), (row + 1, col)));
+            }
+        }
+    }
+    random.shuffle(&mut edges);
+    let mut sets = crate::maze::cycles::Components::new(rooms.rows * rooms.cols);
+    open_cells(maze, [source], steps).await;
+    for (a, b) in edges {
+        if sets.root(index(a)) == sets.root(index(b)) {
+            continue;
+        }
+        sets.union(index(a), index(b));
+        let cells = [rooms.at(2 * a.0, 2 * a.1), rooms.between(a, b), rooms.at(2 * b.0, 2 * b.1)];
+        open_cells(maze, cells, steps).await;
+    }
+}
+
+/// A rectangle of rooms: first row and column, then how many of each.
+type Area = (usize, usize, usize, usize);
+
+/// Fractal: halves the rooms again and again, makes each half a small maze the same way, then
+/// joins the halves by random passages that form a tree, so each part is a maze in its own right.
+fn fractal_cells(rooms: &Rooms, random: &mut Random, area: Area, out: &mut Vec<Node>) {
+    let (row, col, height, width) = area;
+    if height == 1 && width == 1 {
+        out.push(rooms.at(2 * row, 2 * col));
+        return;
+    }
+    let split = |start: usize, length: usize| {
+        if length > 1 {
+            vec![(start, length / 2), (start + length / 2, length - length / 2)]
+        } else {
+            vec![(start, 1)]
+        }
+    };
+    let (bands, columns) = (split(row, height), split(col, width));
+    for &(r, h) in &bands {
+        for &(c, w) in &columns {
+            fractal_cells(rooms, random, (r, c, h, w), out);
+        }
+    }
+    let part = |i: usize, j: usize| i * columns.len() + j;
+    let mut edges: Vec<((usize, usize), (usize, usize))> = Vec::new();
+    for i in 0..bands.len() {
+        for j in 0..columns.len() {
+            if j + 1 < columns.len() {
+                edges.push(((i, j), (i, j + 1)));
+            }
+            if i + 1 < bands.len() {
+                edges.push(((i, j), (i + 1, j)));
+            }
+        }
+    }
+    random.shuffle(&mut edges);
+    let mut label: Vec<usize> = (0..bands.len() * columns.len()).collect();
+    for ((i, j), (k, l)) in edges {
+        let (from, to) = (label[part(i, j)], label[part(k, l)]);
+        if from == to {
+            continue;
+        }
+        label.iter_mut().filter(|value| **value == to).for_each(|value| *value = from);
+        out.push(if i == k {
+            // Side by side: a random row of the shared edge.
+            let (r, h) = bands[i];
+            let last = columns[j].0 + columns[j].1 - 1;
+            rooms.at(2 * (r + random.below(h)), 2 * last + 1)
+        } else {
+            let (c, w) = columns[j];
+            let last = bands[i].0 + bands[i].1 - 1;
+            rooms.at(2 * last + 1, 2 * (c + random.below(w)))
+        });
+    }
+}
+
+pub(crate) async fn fractal_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let mut cells = Vec::new();
+    fractal_cells(&rooms, random, (0, 0, rooms.rows, rooms.cols), &mut cells);
+    open_cells(maze, std::iter::once(source).chain(cells), steps).await;
+}
+
+/// Binary space partition: splits the rooms again and again into smaller blocks, opens every
+/// room of a small block as one chamber, and joins the two sides of each split by a passage.
+fn bsp_cells(rooms: &Rooms, random: &mut Random, area: Area, out: &mut Vec<Node>) {
+    let (row, col, height, width) = area;
+    let small = height * width <= 9 && random.coin();
+    if (height <= 2 && width <= 2) || small {
+        for r in 0..height {
+            for c in 0..width {
+                let (y, x) = (2 * (row + r), 2 * (col + c));
+                out.push(rooms.at(y, x));
+                if c + 1 < width {
+                    out.push(rooms.at(y, x + 1));
+                }
+                if r + 1 < height {
+                    out.push(rooms.at(y + 1, x));
+                }
+            }
+        }
+        return;
+    }
+    if height > width || (height == width && random.coin()) {
+        let upper = 1 + random.below(height - 1);
+        bsp_cells(rooms, random, (row, col, upper, width), out);
+        bsp_cells(rooms, random, (row + upper, col, height - upper, width), out);
+        out.push(rooms.at(2 * (row + upper) - 1, 2 * (col + random.below(width))));
+    } else {
+        let left = 1 + random.below(width - 1);
+        bsp_cells(rooms, random, (row, col, height, left), out);
+        bsp_cells(rooms, random, (row, col + left, height, width - left), out);
+        out.push(rooms.at(2 * (row + random.below(height)), 2 * (col + left) - 1));
+    }
+}
+
+pub(crate) async fn bsp_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let mut cells = Vec::new();
+    bsp_cells(&rooms, random, (0, 0, rooms.rows, rooms.cols), &mut cells);
+    open_cells(maze, std::iter::once(source).chain(cells), steps).await;
+}
+
+/// Ants: several walkers carve at once, each going on from its newest cell like `dfs`. When one
+/// is boxed in it starts again beside a random cell already carved, so there are always a few
+/// long corridors growing at the same time. The maze has no loops.
+pub(crate) async fn ant_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
+    const ANTS: usize = 4;
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    if sources.is_empty() {
+        return;
+    }
+    let mut parent: HashMap<Node, Node> = HashMap::new();
+    let mut trail: Vec<Node> = Vec::new();
+    let mut ants: Vec<Vec<Node>> = vec![Vec::new(); ANTS.max(sources.len())];
+    for (ant, &source) in ants.iter_mut().zip(sources) {
+        ant.push(source);
+    }
+
+    let mut turn = 0;
+    let mut idle = 0;
+    while idle < ants.len() {
+        let at = turn % ants.len();
+        turn += 1;
+        let Some(current) = ants[at].pop() else {
+            // Starts again beside a cell that still has room around it.
+            let mut start = None;
+            for _ in 0..8 {
+                if trail.is_empty() {
+                    break;
+                }
+                let node = trail[random.below(trail.len())];
+                if node
+                    .neighbours_block_iter(maze, &maze.unit_shape)
+                    .any(|next| can_carve(maze, next))
+                {
+                    start = Some(node);
+                    break;
+                }
+            }
+            if start.is_none() {
+                trail.retain(|&node| node.neighbours_block_iter(maze, &maze.unit_shape).any(|n| can_carve(maze, n)));
+                if !trail.is_empty() {
+                    start = Some(trail[random.below(trail.len())]);
+                }
+            }
+            match start {
+                Some(node) => {
+                    let mut around = node.neighbours_block(maze, &maze.unit_shape);
+                    random.shuffle(&mut around);
+                    for next in around {
+                        parent.insert(next, node);
+                        ants[at].push(next);
+                    }
+                    idle = 0;
+                }
+                None => idle += 1,
+            }
+            continue;
+        };
+        if !can_carve(maze, current) {
+            continue;
+        }
+        idle = 0;
+        maze[current] = OPEN;
+        trail.push(current);
+        emit_step(current, &parent, steps).await;
+        let mut around = current.neighbours_block(maze, &maze.unit_shape);
+        random.shuffle(&mut around);
+        for next in around {
+            parent.insert(next, current);
+            ants[at].push(next);
+        }
+    }
+}
+
+/// Drunkard's walk: wanders from each source, one cell at a time, opening every blocked cell it
+/// stumbles on, until about two cells in five are open. The result is a cave: wide in places,
+/// with loops, and one piece for each source.
+pub(crate) async fn drunkards_walk_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
+    sources.iter().for_each(|source| validate_node(maze, *source));
+    if sources.is_empty() {
+        return;
+    }
+    let eligible = factory_cells(maze.rows(), maze.cols())
+        .into_iter()
+        .filter(|&node| maze[node] == BLOCK)
+        .count();
+    let target = (eligible * 2 / 5).max(1);
+    let mut parent: HashMap<Node, Node> = HashMap::new();
+    let mut opened = 0;
+    for &source in sources {
+        if maze[source] == BLOCK {
+            maze[source] = OPEN;
+            opened += 1;
+            emit_step(source, &parent, steps).await;
+        }
+    }
+    let mut walkers: Vec<Node> = sources.to_vec();
+    let mut ways: Vec<Node> = Vec::with_capacity(8);
+    let mut moves = 0usize;
+    let limit = 60 * eligible + 1000;
+    'walk: while opened < target {
+        for walker in walkers.iter_mut() {
+            moves += 1;
+            if moves > limit {
+                break 'walk;
+            }
+            ways.clear();
+            ways.extend(walker.neighbours_open_iter(maze, &maze.unit_shape));
+            ways.extend(walker.neighbours_block_iter(maze, &maze.unit_shape));
+            if ways.is_empty() {
+                break 'walk;
+            }
+            let next = ways[random.below(ways.len())];
+            if maze[next] == BLOCK {
+                maze[next] = OPEN;
+                opened += 1;
+                parent.insert(next, *walker);
+                emit_step(next, &parent, steps).await;
+            }
+            *walker = next;
+        }
+    }
+}
+
 /// Every room links to the one above it or the one to its left, chosen at random.
 pub(crate) async fn binary_tree_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
     sources.iter().for_each(|source| validate_node(maze, *source));

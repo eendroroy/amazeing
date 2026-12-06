@@ -57,7 +57,14 @@ growing-forest\t''
 cellular\t''
 mazectric\t''
 spiral\t''
-unicursal\t''"
+unicursal\t''
+houston\t''
+gradient\t''
+edge-kruskal\t''
+fractal\t''
+bsp\t''
+ant\t''
+drunkards-walk\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l start -d 'Zero-based ROW,COL cell to start from; with --goal, the maze is made at once (needs --rows and --cols)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l goal -d 'Zero-based ROW,COL cell to reach' -r
@@ -87,7 +94,13 @@ chain\t''
 cul-de-sac-filling\t''
 blind-alley-filling\t''
 flood-all-shortest\t''
-fringe-search\t''"
+fringe-search\t''
+dijkstra\t''
+lee\t''
+iterative-deepening\t''
+jump-search\t''
+swarm\t''
+ant-colony\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l watch -d 'Watch the run'
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l stats -d 'Open the statistics window'
@@ -116,7 +129,13 @@ chain\t''
 cul-de-sac-filling\t''
 blind-alley-filling\t''
 flood-all-shortest\t''
-fringe-search\t''"
+fringe-search\t''
+dijkstra\t''
+lee\t''
+iterative-deepening\t''
+jump-search\t''
+swarm\t''
+ant-colony\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand play" -l rival -d 'Solver that walks against the player' -r -f -a "bfs\t''
 dfs\t''
 greedy-best-first\t''
@@ -137,7 +156,13 @@ chain\t''
 cul-de-sac-filling\t''
 blind-alley-filling\t''
 flood-all-shortest\t''
-fringe-search\t''"
+fringe-search\t''
+dijkstra\t''
+lee\t''
+iterative-deepening\t''
+jump-search\t''
+swarm\t''
+ant-colony\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand play" -l fog -d 'Show only the cells within this many steps of the walker' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand play" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand play" -s h -l help -d 'Print help'
@@ -165,7 +190,14 @@ growing-forest\t''
 cellular\t''
 mazectric\t''
 spiral\t''
-unicursal\t''"
+unicursal\t''
+houston\t''
+gradient\t''
+edge-kruskal\t''
+fractal\t''
+bsp\t''
+ant\t''
+drunkards-walk\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help'
@@ -191,7 +223,13 @@ chain\t''
 cul-de-sac-filling\t''
 blind-alley-filling\t''
 flood-all-shortest\t''
-fringe-search\t''"
+fringe-search\t''
+dijkstra\t''
+lee\t''
+iterative-deepening\t''
+jump-search\t''
+swarm\t''
+ant-colony\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s h -l help -d 'Print help'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s o -l output -d '.svg, .png or .gif file to write' -r -F

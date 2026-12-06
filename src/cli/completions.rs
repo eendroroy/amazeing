@@ -1,5 +1,5 @@
 //! Keeps the committed shell completions in step with the command-line definition.
-//! Regenerate them with `make completions`.
+//! Regenerate them with `UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`.
 
 use crate::cli::AmazeingArgs;
 use clap::CommandFactory;
@@ -21,7 +21,7 @@ fn shell_completions_are_up_to_date() {
         } else {
             assert!(
                 std::fs::read(&path).is_ok_and(|actual| actual == expected),
-                "{} is out of date; run `make completions`",
+                "{} is out of date; run `UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`",
                 path.display()
             );
         }

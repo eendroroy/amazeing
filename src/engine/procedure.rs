@@ -48,6 +48,20 @@ pub(crate) enum GeneratorKind {
     Spiral,
     #[clap(alias = "uc")]
     Unicursal,
+    #[clap(alias = "ho")]
+    Houston,
+    #[clap(alias = "gr")]
+    Gradient,
+    #[clap(alias = "ek")]
+    EdgeKruskal,
+    #[clap(alias = "fr")]
+    Fractal,
+    #[clap(alias = "bp")]
+    Bsp,
+    #[clap(alias = "an")]
+    Ant,
+    #[clap(alias = "dw")]
+    DrunkardsWalk,
 }
 
 impl GeneratorKind {
@@ -59,7 +73,22 @@ impl GeneratorKind {
     /// Whether the generator links rooms on every other row and column.
     pub(crate) fn works_on_rooms(self) -> bool {
         use GeneratorKind::*;
-        matches!(self, RecursiveDivision | Sidewinder | BinaryTree | Eller | AldousBroder | Wilson | Spiral | Unicursal)
+        matches!(
+            self,
+            RecursiveDivision
+                | Sidewinder
+                | BinaryTree
+                | Eller
+                | AldousBroder
+                | Wilson
+                | Spiral
+                | Unicursal
+                | Houston
+                | Gradient
+                | EdgeKruskal
+                | Fractal
+                | Bsp
+        )
     }
 
     /// Why this generator cannot work on `maze` from this many sources, if it cannot.
@@ -130,6 +159,18 @@ pub(crate) enum SolverKind {
     FloodAllShortest,
     #[clap(alias = "fr")]
     FringeSearch,
+    #[clap(alias = "dj")]
+    Dijkstra,
+    #[clap(alias = "le")]
+    Lee,
+    #[clap(alias = "id")]
+    IterativeDeepening,
+    #[clap(alias = "js")]
+    JumpSearch,
+    #[clap(alias = "sw")]
+    Swarm,
+    #[clap(alias = "ac")]
+    AntColony,
 }
 
 fn write_name(value: &impl ValueEnum, f: &mut Formatter<'_>) -> Result {

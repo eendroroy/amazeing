@@ -1,0 +1,5 @@
+# Test coverage needs `cargo install cargo-llvm-cov` and `rustup component add llvm-tools-preview`.
+[alias]
+cov = "llvm-cov --summary-only"
+cov-html = "llvm-cov --html"
+cov-lcov = "llvm-cov --lcov --output-path lcov.info"
