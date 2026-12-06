@@ -5,7 +5,7 @@ use super::helper::{emit_step, validate_node};
 use super::random::Random;
 use super::types::{Trace, Tracer};
 use super::{BLOCK, Maze, Node, NodeFactory, OPEN, VOID};
-use crate::maze::steps::{Emitter, streamed, traced};
+use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
 use std::collections::{HashMap, VecDeque};
 
 /// Which walls stay standing. A wall appears beside exactly three walls in both rules.
@@ -21,7 +21,7 @@ pub enum Rule {
 const ROUNDS: usize = 100;
 
 pub fn cellular(maze: &mut Maze, random: &mut Random, sources: &[Node], rule: Rule, tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| cellular_impl(maze, random, sources, rule, steps).await)
+    traced_per_root(tracer, async |steps| cellular_impl(maze, random, sources, rule, steps).await)
 }
 
 pub fn cellular_stream(
@@ -31,7 +31,7 @@ pub fn cellular_stream(
     rule: Rule,
     emit: &mut dyn FnMut(Trace),
 ) {
-    streamed(emit, async |steps| cellular_impl(maze, random, sources, rule, steps).await)
+    streamed_per_root(emit, async |steps| cellular_impl(maze, random, sources, rule, steps).await)
 }
 
 /// Runs the automaton from random walls, tunnels between the separate areas it leaves, then

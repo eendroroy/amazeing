@@ -923,6 +923,25 @@ mod tests {
         }
     }
 
+    /// Run with `cargo test --release -- --ignored --nocapture animated_solve_cost`.
+    #[test]
+    #[ignore = "a measurement, not a check"]
+    fn animated_solve_cost() {
+        let mut session = Session::blank(UnitShape::Square, 201, 201, &ColorScheme::default());
+        session.pick_for_generation((100, 100), false);
+        session.generate(generate_options());
+        for solver in [SolverKind::Dfs, SolverKind::Bfs] {
+            let options = SolveOptions { solver, ..SOLVE };
+            session.animate_solve(options);
+            let started = Instant::now();
+            while session.is_busy() {
+                session.tick(1_000_000.0, options);
+            }
+            let ms = started.elapsed().as_secs_f64() * 1000.0;
+            println!("{solver} watched on 201x201: {} steps in {ms:.0} ms", session.steps);
+        }
+    }
+
     #[test]
     fn loops_the_maze_has_no_room_for_are_reported_both_ways() {
         let options = GenerateOptions {

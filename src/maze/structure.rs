@@ -7,8 +7,8 @@ use std::ops::{Index, IndexMut};
 pub struct Maze {
     pub unit_shape: UnitShape,
     pub data: MazeData,
-    /// Cells that cost more than usual to cross, by row and column.
-    terrain: BTreeMap<(usize, usize), Terrain>,
+    /// What each cell costs to cross, row by row; empty until a cell is given a terrain.
+    terrain: Vec<Terrain>,
     /// Named settings of the topology, kept with the maze in its file.
     pub settings: BTreeMap<String, String>,
 }
@@ -29,7 +29,7 @@ impl Maze {
         Self {
             unit_shape,
             data: vec![vec![default; cols]; rows],
-            terrain: BTreeMap::new(),
+            terrain: Vec::new(),
             settings: BTreeMap::new(),
         }
     }
@@ -41,28 +41,40 @@ impl Maze {
         Self {
             unit_shape,
             data,
-            terrain: BTreeMap::new(),
+            terrain: Vec::new(),
             settings: BTreeMap::new(),
         }
     }
 
     /// The terrain of a cell; plain unless it is open and was given another.
     pub fn terrain(&self, row: usize, col: usize) -> Terrain {
-        let open = self.data[row][col] == OPEN;
-        self.terrain.get(&(row, col)).copied().filter(|_| open).unwrap_or_default()
+        if self.data[row][col] != OPEN {
+            return Terrain::Plain;
+        }
+        self.terrain.get(row * self.cols() + col).copied().unwrap_or_default()
     }
 
     /// Gives an open cell a terrain. Other cells are left plain.
     pub fn set_terrain(&mut self, row: usize, col: usize, terrain: Terrain) {
+        let index = row * self.cols() + col;
         if terrain == Terrain::Plain || self.data[row][col] != OPEN {
-            self.terrain.remove(&(row, col));
+            if let Some(kept) = self.terrain.get_mut(index) {
+                *kept = Terrain::Plain;
+            }
         } else {
-            self.terrain.insert((row, col), terrain);
+            if self.terrain.is_empty() {
+                self.terrain = vec![Terrain::Plain; self.rows() * self.cols()];
+            }
+            self.terrain[index] = terrain;
         }
     }
 
     pub fn has_terrain(&self) -> bool {
-        self.terrain.keys().any(|&(row, col)| self.data[row][col] == OPEN)
+        let cells = self.data.iter().flatten();
+        self.terrain
+            .iter()
+            .zip(cells)
+            .any(|(&terrain, &cell)| terrain != Terrain::Plain && cell == OPEN)
     }
 
     /// What entering `node` costs.

@@ -4,7 +4,7 @@ use super::types::{Trace, Tracer};
 use super::{BLOCK, Maze, Node, NodeHeuFn, OPEN};
 use crate::maze::node::DNodeWeighted;
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, streamed, traced};
+use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
 fn randomized_priority(random: &mut Random, cost: u32, heuristic: u32, jumble_factor: u32) -> u32 {
@@ -14,11 +14,11 @@ fn randomized_priority(random: &mut Random, cost: u32, heuristic: u32, jumble_fa
 }
 
 pub fn bfs(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| bfs_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| bfs_impl(maze, random, sources, steps).await)
 }
 
 pub fn bfs_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| bfs_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| bfs_impl(maze, random, sources, steps).await)
 }
 
 pub(crate) async fn bfs_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
@@ -51,19 +51,19 @@ pub(crate) async fn bfs_impl(maze: &mut Maze, random: &mut Random, sources: &[No
 }
 
 pub fn dfs(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| dfs_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| dfs_impl(maze, random, sources, steps).await)
 }
 
 pub fn dfs_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| dfs_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| dfs_impl(maze, random, sources, steps).await)
 }
 
 pub fn prim(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| prim_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| prim_impl(maze, random, sources, steps).await)
 }
 
 pub fn prim_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| prim_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| prim_impl(maze, random, sources, steps).await)
 }
 
 pub(crate) async fn prim_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
@@ -131,7 +131,9 @@ pub fn beam_search(
     jumble_factor: u32,
     tracer: &mut Option<Tracer>,
 ) {
-    traced(tracer, async |steps| beam_search_impl(maze, random, sources, destination, heu, jumble_factor, steps).await)
+    traced_per_root(tracer, async |steps| {
+        beam_search_impl(maze, random, sources, destination, heu, jumble_factor, steps).await
+    })
 }
 
 pub fn beam_search_stream(
@@ -143,7 +145,9 @@ pub fn beam_search_stream(
     jumble_factor: u32,
     emit: &mut dyn FnMut(Trace),
 ) {
-    streamed(emit, async |steps| beam_search_impl(maze, random, sources, destination, heu, jumble_factor, steps).await)
+    streamed_per_root(emit, async |steps| {
+        beam_search_impl(maze, random, sources, destination, heu, jumble_factor, steps).await
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -313,7 +317,7 @@ pub fn growing_tree_mixed(
     mix: u8,
     tracer: &mut Option<Tracer>,
 ) {
-    traced(tracer, async |steps| growing_tree_impl(maze, random, sources, mix, steps).await)
+    traced_per_root(tracer, async |steps| growing_tree_impl(maze, random, sources, mix, steps).await)
 }
 
 pub fn growing_tree_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
@@ -327,7 +331,7 @@ pub fn growing_tree_mixed_stream(
     mix: u8,
     emit: &mut dyn FnMut(Trace),
 ) {
-    streamed(emit, async |steps| growing_tree_impl(maze, random, sources, mix, steps).await)
+    streamed_per_root(emit, async |steps| growing_tree_impl(maze, random, sources, mix, steps).await)
 }
 
 /// The next candidate: the newest `mix` percent of the time, otherwise any of them. The usual
@@ -386,11 +390,11 @@ pub(crate) async fn growing_tree_impl(
 }
 
 pub fn hunt_and_kill(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| hunt_and_kill_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| hunt_and_kill_impl(maze, random, sources, steps).await)
 }
 
 pub fn hunt_and_kill_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| hunt_and_kill_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| hunt_and_kill_impl(maze, random, sources, steps).await)
 }
 
 /// Hunt-and-kill: random walks that stop when boxed in, then a row-major scan "hunts" for a
@@ -441,11 +445,11 @@ pub(crate) async fn hunt_and_kill_impl(maze: &mut Maze, random: &mut Random, sou
 }
 
 pub fn random_walk(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| random_walk_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| random_walk_impl(maze, random, sources, steps).await)
 }
 
 pub fn random_walk_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| random_walk_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| random_walk_impl(maze, random, sources, steps).await)
 }
 
 /// Wanders from each source, carving as it goes. When boxed in, it starts again from a cell
@@ -501,11 +505,11 @@ pub(crate) async fn random_walk_impl(maze: &mut Maze, random: &mut Random, sourc
 }
 
 pub fn loop_erased_walk(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| loop_erased_walk_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| loop_erased_walk_impl(maze, random, sources, steps).await)
 }
 
 pub fn loop_erased_walk_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| loop_erased_walk_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| loop_erased_walk_impl(maze, random, sources, steps).await)
 }
 
 /// Wilson's method adapted to blocked cells: walk from somewhere untouched until the maze is one
@@ -671,11 +675,11 @@ impl Rooms {
 macro_rules! forms {
     ($plain:ident, $stream:ident, $implementation:ident) => {
         pub fn $plain(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-            traced(tracer, async |steps| $implementation(maze, random, sources, steps).await)
+            traced_per_root(tracer, async |steps| $implementation(maze, random, sources, steps).await)
         }
 
         pub fn $stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-            streamed(emit, async |steps| $implementation(maze, random, sources, steps).await)
+            streamed_per_root(emit, async |steps| $implementation(maze, random, sources, steps).await)
         }
     };
 }
@@ -688,7 +692,7 @@ forms!(spiral, spiral_stream, spiral_impl);
 forms!(unicursal, unicursal_stream, unicursal_impl);
 
 pub fn growing_forest(maze: &mut Maze, random: &mut Random, sources: &[Node], mix: u8, tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| growing_forest_impl(maze, random, sources, mix, steps).await)
+    traced_per_root(tracer, async |steps| growing_forest_impl(maze, random, sources, mix, steps).await)
 }
 
 pub fn growing_forest_stream(
@@ -698,7 +702,7 @@ pub fn growing_forest_stream(
     mix: u8,
     emit: &mut dyn FnMut(Trace),
 ) {
-    streamed(emit, async |steps| growing_forest_impl(maze, random, sources, mix, steps).await)
+    streamed_per_root(emit, async |steps| growing_forest_impl(maze, random, sources, mix, steps).await)
 }
 
 /// Growing forest: many trees grow from scattered cells at once, and a cell touching different
@@ -1402,11 +1406,11 @@ pub(crate) async fn wilson_impl(maze: &mut Maze, random: &mut Random, sources: &
 }
 
 pub fn sidewinder(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| sidewinder_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| sidewinder_impl(maze, random, sources, steps).await)
 }
 
 pub fn sidewinder_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| sidewinder_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| sidewinder_impl(maze, random, sources, steps).await)
 }
 
 /// Row by row: carves runs eastwards and joins each run to the row above at one random room.
@@ -1437,11 +1441,11 @@ pub(crate) async fn sidewinder_impl(maze: &mut Maze, random: &mut Random, source
 }
 
 pub fn recursive_division(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| recursive_division_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| recursive_division_impl(maze, random, sources, steps).await)
 }
 
 pub fn recursive_division_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| recursive_division_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| recursive_division_impl(maze, random, sources, steps).await)
 }
 
 /// Splits the grid in two with a wall that has one gap, then splits each half the same way.
@@ -1476,11 +1480,11 @@ pub(crate) async fn recursive_division_impl(maze: &mut Maze, random: &mut Random
 }
 
 pub fn kruskal(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced(tracer, async |steps| kruskal_impl(maze, random, sources, steps).await)
+    traced_per_root(tracer, async |steps| kruskal_impl(maze, random, sources, steps).await)
 }
 
 pub fn kruskal_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed(emit, async |steps| kruskal_impl(maze, random, sources, steps).await)
+    streamed_per_root(emit, async |steps| kruskal_impl(maze, random, sources, steps).await)
 }
 
 /// Kruskal: visits blocked cells in random order and opens one only when its open neighbours
@@ -1597,7 +1601,9 @@ pub fn a_star<T: DNodeWeighted>(
     jumble_factor: u32,
     tracer: &mut Option<Tracer>,
 ) {
-    traced(tracer, async |steps| a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, steps).await)
+    traced_per_root(tracer, async |steps| {
+        a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, steps).await
+    })
 }
 
 pub fn a_star_stream<T: DNodeWeighted>(
@@ -1609,7 +1615,9 @@ pub fn a_star_stream<T: DNodeWeighted>(
     jumble_factor: u32,
     emit: &mut dyn FnMut(Trace),
 ) {
-    streamed(emit, async |steps| a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, steps).await)
+    streamed_per_root(emit, async |steps| {
+        a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, steps).await
+    })
 }
 
 #[allow(clippy::too_many_arguments)]

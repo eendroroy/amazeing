@@ -45,3 +45,33 @@ measurement_seconds = 5
 samples = 20
 warm_up_seconds = 1
 measurement_seconds = 5
+
+[benchmarks.solve_dfs_stream_101x101]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.solve_bfs_stream_101x101]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.generation_dfs_stream_101x101]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.solve_bfs_voronoi_60x60]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.solve_bfs_penrose_60x60]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5
+
+[benchmarks.solve_dijkstra_terrain_101x101]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 5

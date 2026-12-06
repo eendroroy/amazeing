@@ -1,8 +1,6 @@
 //! The order in which a run reaches cells, for drawing it after the fact.
 
-use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_stream};
-use crate::engine::stats::frontier;
-use crate::maze::helper::frontier_only;
+use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_heads};
 use crate::maze::{Maze, Node};
 use std::collections::HashSet;
 
@@ -14,10 +12,10 @@ pub(crate) fn visit_order(
     options: &SolveOptions,
 ) -> (Vec<Node>, Vec<Node>) {
     let (mut seen, mut order) = (HashSet::new(), vec![]);
-    frontier_only(|| {
-        solve_maze_stream(maze, source, destination, options, &mut |step| {
-            order.extend(frontier(&step).filter(|&node| seen.insert(node)));
-        });
+    solve_maze_heads(maze, source, destination, options, &mut |node| {
+        if seen.insert(node) {
+            order.push(node);
+        }
     });
     let mut route = solve_maze(maze, source, destination, options);
     if route.last() != Some(&destination) {

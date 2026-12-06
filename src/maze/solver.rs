@@ -1,21 +1,11 @@
-use super::helper::{
-    emit_step, reconstruct_indexed_path, reconstruct_indexed_trace_path, reconstruct_path, trace_limit, validate,
-};
+use super::helper::{emit_indexed_step, emit_step, reconstruct_indexed_path, reconstruct_path, validate};
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
-use super::{NodeHeuFn, OPEN, Pop, Push, Rank, Trace, Tracer};
+use super::{NodeHeuFn, OPEN, Pop, Push, Trace, Tracer};
 use crate::maze::node::{DNodeWeightedForward, Node};
 use crate::maze::steps::{Emitter, streamed, traced};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
-
-#[inline]
-async fn emit_indexed_step(current: Node, parent: &[Option<Node>], cols: usize, steps: &Emitter) {
-    if steps.wants() {
-        let step = reconstruct_indexed_trace_path(current, parent, cols);
-        steps.emit(step).await;
-    }
-}
 
 fn traverse(
     maze: &Maze,
@@ -691,27 +681,9 @@ pub fn dead_end_filling_stream(maze: &Maze, source: Node, destination: Node, emi
     streamed(emit, async |steps| dead_end_filling_impl(maze, source, destination, steps).await)
 }
 
-async fn single_step(node: Node, steps: &Emitter) {
-    if steps.wants() {
-        let step: Trace = HashMap::from([(node, 0)]);
-        steps.emit(step).await;
-    }
-}
-
+/// Shows the walk so far, first cell to the one just reached, and waits.
 pub(crate) async fn wall_follower_step(path: &[Node], steps: &Emitter) {
-    if steps.wants() {
-        let step: Trace = path
-            .iter()
-            .rev()
-            .take(trace_limit())
-            .scan(Rank::MAX, |rank, &node| {
-                let entry = (node, *rank);
-                *rank = (*rank - 1).max(0);
-                Some(entry)
-            })
-            .collect();
-        steps.emit(step).await;
-    }
+    steps.emit_route(path).await;
 }
 
 /// Repeatedly fills dead ends (open cells with at most one open neighbour, other than the
@@ -754,7 +726,7 @@ pub(crate) async fn dead_end_filling_impl(maze: &Maze, source: Node, destination
             continue;
         }
         region[index(node)] = false;
-        single_step(node, steps).await;
+        steps.emit_cell(node).await;
         for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
             let i = index(next);
             if region[i] {
@@ -1043,7 +1015,9 @@ pub fn weighted_a_star_stream(
 mod tests {
     use super::*;
     use crate::maze::NodeHeuFn;
+    use crate::maze::Rank;
     use crate::maze::heuristics::{dijkstra_heuristic, hex_heuristic, manhattan_heuristic};
+    use crate::maze::steps::replay;
     use crate::maze::{BLOCK, NodeFactory, OPEN, UnitShape};
 
     fn open_grid(rows: usize, cols: usize) -> Maze {
@@ -1513,7 +1487,7 @@ mod tests {
         assert_eq!(streamed_path, path);
         assert_eq!(wall_follower(&maze, source, destination, &mut None), path);
         assert_eq!(
-            stream,
+            replay(&stream),
             vec![
                 HashMap::from([(source, Rank::MAX)]),
                 HashMap::from([(source, Rank::MAX - 1), (dead_end, Rank::MAX)]),
@@ -1535,7 +1509,7 @@ mod tests {
             let mut steps = Vec::new();
             let path = wall_follower_stream(&maze, source, target, &mut |step| steps.push(step));
             assert_eq!(path, expected_path);
-            assert_eq!(steps, vec![HashMap::from([(source, Rank::MAX)])]);
+            assert_eq!(replay(&steps), vec![HashMap::from([(source, Rank::MAX)])]);
         }
     }
 
@@ -1550,7 +1524,7 @@ mod tests {
 
         assert_eq!(path, (0..5).map(|col| factory.at(0, col).unwrap()).collect::<Vec<_>>());
         assert_eq!(steps.len(), path.len());
-        for (index, step) in steps.iter().enumerate() {
+        for (index, step) in replay(&steps).iter().enumerate() {
             assert_eq!(step.len(), index + 1);
             for (position, node) in path[..=index].iter().enumerate() {
                 assert_eq!(step[node], Rank::MAX - (index - position) as Rank);

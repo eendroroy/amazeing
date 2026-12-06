@@ -1,13 +1,17 @@
 use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind, farthest_from};
+#[cfg(test)]
+use crate::maze::Trace;
 use crate::maze::automaton::{self, Rule};
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
 use crate::maze::solver::Hand;
-use crate::maze::steps::{Emitter, Run, finished, streamed};
+use crate::maze::steps::{Emitter, Run, finished, heads};
+#[cfg(test)]
+use crate::maze::steps::{streamed, streamed_per_root};
 use crate::maze::{
-    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, OPEN, Terrain, Trace, extra, fillers,
-    generator, paths, solver, walkers,
+    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, OPEN, Terrain, extra, fillers, generator,
+    paths, solver, walkers,
 };
 
 /// How many routes a maze should leave between its start and its goal.
@@ -158,6 +162,7 @@ pub(super) fn solve_run(maze: Maze, source: Node, destination: Node, options: So
 }
 
 /// Solves in one go, handing each step to `emit`.
+#[cfg(test)]
 pub(super) fn solve_maze_stream(
     maze: &Maze,
     source: Node,
@@ -166,6 +171,17 @@ pub(super) fn solve_maze_stream(
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
     streamed(emit, async |steps| solve_with(maze, source, destination, *options, steps).await)
+}
+
+/// Solves in one go, handing `reached` the cell each step reaches.
+pub(super) fn solve_maze_heads(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    options: &SolveOptions,
+    reached: &mut dyn FnMut(Node),
+) -> Vec<Node> {
+    heads(reached, async |steps| solve_with(maze, source, destination, *options, steps).await)
 }
 
 /// Every simple route from `source` to `destination`, shortest first.
@@ -319,7 +335,7 @@ pub(super) fn generation_run(
     destination: Option<Node>,
     options: GenerateOptions,
 ) -> Run<Made> {
-    Run::new(async move |steps| {
+    Run::per_root(async move |steps| {
         let outcome = generate_with(&mut maze, &sources, destination, options, steps).await;
         Made { maze, outcome }
     })
@@ -334,7 +350,7 @@ pub(super) fn generate_maze_stream(
     options: &GenerateOptions,
     emit: &mut dyn FnMut(Trace),
 ) -> Outcome {
-    streamed(emit, async |steps| generate_with(maze, sources, destination, *options, steps).await)
+    streamed_per_root(emit, async |steps| generate_with(maze, sources, destination, *options, steps).await)
 }
 
 #[cfg(test)]
@@ -528,7 +544,7 @@ mod tests {
                 let left = |kind| {
                     let mut filled = std::collections::HashSet::new();
                     solve_maze_stream(&maze, source, destination, &solve_options(kind), &mut |step| {
-                        filled.extend(step.keys().copied());
+                        filled.extend(step.shown.iter().map(|&(node, _)| node));
                     });
                     (0..81)
                         .filter_map(|i| NodeFactory::new(9, 9).at(i / 9, i % 9))

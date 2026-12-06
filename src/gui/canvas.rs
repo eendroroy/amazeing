@@ -23,7 +23,7 @@ pub(super) fn color(hex: u32) -> Color32 {
 const ENEMY: u32 = 0xe5_39_35;
 
 /// Shades between the newest visited cell and older ones, by trace rank.
-const GRADIENT_STEPS: f32 = 32.0;
+const GRADIENT_STEPS: f32 = crate::maze::steps::SHOWN_DEPTH as f32;
 
 /// Screen distance between the samples of a fast paint stroke.
 const STROKE_SPACING: f32 = 3.0;
@@ -66,8 +66,30 @@ pub(super) struct Canvas {
     view: Viewport,
     /// Keeps the maze fitted to the window until the user pans or zooms.
     follow_fit: bool,
+    /// The maze drawn in maze coordinates, kept until its cells come or go.
+    world: Option<Painted>,
     /// The mesh last drawn, reused while nothing moves.
     mesh: Option<(Viewport, Pos2, Arc<Mesh>)>,
+}
+
+/// A mesh with a triangle fan per drawn cell, and where each cell's vertices are.
+struct Painted {
+    mesh: Mesh,
+    /// The first vertex of each cell and how many it has; none for cells left out.
+    cells: Vec<(u32, u32)>,
+}
+
+impl Painted {
+    fn paint(&mut self, index: usize, fill: Color32) {
+        paint(&mut self.mesh, self.cells[index], fill);
+    }
+}
+
+/// Colours the vertices `start..start + count`.
+fn paint(mesh: &mut Mesh, (start, count): (u32, u32), fill: Color32) {
+    for vertex in &mut mesh.vertices[start as usize..(start + count) as usize] {
+        vertex.color = fill;
+    }
 }
 
 impl Canvas {
@@ -86,6 +108,7 @@ impl Canvas {
             hit_grid,
             view: Viewport { scale: 1.0, offset: Vec2::ZERO },
             follow_fit: true,
+            world: None,
             mesh: None,
         }
     }
@@ -94,12 +117,14 @@ impl Canvas {
     pub(super) fn set_maze(&mut self, maze: Maze) {
         debug_assert_eq!((maze.rows(), maze.cols()), (self.maze.rows(), self.maze.cols()));
         self.maze = maze;
-        self.reset_colors();
+        self.marks.fill(None);
+        self.world = None;
+        self.mesh = None;
     }
 
     pub(super) fn reset_colors(&mut self) {
         self.marks.fill(None);
-        self.mesh = None;
+        self.repaint_all();
     }
 
     /// Shows only the cells marked true; none shows everything.
@@ -107,13 +132,13 @@ impl Canvas {
         let hidden: Vec<bool> = visible.into_iter().flatten().map(|seen| !seen).collect();
         if hidden != self.hidden {
             self.hidden = hidden;
-            self.mesh = None;
+            self.repaint_all();
         }
     }
 
     pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
         self.scheme = scheme.clone();
-        self.mesh = None;
+        self.repaint_all();
     }
 
     #[cfg(test)]
@@ -124,13 +149,15 @@ impl Canvas {
     /// Like [`Self::apply`], returning what changed so that it can be undone.
     pub(super) fn apply_recorded(&mut self, marks: &[(Node, Mark)]) -> Vec<Change> {
         let cols = self.maze.cols();
-        let changes = marks.iter().map(|&(node, mark)| {
-            let index = node.row * cols + node.col;
-            let old = self.marks[index].replace(mark);
-            (index, old, Some(mark))
-        });
-        let changes = changes.collect();
-        self.mesh = None;
+        let changes: Vec<Change> = marks
+            .iter()
+            .map(|&(node, mark)| {
+                let index = node.row * cols + node.col;
+                let old = self.marks[index].replace(mark);
+                (index, old, Some(mark))
+            })
+            .collect();
+        self.repaint(changes.iter().map(|&(index, _, _)| index));
         changes
     }
 
@@ -141,44 +168,84 @@ impl Canvas {
         } else {
             changes.iter().for_each(|&(index, _, new)| self.marks[index] = new);
         }
-        self.mesh = None;
+        self.repaint(changes.iter().map(|&(index, _, _)| index));
     }
 
     pub(super) fn apply(&mut self, marks: &[(Node, Mark)]) {
         if marks.is_empty() {
             return;
         }
+        let cols = self.maze.cols();
         for &(node, mark) in marks {
-            self.marks[node.row * self.maze.cols() + node.col] = Some(mark);
+            self.marks[node.row * cols + node.col] = Some(mark);
         }
-        self.mesh = None;
+        self.repaint(marks.iter().map(|(node, _)| node.row * cols + node.col));
     }
 
     /// Changes one cell of the maze itself.
     pub(super) fn set_cell(&mut self, (row, col): (usize, usize), value: i8) {
+        let drawn = |cell| matches!(cell, OPEN | BLOCK);
+        let was_drawn = drawn(self.maze.data[row][col]);
         self.maze.data[row][col] = value;
         self.marks[row * self.maze.cols() + col] = None;
-        self.mesh = None;
+        if was_drawn == drawn(value) {
+            self.repaint([row * self.maze.cols() + col]);
+        } else {
+            // The cell comes or goes, so the mesh is laid out again.
+            self.world = None;
+            self.mesh = None;
+        }
     }
 
-    fn fills(&self) -> Vec<Color32> {
+    /// The colour of a cell, by its index.
+    fn fill_of(&self, index: usize) -> Color32 {
         let cols = self.maze.cols();
-        let cells = self.maze.data.iter().flatten().zip(&self.marks).enumerate();
-        cells
-            .map(|(index, (&cell, &mark))| match mark {
-                _ if self.hidden.get(index) == Some(&true) => color(self.scheme.color_block),
-                // Unmarked open ground shows its terrain.
-                None | Some(Mark::Open) if cell == OPEN => {
-                    color(open_color(&self.scheme, self.maze.terrain(index / cols, index % cols)))
-                }
-                _ => fill(&self.scheme, cell, mark),
-            })
-            .collect()
+        let (row, col) = (index / cols, index % cols);
+        let cell = self.maze.data[row][col];
+        match self.marks[index] {
+            _ if self.hidden.get(index) == Some(&true) => color(self.scheme.color_block),
+            // Unmarked open ground shows its terrain.
+            None | Some(Mark::Open) if cell == OPEN => color(open_color(&self.scheme, self.maze.terrain(row, col))),
+            mark => fill(&self.scheme, cell, mark),
+        }
+    }
+
+    #[cfg(test)]
+    fn fills(&self) -> Vec<Color32> {
+        (0..self.marks.len()).map(|index| self.fill_of(index)).collect()
+    }
+
+    /// Recolours the given cells of the meshes already built.
+    fn repaint(&mut self, cells: impl IntoIterator<Item = usize>) {
+        let Some(mut world) = self.world.take() else {
+            return;
+        };
+        let mut screen = self.mesh.take();
+        for index in cells {
+            let fill = self.fill_of(index);
+            world.paint(index, fill);
+            if let Some((_, _, mesh)) = &mut screen {
+                paint(Arc::make_mut(mesh), world.cells[index], fill);
+            }
+        }
+        self.world = Some(world);
+        self.mesh = screen;
+    }
+
+    /// Recolours every cell; the screen mesh is made again from the recoloured one.
+    fn repaint_all(&mut self) {
+        self.mesh = None;
+        if let Some(mut world) = self.world.take() {
+            for index in 0..self.marks.len() {
+                world.paint(index, self.fill_of(index));
+            }
+            self.world = Some(world);
+        }
     }
 
     pub(super) fn set_terrain(&mut self, (row, col): (usize, usize), terrain: Terrain) {
         self.maze.set_terrain(row, col, terrain);
-        self.mesh = None;
+        self.repaint([row * self.maze.cols() + col]);
     }
 
     /// The middle of a cell, in maze coordinates.
@@ -234,7 +301,10 @@ impl Canvas {
         let painter = ui.painter_at(area);
         painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
         painter.add(Shape::Mesh(match options.light {
-            Some(light) => Arc::new(self.build_mesh(area.min, Some((&options.effects, light)))),
+            Some(light) => Arc::new(
+                self.build_mesh(|point| self.to_screen(area.min, point), Some((&options.effects, light)))
+                    .mesh,
+            ),
             None => self.mesh(area.min),
         }));
         if options.perimeter {
@@ -288,28 +358,35 @@ impl Canvas {
         (cells, false)
     }
 
+    /// Where a point of the maze is on screen.
+    fn to_screen(&self, origin: Pos2, (x, y): Point) -> Pos2 {
+        origin + self.view.offset + vec2(x, y) * self.view.scale
+    }
+
     /// A triangle fan per cell; void cells are left to the background.
-    fn build_mesh(&self, origin: Pos2, light: Option<(&EffectOptions, Light)>) -> Mesh {
+    fn build_mesh(&self, place: impl Fn(Point) -> Pos2, light: Option<(&EffectOptions, Light)>) -> Painted {
         let focus = light.map(|(_, light)| centre(&self.polygons[light.cell.row * self.maze.cols() + light.cell.col]));
         let mut mesh = Mesh::default();
+        let mut cells = vec![(0, 0); self.polygons.len()];
         let mut corners = vec![];
-        let cells = self.maze.data.iter().flatten().zip(&self.polygons).zip(self.fills());
-        for (index, ((cell, polygon), mut fill)) in cells.enumerate() {
+        for (index, (cell, polygon)) in self.maze.data.iter().flatten().zip(&self.polygons).enumerate() {
             if !matches!(*cell, OPEN | BLOCK) {
                 continue;
             }
+            let mut fill = self.fill_of(index);
             corners.clone_from(polygon);
             if let (Some((effects, light)), Some(focus)) = (light, focus) {
                 let position = (index / self.maze.cols(), index % self.maze.cols());
                 fill = light_cell(effects, light, focus, position, fill, &mut corners);
             }
             let base = mesh.vertices.len() as u32;
-            mesh.vertices.extend(corners.iter().map(|&(x, y)| epaint::Vertex {
-                pos: origin + self.view.offset + vec2(x, y) * self.view.scale,
+            mesh.vertices.extend(corners.iter().map(|&point| epaint::Vertex {
+                pos: place(point),
                 uv: epaint::WHITE_UV,
                 color: fill,
             }));
             let count = corners.len() as u32;
+            cells[index] = (base, count);
             if self.maze.unit_shape == UnitShape::Circular && index >= self.maze.cols() {
                 // A ring cell is not convex: join its two arcs piece by piece.
                 for i in 0..(count / 2).saturating_sub(1) {
@@ -322,9 +399,10 @@ impl Canvas {
                 }
             }
         }
-        mesh
+        Painted { mesh, cells }
     }
 
+    /// The maze on screen: the mesh in maze coordinates, moved to where the view puts it.
     fn mesh(&mut self, origin: Pos2) -> Arc<Mesh> {
         if let Some((view, at, mesh)) = &self.mesh
             && *view == self.view
@@ -332,7 +410,16 @@ impl Canvas {
         {
             return mesh.clone();
         }
-        let mesh = Arc::new(self.build_mesh(origin, None));
+        let world = match self.world.take() {
+            Some(world) => world,
+            None => self.build_mesh(|(x, y)| Pos2::new(x, y), None),
+        };
+        let mut mesh = world.mesh.clone();
+        for vertex in &mut mesh.vertices {
+            vertex.pos = self.to_screen(origin, (vertex.pos.x, vertex.pos.y));
+        }
+        self.world = Some(world);
+        let mesh = Arc::new(mesh);
         self.mesh = Some((self.view, origin, mesh.clone()));
         mesh
     }
@@ -388,14 +475,97 @@ mod tests {
         let mut canvases: Vec<Canvas> = (0..4)
             .map(|_| Canvas::new(Maze::new(UnitShape::Square, 300, 500, OPEN), &ColorScheme::default()))
             .collect();
+        canvases.iter_mut().for_each(|canvas| drop(canvas.mesh(Pos2::ZERO)));
         let started = std::time::Instant::now();
-        for _ in 0..10 {
+        for frame in 0..10 {
             for canvas in &mut canvases {
-                canvas.mesh = None;
+                // Each lane shows a step: a few cells change.
+                let marks: Vec<_> = (0..4).map(|i| (canvas.node(frame, i).unwrap(), Mark::Traversed)).collect();
+                canvas.apply(&marks);
                 canvas.mesh(Pos2::ZERO);
             }
         }
-        println!("four 300x500 meshes: {:.1} ms per frame", started.elapsed().as_secs_f64() * 100.0);
+        println!("four 300x500 lanes, marked: {:.2} ms per frame", started.elapsed().as_secs_f64() * 100.0);
+        let started = std::time::Instant::now();
+        for _ in 0..10 {
+            for canvas in &mut canvases {
+                canvas.view.offset += vec2(1.0, 0.0);
+                canvas.mesh(Pos2::ZERO);
+            }
+        }
+        println!("four 300x500 lanes, panned: {:.1} ms per frame", started.elapsed().as_secs_f64() * 100.0);
+    }
+
+    /// Run with `cargo test --release -- --ignored --nocapture pan_and_mark_frame_cost`.
+    #[test]
+    #[ignore = "a measurement, not a check"]
+    fn pan_and_mark_frame_cost() {
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 300, 500, OPEN), &ColorScheme::default());
+        canvas.mesh(Pos2::ZERO);
+        let started = std::time::Instant::now();
+        for _ in 0..20 {
+            canvas.view.offset += vec2(1.0, 0.0);
+            canvas.mesh(Pos2::ZERO);
+        }
+        println!("300x500 panned: {:.2} ms per frame", started.elapsed().as_secs_f64() * 50.0);
+        let node = canvas.node(10, 10).unwrap();
+        let started = std::time::Instant::now();
+        for rank in 0..20 {
+            canvas.apply(&[(node, Mark::Visiting(Rank::MAX - rank))]);
+            canvas.mesh(Pos2::ZERO);
+        }
+        println!("300x500 one cell marked: {:.2} ms per frame", started.elapsed().as_secs_f64() * 50.0);
+    }
+
+    /// The mesh on screen must be the one a fresh build would give.
+    fn assert_fresh(canvas: &mut Canvas, origin: Pos2, after: &str) {
+        let fresh = canvas.build_mesh(|point| canvas.to_screen(origin, point), None).mesh;
+        let shown = canvas.mesh(origin);
+        assert_eq!((&shown.vertices, &shown.indices), (&fresh.vertices, &fresh.indices), "after {after}");
+    }
+
+    #[test]
+    fn a_recoloured_or_moved_mesh_matches_one_built_afresh() {
+        let scheme = ColorScheme::default();
+        let mut maze = Maze::new(UnitShape::Hexagon, 4, 5, OPEN);
+        maze.data[0][0] = VOID;
+        let mut canvas = Canvas::new(maze, &scheme);
+        let origin = Pos2::new(3.0, 4.0);
+        let node = |canvas: &Canvas, row, col| canvas.node(row, col).unwrap();
+        assert_fresh(&mut canvas, origin, "the first build");
+
+        canvas.view.offset += vec2(5.0, -2.0);
+        canvas.view.scale = 3.0;
+        assert_fresh(&mut canvas, origin, "a pan and zoom");
+        canvas.apply(&[(node(&canvas, 1, 1), Mark::Visiting(Rank::MAX))]);
+        assert_fresh(&mut canvas, origin, "a mark");
+        let marks = [(node(&canvas, 1, 2), Mark::Path), (node(&canvas, 1, 1), Mark::Traversed)];
+        let changes = canvas.apply_recorded(&marks);
+        assert_fresh(&mut canvas, origin, "recorded marks");
+        canvas.replay(&changes, true);
+        assert_fresh(&mut canvas, origin, "a step back");
+        canvas.set_cell((2, 2), BLOCK);
+        assert_fresh(&mut canvas, origin, "a wall");
+        canvas.set_cell((0, 0), OPEN);
+        assert_fresh(&mut canvas, origin, "a void cell opened");
+        canvas.set_cell((2, 3), VOID);
+        assert_fresh(&mut canvas, origin, "a cell made void");
+        canvas.set_terrain((1, 3), Terrain::Mud);
+        assert_fresh(&mut canvas, origin, "terrain");
+        canvas.set_fog(Some((0..20).map(|i| i % 3 != 0).collect()));
+        assert_fresh(&mut canvas, origin, "fog");
+        let other = ColorScheme {
+            color_open: 0x12_34_56,
+            ..scheme.clone()
+        };
+        canvas.set_scheme(&other);
+        assert_fresh(&mut canvas, origin, "a theme");
+        canvas.reset_colors();
+        assert_fresh(&mut canvas, origin, "a reset");
+        let mut maze = Maze::new(UnitShape::Hexagon, 4, 5, BLOCK);
+        maze.data[3][4] = VOID;
+        canvas.set_maze(maze);
+        assert_fresh(&mut canvas, origin, "a new maze");
     }
 
     #[test]
@@ -428,7 +598,7 @@ mod tests {
             let mut maze = Maze::new(shape, 3, 4, OPEN);
             maze.data[0][0] = VOID;
             let canvas = Canvas::new(maze, &ColorScheme::default());
-            let mesh = canvas.build_mesh(Pos2::ZERO, None);
+            let mesh = canvas.build_mesh(|(x, y)| Pos2::new(x, y), None).mesh;
             let visible: usize = canvas.polygons[1..].iter().map(Vec::len).sum();
             assert_eq!(mesh.vertices.len(), visible, "{shape}");
             assert!(mesh.is_valid(), "{shape}");
@@ -443,7 +613,7 @@ mod tests {
                 glow: Color32::WHITE,
             };
             let effects = EffectOptions::from_args(ArgEffect::value_variants());
-            let lit = canvas.build_mesh(Pos2::ZERO, Some((&effects, light)));
+            let lit = canvas.build_mesh(|(x, y)| Pos2::new(x, y), Some((&effects, light))).mesh;
             assert!(lit.is_valid(), "{shape}");
             assert_eq!(lit.vertices.len(), mesh.vertices.len(), "{shape}");
             assert_ne!(lit.vertices, mesh.vertices, "{shape}");

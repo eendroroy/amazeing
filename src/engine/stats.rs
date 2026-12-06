@@ -1,19 +1,13 @@
 //! Numbers that describe a maze and how a solver went about it.
 
-use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_stream};
+use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_heads};
 use crate::geometry::cell_layout;
-use crate::maze::helper::frontier_only;
 use crate::maze::heuristics::dijkstra_heuristic;
-use crate::maze::{Maze, Node, NodeFactory, OPEN, Trace, solver};
+use crate::maze::{Maze, Node, NodeFactory, OPEN, solver};
 use std::collections::HashSet;
 use std::f32::consts::{PI, TAU};
 use std::time::Duration;
 use web_time::Instant;
-
-/// The cell a trace step has just reached: the one with the highest rank.
-pub(crate) fn frontier(step: &Trace) -> Option<Node> {
-    step.iter().max_by_key(|(_, rank)| **rank).map(|(node, _)| *node)
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct MazeStats {
@@ -164,8 +158,8 @@ pub(crate) fn solve_report(maze: &Maze, source: Node, destination: Node, options
         path.clear();
     }
     let mut seen = HashSet::new();
-    frontier_only(|| {
-        solve_maze_stream(maze, source, destination, options, &mut |step| seen.extend(frontier(&step)));
+    solve_maze_heads(maze, source, destination, options, &mut |node| {
+        seen.insert(node);
     });
     let cost = maze.has_terrain().then(|| {
         let cheapest = solver::a_star(maze, source, destination, dijkstra_heuristic, &mut None);

@@ -18,6 +18,12 @@
   only to the terminal.
 - **File ▸ Library…** on the desktop lists built-in sample mazes under the folder's files, so they are there when the
   app is started from anywhere, such as from Finder.
+- Watching a run is several times faster on large mazes. A step now costs only what changed on the route, and the
+  maze's picture is kept between frames: panning, zooming and marking cells recolour or move it instead of drawing
+  every cell again. Solving on terrain is about a quarter faster.
+- **Breaking, for the library:** `maze::Trace` is now a struct of `root`, `head`, `removed` and `shown`. A step holds
+  only how a walker's route changed since its last step, not the whole route. Ranks count back from the head for 32
+  cells, and older cells share the lowest rank. The `_stream` generators keep a separate route for each source.
 
 ## 0.11.1
 

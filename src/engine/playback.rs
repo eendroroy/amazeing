@@ -69,13 +69,14 @@ impl<T: 'static> Playback<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::maze::Node;
 
     #[test]
     fn steps_come_in_order_before_the_result() {
         let mut playback = Playback::default();
         playback.start(Run::new(async |steps| {
-            steps.emit(Trace::new()).await;
-            steps.emit(Trace::new()).await;
+            steps.emit_cell(Node::default()).await;
+            steps.emit_cell(Node::default()).await;
             42
         }));
         let mut seen = 0;

@@ -2,7 +2,8 @@ use crate::engine::dispatch::{SolveOptions, solve_maze, solve_run, spawn_all_pat
 use crate::engine::playback::{Playback, Progress};
 use crate::engine::{Mark, Marks, Selection, SolverKind};
 use crate::maze::paths::AllPaths;
-use crate::maze::{Maze, Node, Trace, fillers};
+use crate::maze::{Maze, Node, fillers};
+use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 /// Marks for `nodes`, leaving the selected cells as they are.
@@ -49,7 +50,8 @@ fn every_shortest(maze: &Maze, selection: &Selection, path: &[Node], options: &S
 #[derive(Default)]
 pub(crate) struct Solving {
     playback: Playback<Vec<Node>>,
-    trace: Trace,
+    /// Cells on the route the solver shows now.
+    visiting: HashSet<Node>,
     alternatives: Option<Receiver<AllPaths>>,
     summary: Option<String>,
     /// The most recently visited cell, used as the centre of visual effects.
@@ -84,7 +86,7 @@ impl Solving {
         let Some((source, destination)) = selection.endpoints() else {
             return false;
         };
-        self.trace.clear();
+        self.visiting.clear();
         self.focus = Some(source);
         self.playback.start(solve_run(maze, source, destination, options));
         true
@@ -99,18 +101,20 @@ impl Solving {
     ) -> (Marks, Progress<Vec<Node>>) {
         let mut marks = vec![];
         let progress = self.playback.poll(max_steps, |step| {
-            marks.extend(marks_for(self.trace.keys(), Mark::Traversed, selection));
-            self.trace = step;
-            if let Some((peak, _)) = self.trace.iter().max_by_key(|(_, rank)| **rank) {
-                self.focus = Some(*peak);
+            for node in &step.removed {
+                self.visiting.remove(node);
             }
-            let visiting = self.trace.iter().filter(|(node, _)| !selection.is_pinned(**node));
-            marks.extend(visiting.map(|(&node, &rank)| (node, Mark::Visiting(rank))));
+            marks.extend(marks_for(&step.removed, Mark::Traversed, selection));
+            self.visiting.extend(step.shown.iter().map(|(node, _)| *node));
+            let shown = step.shown.iter().filter(|(node, _)| !selection.is_pinned(*node));
+            marks.extend(shown.map(|&(node, rank)| (node, Mark::Visiting(rank))));
+            self.focus = Some(step.head);
         });
         let progress = match progress {
             Progress::Running => return (marks, Progress::Running),
             Progress::Finished(solution) => {
-                marks.extend(marks_for(self.trace.keys(), Mark::Traversed, selection));
+                marks.extend(marks_for(&self.visiting, Mark::Traversed, selection));
+                self.visiting.clear();
                 marks.extend(marks_for(&solution, Mark::Path, selection));
                 marks.extend(every_shortest(maze, selection, &solution, &options));
                 if options.all_paths

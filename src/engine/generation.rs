@@ -8,8 +8,7 @@ use std::collections::{HashMap, HashSet};
 #[derive(Default)]
 pub(crate) struct Generation {
     playback: Playback<Made>,
-    /// One trace per walker, keyed by the walker's root.
-    walkers: HashMap<Node, Trace>,
+    walkers: Walkers,
     /// The most recently visited cell, used as the centre of visual effects.
     focus: Option<Node>,
     finished: bool,
@@ -52,9 +51,7 @@ impl Generation {
     pub(crate) fn poll(&mut self, max_steps: usize, selection: &Selection) -> (Marks, Progress<Made>) {
         let mut marks = vec![];
         let progress = self.playback.poll(max_steps, |step| {
-            if let Some(frontier) = apply_step(step, &mut self.walkers, selection, &mut marks) {
-                self.focus = Some(frontier);
-            }
+            self.focus = Some(apply_step(step, &mut self.walkers, selection, &mut marks));
         });
         if !matches!(progress, Progress::Running) {
             self.finished = matches!(progress, Progress::Finished(_));
@@ -65,33 +62,47 @@ impl Generation {
     }
 }
 
-/// Replaces one walker's highlighted trace without disturbing the others, returning its frontier.
-fn apply_step(
-    step: Trace,
-    walkers: &mut HashMap<Node, Trace>,
-    selection: &Selection,
-    marks: &mut Marks,
-) -> Option<Node> {
-    let root = step.iter().min_by_key(|(_, rank)| **rank).map(|(node, _)| *node)?;
-    let frontier = step.iter().max_by_key(|(_, rank)| **rank).map(|(node, _)| *node);
+/// The cells each walker shows, keyed by the walker's root.
+#[derive(Default)]
+struct Walkers {
+    routes: HashMap<Node, HashSet<Node>>,
+    /// How many walkers show each cell.
+    shown: HashMap<Node, u32>,
+}
 
-    if let Some(old) = walkers.get(&root) {
-        let others: HashSet<Node> = walkers
-            .iter()
-            .filter(|(key, _)| **key != root)
-            .flat_map(|(_, trace)| trace.keys().copied())
-            .collect();
-        let left = old
-            .keys()
-            .filter(|node| !step.contains_key(node) && !others.contains(node) && !selection.is_pinned(**node));
-        marks.extend(left.map(|&node| (node, Mark::Open)));
+impl Walkers {
+    fn clear(&mut self) {
+        self.routes.clear();
+        self.shown.clear();
     }
+}
 
-    let visiting = step.iter().filter(|(node, _)| !selection.is_pinned(**node));
-    marks.extend(visiting.map(|(&node, &rank)| (node, Mark::Visiting(rank))));
-
-    walkers.insert(root, step);
-    frontier
+/// Moves one walker on without disturbing the others, returning the cell it reached.
+fn apply_step(step: Trace, walkers: &mut Walkers, selection: &Selection, marks: &mut Marks) -> Node {
+    let Walkers { routes, shown } = walkers;
+    let route = routes.entry(step.root).or_default();
+    for node in step.removed {
+        if route.remove(&node)
+            && let Some(count) = shown.get_mut(&node)
+        {
+            *count -= 1;
+            if *count == 0 {
+                shown.remove(&node);
+                if !selection.is_pinned(node) {
+                    marks.push((node, Mark::Open));
+                }
+            }
+        }
+    }
+    for (node, rank) in step.shown {
+        if route.insert(node) {
+            *shown.entry(node).or_insert(0) += 1;
+        }
+        if !selection.is_pinned(node) {
+            marks.push((node, Mark::Visiting(rank)));
+        }
+    }
+    step.head
 }
 
 #[cfg(test)]

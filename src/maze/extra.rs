@@ -2,7 +2,7 @@
 //! that jumps along corridors, a search from both ends that follows the heuristic, and a colony
 //! of ants.
 
-use super::helper::{reconstruct_indexed_path, reconstruct_indexed_trace_path, validate};
+use super::helper::{emit_indexed_step, reconstruct_indexed_path, validate};
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::random::Random;
 use super::solver::wall_follower_step;
@@ -12,12 +12,6 @@ use super::{Maze, Node, NodeHeuFn};
 use crate::maze::steps::{Emitter, streamed, traced};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
-
-async fn indexed_step(current: Node, parent: &[Option<Node>], cols: usize, steps: &Emitter) {
-    if steps.wants() {
-        steps.emit(reconstruct_indexed_trace_path(current, parent, cols)).await;
-    }
-}
 
 macro_rules! forms {
     ($plain:ident, $stream:ident, $implementation:ident) => {
@@ -73,7 +67,7 @@ pub(crate) async fn lee_impl(maze: &Maze, source: Node, destination: Node, steps
     while !wave.is_empty() && !reached {
         let mut next_wave = Vec::new();
         for current in wave {
-            indexed_step(current, &parent, cols, steps).await;
+            emit_indexed_step(current, &parent, cols, steps).await;
             for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
                 if distance[index(next)] == usize::MAX {
                     distance[index(next)] = distance[index(current)] + 1;
@@ -259,7 +253,7 @@ pub(crate) async fn swarm_impl(
     let mut side = 0;
     while !open[0].is_empty() && !open[1].is_empty() {
         let Some(Reverse((_, _, current))) = open[side].pop() else { break };
-        indexed_step(current, &parent[side], cols, steps).await;
+        emit_indexed_step(current, &parent[side], cols, steps).await;
         for next in current.neighbours_open_iter(maze, &maze.unit_shape) {
             if seen[side][index(next)] {
                 continue;

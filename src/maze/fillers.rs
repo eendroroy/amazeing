@@ -3,7 +3,7 @@
 
 use super::helper::{emit_step, reconstruct_path, validate};
 use super::heuristics::SCALE as HEURISTIC_SCALE;
-use super::types::{Rank, Trace, Tracer};
+use super::types::{Trace, Tracer};
 use super::{Maze, Node, NodeHeuFn};
 use crate::maze::steps::{Emitter, finished, streamed, traced};
 use std::collections::{HashMap, VecDeque};
@@ -61,10 +61,7 @@ impl<'a> Filling<'a> {
     async fn fill(&mut self, node: Node, steps: &Emitter) {
         let at = self.index(node);
         self.open[at] = false;
-        if steps.wants() {
-            let step = Trace::from([(node, Rank::MAX)]);
-            steps.emit(step).await;
-        }
+        steps.emit_cell(node).await;
     }
 
     /// A shortest route through the cells still open.

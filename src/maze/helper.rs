@@ -1,34 +1,18 @@
-use super::{Maze, Node, OPEN, Rank, Trace};
+use super::{Maze, Node, OPEN};
 use crate::maze::steps::Emitter;
-use std::cell::Cell;
 use std::collections::HashMap;
 
-thread_local! {
-    static TRACE_LIMIT: Cell<usize> = const { Cell::new(usize::MAX) };
-}
-
-/// Runs `work` with trace steps cut down to the cell just reached. Building whole routes at
-/// every step is far too slow on large mazes when only the visited cells matter.
-pub(crate) fn frontier_only<T>(work: impl FnOnce() -> T) -> T {
-    struct Restore(usize);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            TRACE_LIMIT.set(self.0);
-        }
-    }
-    let _restore = Restore(TRACE_LIMIT.replace(1));
-    work()
-}
-
-/// How many cells of a route each trace step should carry.
-pub(crate) fn trace_limit() -> usize {
-    TRACE_LIMIT.get()
-}
-
+/// Shows the route `parent` leads back along from `current`, and waits.
 pub(crate) async fn emit_step(current: Node, parent: &HashMap<Node, Node>, steps: &Emitter) {
     if steps.wants() {
-        let step = reconstruct_trace_path(current, parent);
-        steps.emit(step).await;
+        steps.emit_chain(current, |node| parent.get(&node).copied()).await;
+    }
+}
+
+/// Shows the route an indexed `parent` leads back along from `current`, and waits.
+pub(crate) async fn emit_indexed_step(current: Node, parent: &[Option<Node>], cols: usize, steps: &Emitter) {
+    if steps.wants() {
+        steps.emit_chain(current, |node| parent[node.row * cols + node.col]).await;
     }
 }
 
@@ -74,38 +58,6 @@ pub(crate) fn reconstruct_indexed_path(destination: Node, parent: &[Option<Node>
     path
 }
 
-pub(crate) fn reconstruct_trace_path(destination: Node, parent: &HashMap<Node, Node>) -> Trace {
-    let mut path = HashMap::new();
-    let mut current = destination;
-    let mut rank = Rank::MAX;
-    path.insert(current, rank);
-    let limit = trace_limit();
-    while path.len() < limit
-        && let Some(&next) = parent.get(&current)
-    {
-        current = next;
-        rank -= 1;
-        path.insert(current, rank);
-    }
-    path
-}
-
-pub(crate) fn reconstruct_indexed_trace_path(destination: Node, parent: &[Option<Node>], cols: usize) -> Trace {
-    let mut path = HashMap::new();
-    let mut current = destination;
-    let mut rank = Rank::MAX;
-    path.insert(current, rank);
-    let limit = trace_limit();
-    while path.len() < limit
-        && let Some(previous) = parent[current.row * cols + current.col]
-    {
-        current = previous;
-        rank -= 1;
-        path.insert(current, rank);
-    }
-    path
-}
-
 pub(crate) fn validate(maze: &Maze, source: Node, destination: Node) {
     validate_node(maze, source);
     validate_node_open(maze, source);
@@ -131,11 +83,6 @@ mod tests {
 
         let path = reconstruct_path(c, &parent);
         assert_eq!(path, vec![a, b, c]);
-
-        let trace = reconstruct_trace_path(c, &parent);
-        assert_eq!(trace.get(&c), Some(&Rank::MAX));
-        assert_eq!(trace.get(&b), Some(&(Rank::MAX - 1)));
-        assert_eq!(trace.get(&a), Some(&(Rank::MAX - 2)));
     }
 
     #[test]
@@ -149,22 +96,6 @@ mod tests {
         parent[c.row * 3 + c.col] = Some(b);
 
         assert_eq!(reconstruct_indexed_path(c, &parent, 3), vec![a, b, c]);
-        let trace = reconstruct_indexed_trace_path(c, &parent, 3);
-        assert_eq!(trace.get(&c), Some(&Rank::MAX));
-        assert_eq!(trace.get(&b), Some(&(Rank::MAX - 1)));
-        assert_eq!(trace.get(&a), Some(&(Rank::MAX - 2)));
-    }
-
-    #[test]
-    fn frontier_only_shortens_traces_and_is_restored() {
-        let f = NodeFactory::new(1, 3);
-        let (a, b) = (f.at(0, 0).unwrap(), f.at(0, 1).unwrap());
-        let parent = HashMap::from([(b, a)]);
-        let short = frontier_only(|| reconstruct_trace_path(b, &parent));
-        assert_eq!(short, HashMap::from([(b, Rank::MAX)]));
-        assert_eq!(reconstruct_trace_path(b, &parent).len(), 2);
-        assert!(std::panic::catch_unwind(|| frontier_only(|| panic!())).is_err());
-        assert_eq!(trace_limit(), usize::MAX);
     }
 
     #[test]

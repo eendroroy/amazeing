@@ -6,7 +6,10 @@ use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main, meas
 use serde::Deserialize;
 use std::hint::black_box;
 
-use amazeing::maze::{BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, Random, UnitShape, generator};
+use amazeing::maze::heuristics::dijkstra_heuristic;
+use amazeing::maze::{
+    BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, OPEN, Random, Terrain, UnitShape, generator, solver,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -56,7 +59,9 @@ criterion_group! {
         bench_generation_a_star_20x30, bench_cycle_addition_small,
         bench_cycle_addition_medium, bench_cycle_addition_large,
         bench_cycle_addition_xlarge, bench_cycle_addition_hexagon,
-        bench_cycle_addition_cairo
+        bench_cycle_addition_cairo, bench_solve_dfs_stream, bench_solve_bfs_stream,
+        bench_generation_dfs_stream, bench_solve_bfs_voronoi, bench_solve_bfs_penrose,
+        bench_solve_dijkstra_terrain
 }
 criterion_main!(benches);
 
@@ -243,6 +248,107 @@ fn bench_cycle_addition_cairo(c: &mut Criterion) {
             },
             criterion::BatchSize::LargeInput,
         )
+    });
+    group.finish();
+}
+
+/// A depth-first maze of this shape grown from the middle, with its first and last open cells.
+fn made(shape: UnitShape, rows: usize, cols: usize) -> (Maze, Node, Node) {
+    let mut maze = Maze::new(shape, rows, cols, BLOCK);
+    let factory = NodeFactory::new(rows, cols);
+    generator::dfs(&mut maze, &mut Random::new(7), &[factory.at(rows / 2, cols / 2).unwrap()], &mut None);
+    let open: Vec<Node> = (0..rows * cols)
+        .filter_map(|index| factory.at(index / cols, index % cols))
+        .filter(|&node| maze[node] == OPEN)
+        .collect();
+    (maze, open[0], open[open.len() - 1])
+}
+
+/// Every step of a solve is handed over, as the app's animation takes them.
+fn bench_solve_dfs_stream(c: &mut Criterion) {
+    let (maze, source, destination) = made(UnitShape::Square, 101, 101);
+    let mut group = configured_group(c, "solve_dfs_stream_101x101");
+    group.bench_function("solve_dfs_stream_101x101", |b| {
+        b.iter(|| {
+            let mut steps = 0usize;
+            solver::dfs_stream(&maze, source, destination, &mut |step| {
+                steps += 1;
+                black_box(step);
+            });
+            black_box(steps)
+        })
+    });
+    group.finish();
+}
+
+fn bench_solve_bfs_stream(c: &mut Criterion) {
+    let (maze, source, destination) = made(UnitShape::Square, 101, 101);
+    let mut group = configured_group(c, "solve_bfs_stream_101x101");
+    group.bench_function("solve_bfs_stream_101x101", |b| {
+        b.iter(|| {
+            let mut steps = 0usize;
+            solver::bfs_stream(&maze, source, destination, &mut |step| {
+                steps += 1;
+                black_box(step);
+            });
+            black_box(steps)
+        })
+    });
+    group.finish();
+}
+
+fn bench_generation_dfs_stream(c: &mut Criterion) {
+    let mut group = configured_group(c, "generation_dfs_stream_101x101");
+    group.bench_function("generation_dfs_stream_101x101", |b| {
+        b.iter_batched(
+            || Maze::new(UnitShape::Square, 101, 101, BLOCK),
+            |mut maze| {
+                let source = NodeFactory::new(101, 101).at(50, 50).unwrap();
+                let mut steps = 0usize;
+                generator::dfs_stream(&mut maze, &mut Random::new(1), &[source], &mut |step| {
+                    steps += 1;
+                    black_box(step);
+                });
+                black_box(steps)
+            },
+            criterion::BatchSize::LargeInput,
+        )
+    });
+    group.finish();
+}
+
+fn bench_solve_bfs_voronoi(c: &mut Criterion) {
+    let (maze, source, destination) = made(UnitShape::Voronoi(3), 60, 60);
+    let mut group = configured_group(c, "solve_bfs_voronoi_60x60");
+    group.bench_function("solve_bfs_voronoi_60x60", |b| {
+        b.iter(|| black_box(solver::bfs(&maze, source, destination, &mut None)))
+    });
+    group.finish();
+}
+
+fn bench_solve_bfs_penrose(c: &mut Criterion) {
+    let (maze, source, destination) = made(UnitShape::Penrose, 60, 60);
+    let mut group = configured_group(c, "solve_bfs_penrose_60x60");
+    group.bench_function("solve_bfs_penrose_60x60", |b| {
+        b.iter(|| black_box(solver::bfs(&maze, source, destination, &mut None)))
+    });
+    group.finish();
+}
+
+fn bench_solve_dijkstra_terrain(c: &mut Criterion) {
+    let (mut maze, source, destination) = made(UnitShape::Square, 101, 101);
+    for row in 0..maze.rows() {
+        for col in 0..maze.cols() {
+            match (row * 7 + col * 3) % 5 {
+                0 => maze.set_terrain(row, col, Terrain::Mud),
+                1 => maze.set_terrain(row, col, Terrain::Water),
+                _ => {}
+            }
+        }
+    }
+    let mut group = configured_group(c, "solve_dijkstra_terrain_101x101");
+    group.bench_function("solve_dijkstra_terrain_101x101", |b| {
+        b.iter(|| black_box(solver::a_star(&maze, source, destination, dijkstra_heuristic, &mut None)))
     });
     group.finish();
 }
