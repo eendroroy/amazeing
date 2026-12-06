@@ -8,6 +8,11 @@
   `drunkards-walk`. All but `ant` and `drunkards-walk` need a square or octagon grid.
 - Six solvers: `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` and `ant-colony`.
 
+### Changed
+
+- **Generate** in the app no longer waits for picked ends. Without a start it grows from the cell nearest the middle,
+  and without a goal the goal is the cell farthest from the start. Only `a-star` needs a goal picked first.
+
 ## 0.11.1
 
 ### Changed

@@ -3,7 +3,9 @@
 //! A code starting `r1` holds the settings and seed of a generated maze; one starting `m1` holds
 //! the cells of a maze themselves, for mazes drawn or changed by hand.
 
-use crate::engine::{GenerateOptions, Routes, blank_maze, farthest_pair, generate_maze, middle_cell};
+use crate::engine::{
+    GenerateOptions, Routes, blank_maze, farthest_pair, from_middle, generate_maze, inner_cells, start_cell,
+};
 use crate::gui::forms::{CreateForm, MAX_SIDE};
 use crate::gui::presets::{name_of, parse};
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Terrain, UnitShape, VOID};
@@ -83,26 +85,11 @@ impl Recipe {
     pub(super) fn build(&self) -> Result<Challenge, String> {
         let form = &self.form;
         let mut maze = blank_maze(form.shape, form.rows, form.cols, 1.0);
-        let middle = (maze.rows() / 2, maze.cols() / 2);
-        let factory = NodeFactory::new(maze.rows(), maze.cols());
-        let from_middle = |node: &Node| node.row.abs_diff(middle.0).pow(2) + node.col.abs_diff(middle.1).pow(2);
-        // Some generators can only start from a cell with all its neighbours.
-        let inner: Vec<Node> = (0..maze.rows() * maze.cols())
-            .filter_map(|i| factory.at(i / maze.cols(), i % maze.cols()))
-            .filter(|&node| {
-                maze[node] == BLOCK && node.neighbours_block_iter(&maze, &form.shape).count() == form.shape.sides(node)
-            })
-            .collect();
-        let source = inner
-            .iter()
-            .copied()
-            .min_by_key(from_middle)
-            .or_else(|| middle_cell(&maze))
-            .ok_or("the grid is empty")?;
-        let destination = form
-            .generator
-            .needs_destination()
-            .then(|| inner.iter().copied().max_by_key(from_middle).unwrap_or(source));
+        let source = start_cell(&maze).ok_or("the grid is empty")?;
+        let destination = form.generator.needs_destination().then(|| {
+            let inner = inner_cells(&maze);
+            inner.into_iter().max_by_key(|&node| from_middle(&maze, node)).unwrap_or(source)
+        });
         if let Some(reason) = form.generator.refusal(&maze, 1) {
             return Err(format!("{} {reason}.", form.generator));
         }

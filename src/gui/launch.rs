@@ -93,6 +93,7 @@ impl App {
                 sources: vec![start],
                 destination: Some(goal),
             };
+            session.auto_goal = false;
         }
     }
 

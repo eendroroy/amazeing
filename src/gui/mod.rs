@@ -1238,13 +1238,9 @@ mod tests {
         (app.create.rows, app.create.cols) = (9, 9);
         let ctx = egui::Context::default();
         app.new_grid();
-        assert!(app.build_refusal().unwrap().contains("start"));
-        app.generate_maze(false);
-        assert!(app.session.as_ref().unwrap().draft, "no start, no maze");
+        assert!(app.build_refusal().is_none(), "no picks are needed");
         app.pick_end((4, 4), false);
-        assert!(app.build_refusal().unwrap().contains("goal"));
-        app.generate_maze(false);
-        assert!(app.session.as_ref().unwrap().draft, "no goal, no maze");
+        assert!(app.build_refusal().is_none(), "nor a goal");
         app.pick_end((4, 4), true);
         assert!(app.build_refusal().unwrap().contains("apart"));
         app.pick_end((8, 8), true);

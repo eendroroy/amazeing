@@ -5,8 +5,8 @@ use crate::cli::ColorScheme;
 use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::{
     GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Play, Progress, Selection, SolveOptions,
-    SolveReport, SolverKind, Solving, apply_mask, blank_maze, generate_maze, heat, maze_stats, place_chaser,
-    place_keys, solve_maze, solve_report, tour, visible,
+    SolveReport, SolverKind, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats,
+    place_chaser, place_keys, solve_maze, solve_report, tour, visible,
 };
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::Canvas;
@@ -62,6 +62,8 @@ pub(super) struct Session {
     /// The file the maze was loaded from or last saved to.
     pub(super) path: Option<PathBuf>,
     pub(super) selection: Selection,
+    /// Whether the goal was chosen by the app rather than picked, so a new maze may choose again.
+    pub(super) auto_goal: bool,
     /// A blank grid waiting to be generated.
     pub(super) draft: bool,
     /// Whether the maze differs from the file at `path`.
@@ -115,6 +117,7 @@ impl Session {
             canvas,
             path,
             selection: Selection::default(),
+            auto_goal: false,
             draft,
             unsaved: false,
             run: Run::Idle,
@@ -618,6 +621,7 @@ impl Session {
 
     pub(super) fn clear_selection(&mut self) {
         self.selection = Selection::default();
+        self.auto_goal = false;
         self.stop();
     }
 
@@ -628,6 +632,7 @@ impl Session {
         }
         let Some(node) = self.canvas.node(row, col) else { return };
         self.selection.pick_for_generation(node, self.canvas.maze[node], as_destination);
+        self.auto_goal &= !as_destination;
         self.redraw();
     }
 
@@ -644,6 +649,7 @@ impl Session {
         {
             return;
         }
+        self.auto_goal &= !as_destination;
         self.solve(options);
     }
 
@@ -685,8 +691,8 @@ impl Session {
             return;
         }
         let mut maze = self.canvas.maze.clone();
-        generate_maze(&mut maze, &self.selection.sources, self.selection.destination, &options);
-        self.finish_generation(maze);
+        let goal = generate_maze(&mut maze, &self.selection.sources, self.selection.destination, &options);
+        self.finish_generation(maze, goal);
     }
 
     pub(super) fn animate_generate(&mut self, options: GenerateOptions) {
@@ -703,20 +709,38 @@ impl Session {
         }
     }
 
-    fn finish_generation(&mut self, maze: Maze) {
+    /// Shows a made maze. `made_for` is the goal the engine kept its routes to, if it chose one.
+    fn finish_generation(&mut self, maze: Maze, made_for: Option<Node>) {
         self.canvas.set_maze(maze);
         self.stats = None;
         self.owed = 0;
         self.history.clear();
         // An end the maze could not reach stays a wall, and cannot be solved from.
         let maze = &self.canvas.maze;
-        let before = self.selection.sources.len() + usize::from(self.selection.destination.is_some());
+        let starts = self.selection.sources.len();
         self.selection.sources.retain(|&node| maze[node] == OPEN);
-        if self.selection.destination.is_some_and(|node| maze[node] != OPEN) {
-            self.selection.destination = None;
+        let start_dropped = self.selection.sources.len() < starts;
+        // Without a goal of its own, the maze gets the cell farthest from the start.
+        let picked = self.selection.destination;
+        let goal_dropped = picked.is_some_and(|node| maze[node] != OPEN);
+        let goal = picked
+            .or(made_for)
+            .filter(|&node| maze[node] == OPEN)
+            .or_else(|| self.selection.source().and_then(|source| farthest_from(maze, source)));
+        self.auto_goal = goal.is_some() && goal != picked;
+        self.selection.destination = goal;
+        let mut notes = vec![];
+        if start_dropped {
+            notes.push("A start could not be opened, so it was dropped.");
         }
-        let after = self.selection.sources.len() + usize::from(self.selection.destination.is_some());
-        self.message = (after < before).then(|| "A start or goal could not be opened, so it was dropped.".to_owned());
+        if goal_dropped {
+            notes.push(if goal.is_some() {
+                "The goal could not be opened, so the cell farthest from the start is the goal instead."
+            } else {
+                "The goal could not be opened, so it was dropped."
+            });
+        }
+        self.message = (!notes.is_empty()).then(|| notes.join(" "));
         self.canvas.apply(&self.selection.marks());
         self.draft = false;
         self.unsaved = true;
@@ -777,8 +801,8 @@ impl Session {
                     match progress {
                         Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
                         Progress::Running => {}
-                        Progress::Finished(maze) => {
-                            self.finish_generation(maze);
+                        Progress::Finished(made) => {
+                            self.finish_generation(made.maze, made.goal);
                             break;
                         }
                         Progress::Failed => {

@@ -38,6 +38,33 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
     maze
 }
 
+/// How far `node` lies from the middle row and column, squared.
+pub(crate) fn from_middle(maze: &Maze, node: Node) -> usize {
+    node.row.abs_diff(maze.rows() / 2).pow(2) + node.col.abs_diff(maze.cols() / 2).pow(2)
+}
+
+/// Blank cells whose neighbours are all blank too. Some generators can only start from one.
+pub(crate) fn inner_cells(maze: &Maze) -> Vec<Node> {
+    let factory = NodeFactory::new(maze.rows(), maze.cols());
+    (0..maze.rows() * maze.cols())
+        .filter_map(|index| factory.at(index / maze.cols(), index % maze.cols()))
+        .filter(|&node| {
+            maze[node] == BLOCK
+                && node.neighbours_block_iter(maze, &maze.unit_shape).count() == maze.unit_shape.sides(node)
+        })
+        .collect()
+}
+
+/// Where a generation starts unless told otherwise: the inner cell nearest the middle, or else
+/// the blank cell nearest it.
+pub(crate) fn start_cell(maze: &Maze) -> Option<Node> {
+    let inner = inner_cells(maze);
+    inner
+        .into_iter()
+        .min_by_key(|&node| from_middle(maze, node))
+        .or_else(|| middle_cell(maze))
+}
+
 /// The blank cell closest to the middle of the grid.
 pub(crate) fn middle_cell(maze: &Maze) -> Option<Node> {
     let (row, col) = match maze.unit_shape {

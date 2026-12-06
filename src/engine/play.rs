@@ -183,6 +183,15 @@ fn reachable(maze: &Maze, from: Node, seen: &mut [bool]) -> Vec<Node> {
     found
 }
 
+/// The open cell the most steps from `from`, if `from` is open and reaches another.
+pub(crate) fn farthest_from(maze: &Maze, from: Node) -> Option<Node> {
+    if maze[from] != OPEN {
+        return None;
+    }
+    let mut seen = vec![false; maze.rows() * maze.cols()];
+    reachable(maze, from, &mut seen).last().copied().filter(|&goal| goal != from)
+}
+
 /// Two cells far apart in the largest connected part of the maze, if it has two cells.
 pub(crate) fn farthest_pair(maze: &Maze) -> Option<(Node, Node)> {
     let factory = NodeFactory::new(maze.rows(), maze.cols());

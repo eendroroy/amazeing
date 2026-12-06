@@ -1,4 +1,4 @@
-use crate::engine::dispatch::{GenerateOptions, generation_run};
+use crate::engine::dispatch::{GenerateOptions, Made, generation_run};
 use crate::engine::playback::{Playback, Progress};
 use crate::engine::{Mark, Marks, Selection};
 use crate::maze::{Maze, Node, Trace};
@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 /// An animated maze generation.
 #[derive(Default)]
 pub(crate) struct Generation {
-    playback: Playback<Maze>,
+    playback: Playback<Made>,
     /// One trace per walker, keyed by the walker's root.
     walkers: HashMap<Node, Trace>,
     /// The most recently visited cell, used as the centre of visual effects.
@@ -49,7 +49,7 @@ impl Generation {
         true
     }
 
-    pub(crate) fn poll(&mut self, max_steps: usize, selection: &Selection) -> (Marks, Progress<Maze>) {
+    pub(crate) fn poll(&mut self, max_steps: usize, selection: &Selection) -> (Marks, Progress<Made>) {
         let mut marks = vec![];
         let progress = self.playback.poll(max_steps, |step| {
             if let Some(frontier) = apply_step(step, &mut self.walkers, selection, &mut marks) {
@@ -137,7 +137,7 @@ mod tests {
             painted += marks.len();
             match progress {
                 Progress::Running => std::thread::yield_now(),
-                Progress::Finished(maze) => break maze,
+                Progress::Finished(made) => break made.maze,
                 Progress::Failed => panic!("generation failed"),
             }
         };

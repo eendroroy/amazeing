@@ -1,4 +1,4 @@
-use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind};
+use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind, farthest_from};
 use crate::maze::automaton::{self, Rule};
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
@@ -205,15 +205,25 @@ pub(super) fn spawn_all_paths(
     receiver
 }
 
-/// Generates, showing each step to `steps`. A generator that needs a destination requires
-/// `destination`.
+/// A finished generation.
+pub(crate) struct Made {
+    pub(crate) maze: Maze,
+    /// The goal the maze was made for: the one asked for, or one chosen for a limit on routes.
+    pub(crate) goal: Option<Node>,
+}
+
+/// Generates, showing each step to `steps`, and returns the goal the maze was made for. A
+/// generator that needs a destination requires `destination`.
+///
+/// Without a destination, a limit on routes is kept between the first source and the open cell
+/// farthest from it once the maze is carved.
 async fn generate_with(
     maze: &mut Maze,
     sources: &[Node],
     destination: Option<Node>,
     options: GenerateOptions,
     steps: &Emitter,
-) {
+) -> Option<Node> {
     let (heuristic, jumble) = (options.heuristic, options.jumble_factor);
     let random = &mut Random::new(options.seed);
     match options.generator {
@@ -265,6 +275,10 @@ async fn generate_with(
             }
         }
     }
+    let destination = destination.or_else(|| match options.routes {
+        Routes::AsMade => None,
+        Routes::UpTo(_) => sources.first().and_then(|&source| farthest_from(maze, source)),
+    });
     add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
     braid_requested(maze, random, sources, destination, options.braid);
     thin_requested(maze, random, sources, destination, options.sparse);
@@ -275,10 +289,16 @@ async fn generate_with(
         }
     }
     scatter_terrain(maze, options.seed, options.terrain);
+    destination
 }
 
-/// Generates in one go.
-pub(crate) fn generate_maze(maze: &mut Maze, sources: &[Node], destination: Option<Node>, options: &GenerateOptions) {
+/// Generates in one go, returning the goal the maze was made for.
+pub(crate) fn generate_maze(
+    maze: &mut Maze,
+    sources: &[Node],
+    destination: Option<Node>,
+    options: &GenerateOptions,
+) -> Option<Node> {
     finished(async |steps| generate_with(maze, sources, destination, *options, steps).await)
 }
 
@@ -288,10 +308,10 @@ pub(super) fn generation_run(
     sources: Vec<Node>,
     destination: Option<Node>,
     options: GenerateOptions,
-) -> Run<Maze> {
+) -> Run<Made> {
     Run::new(async move |steps| {
-        generate_with(&mut maze, &sources, destination, options, steps).await;
-        maze
+        let goal = generate_with(&mut maze, &sources, destination, options, steps).await;
+        Made { maze, goal }
     })
 }
 
@@ -303,7 +323,7 @@ pub(super) fn generate_maze_stream(
     destination: Option<Node>,
     options: &GenerateOptions,
     emit: &mut dyn FnMut(Trace),
-) {
+) -> Option<Node> {
     streamed(emit, async |steps| generate_with(maze, sources, destination, *options, steps).await)
 }
 
@@ -1045,6 +1065,29 @@ mod tests {
     }
 
     /// Every step of a run taken one at a time, and its result.
+    #[test]
+    fn a_maze_without_a_goal_keeps_its_route_limit_to_the_farthest_cell() {
+        let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
+        let mut looped = false;
+        for generator in [GeneratorKind::Dfs, GeneratorKind::Cellular, GeneratorKind::DrunkardsWalk] {
+            let blank = Maze::new(UnitShape::Square, 15, 15, BLOCK);
+            let mut plain = blank.clone();
+            assert_eq!(generate_maze(&mut plain, &[source], None, &generate_options(generator)), None);
+            let limited = GenerateOptions {
+                routes: Routes::UpTo(1),
+                ..generate_options(generator)
+            };
+            let mut maze = blank.clone();
+            let goal = generate_maze(&mut maze, &[source], None, &limited);
+            let goal = goal.unwrap_or_else(|| panic!("{generator}"));
+            assert!(goal != source && maze[goal] == OPEN, "{generator}");
+            assert_eq!(solve_all_paths(&maze, source, goal, 10).paths.len(), 1, "{generator}");
+            // The limit took routes away that the generator made.
+            looped |= solve_all_paths(&plain, source, goal, 10).paths.len() > 1;
+        }
+        assert!(looped);
+    }
+
     fn stepped<T: 'static>(mut run: Run<T>) -> (Vec<Trace>, T) {
         let mut traces = vec![];
         loop {
@@ -1070,7 +1113,7 @@ mod tests {
                 let mut traces = vec![];
                 generate_maze_stream(&mut maze, &[source], Some(destination), &options, &mut |t| traces.push(t));
                 let (steps, made) = stepped(generation_run(blank, vec![source], Some(destination), options));
-                assert_eq!(made.data, maze.data, "{shape} {generator}");
+                assert_eq!(made.maze.data, maze.data, "{shape} {generator}");
                 assert!(steps == traces, "{shape} {generator}");
             }
             let (maze, source, destination) = looped(shape, 1, 11);

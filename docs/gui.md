@@ -75,9 +75,11 @@ type its path in **Folder** and press `Enter`. You can also drop a maze file on 
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
    the same shape, size, settings and sources; otherwise each generation draws a new seed.
-4. Pick a start with the **Start** tool and a goal with the **Goal** tool (or `Shift`+click); **Generate** stays off
-   until there are both. Click more cells with **Start** to grow from several, or one again to remove it. The route runs
-   from the first start. A new shape or size clears the picks.
+4. Pick a start with the **Start** tool and a goal with the **Goal** tool (or `Shift`+click), or leave them to the app.
+   Without a start, the maze grows from the cell nearest the middle. Without a goal, the goal is the cell farthest from
+   the start once the maze is made, and making the maze again chooses it again. Only `a-star`, which heads for its
+   goal, needs one picked first. Click more cells with **Start** to grow from several, or one again to remove it. The
+   route runs from the first start. A new shape or size clears the picks.
 5. Set **Alternate routes** (0 to 10) for how many routes from start to goal there may be besides the first. 0 leaves
    exactly one. A higher number is a limit, not a promise: there are fewer where the maze has no room. With **Extra
    loops** or **Braid** set under **More options**, no limit applies.

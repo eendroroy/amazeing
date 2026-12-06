@@ -15,7 +15,9 @@ mod solving;
 mod stats;
 
 pub(crate) use blank::blank_maze;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use blank::middle_cell;
+pub(crate) use blank::{from_middle, inner_cells, start_cell};
 pub(crate) use dispatch::{
     DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Routes, SolveOptions, generate_maze, solve_maze,
 };
@@ -24,7 +26,7 @@ pub(crate) use heat::{Heat, HeatKind, heat};
 pub(crate) use mark::{Mark, Marks};
 pub(crate) use mask::{apply_mask, load_mask};
 pub(crate) use order::visit_order;
-pub(crate) use play::{FOLLOWERS, Play, farthest_pair, place_chaser, place_keys, tour, visible};
+pub(crate) use play::{FOLLOWERS, Play, farthest_from, farthest_pair, place_chaser, place_keys, tour, visible};
 pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind};
 pub(crate) use selection::Selection;

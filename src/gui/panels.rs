@@ -4,7 +4,7 @@ use super::menus::{Tool, Window};
 use super::pickers;
 use super::race::{MAX_LANES, Race};
 use super::{App, Discard, Tab};
-use crate::engine::{SolveReport, SolverKind, ratio, solve_report};
+use crate::engine::{SolveReport, SolverKind, ratio, solve_report, start_cell};
 use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
@@ -122,9 +122,11 @@ impl App {
         }
     }
 
-    /// Why Generate cannot run, if it cannot.
+    /// Why Generate cannot run, if it cannot. Without picks it starts near the middle, and only a
+    /// generator that heads for the goal needs one picked.
     pub(super) fn build_refusal(&self) -> Option<String> {
         let options = self.create.options();
+        let generator = options.generator;
         let session = self
             .session
             .as_ref()
@@ -133,19 +135,19 @@ impl App {
             if session.is_running() {
                 return Some("A run is in progress; Reset stops it.".to_owned());
             }
-            if let Some(reason) = options.generator.refusal(&session.canvas.maze, session.selection.sources.len()) {
-                return Some(format!("{} {reason}.", options.generator));
+            let sources = session.selection.sources.len().max(1);
+            if let Some(reason) = generator.refusal(&session.canvas.maze, sources) {
+                return Some(format!("{generator} {reason}."));
             }
         }
         // The picks belong to the grid made from these settings.
         let Some(session) = session else {
-            return Some("Press New blank grid, then pick a start.".to_owned());
+            let needs = generator.needs_destination();
+            return needs.then(|| format!("{generator} heads for a goal: press New blank grid, then pick one."));
         };
-        if session.selection.sources.is_empty() {
-            return Some("Pick a start with the Start tool.".to_owned());
-        }
         let Some(goal) = session.selection.destination else {
-            return Some("Pick a goal with the Goal tool.".to_owned());
+            let needs = generator.needs_destination();
+            return needs.then(|| format!("{generator} heads for a goal: pick one with the Goal tool."));
         };
         session
             .selection
@@ -154,30 +156,55 @@ impl App {
             .then(|| "Pick a goal apart from the start.".to_owned())
     }
 
+    /// Where Generate will start and end when nothing is picked.
+    fn build_hint(&self) -> Option<&'static str> {
+        let session = self
+            .session
+            .as_ref()
+            .filter(|_| self.shown_grid.as_ref() == Some(&self.grid_key()));
+        let selection = session.map(|session| &session.selection);
+        let started = selection.is_some_and(|selection| !selection.sources.is_empty());
+        let aimed = selection.is_some_and(|selection| selection.destination.is_some());
+        match (started, aimed) {
+            (false, false) => Some("Starts near the middle and ends at the farthest cell, unless you pick the ends."),
+            (false, true) => Some("Starts near the middle, unless you pick a start."),
+            (true, false) => Some("Ends at the cell farthest from the start, unless you pick a goal."),
+            (true, true) => None,
+        }
+    }
+
     /// Makes a maze from the settings, making the blank grid first if need be.
     pub(super) fn generate_maze(&mut self, animate: bool) {
         self.notice = None;
         let reuse =
             self.shown_grid.as_ref() == Some(&self.grid_key()) && self.session.as_ref().is_some_and(|s| s.draft);
         if !reuse {
-            // Picks carry over to a grid of the same make.
+            // Picks carry over to a grid of the same make; a goal the app chose is chosen again.
             let picks = (self.shown_grid.as_ref() == Some(&self.grid_key()))
-                .then(|| self.session.as_ref().map(|s| s.selection.clone()))
+                .then(|| self.session.as_ref().map(|s| (s.selection.clone(), s.auto_goal)))
                 .flatten();
             if !self.new_grid() {
                 return;
             }
-            if let (Some(picks), Some(session)) = (picks, &mut self.session) {
+            if let (Some((picks, auto_goal)), Some(session)) = (picks, &mut self.session) {
                 for node in picks.sources {
                     session.pick_for_generation((node.row, node.col), false);
                 }
-                if let Some(node) = picks.destination {
+                if let Some(node) = picks.destination.filter(|_| !auto_goal) {
                     session.pick_for_generation((node.row, node.col), true);
                 }
             }
         }
         let Some(session) = &mut self.session else { return };
-        if session.selection.sources.is_empty() || session.selection.destination.is_none() {
+        if session.selection.sources.is_empty()
+            && let Some(start) = start_cell(&session.canvas.maze)
+        {
+            session.pick_for_generation((start.row, start.col), false);
+        }
+        let generator = self.create.generator;
+        if session.selection.sources.is_empty()
+            || (generator.needs_destination() && session.selection.destination.is_none())
+        {
             return;
         }
         let options = self.create.next_options();
@@ -212,6 +239,8 @@ impl App {
             .show(ui, |ui| self.create.more_ui(ui));
         if let Some(reason) = self.build_refusal() {
             ui.label(reason);
+        } else if let Some(hint) = self.build_hint() {
+            ui.weak(hint);
         }
         // A new shape or size shows at once, unless hand drawing would be lost.
         let resized = before != (self.create.shape, self.create.rows, self.create.cols);
