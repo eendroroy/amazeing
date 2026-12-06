@@ -708,6 +708,15 @@ impl Session {
         self.stats = None;
         self.owed = 0;
         self.history.clear();
+        // An end the maze could not reach stays a wall, and cannot be solved from.
+        let maze = &self.canvas.maze;
+        let before = self.selection.sources.len() + usize::from(self.selection.destination.is_some());
+        self.selection.sources.retain(|&node| maze[node] == OPEN);
+        if self.selection.destination.is_some_and(|node| maze[node] != OPEN) {
+            self.selection.destination = None;
+        }
+        let after = self.selection.sources.len() + usize::from(self.selection.destination.is_some());
+        self.message = (after < before).then(|| "A start or goal could not be opened, so it was dropped.".to_owned());
         self.canvas.apply(&self.selection.marks());
         self.draft = false;
         self.unsaved = true;

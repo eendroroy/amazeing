@@ -5,6 +5,8 @@ mod capture;
 mod effects;
 mod files;
 mod forms;
+#[cfg(test)]
+mod frames;
 mod history;
 mod hit_grid;
 mod launch;
@@ -847,6 +849,13 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.frame(ui);
+    }
+}
+
+impl App {
+    /// One frame of the whole window.
+    fn frame(&mut self, ui: &mut egui::Ui) {
         self.take_dropped_file(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);

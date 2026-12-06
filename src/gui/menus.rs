@@ -120,7 +120,7 @@ impl App {
         super::race_fit(self.race.as_mut());
     }
 
-    fn file_menu(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn file_menu(&mut self, ui: &mut egui::Ui) {
         #[cfg(not(target_arch = "wasm32"))]
         if ui.button("Open…").clicked() {
             self.open_dialog(ui.ctx());
@@ -158,7 +158,7 @@ impl App {
         }
     }
 
-    fn edit_menu(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn edit_menu(&mut self, ui: &mut egui::Ui) {
         let undo = self.session.as_ref().is_some_and(|s| s.can_undo());
         let redo = self.session.as_ref().is_some_and(|s| s.can_redo());
         if ui.add_enabled(undo, egui::Button::new("Undo")).clicked()
@@ -185,7 +185,7 @@ impl App {
         }
     }
 
-    fn view_menu(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn view_menu(&mut self, ui: &mut egui::Ui) {
         ui.checkbox(&mut self.show_perimeter, "Perimeter");
         ui.menu_button("Heatmap", |ui| {
             let before = self.solve.heatmap;

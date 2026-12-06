@@ -1,0 +1,389 @@
+//! Runs whole frames of the window without opening one, so every panel, menu and canvas is drawn.
+
+use super::menus::{Tool, Window};
+use super::{App, Launch, Options, Tab, settings};
+use crate::engine::{HeatKind, SolverKind};
+use crate::maze::{Maze, OPEN, UnitShape};
+use eframe::egui;
+use std::path::PathBuf;
+
+/// A window of this size, in points.
+const SCREEN: (f32, f32) = (1200.0, 800.0);
+
+/// Runs a frame and drops its textures, which nothing paints here.
+fn run(ctx: &egui::Context, input: egui::RawInput, ui: impl FnMut(&mut egui::Ui)) {
+    ctx.run_ui(input, ui).textures_delta.clear();
+}
+
+struct Window_ {
+    ctx: egui::Context,
+    time: f64,
+}
+
+impl Window_ {
+    fn new() -> Self {
+        Self {
+            ctx: egui::Context::default(),
+            time: 0.0,
+        }
+    }
+
+    /// One frame with these events and modifiers.
+    fn frame(&mut self, app: &mut App, events: Vec<egui::Event>, _modifiers: egui::Modifiers) {
+        self.time += 0.05;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SCREEN.0, SCREEN.1))),
+            time: Some(self.time),
+            events,
+            ..Default::default()
+        };
+        run(&self.ctx, input, |ui| app.frame(ui));
+    }
+
+    /// A few quiet frames, so animations tick and layouts settle.
+    fn settle(&mut self, app: &mut App, frames: usize) {
+        for _ in 0..frames {
+            self.frame(app, vec![], egui::Modifiers::NONE);
+        }
+    }
+
+    fn press(&mut self, app: &mut App, key: egui::Key, modifiers: egui::Modifiers) {
+        let event = |pressed| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers,
+        };
+        self.frame(app, vec![event(true), event(false)], modifiers);
+    }
+
+    fn click(&mut self, app: &mut App, at: egui::Pos2, modifiers: egui::Modifiers) {
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers,
+        };
+        self.frame(app, vec![egui::Event::PointerMoved(at)], modifiers);
+        self.frame(app, vec![button(true)], modifiers);
+        self.frame(app, vec![button(false)], modifiers);
+    }
+
+    /// Drags across the points, one frame each.
+    fn drag(&mut self, app: &mut App, points: &[egui::Pos2]) {
+        let (first, last) = (points[0], points[points.len() - 1]);
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.frame(app, vec![egui::Event::PointerMoved(first), button(first, true)], egui::Modifiers::NONE);
+        for &point in &points[1..] {
+            self.frame(app, vec![egui::Event::PointerMoved(point)], egui::Modifiers::NONE);
+        }
+        self.frame(app, vec![button(last, false)], egui::Modifiers::NONE);
+    }
+}
+
+/// Changes tab as the tab buttons do.
+fn go(app: &mut App, tab: Tab) {
+    let before = app.tab;
+    app.tab = tab;
+    app.enter_tab(before);
+}
+
+fn app() -> App {
+    let options = Options {
+        maze: None,
+        scheme: None,
+        launch: Launch::Open,
+    };
+    App::new(options, settings::Settings::default())
+}
+
+/// An app showing a made maze of this shape with both ends picked.
+fn solved(shape: UnitShape) -> App {
+    let mut app = app();
+    (app.create.shape, app.create.rows, app.create.cols) = (shape, 11, 11);
+    app.new_grid();
+    let canvas = &app.session.as_ref().unwrap().canvas;
+    let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
+    let cells: Vec<(usize, usize)> = (0..rows)
+        .flat_map(|row| (0..cols).map(move |col| (row, col)))
+        .filter(|&(row, col)| canvas.node(row, col).is_some())
+        .collect();
+    let (first, last) = (cells[0], cells[cells.len() - 1]);
+    app.pick_end(first, false);
+    app.pick_end(last, true);
+    app.generate_maze(false);
+    app
+}
+
+#[test]
+fn every_tab_draws_a_frame_in_each_state() {
+    let mut window = Window_::new();
+    let mut app = app();
+    window.settle(&mut app, 2);
+    for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+        go(&mut app, tab);
+        window.settle(&mut app, 2);
+    }
+
+    // A blank grid being drawn on.
+    (app.create.rows, app.create.cols) = (9, 9);
+    app.new_grid();
+    for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+        go(&mut app, tab);
+        window.settle(&mut app, 2);
+    }
+
+    // A made maze, solved, with a heatmap and every path.
+    let mut app = solved(UnitShape::Square);
+    app.solve.heatmap = Some(HeatKind::Order);
+    app.solve.all_paths = true;
+    for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+        go(&mut app, tab);
+        window.settle(&mut app, 3);
+    }
+    app.solve.heatmap = Some(HeatKind::Distance);
+    go(&mut app, Tab::Solve);
+    app.resolve();
+    window.settle(&mut app, 3);
+
+    // A watched run, paused and resumed.
+    app.watch_solve();
+    window.settle(&mut app, 4);
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 2);
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 20);
+
+    // A race between solvers, with the results and statistics shown.
+    app.compare = vec![SolverKind::Bfs, SolverKind::AStar];
+    app.start_race();
+    window.settle(&mut app, 6);
+    app.window = Some(Window::Statistics);
+    window.settle(&mut app, 2);
+    app.watch_solve();
+    window.settle(&mut app, 20);
+}
+
+#[test]
+fn every_shape_draws_on_every_tab() {
+    let mut window = Window_::new();
+    for shape in UnitShape::ALL {
+        let mut app = solved(shape);
+        for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+            go(&mut app, tab);
+            window.settle(&mut app, 2);
+        }
+        go(&mut app, Tab::Solve);
+        app.watch_solve();
+        window.settle(&mut app, 4);
+    }
+}
+
+#[test]
+fn a_walk_draws_with_keys_a_chaser_a_rival_and_fog() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Play);
+    (app.play.keys, app.play.fog, app.play.radius) = (2, true, 3);
+    app.play.chaser = Some(SolverKind::Bfs);
+    app.play.rival = Some(SolverKind::AStar);
+    let modes = app.modes();
+    let session = app.session.as_mut().unwrap();
+    session.modes = modes;
+    session.start_play();
+    window.settle(&mut app, 4);
+    for key in [egui::Key::ArrowRight, egui::Key::ArrowDown, egui::Key::ArrowLeft, egui::Key::ArrowUp] {
+        window.press(&mut app, key, egui::Modifiers::NONE);
+    }
+    window.settle(&mut app, 30);
+}
+
+#[test]
+fn the_menus_draw_with_and_without_a_maze() {
+    let mut window = Window_::new();
+    for made in [false, true] {
+        let mut app = if made { solved(UnitShape::Hexagon) } else { app() };
+        window.settle(&mut app, 1);
+        for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+            go(&mut app, tab);
+            run(&window.ctx, egui::RawInput::default(), |ui| {
+                app.file_menu(ui);
+                app.edit_menu(ui);
+                app.view_menu(ui);
+                app.menu_bar(ui);
+            });
+        }
+        if made {
+            app.session.as_mut().unwrap().clear_selection();
+            run(&window.ctx, egui::RawInput::default(), |ui| app.edit_menu(ui));
+        }
+    }
+}
+
+#[test]
+fn every_window_draws() {
+    let mut window = Window_::new();
+    for made in [false, true] {
+        let mut app = if made { solved(UnitShape::Square) } else { app() };
+        for open in [Window::Library, Window::Save, Window::Presets, Window::Code, Window::Statistics, Window::Help] {
+            app.window = Some(open);
+            window.settle(&mut app, 2);
+        }
+    }
+}
+
+#[test]
+fn shortcuts_change_tools_and_start_runs() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Build);
+    window.settle(&mut app, 1);
+    for (tool, _, key) in Tool::ALL {
+        window.press(&mut app, key, egui::Modifiers::NONE);
+        assert_eq!(app.tool == tool, app.tools().any(|(t, _, _)| t == tool) || tool == Tool::Pan, "{tool:?}");
+    }
+    // Space watches on each tab; the same key pauses and resumes.
+    for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+        go(&mut app, tab);
+        window.press(&mut app, egui::Key::Space, egui::Modifiers::NONE);
+        window.settle(&mut app, 3);
+        window.press(&mut app, egui::Key::Space, egui::Modifiers::NONE);
+        window.settle(&mut app, 3);
+    }
+    // Undo and redo, fit, and the race keys.
+    let command = egui::Modifiers::COMMAND;
+    go(&mut app, Tab::Build);
+    window.press(&mut app, egui::Key::Z, command);
+    window.press(&mut app, egui::Key::Z, egui::Modifiers { shift: true, ..command });
+    go(&mut app, Tab::Solve);
+    app.compare = vec![SolverKind::Bfs];
+    app.start_race();
+    window.settle(&mut app, 3);
+    for key in [egui::Key::Space, egui::Key::R, egui::Key::Num0, egui::Key::Space] {
+        window.press(&mut app, key, egui::Modifiers::NONE);
+        window.settle(&mut app, 2);
+    }
+}
+
+#[test]
+fn clicks_pick_the_ends_and_strokes_draw_cells() {
+    let mut window = Window_::new();
+    let mut app = app();
+    (app.create.rows, app.create.cols) = (9, 9);
+    app.new_grid();
+    window.settle(&mut app, 3);
+    let area = app.canvas_area;
+    assert!(area.width() > 100.0);
+    let at = |x: f32, y: f32| egui::pos2(area.min.x + area.width() * x, area.min.y + area.height() * y);
+
+    app.tool = Tool::Start;
+    window.click(&mut app, at(0.3, 0.3), egui::Modifiers::NONE);
+    app.tool = Tool::Goal;
+    window.click(&mut app, at(0.7, 0.7), egui::Modifiers::NONE);
+    app.tool = Tool::Start;
+    window.click(
+        &mut app,
+        at(0.5, 0.5),
+        egui::Modifiers {
+            shift: true,
+            ..Default::default()
+        },
+    );
+    let selection = &app.session.as_ref().unwrap().selection;
+    // Shift adds a second start.
+    assert!(selection.sources.len() == 2 && selection.destination.is_some());
+
+    for tool in [Tool::Open, Tool::Wall, Tool::Mud, Tool::Water, Tool::Erase] {
+        app.tool = tool;
+        let path: Vec<egui::Pos2> = (1..8).map(|i| at(0.1 + 0.1 * i as f32, 0.5)).collect();
+        window.drag(&mut app, &path);
+    }
+    assert!(
+        app.session
+            .as_ref()
+            .unwrap()
+            .canvas
+            .maze
+            .data
+            .iter()
+            .flatten()
+            .any(|&cell| cell == OPEN)
+    );
+    app.tool = Tool::Pan;
+    window.drag(&mut app, &[at(0.4, 0.4), at(0.5, 0.5), at(0.6, 0.6)]);
+
+    // Dragging an end while holding F, on Solve.
+    app.generate_maze(false);
+    go(&mut app, Tab::Solve);
+    window.settle(&mut app, 2);
+    let hold = egui::Event::Key {
+        key: egui::Key::F,
+        physical_key: Some(egui::Key::F),
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    window.frame(&mut app, vec![egui::Event::PointerMoved(at(0.2, 0.2)), hold], egui::Modifiers::NONE);
+    window.frame(&mut app, vec![egui::Event::PointerMoved(at(0.8, 0.8))], egui::Modifiers::NONE);
+}
+
+#[test]
+fn a_walk_moves_by_dragging() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Play);
+    app.session.as_mut().unwrap().start_play();
+    window.settle(&mut app, 3);
+    let area = app.canvas_area;
+    let at = |x: f32, y: f32| egui::pos2(area.min.x + area.width() * x, area.min.y + area.height() * y);
+    window.drag(&mut app, &[at(0.2, 0.2), at(0.3, 0.2), at(0.4, 0.3), at(0.6, 0.6)]);
+}
+
+#[test]
+fn a_close_request_asks_before_discarding() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    app.session.as_mut().unwrap().unsaved = true;
+    window.settle(&mut app, 1);
+    let mut input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SCREEN.0, SCREEN.1))),
+        ..Default::default()
+    };
+    input
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    run(&window.ctx, input, |ui| app.frame(ui));
+    window.settle(&mut app, 2);
+    assert!(app.confirm.is_some());
+}
+
+#[test]
+fn a_maze_opened_by_path_shows() {
+    let mut window = Window_::new();
+    let mut app = app();
+    app.show(PathBuf::from("shown.maze"), Maze::new(UnitShape::Octagon, 5, 5, OPEN));
+    window.settle(&mut app, 3);
+}
+
+#[test]
+fn a_goal_the_maze_could_not_open_is_dropped_instead_of_solved_from() {
+    let mut window = Window_::new();
+    for shape in UnitShape::ALL {
+        let mut app = solved(shape);
+        let session = app.session.as_ref().unwrap();
+        for node in session.selection.sources.iter().chain(&session.selection.destination) {
+            assert_eq!(session.canvas.maze[*node], OPEN, "{shape}");
+        }
+        go(&mut app, Tab::Solve);
+        window.settle(&mut app, 2);
+    }
+}

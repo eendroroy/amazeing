@@ -158,4 +158,65 @@ mod tests {
             }
         }
     }
+
+    /// The area of a polygon, whichever way round its corners go.
+    fn area(corners: &[Point]) -> f32 {
+        let twice: f32 = corners
+            .iter()
+            .zip(corners.iter().cycle().skip(1))
+            .map(|(a, b)| a.0 * b.1 - b.0 * a.1)
+            .sum();
+        twice.abs() / 2.0
+    }
+
+    #[test]
+    fn every_shape_lays_out_cells_with_corners_and_area() {
+        for shape in UnitShape::ALL {
+            for (rows, cols) in [(1, 1), (1, 4), (4, 1), (2, 2), (5, 7), (13, 12)] {
+                let ((width, height), cells) = cell_layout(shape, rows, cols, 1.0);
+                let case = format!("{shape} {rows}x{cols}");
+                assert!(width > 0 && height > 0, "{case}");
+                assert_eq!(cells.len(), rows * cols, "{case}");
+                // The irregular grids leave some places without a cell.
+                let irregular = matches!(shape, UnitShape::Circular | UnitShape::Penrose | UnitShape::Voronoi(_));
+                assert!(irregular || cells.iter().all(|corners| !corners.is_empty()), "{case}");
+                for (index, corners) in cells.iter().enumerate() {
+                    if corners.is_empty() {
+                        assert!(irregular, "{case} cell {index}");
+                        continue;
+                    }
+                    assert!(corners.len() >= 3, "{case} cell {index}");
+                    assert!(corners.iter().all(|p| p.0.is_finite() && p.1.is_finite()), "{case} cell {index}");
+                    assert!(area(corners) > 0.0, "{case} cell {index}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_shape_reports_consistent_measures() {
+        for shape in UnitShape::ALL {
+            let factory = factory_for(shape, 1.0);
+            let case = shape.to_string();
+            let (margin, border, radius) = factory.mbr();
+            let (w, h) = factory.wh();
+            assert!(margin >= 0.0 && border >= 0.0 && radius > 0.0 && w > 0.0 && h > 0.0, "{case}");
+            for (r, c) in [(0, 0), (1, 2), (3, 3)] {
+                assert!(factory.sides(r, c) >= 3.0, "{case}");
+                let (x, y) = factory.xys(r, c);
+                assert!(x.is_finite() && y.is_finite(), "{case}");
+                assert!(factory.rotation(r, c).is_finite(), "{case}");
+            }
+            let (inner_width, inner_height) = factory.inner_dimension(3, 4);
+            let (full_width, full_height) = factory.wh_for(3, 4);
+            assert!(full_width >= inner_width && full_height >= inner_height, "{case}");
+        }
+    }
+
+    #[test]
+    fn voronoi_layouts_differ_by_seed_and_repeat_for_one() {
+        let layout = |seed| cell_layout(UnitShape::Voronoi(seed), 6, 6, 1.0).1;
+        assert_eq!(layout(3), layout(3));
+        assert_ne!(layout(3), layout(4));
+    }
 }

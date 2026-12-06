@@ -788,6 +788,54 @@ mod tests {
     }
 
     #[test]
+    fn walkers_work_from_several_sources_and_around_a_mask() {
+        let factory = NodeFactory::new(31, 31);
+        let sources = [factory.at(2, 2).unwrap(), factory.at(28, 28).unwrap(), factory.at(2, 28).unwrap()];
+        for generator in [GeneratorKind::Ant, GeneratorKind::DrunkardsWalk] {
+            for seed in 0..4 {
+                let mut maze = Maze::new(UnitShape::Square, 31, 31, BLOCK);
+                for row in 10..21 {
+                    for col in 10..21 {
+                        maze[factory.at(row, col).unwrap()] = crate::maze::VOID;
+                    }
+                }
+                let options = GenerateOptions {
+                    seed,
+                    ..generate_options(generator)
+                };
+                generate_maze(&mut maze, &sources, None, &options);
+                let case = format!("{generator} seed {seed}");
+                for &source in &sources {
+                    assert_eq!(maze[source], OPEN, "{case}");
+                }
+                assert!(
+                    (10..21).all(|row| (10..21).all(|col| maze[factory.at(row, col).unwrap()] == crate::maze::VOID)),
+                    "{case}: the mask is left alone"
+                );
+                assert!(crate::engine::maze_stats(&maze).open > 100, "{case}");
+            }
+        }
+    }
+
+    #[test]
+    fn room_generators_cope_with_every_source_and_thin_grids() {
+        for generator in [GeneratorKind::Bsp, GeneratorKind::Fractal, GeneratorKind::Gradient, GeneratorKind::Houston] {
+            for (rows, cols) in [(1, 1), (1, 2), (2, 1), (3, 3), (2, 9), (9, 2), (12, 13)] {
+                let factory = NodeFactory::new(rows, cols);
+                for (row, col) in [(0, 0), (rows - 1, cols - 1), (rows / 2, cols / 2), (0, cols - 1)] {
+                    let source = factory.at(row, col).unwrap();
+                    let mut maze = Maze::new(UnitShape::Square, rows, cols, BLOCK);
+                    generate_maze(&mut maze, &[source], None, &generate_options(generator));
+                    let (open, _, _, reached) = shape_of(&maze);
+                    let case = format!("{generator} {rows}x{cols} from {row},{col}");
+                    assert_eq!(maze[source], OPEN, "{case}");
+                    assert_eq!(reached, open, "{case}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_stronger_lean_makes_gradient_corridors_run_further() {
         let source = NodeFactory::new(41, 41).at(0, 0).unwrap();
         let corridor = |mix| {
