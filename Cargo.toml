@@ -47,6 +47,11 @@ clap_complete = "4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 criterion = "0.8"
 
+# Tests run optimised: the suite walks every algorithm over every shape and is slow without it.
+# Debug assertions and overflow checks stay on, as in the dev profile this inherits from.
+[profile.test]
+opt-level = 2
+
 [[bin]]
 name = "amazeing"
 path = "src/main.rs"
