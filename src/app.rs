@@ -1,20 +1,18 @@
-//! The command line: the window by default, plus commands that need none.
+//! The command line: the window by default, with commands that open a view or need no window.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod common;
-#[cfg(not(target_arch = "wasm32"))]
-mod compare;
 #[cfg(not(target_arch = "wasm32"))]
 mod export;
 #[cfg(not(target_arch = "wasm32"))]
 mod generate;
 #[cfg(not(target_arch = "wasm32"))]
-mod gui;
+mod report;
 #[cfg(not(target_arch = "wasm32"))]
-mod solve;
+mod window;
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::cli::{AmazeingArgs, ArgCommand, GuiArgs};
+use crate::cli::{AmazeingArgs, ArgCommand};
 #[cfg(not(target_arch = "wasm32"))]
 use clap::Parser;
 
@@ -29,11 +27,12 @@ pub fn run() {
 pub fn run() {
     let args = AmazeingArgs::parse();
     match args.command.clone() {
+        Some(ArgCommand::Build(command)) => window::build(&args, command),
+        Some(ArgCommand::Solve(command)) => window::solve(&args, command),
+        Some(ArgCommand::Play(command)) => window::play(&args, command),
+        Some(ArgCommand::Generate(command)) => generate::run(command),
+        Some(ArgCommand::Report(command)) => report::run(command),
         Some(ArgCommand::Export(command)) => export::run(&args, command),
-        Some(ArgCommand::Gui(command)) => gui::run(&args, command),
-        Some(ArgCommand::Generate(command)) => generate::run(&args, command),
-        Some(ArgCommand::Solve(command)) => solve::run(&args, command),
-        Some(ArgCommand::Compare(command)) => compare::run(command),
-        None => gui::run(&args, GuiArgs::default()),
+        None => window::open(&args),
     }
 }

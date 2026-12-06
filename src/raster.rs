@@ -67,7 +67,7 @@ impl Painter {
             }
             _ => cell.saturating_mul((rows * cols) as u64),
         } / 16;
-        let too_large = || "the picture would be too large; use a smaller --zoom".to_owned();
+        let too_large = || "the picture would be too large".to_owned();
         if estimate > MAX_PIXELS * 4 {
             return Err(too_large());
         }

@@ -6,7 +6,8 @@ The app creates, solves and edits mazes in one window.
 
 ```sh
 amazeing                                                       # open the app
-amazeing gui --maze assets/maze/001_005_005_square.maze        # open it on a maze
+amazeing assets/maze/001_005_005_square.maze                   # open it on a maze
+amazeing solve assets/maze/001_005_005_square.maze --start 0,0 --goal 4,4   # open Solve on a route
 ```
 
 ## The window
@@ -112,7 +113,7 @@ the time of one solve. **More statistics** opens a window that adds the shortest
 is, the share of the maze visited, the path per visited cell, turns and branches passed, and on a maze with terrain the
 cost and cheapest cost. Under **About this maze** it gives the open cells, dead ends, junctions, loops and average
 corridor length, then the shortest route's share of the open cells, its turns and the branches off it
-([what these mean](algorithms.md#texture)). `amazeing compare` averages them over many seeds.
+([what these mean](algorithms.md#texture)).
 
 **View ▸ Heatmap** colours cells by the order the solver reached them, or by their distance from the start. It is
 included in an SVG export.

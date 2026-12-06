@@ -1,77 +1,39 @@
-use crate::animation::{Style, generation_gif};
-use crate::app::common::{exit_with, load_scheme};
-use crate::cli::{AmazeingArgs, GenerateArgs, SolveCoordinate};
-use crate::engine::{GenerateOptions, apply_mask, blank_maze, generate_maze, load_mask, middle_cell};
+use crate::app::common::exit_with;
+use crate::cli::GenerateArgs;
+use crate::engine::{GenerateOptions, blank_maze, generate_maze, middle_cell};
 use crate::file::dump_maze_to_file;
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, Random};
+use crate::maze::Random;
+use crate::maze::heuristics::dijkstra_heuristic;
+use crate::maze::node::WeightDirection;
 
-pub(super) fn run(global: &AmazeingArgs, args: GenerateArgs) {
+pub(super) fn run(args: GenerateArgs) {
     let seed = args.seed.unwrap_or_else(Random::fresh_seed);
-    let scheme = load_scheme(global.colors.as_deref()).unwrap_or_default();
-    let style = Style {
-        scheme: &scheme,
-        zoom: args.zoom,
-        perimeter: global.show_perimeter,
-        frames: args.frames as usize,
+    let mut maze = blank_maze(args.shape, args.rows as usize, args.cols as usize, 1.0);
+    let Some(source) = middle_cell(&maze) else {
+        exit_with("the grid is too small to hold a maze");
     };
-    let maze = build(&args, seed, &style).unwrap_or_else(|error| exit_with(&error));
+    if args.generator.needs_destination() {
+        exit_with(&format!("--generator {} needs a goal; use `amazeing build`", args.generator));
+    }
+    if let Some(reason) = args.generator.refusal(&maze, 1) {
+        exit_with(&format!("--generator {} {reason}", args.generator));
+    }
+    let options = GenerateOptions {
+        generator: args.generator,
+        heuristic: dijkstra_heuristic,
+        jumble_factor: 2,
+        weight_direction: WeightDirection::Backward,
+        max_extra_cycles: 0,
+        braid: 0,
+        sparse: 0,
+        terrain: 0,
+        mix: 50,
+        seed,
+        routes: Default::default(),
+    };
+    generate_maze(&mut maze, &[source], None, &options);
     if let Err(error) = dump_maze_to_file(&args.output, &maze) {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
     }
     println!("seed {seed}");
-}
-
-/// A cell of the blank grid named on the command line.
-fn pick(maze: &Maze, at: SolveCoordinate, flag: &str) -> Result<Node, String> {
-    NodeFactory::new(maze.rows(), maze.cols())
-        .at(at.row, at.col)
-        .filter(|&node| maze[node] == BLOCK)
-        .ok_or_else(|| {
-            let (rows, cols) = (maze.rows(), maze.cols());
-            format!("{flag} {},{} is not a cell of the {rows}x{cols} grid", at.row, at.col)
-        })
-}
-
-fn build(args: &GenerateArgs, seed: u32, style: &Style) -> Result<Maze, String> {
-    let mut maze = blank_maze(args.shape, args.rows as usize, args.cols as usize, 1.0);
-    if let Some(path) = &args.mask {
-        let dropped = apply_mask(&mut maze, &load_mask(path)?)?;
-        if dropped > 0 {
-            eprintln!("Left out {dropped} part(s) of the mask not connected to the largest one.");
-        }
-    }
-    let mut sources = args
-        .source
-        .iter()
-        .map(|&at| pick(&maze, at, "--source"))
-        .collect::<Result<Vec<_>, _>>()?;
-    if sources.is_empty() {
-        sources.push(middle_cell(&maze).ok_or("the grid is too small to hold a maze")?);
-    }
-    sources.dedup();
-    let destination = args.destination.map(|at| pick(&maze, at, "--destination")).transpose()?;
-    if args.generator.needs_destination() && destination.is_none() {
-        return Err(format!("--generator {} needs --destination", args.generator));
-    }
-    if let Some(reason) = args.generator.refusal(&maze, sources.len()) {
-        return Err(format!("--generator {} {reason}", args.generator));
-    }
-    let options = GenerateOptions {
-        generator: args.generator,
-        heuristic: args.heuristic.heuristic(),
-        jumble_factor: args.jumble,
-        weight_direction: args.weighting.direction(),
-        max_extra_cycles: args.extra_loops,
-        braid: args.braid,
-        sparse: args.sparse,
-        terrain: 0,
-        mix: args.mix,
-        seed,
-        routes: Default::default(),
-    };
-    if let Some(gif) = &args.gif {
-        return generation_gif(gif, &maze, &sources, destination, &options, style);
-    }
-    generate_maze(&mut maze, &sources, destination, &options);
-    Ok(maze)
 }

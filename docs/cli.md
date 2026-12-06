@@ -2,164 +2,166 @@
 
 [Back to the README](../README.md) · [App guide](gui.md)
 
-The command line opens the app, and generates, solves, compares and exports mazes without a window. Editing is done in the
-[app](gui.md).
+The command line opens the app, on a view with your data already in place, and writes and draws mazes without a window.
+Rows and columns count from 0.
 
 ```text
-amazeing [OPTIONS] [COMMAND]
+amazeing [OPTIONS] [MAZE]
+amazeing [OPTIONS] <COMMAND>
 ```
 
-| Command | Alias | What it does |
+| Command | Window | What it does |
 |---|---|---|
-| (none) | | Open the app |
-| `gui` | `G` | Open the app, optionally on a maze |
-| `export` | `E` | Write a maze as SVG, PNG or GIF without opening a window |
-| `generate` | `M` | Write a new maze file |
-| `solve` | `S` | Solve a maze file and print statistics |
-| `compare` | `C` | Average measures or solver results over many seeds |
-| `help` | | Show help; `amazeing <command> --help` also works |
-
-## Options for every command
-
-| Option | Meaning |
-|---|---|
-| `-C`, `--colors <FILE>` | Colour scheme file (TOML) |
-| `-P`, `--show-perimeter` | Draw the maze boundary |
+| (none) | yes | Open the app, optionally on a maze file |
+| `build` | yes | Open Build, with the form filled in and, given both ends, the maze made |
+| `solve` | yes | Open Solve on a maze, showing the route and compared solvers |
+| `play` | yes | Open Play on a maze or a challenge code, with the rules set |
+| `generate` | no | Write a new maze file |
+| `report` | no | Solve a maze file and print statistics |
+| `export` | no | Draw a maze as SVG, PNG or GIF |
+| `help` | no | Show help; `amazeing <command> --help` also works |
 
 `-h`/`--help` and `-V`/`--version` are also available.
 
-## `gui`
+## Option for every command
 
 | Option | Meaning |
 |---|---|
-| `-m`, `--maze <FILE>` | Maze to open |
+| `-C`, `--colors <FILE>` | Colour scheme file (TOML); in the app it is offered as the theme `custom`, and `export` draws with it |
+
+## Open the app
 
 ```sh
-amazeing gui --maze assets/maze/018_050_070_hexagon.maze
+amazeing
+amazeing assets/maze/018_050_070_hexagon.maze
+amazeing --colors assets/scheme/parchment.toml assets/maze/001_005_005_square.maze
 ```
 
-```sh
-amazeing --colors assets/scheme/parchment.toml --show-perimeter
-```
+## `build`
 
-## `export`
+Opens the Build tab with the form filled in and a blank grid shown. With both `--start` and `--goal` the maze is also
+made, as **Generate** does; with fewer, the window waits for you to pick them.
 
 | Option | Meaning |
 |---|---|
-| `-m`, `--maze <FILE>` | Maze to draw (required) |
-| `-o`, `--output <FILE>` | `.svg`, `.png` or `.gif` file to write (required); an existing file is replaced |
-| `--frames <N>` | Most frames of a GIF (default `200`) |
-| `-Z`, `--zoom <NUMBER>` | Drawing size, above zero (default `1`) |
-| `--start <ROW,COL>` | One end of a route to draw |
-| `--end <ROW,COL>` | The other end |
-| `--solver <NAME>` | Solver that finds the route (default `bfs`) |
+| `--shape <NAME>` | Cell shape; without it the last one used |
+| `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 |
+| `--generator <NAME>` | `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal` ([limits](algorithms.md#generators)) |
+| `--seed <N>` | Repeat a maze: the same seed and settings give the same result |
+| `--start <ROW,COL>`, `--goal <ROW,COL>` | The two ends; they go together and need `--rows` and `--cols` |
+| `--routes <N>` | Routes between the ends besides the first, 0 to 10; a soft limit |
+| `--watch` | Watch the maze being made (needs both ends) |
 
 ```sh
-amazeing export --maze assets/maze/001_005_005_square.maze --output maze.svg
+amazeing build --shape hexagon --rows 41 --cols 61 --generator prim
+amazeing build --shape square --rows 31 --cols 31 --start 0,0 --goal 30,30 --seed 42
+amazeing build --rows 41 --cols 41 --start 0,0 --goal 40,40 --routes 3 --watch
 ```
 
-`--start` and `--end` go together and draw a route, a shortest one with the default solver. Rows and columns count from 0, and both cells must be
-open:
+## `solve`
+
+Opens the Solve tab on a maze file. With `--start` and `--goal` it shows the route at once. Both cells must be open.
+
+| Option | Meaning |
+|---|---|
+| `<MAZE>` | Maze file to open (required) |
+| `--start <ROW,COL>`, `--goal <ROW,COL>` | The two ends; they go together |
+| `--solver <LIST>` | One solver, or up to nine separated by commas: the first is the chosen one and the rest are compared with it (default `dfs`) |
+| `--watch` | Watch the run (needs both ends) |
+| `--stats` | Open the statistics window (needs both ends) |
+
+The solvers are `dfs`, `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower`,
+`bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star`, `tremaux`, `flood-fill`, `ida-star`,
+`left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`,
+`flood-all-shortest` and `fringe-search`; [Algorithms](algorithms.md) describes them.
 
 ```sh
-amazeing export --maze assets/maze/001_005_005_square.maze --output solved.svg --start 0,0 --end 4,4
+amazeing solve assets/maze/001_005_005_square.maze --start 0,0 --goal 4,4
+amazeing solve assets/maze/018_050_070_hexagon.maze --start 0,0 --goal 49,69 --solver a-star,bfs,dfs
+amazeing solve maze.maze --start 0,0 --goal 40,60 --solver a-star --watch
+amazeing solve maze.maze --start 0,0 --goal 40,60 --stats
 ```
 
-Export every maze in a folder (POSIX shell):
+## `play`
+
+Opens the Play tab. With both ends, or a challenge code that brings its own, the walk starts at once.
+
+| Option | Meaning |
+|---|---|
+| `<MAZE>` | Maze file to play; not needed with `--code` |
+| `--code <CODE>` | Open a shared challenge |
+| `--start <ROW,COL>`, `--goal <ROW,COL>` | Ends of the walk; they go together |
+| `--keys <N>` | Keys to collect before the goal counts, 0 to 10 |
+| `--chaser <SOLVER>` | An enemy that follows the walker, using this solver |
+| `--rival <SOLVER>` | A solver that walks against the player |
+| `--fog [RADIUS]` | Show only the cells within this many steps of the walker, 1 to 20 (default `4`) |
 
 ```sh
-for maze in assets/maze/*.maze; do amazeing export -m "$maze" -o "$(basename "$maze" .maze).svg"; done
+amazeing play maze.maze --start 0,0 --goal 40,60
+amazeing play maze.maze --start 0,0 --goal 40,60 --keys 3 --chaser bfs --rival a-star --fog 4
+amazeing play --code CODE
 ```
-
-The command exits with a non-zero status and a message when an argument is invalid, a file cannot be read or written,
-there is no path between the two cells, or `--output` is the maze file itself.
 
 ## `generate`
+
+Writes a new maze file, growing it from the middle, and prints the seed used as `seed <N>`. A generator that needs a
+goal, such as `a-star`, is made with `build`.
 
 | Option | Meaning |
 |---|---|
 | `-o`, `--output <FILE>` | Maze file to write (required); an existing file is replaced |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 (required) |
 | `--shape <NAME>` | Cell shape (default `square`); for `circular` the smaller of rows and cols is about the width |
-| `--generator <NAME>` | `dfs` (default), `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal` ([limits](algorithms.md#generators)) |
+| `--generator <NAME>` | Generator (default `dfs`) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
-| `--mask <FILE>` | PNG whose dark pixels give the maze its outline |
-| `--source <ROW,COL>` | Cell to grow from, repeatable (default: the middle) |
-| `--destination <ROW,COL>` | Target for `beam-search`; required for `a-star` |
-| `--heuristic`, `--jumble`, `--weighting` | Settings of `a-star` and `beam-search` |
-| `--extra-loops <N>` | Open up to this many extra routes |
-| `--braid <PERCENT>` | Remove about this share of the dead ends, adding loops (default `0`) |
-| `--sparse <PERCENT>` | Take back this share of the open cells from the ends of dead ends (default `0`) |
-| `--mix <PERCENT>` | How often `growing-tree` and `growing-forest` extend their newest cell (default `50`) |
-| `--gif <FILE>` | Also write an animation of the generation |
-| `-Z`, `--zoom`, `--frames` | Size (default `0.5`) and frame limit (default `200`) of that GIF |
-
-The seed used is printed as `seed <N>`:
 
 ```sh
 amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maze
 ```
 
-## `solve`
+## `report`
 
-The generators and solvers, with their short aliases, are described in [Algorithms](algorithms.md).
-
-| Option | Meaning |
-|---|---|
-| `-m`, `--maze <FILE>` | Maze to solve (required) |
-| `--start <ROW,COL>`, `--end <ROW,COL>` | Open cells to join (required) |
-| `--solver <NAME>` | `dfs` (default), `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dead-end-filling`, `wall-follower`, `bidirectional-bfs`, `weighted-a-star`, `bidirectional-a-star`, `tremaux`, `flood-fill`, `ida-star`, `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search` |
-| `--heuristic <NAME>` | Guide for the distance-guided solvers |
-| `--weight <N>` | How strongly `weighted-a-star` follows its guide, 1 to 10 (default `2`); no effect with the default `dijkstra` heuristic |
-| `-o`, `--output <FILE>`, `-Z`, `--zoom` | Also write an SVG with the route |
-| `--heatmap <order\|distance>` | Colour the SVG by visit order or distance (needs `--output`) |
-
-```sh
-amazeing solve --maze assets/maze/001_005_005_square.maze --start 0,0 --end 4,4 --solver a-star
-```
-
-It prints the cells in the route and in a shortest route, the cells the solver visited (for `dead-end-filling`, the
-cells it filled in), the time of one solve, and the maze's open cells, dead ends, junctions, loops and average corridor
-length, with the shortest route's share of the open cells, turns and branches. [Algorithms](algorithms.md#texture)
-defines these measures.
-
-## `compare`
-
-Builds mazes from a list of seeds and prints averages, one row for each generator:
-
-```sh
-amazeing compare --seeds 30
-```
-
-Naming solvers prints one row for each generator and solver instead: how often a route was found, its length against a
-shortest one, and the share of open cells visited. Both ends are the first and last open cells.
-
-```sh
-amazeing compare --generator dfs,prim --solver bfs,a-star --csv
-```
+Solves a maze file and prints the cells in the route and in a shortest route, the cells the solver visited (for
+`dead-end-filling`, the cells it filled in), the time of one solve, and the maze's open cells, dead ends, junctions,
+loops and average corridor length, with the shortest route's share of the open cells, turns and branches.
+[Algorithms](algorithms.md#texture) defines these measures.
 
 | Option | Meaning |
 |---|---|
-| `--shape` | Cell shape (default `square`) |
-| `--rows`, `--cols` | Size (default `41` by `41`) |
-| `--generator <LIST>` | Generators, separated by commas (default: all that accept the shape) |
-| `--solver <LIST>` | Solvers, separated by commas |
-| `--seeds <N>` | Number of mazes for each generator (default `20`) |
-| `--first-seed <N>` | The first seed; the rest follow it (default `1`) |
-| `--heuristic` | Distance estimate for generators and solvers that use one |
-| `--csv` | Print comma-separated values |
-
-The same options print the same table.
-
-## Pictures
-
-The extension of `export --output` picks the format. A GIF animates the solve between `--start` and `--end`:
+| `<MAZE>` | Maze file to solve (required) |
+| `--start <ROW,COL>`, `--goal <ROW,COL>` | Open cells to join (required) |
+| `--solver <NAME>` | Solver (default `dfs`) |
 
 ```sh
-amazeing export -m maze.maze -o solve.gif --start 0,0 --end 40,60 --solver a-star -Z 0.4
+amazeing report hex.maze --start 0,0 --goal 40,60 --solver bfs
 ```
 
-PNG and GIF pictures are limited to 40 million pixels; lower `--zoom` for large mazes.
+## `export`
+
+Draws a maze as a picture. The extension of `--output` picks the format: `.svg` (also a name without one), `.png` or
+`.gif`. A GIF animates the solve between the ends, so it needs both.
+
+| Option | Meaning |
+|---|---|
+| `<MAZE>` | Maze to draw (required) |
+| `-o`, `--output <FILE>` | `.svg`, `.png` or `.gif` file to write (required); an existing file is replaced |
+| `--start <ROW,COL>`, `--goal <ROW,COL>` | Ends of a shortest route to draw; they go together |
+
+```sh
+amazeing export hex.maze -o hex.svg
+amazeing export hex.maze -o hex.png --start 0,0 --goal 40,60
+amazeing export hex.maze -o solve.gif --start 0,0 --goal 40,60
+```
+
+Export every maze in a folder (POSIX shell):
+
+```sh
+for maze in assets/maze/*.maze; do amazeing export "$maze" -o "$(basename "$maze" .maze).svg"; done
+```
+
+Every command exits with a non-zero status and a message when an argument is invalid, a file cannot be read or
+written, a cell is not open, there is no path between the two cells, or `--output` is the maze file itself. PNG and GIF
+pictures are limited to 40 million pixels.
 
 ## Maze files
 

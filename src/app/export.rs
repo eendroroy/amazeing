@@ -1,5 +1,6 @@
 use crate::animation::{Style, solve_gif};
 use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
+use crate::cli::SolveCoordinate;
 use crate::cli::{AmazeingArgs, ExportArgs};
 use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::SolverKind;
@@ -12,36 +13,37 @@ use std::fs;
 use std::path::Path;
 
 pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
+    let (start, goal): (Option<SolveCoordinate>, Option<SolveCoordinate>) = (args.ends.start, args.ends.goal);
     if fs::canonicalize(&args.output).is_ok_and(|output| fs::canonicalize(&args.maze).is_ok_and(|m| m == output)) {
         exit_with("--output must not be the maze file itself");
     }
     let maze = load_maze(&args.maze);
     let scheme = load_scheme(global.colors.as_deref()).unwrap_or_default();
-    let start = resolve_node(&maze, args.start, "--start").unwrap_or_else(|error| error.exit());
-    let end = resolve_node(&maze, args.end, "--end").unwrap_or_else(|error| error.exit());
+    let start = resolve_node(&maze, start, "--start").unwrap_or_else(|error| error.exit());
+    let end = resolve_node(&maze, goal, "--goal").unwrap_or_else(|error| error.exit());
     let format = Format::of(&args.output).unwrap_or_else(|error| exit_with(&error));
     if format == Format::Gif {
         let (Some(start), Some(end)) = (start, end) else {
-            exit_with("a GIF animates a solve; give --start and --end");
+            exit_with("a GIF animates a solve; give --start and --goal");
         };
         let style = Style {
             scheme: &scheme,
-            zoom: args.zoom,
-            perimeter: global.show_perimeter,
-            frames: args.frames as usize,
+            zoom: ZOOM,
+            perimeter: false,
+            frames: FRAMES,
         };
-        if solve_maze(&maze, start, end, &options(args.solver)).last() != Some(&end) {
-            exit_with("there is no path from --start to --end");
+        if solve_maze(&maze, start, end, &options(SolverKind::Bfs)).last() != Some(&end) {
+            exit_with("there is no path from --start to --goal");
         }
-        solve_gif(&args.output, &maze, start, end, &options(args.solver), &style)
+        solve_gif(&args.output, &maze, start, end, &options(SolverKind::Bfs), &style)
             .unwrap_or_else(|error| exit_with(&error));
         return;
     }
     let path = match (start, end) {
         (Some(start), Some(end)) => {
-            let path = solve_maze(&maze, start, end, &options(args.solver));
+            let path = solve_maze(&maze, start, end, &options(SolverKind::Bfs));
             if path.last() != Some(&end) {
-                exit_with("there is no path from --start to --end");
+                exit_with("there is no path from --start to --goal");
             }
             path
         }
@@ -49,10 +51,10 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     };
 
     let written = if format == Format::Png {
-        let painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), args.zoom)
-            .unwrap_or_else(|error| exit_with(&error));
+        let painter =
+            Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM).unwrap_or_else(|error| exit_with(&error));
         let colors = cell_colors(&maze, &scheme, &path, &vec![]);
-        let perimeter = global.show_perimeter.then_some(scheme.color_perimeter);
+        let perimeter = false.then_some(scheme.color_perimeter);
         let picture = painter.draw(&colors, scheme.color_bg, perimeter);
         write_atomically(&args.output, |temporary| {
             picture
@@ -60,13 +62,17 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
                 .map_err(std::io::Error::other)
         })
     } else {
-        let svg = to_svg(&maze, &scheme, args.zoom, global.show_perimeter, &path, &vec![]);
+        let svg = to_svg(&maze, &scheme, ZOOM, false, &path, &vec![]);
         write_atomically(&args.output, |temporary| fs::write(temporary, &svg))
     };
     if let Err(error) = written {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
     }
 }
+
+/// Pictures are drawn at this size, and a GIF has at most this many frames.
+const ZOOM: f32 = 1.0;
+const FRAMES: usize = 200;
 
 fn options(solver: SolverKind) -> SolveOptions {
     SolveOptions {

@@ -1,0 +1,51 @@
+use crate::app::common::{exit_with, load_maze, resolve_node};
+use crate::cli::ReportArgs;
+use crate::engine::{DEFAULT_WEIGHT, SolveOptions, SolveReport, maze_stats, ratio, solve_report};
+use crate::maze::heuristics::dijkstra_heuristic;
+
+pub(super) fn run(args: ReportArgs) {
+    let maze = load_maze(&args.maze);
+    let resolve = |at, flag| resolve_node(&maze, Some(at), flag).unwrap_or_else(|error| error.exit());
+    let (Some(start), Some(goal)) = (resolve(args.start, "--start"), resolve(args.goal, "--goal")) else {
+        exit_with("--start and --goal are required");
+    };
+    let options = SolveOptions {
+        solver: args.solver,
+        heuristic: dijkstra_heuristic,
+        weight: DEFAULT_WEIGHT,
+        all_paths: false,
+        max_paths: 0,
+        heatmap: None,
+    };
+    let report = solve_report(&maze, start, goal, &options);
+    if report.path.is_empty() {
+        // Some solvers give up, or miss a route that is there.
+        let there = if report.shortest > 0 { ", though there is one" } else { "" };
+        exit_with(&format!("{} found no path from --start to --goal{there}", args.solver));
+    }
+    let stats = maze_stats(&maze);
+    print!("{}", describe(&report));
+    println!("open cells     {}", stats.open);
+    println!("dead ends      {}", stats.dead_ends);
+    println!("junctions      {}", stats.junctions);
+    println!("loops          {}", stats.loops);
+    println!("corridor       {:.1}", stats.corridor_length());
+    let solution = report.solution;
+    println!("solution share {:.1}%", 100.0 * ratio(solution.cells, stats.open));
+    println!("solution turns {}", solution.turns);
+    println!("branches       {}", solution.branches);
+}
+
+fn describe(report: &SolveReport) -> String {
+    let cost = report
+        .cost
+        .map(|(route, cheapest)| format!("route cost     {route}\ncheapest cost  {cheapest}\n"))
+        .unwrap_or_default();
+    format!(
+        "path cells     {}\nshortest       {}\ncells visited  {}\ntime           {:.3} ms\n{cost}",
+        report.path.len(),
+        report.shortest,
+        report.visited,
+        report.elapsed.as_secs_f64() * 1000.0
+    )
+}

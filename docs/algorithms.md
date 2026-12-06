@@ -161,11 +161,7 @@ one place. A row or column of rooms left over by an odd count is not used.
 ### Texture
 
 Averages over 30 seeds (1 to 30) on a 41 by 41 square grid, with default settings and one source. The solution runs
-from the first open cell to the last. Print the same table with:
-
-```sh
-amazeing compare --seeds 30
-```
+from the first open cell to the last.
 
 | Generator | Open cells | Dead ends % | Junctions % | Loops | Corridor | Solution | Solution % | Turns | Branches |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|

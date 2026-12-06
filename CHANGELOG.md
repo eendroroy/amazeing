@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The command line opens the app on a view with data in place: `build`, `solve` and `play` take the shape, size, ends,
+  solvers and rules. A maze file is a plain argument, as in `amazeing FILE.maze`.
+- `solve` now opens the window; the version without one is `report`. `--end` is `--goal`, and the maze comes before the
+  options instead of after `-m`.
+- `generate`, `report` and `export` keep only their main options.
+
+### Removed
+
+- The `gui` and `compare` commands, the command aliases, `--show-perimeter`, and the advanced options of `generate`,
+  `report` and `export` (masks, sources, heuristics, braid, sparse, mix, GIF of a generation, zoom, frames, heatmap).
+
 ## 0.11.0
 
 ### Changed

@@ -1,9 +1,9 @@
-//! Animated GIFs of a solve or a generation, drawn without a window.
+//! Animated GIFs of a solve, drawn without a window.
 
 use crate::cli::ColorScheme;
-use crate::engine::{GenerateOptions, SolveOptions, generation_order, visit_order};
+use crate::engine::{SolveOptions, visit_order};
 use crate::file::write_bytes;
-use crate::maze::{Maze, Node, OPEN};
+use crate::maze::{Maze, Node};
 use crate::raster::Painter;
 use crate::svg::cell_colors;
 use image::codecs::gif::{GifEncoder, Repeat};
@@ -83,48 +83,14 @@ pub(crate) fn solve_gif(
     })
 }
 
-/// A maze being generated from the blank grid `blank`. Returns the finished maze.
-pub(crate) fn generation_gif(
-    path: &Path,
-    blank: &Maze,
-    sources: &[Node],
-    destination: Option<Node>,
-    options: &GenerateOptions,
-    style: &Style,
-) -> Result<Maze, String> {
-    let mut maze = blank.clone();
-    let order = generation_order(&mut maze, sources, destination, options);
-    let painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?;
-    let scheme = style.scheme;
-    let perimeter = style.perimeter.then_some(scheme.color_perimeter);
-    let count = order.len().min(style.frames.max(1));
-    let mut colors = cell_colors(blank, scheme, &[], &vec![]);
-    let mut recent: Vec<Node> = vec![];
-    encode(path, count, |index| {
-        for node in recent.drain(..) {
-            colors[node.row][node.col] = if maze[node] == OPEN { scheme.color_open } else { scheme.color_block };
-        }
-        if index < count {
-            recent.extend_from_slice(&order[group(order.len(), count, index)]);
-            for node in &recent {
-                colors[node.row][node.col] = scheme.color_visiting;
-            }
-            painter.draw(&colors, scheme.color_bg, perimeter)
-        } else {
-            painter.draw(&cell_colors(&maze, scheme, &[], &vec![]), scheme.color_bg, perimeter)
-        }
-    })?;
-    Ok(maze)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::engine::DEFAULT_WEIGHT;
-    use crate::engine::{GeneratorKind, SolverKind, blank_maze};
+    use crate::engine::{GenerateOptions, GeneratorKind, SolverKind, blank_maze};
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::node::WeightDirection;
-    use crate::maze::{NodeFactory, UnitShape};
+    use crate::maze::{NodeFactory, OPEN, UnitShape};
     use image::AnimationDecoder;
     use image::codecs::gif::GifDecoder;
     use std::fs::File;
@@ -144,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn gifs_respect_the_frame_limit_and_repeat_for_a_seed() {
+    fn gifs_respect_the_frame_limit() {
         let folder = std::env::temp_dir().join(format!("amazeing-gif-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let scheme = ColorScheme::default();
@@ -169,14 +135,9 @@ mod tests {
             seed: 4,
             routes: Default::default(),
         };
-        let (a, b) = (folder.join("a.gif"), folder.join("b.gif"));
-        let maze = generation_gif(&a, &blank, &[node(4, 4)], None, &options, &style).unwrap();
-        generation_gif(&b, &blank, &[node(4, 4)], None, &options, &style).unwrap();
-        assert_eq!(std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
-        assert_eq!(frames(&a).len(), 7);
-        let mut direct = blank.clone();
-        crate::engine::generate_maze(&mut direct, &[node(4, 4)], None, &options);
-        assert_eq!(maze.data, direct.data);
+        let a = folder.join("a.gif");
+        let mut maze = blank.clone();
+        crate::engine::generate_maze(&mut maze, &[node(4, 4)], None, &options);
 
         let open: Vec<Node> = (0..81).map(|i| node(i / 9, i % 9)).filter(|&n| maze[n] == OPEN).collect();
         let solve = SolveOptions {

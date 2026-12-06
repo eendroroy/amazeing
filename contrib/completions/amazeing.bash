@@ -16,23 +16,8 @@ _amazeing() {
             ",$1")
                 cmd="amazeing"
                 ;;
-            amazeing,C)
-                cmd="amazeing__subcmd__compare"
-                ;;
-            amazeing,E)
-                cmd="amazeing__subcmd__export"
-                ;;
-            amazeing,G)
-                cmd="amazeing__subcmd__gui"
-                ;;
-            amazeing,M)
-                cmd="amazeing__subcmd__generate"
-                ;;
-            amazeing,S)
-                cmd="amazeing__subcmd__solve"
-                ;;
-            amazeing,compare)
-                cmd="amazeing__subcmd__compare"
+            amazeing,build)
+                cmd="amazeing__subcmd__build"
                 ;;
             amazeing,export)
                 cmd="amazeing__subcmd__export"
@@ -40,17 +25,20 @@ _amazeing() {
             amazeing,generate)
                 cmd="amazeing__subcmd__generate"
                 ;;
-            amazeing,gui)
-                cmd="amazeing__subcmd__gui"
-                ;;
             amazeing,help)
                 cmd="amazeing__subcmd__help"
+                ;;
+            amazeing,play)
+                cmd="amazeing__subcmd__play"
+                ;;
+            amazeing,report)
+                cmd="amazeing__subcmd__report"
                 ;;
             amazeing,solve)
                 cmd="amazeing__subcmd__solve"
                 ;;
-            amazeing__subcmd__help,compare)
-                cmd="amazeing__subcmd__help__subcmd__compare"
+            amazeing__subcmd__help,build)
+                cmd="amazeing__subcmd__help__subcmd__build"
                 ;;
             amazeing__subcmd__help,export)
                 cmd="amazeing__subcmd__help__subcmd__export"
@@ -58,11 +46,14 @@ _amazeing() {
             amazeing__subcmd__help,generate)
                 cmd="amazeing__subcmd__help__subcmd__generate"
                 ;;
-            amazeing__subcmd__help,gui)
-                cmd="amazeing__subcmd__help__subcmd__gui"
-                ;;
             amazeing__subcmd__help,help)
                 cmd="amazeing__subcmd__help__subcmd__help"
+                ;;
+            amazeing__subcmd__help,play)
+                cmd="amazeing__subcmd__help__subcmd__play"
+                ;;
+            amazeing__subcmd__help,report)
+                cmd="amazeing__subcmd__help__subcmd__report"
                 ;;
             amazeing__subcmd__help,solve)
                 cmd="amazeing__subcmd__help__subcmd__solve"
@@ -74,7 +65,7 @@ _amazeing() {
 
     case "${cmd}" in
         amazeing)
-            opts="-C -P -h -V --colors --show-perimeter --help --version gui G export E generate M solve S compare C help"
+            opts="-C -h -V --colors --help --version build solve play generate report export help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -95,8 +86,8 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
-        amazeing__subcmd__compare)
-            opts="-C -P -h --shape --rows --cols --generator --solver --seeds --first-seed --heuristic --csv --colors --show-perimeter --help"
+        amazeing__subcmd__build)
+            opts="-C -h --shape --rows --cols --generator --seed --start --goal --routes --watch --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -118,20 +109,20 @@ _amazeing() {
                     COMPREPLY=($(compgen -W "bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal" -- "${cur}"))
                     return 0
                     ;;
-                --solver)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
-                    return 0
-                    ;;
-                --seeds)
+                --seed)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --first-seed)
+                --start)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --heuristic)
-                    COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra" -- "${cur}"))
+                --goal)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --routes)
+                    COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
                 --colors)
@@ -150,20 +141,12 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__export)
-            opts="-m -o -Z -C -P -h --maze --output --frames --zoom --start --end --solver --colors --show-perimeter --help"
+            opts="-o -C -h --output --start --goal --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --maze)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                -m)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --output)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
@@ -172,28 +155,12 @@ _amazeing() {
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --frames)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --zoom)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                -Z)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --start)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --end)
+                --goal)
                     COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --solver)
-                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
                     return 0
                     ;;
                 --colors)
@@ -212,7 +179,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -Z -C -P -h --output --shape --rows --cols --generator --seed --mask --source --destination --heuristic --jumble --weighting --extra-loops --braid --sparse --mix --gif --zoom --frames --colors --show-perimeter --help"
+            opts="-o -C -h --output --shape --rows --cols --generator --seed --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -246,92 +213,6 @@ _amazeing() {
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --mask)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --source)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --destination)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --heuristic)
-                    COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra" -- "${cur}"))
-                    return 0
-                    ;;
-                --jumble)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --weighting)
-                    COMPREPLY=($(compgen -W "forward backward" -- "${cur}"))
-                    return 0
-                    ;;
-                --extra-loops)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --braid)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --sparse)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --mix)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --gif)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --zoom)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                -Z)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --frames)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                --colors)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                -C)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                *)
-                    COMPREPLY=()
-                    ;;
-            esac
-            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
-            return 0
-            ;;
-        amazeing__subcmd__gui)
-            opts="-m -C -P -h --maze --colors --show-perimeter --help"
-            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
-                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
-                return 0
-            fi
-            case "${prev}" in
-                --maze)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                -m)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
                 --colors)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
@@ -348,7 +229,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__help)
-            opts="gui export generate solve compare help"
+            opts="build solve play generate report export help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -361,7 +242,7 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
-        amazeing__subcmd__help__subcmd__compare)
+        amazeing__subcmd__help__subcmd__build)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
@@ -403,7 +284,7 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
-        amazeing__subcmd__help__subcmd__gui)
+        amazeing__subcmd__help__subcmd__help)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
@@ -417,7 +298,21 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
-        amazeing__subcmd__help__subcmd__help)
+        amazeing__subcmd__help__subcmd__play)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        amazeing__subcmd__help__subcmd__report)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
@@ -445,18 +340,14 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
-        amazeing__subcmd__solve)
-            opts="-m -o -Z -C -P -h --maze --start --end --solver --heuristic --weight --output --heatmap --zoom --colors --show-perimeter --help"
+        amazeing__subcmd__play)
+            opts="-C -h --code --start --goal --keys --chaser --rival --fog --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
-                --maze)
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    return 0
-                    ;;
-                -m)
+                --code)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -464,7 +355,53 @@ _amazeing() {
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --end)
+                --goal)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --keys)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --chaser)
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
+                    return 0
+                    ;;
+                --rival)
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
+                    return 0
+                    ;;
+                --fog)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --colors)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                -C)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        amazeing__subcmd__report)
+            opts="-C -h --start --goal --solver --colors --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --start)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --goal)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -472,32 +409,38 @@ _amazeing() {
                     COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
                     return 0
                     ;;
-                --heuristic)
-                    COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra" -- "${cur}"))
-                    return 0
-                    ;;
-                --weight)
+                --colors)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --output)
+                -C)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                -o)
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        amazeing__subcmd__solve)
+            opts="-C -h --start --goal --solver --watch --stats --colors --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --start)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                --heatmap)
-                    COMPREPLY=($(compgen -W "order distance" -- "${cur}"))
-                    return 0
-                    ;;
-                --zoom)
+                --goal)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
-                -Z)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                --solver)
+                    COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search" -- "${cur}"))
                     return 0
                     ;;
                 --colors)

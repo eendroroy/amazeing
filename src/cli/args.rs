@@ -1,5 +1,4 @@
-use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
-use crate::engine::{GeneratorKind, HeatKind, SolverKind};
+use crate::engine::{GeneratorKind, SolverKind};
 use crate::maze::UnitShape;
 use clap::builder::Styles;
 use clap::builder::styling::Color::Ansi;
@@ -7,7 +6,7 @@ use clap::builder::styling::{
     AnsiColor::{Blue, Cyan, Green, Red, Yellow},
     Style,
 };
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::fmt::Display;
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -21,15 +20,11 @@ pub const CLAP_STYLE: Styles = Styles::styled()
     .valid(Style::new().fg_color(Some(Ansi(Green))))
     .invalid(Style::new().fg_color(Some(Ansi(Yellow))));
 
-fn positive_number(value: &str) -> Result<f32, &'static str> {
-    value
-        .parse()
-        .ok()
-        .filter(|number: &f32| number.is_finite() && *number > 0.0)
-        .ok_or("expected a number greater than 0")
+fn shape(value: &str) -> Result<UnitShape, String> {
+    value.parse()
 }
 
-/// Create, solve and edit mazes. Without a command, opens the window.
+/// Create, solve and play mazes. Without a command, opens the window.
 ///
 /// See https://eendroroy.github.io/amazeing for more details
 #[derive(Debug, Clone, Parser)]
@@ -38,81 +33,130 @@ pub struct AmazeingArgs {
     #[clap(subcommand)]
     pub command: Option<ArgCommand>,
 
+    /// Maze file to open
+    pub maze: Option<PathBuf>,
+
     /// Color file (.toml) path
     #[clap(global = true, long, short = 'C', display_order = 100, value_name = "Colors.toml")]
     pub colors: Option<PathBuf>,
-
-    /// Draw maze bound (perimeter)
-    #[clap(global = true, long, short = 'P', display_order = 101, default_value_t = false)]
-    pub show_perimeter: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Subcommand)]
 pub enum ArgCommand {
-    /// Open the window (the default)
-    #[clap(visible_alias = "G")]
-    Gui(GuiArgs),
-    /// Export a Maze as SVG, PNG or GIF, without opening a window
-    #[clap(visible_alias = "E")]
-    Export(ExportArgs),
-    /// Generate a maze file, without opening a window
-    #[clap(visible_alias = "M")]
+    /// Open the window on Build
+    Build(BuildArgs),
+    /// Open the window on Solve
+    Solve(SolveArgs),
+    /// Open the window on Play
+    Play(PlayArgs),
+    /// Write a new maze file, without opening a window
     Generate(GenerateArgs),
     /// Solve a maze file and print statistics, without opening a window
-    #[clap(visible_alias = "S")]
-    Solve(SolveArgs),
-    /// Compare generators or solvers over many seeded mazes
-    #[clap(visible_alias = "C")]
-    Compare(CompareArgs),
+    Report(ReportArgs),
+    /// Draw a maze as SVG, PNG or GIF, without opening a window
+    Export(ExportArgs),
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Parser)]
-pub struct GuiArgs {
-    /// Maze file to open
-    #[clap(long, short)]
-    pub maze: Option<PathBuf>,
+/// The two ends of a route, given together.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Args)]
+pub struct Ends {
+    /// Zero-based ROW,COL cell to start from
+    #[clap(long, value_name = "ROW,COL", requires = "goal")]
+    pub start: Option<SolveCoordinate>,
+
+    /// Zero-based ROW,COL cell to reach
+    #[clap(long, value_name = "ROW,COL", requires = "start")]
+    pub goal: Option<SolveCoordinate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]
-pub struct ExportArgs {
-    /// Maze file path
-    #[clap(long, short)]
-    pub maze: PathBuf,
+pub struct BuildArgs {
+    /// A cell shape, such as square, hexagon or deltoidal
+    #[clap(long, value_parser = shape)]
+    pub shape: Option<UnitShape>,
 
-    /// .svg, .png or .gif file to write
-    #[clap(long, short)]
-    pub output: PathBuf,
+    /// Rows of the area to cover
+    #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]
+    pub rows: Option<u32>,
 
-    /// Most frames of a GIF
-    #[clap(long, default_value_t = 200, value_parser = clap::value_parser!(u32).range(1..=2000))]
-    pub frames: u32,
+    /// Columns of the area to cover
+    #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]
+    pub cols: Option<u32>,
 
-    /// Drawing size
-    #[clap(long, short = 'Z', default_value_t = 1f32, value_parser = positive_number)]
-    pub zoom: f32,
+    #[clap(long, value_enum)]
+    pub generator: Option<GeneratorKind>,
 
-    /// Draw the shortest path from this zero-based ROW,COL cell (needs --end)
-    #[clap(long, value_name = "ROW,COL", requires = "end")]
+    /// Repeat a maze: the same seed and settings give the same result
+    #[clap(long)]
+    pub seed: Option<u32>,
+
+    /// Zero-based ROW,COL cell to start from; with --goal, the maze is made at once (needs --rows and --cols)
+    #[clap(long, value_name = "ROW,COL", requires_all = ["goal", "rows", "cols"])]
     pub start: Option<SolveCoordinate>,
 
-    /// Draw the shortest path to this zero-based ROW,COL cell (needs --start)
+    /// Zero-based ROW,COL cell to reach
     #[clap(long, value_name = "ROW,COL", requires = "start")]
-    pub end: Option<SolveCoordinate>,
+    pub goal: Option<SolveCoordinate>,
 
-    /// Solver for the route
-    #[clap(long, value_enum, default_value_t = SolverKind::Bfs, requires = "start")]
-    pub solver: SolverKind,
+    /// Routes between start and goal besides the first, at most this many
+    #[clap(long, value_name = "N", value_parser = clap::value_parser!(u8).range(0..=10))]
+    pub routes: Option<u8>,
+
+    /// Watch the maze being made
+    #[clap(long, requires = "start")]
+    pub watch: bool,
 }
 
-fn weight(value: &str) -> Result<f32, String> {
-    match value.parse() {
-        Ok(weight) if (1.0..=MAX_WEIGHT).contains(&weight) => Ok(weight),
-        _ => Err(format!("expected a number from 1 to {MAX_WEIGHT}")),
-    }
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct SolveArgs {
+    /// Maze file to open
+    pub maze: PathBuf,
+
+    #[clap(flatten)]
+    pub ends: Ends,
+
+    /// Solvers, separated by commas: the first is the chosen one, up to eight more are compared
+    #[clap(long, value_enum, value_delimiter = ',', requires = "start")]
+    pub solver: Vec<SolverKind>,
+
+    /// Watch the run
+    #[clap(long, requires = "start")]
+    pub watch: bool,
+
+    /// Open the statistics window
+    #[clap(long, requires = "start")]
+    pub stats: bool,
 }
 
-fn shape(value: &str) -> Result<UnitShape, String> {
-    value.parse()
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct PlayArgs {
+    /// Maze file to play
+    #[clap(required_unless_present = "code", conflicts_with = "code")]
+    pub maze: Option<PathBuf>,
+
+    /// Open a shared challenge; it brings its own start and goal
+    #[clap(long)]
+    pub code: Option<String>,
+
+    #[clap(flatten)]
+    pub ends: Ends,
+
+    /// Keys to collect before the goal counts
+    #[clap(long, value_name = "N", value_parser = clap::value_parser!(u32).range(0..=10))]
+    pub keys: Option<u32>,
+
+    /// Solver of an enemy that follows the walker
+    #[clap(long, value_enum, value_name = "SOLVER")]
+    pub chaser: Option<SolverKind>,
+
+    /// Solver that walks against the player
+    #[clap(long, value_enum, value_name = "SOLVER")]
+    pub rival: Option<SolverKind>,
+
+    /// Show only the cells within this many steps of the walker
+    #[clap(long, value_name = "RADIUS", num_args = 0..=1, default_missing_value = "4",
+        value_parser = clap::value_parser!(u32).range(1..=20))]
+    pub fog: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]
@@ -121,7 +165,7 @@ pub struct GenerateArgs {
     #[clap(long, short)]
     pub output: PathBuf,
 
-    /// A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)
+    /// A cell shape, such as square, hexagon or deltoidal
     #[clap(long, default_value = "square", value_parser = shape)]
     pub shape: UnitShape,
 
@@ -139,135 +183,34 @@ pub struct GenerateArgs {
     /// Repeat a maze: the same seed and settings give the same result
     #[clap(long)]
     pub seed: Option<u32>,
-
-    /// PNG whose dark pixels give the maze its outline
-    #[clap(long)]
-    pub mask: Option<PathBuf>,
-
-    /// Zero-based ROW,COL cell to grow from; may be repeated (default: the middle)
-    #[clap(long, value_name = "ROW,COL")]
-    pub source: Vec<SolveCoordinate>,
-
-    /// Zero-based ROW,COL target for a-star and beam-search
-    #[clap(long, value_name = "ROW,COL")]
-    pub destination: Option<SolveCoordinate>,
-
-    /// Guide for a-star and beam-search
-    #[clap(long, value_enum, default_value_t)]
-    pub heuristic: ArgHeuristic,
-
-    /// Randomness added to a-star and beam-search
-    #[clap(long, default_value_t = 2)]
-    pub jumble: u32,
-
-    /// Cost direction for a-star
-    #[clap(long, value_enum, default_value_t)]
-    pub weighting: ArgWeightDirection,
-
-    /// Open up to this many extra routes
-    #[clap(long, default_value_t = 0)]
-    pub extra_loops: usize,
-
-    /// Percentage of dead ends to remove, adding loops
-    #[clap(long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=100))]
-    pub braid: u8,
-
-    /// Percentage of open cells to take back from the ends of dead ends
-    #[clap(long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=100))]
-    pub sparse: u8,
-
-    /// How often growing-tree and growing-forest extend their newest cell, in percent
-    #[clap(long, default_value_t = 50, value_parser = clap::value_parser!(u8).range(0..=100))]
-    pub mix: u8,
-
-    /// Also write an animated .gif of the generation
-    #[clap(long)]
-    pub gif: Option<PathBuf>,
-
-    /// Drawing size of the GIF
-    #[clap(long, short = 'Z', default_value_t = 0.5f32, value_parser = positive_number)]
-    pub zoom: f32,
-
-    /// Most frames of the GIF
-    #[clap(long, default_value_t = 200, value_parser = clap::value_parser!(u32).range(1..=2000))]
-    pub frames: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]
-pub struct SolveArgs {
+pub struct ReportArgs {
     /// Maze file to solve
-    #[clap(long, short)]
     pub maze: PathBuf,
 
-    /// Zero-based ROW,COL cell to start from
     #[clap(long, value_name = "ROW,COL")]
     pub start: SolveCoordinate,
 
-    /// Zero-based ROW,COL cell to reach
     #[clap(long, value_name = "ROW,COL")]
-    pub end: SolveCoordinate,
+    pub goal: SolveCoordinate,
 
     #[clap(long, value_enum, default_value_t)]
     pub solver: SolverKind,
-
-    /// Guide for greedy-best-first, beam-search, ida-star and the a-star variants
-    #[clap(long, value_enum, default_value_t)]
-    pub heuristic: ArgHeuristic,
-
-    /// How strongly weighted-a-star follows its guide, from 1 to 10
-    #[clap(long, default_value_t = DEFAULT_WEIGHT, value_parser = weight)]
-    pub weight: f32,
-
-    /// SVG file to write with the route drawn
-    #[clap(long, short)]
-    pub output: Option<PathBuf>,
-
-    /// Colour the SVG by visit order or by distance from --start
-    #[clap(long, value_enum, requires = "output")]
-    pub heatmap: Option<HeatKind>,
-
-    /// Drawing size of the SVG
-    #[clap(long, short = 'Z', default_value_t = 1f32, value_parser = positive_number)]
-    pub zoom: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]
-pub struct CompareArgs {
-    /// Cell shape of the mazes
-    #[clap(long, default_value = "square", value_parser = shape)]
-    pub shape: UnitShape,
+pub struct ExportArgs {
+    /// Maze file to draw
+    pub maze: PathBuf,
 
-    /// Rows of the area each maze covers
-    #[clap(long, default_value_t = 41, value_parser = clap::value_parser!(u32).range(1..=500))]
-    pub rows: u32,
+    /// .svg, .png or .gif file to write
+    #[clap(long, short)]
+    pub output: PathBuf,
 
-    /// Columns of the area each maze covers
-    #[clap(long, default_value_t = 41, value_parser = clap::value_parser!(u32).range(1..=500))]
-    pub cols: u32,
-
-    /// Generators to compare, separated by commas (default: all that suit the shape)
-    #[clap(long, value_enum, value_delimiter = ',')]
-    pub generator: Vec<GeneratorKind>,
-
-    /// Solvers to run on every maze, separated by commas
-    #[clap(long, value_enum, value_delimiter = ',')]
-    pub solver: Vec<SolverKind>,
-
-    /// How many seeds to average over
-    #[clap(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=10_000))]
-    pub seeds: u32,
-
-    /// The first seed; the rest follow it
-    #[clap(long, default_value_t = 1)]
-    pub first_seed: u32,
-
-    /// Guide for the generators and solvers that use one
-    #[clap(long, value_enum, default_value_t)]
-    pub heuristic: ArgHeuristic,
-
-    /// Print comma-separated values
-    #[clap(long)]
-    pub csv: bool,
+    #[clap(flatten)]
+    pub ends: Ends,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -386,30 +329,80 @@ mod tests {
         AmazeingArgs::try_parse_from(["amazeing"].iter().chain(args))
     }
 
-    #[test]
-    fn no_command_means_the_window() {
-        assert!(parse(&[]).unwrap().command.is_none());
-        let parsed = parse(&["-P", "gui", "-m", "a.maze"]).unwrap();
-        assert!(parsed.show_perimeter);
-        assert!(matches!(parsed.command, Some(ArgCommand::Gui(GuiArgs { maze: Some(_) }))));
+    fn command(args: &[&str]) -> ArgCommand {
+        parse(args).unwrap().command.unwrap()
     }
 
     #[test]
-    fn export_checks_its_arguments() {
-        let base = ["export", "-m", "a.maze", "-o", "a.svg"];
+    fn no_command_means_the_window() {
+        assert!(parse(&[]).unwrap().command.is_none());
+        let parsed = parse(&["-C", "c.toml", "a.maze"]).unwrap();
+        assert!(parsed.command.is_none());
+        assert_eq!(parsed.maze, Some(PathBuf::from("a.maze")));
+        assert_eq!(parsed.colors, Some(PathBuf::from("c.toml")));
+    }
+
+    #[test]
+    fn colors_go_with_a_command() {
+        let parsed = parse(&["--colors", "c.toml", "build"]).unwrap();
+        assert!(matches!(parsed.command, Some(ArgCommand::Build(_))));
+        assert_eq!(parsed.colors, Some(PathBuf::from("c.toml")));
+    }
+
+    #[test]
+    fn build_needs_a_size_to_place_the_ends() {
+        assert!(parse(&["build", "--start", "0,0"]).is_err());
+        assert!(parse(&["build", "--rows", "5", "--cols", "5", "--start", "0,0"]).is_err());
+        assert!(parse(&["build", "--rows", "5", "--cols", "5", "--start", "0,0", "--goal", "4,4", "--watch"]).is_ok());
+        assert!(parse(&["build", "--watch"]).is_err());
+        assert!(parse(&["build", "--routes", "11"]).is_err());
+        assert!(matches!(command(&["build", "--routes", "10"]), ArgCommand::Build(_)));
+    }
+
+    #[test]
+    fn solve_takes_a_list_of_solvers() {
+        let ArgCommand::Solve(solve) =
+            command(&["solve", "a.maze", "--start", "0,0", "--goal", "1,2", "--solver", "a-star,bfs,dfs"])
+        else {
+            panic!("expected solve");
+        };
+        assert_eq!(solve.solver, [SolverKind::AStar, SolverKind::Bfs, SolverKind::Dfs]);
+        assert!(parse(&["solve", "a.maze", "--start", "0,0"]).is_err());
+        assert!(parse(&["solve", "a.maze", "--watch"]).is_err());
+        assert!(parse(&["solve"]).is_err());
+    }
+
+    #[test]
+    fn play_takes_a_file_or_a_code() {
+        assert!(parse(&["play"]).is_err());
+        assert!(parse(&["play", "a.maze", "--code", "m1"]).is_err());
+        assert!(parse(&["play", "--code", "m1"]).is_ok());
+        let ArgCommand::Play(play) = command(&["play", "a.maze", "--fog"]) else {
+            panic!("expected play")
+        };
+        assert_eq!(play.fog, Some(4));
+        let ArgCommand::Play(play) = command(&["play", "a.maze", "--fog", "7", "--keys", "2"]) else {
+            panic!("expected play")
+        };
+        assert_eq!((play.fog, play.keys), (Some(7), Some(2)));
+        assert!(parse(&["play", "a.maze", "--fog", "0"]).is_err());
+    }
+
+    #[test]
+    fn export_ends_go_together() {
+        let base = ["export", "a.maze", "-o", "a.svg"];
         let with = |extra: &[&'static str]| parse(&base.iter().chain(extra).copied().collect::<Vec<_>>());
-        assert!(with(&["--zoom", "0.5", "--start", "0,0", "--end", "1,2"]).is_ok());
-        assert_eq!(with(&["--zoom", "0"]).unwrap_err().kind(), ErrorKind::ValueValidation);
+        assert!(with(&["--start", "0,0", "--goal", "1,2"]).is_ok());
         assert_eq!(with(&["--start", "0,0"]).unwrap_err().kind(), ErrorKind::MissingRequiredArgument);
         for value in ["1", "1,", ",2", "-1,2", "1,2,3", "x,2", "1.5,2"] {
-            assert!(with(&["--end", "0,0", "--start", value]).is_err(), "{value}");
+            assert!(with(&["--goal", "0,0", "--start", value]).is_err(), "{value}");
         }
     }
 
     #[test]
-    fn removed_commands_are_rejected() {
-        for command in ["create", "view"] {
-            assert!(parse(&[command]).is_err(), "{command}");
+    fn removed_commands_are_not_commands() {
+        for name in ["gui", "compare"] {
+            assert!(parse(&[name]).unwrap().command.is_none(), "{name}");
         }
     }
 }

@@ -17,259 +17,105 @@ _amazeing() {
     _arguments "${_arguments_options[@]}" : \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \
 '--version[Print version]' \
+'::maze -- Maze file to open:_files' \
 ":: :_amazeing_commands" \
 "*::: :->amazeing" \
 && ret=0
     case $state in
     (amazeing)
-        words=($line[1] "${words[@]}")
+        words=($line[2] "${words[@]}")
         (( CURRENT += 1 ))
-        curcontext="${curcontext%:*:*}:amazeing-command-$line[1]:"
-        case $line[1] in
-            (gui)
+        curcontext="${curcontext%:*:*}:amazeing-command-$line[2]:"
+        case $line[2] in
+            (build)
 _arguments "${_arguments_options[@]}" : \
-'-m+[Maze file to open]:MAZE:_files' \
-'--maze=[Maze file to open]:MAZE:_files' \
+'--shape=[A cell shape, such as square, hexagon or deltoidal]:SHAPE:_default' \
+'--rows=[Rows of the area to cover]:ROWS:_default' \
+'--cols=[Columns of the area to cover]:COLS:_default' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
+'--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
+'--start=[Zero-based ROW,COL cell to start from; with --goal, the maze is made at once (needs --rows and --cols)]:ROW,COL:_default' \
+'--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
+'--routes=[Routes between start and goal besides the first, at most this many]:N:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
+'--watch[Watch the maze being made]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
-(G)
+(solve)
 _arguments "${_arguments_options[@]}" : \
-'-m+[Maze file to open]:MAZE:_files' \
-'--maze=[Maze file to open]:MAZE:_files' \
+'--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
+'--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
+'*--solver=[Solvers, separated by commas\: the first is the chosen one, up to eight more are compared]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
+'--watch[Watch the run]' \
+'--stats[Open the statistics window]' \
 '-h[Print help]' \
 '--help[Print help]' \
+':maze -- Maze file to open:_files' \
 && ret=0
 ;;
-(export)
+(play)
 _arguments "${_arguments_options[@]}" : \
-'-m+[Maze file path]:MAZE:_files' \
-'--maze=[Maze file path]:MAZE:_files' \
-'-o+[.svg, .png or .gif file to write]:OUTPUT:_files' \
-'--output=[.svg, .png or .gif file to write]:OUTPUT:_files' \
-'--frames=[Most frames of a GIF]:FRAMES:_default' \
-'-Z+[Drawing size]:ZOOM:_default' \
-'--zoom=[Drawing size]:ZOOM:_default' \
-'--start=[Draw the shortest path from this zero-based ROW,COL cell (needs --end)]:ROW,COL:_default' \
-'--end=[Draw the shortest path to this zero-based ROW,COL cell (needs --start)]:ROW,COL:_default' \
-'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
+'--code=[Open a shared challenge; it brings its own start and goal]:CODE:_default' \
+'--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
+'--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
+'--keys=[Keys to collect before the goal counts]:N:_default' \
+'--chaser=[Solver of an enemy that follows the walker]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
+'--rival=[Solver that walks against the player]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
+'--fog=[Show only the cells within this many steps of the walker]::RADIUS:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
 '-h[Print help]' \
 '--help[Print help]' \
-&& ret=0
-;;
-(E)
-_arguments "${_arguments_options[@]}" : \
-'-m+[Maze file path]:MAZE:_files' \
-'--maze=[Maze file path]:MAZE:_files' \
-'-o+[.svg, .png or .gif file to write]:OUTPUT:_files' \
-'--output=[.svg, .png or .gif file to write]:OUTPUT:_files' \
-'--frames=[Most frames of a GIF]:FRAMES:_default' \
-'-Z+[Drawing size]:ZOOM:_default' \
-'--zoom=[Drawing size]:ZOOM:_default' \
-'--start=[Draw the shortest path from this zero-based ROW,COL cell (needs --end)]:ROW,COL:_default' \
-'--end=[Draw the shortest path to this zero-based ROW,COL cell (needs --start)]:ROW,COL:_default' \
-'--solver=[Solver for the route]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
-'-C+[Color file (.toml) path]:Colors.toml:_files' \
-'--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
-'-h[Print help]' \
-'--help[Print help]' \
+'::maze -- Maze file to play:_files' \
 && ret=0
 ;;
 (generate)
 _arguments "${_arguments_options[@]}" : \
 '-o+[Maze file to write]:OUTPUT:_files' \
 '--output=[Maze file to write]:OUTPUT:_files' \
-'--shape=[A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)]:SHAPE:_default' \
+'--shape=[A cell shape, such as square, hexagon or deltoidal]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
-'--mask=[PNG whose dark pixels give the maze its outline]:MASK:_files' \
-'*--source=[Zero-based ROW,COL cell to grow from; may be repeated (default\: the middle)]:ROW,COL:_default' \
-'--destination=[Zero-based ROW,COL target for a-star and beam-search]:ROW,COL:_default' \
-'--heuristic=[Guide for a-star and beam-search]:HEURISTIC:((manhattan\:""
-euclidean\:""
-chebyshev\:""
-octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
-dijkstra\:""))' \
-'--jumble=[Randomness added to a-star and beam-search]:JUMBLE:_default' \
-'--weighting=[Cost direction for a-star]:WEIGHTING:(forward backward)' \
-'--extra-loops=[Open up to this many extra routes]:EXTRA_LOOPS:_default' \
-'--braid=[Percentage of dead ends to remove, adding loops]:BRAID:_default' \
-'--sparse=[Percentage of open cells to take back from the ends of dead ends]:SPARSE:_default' \
-'--mix=[How often growing-tree and growing-forest extend their newest cell, in percent]:MIX:_default' \
-'--gif=[Also write an animated .gif of the generation]:GIF:_files' \
-'-Z+[Drawing size of the GIF]:ZOOM:_default' \
-'--zoom=[Drawing size of the GIF]:ZOOM:_default' \
-'--frames=[Most frames of the GIF]:FRAMES:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
+'-h[Print help]' \
+'--help[Print help]' \
 && ret=0
 ;;
-(M)
+(report)
 _arguments "${_arguments_options[@]}" : \
-'-o+[Maze file to write]:OUTPUT:_files' \
-'--output=[Maze file to write]:OUTPUT:_files' \
-'--shape=[A cell shape, such as square, hexagon or deltoidal (the command line guide lists them)]:SHAPE:_default' \
-'--rows=[Rows of the area to cover]:ROWS:_default' \
-'--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
-'--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
-'--mask=[PNG whose dark pixels give the maze its outline]:MASK:_files' \
-'*--source=[Zero-based ROW,COL cell to grow from; may be repeated (default\: the middle)]:ROW,COL:_default' \
-'--destination=[Zero-based ROW,COL target for a-star and beam-search]:ROW,COL:_default' \
-'--heuristic=[Guide for a-star and beam-search]:HEURISTIC:((manhattan\:""
-euclidean\:""
-chebyshev\:""
-octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
-dijkstra\:""))' \
-'--jumble=[Randomness added to a-star and beam-search]:JUMBLE:_default' \
-'--weighting=[Cost direction for a-star]:WEIGHTING:(forward backward)' \
-'--extra-loops=[Open up to this many extra routes]:EXTRA_LOOPS:_default' \
-'--braid=[Percentage of dead ends to remove, adding loops]:BRAID:_default' \
-'--sparse=[Percentage of open cells to take back from the ends of dead ends]:SPARSE:_default' \
-'--mix=[How often growing-tree and growing-forest extend their newest cell, in percent]:MIX:_default' \
-'--gif=[Also write an animated .gif of the generation]:GIF:_files' \
-'-Z+[Drawing size of the GIF]:ZOOM:_default' \
-'--zoom=[Drawing size of the GIF]:ZOOM:_default' \
-'--frames=[Most frames of the GIF]:FRAMES:_default' \
-'-C+[Color file (.toml) path]:Colors.toml:_files' \
-'--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-&& ret=0
-;;
-(solve)
-_arguments "${_arguments_options[@]}" : \
-'-m+[Maze file to solve]:MAZE:_files' \
-'--maze=[Maze file to solve]:MAZE:_files' \
-'--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
-'--end=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
+'--start=[]:ROW,COL:_default' \
+'--goal=[]:ROW,COL:_default' \
 '--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
-'--heuristic=[Guide for greedy-best-first, beam-search, ida-star and the a-star variants]:HEURISTIC:((manhattan\:""
-euclidean\:""
-chebyshev\:""
-octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
-dijkstra\:""))' \
-'--weight=[How strongly weighted-a-star follows its guide, from 1 to 10]:WEIGHT:_default' \
-'-o+[SVG file to write with the route drawn]:OUTPUT:_files' \
-'--output=[SVG file to write with the route drawn]:OUTPUT:_files' \
-'--heatmap=[Colour the SVG by visit order or by distance from --start]:HEATMAP:((order\:"The order in which the solver reached cells"
-distance\:"Steps from the source, whatever the solver"))' \
-'-Z+[Drawing size of the SVG]:ZOOM:_default' \
-'--zoom=[Drawing size of the SVG]:ZOOM:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':maze -- Maze file to solve:_files' \
 && ret=0
 ;;
-(S)
+(export)
 _arguments "${_arguments_options[@]}" : \
-'-m+[Maze file to solve]:MAZE:_files' \
-'--maze=[Maze file to solve]:MAZE:_files' \
+'-o+[.svg, .png or .gif file to write]:OUTPUT:_files' \
+'--output=[.svg, .png or .gif file to write]:OUTPUT:_files' \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
-'--end=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
-'--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
-'--heuristic=[Guide for greedy-best-first, beam-search, ida-star and the a-star variants]:HEURISTIC:((manhattan\:""
-euclidean\:""
-chebyshev\:""
-octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
-dijkstra\:""))' \
-'--weight=[How strongly weighted-a-star follows its guide, from 1 to 10]:WEIGHT:_default' \
-'-o+[SVG file to write with the route drawn]:OUTPUT:_files' \
-'--output=[SVG file to write with the route drawn]:OUTPUT:_files' \
-'--heatmap=[Colour the SVG by visit order or by distance from --start]:HEATMAP:((order\:"The order in which the solver reached cells"
-distance\:"Steps from the source, whatever the solver"))' \
-'-Z+[Drawing size of the SVG]:ZOOM:_default' \
-'--zoom=[Drawing size of the SVG]:ZOOM:_default' \
+'--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-&& ret=0
-;;
-(compare)
-_arguments "${_arguments_options[@]}" : \
-'--shape=[Cell shape of the mazes]:SHAPE:_default' \
-'--rows=[Rows of the area each maze covers]:ROWS:_default' \
-'--cols=[Columns of the area each maze covers]:COLS:_default' \
-'*--generator=[Generators to compare, separated by commas (default\: all that suit the shape)]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
-'*--solver=[Solvers to run on every maze, separated by commas]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
-'--seeds=[How many seeds to average over]:SEEDS:_default' \
-'--first-seed=[The first seed; the rest follow it]:FIRST_SEED:_default' \
-'--heuristic=[Guide for the generators and solvers that use one]:HEURISTIC:((manhattan\:""
-euclidean\:""
-chebyshev\:""
-octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
-dijkstra\:""))' \
-'-C+[Color file (.toml) path]:Colors.toml:_files' \
-'--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'--csv[Print comma-separated values]' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-&& ret=0
-;;
-(C)
-_arguments "${_arguments_options[@]}" : \
-'--shape=[Cell shape of the mazes]:SHAPE:_default' \
-'--rows=[Rows of the area each maze covers]:ROWS:_default' \
-'--cols=[Columns of the area each maze covers]:COLS:_default' \
-'*--generator=[Generators to compare, separated by commas (default\: all that suit the shape)]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal)' \
-'*--solver=[Solvers to run on every maze, separated by commas]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search)' \
-'--seeds=[How many seeds to average over]:SEEDS:_default' \
-'--first-seed=[The first seed; the rest follow it]:FIRST_SEED:_default' \
-'--heuristic=[Guide for the generators and solvers that use one]:HEURISTIC:((manhattan\:""
-euclidean\:""
-chebyshev\:""
-octile\:""
-hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
-dijkstra\:""))' \
-'-C+[Color file (.toml) path]:Colors.toml:_files' \
-'--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'--csv[Print comma-separated values]' \
-'-P[Draw maze bound (perimeter)]' \
-'--show-perimeter[Draw maze bound (perimeter)]' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':maze -- Maze file to draw:_files' \
 && ret=0
 ;;
 (help)
@@ -284,15 +130,7 @@ _arguments "${_arguments_options[@]}" : \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:amazeing-help-command-$line[1]:"
         case $line[1] in
-            (gui)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(export)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(generate)
+            (build)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -300,7 +138,19 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
-(compare)
+(play)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(generate)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(report)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(export)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -320,24 +170,20 @@ esac
 (( $+functions[_amazeing_commands] )) ||
 _amazeing_commands() {
     local commands; commands=(
-'gui:Open the window (the default)' \
-'G:Open the window (the default)' \
-'export:Export a Maze as SVG, PNG or GIF, without opening a window' \
-'E:Export a Maze as SVG, PNG or GIF, without opening a window' \
-'generate:Generate a maze file, without opening a window' \
-'M:Generate a maze file, without opening a window' \
-'solve:Solve a maze file and print statistics, without opening a window' \
-'S:Solve a maze file and print statistics, without opening a window' \
-'compare:Compare generators or solvers over many seeded mazes' \
-'C:Compare generators or solvers over many seeded mazes' \
+'build:Open the window on Build' \
+'solve:Open the window on Solve' \
+'play:Open the window on Play' \
+'generate:Write a new maze file, without opening a window' \
+'report:Solve a maze file and print statistics, without opening a window' \
+'export:Draw a maze as SVG, PNG or GIF, without opening a window' \
 'help:Print this message or the help of the given subcommand(s)' \
     )
     _describe -t commands 'amazeing commands' commands "$@"
 }
-(( $+functions[_amazeing__subcmd__compare_commands] )) ||
-_amazeing__subcmd__compare_commands() {
+(( $+functions[_amazeing__subcmd__build_commands] )) ||
+_amazeing__subcmd__build_commands() {
     local commands; commands=()
-    _describe -t commands 'amazeing compare commands' commands "$@"
+    _describe -t commands 'amazeing build commands' commands "$@"
 }
 (( $+functions[_amazeing__subcmd__export_commands] )) ||
 _amazeing__subcmd__export_commands() {
@@ -349,27 +195,23 @@ _amazeing__subcmd__generate_commands() {
     local commands; commands=()
     _describe -t commands 'amazeing generate commands' commands "$@"
 }
-(( $+functions[_amazeing__subcmd__gui_commands] )) ||
-_amazeing__subcmd__gui_commands() {
-    local commands; commands=()
-    _describe -t commands 'amazeing gui commands' commands "$@"
-}
 (( $+functions[_amazeing__subcmd__help_commands] )) ||
 _amazeing__subcmd__help_commands() {
     local commands; commands=(
-'gui:Open the window (the default)' \
-'export:Export a Maze as SVG, PNG or GIF, without opening a window' \
-'generate:Generate a maze file, without opening a window' \
-'solve:Solve a maze file and print statistics, without opening a window' \
-'compare:Compare generators or solvers over many seeded mazes' \
+'build:Open the window on Build' \
+'solve:Open the window on Solve' \
+'play:Open the window on Play' \
+'generate:Write a new maze file, without opening a window' \
+'report:Solve a maze file and print statistics, without opening a window' \
+'export:Draw a maze as SVG, PNG or GIF, without opening a window' \
 'help:Print this message or the help of the given subcommand(s)' \
     )
     _describe -t commands 'amazeing help commands' commands "$@"
 }
-(( $+functions[_amazeing__subcmd__help__subcmd__compare_commands] )) ||
-_amazeing__subcmd__help__subcmd__compare_commands() {
+(( $+functions[_amazeing__subcmd__help__subcmd__build_commands] )) ||
+_amazeing__subcmd__help__subcmd__build_commands() {
     local commands; commands=()
-    _describe -t commands 'amazeing help compare commands' commands "$@"
+    _describe -t commands 'amazeing help build commands' commands "$@"
 }
 (( $+functions[_amazeing__subcmd__help__subcmd__export_commands] )) ||
 _amazeing__subcmd__help__subcmd__export_commands() {
@@ -381,20 +223,35 @@ _amazeing__subcmd__help__subcmd__generate_commands() {
     local commands; commands=()
     _describe -t commands 'amazeing help generate commands' commands "$@"
 }
-(( $+functions[_amazeing__subcmd__help__subcmd__gui_commands] )) ||
-_amazeing__subcmd__help__subcmd__gui_commands() {
-    local commands; commands=()
-    _describe -t commands 'amazeing help gui commands' commands "$@"
-}
 (( $+functions[_amazeing__subcmd__help__subcmd__help_commands] )) ||
 _amazeing__subcmd__help__subcmd__help_commands() {
     local commands; commands=()
     _describe -t commands 'amazeing help help commands' commands "$@"
 }
+(( $+functions[_amazeing__subcmd__help__subcmd__play_commands] )) ||
+_amazeing__subcmd__help__subcmd__play_commands() {
+    local commands; commands=()
+    _describe -t commands 'amazeing help play commands' commands "$@"
+}
+(( $+functions[_amazeing__subcmd__help__subcmd__report_commands] )) ||
+_amazeing__subcmd__help__subcmd__report_commands() {
+    local commands; commands=()
+    _describe -t commands 'amazeing help report commands' commands "$@"
+}
 (( $+functions[_amazeing__subcmd__help__subcmd__solve_commands] )) ||
 _amazeing__subcmd__help__subcmd__solve_commands() {
     local commands; commands=()
     _describe -t commands 'amazeing help solve commands' commands "$@"
+}
+(( $+functions[_amazeing__subcmd__play_commands] )) ||
+_amazeing__subcmd__play_commands() {
+    local commands; commands=()
+    _describe -t commands 'amazeing play commands' commands "$@"
+}
+(( $+functions[_amazeing__subcmd__report_commands] )) ||
+_amazeing__subcmd__report_commands() {
+    local commands; commands=()
+    _describe -t commands 'amazeing report commands' commands "$@"
 }
 (( $+functions[_amazeing__subcmd__solve_commands] )) ||
 _amazeing__subcmd__solve_commands() {

@@ -48,7 +48,7 @@ impl App {
     }
 
     /// The start and goal stay with the maze; only runs belong to a tab.
-    fn enter_tab(&mut self, before: Tab) {
+    pub(super) fn enter_tab(&mut self, before: Tab) {
         self.race = None;
         if self.tab == Tab::Play && self.tool.edits() {
             self.tool = Tool::Start;

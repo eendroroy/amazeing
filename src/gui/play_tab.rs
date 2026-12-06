@@ -145,7 +145,7 @@ impl App {
         }
     }
 
-    fn modes(&self) -> Modes {
+    pub(super) fn modes(&self) -> Modes {
         Modes {
             keys: self.play.keys,
             chaser: self.play.chaser,

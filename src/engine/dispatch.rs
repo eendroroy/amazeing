@@ -281,6 +281,7 @@ pub(super) fn generation_run(
 }
 
 /// Generates in one go, handing each step to `emit`.
+#[cfg(test)]
 pub(super) fn generate_maze_stream(
     maze: &mut Maze,
     sources: &[Node],

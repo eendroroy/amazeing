@@ -7,6 +7,7 @@ mod files;
 mod forms;
 mod history;
 mod hit_grid;
+mod launch;
 mod lighting;
 mod menus;
 mod panels;
@@ -29,6 +30,10 @@ use crate::svg::to_svg;
 use eframe::egui;
 use files::{maze_files, starting_folder};
 use forms::{CreateForm, SolveForm};
+pub(crate) use launch::Launch;
+// A browser has no command line to ask for a view.
+#[cfg_attr(target_arch = "wasm32", allow(unused_imports))]
+pub(crate) use launch::{Build as BuildLaunch, Play as PlayLaunch, Solve as SolveLaunch, code_error};
 use lighting::{Effects, Light};
 use menus::{Tool, Window};
 use play_tab::PlayForm;
@@ -40,11 +45,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+/// The most solvers the window compares at once.
+pub(crate) const MAX_COMPARED: usize = race::MAX_LANES;
+
 pub(crate) struct Options {
     pub(crate) maze: Option<(PathBuf, Maze)>,
     /// The scheme given on the command line.
     pub(crate) scheme: Option<ColorScheme>,
-    pub(crate) show_perimeter: bool,
+    /// The view to show first.
+    pub(crate) launch: Launch,
 }
 
 /// Runs `work` off the interface thread; a browser has only that one.
@@ -61,7 +70,7 @@ pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Resul
     let options = Options {
         maze: None,
         scheme: None,
-        show_perimeter: false,
+        launch: Launch::Open,
     };
     eframe::WebRunner::new()
         .start(
@@ -251,7 +260,7 @@ impl App {
             effects: Effects::default(),
             presets: presets::folder().map(|f| presets::list(&f)).unwrap_or_default(),
             preset_name: String::new(),
-            show_perimeter: options.show_perimeter,
+            show_perimeter: false,
             error: None,
         };
         app.list_files();
@@ -263,6 +272,7 @@ impl App {
         } else {
             app.new_grid();
         }
+        app.launch(options.launch);
         app
     }
 
@@ -1010,7 +1020,7 @@ mod tests {
         let options = Options {
             maze: None,
             scheme: None,
-            show_perimeter: false,
+            launch: Launch::Open,
         };
         App::new(options, settings::Settings::default())
     }
@@ -1026,7 +1036,7 @@ mod tests {
         let options = Options {
             maze: None,
             scheme: None,
-            show_perimeter: false,
+            launch: Launch::Open,
         };
         let mut app = App::new(options, remembered.clone());
         assert_eq!((app.folder.as_str(), app.theme.as_str()), (folder.as_str(), "parchment"));
@@ -1037,7 +1047,7 @@ mod tests {
         let given = Options {
             maze: None,
             scheme: Some(ColorScheme::default()),
-            show_perimeter: false,
+            launch: Launch::Open,
         };
         assert_eq!(App::new(given, remembered).theme, themes::CUSTOM);
     }

@@ -23,15 +23,19 @@ amazeing            # opens the app
 
 - [App guide](docs/gui.md): building, solving, playing, exporting and shortcuts.
 - [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
-- [Command line guide](docs/cli.md): opening the app, generating, solving and exporting without a window, file formats and completions.
+- [Command line guide](docs/cli.md): opening the app on a view, and generating, reporting and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
 - [Changelog](CHANGELOG.md)
 
 ```sh
 amazeing                                                   # open the app
-amazeing export --maze FILE.maze --output FILE.svg         # draw a maze without a window
-amazeing generate --rows 41 --cols 61 -o FILE.maze         # make a maze
-amazeing solve -m FILE.maze --start 0,0 --end 40,60        # route and statistics
+amazeing FILE.maze                                         # open the app on a maze
+amazeing build --rows 41 --cols 61 --start 0,0 --goal 40,60  # open Build and make a maze
+amazeing solve FILE.maze --start 0,0 --goal 40,60          # open Solve on a route
+amazeing play FILE.maze --start 0,0 --goal 40,60           # open Play and start the walk
+amazeing generate --rows 41 --cols 61 -o FILE.maze         # write a maze without a window
+amazeing report FILE.maze --start 0,0 --goal 40,60         # route and statistics
+amazeing export FILE.maze -o FILE.svg                      # draw a maze without a window
 ```
 
 ## Algorithms
@@ -88,7 +92,7 @@ The default palette is **Twilight Aurora**, with dark blue maze tones, a reddish
 yellow visiting peak. Choose another under **View ▸ Theme**, or start with `--colors` (`-C`):
 
 ```sh
-amazeing --colors assets/scheme/parchment.toml gui --maze assets/maze/001_005_005_square.maze
+amazeing --colors assets/scheme/parchment.toml assets/maze/001_005_005_square.maze
 ```
 
 The collection contains fifteen dark themes. Nine are soft: `twilight-aurora`, `ocean-night`, `ember-night`, `violet-night`, `forest-night`,
