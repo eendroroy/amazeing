@@ -94,12 +94,11 @@ impl App {
             ui.menu_button("Edit", |ui| self.edit_menu(ui));
             ui.menu_button("View", |ui| self.view_menu(ui));
             ui.separator();
-            if let Some(session) = &self.session {
-                let name = std::path::Path::new(&self.save_as)
-                    .file_name()
-                    .map_or_else(|| "untitled".to_owned(), |n| n.to_string_lossy().into_owned());
-                let mark = if session.unsaved { "  (unsaved)" } else { "" };
-                ui.label(format!("{name}{mark}"));
+            if let Some(title) = self.title() {
+                let label = ui.label(title);
+                if let Some(path) = self.session.as_ref().and_then(|session| session.path.as_ref()) {
+                    label.on_hover_text(path.display().to_string());
+                }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button("?").on_hover_text("Shortcuts").clicked() {
@@ -111,6 +110,15 @@ impl App {
                 }
             });
         });
+    }
+
+    /// The maze's file name, or `Untitled` until it has one, marked while it has unsaved changes.
+    pub(super) fn title(&self) -> Option<String> {
+        let session = self.session.as_ref()?;
+        let name = session.path.as_ref().and_then(|path| path.file_name());
+        let name = name.map_or_else(|| "Untitled".to_owned(), |name| name.to_string_lossy().into_owned());
+        let mark = if session.unsaved { "  (unsaved)" } else { "" };
+        Some(format!("{name}{mark}"))
     }
 
     pub(super) fn fit(&mut self) {
@@ -348,9 +356,12 @@ impl App {
                 }
             }
         });
-        let picked = chosen.is_some();
+        let sample = samples_ui(ui, current);
+        let picked = chosen.is_some() || sample.is_some();
         if let Some(path) = chosen {
             self.request(ui.ctx(), Discard::Load(path));
+        } else if let Some(name) = sample {
+            self.request(ui.ctx(), Discard::Sample(name));
         }
         picked
     }
@@ -415,4 +426,26 @@ impl App {
         }
         open
     }
+}
+
+/// The built-in samples, under the folder's files; returns the one clicked.
+#[cfg(not(target_arch = "wasm32"))]
+fn samples_ui(ui: &mut egui::Ui, current: Option<&std::path::PathBuf>) -> Option<&'static str> {
+    ui.separator();
+    ui.label("Samples");
+    let mut clicked = None;
+    for name in crate::samples::names() {
+        let path = std::path::Path::new(name);
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        if ui.selectable_label(current.is_some_and(|shown| shown == path), stem).clicked() {
+            clicked = Some(name);
+        }
+    }
+    clicked
+}
+
+/// A browser lists the samples as its folder already.
+#[cfg(target_arch = "wasm32")]
+fn samples_ui(_: &mut egui::Ui, _: Option<&std::path::PathBuf>) -> Option<&'static str> {
+    None
 }

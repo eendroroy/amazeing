@@ -29,7 +29,7 @@ pub(super) fn starting_folder(maze: Option<&Path>) -> PathBuf {
 /// A browser has no folders: the built-in samples are listed whatever the folder.
 #[cfg(target_arch = "wasm32")]
 pub(super) fn maze_files(_: &std::path::Path) -> Result<Vec<std::path::PathBuf>, String> {
-    Ok(crate::web::sample_names().map(Into::into).collect())
+    Ok(crate::samples::names().map(Into::into).collect())
 }
 
 #[cfg(test)]

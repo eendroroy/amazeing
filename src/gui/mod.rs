@@ -140,7 +140,16 @@ fn gif_zoom(maze: &Maze) -> f32 {
     (800.0 / side).clamp(0.1, 1.0)
 }
 
+/// About how much wider the speed slider is than its track, with its value and name.
+const SPEED_LABELS_WIDTH: f32 = 210.0;
+
+/// The animation speed. In a wrapping row it starts a new line when the rest of this one is too
+/// short, since a row only wraps a widget that does not fit as a whole.
 fn speed_slider(ui: &mut egui::Ui, speed: &mut f32) {
+    let needed = ui.spacing().slider_width + SPEED_LABELS_WIDTH;
+    if ui.layout().main_wrap && ui.available_size_before_wrap().x < needed {
+        ui.end_row();
+    }
     let slider = egui::Slider::new(speed, 1.0..=20_000.0)
         .logarithmic(true)
         .integer()
@@ -165,6 +174,8 @@ enum Tab {
 #[derive(Debug, Clone)]
 enum Discard {
     Load(PathBuf),
+    /// A built-in sample, by file name.
+    Sample(&'static str),
     NewGrid,
     /// Makes a maze, watched if true.
     Generate(bool),
@@ -397,6 +408,18 @@ impl App {
         }
     }
 
+    /// Shows a built-in sample. Saving it asks where, starting in the listed folder.
+    fn open_sample(&mut self, name: &str) {
+        let Some(text) = crate::samples::text(Path::new(name)) else { return };
+        match crate::file::parse_maze(text) {
+            Ok(maze) => {
+                self.show(PathBuf::from(name), maze);
+                self.save_as = Path::new(&self.folder).join(name).display().to_string();
+            }
+            Err(error) => self.error = Some(format!("invalid sample '{name}': {error}")),
+        }
+    }
+
     /// Carries out `action`, first asking if it would lose unsaved changes.
     fn request(&mut self, ctx: &egui::Context, action: Discard) {
         if self.session.as_ref().is_some_and(|session| session.unsaved) {
@@ -410,6 +433,7 @@ impl App {
         self.notice = None;
         match action {
             Discard::Load(path) => self.load(path),
+            Discard::Sample(name) => self.open_sample(name),
             Discard::NewGrid => {
                 self.new_grid();
             }
@@ -765,8 +789,10 @@ impl App {
         }
     }
 
+    /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
+    /// when the window is narrow.
     fn playback(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if let Some(race) = &mut self.race {
                 let pause = if race.paused { "Resume" } else { "Pause" };
                 if ui.add_enabled(race.is_running(), egui::Button::new(pause)).clicked() {
@@ -817,15 +843,11 @@ impl App {
             ui.label(notice);
             return;
         }
+        // The file and whether it is saved show in the menu bar.
         let Some(session) = &self.session else { return };
         let maze = &session.canvas.maze;
-        let name = match &session.path {
-            _ if session.draft => "new grid".to_owned(),
-            Some(path) if !session.unsaved => path.display().to_string(),
-            _ => "not saved".to_owned(),
-        };
         let mut text = format!(
-            "{name}  |  {}  |  {} x {}  |  {:.0}%",
+            "{}  |  {} x {}  |  {:.0}%",
             maze.unit_shape,
             maze.rows(),
             maze.cols(),
@@ -1193,6 +1215,52 @@ mod tests {
 
         app.open_challenge("nonsense");
         assert!(app.error.is_some() && app.session.is_some(), "the maze stays");
+    }
+
+    #[test]
+    fn built_in_samples_open_from_anywhere_and_save_into_the_folder() {
+        let mut app = app();
+        let folder = std::env::temp_dir();
+        app.folder = folder.display().to_string();
+        let ctx = egui::Context::default();
+        for name in crate::samples::names() {
+            app.perform(&ctx, Discard::Sample(name));
+            let session = app.session.as_ref().unwrap();
+            assert_eq!(session.path.as_deref(), Some(Path::new(name)));
+            assert!(!session.unsaved && !session.draft && app.error.is_none(), "{name}");
+            assert_eq!(app.title().as_deref(), Some(name));
+            assert_eq!(PathBuf::from(&app.save_as), folder.join(name));
+        }
+        // Saving asks where rather than writing beside wherever the app was started.
+        app.save_or_ask();
+        assert_eq!(app.window, Some(menus::Window::Save));
+    }
+
+    #[test]
+    fn the_title_names_the_file_and_the_playback_row_wraps() {
+        let mut app = app();
+        (app.create.rows, app.create.cols) = (9, 9);
+        app.new_grid();
+        assert_eq!(app.title().as_deref(), Some("Untitled"));
+        app.generate_maze(false);
+        assert_eq!(app.title().as_deref(), Some("Untitled  (unsaved)"));
+        app.show(PathBuf::from("dir/kept.maze"), Maze::new(crate::maze::UnitShape::Square, 5, 5, OPEN));
+        assert_eq!(app.title().as_deref(), Some("kept.maze"));
+
+        // In a window 800 points wide, the row beside the side panel and the tools is this wide.
+        const ROW: f32 = 800.0 - SIDE_WIDTH - 60.0 - 16.0;
+        let session = app.session.as_mut().unwrap();
+        session.steps = 401;
+        session.message = Some("The goal could not be opened, so the cell farthest from the start is the goal.".into());
+        let mut width = 0.0;
+        egui::__run_test_ui(|ui| {
+            let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(ROW, 400.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                app.playback(ui);
+                width = ui.min_rect().width();
+            });
+        });
+        assert!(width <= ROW + 0.5, "the row is {width} wide");
     }
 
     #[test]

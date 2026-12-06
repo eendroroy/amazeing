@@ -12,6 +12,12 @@
 
 - **Generate** in the app no longer waits for picked ends. Without a start it grows from the cell nearest the middle,
   and without a goal the goal is the cell farthest from the start. Only `a-star` needs a goal picked first.
+- The menu bar names the maze's file, or `Untitled` until it is saved, and is the one place that says it is unsaved.
+  The status row no longer repeats it, and the playback row wraps on a narrow window instead of running off it.
+- When the maze has no room for all the **Extra loops** asked for, the app says so in its message row; it used to go
+  only to the terminal.
+- **File ▸ Library…** on the desktop lists built-in sample mazes under the folder's files, so they are there when the
+  app is started from anywhere, such as from Finder.
 
 ## 0.11.1
 

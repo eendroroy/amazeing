@@ -4,7 +4,7 @@
 use crate::cli::ColorScheme;
 use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::{
-    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Play, Progress, Selection, SolveOptions,
+    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Outcome, Play, Progress, Selection, SolveOptions,
     SolveReport, SolverKind, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats,
     place_chaser, place_keys, solve_maze, solve_report, tour, visible,
 };
@@ -691,8 +691,8 @@ impl Session {
             return;
         }
         let mut maze = self.canvas.maze.clone();
-        let goal = generate_maze(&mut maze, &self.selection.sources, self.selection.destination, &options);
-        self.finish_generation(maze, goal);
+        let outcome = generate_maze(&mut maze, &self.selection.sources, self.selection.destination, &options);
+        self.finish_generation(maze, outcome);
     }
 
     pub(super) fn animate_generate(&mut self, options: GenerateOptions) {
@@ -709,8 +709,9 @@ impl Session {
         }
     }
 
-    /// Shows a made maze. `made_for` is the goal the engine kept its routes to, if it chose one.
-    fn finish_generation(&mut self, maze: Maze, made_for: Option<Node>) {
+    /// Shows a made maze, with the goal the engine kept its routes to and anything it could not do.
+    fn finish_generation(&mut self, maze: Maze, outcome: Outcome) {
+        let made_for = outcome.goal;
         self.canvas.set_maze(maze);
         self.stats = None;
         self.owed = 0;
@@ -729,15 +730,15 @@ impl Session {
             .or_else(|| self.selection.source().and_then(|source| farthest_from(maze, source)));
         self.auto_goal = goal.is_some() && goal != picked;
         self.selection.destination = goal;
-        let mut notes = vec![];
+        let mut notes = outcome.notes;
         if start_dropped {
-            notes.push("A start could not be opened, so it was dropped.");
+            notes.push("A start could not be opened, so it was dropped.".to_owned());
         }
         if goal_dropped {
             notes.push(if goal.is_some() {
-                "The goal could not be opened, so the cell farthest from the start is the goal instead."
+                "The goal could not be opened, so the cell farthest from the start is the goal instead.".to_owned()
             } else {
-                "The goal could not be opened, so it was dropped."
+                "The goal could not be opened, so it was dropped.".to_owned()
             });
         }
         self.message = (!notes.is_empty()).then(|| notes.join(" "));
@@ -802,7 +803,7 @@ impl Session {
                         Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
                         Progress::Running => {}
                         Progress::Finished(made) => {
-                            self.finish_generation(made.maze, made.goal);
+                            self.finish_generation(made.maze, made.outcome);
                             break;
                         }
                         Progress::Failed => {
@@ -920,6 +921,23 @@ mod tests {
             session.tick(64.0, SOLVE);
             std::thread::yield_now();
         }
+    }
+
+    #[test]
+    fn loops_the_maze_has_no_room_for_are_reported_both_ways() {
+        let options = GenerateOptions {
+            max_extra_cycles: 10_000,
+            ..generate_options()
+        };
+        let mut session = draft();
+        session.generate(options);
+        let message = session.message.clone().unwrap_or_default();
+        assert!(message.starts_with("Added ") && message.contains("of 10000 extra loops"), "{message}");
+
+        let mut session = draft();
+        session.animate_generate(options);
+        finish(&mut session);
+        assert_eq!(session.message.as_deref(), Some(message.as_str()));
     }
 
     #[test]

@@ -83,7 +83,7 @@ fn read_text(path: &Path) -> io::Result<String> {
 /// In a browser only the built-in sample mazes can be read by name.
 #[cfg(target_arch = "wasm32")]
 fn read_text(path: &Path) -> io::Result<String> {
-    crate::web::sample(path)
+    crate::samples::text(path)
         .map(str::to_owned)
         .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
 }

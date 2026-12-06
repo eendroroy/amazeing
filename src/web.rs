@@ -3,29 +3,6 @@
 use std::path::Path;
 use wasm_bindgen::{JsCast, JsValue};
 
-macro_rules! samples {
-    ($($name:literal),*) => {
-        [$((concat!($name, ".maze"), include_str!(concat!("../assets/maze/", $name, ".maze")))),*]
-    };
-}
-
-const SAMPLES: [(&str, &str); 5] = samples!(
-    "002_031_031_square",
-    "011_055_090_square",
-    "018_050_070_hexagon",
-    "022_081_041_octagon-square",
-    "026_115_145_cairo"
-);
-
-pub(crate) fn sample_names() -> impl Iterator<Item = &'static str> {
-    SAMPLES.iter().map(|(name, _)| *name)
-}
-
-pub(crate) fn sample(path: &Path) -> Option<&'static str> {
-    let wanted = path.file_name()?.to_str()?;
-    SAMPLES.iter().find(|(name, _)| *name == wanted).map(|(_, text)| *text)
-}
-
 /// Offers `bytes` to the user as a download named after `path`.
 pub(crate) fn download(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("amazeing");

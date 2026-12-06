@@ -31,7 +31,9 @@ pub(super) fn run(args: GenerateArgs) {
         seed,
         routes: Default::default(),
     };
-    generate_maze(&mut maze, &[source], None, &options);
+    for note in generate_maze(&mut maze, &[source], None, &options).notes {
+        eprintln!("{note}");
+    }
     if let Err(error) = dump_maze_to_file(&args.output, &maze) {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
     }

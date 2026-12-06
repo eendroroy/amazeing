@@ -12,12 +12,14 @@ amazeing solve assets/maze/001_005_005_square.maze --start 0,0 --goal 4,4   # op
 
 ## The window
 
-- **Menu bar** (top): the **File**, **Edit** and **View** menus, the maze's name, **Fit** and **?** (shortcuts).
+- **Menu bar** (top): the **File**, **Edit** and **View** menus, the maze's file name (`Untitled` until it is saved,
+  marked `(unsaved)` while it has changes), **Fit** and **?** (shortcuts).
 - **Side panel** (left): the **Build**, **Solve** and **Play** tabs, each with its main button at the bottom.
 - **Tools** (beside the panel): what a click or drag on the maze does.
 - **Canvas** (centre): the maze.
 - **Hint, playback and status** (bottom): what the current tool will do, pause, reset, speed, step count and messages,
-  then the file, shape, size, zoom and the cell under the pointer (as `row,column`, counted from 0).
+  then the shape, size, zoom and the cell under the pointer (as `row,column`, counted from 0). On a narrow window the
+  playback row wraps onto more lines.
 
 Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again.
 
@@ -40,7 +42,8 @@ stay when you change tab. Tools are off during a walk.
 
 Choose **File ▸ Open…** for the system dialog, or **File ▸ Library…** for the `.maze` files of one folder: the folder
 of the maze you started with, otherwise `assets/maze` if it exists, otherwise the current directory. To list another,
-type its path in **Folder** and press `Enter`. You can also drop a maze file on the window.
+type its path in **Folder** and press `Enter`. Below the folder's files, **Samples** lists mazes built into the app,
+so they are there however it was started; saving one asks where. You can also drop a maze file on the window.
 
 ## Build a maze
 
@@ -64,14 +67,14 @@ type its path in **Folder** and press `Enter`. You can also drop a maze file on 
    square and octagon grids without a mask, from a single source, which decides which rows and columns hold the rooms.
    `cellular` and `mazectric` need a square or octagon grid.
 
-3. Optionally open **More options**; its title counts those changed. **Extra loops** opens some alternative routes, and
-   **Braid** removes about that share of the dead ends, which also adds loops. A few dead ends have no cell that can be
-   opened and stay. **Sparse** takes back about that share of the open cells from the ends of dead ends, leaving more
-   wall. **Terrain** turns about that share of the open cells into [mud or water](terrain.md) once the maze is made, the
-   same way each time for a seed. During an animation it appears at the end. **Outline** takes the path of a PNG: dark
-   pixels are inside the maze, light or transparent ones outside. The picture is stretched over the grid, only the
-   largest connected part is kept, and strokes thinner than about three cells may stay closed. It applies at the next
-   **Generate**.
+3. Optionally open **More options**; its title counts those changed. **Extra loops** opens some alternative routes (the
+   message row says so when the maze has room for fewer), and **Braid** removes about that share of the dead ends, which
+   also adds loops. A few dead ends have no cell that can be opened and stay. **Sparse** takes back about that share of
+   the open cells from the ends of dead ends, leaving more wall. **Terrain** turns about that share of the open cells
+   into [mud or water](terrain.md) once the maze is made, the same way each time for a seed. During an animation it
+   appears at the end. **Outline** takes the path of a PNG: dark pixels are inside the maze, light or transparent ones
+   outside. The picture is stretched over the grid, only the largest connected part is kept, and strokes thinner than
+   about three cells may stay closed. It applies at the next **Generate**.
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
    the same shape, size, settings and sources; otherwise each generation draws a new seed.

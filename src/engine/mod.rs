@@ -19,7 +19,7 @@ pub(crate) use blank::blank_maze;
 pub(crate) use blank::middle_cell;
 pub(crate) use blank::{from_middle, inner_cells, start_cell};
 pub(crate) use dispatch::{
-    DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Routes, SolveOptions, generate_maze, solve_maze,
+    DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze, solve_maze,
 };
 pub(crate) use generation::Generation;
 pub(crate) use heat::{Heat, HeatKind, heat};
