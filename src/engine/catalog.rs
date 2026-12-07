@@ -12,9 +12,7 @@ use crate::maze::node::WeightDirection;
 use crate::maze::random::Random;
 use crate::maze::solver::Hand;
 use crate::maze::steps::Emitter;
-use crate::maze::{
-    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, extra, fillers, generator, solver, walkers,
-};
+use crate::maze::{DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, fillers, generator, solver, walkers};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -429,21 +427,21 @@ pub(crate) const SOLVERS: &[SolverRow] = {
             Box::pin(solver::weighted_traverse_impl(s.maze, s.source, s.destination, dijkstra_heuristic, 1.0, s.steps))
         }),
         solver_row(K::Lee, Shortest, 2, SHORTEST, |s| {
-            Box::pin(extra::lee_impl(s.maze, s.source, s.destination, s.steps))
+            Box::pin(solver::lee_impl(s.maze, s.source, s.destination, s.steps))
         }),
         solver_row(K::IterativeDeepening, Shortest, 3, "Shortest in steps, or gives up", |s| {
-            Box::pin(extra::iterative_deepening_impl(s.maze, s.source, s.destination, s.steps))
+            Box::pin(solver::iterative_deepening_impl(s.maze, s.source, s.destination, s.steps))
         }),
         solver_row(K::JumpSearch, Shortest, 7, SAFE, |s| {
-            Box::pin(extra::jump_search_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(solver::jump_search_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
         })
         .heuristic(),
         solver_row(K::Swarm, AnyRoute, 4, "A path", |s| {
-            Box::pin(extra::swarm_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(solver::swarm_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
         })
         .heuristic(),
         solver_row(K::AntColony, AnyRoute, 5, "A path, or gives up", |s| {
-            Box::pin(extra::ant_colony_impl(s.maze, s.source, s.destination, s.steps))
+            Box::pin(solver::ant_colony_impl(s.maze, s.source, s.destination, s.steps))
         }),
     ]
 };
