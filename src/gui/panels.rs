@@ -9,6 +9,10 @@ use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
 
+/// Shown instead of a number while the run that it describes is still being watched.
+const WATCHED: &str = "…";
+const WATCHED_HINT: &str = "Shown when this solver's run ends";
+
 /// What makes one blank grid differ from another.
 pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize);
 
@@ -375,6 +379,18 @@ impl App {
         self.results_ui(ui);
     }
 
+    /// Which compared solvers are still being watched, whose numbers would give their run away.
+    /// In a race each lane counts on its own; a single watched solve holds back every row.
+    pub(super) fn watched(&self) -> Vec<bool> {
+        let count = self.session.as_ref().map_or(0, |session| session.view.compared.len());
+        match &self.race {
+            Some(race) if !race.instant => (0..count)
+                .map(|index| race.lanes.get(index).is_some_and(|lane| lane.is_running()))
+                .collect(),
+            _ => vec![self.session.as_ref().is_some_and(|session| session.is_solving()); count],
+        }
+    }
+
     pub(super) fn results_ui(&mut self, ui: &mut egui::Ui) {
         let solvers = self.solvers();
         let options = self.forms.solve.options();
@@ -401,6 +417,8 @@ impl App {
                 })
                 .collect();
         }
+        let watched = self.watched();
+        let Some(session) = self.session.as_ref() else { return };
         let race = self.race.as_ref().filter(|race| !race.instant);
         // Big mazes have long numbers, which scroll rather than widen the panel.
         egui::ScrollArea::horizontal().id_salt("results").show(ui, |ui| {
@@ -415,9 +433,15 @@ impl App {
                     // Long solver names must not widen the panel.
                     ui.add_sized([80.0, 18.0], egui::Label::new(&name).truncate())
                         .on_hover_text(name);
-                    ui.label(length(report));
-                    ui.label(report.visited.to_string());
-                    ui.label(milliseconds(report));
+                    if watched.get(index) == Some(&true) {
+                        for _ in 0..3 {
+                            ui.weak(WATCHED).on_hover_text(WATCHED_HINT);
+                        }
+                    } else {
+                        ui.label(length(report));
+                        ui.label(report.visited.to_string());
+                        ui.label(milliseconds(report));
+                    }
                     ui.end_row();
                 }
             });
@@ -429,6 +453,7 @@ impl App {
 
     /// Every measure of the compared solvers and of the maze.
     pub(super) fn statistics_ui(&mut self, ui: &mut egui::Ui) {
+        let watched = self.watched();
         let race = self.race.as_ref().filter(|race| !race.instant);
         let Some(session) = &mut self.session else { return };
         let stats = session.maze_stats();
@@ -444,10 +469,15 @@ impl App {
                         ui.strong(solver.to_string());
                     }
                     ui.end_row();
-                    let mut row = |name: &str, value: &dyn Fn(usize, &SolveReport) -> String| {
+                    // What a run found is held back while it is watched; what the maze holds is not.
+                    let mut row = |name: &str, run: bool, value: &dyn Fn(usize, &SolveReport) -> String| {
                         ui.label(name);
                         for (index, (_, report)) in session.view.compared.iter().enumerate() {
-                            ui.label(value(index, report));
+                            if run && watched.get(index) == Some(&true) {
+                                ui.weak(WATCHED).on_hover_text(WATCHED_HINT);
+                            } else {
+                                ui.label(value(index, report));
+                            }
                         }
                         ui.end_row();
                     };
@@ -457,27 +487,29 @@ impl App {
                         _ => value,
                     };
                     if let Some(race) = race {
-                        row("Place", &|i, _| {
+                        row("Place", false, &|i, _| {
                             let place = race.lanes.get(i).and_then(|lane| lane.place);
                             place.map_or("-".to_owned(), |p| p.to_string())
                         });
                     }
-                    row("Path", &|_, r| length(r));
-                    row("Shortest", &|_, r| r.shortest.to_string());
-                    row("Longer than shortest", &|_, r| {
+                    row("Path", true, &|_, r| length(r));
+                    row("Shortest", false, &|_, r| r.shortest.to_string());
+                    row("Longer than shortest", true, &|_, r| {
                         let extra = r.path.len().saturating_sub(r.shortest);
                         found(r, percent(extra, r.shortest))
                     });
-                    row("Visited", &|_, r| r.visited.to_string());
-                    row("Share of maze visited", &|_, r| percent(r.visited, open));
-                    row("Path per visited cell", &|_, r| found(r, percent(r.path.len(), r.visited)));
-                    row("Turns", &|_, r| found(r, r.route.turns.to_string()));
-                    row("Branches passed", &|_, r| found(r, r.route.branches.to_string()));
+                    row("Visited", true, &|_, r| r.visited.to_string());
+                    row("Share of maze visited", true, &|_, r| percent(r.visited, open));
+                    row("Path per visited cell", true, &|_, r| found(r, percent(r.path.len(), r.visited)));
+                    row("Turns", true, &|_, r| found(r, r.route.turns.to_string()));
+                    row("Branches passed", true, &|_, r| found(r, r.route.branches.to_string()));
                     if terrain {
-                        row("Cost", &|_, r| r.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
-                        row("Cheapest cost", &|_, r| r.cost.map_or("-".to_owned(), |(_, best)| best.to_string()));
+                        row("Cost", true, &|_, r| r.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
+                        row("Cheapest cost", false, &|_, r| {
+                            r.cost.map_or("-".to_owned(), |(_, best)| best.to_string())
+                        });
                     }
-                    row("Time (ms)", &|_, r| milliseconds(r));
+                    row("Time (ms)", true, &|_, r| milliseconds(r));
                 });
             });
         }

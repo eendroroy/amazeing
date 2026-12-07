@@ -9,7 +9,7 @@ use crate::engine::{
     place_chaser, place_keys, solve_maze, solve_report, tour, visible,
 };
 use crate::file::dump_maze_to_file;
-use crate::gui::canvas::Canvas;
+use crate::gui::canvas::{Canvas, Pin};
 use crate::gui::history::History;
 use crate::maze::heuristics::dijkstra_heuristic;
 use crate::maze::{Maze, Node, OPEN, Rank, Terrain, UnitShape, VOID};
@@ -243,6 +243,21 @@ impl Session {
         self.draw_play();
     }
 
+    /// What to draw over the maze at a size that shows at any zoom: the ends and, in a walk, the
+    /// keys, the rival, the chaser and the walker, in that order.
+    pub(super) fn pins(&self) -> Vec<(Node, Pin)> {
+        let mut pins: Vec<_> = self.selection.sources.iter().map(|&node| (node, Pin::Start)).collect();
+        pins.extend(self.selection.destination.map(|node| (node, Pin::Goal)));
+        if let Some(play) = &self.game.play {
+            pins.extend(play.keys.iter().map(|&node| (node, Pin::Key)));
+            let rival = self.game.rival.as_ref().and_then(|r| r.way.get(r.at));
+            pins.extend(rival.map(|&node| (node, Pin::Rival)));
+            pins.extend(play.chaser.map(|chaser| (chaser.position, Pin::Chaser)));
+            pins.push((play.position, Pin::Walker));
+        }
+        pins
+    }
+
     /// Colours the walk as it stands.
     fn draw_play(&mut self) {
         let Some(play) = &self.game.play else { return };
@@ -423,6 +438,11 @@ impl Session {
             Run::Generating(run) => run.is_running(),
             Run::Solving(run) => run.is_running(),
         }
+    }
+
+    /// Whether a solve is being watched, paused or not.
+    pub(super) fn is_solving(&self) -> bool {
+        matches!(&self.view.run, Run::Solving(run) if run.is_running())
     }
 
     pub(super) fn is_paused(&self) -> bool {

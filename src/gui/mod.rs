@@ -800,12 +800,7 @@ impl App {
         let rows = race.lanes.len().div_ceil(columns);
         let size = egui::vec2(area.width() / columns as f32, area.height() / rows as f32);
         let background = canvas::color(self.style.scheme.color_bg);
-        // Black or white, whichever reads on the theme's background.
-        let text = if egui::Rgba::from(background).intensity() > 0.18 {
-            egui::Color32::BLACK
-        } else {
-            egui::Color32::WHITE
-        };
+        let text = canvas::contrast(background);
         for (index, lane) in race.lanes.iter_mut().enumerate() {
             let corner = area.min + egui::vec2((index % columns) as f32, (index / columns) as f32) * size;
             let cell = egui::Rect::from_min_size(corner, size).shrink(2.0);
@@ -1014,6 +1009,7 @@ impl App {
                     time: ui.input(|i| i.time) as f32,
                     glow: canvas::color(self.style.scheme.color_visiting_peak),
                 }),
+            pins: self.session.as_ref().map(Session::pins).unwrap_or_default(),
         };
         let mut pointed = canvas::Pointed::default();
         egui::CentralPanel::default()
@@ -1236,6 +1232,7 @@ mod tests {
             painting: false,
             effects: app.style.effects.options(),
             light: None,
+            pins: app.session.as_ref().map(Session::pins).unwrap_or_default(),
         };
         egui::__run_test_ui(|ui| {
             app.solve_tab(ui);

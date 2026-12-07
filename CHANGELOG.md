@@ -26,6 +26,11 @@
   it, the Build, Solve and Play settings in a sheet below it with their main buttons at the bottom, and **Settings**
   folds the settings away for more room. The hint is one line about taps, and the **Goal** tool sets the goal
   where there is no Shift-click.
+- The start, the goal and, in Play, the walker, keys, chaser and rival are drawn as markers over their cells. A marker
+  never shrinks below a few points, so the ends are easy to find on a large maze fitted to the window. The start is a
+  disc and the goal a target.
+- While a run is watched, the results table and **More statistics** show `…` for what the run will find, until it
+  ends. In a race each solver's numbers show when it arrives.
 - **Breaking, for the library:** `maze::Trace` is now a struct of `root`, `head`, `removed` and `shown`. A step holds
   only how a walker's route changed since its last step, not the whole route. Ranks count back from the head for 32
   cells, and older cells share the lowest rank. The `_stream` generators keep a separate route for each source.

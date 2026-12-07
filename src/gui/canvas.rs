@@ -48,7 +48,25 @@ pub(super) struct View {
     pub(super) painting: bool,
     pub(super) effects: EffectOptions,
     pub(super) light: Option<Light>,
+    /// Drawn over the maze in this order, the last on top.
+    pub(super) pins: Vec<(Node, Pin)>,
 }
+
+/// Something drawn over a cell no smaller than [`PIN_RADIUS`], so that it shows at any zoom.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Pin {
+    Start,
+    Goal,
+    Key,
+    Rival,
+    Chaser,
+    Walker,
+}
+
+/// The least radius of a pin on screen, in points.
+pub(super) const PIN_RADIUS: f32 = 5.0;
+/// A pin's radius as a share of a cell, once cells are big enough to hold it.
+const PIN_SHARE: f32 = 0.35;
 
 /// A maze laid out for drawing, with the current pan and zoom.
 pub(super) struct Canvas {
@@ -265,6 +283,12 @@ impl Canvas {
         self.view.scale
     }
 
+    /// Where a cell's middle is drawn, in a canvas whose corner is at `origin`.
+    #[cfg(test)]
+    pub(super) fn screen_of(&self, origin: Pos2, node: Node) -> Pos2 {
+        self.to_screen(origin, self.centre_of(node))
+    }
+
     /// Row and column of the cell at a maze position, if it is part of the maze.
     fn cell_at(&self, point: Point) -> Option<(usize, usize)> {
         let index = self.hit_grid.query(point, |i| self.polygons[i].as_slice())?;
@@ -317,6 +341,7 @@ impl Canvas {
                 StrokeKind::Middle,
             );
         }
+        self.draw_pins(&painter, area.min, &options.pins);
 
         let hovered = pointer.and_then(|p| self.cell_under(area, p));
         let (painted, stroke_ended) = self.paint_stroke(ui, &response, area, options.painting);
@@ -325,6 +350,53 @@ impl Canvas {
             clicked: hovered.filter(|_| response.clicked()),
             painted,
             stroke_ended,
+        }
+    }
+
+    /// Draws the pins at their cells' centres, each outlined in black or white, whichever stands
+    /// out from the theme's background, so that it reads on any cell. A pin under fog is left out,
+    /// except the walker's.
+    fn draw_pins(&self, painter: &egui::Painter, origin: Pos2, pins: &[(Node, Pin)]) {
+        let radius = (self.view.scale * PIN_SHARE).max(PIN_RADIUS);
+        let edge = contrast(color(self.scheme.color_bg));
+        let outline = Stroke::new(1.5, edge);
+        for &(node, pin) in pins {
+            let hidden = self.hidden.get(node.row * self.maze.cols() + node.col) == Some(&true);
+            if hidden && pin != Pin::Walker {
+                continue;
+            }
+            let at = self.to_screen(origin, self.centre_of(node));
+            match pin {
+                Pin::Start => {
+                    painter.circle(at, radius, color(self.scheme.color_source), outline);
+                }
+                Pin::Goal => {
+                    // A target: a ring and a dot, unlike the start's solid disc.
+                    let goal = color(self.scheme.color_destination);
+                    let width = (radius * 0.4).max(2.0);
+                    painter.circle_stroke(at, radius, Stroke::new(width + 3.0, edge));
+                    painter.circle_stroke(at, radius, Stroke::new(width, goal));
+                    painter.circle(at, radius * 0.35, goal, outline);
+                }
+                Pin::Key => {
+                    let size = radius * 0.9;
+                    let corners = [vec2(0.0, -size), vec2(size, 0.0), vec2(0.0, size), vec2(-size, 0.0)];
+                    let fill = fill(&self.scheme, OPEN, Some(Mark::Key));
+                    painter.add(Shape::convex_polygon(corners.map(|c| at + c).to_vec(), fill, outline));
+                }
+                Pin::Rival => {
+                    let rival = fill(&self.scheme, OPEN, Some(Mark::Rival));
+                    painter.circle_stroke(at, radius * 0.8, Stroke::new(radius * 0.4 + 3.0, edge));
+                    painter.circle_stroke(at, radius * 0.8, Stroke::new(radius * 0.4, rival));
+                }
+                Pin::Chaser => {
+                    painter.circle(at, radius, color(ENEMY), outline);
+                }
+                Pin::Walker => {
+                    let walker = color(self.scheme.color_visiting_peak);
+                    painter.circle(at, radius, walker, Stroke::new(2.0, edge));
+                }
+            }
         }
     }
 
@@ -455,6 +527,15 @@ fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
 fn centre(points: &[Point]) -> Point {
     let sum = points.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0, a.1 + p.1));
     (sum.0 / points.len() as f32, sum.1 / points.len() as f32)
+}
+
+/// Black or white, whichever reads on `background`.
+pub(super) fn contrast(background: Color32) -> Color32 {
+    if egui::Rgba::from(background).intensity() > 0.18 {
+        Color32::BLACK
+    } else {
+        Color32::WHITE
+    }
 }
 
 fn mix(from: Color32, to: Color32, amount: f32) -> Color32 {

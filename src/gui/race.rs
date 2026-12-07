@@ -20,6 +20,11 @@ pub(super) struct Lane {
 }
 
 impl Lane {
+    /// Whether the lane's solver is still being watched, paused or not.
+    pub(super) fn is_running(&self) -> bool {
+        self.run.is_running()
+    }
+
     fn options(&self, base: SolveOptions) -> SolveOptions {
         SolveOptions {
             solver: self.solver,

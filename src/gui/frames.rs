@@ -1,5 +1,6 @@
 //! Runs whole frames of the window without opening one, so every panel, menu and canvas is drawn.
 
+use super::canvas::{PIN_RADIUS, Pin};
 use super::menus::{Tool, Window};
 use super::{App, Launch, Options, Tab, settings};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind, farthest_from};
@@ -45,6 +46,28 @@ impl Window_ {
             ..Default::default()
         };
         run(&self.ctx, input, |ui| app.frame(ui));
+    }
+
+    /// The circles drawn in one quiet frame, as centre and radius.
+    fn circles(&mut self, app: &mut App) -> Vec<(egui::Pos2, f32)> {
+        fn collect(shape: &egui::Shape, out: &mut Vec<(egui::Pos2, f32)>) {
+            match shape {
+                egui::Shape::Circle(circle) => out.push((circle.center, circle.radius)),
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
+                _ => {}
+            }
+        }
+        self.time += 0.05;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        output.textures_delta.clear();
+        let mut circles = vec![];
+        output.shapes.iter().for_each(|clipped| collect(&clipped.shape, &mut circles));
+        circles
     }
 
     /// A few quiet frames, so animations tick and layouts settle.
@@ -388,6 +411,105 @@ fn a_phone_screen_leaves_the_maze_the_width_and_most_of_the_height() {
         egui::__run_test_ui(|ui| width = ui.add(egui::Label::new(hint).extend()).rect.width());
         assert!(width <= line, "'{hint}' is {width} wide");
     }
+}
+
+#[test]
+fn the_ends_show_at_the_smallest_fitted_zoom_on_every_shape() {
+    let mut window = Window_::new();
+    for shape in UnitShape::ALL {
+        let mut app = app();
+        (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (shape, 81, 81);
+        app.new_grid();
+        app.generate_maze(false);
+        window.settle(&mut app, 2);
+        let circles = window.circles(&mut app);
+        let session = app.session.as_ref().unwrap();
+        let canvas = &session.canvas;
+        // Cells this small would hide a pin drawn to their size.
+        assert!(canvas.scale() * 0.35 < PIN_RADIUS, "{shape}: {}", canvas.scale());
+        let (start, goal) = session.selection.endpoints().unwrap();
+        for (end, name) in [(start, "start"), (goal, "goal")] {
+            let at = canvas.screen_of(app.snapshot.area.min, end);
+            assert!(app.snapshot.area.contains(at), "{shape}: the {name} is off the canvas");
+            let drawn = circles
+                .iter()
+                .any(|&(centre, radius)| centre.distance(at) < 0.5 && radius >= PIN_RADIUS);
+            assert!(drawn, "{shape}: no {name} pin at {at:?}");
+        }
+    }
+}
+
+#[test]
+fn a_walk_pins_the_walker_its_keys_the_chaser_and_the_rival() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Play);
+    (app.forms.play.keys, app.forms.play.fog, app.forms.play.radius) = (2, true, 3);
+    app.forms.play.chaser = Some(SolverKind::Bfs);
+    app.forms.play.rival = Some(SolverKind::AStar);
+    let modes = app.modes();
+    let session = app.session.as_mut().unwrap();
+    session.game.modes = modes;
+    session.start_play();
+    window.settle(&mut app, 30);
+    let pins = app.session.as_ref().unwrap().pins();
+    let count = |kind| pins.iter().filter(|(_, pin)| *pin == kind).count();
+    assert_eq!((count(Pin::Start), count(Pin::Goal), count(Pin::Key)), (1, 1, 2), "{pins:?}");
+    assert_eq!((count(Pin::Chaser), count(Pin::Rival)), (1, 1), "{pins:?}");
+    assert_eq!(pins.last().map(|(_, pin)| *pin), Some(Pin::Walker), "the walker is drawn on top");
+    // Fog hides what lies beyond sight, but never the walker.
+    let circles = window.circles(&mut app);
+    let session = app.session.as_ref().unwrap();
+    let walker = session
+        .canvas
+        .screen_of(app.snapshot.area.min, session.game.play.as_ref().unwrap().position);
+    assert!(circles.iter().any(|&(centre, _)| centre.distance(walker) < 0.5));
+}
+
+#[test]
+fn results_wait_for_each_watched_run_to_end() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    window.settle(&mut app, 1);
+    assert_eq!(app.watched(), [false], "a drawn route is no secret");
+    app.watch_solve();
+    window.settle(&mut app, 1);
+    assert_eq!(app.watched(), [true]);
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 2);
+    assert_eq!(app.watched(), [true], "nor while paused");
+    app.session.as_mut().unwrap().toggle_pause();
+    for _ in 0..200 {
+        if !app.session.as_ref().unwrap().is_running() {
+            break;
+        }
+        window.settle(&mut app, 1);
+    }
+    assert_eq!(app.watched(), [false]);
+
+    // In a race each lane shows its numbers when it arrives.
+    // One step a frame, so that lanes arriving on different steps arrive in different frames.
+    app.forms.speed = 20.0;
+    app.forms.compare = vec![SolverKind::Bfs, SolverKind::Dfs];
+    app.start_race();
+    window.settle(&mut app, 1);
+    assert!(app.watched().iter().all(|&watched| watched), "{:?}", app.watched());
+    let mut seen_one_done = false;
+    for _ in 0..2000 {
+        let race = app.race.as_ref().unwrap();
+        if !race.is_running() {
+            break;
+        }
+        let watched = app.watched();
+        for (index, lane) in race.lanes.iter().enumerate() {
+            assert_eq!(watched[index], lane.place.is_none(), "lane {index}");
+        }
+        seen_one_done |= watched.contains(&false);
+        window.settle(&mut app, 1);
+    }
+    assert!(app.watched().iter().all(|&watched| !watched));
+    assert!(seen_one_done, "one lane arrived before the other");
 }
 
 #[test]
