@@ -22,8 +22,14 @@ Rules:
 - Dependency info: `cargo tree -p <crate> --depth 1`, not Cargo.lock.
 - Std/crate API: check docs.rs or ask; don't read ~/.cargo/registry sources.
 
+## Output style
+- Max 1–3 short lines per reply unless asked for detail.
+- No preamble, recap, plans, or "let me…" narration between tool calls.
+- Fragments OK. Drop articles/filler. Code > prose.
+- After a task: only what changed + any blocker. Nothing else.
+- Errors: show the one relevant line, not the full output.
+
 ## Token budget
-- Answer terse. No summaries, no restating plans.
 - Never open target/, Cargo.lock, ~/.cargo/, *.rlib, logs.
 - Batch independent tool calls; pipe noisy output through `| tail` / `| head`.
 - Edits: minimal diffs; don't re-read a file after editing.
