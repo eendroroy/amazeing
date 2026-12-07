@@ -6,3 +6,4 @@ Cargo.lock
 /web/dist/
 /.claude/
 lcov.info
+/graphify-out/
