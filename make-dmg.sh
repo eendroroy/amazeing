@@ -1,15 +1,10 @@
 #!/bin/sh
 # Builds target/dmg/Amazeing-<version>.dmg on macOS.
-# Needs a 1024x1024 PNG icon: icon_1024.png here, or the path in $ICON.
+# The icon is drawn from assets/image/icon.svg with rsvg-convert (brew install librsvg);
+# set $ICON to a 1024x1024 PNG to use that instead.
 set -eu
 
 cd "$(dirname "$0")"
-icon=${ICON:-icon_1024.png}
-if [ ! -f "$icon" ]; then
-    echo "icon not found: $icon (a 1024x1024 PNG is needed)" >&2
-    exit 1
-fi
-
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 out=target/dmg
 app="$out/root/Amazeing.app"
@@ -18,6 +13,18 @@ cargo build --release --target-dir target
 
 rm -rf "$out"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out/amazeing.iconset"
+
+icon=${ICON:-$out/icon_1024.png}
+if [ -z "${ICON:-}" ]; then
+    if ! command -v rsvg-convert >/dev/null; then
+        echo "rsvg-convert not found: install librsvg, or set ICON to a 1024x1024 PNG" >&2
+        exit 1
+    fi
+    rsvg-convert -w 1024 -h 1024 assets/image/icon.svg -o "$icon"
+elif [ ! -f "$icon" ]; then
+    echo "icon not found: $icon (a 1024x1024 PNG is needed)" >&2
+    exit 1
+fi
 cp target/release/amazeing "$app/Contents/MacOS/"
 
 for size in 16 32 128 256 512; do

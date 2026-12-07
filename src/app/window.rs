@@ -152,10 +152,10 @@ mod tests {
     }
 
     fn fixture(name: &str) -> String {
-        format!("{}/assets/maze/{name}", env!("CARGO_MANIFEST_DIR"))
+        format!("{}/assets/maze/included/{name}", env!("CARGO_MANIFEST_DIR"))
     }
 
-    const SQUARE: &str = "001_005_005_square.maze";
+    const SQUARE: &str = "demo-square-ring-5x5.maze";
 
     #[test]
     fn build_checks_its_cells_before_the_window() {

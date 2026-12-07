@@ -33,8 +33,8 @@ amazeing [OPTIONS] <COMMAND>
 
 ```sh
 amazeing
-amazeing assets/maze/018_050_070_hexagon.maze
-amazeing --colors assets/scheme/parchment.toml assets/maze/001_005_005_square.maze
+amazeing assets/maze/included/medium-hexagon-perfect-50x70.maze
+amazeing --colors assets/scheme/parchment.toml assets/maze/included/demo-square-ring-5x5.maze
 ```
 
 ## `build`
@@ -76,8 +76,8 @@ The solvers are `dfs`, `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dea
 `flood-all-shortest`, `fringe-search`, `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` and `ant-colony`; [Algorithms](algorithms.md) describes them.
 
 ```sh
-amazeing solve assets/maze/001_005_005_square.maze --start 0,0 --goal 4,4
-amazeing solve assets/maze/018_050_070_hexagon.maze --start 0,0 --goal 49,69 --solver a-star,bfs,dfs
+amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal 4,4
+amazeing solve assets/maze/included/medium-hexagon-perfect-50x70.maze --start 1,1 --goal 48,68 --solver a-star,bfs,dfs
 amazeing solve maze.maze --start 0,0 --goal 40,60 --solver a-star --watch
 amazeing solve maze.maze --start 0,0 --goal 40,60 --stats
 ```
@@ -160,7 +160,7 @@ amazeing export hex.maze -o solve.gif --start 0,0 --goal 40,60
 Export every maze in a folder (POSIX shell):
 
 ```sh
-for maze in assets/maze/*.maze; do amazeing export "$maze" -o "$(basename "$maze" .maze).svg"; done
+for maze in assets/maze/included/*.maze; do amazeing export "$maze" -o "$(basename "$maze" .maze).svg"; done
 ```
 
 Every command exits with a non-zero status and a message when an argument is invalid, a file cannot be read or
@@ -187,6 +187,9 @@ square
  0  0  1
  1  1  1
 ```
+
+`assets/maze/included` holds ready-made mazes of every size and most shapes, the ones the app has built in;
+[its README](../assets/maze/README.md) gives a start and goal for each.
 
 ## Colour scheme files
 

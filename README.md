@@ -25,6 +25,9 @@ amazeing            # opens the app
 - [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
 - [Command line guide](docs/cli.md): opening the app on a view, and generating, reporting and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
+- [Sample mazes](assets/maze/README.md): the mazes built into the app, by size and shape, with a start and goal for each.
+- [Developer guide](docs/development.md): code layout, checks, coverage, benchmarks, shell completions, and adding
+  algorithms, themes and sample mazes.
 - [Changelog](CHANGELOG.md)
 
 ```sh
@@ -74,34 +77,13 @@ not offered on it.
 
 In the app, a click in a gap between cells selects the nearest cell.
 
-## Shell completions
-
-The scripts in `contrib/completions/` are committed. After changing command-line options, regenerate them with
-`UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`; `cargo test` fails while they are out of date.
-
-## Test coverage
-
-Coverage uses [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov): install it with
-`cargo install cargo-llvm-cov` and add the tools with `rustup component add llvm-tools-preview`. Then
-`cargo cov` prints a summary per file, `cargo cov-html` writes a browsable report to
-`target/llvm-cov/html/`, and `cargo cov-lcov` writes `lcov.info` for other tools; they are aliases in
-`.cargo/config.toml`. The full test suite runs under
-instrumentation, so expect it to take several minutes.
-
-## Benchmarks
-
-Run the Criterion suite with `cargo bench --bench benchmarks`. To check that the harness runs without collecting
-timings, use `cargo bench --bench benchmarks -- --test`. Per-benchmark sample counts, warm-up times, and
-measurement times are configured in `benches/bench-config.toml`; edits are included when the benchmark target
-is rebuilt. Sample counts must be between 10 and 1000, and durations must be positive.
-
 ## Color schemes
 
 The default palette is **Twilight Aurora**, with blue passages, a pink visiting trail, a pale yellow visiting peak
 and an amber path. Choose another under **View ▸ Theme**, or start with `--colors` (`-C`):
 
 ```sh
-amazeing --colors assets/scheme/parchment.toml assets/maze/001_005_005_square.maze
+amazeing --colors assets/scheme/parchment.toml assets/maze/included/demo-square-ring-5x5.maze
 ```
 
 There are sixteen themes, each a `.toml` file in `assets/scheme/`. Eleven are dark: `twilight-aurora`,

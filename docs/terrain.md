@@ -16,6 +16,8 @@ Some open cells cost more to cross, which shows where Dijkstra and A* differ fro
   neighbour checks and the other solvers need no changes.
 - Blocking a cell, or taking it out of the maze, removes its terrain.
 - Files without `2` or `3` load and save exactly as before. Older versions of amazeing reject files that use them.
+- The sample `assets/maze/included/medium-square-terrain-71x71.maze` has loops and terrain: from `1,1` to `69,69`,
+  `bfs` takes a route costing 367 and `dijkstra` one costing 327.
 
 ## Solvers
 

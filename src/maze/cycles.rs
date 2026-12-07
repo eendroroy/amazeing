@@ -138,7 +138,7 @@ const ROUTE_TRIES: usize = 300;
 const COUNT_BUDGET: usize = 200_000;
 
 /// Counts the routes from `source` to `destination` that visit no cell twice, up to `cap`.
-fn count_routes(maze: &Maze, source: Node, destination: Node, cap: usize) -> usize {
+pub(crate) fn count_routes(maze: &Maze, source: Node, destination: Node, cap: usize) -> usize {
     let (rows, cols) = (maze.rows(), maze.cols());
     let factory = NodeFactory::new(rows, cols);
     let index = |node: Node| node.row * cols + node.col;

@@ -20,7 +20,8 @@ The GitHub Pages workflow publishes it under `/app/`.
 
 ## Differences from the desktop app
 
-- **File ▸ Library…** lists a few built-in sample mazes. Drop your own `.maze` file on the page to open it.
+- **File ▸ Library…** lists the [built-in sample mazes](../assets/maze/README.md), one or more of each size and most
+  cell shapes. Drop your own `.maze` file on the page to open it.
 - Saving a maze, SVG, PNG or GIF downloads the file.
 - Presets, system file dialogs and mask paths are not available.
 - Best times on the Play tab, with the theme in use when one is set, are kept in the browser's local storage.

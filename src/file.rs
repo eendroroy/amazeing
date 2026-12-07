@@ -237,15 +237,34 @@ mod tests {
         }
     }
 
+    /// Files are named `tier-shape-kind-ROWSxCOLS.maze` in `included/`, and `shape-kind-ROWSxCOLS.maze` beside it.
     #[test]
-    fn every_bundled_maze_loads() {
-        let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/maze");
-        for entry in fs::read_dir(directory).unwrap() {
-            let path = entry.unwrap().path();
-            // The folder may also hold files such as `.DS_Store`.
-            if path.extension().is_some_and(|extension| extension == "maze") {
-                load_maze_from_file(&path).unwrap();
+    fn every_bundled_maze_loads_and_is_named_for_its_shape_and_size() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/maze");
+        let mut seen = 0;
+        for (directory, tiered) in [(root.join("included"), true), (root.clone(), false)] {
+            for entry in fs::read_dir(directory).unwrap() {
+                let path = entry.unwrap().path();
+                // The folder may also hold files such as `.DS_Store`.
+                if path.extension().is_none_or(|extension| extension != "maze") {
+                    continue;
+                }
+                let maze = load_maze_from_file(&path).unwrap();
+                let name = path.file_stem().unwrap().to_str().unwrap();
+                let size = format!("-{}x{}", maze.rows(), maze.cols());
+                assert!(name.ends_with(&size), "{name}: the grid is {size}");
+                let shape = maze.unit_shape.to_string();
+                let rest = if tiered {
+                    let (tier, rest) = name.split_once('-').unwrap();
+                    assert!(["demo", "small", "medium", "large"].contains(&tier), "{name}: unknown tier");
+                    rest
+                } else {
+                    name
+                };
+                assert!(rest.starts_with(&format!("{shape}-")), "{name}: the shape is {shape}");
+                seen += 1;
             }
         }
+        assert!(seen > 20, "{seen}");
     }
 }

@@ -1,0 +1,153 @@
+# Developer guide
+
+[Back to the README](../README.md)
+
+How the code is laid out, how to build and check it, and how to add algorithms, themes and sample mazes.
+
+## Setup
+
+- Rust 1.95 or newer (`rust-version` in `Cargo.toml`), edition 2024.
+- For the browser build: `rustup target add wasm32-unknown-unknown` and [Trunk](https://trunkrs.dev).
+- For the scheme generator test: Node 22.
+- For coverage: `cargo install cargo-llvm-cov` and `rustup component add llvm-tools-preview`.
+
+```sh
+cargo run                      # the app
+cargo run -- --help            # the command line
+trunk serve                    # the browser build, locally
+```
+
+`trunk serve` watches `web/index.html`, its target; restart it after changes in `src/` if the page does not rebuild.
+
+## Layout
+
+One crate builds the desktop app, the command line and the browser app. `pub mod maze` is the published library;
+everything else is internal.
+
+| Path | What it holds |
+|---|---|
+| `src/maze/` | The library: `Maze`, nodes and neighbours, every generator and solver, layouts (circular, Voronoi, Penrose, tilings), loops and braiding (`cycles.rs`), terrain, and the project's own `Random` |
+| `src/maze/generator/`, `src/maze/solver/` | Algorithms by family; each public `foo` / `foo_stream` pair comes from the `forms!` macro |
+| `src/engine/` | Run logic shared by every front end: the algorithm catalog, dispatch, stepped runs, playback, stats, heatmaps, play |
+| `src/geometry/` | Where each cell is drawn, as plain points, for every shape; thin walls |
+| `src/gui/` | The `eframe` app: panels, menus, canvas, races, play, themes, presets, settings |
+| `src/app/`, `src/cli/` | The command line: arguments, colour files, completions, and the `generate`, `report` and `export` commands |
+| `src/svg.rs`, `src/raster.rs`, `src/animation.rs` | SVG, PNG and GIF output without a window |
+| `src/file.rs` | Reading and writing `.maze` files |
+| `src/samples.rs`, `build.rs` | The sample mazes built into the program |
+| `src/web.rs` | What the browser build uses in place of files and the command line |
+| `assets/scheme/` | The bundled themes, one TOML file each |
+| `assets/scheme-generator.html` | The palette generator page |
+| `assets/maze/` | Sample mazes; see [their README](../assets/maze/README.md) |
+| `contrib/completions/` | Committed shell completions |
+| `tests/` | CLI and integration tests, and the scheme generator's Node test |
+| `benches/` | Criterion benchmarks and their settings |
+| `web/` | The Trunk page; `trunk build --release` writes `web/dist` |
+
+## Checks
+
+CI (`.github/workflows/ci.yml`) runs only when started by hand from GitHub, so run the same checks locally before
+committing:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo clippy --target wasm32-unknown-unknown -- -D warnings
+cargo test
+cargo bench --bench benchmarks -- --test
+node --test tests/scheme_generator.test.cjs
+cargo cov                      # lines must stay at 90% or more
+```
+
+- CI installs the latest stable Rust. An older local toolchain can pass while CI fails on a new clippy lint; compare
+  `cargo clippy --version` with the current stable.
+- Tests build with `opt-level = 2` (`[profile.test]`), since the suite runs every algorithm on every shape. Debug
+  assertions and overflow checks stay on. Do not set `panic = "abort"`: playback relies on `catch_unwind`.
+- Run one test with `cargo test --lib NAME`.
+- `src/gui/frames.rs` runs whole frames of the app without a window, so panels, menus and the canvas are tested
+  like everything else.
+
+### Coverage
+
+Coverage uses [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) (see [Setup](#setup)). `cargo cov` prints
+a summary per file, `cargo cov-html` writes a browsable report to `target/llvm-cov/html/`, and `cargo cov-lcov` writes
+`lcov.info` for other tools; they are aliases in `.cargo/config.toml`. The whole suite runs instrumented, so expect it
+to take several minutes. CI fails under 90% of lines.
+
+### Benchmarks
+
+`cargo bench --bench benchmarks` runs the Criterion suite; `cargo bench --bench benchmarks -- --test` only checks that
+each benchmark runs, without timing it. Sample counts, warm-up and measurement times for each benchmark are in
+`benches/bench-config.toml`, read when the benchmark target is rebuilt. Sample counts must be between 10 and 1000,
+and durations must be positive. For a performance change, record a run before and after.
+
+### Shell completions
+
+The scripts in `contrib/completions/` are committed. After changing command-line options, regenerate them with
+`UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`; `cargo test` fails while they are out of
+date. How users install them is in the [command line guide](cli.md#shell-completions).
+
+## Rules that are easy to break
+
+- **Share codes and the daily maze.** A code stores a seed (`src/gui/share.rs`), and the maze behind it is whatever
+  the generator draws from that seed. A change to a generator that reorders its random draws changes the maze behind
+  every code already shared. Compare generated mazes for fixed seeds before and after any generator change.
+  `Random` (`src/maze/random.rs`) is kept in the project rather than taken from `rand` for the same reason.
+- **Public API.** A change to `pub mod maze` that breaks callers needs a minor-version bump and a **Breaking** entry
+  in the CHANGELOG.
+- **Enum order.** New variants of `GeneratorKind` and `SolverKind` go where they belong without moving the others.
+  The catalog rows follow the enum order, checked at compile time.
+- **Docs are tested.** `docs/algorithms.md` tables and the README's algorithm lists and counts are checked against
+  the catalog, the shell completions against the command line, and the sample mazes against their folder.
+
+## Adding a generator or solver
+
+1. Write the algorithm in its family under `src/maze/generator/` or `src/maze/solver/`, as an `async fn foo_impl`
+   that reports its steps to an `Emitter`, and get the plain and `_stream` forms from `forms!`.
+2. Add a variant to `GeneratorKind` or `SolverKind` (`src/engine/procedure.rs`). Its clap attributes give the CLI
+   name and alias.
+3. Add a row in the same place in `src/engine/catalog.rs`: picker group, the short description shown on hover, its
+   limits and flags (needs a goal, heuristic, weighting, mix), and the run function.
+4. Add it to `docs/algorithms.md` and the README's list, with the same description and limits as the row.
+5. Regenerate the completions:
+   `UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`.
+6. Add a CHANGELOG entry under the next version.
+
+The engine tests (`src/engine/tests/runs.rs`) run every algorithm on every shape it accepts, stepped and in one go,
+and check that both give the same result, so a new row is covered at once.
+
+## Adding a theme
+
+1. Add `assets/scheme/NAME.toml` with every field, including `color_mud`, `color_water`, `color_heat_low` and
+   `color_heat_high`. The generator page (`assets/scheme-generator.html`) makes palettes that pass the rules.
+2. Add the name to `BUNDLED` in `src/gui/themes.rs`: dark themes first, then light ones from `FIRST_LIGHT`.
+3. Run `cargo test --lib themes` and the Node test. Both check every bundled theme against the same contrast and
+   colour-distance rules, which the README's colour section describes. A theme is light when its background's
+   relative luminance is at least 0.4.
+
+## Adding a sample maze
+
+Put the file in `assets/maze/included/`. `build.rs` builds every `.maze` file there into the program, ordered demo,
+small, medium, large, then by name; there is no list to edit. Mazes in `assets/maze/` itself are not built in and
+are left out of the crate.
+
+- Name it `tier-shape-kind-ROWSxCOLS.maze`, with the file's real grid size; tiers go by open cells. A test checks
+  the name against the file.
+- Names with `braided`, `loops`, `terrain`, `ring`, `spiral` or `corridors` must have several routes between the
+  first and last open cells; any other must have one. A test checks this too.
+- Add a row to `assets/maze/README.md` with its start, goal and how it was made.
+
+## Maze files
+
+A `.maze` file is the shape's name on the first line, then one line of cell values per row: `1` open, `0` blocked,
+`-1` outside the maze, `2` mud, `3` water. The [command line guide](cli.md#maze-files) has the details.
+
+## Releasing
+
+1. Set `version` in `Cargo.toml` and rename the CHANGELOG's top heading to that version.
+2. Run every check above.
+3. macOS: `./make-dmg.sh` builds `target/dmg/Amazeing-VERSION.dmg`, signed ad hoc and not notarized. It draws
+   the icon from `assets/image/icon.svg` with `rsvg-convert` (`brew install librsvg`); set `ICON` to a 1024×1024 PNG
+   to use another.
+4. Browser: start the Pages workflow (`.github/workflows/pages.yml`) by hand on GitHub; it publishes the app under
+   `/app/`.

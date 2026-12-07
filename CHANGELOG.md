@@ -4,6 +4,10 @@
 
 ### Added
 
+- Thirteen sample mazes: triangle, circular, Voronoi, Penrose, Cairo, snub-square and floret-pentagonal mazes, braided
+  square, triangle, circular and Voronoi mazes, a braided square one with mud and water (where Dijkstra and BFS take
+  different routes), and a large hexagon maze. Eleven of the built-in mazes have more than one route between their
+  ends, at least one of each size.
 - Seven generators: `houston`, `gradient` (with a Lean setting), `edge-kruskal`, `fractal`, `bsp`, `ant` and
   `drunkards-walk`. All but `ant` and `drunkards-walk` need a square or octagon grid.
 - Six solvers: `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` and `ant-colony`.
@@ -52,6 +56,10 @@
   tests check in both the app and the scheme generator. Passages stand out from walls at least 4.5:1 (the default was 3.1:1), and each theme now has its own
   trail, path and end colours. Every bundled theme sets mud, water and the heatmap's ends.
 - `safe-contrast` is now `safe-night`.
+- Every maze in `assets/maze/included` is built into the program and listed under **File ▸ Library**: 26 instead
+  of 5, in demo, small, medium and large sizes and most cell shapes. They are named for their size, shape, kind and
+  grid, such as `medium-hexagon-braided-49x79.maze`, and `assets/maze/README.md` lists each with a start and goal.
+  The five mazes over 15,000 open cells stay in `assets/maze`, are not built in, and are left out of the crate.
 - **Breaking, for the library:** `maze::Trace` is now a struct of `root`, `head`, `removed` and `shown`. A step holds
   only how a walker's route changed since its last step, not the whole route. Ranks count back from the head for 32
   cells, and older cells share the lowest rank. The `_stream` generators keep a separate route for each source.
@@ -63,6 +71,7 @@
   the current theme.
 - The unused scheme files `0.toml` to `3.toml`, `blue`, `green`, `red`, `pale_1`, `reddish_yellow` and
   `white_yellow`.
+- Eleven sample mazes that repeated others, including a copy and four near copies of one 41×41 maze.
 
 ## 0.11.1
 
