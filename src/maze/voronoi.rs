@@ -5,6 +5,7 @@
 //! worked out once and then kept.
 
 use crate::maze::Random;
+use crate::maze::layout_cache::LayoutCache;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -12,8 +13,6 @@ use std::rc::Rc;
 const SPREAD: f64 = 0.8;
 /// Cells sharing less edge than this, in squares, are not neighbours.
 const LEAST_EDGE: f64 = 0.15;
-/// Layouts kept at once, on each thread.
-const KEPT: usize = 4;
 
 pub type Corner = (f64, f64);
 
@@ -43,20 +42,10 @@ impl Voronoi {
 
     /// The layout of this size and seed, worked out if it is not at hand.
     pub fn of(rows: usize, cols: usize, seed: u32) -> Rc<Self> {
-        type Kept = Vec<((usize, usize, u32), Rc<Voronoi>)>;
         thread_local! {
-            static LAYOUTS: RefCell<Kept> = const { RefCell::new(Vec::new()) };
+            static LAYOUTS: RefCell<LayoutCache<(usize, usize, u32), Voronoi>> = const { RefCell::new(LayoutCache::new()) };
         }
-        let key = (rows, cols, seed);
-        LAYOUTS.with_borrow_mut(|kept| {
-            if let Some((_, layout)) = kept.iter().find(|(other, _)| *other == key) {
-                return layout.clone();
-            }
-            let layout = Rc::new(Self::new(rows, cols, seed));
-            kept.truncate(KEPT - 1);
-            kept.insert(0, (key, layout.clone()));
-            layout
-        })
+        LAYOUTS.with_borrow_mut(|kept| kept.get_or_make((rows, cols, seed), || Self::new(rows, cols, seed)))
     }
 
     pub fn corners(&self, cell: usize) -> &[Corner] {

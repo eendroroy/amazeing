@@ -1,6 +1,6 @@
 //! Searches led by a heuristic towards the destination.
 
-use super::{wall_follower_step, weighted_traverse, weighted_traverse_emit};
+use super::{wall_follower_step, weighted_traverse_impl};
 use crate::maze::NodeHeuFn;
 use crate::maze::helper::{emit_indexed_step, emit_step, reconstruct_indexed_path, reconstruct_path, validate};
 use crate::maze::heuristics::SCALE as HEURISTIC_SCALE;
@@ -11,26 +11,31 @@ use crate::maze::types::{Trace, Tracer};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 
-/// A* from both ends at once.
-pub fn bidirectional_a_star(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    traced(tracer, async |steps| bidirectional_a_star_impl(maze, source, destination, heu, steps).await)
-}
-
-pub fn bidirectional_a_star_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    streamed(emit, async |steps| bidirectional_a_star_impl(maze, source, destination, heu, steps).await)
-}
+forms!(
+    /// A* from both ends at once.
+    bidirectional_a_star,
+    bidirectional_a_star_stream,
+    bidirectional_a_star_impl,
+    heuristic
+);
+forms!(
+    /// Iterative deepening A*: depth-first searches with a growing cost limit. It remembers little
+    /// but repeats much work, above all with loops, so it gives up (an empty path) after
+    /// 100,000 steps.
+    ida_star,
+    ida_star_stream,
+    ida_star_impl,
+    heuristic
+);
+forms!(beam_search, beam_search_stream, beam_search_impl, heuristic);
+forms!(greedy_best_first, greedy_best_first_stream, greedy_best_first_impl, heuristic);
+forms!(a_star, a_star_stream, (heu: NodeHeuFn) => weighted_traverse_impl(heu, 1.0));
+forms!(
+    /// A* with the heuristic counted `weight` times. A weight above 1 usually visits fewer cells;
+    /// if the heuristic never overestimates, the route costs at most `weight` times the cheapest.
+    weighted_a_star, weighted_a_star_stream, (heu: NodeHeuFn, weight: f32) => weighted_traverse_impl(heu, weight)
+);
+forms!(jump_search, jump_search_stream, jump_search_impl, heuristic);
 
 /// One of the two searches of [`bidirectional_a_star`].
 struct WeightedSide {
@@ -123,29 +128,6 @@ pub(crate) async fn bidirectional_a_star_impl(
 /// How many cells [`ida_star`] may visit before it gives up.
 pub(super) const IDA_STEP_LIMIT: usize = 100_000;
 
-/// Iterative deepening A*: depth-first searches with a growing cost limit. It remembers little
-/// but repeats much work, above all with loops, so it gives up (an empty path) after
-/// 100,000 steps.
-pub fn ida_star(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    traced(tracer, async |steps| ida_star_impl(maze, source, destination, heu, steps).await)
-}
-
-pub fn ida_star_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    streamed(emit, async |steps| ida_star_impl(maze, source, destination, heu, steps).await)
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn ida_star_impl(
     maze: &Maze,
@@ -208,26 +190,6 @@ pub(crate) async fn ida_star_impl(
     }
 }
 
-pub fn beam_search(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    traced(tracer, async |steps| beam_search_impl(maze, source, destination, heu, steps).await)
-}
-
-pub fn beam_search_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    streamed(emit, async |steps| beam_search_impl(maze, source, destination, heu, steps).await)
-}
-
 pub(crate) async fn beam_search_impl(
     maze: &Maze,
     source: Node,
@@ -271,26 +233,6 @@ pub(crate) async fn beam_search_impl(
     }
 
     Vec::new()
-}
-
-pub fn greedy_best_first(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    traced(tracer, async |steps| greedy_best_first_impl(maze, source, destination, heu, steps).await)
-}
-
-pub fn greedy_best_first_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    streamed(emit, async |steps| greedy_best_first_impl(maze, source, destination, heu, steps).await)
 }
 
 pub(crate) async fn greedy_best_first_impl(
@@ -342,45 +284,6 @@ pub(crate) async fn greedy_best_first_impl(
     Vec::new()
 }
 
-pub fn a_star(maze: &Maze, source: Node, destination: Node, heu: NodeHeuFn, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    weighted_traverse(maze, source, destination, heu, 1.0, tracer)
-}
-
-pub fn a_star_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    weighted_traverse_emit(maze, source, destination, heu, 1.0, emit)
-}
-
-/// A* with the heuristic counted `weight` times. A weight above 1 usually visits fewer cells;
-/// if the heuristic never overestimates, the route costs at most `weight` times the cheapest.
-pub fn weighted_a_star(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    weight: f32,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    weighted_traverse(maze, source, destination, heu, weight, tracer)
-}
-
-pub fn weighted_a_star_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    weight: f32,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    weighted_traverse_emit(maze, source, destination, heu, weight, emit)
-}
-
-forms!(jump_search, jump_search_stream, jump_search_impl, heuristic);
 /// A* over the places where something happens: the two ends and every cell that is not simply a
 /// corridor bend or straight (one that has other than two open neighbours). From each such cell
 /// it jumps along every corridor to the next one, adding up the costs on the way. The cheapest

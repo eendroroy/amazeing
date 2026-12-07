@@ -7,6 +7,7 @@
 //! in the middle of the row's columns; the other columns are void. The area is as wide as the
 //! columns times [`COLUMN`], so the numbers of rows and columns alone decide the layout.
 
+use crate::maze::layout_cache::LayoutCache;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -17,8 +18,6 @@ use std::rc::Rc;
 pub const COLUMN: f64 = 0.45;
 /// Positions closer than this count as the same.
 const CLOSE: f64 = 1e-6;
-/// Layouts kept at once, on each thread.
-const KEPT: usize = 4;
 
 pub type Corner = (f64, f64);
 
@@ -207,20 +206,10 @@ impl Penrose {
 
     /// The layout of this size, worked out if it is not at hand.
     pub fn of(rows: usize, cols: usize) -> Rc<Self> {
-        type Kept = Vec<((usize, usize), Rc<Penrose>)>;
         thread_local! {
-            static LAYOUTS: RefCell<Kept> = const { RefCell::new(Vec::new()) };
+            static LAYOUTS: RefCell<LayoutCache<(usize, usize), Penrose>> = const { RefCell::new(LayoutCache::new()) };
         }
-        let key = (rows, cols);
-        LAYOUTS.with_borrow_mut(|kept| {
-            if let Some((_, layout)) = kept.iter().find(|(other, _)| *other == key) {
-                return layout.clone();
-            }
-            let layout = Rc::new(Self::new(rows, cols));
-            kept.truncate(KEPT - 1);
-            kept.insert(0, (key, layout.clone()));
-            layout
-        })
+        LAYOUTS.with_borrow_mut(|kept| kept.get_or_make((rows, cols), || Self::new(rows, cols)))
     }
 
     /// The corners of the rhombus in a place, in edges; `None` where there is none.

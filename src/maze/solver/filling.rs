@@ -118,15 +118,14 @@ impl<'a> Distances<'a> {
     }
 }
 
-/// The micromouse method: walks towards the destination as if everything unseen were open,
-/// and works the distances out again whenever a wall it discovers is in the way.
-pub fn flood_fill(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    traced(tracer, async |steps| flood_fill_impl(maze, source, destination, steps).await)
-}
-
-pub fn flood_fill_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    streamed(emit, async |steps| flood_fill_impl(maze, source, destination, steps).await)
-}
+forms!(
+    /// The micromouse method: walks towards the destination as if everything unseen were open,
+    /// and works the distances out again whenever a wall it discovers is in the way.
+    flood_fill,
+    flood_fill_stream,
+    flood_fill_impl
+);
+forms!(dead_end_filling, dead_end_filling_stream, dead_end_filling_impl);
 
 /// Every step is one move of the walker. It sees only the cells next to it. The route returned
 /// is the walk with its loops cut out, which need not be shortest.
@@ -171,14 +170,6 @@ pub(crate) async fn flood_fill_impl(maze: &Maze, source: Node, destination: Node
         wall_follower_step(&path, steps).await;
     }
     path
-}
-
-pub fn dead_end_filling(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    traced(tracer, async |steps| dead_end_filling_impl(maze, source, destination, steps).await)
-}
-
-pub fn dead_end_filling_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    streamed(emit, async |steps| dead_end_filling_impl(maze, source, destination, steps).await)
 }
 
 /// Repeatedly fills dead ends (open cells with at most one open neighbour, other than the

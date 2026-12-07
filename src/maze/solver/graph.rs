@@ -1,6 +1,6 @@
 //! Searches that treat the maze as a graph and take no heuristic.
 
-use super::{traverse, traverse_emit, traverse_impl, wall_follower_step};
+use super::{traverse_impl, wall_follower_step};
 use crate::maze::helper::{emit_indexed_step, reconstruct_indexed_path, validate};
 use crate::maze::node::Node;
 use crate::maze::steps::{Emitter, streamed, traced};
@@ -9,17 +9,16 @@ use crate::maze::types::{Trace, Tracer};
 use crate::maze::walkers::STEP_LIMIT;
 use std::collections::VecDeque;
 
-pub fn bfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
-    let pop = |s: &mut VecDeque<Node>| s.pop_front();
-    traverse(maze, source, destination, push, pop, tracer)
-}
-
-pub fn bfs_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
-    let pop = |s: &mut VecDeque<Node>| s.pop_front();
-    traverse_emit(maze, source, destination, push, pop, emit)
-}
+forms!(bfs, bfs_stream, bfs_impl);
+forms!(dfs, dfs_stream, dfs_impl);
+forms!(
+    /// Breadth-first search from both ends at once, which finds a shortest route.
+    bidirectional_bfs,
+    bidirectional_bfs_stream,
+    bidirectional_bfs_impl
+);
+forms!(lee, lee_stream, lee_impl);
+forms!(iterative_deepening, iterative_deepening_stream, iterative_deepening_impl);
 
 pub(crate) async fn bfs_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
@@ -27,37 +26,10 @@ pub(crate) async fn bfs_impl(maze: &Maze, source: Node, destination: Node, steps
     traverse_impl(maze, source, destination, push, pop, steps).await
 }
 
-pub fn dfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
-    let pop = |s: &mut VecDeque<Node>| s.pop_back();
-
-    traverse(maze, source, destination, push, pop, tracer)
-}
-
-pub fn dfs_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
-    let pop = |s: &mut VecDeque<Node>| s.pop_back();
-    traverse_emit(maze, source, destination, push, pop, emit)
-}
-
 pub(crate) async fn dfs_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);
     let pop = |s: &mut VecDeque<Node>| s.pop_back();
     traverse_impl(maze, source, destination, push, pop, steps).await
-}
-
-/// Breadth-first search from both ends at once, which finds a shortest route.
-pub fn bidirectional_bfs(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    traced(tracer, async |steps| bidirectional_bfs_impl(maze, source, destination, steps).await)
-}
-
-pub fn bidirectional_bfs_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    streamed(emit, async |steps| bidirectional_bfs_impl(maze, source, destination, steps).await)
 }
 
 /// One of the two searches of [`bidirectional_bfs`].
@@ -134,8 +106,6 @@ pub(crate) async fn bidirectional_bfs_impl(maze: &Maze, source: Node, destinatio
     Vec::new()
 }
 
-forms!(lee, lee_stream, lee_impl);
-forms!(iterative_deepening, iterative_deepening_stream, iterative_deepening_impl);
 /// Lee's wave method: marks every cell with its distance, one wave at a time, until the wave
 /// reaches the destination, then walks back from the destination to a neighbour one step nearer
 /// each time. The route is a shortest one in steps.

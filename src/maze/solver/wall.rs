@@ -9,15 +9,15 @@ use crate::maze::structure::Maze;
 use crate::maze::types::{Trace, Tracer};
 use std::collections::{HashMap, HashSet};
 
-/// Trémaux's method: walk on, marking where you have been, and step back when there is nothing
-/// new to try. Unlike following a wall, it copes with loops.
-pub fn tremaux(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    traced(tracer, async |steps| tremaux_impl(maze, source, destination, steps).await)
-}
-
-pub fn tremaux_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    streamed(emit, async |steps| tremaux_impl(maze, source, destination, steps).await)
-}
+forms!(
+    /// Trémaux's method: walk on, marking where you have been, and step back when there is nothing
+    /// new to try. Unlike following a wall, it copes with loops.
+    tremaux,
+    tremaux_stream,
+    tremaux_impl
+);
+forms!(wall_follower, wall_follower_stream, () => wall_follower_impl(Hand::Right));
+forms!(left_wall_follower, left_wall_follower_stream, () => wall_follower_impl(Hand::Left));
 
 /// Every step is one move of the walker, including the moves back.
 pub(crate) async fn tremaux_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
@@ -48,27 +48,6 @@ pub(crate) async fn tremaux_impl(maze: &Maze, source: Node, destination: Node, s
     }
 
     path
-}
-
-pub fn wall_follower(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    traced(tracer, async |steps| wall_follower_impl(maze, source, destination, Hand::Right, steps).await)
-}
-
-pub fn wall_follower_stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-    streamed(emit, async |steps| wall_follower_impl(maze, source, destination, Hand::Right, steps).await)
-}
-
-pub fn left_wall_follower(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-    traced(tracer, async |steps| wall_follower_impl(maze, source, destination, Hand::Left, steps).await)
-}
-
-pub fn left_wall_follower_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    streamed(emit, async |steps| wall_follower_impl(maze, source, destination, Hand::Left, steps).await)
 }
 
 /// Which wall a follower keeps to.
