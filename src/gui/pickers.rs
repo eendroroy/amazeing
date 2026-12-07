@@ -1,6 +1,6 @@
 //! Drop-downs that group the many shapes, generators and solvers, with a picture of each shape.
 
-use crate::engine::{GeneratorKind, SolverKind};
+use crate::engine::{GeneratorKind, SolverKind, generator_groups, solver_groups};
 use crate::maze::{Maze, UnitShape, VOID};
 use eframe::egui;
 use std::fmt::Display;
@@ -37,72 +37,19 @@ const SHAPES: &Groups<UnitShape> = {
     ]
 };
 
-const GENERATORS: &Groups<GeneratorKind> = {
-    use GeneratorKind::*;
-    &[
-        ("Carving", &[Dfs, Bfs, Prim, Kruskal, GrowingTree, GrowingForest, HuntAndKill, Ant]),
-        ("Guided", &[BeamSearch, AStar]),
-        ("Walks", &[RandomWalk, LoopErasedWalk, DrunkardsWalk]),
-        (
-            "Rooms: square and octagon",
-            &[
-                RecursiveDivision,
-                Sidewinder,
-                BinaryTree,
-                Eller,
-                AldousBroder,
-                Wilson,
-                Houston,
-                Gradient,
-                EdgeKruskal,
-                Fractal,
-                Bsp,
-                Spiral,
-                Unicursal,
-            ],
-        ),
-        ("Cellular: square and octagon", &[Cellular, Mazectric]),
-    ]
-};
-
-const SOLVERS: &Groups<SolverKind> = {
-    use SolverKind::*;
-    &[
-        (
-            "Shortest or cheapest",
-            &[
-                Bfs,
-                BidirectionalBfs,
-                Lee,
-                IterativeDeepening,
-                Dijkstra,
-                AStar,
-                BidirectionalAStar,
-                JumpSearch,
-                IdaStar,
-                FringeSearch,
-                FloodAllShortest,
-            ],
-        ),
-        ("Any route", &[Dfs, GreedyBestFirst, BeamSearch, WeightedAStar, Swarm, AntColony]),
-        ("Walkers", &[WallFollower, LeftWallFollower, Tremaux, FloodFill, Pledge, Chain, RandomMouse]),
-        ("Filling", &[DeadEndFilling, CulDeSacFilling, BlindAlleyFilling]),
-    ]
-};
-
 /// A drop-down of headed groups. `item` draws one choice and says whether it was clicked.
 fn grouped<T: Copy + PartialEq + Display>(
     ui: &mut egui::Ui,
     combo: egui::ComboBox,
     value: &mut T,
-    groups: &Groups<T>,
+    groups: &[(&str, Vec<T>)],
     mut item: impl FnMut(&mut egui::Ui, T, bool) -> bool,
 ) -> bool {
     let before = *value;
     combo.selected_text(value.to_string()).height(LIST_HEIGHT).show_ui(ui, |ui| {
         for (heading, choices) in groups {
             ui.weak(*heading);
-            for &choice in *choices {
+            for &choice in choices {
                 if item(ui, choice, *value == choice) {
                     *value = choice;
                 }
@@ -174,17 +121,35 @@ pub(super) fn shape(ui: &mut egui::Ui, value: &mut UnitShape) {
 /// The generators; those that cannot work on `maze` are greyed, with the reason.
 pub(super) fn generator(ui: &mut egui::Ui, value: &mut GeneratorKind, maze: Option<(&Maze, usize)>) {
     let combo = egui::ComboBox::from_label("Method");
-    grouped(ui, combo, value, GENERATORS, |ui, kind, chosen| {
+    grouped(ui, combo, value, &generators(), |ui, kind, chosen| {
         let refusal = maze.and_then(|(maze, sources)| kind.refusal(maze, sources));
         let button = egui::Button::selectable(chosen, kind.to_string());
-        let response = ui.add_enabled(refusal.is_none(), button);
+        let response = ui.add_enabled(refusal.is_none(), button).on_hover_text(plain(kind.row().about));
         response.on_disabled_hover_text(refusal.unwrap_or_default()).clicked()
     });
 }
 
 /// Returns whether the choice changed.
 pub(super) fn solver(ui: &mut egui::Ui, combo: egui::ComboBox, value: &mut SolverKind) -> bool {
-    grouped(ui, combo, value, SOLVERS, |ui, kind, chosen| ui.selectable_label(chosen, kind.to_string()).clicked())
+    grouped(ui, combo, value, &solvers(), |ui, kind, chosen| {
+        let label = ui.selectable_label(chosen, kind.to_string());
+        label.on_hover_text(plain(kind.row().about)).clicked()
+    })
+}
+
+/// A description without the docs' code marks.
+fn plain(about: &str) -> String {
+    about.replace('`', "")
+}
+
+fn generators() -> Vec<(&'static str, Vec<GeneratorKind>)> {
+    let groups = generator_groups().into_iter();
+    groups.map(|(group, kinds)| (group.heading(), kinds)).collect()
+}
+
+fn solvers() -> Vec<(&'static str, Vec<SolverKind>)> {
+    let groups = solver_groups().into_iter();
+    groups.map(|(group, kinds)| (group.heading(), kinds)).collect()
 }
 
 #[cfg(test)]
@@ -192,8 +157,8 @@ mod tests {
     use super::*;
     use clap::ValueEnum;
 
-    fn listed<T: Copy + Display>(groups: &Groups<T>) -> Vec<String> {
-        let mut names: Vec<String> = groups.iter().flat_map(|(_, g)| g.iter()).map(T::to_string).collect();
+    fn listed<T: Copy + Display>(groups: &[(&str, impl AsRef<[T]>)]) -> Vec<String> {
+        let mut names: Vec<String> = groups.iter().flat_map(|(_, g)| g.as_ref().iter()).map(T::to_string).collect();
         names.sort();
         names
     }
@@ -207,8 +172,8 @@ mod tests {
     #[test]
     fn every_choice_is_listed_once_and_every_shape_has_a_picture() {
         assert_eq!(listed(SHAPES), sorted(&UnitShape::ALL));
-        assert_eq!(listed(GENERATORS), sorted(GeneratorKind::value_variants()));
-        assert_eq!(listed(SOLVERS), sorted(SolverKind::value_variants()));
+        assert_eq!(listed(&generators()), sorted(GeneratorKind::value_variants()));
+        assert_eq!(listed(&solvers()), sorted(SolverKind::value_variants()));
         for shape in UnitShape::ALL {
             let side = match shape {
                 UnitShape::Circular => 7,

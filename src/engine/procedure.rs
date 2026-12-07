@@ -1,8 +1,9 @@
+use crate::engine::catalog::Limits;
 use crate::maze::{Maze, UnitShape, VOID};
 use clap::ValueEnum;
 use std::fmt::{Display, Formatter, Result};
 
-/// Procedures that can generate a maze.
+/// Procedures that can generate a maze. Each has a row in the catalog, in the same place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Default)]
 pub(crate) enum GeneratorKind {
     #[clap(alias = "b")]
@@ -67,41 +68,26 @@ pub(crate) enum GeneratorKind {
 impl GeneratorKind {
     /// Whether generation cannot start until a destination is chosen.
     pub(crate) fn needs_destination(self) -> bool {
-        self == GeneratorKind::AStar
+        self.row().needs_goal
     }
 
     /// Whether the generator links rooms on every other row and column.
+    #[cfg(test)]
     pub(crate) fn works_on_rooms(self) -> bool {
-        use GeneratorKind::*;
-        matches!(
-            self,
-            RecursiveDivision
-                | Sidewinder
-                | BinaryTree
-                | Eller
-                | AldousBroder
-                | Wilson
-                | Spiral
-                | Unicursal
-                | Houston
-                | Gradient
-                | EdgeKruskal
-                | Fractal
-                | Bsp
-        )
+        matches!(self.row().limits, Limits::Rooms | Limits::RoomsFourByFour)
     }
 
     /// Why this generator cannot work on `maze` from this many sources, if it cannot.
     /// Octagon grids have the same neighbours as square ones.
     pub(crate) fn refusal(self, maze: &Maze, sources: usize) -> Option<&'static str> {
-        let cellular = matches!(self, GeneratorKind::Cellular | GeneratorKind::Mazectric);
-        if !cellular && !self.works_on_rooms() {
+        let limits = self.row().limits;
+        if limits == Limits::Any {
             None
         } else if !matches!(maze.unit_shape, UnitShape::Square | UnitShape::Octagon) {
             Some("works on square and octagon grids only")
-        } else if cellular {
+        } else if limits == Limits::SquareGrid {
             None
-        } else if self == GeneratorKind::Unicursal && (maze.rows() < 4 || maze.cols() < 4) {
+        } else if limits == Limits::RoomsFourByFour && (maze.rows() < 4 || maze.cols() < 4) {
             Some("needs at least 4 rows and 4 columns")
         } else if maze.data.iter().flatten().any(|&cell| cell == VOID) {
             Some("needs a whole grid, without a mask")
@@ -113,7 +99,7 @@ impl GeneratorKind {
     }
 }
 
-/// Procedures that can solve a maze.
+/// Procedures that can solve a maze. Each has a row in the catalog, in the same place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Default)]
 pub(crate) enum SolverKind {
     #[clap(alias = "b")]

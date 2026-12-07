@@ -187,19 +187,19 @@ impl CreateForm {
     }
 
     pub(super) fn more_ui(&mut self, ui: &mut egui::Ui) {
-        if matches!(self.generator, GeneratorKind::AStar | GeneratorKind::BeamSearch) {
+        let row = self.generator.row();
+        if row.heuristic {
             choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
             ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
         }
-        if self.generator == GeneratorKind::AStar {
+        if row.direction {
             choose(ui, "Weighting", &mut self.direction, ArgWeightDirection::value_variants());
         }
-        if matches!(self.generator, GeneratorKind::GrowingTree | GeneratorKind::GrowingForest) {
-            ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text("Newest"));
-        }
-        if self.generator == GeneratorKind::Gradient {
-            ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text("Lean"))
-                .on_hover_text("How often a step goes south or east when it can");
+        if let Some(mix) = row.mix {
+            let slider = ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text(mix.label));
+            if let Some(hint) = mix.hint {
+                slider.on_hover_text(hint);
+            }
         }
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
@@ -278,21 +278,8 @@ impl SolveForm {
     /// The settings the chosen solvers use. Returns whether any changed.
     pub(super) fn settings_ui(&mut self, ui: &mut egui::Ui, others: &[SolverKind]) -> bool {
         let used = |wanted: &dyn Fn(SolverKind) -> bool| wanted(self.solver) || others.iter().any(|&s| wanted(s));
-        let guided = used(&|solver| {
-            matches!(
-                solver,
-                SolverKind::AStar
-                    | SolverKind::BeamSearch
-                    | SolverKind::GreedyBestFirst
-                    | SolverKind::WeightedAStar
-                    | SolverKind::BidirectionalAStar
-                    | SolverKind::IdaStar
-                    | SolverKind::FringeSearch
-                    | SolverKind::JumpSearch
-                    | SolverKind::Swarm
-            )
-        });
-        let weighted = used(&|solver| solver == SolverKind::WeightedAStar);
+        let guided = used(&|solver| solver.row().heuristic);
+        let weighted = used(&|solver| solver.row().weight);
         let mut changed = false;
         if guided {
             changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());

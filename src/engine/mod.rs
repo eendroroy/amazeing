@@ -1,6 +1,7 @@
 //! Renderer-independent run logic, shared by every front end.
 
 mod blank;
+mod catalog;
 mod dispatch;
 mod generation;
 mod heat;
@@ -18,6 +19,7 @@ pub(crate) use blank::blank_maze;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use blank::middle_cell;
 pub(crate) use blank::{from_middle, inner_cells, start_cell};
+pub(crate) use catalog::{generator_groups, solver_groups};
 pub(crate) use dispatch::{
     DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze, solve_maze,
 };

@@ -1,18 +1,14 @@
+use crate::engine::catalog::{Carving, Search};
 use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind, farthest_from};
 #[cfg(test)]
 use crate::maze::Trace;
-use crate::maze::automaton::{self, Rule};
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
-use crate::maze::solver::Hand;
 use crate::maze::steps::{Emitter, Run, finished, heads};
 #[cfg(test)]
 use crate::maze::steps::{streamed, streamed_per_root};
-use crate::maze::{
-    DNodeWeightedBackward, DNodeWeightedForward, Maze, Node, NodeHeuFn, OPEN, Terrain, extra, fillers, generator,
-    paths, solver, walkers,
-};
+use crate::maze::{Maze, Node, NodeHeuFn, OPEN, Terrain, paths, solver};
 
 /// How many routes a maze should leave between its start and its goal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -117,39 +113,14 @@ fn add_requested_cycles(
 
 /// Solves, showing each step to `steps`.
 async fn solve_with(maze: &Maze, source: Node, destination: Node, options: SolveOptions, steps: &Emitter) -> Vec<Node> {
-    let heuristic = options.heuristic;
-    let (s, d) = (source, destination);
-    match options.solver {
-        SolverKind::Bfs => solver::bfs_impl(maze, s, d, steps).await,
-        SolverKind::Dfs => solver::dfs_impl(maze, s, d, steps).await,
-        SolverKind::DeadEndFilling => solver::dead_end_filling_impl(maze, s, d, steps).await,
-        SolverKind::WallFollower => solver::wall_follower_impl(maze, s, d, Hand::Right, steps).await,
-        SolverKind::BeamSearch => solver::beam_search_impl(maze, s, d, heuristic, steps).await,
-        SolverKind::GreedyBestFirst => solver::greedy_best_first_impl(maze, s, d, heuristic, steps).await,
-        SolverKind::AStar => solver::weighted_traverse_impl(maze, s, d, heuristic, 1.0, steps).await,
-        SolverKind::BidirectionalBfs => solver::bidirectional_bfs_impl(maze, s, d, steps).await,
-        SolverKind::BidirectionalAStar => solver::bidirectional_a_star_impl(maze, s, d, heuristic, steps).await,
-        SolverKind::Tremaux => solver::tremaux_impl(maze, s, d, steps).await,
-        SolverKind::FloodFill => solver::flood_fill_impl(maze, s, d, steps).await,
-        SolverKind::IdaStar => solver::ida_star_impl(maze, s, d, heuristic, steps).await,
-        SolverKind::LeftWallFollower => solver::wall_follower_impl(maze, s, d, Hand::Left, steps).await,
-        SolverKind::RandomMouse => walkers::random_mouse_impl(maze, s, d, steps).await,
-        SolverKind::Pledge => walkers::pledge_impl(maze, s, d, steps).await,
-        SolverKind::Chain => walkers::chain_impl(maze, s, d, steps).await,
-        SolverKind::CulDeSacFilling => fillers::cul_de_sac_impl(maze, s, d, steps).await,
-        SolverKind::BlindAlleyFilling => fillers::blind_alley_impl(maze, s, d, steps).await,
-        SolverKind::FloodAllShortest => fillers::flood_impl(maze, s, d, steps).await,
-        SolverKind::FringeSearch => fillers::fringe_impl(maze, s, d, heuristic, steps).await,
-        SolverKind::Dijkstra => {
-            solver::weighted_traverse_impl(maze, s, d, crate::maze::heuristics::dijkstra_heuristic, 1.0, steps).await
-        }
-        SolverKind::Lee => extra::lee_impl(maze, s, d, steps).await,
-        SolverKind::IterativeDeepening => extra::iterative_deepening_impl(maze, s, d, steps).await,
-        SolverKind::JumpSearch => extra::jump_search_impl(maze, s, d, heuristic, steps).await,
-        SolverKind::Swarm => extra::swarm_impl(maze, s, d, heuristic, steps).await,
-        SolverKind::AntColony => extra::ant_colony_impl(maze, s, d, steps).await,
-        SolverKind::WeightedAStar => solver::weighted_traverse_impl(maze, s, d, heuristic, options.weight, steps).await,
-    }
+    let search = Search {
+        maze,
+        source,
+        destination,
+        options,
+        steps,
+    };
+    (options.solver.row().run)(search).await
 }
 
 pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: &SolveOptions) -> Vec<Node> {
@@ -247,57 +218,16 @@ async fn generate_with(
     options: GenerateOptions,
     steps: &Emitter,
 ) -> Outcome {
-    let (heuristic, jumble) = (options.heuristic, options.jumble_factor);
     let random = &mut Random::new(options.seed);
-    match options.generator {
-        GeneratorKind::Bfs => generator::bfs_impl(maze, random, sources, steps).await,
-        GeneratorKind::Dfs => generator::dfs_impl(maze, random, sources, steps).await,
-        GeneratorKind::Prim => generator::prim_impl(maze, random, sources, steps).await,
-        GeneratorKind::Kruskal => generator::kruskal_impl(maze, random, sources, steps).await,
-        GeneratorKind::GrowingTree => generator::growing_tree_impl(maze, random, sources, options.mix, steps).await,
-        GeneratorKind::HuntAndKill => generator::hunt_and_kill_impl(maze, random, sources, steps).await,
-        GeneratorKind::RandomWalk => generator::random_walk_impl(maze, random, sources, steps).await,
-        GeneratorKind::LoopErasedWalk => generator::loop_erased_walk_impl(maze, random, sources, steps).await,
-        GeneratorKind::RecursiveDivision => generator::recursive_division_impl(maze, random, sources, steps).await,
-        GeneratorKind::Sidewinder => generator::sidewinder_impl(maze, random, sources, steps).await,
-        GeneratorKind::BinaryTree => generator::binary_tree_impl(maze, random, sources, steps).await,
-        GeneratorKind::Eller => generator::eller_impl(maze, random, sources, steps).await,
-        GeneratorKind::AldousBroder => generator::aldous_broder_impl(maze, random, sources, steps).await,
-        GeneratorKind::Wilson => generator::wilson_impl(maze, random, sources, steps).await,
-        GeneratorKind::GrowingForest => generator::growing_forest_impl(maze, random, sources, options.mix, steps).await,
-        GeneratorKind::Cellular => automaton::cellular_impl(maze, random, sources, Rule::Maze, steps).await,
-        GeneratorKind::Mazectric => automaton::cellular_impl(maze, random, sources, Rule::Mazectric, steps).await,
-        GeneratorKind::Spiral => generator::spiral_impl(maze, random, sources, steps).await,
-        GeneratorKind::Unicursal => generator::unicursal_impl(maze, random, sources, steps).await,
-        GeneratorKind::Houston => generator::houston_impl(maze, random, sources, steps).await,
-        GeneratorKind::Gradient => generator::gradient_impl(maze, random, sources, options.mix, steps).await,
-        GeneratorKind::EdgeKruskal => generator::edge_kruskal_impl(maze, random, sources, steps).await,
-        GeneratorKind::Fractal => generator::fractal_impl(maze, random, sources, steps).await,
-        GeneratorKind::Bsp => generator::bsp_impl(maze, random, sources, steps).await,
-        GeneratorKind::Ant => generator::ant_impl(maze, random, sources, steps).await,
-        GeneratorKind::DrunkardsWalk => generator::drunkards_walk_impl(maze, random, sources, steps).await,
-        GeneratorKind::BeamSearch => {
-            let target = destination.unwrap_or_else(|| *sources.first().expect("at least one source is required"));
-            generator::beam_search_impl(maze, random, sources, target, heuristic, jumble, steps).await
-        }
-        GeneratorKind::AStar => {
-            let target = destination.expect("a-star needs a destination");
-            match options.weight_direction {
-                WeightDirection::Backward => {
-                    generator::a_star_impl::<DNodeWeightedBackward>(
-                        maze, random, sources, target, heuristic, jumble, steps,
-                    )
-                    .await
-                }
-                _ => {
-                    generator::a_star_impl::<DNodeWeightedForward>(
-                        maze, random, sources, target, heuristic, jumble, steps,
-                    )
-                    .await
-                }
-            }
-        }
-    }
+    let carving = Carving {
+        maze: &mut *maze,
+        random: &mut *random,
+        sources,
+        destination,
+        options,
+        steps,
+    };
+    (options.generator.row().run)(carving).await;
     let destination = destination.or_else(|| match options.routes {
         Routes::AsMade => None,
         Routes::UpTo(_) => sources.first().and_then(|&source| farthest_from(maze, source)),
@@ -356,6 +286,7 @@ pub(super) fn generate_maze_stream(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::maze::fillers;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::steps::Step;
     use crate::maze::{BLOCK, NodeFactory, UnitShape};
