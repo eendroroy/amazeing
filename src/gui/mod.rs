@@ -161,9 +161,12 @@ fn speed_slider(ui: &mut egui::Ui, speed: &mut f32) {
 }
 
 fn race_fit(race: Option<&mut Race>) {
-    race.into_iter()
-        .flat_map(|race| &mut race.lanes)
-        .for_each(|lane| lane.canvas.fit());
+    if let Some(race) = race {
+        race.lanes.iter_mut().for_each(|lane| lane.canvas.fit());
+        if let Some(overlay) = &mut race.overlay {
+            overlay.canvas.fit();
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -197,6 +200,8 @@ struct Forms {
     play: PlayForm,
     /// Solvers compared with the chosen one.
     compare: Vec<SolverKind>,
+    /// The race lane laid over the chosen solver's, once the race has ended.
+    overlay: Option<usize>,
     /// Animation speed in trace steps per second.
     speed: f32,
     /// The settings the shown grid was made from.
@@ -289,6 +294,7 @@ impl App {
                 solve: SolveForm::default(),
                 play: PlayForm::default(),
                 compare: vec![],
+                overlay: None,
                 speed: 200.0,
                 shown_grid: None,
             },
@@ -551,7 +557,8 @@ impl App {
         }
     }
 
-    /// Writes the picked solve as an animated GIF next to the maze, on a background thread.
+    /// Writes the picked solve, or the race on screen, as an animated GIF next to the maze, on a
+    /// background thread.
     fn export_gif(&mut self) {
         let path = PathBuf::from(self.library.save_as.trim()).with_extension("gif");
         let Some((maze, (source, destination))) = self
@@ -566,18 +573,24 @@ impl App {
         }
         let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
         let (thin_walls, wall_width) = (self.style.thin_walls, self.style.wall_width);
+        let lanes = self.race.as_ref().map(Race::lane_options);
         let (options, done) = (self.forms.solve.options(), self.snapshot.saved.0.clone());
         self.prompts.notice = Some("Writing the GIF…".to_owned());
         in_background(move || {
+            let columns = animation::columns(lanes.as_ref().map_or(1, Vec::len));
             let style = animation::Style {
                 scheme: &scheme,
-                zoom: gif_zoom(&maze),
+                // Lanes side by side share the width one maze would have.
+                zoom: (gif_zoom(&maze) / columns as f32).max(0.1),
                 perimeter,
                 thin_walls,
                 wall_width,
                 frames: 200,
             };
-            let written = animation::solve_gif(&path, &maze, source, destination, &options, &style);
+            let written = match &lanes {
+                Some(lanes) => animation::race_gif(&path, &maze, source, destination, lanes, &style),
+                None => animation::solve_gif(&path, &maze, source, destination, &options, &style),
+            };
             let _ = done.send(written.map(|()| path));
         });
     }
@@ -803,38 +816,60 @@ impl App {
         }
     }
 
-    /// The lanes of a race side by side, two to a row, or three above four lanes.
+    /// Builds or drops the overlay to match the choice on Solve.
+    fn sync_overlay(&mut self) {
+        let (Some(race), Some(session)) = (&mut self.race, &self.session) else {
+            return;
+        };
+        race.set_overlay(self.forms.overlay, &session.selection, &self.style.scheme);
+    }
+
+    /// A strip naming what is shown below it, so the name never covers the maze.
+    fn lane_title(&self, ui: &mut egui::Ui, width: f32, title: &str) {
+        let background = canvas::color(self.style.scheme.color_bg);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let strip = ui.allocate_space(egui::vec2(width, LANE_TITLE_HEIGHT)).1;
+        ui.painter().rect_filled(strip, 0.0, background);
+        ui.painter().text(
+            strip.left_center() + egui::vec2(6.0, 0.0),
+            egui::Align2::LEFT_CENTER,
+            title,
+            egui::FontId::proportional(16.0),
+            canvas::contrast(background),
+        );
+    }
+
+    /// The lanes of a race side by side, two to a row, or three above four lanes; or the overlay
+    /// of two of them.
     fn show_race(&mut self, ui: &mut egui::Ui, view: &canvas::View) -> canvas::Pointed {
+        self.sync_overlay();
         let mut pointed = canvas::Pointed::default();
-        let Some(race) = &mut self.race else { return pointed };
+        let Some(mut race) = self.race.take() else { return pointed };
+        if let Some(overlay) = &mut race.overlay {
+            let title = format!("{} and {}", race.lanes[0].solver, race.lanes[overlay.with].solver);
+            let width = ui.available_width();
+            self.lane_title(ui, width, &title);
+            pointed = overlay.canvas.show(ui, view);
+            self.race = Some(race);
+            return pointed;
+        }
         let area = ui.available_rect_before_wrap();
         let columns = if race.lanes.len() > 4 { 3 } else { 2 };
         let rows = race.lanes.len().div_ceil(columns);
         let size = egui::vec2(area.width() / columns as f32, area.height() / rows as f32);
-        let background = canvas::color(self.style.scheme.color_bg);
-        let text = canvas::contrast(background);
         for (index, lane) in race.lanes.iter_mut().enumerate() {
             let corner = area.min + egui::vec2((index % columns) as f32, (index / columns) as f32) * size;
             let cell = egui::Rect::from_min_size(corner, size).shrink(2.0);
             let builder = egui::UiBuilder::new().max_rect(cell).id_salt(("lane", index));
             ui.scope_builder(builder, |ui| {
-                // The name gets its own strip, so it never covers the maze.
-                ui.spacing_mut().item_spacing.y = 0.0;
-                let strip = ui.allocate_space(egui::vec2(cell.width(), LANE_TITLE_HEIGHT)).1;
-                ui.painter().rect_filled(strip, 0.0, background);
-                ui.painter().text(
-                    strip.left_center() + egui::vec2(6.0, 0.0),
-                    egui::Align2::LEFT_CENTER,
-                    lane.solver.to_string(),
-                    egui::FontId::proportional(16.0),
-                    text,
-                );
+                self.lane_title(ui, cell.width(), &lane.solver.to_string());
                 // The lanes share one maze, so a cell picked in any of them counts.
                 let here = lane.canvas.show(ui, view);
                 pointed.clicked = pointed.clicked.or(here.clicked);
                 pointed.hovered = pointed.hovered.or(here.hovered);
             });
         }
+        self.race = Some(race);
         pointed
     }
 
@@ -1209,6 +1244,17 @@ mod tests {
         assert_eq!(written, Ok(folder.join("m.gif")));
         app.export_gif();
         assert!(app.prompts.error.as_deref().unwrap().contains("exists"));
+
+        // With a race on screen, the GIF holds every lane side by side.
+        app.forms.compare = vec![crate::engine::SolverKind::Dfs];
+        app.start_race();
+        app.library.save_as = folder.join("r.maze").display().to_string();
+        app.export_gif();
+        let written = app.snapshot.saved.1.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
+        assert_eq!(written, Ok(folder.join("r.gif")));
+        let single = image::image_dimensions(folder.join("m.gif")).unwrap();
+        let raced = image::image_dimensions(folder.join("r.gif")).unwrap();
+        assert!(raced.0 > single.0 && raced.1 <= single.1, "{raced:?} {single:?}");
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -1270,6 +1316,54 @@ mod tests {
         app.set_theme("parchment");
         app.show(PathBuf::from("other.maze"), maze());
         assert!(app.race.is_none());
+    }
+
+    #[test]
+    fn an_overlay_replaces_the_lanes_once_a_race_ends_and_follows_its_solver() {
+        let mut app = app();
+        app.show(PathBuf::from("o.maze"), Maze::new(crate::maze::UnitShape::Square, 6, 6, OPEN));
+        app.tab = Tab::Solve;
+        let options = app.forms.solve.options();
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_solving((0, 0), false, options);
+        session.pick_for_solving((5, 5), true, options);
+        app.forms.solve.solver = SolverKind::Bfs;
+        app.forms.compare = vec![SolverKind::Dfs, SolverKind::AStar];
+        app.forms.overlay = Some(2);
+        // A watched race keeps its results, and so the overlay, until it ends.
+        app.start_race();
+        assert_eq!(app.forms.overlay, None, "Watch ends on the routes");
+        app.forms.overlay = Some(2);
+        app.sync_overlay();
+        assert!(app.race.as_ref().unwrap().overlay.is_none());
+        app.resolve();
+        app.sync_overlay();
+        let race = app.race.as_ref().unwrap();
+        assert_eq!(race.overlay.as_ref().map(|overlay| race.lanes[overlay.with].solver), Some(SolverKind::AStar));
+        let view = canvas::View {
+            perimeter: true,
+            thin_walls: false,
+            wall_width: crate::geometry::walls::WALL_WIDTH,
+            painting: false,
+            effects: app.style.effects.options(),
+            light: None,
+            pins: app.session.as_ref().map(Session::pins).unwrap_or_default(),
+        };
+        egui::__run_test_ui(|ui| {
+            app.solve_tab(ui);
+            app.show_race(ui, &view);
+        });
+        app.set_theme("parchment");
+        // Removing the solver before it moves the overlay with its own.
+        app.forms.compare.remove(0);
+        app.forms.overlay = Some(1);
+        app.resolve();
+        app.sync_overlay();
+        let race = app.race.as_ref().unwrap();
+        assert_eq!(race.overlay.as_ref().map(|overlay| race.lanes[overlay.with].solver), Some(SolverKind::AStar));
+        app.forms.overlay = None;
+        app.sync_overlay();
+        assert!(app.race.as_ref().unwrap().overlay.is_none());
     }
 
     #[test]

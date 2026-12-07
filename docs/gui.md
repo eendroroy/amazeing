@@ -151,6 +151,12 @@ Press **+ Compare another** to add up to eight more solvers, nine in all. Their 
 each in the results table; removing them all returns to the single maze. **Watch** races them, each taking the same
 number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. They share the heuristic and weight; effects are not shown while comparing.
 
+**Overlay**, under the results table, lays one compared solver's visited cells over the chosen solver's on a single
+maze, in place of the lanes: cells only the chosen solver reached take the theme's trail colour, cells only the other
+reached its route colour, and cells both reached the trail's peak colour. A legend gives each colour with its count;
+the first count plus the last equals the chosen solver's **Visited**. **Watch** turns it off, so a race ends on its
+lanes' routes; pick it again afterwards.
+
 ## Play
 
 On **Play**, set a start and a goal and click **Start**. Move by dragging over neighbouring open cells or with
@@ -193,6 +199,7 @@ generation brings back the blank grid.
 | Maze | **File ▸ Save** (`Ctrl`/`Cmd`+`S`), **Save as…** | The maze's file, or the path you give |
 | SVG drawing, with the shown route | **File ▸ Export ▸ SVG drawing** | The maze's path with a `.svg` extension |
 | Animated GIF of the picked solve | **File ▸ Export ▸ GIF of the solve** | The maze's path with a `.gif` extension |
+| Animated GIF of a race of compared solvers | **File ▸ Export ▸ GIF of the race**, while the lanes are shown | The maze's path with a `.gif` extension; lanes side by side in the order of the Solve list, unlabelled |
 | Picture of the canvas | **File ▸ Export ▸ PNG of the view** (`Ctrl`/`Cmd`+`I`) | `maze_<time>_<rows>_<cols>.png` in the current directory |
 
 **Save** asks for a path the first time; a new grid is named `maze_<rows>_<cols>_<shape>.maze` in the library folder.

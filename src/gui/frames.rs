@@ -837,3 +837,34 @@ fn a_light_theme_draws_light_panels_and_dark_pin_outlines() {
     assert_eq!(window.ctx.theme(), egui::Theme::Dark);
     assert!(outlined(&mut window, &mut app, egui::Color32::WHITE));
 }
+
+#[test]
+fn an_overlay_draws_its_three_shares_in_place_of_the_lanes() {
+    let mut window = Window_::new();
+    let mut app = app();
+    app.show(PathBuf::from("o.maze"), Maze::new(UnitShape::Square, 11, 11, OPEN));
+    app.pick_end((0, 0), false);
+    app.pick_end((10, 10), true);
+    go(&mut app, Tab::Solve);
+    // On an open grid the two spread differently, so each has cells of its own.
+    app.forms.solve.solver = SolverKind::Dfs;
+    app.forms.compare = vec![SolverKind::GreedyBestFirst];
+    app.resolve();
+    let colors = |window: &mut Window_, app: &mut App| -> std::collections::HashSet<egui::Color32> {
+        let meshes = window.shapes(app).into_iter().filter_map(|shape| match shape {
+            egui::Shape::Mesh(mesh) => Some(mesh.vertices.iter().map(|vertex| vertex.color).collect::<Vec<_>>()),
+            _ => None,
+        });
+        meshes.flatten().collect()
+    };
+    let scheme = app.style.scheme.clone();
+    let shares = [scheme.color_visiting, scheme.color_path, scheme.color_visiting_peak].map(canvas::color);
+    window.settle(&mut app, 2);
+    let lanes = colors(&mut window, &mut app);
+    assert!(!lanes.contains(&shares[0]) && !lanes.contains(&shares[2]), "settled lanes show no trail");
+
+    app.forms.overlay = Some(1);
+    window.settle(&mut app, 2);
+    let laid = colors(&mut window, &mut app);
+    assert!(shares.iter().all(|share| laid.contains(share)), "every share is drawn");
+}

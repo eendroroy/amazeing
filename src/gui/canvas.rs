@@ -1,5 +1,5 @@
 use crate::cli::{self, ColorScheme, apart};
-use crate::engine::Mark;
+use crate::engine::{Mark, Share};
 use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset};
 use crate::gui::hit_grid::{HitGrid, distance_to};
@@ -795,6 +795,11 @@ fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
         Mark::Enemy => color(ENEMY),
         Mark::Rival => shade(color(scheme.color_source), scheme),
         Mark::Heat(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
+        // The trail, the route and the trail's peak, which every theme keeps apart from each other
+        // and from passages and walls.
+        Mark::Reached(Share::First) => color(scheme.color_visiting),
+        Mark::Reached(Share::Second) => color(scheme.color_path),
+        Mark::Reached(Share::Both) => color(scheme.color_visiting_peak),
     }
 }
 
@@ -875,6 +880,23 @@ mod tests {
     use clap::ValueEnum;
 
     /// Run with `cargo test --release -- --ignored --nocapture race_frame`.
+
+    #[test]
+    fn overlay_shares_stand_apart_from_each_other_passages_and_walls_in_every_theme() {
+        let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+        for name in crate::gui::themes::names() {
+            let scheme = crate::gui::themes::bundled(name).unwrap();
+            let shares = [Share::First, Share::Second, Share::Both]
+                .map(|share| hex(fill(&scheme, OPEN, Some(Mark::Reached(share)))));
+            for (index, &share) in shares.iter().enumerate() {
+                assert!(cli::contrast(share, scheme.color_open) >= 1.4, "{name} {index} on passages");
+                assert!(cli::contrast(share, scheme.color_block) >= 1.4, "{name} {index} by walls");
+                for &other in &shares[index + 1..] {
+                    assert!(apart(share, other) >= 0.1, "{name} {index} against another share");
+                }
+            }
+        }
+    }
 
     #[test]
     fn shaded_marks_stand_apart_from_passages_walls_and_their_own_colour_in_every_theme() {

@@ -1,10 +1,10 @@
 //! Animated GIFs of a solve, drawn without a window.
 
 use crate::cli::ColorScheme;
-use crate::engine::{SolveOptions, visit_order};
+use crate::engine::{SolveOptions, step_heads, visit_order};
 use crate::file::write_bytes;
 use crate::maze::{Maze, Node};
-use crate::raster::Painter;
+use crate::raster::{Painter, rgb};
 use crate::svg::cell_colors;
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, RgbImage, buffer::ConvertBuffer};
@@ -49,6 +49,137 @@ fn group(total: usize, count: usize, index: usize) -> std::ops::Range<usize> {
     total * index / count..total * (index + 1) / count
 }
 
+/// One run being drawn: its colours, the steps it has left to show, and its route.
+struct Lane<'a> {
+    scheme: &'a ColorScheme,
+    steps: Vec<Node>,
+    route: Vec<Node>,
+    colors: Vec<Vec<u32>>,
+    recent: Vec<Node>,
+    ends: (Node, Node),
+    routed: bool,
+}
+
+impl<'a> Lane<'a> {
+    fn new(
+        maze: &Maze,
+        (source, destination): (Node, Node),
+        steps: Vec<Node>,
+        route: Vec<Node>,
+        scheme: &'a ColorScheme,
+    ) -> Self {
+        let mut colors = cell_colors(maze, scheme, &[], &vec![]);
+        colors[source.row][source.col] = scheme.color_source;
+        colors[destination.row][destination.col] = scheme.color_destination;
+        Self {
+            scheme,
+            steps,
+            route,
+            colors,
+            recent: vec![],
+            ends: (source, destination),
+            routed: false,
+        }
+    }
+
+    fn pinned(&self, node: Node) -> bool {
+        node == self.ends.0 || node == self.ends.1
+    }
+
+    /// Shows the steps in `range` as the trail's head; once the steps have run out, the route.
+    fn show(&mut self, range: std::ops::Range<usize>) {
+        let scheme = self.scheme;
+        for node in self.recent.drain(..) {
+            self.colors[node.row][node.col] = scheme.color_traversed;
+        }
+        let len = self.steps.len();
+        if range.start < len {
+            let reached = self.steps[range.start..range.end.min(len)].iter().copied();
+            let reached: Vec<Node> = reached.filter(|&node| !self.pinned(node)).collect();
+            for node in &reached {
+                self.colors[node.row][node.col] = scheme.color_visiting;
+            }
+            self.recent = reached;
+        } else if !self.routed {
+            self.routed = true;
+            for &node in &self.route {
+                if !self.pinned(node) {
+                    self.colors[node.row][node.col] = scheme.color_path;
+                }
+            }
+        }
+    }
+}
+
+/// How many lanes sit side by side, as the app lays out a race.
+pub(crate) fn columns(lanes: usize) -> usize {
+    match lanes {
+        0 | 1 => 1,
+        2..=4 => 2,
+        _ => 3,
+    }
+}
+
+/// Pixels between lanes.
+const GAP: u32 = 4;
+
+/// Runs side by side, every one taking the same number of steps per frame and holding its route once
+/// it is done; `steps` and `route` per lane. Lanes go left to right, then down.
+fn lanes_gif(
+    path: &Path,
+    maze: &Maze,
+    ends: (Node, Node),
+    runs: Vec<(Vec<Node>, Vec<Node>)>,
+    style: &Style,
+) -> Result<(), String> {
+    let scheme = style.scheme;
+    let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?;
+    if style.thin_walls {
+        painter = painter.with_thin_walls(maze, scheme.color_block, style.wall_width);
+    }
+    let perimeter = style.perimeter.then_some(scheme.color_perimeter);
+    let total = runs.iter().map(|(steps, _)| steps.len()).max().unwrap_or(0);
+    let count = total.min(style.frames.max(1));
+    let columns = columns(runs.len());
+    let rows = runs.len().div_ceil(columns);
+    let mut lanes: Vec<Lane> = runs
+        .into_iter()
+        .map(|(steps, route)| Lane::new(maze, ends, steps, route, scheme))
+        .collect();
+    encode(path, count, |index| {
+        let range = if index < count { group(total, count, index) } else { total..total };
+        let mut images = lanes.iter_mut().map(|lane| {
+            lane.show(range.clone());
+            painter.draw(&lane.colors, scheme.color_bg, perimeter)
+        });
+        if columns == 1 && rows == 1 {
+            return images.next().expect("a lane");
+        }
+        let images: Vec<RgbImage> = images.collect();
+        let (width, height) = images[0].dimensions();
+        let (across, down) = (columns as u32, rows as u32);
+        let size = |n: u32, side: u32| n * side + (n - 1) * GAP;
+        let mut tiled = RgbImage::from_pixel(size(across, width), size(down, height), rgb(scheme.color_perimeter));
+        for (index, image) in images.iter().enumerate() {
+            let (column, row) = (index as u32 % across, index as u32 / across);
+            let (x, y) = (column * (width + GAP), row * (height + GAP));
+            image::imageops::replace(&mut tiled, image, x.into(), y.into());
+        }
+        // Places no lane fills are background, not dividers.
+        for index in images.len()..(columns * rows) {
+            let (column, row) = (index as u32 % across, index as u32 / across);
+            let blank = RgbImage::from_pixel(width, height, rgb(scheme.color_bg));
+            image::imageops::replace(
+                &mut tiled,
+                &blank,
+                (column * (width + GAP)).into(),
+                (row * (height + GAP)).into(),
+            );
+        }
+        tiled
+    })
+}
+
 /// A solver spreading from `source`, ending on its route.
 pub(crate) fn solve_gif(
     path: &Path,
@@ -58,35 +189,24 @@ pub(crate) fn solve_gif(
     options: &SolveOptions,
     style: &Style,
 ) -> Result<(), String> {
-    let (order, route) = visit_order(maze, source, destination, options);
-    let scheme = style.scheme;
-    let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?;
-    if style.thin_walls {
-        painter = painter.with_thin_walls(maze, scheme.color_block, style.wall_width);
-    }
-    let perimeter = style.perimeter.then_some(scheme.color_perimeter);
-    let count = order.len().min(style.frames.max(1));
-    let mut colors = cell_colors(maze, scheme, &[], &vec![]);
-    colors[source.row][source.col] = scheme.color_source;
-    colors[destination.row][destination.col] = scheme.color_destination;
-    let pinned = |node: Node| node == source || node == destination;
-    let mut recent: Vec<Node> = vec![];
-    encode(path, count, |index| {
-        for node in recent.drain(..) {
-            colors[node.row][node.col] = scheme.color_traversed;
-        }
-        if index < count {
-            recent.extend(order[group(order.len(), count, index)].iter().copied().filter(|&n| !pinned(n)));
-            for node in &recent {
-                colors[node.row][node.col] = scheme.color_visiting;
-            }
-        } else {
-            for node in route.iter().filter(|&&node| !pinned(node)) {
-                colors[node.row][node.col] = scheme.color_path;
-            }
-        }
-        painter.draw(&colors, scheme.color_bg, perimeter)
-    })
+    let run = visit_order(maze, source, destination, options);
+    lanes_gif(path, maze, (source, destination), vec![run], style)
+}
+
+/// Solvers raced from `source`, side by side in the order given, each taking one step at a time.
+pub(crate) fn race_gif(
+    path: &Path,
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    solvers: &[SolveOptions],
+    style: &Style,
+) -> Result<(), String> {
+    let runs = solvers
+        .iter()
+        .map(|options| step_heads(maze, source, destination, options))
+        .collect();
+    lanes_gif(path, maze, (source, destination), runs, style)
 }
 
 #[cfg(test)]
@@ -161,6 +281,34 @@ mod tests {
         assert!((2..=7).contains(&drawn.len()));
         assert_ne!(drawn[0].buffer(), drawn[drawn.len() - 1].buffer());
         assert!(solve_gif(&folder.join("no/where.gif"), &maze, open[0], open[1], &solve, &style).is_err());
+
+        // A race of three lays two lanes across and two down, with one place left blank.
+        let b = folder.join("b.gif");
+        let solvers =
+            [SolverKind::Bfs, SolverKind::Dfs, SolverKind::AStar].map(|solver| SolveOptions { solver, ..solve });
+        race_gif(&b, &maze, open[0], open[open.len() - 1], &solvers, &style).unwrap();
+        let raced = frames(&b);
+        let (width, height) = drawn[0].buffer().dimensions();
+        assert_eq!(raced[0].buffer().dimensions(), (2 * width + GAP, 2 * height + GAP));
+        assert!((2..=7).contains(&raced.len()));
+        let last = raced[raced.len() - 1].buffer();
+        let corner = last.get_pixel(width + GAP + 1, height + GAP + 1);
+        let bg = rgb(scheme.color_bg);
+        assert_eq!(corner.0[..3], bg.0, "the empty place is background");
+        // Each lane ends on its route, and lanes are split by the perimeter colour.
+        let near = |pixel: &image::Rgba<u8>, color: u32| {
+            let want = rgb(color).0;
+            (0..3).all(|i| pixel.0[i].abs_diff(want[i]) <= 12)
+        };
+        for (column, row) in [(0, 0), (1, 0), (0, 1)] {
+            let (x0, y0) = (column * (width + GAP), row * (height + GAP));
+            let tile = (x0..x0 + width).flat_map(|x| (y0..y0 + height).map(move |y| (x, y)));
+            assert!(
+                tile.into_iter().any(|(x, y)| near(last.get_pixel(x, y), scheme.color_path)),
+                "lane at {column},{row}"
+            );
+        }
+        assert!((0..height).all(|y| near(last.get_pixel(width + 1, y), scheme.color_perimeter)));
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

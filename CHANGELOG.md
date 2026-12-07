@@ -17,6 +17,11 @@
   lighter so they still stand out.
 - The scheme generator makes light palettes as well as dark ones, in soft colours, sets mud, water and the heatmap's
   ends, and previews terrain and thin walls.
+- **File ▸ Export ▸ GIF of the race** writes a race of compared solvers as one GIF, the lanes side by side in the
+  order of the Solve list, each taking the same number of steps per frame and holding its route once it finishes.
+- **Overlay** on Solve lays the cells another compared solver visited over the chosen solver's, on one maze: cells
+  only the first reached take the trail colour, cells only the other reached the route colour, and cells both
+  reached the trail's peak colour, with a count of each. **Watch** turns it off.
 
 ### Changed
 

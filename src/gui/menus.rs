@@ -155,7 +155,8 @@ impl App {
                     self.save_image(ui.ctx());
                 }
                 let ends = savable && self.session.as_ref().is_some_and(|s| s.selection.endpoints().is_some());
-                let gif = ui.add_enabled(ends, egui::Button::new("GIF of the solve"));
+                let what = if self.race.is_some() { "GIF of the race" } else { "GIF of the solve" };
+                let gif = ui.add_enabled(ends, egui::Button::new(what));
                 if gif.on_disabled_hover_text("Set a start and a goal first").clicked() {
                     self.export_gif();
                 }

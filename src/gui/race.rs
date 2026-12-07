@@ -1,10 +1,11 @@
 //! Several solvers on one maze, advanced in step.
 
 use crate::cli::ColorScheme;
-use crate::engine::{LiveSolve, Progress, Selection, SolveOptions, SolverKind, Solving};
+use crate::engine::{LiveSolve, Mark, Progress, Selection, Share, SolveOptions, SolverKind, Solving, visit_order};
 use crate::gui::canvas::Canvas;
 use crate::gui::session::FRAME_BUDGET;
 use crate::maze::Maze;
+use std::collections::HashSet;
 use web_time::Instant;
 
 pub(super) const MIN_LANES: usize = 2;
@@ -35,8 +36,19 @@ impl Lane {
     }
 }
 
+/// The first lane's visited cells laid over another lane's on one maze.
+pub(super) struct Overlay {
+    /// The lane compared with the first.
+    pub(super) with: usize,
+    pub(super) canvas: Canvas,
+    /// Cells only the first lane reached, only the other, and both.
+    pub(super) counts: [usize; 3],
+}
+
 pub(super) struct Race {
     pub(super) lanes: Vec<Lane>,
+    /// Shown in place of the lanes once no lane is running.
+    pub(super) overlay: Option<Overlay>,
     options: SolveOptions,
     pub(super) paused: bool,
     /// Whether the routes were drawn at once rather than raced.
@@ -79,6 +91,7 @@ impl Race {
             .collect();
         Ok(Self {
             lanes,
+            overlay: None,
             options,
             paused: false,
             instant: false,
@@ -101,8 +114,66 @@ impl Race {
         self.lanes.iter().any(|lane| lane.run.is_running())
     }
 
+    /// Each lane's solver with the options it runs with, in lane order.
+    pub(super) fn lane_options(&self) -> Vec<SolveOptions> {
+        self.lanes
+            .iter()
+            .map(|lane| {
+                lane.options(SolveOptions {
+                    solver: lane.solver,
+                    ..self.options
+                })
+            })
+            .collect()
+    }
+
     pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
         self.lanes.iter_mut().for_each(|lane| lane.canvas.set_scheme(scheme));
+        if let Some(overlay) = &mut self.overlay {
+            overlay.canvas.set_scheme(scheme);
+        }
+    }
+
+    /// Lays the first lane over lane `with`, or shows the lanes again for `None`. A run still being
+    /// watched has nothing to lay over, so its results stay hidden until it ends.
+    pub(super) fn set_overlay(&mut self, with: Option<usize>, selection: &Selection, scheme: &ColorScheme) {
+        let with = with.filter(|&with| with > 0 && with < self.lanes.len() && !self.is_running());
+        if self.overlay.as_ref().map(|overlay| overlay.with) == with {
+            return;
+        }
+        self.overlay = with.and_then(|with| self.overlay(with, selection, scheme));
+    }
+
+    fn overlay(&self, with: usize, selection: &Selection, scheme: &ColorScheme) -> Option<Overlay> {
+        let (source, destination) = selection.endpoints()?;
+        let maze = &self.lanes[0].canvas.maze;
+        let reached = |lane: &Lane| -> HashSet<_> {
+            let options = lane.options(SolveOptions {
+                solver: lane.solver,
+                ..self.options
+            });
+            visit_order(maze, source, destination, &options).0.into_iter().collect()
+        };
+        let (first, second) = (reached(&self.lanes[0]), reached(&self.lanes[with]));
+        let mut canvas = Canvas::new(maze.clone(), scheme);
+        let share = |node| match (first.contains(node), second.contains(node)) {
+            (true, true) => Share::Both,
+            (true, false) => Share::First,
+            _ => Share::Second,
+        };
+        let marks: Vec<_> = first.union(&second).map(|node| (*node, Mark::Reached(share(node)))).collect();
+        let mut counts = [0; 3];
+        for (_, mark) in &marks {
+            counts[match mark {
+                Mark::Reached(Share::First) => 0,
+                Mark::Reached(Share::Second) => 1,
+                _ => 2,
+            }] += 1;
+        }
+        let shown: Vec<_> = marks.into_iter().filter(|(node, _)| !selection.is_pinned(*node)).collect();
+        canvas.apply(&shown);
+        canvas.apply(&selection.marks());
+        Some(Overlay { with, canvas, counts })
     }
 
     /// Lets every unfinished lane take the same number of steps.
@@ -147,6 +218,7 @@ mod tests {
     use crate::engine::DEFAULT_WEIGHT;
     use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{NodeFactory, OPEN, UnitShape};
+    use clap::ValueEnum;
 
     const OPTIONS: SolveOptions = SolveOptions {
         solver: SolverKind::Bfs,
@@ -173,6 +245,89 @@ mod tests {
         assert!(new(&selection, 1).is_err() && new(&selection, 10).is_err());
         assert!(new(&Selection::default(), 2).is_err());
         assert!(new(&selection, 9).is_ok());
+    }
+
+    /// A braided maze, so that solvers differ, with ends in opposite corners.
+    fn generated() -> (Maze, Selection) {
+        use crate::engine::{GenerateOptions, GeneratorKind, blank_maze, generate_maze};
+        let factory = NodeFactory::new(11, 11);
+        let mut maze = blank_maze(UnitShape::Square, 11, 11, 1.0);
+        let options = GenerateOptions {
+            generator: GeneratorKind::Dfs,
+            heuristic: manhattan_heuristic,
+            jumble_factor: 0,
+            weight_direction: crate::maze::node::WeightDirection::Forward,
+            max_extra_cycles: 1,
+            braid: 30,
+            sparse: 0,
+            terrain: 0,
+            mix: 50,
+            seed: 7,
+            routes: Default::default(),
+        };
+        generate_maze(&mut maze, &[factory.at(5, 5).unwrap()], None, &options);
+        let open: Vec<_> = (0..121)
+            .filter_map(|i| factory.at(i / 11, i % 11))
+            .filter(|&n| maze[n] == OPEN)
+            .collect();
+        (maze, Selection::new(open.first().copied(), open.last().copied()))
+    }
+
+    #[test]
+    fn a_race_gif_finishes_lanes_in_the_same_order_as_the_race() {
+        let (maze, selection) = generated();
+        let (source, destination) = selection.endpoints().unwrap();
+        for solvers in SolverKind::value_variants()
+            .chunks(MAX_LANES)
+            .filter(|chunk| chunk.len() >= MIN_LANES)
+        {
+            let mut race = Race::new(&maze, &selection, solvers, OPTIONS, &ColorScheme::default()).unwrap();
+            while race.is_running() {
+                race.tick(1.0, &selection);
+                std::thread::yield_now();
+            }
+            let steps: Vec<usize> = race
+                .lane_options()
+                .iter()
+                .map(|options| crate::engine::step_heads(&maze, source, destination, options).0.len())
+                .collect();
+            for (a, b) in (0..solvers.len()).flat_map(|a| (0..solvers.len()).map(move |b| (a, b))) {
+                let (lane_a, lane_b) = (&race.lanes[a], &race.lanes[b]);
+                let (place, step) = (lane_a.place.cmp(&lane_b.place), steps[a].cmp(&steps[b]));
+                let counted = (steps[a], lane_a.steps, steps[b], lane_b.steps);
+                assert_eq!(place, step, "{} {} {counted:?}", lane_a.solver, lane_b.solver);
+            }
+        }
+    }
+
+    #[test]
+    fn an_overlay_counts_match_each_solvers_visited_cells() {
+        let (mut maze, selection) = setup();
+        for col in 1..6 {
+            maze[crate::maze::NodeFactory::new(7, 7).at(3, col).unwrap()] = crate::maze::BLOCK;
+        }
+        let (source, destination) = selection.endpoints().unwrap();
+        let solvers = [SolverKind::Bfs, SolverKind::Dfs, SolverKind::AStar];
+        let scheme = ColorScheme::default();
+        let mut race = Race::new(&maze, &selection, &solvers, OPTIONS, &scheme).unwrap();
+        race.set_overlay(Some(1), &selection, &scheme);
+        assert!(race.overlay.is_none(), "not while the race runs");
+        race.settle(&maze, &selection);
+        for (with, invalid) in [(0, true), (3, true), (1, false), (2, false)] {
+            race.set_overlay(Some(with), &selection, &scheme);
+            assert_eq!(race.overlay.is_none(), invalid, "{with}");
+            let Some(overlay) = &race.overlay else { continue };
+            let visited = |solver| {
+                let options = SolveOptions { solver, ..OPTIONS };
+                crate::engine::solve_report(&maze, source, destination, &options).visited
+            };
+            let [first, second, both] = overlay.counts;
+            assert_eq!(first + both, visited(solvers[0]));
+            assert_eq!(second + both, visited(solvers[with]));
+            assert!(both > 0);
+        }
+        race.set_overlay(None, &selection, &scheme);
+        assert!(race.overlay.is_none());
     }
 
     #[test]

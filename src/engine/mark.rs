@@ -19,6 +19,16 @@ pub(crate) enum Mark {
     BestPath,
     /// A heatmap level, from 0 to 255.
     Heat(u8),
+    /// A cell reached by one or both of two compared solvers.
+    Reached(Share),
+}
+
+/// Which of two compared solvers reached a cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Share {
+    First,
+    Second,
+    Both,
 }
 
 /// Cell changes to apply in order.

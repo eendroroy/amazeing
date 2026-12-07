@@ -1,5 +1,6 @@
 //! The side panel: the Build, Solve and Play tasks, each with one main button at the bottom.
 
+use super::canvas;
 use super::menus::{Tool, Window};
 use super::pickers;
 use super::race::{MAX_LANES, Race};
@@ -327,6 +328,8 @@ impl App {
     }
 
     pub(super) fn start_race(&mut self) {
+        // A watched race ends on its routes, not on an overlay that would replace them.
+        self.forms.overlay = None;
         let solvers = self.solvers();
         let Some(session) = &mut self.session else { return };
         session.stop();
@@ -361,6 +364,12 @@ impl App {
         }
         if let Some(index) = removed {
             self.forms.compare.remove(index);
+            // Lanes after the removed one move up; the overlay keeps its solver or goes.
+            self.forms.overlay = match self.forms.overlay {
+                Some(with) if with == index + 1 => None,
+                Some(with) if with > index + 1 => Some(with - 1),
+                kept => kept,
+            };
             changed = true;
         }
         let room = self.forms.compare.len() + 1 < MAX_LANES;
@@ -448,6 +457,59 @@ impl App {
         });
         if ui.button("More statistics").clicked() {
             self.window = Some(Window::Statistics);
+        }
+        self.overlay_ui(ui, &solvers, watched.contains(&true));
+    }
+
+    /// Picks a compared solver to lay over the chosen one, and says what the colours mean.
+    fn overlay_ui(&mut self, ui: &mut egui::Ui, solvers: &[SolverKind], watched: bool) {
+        if solvers.len() < 2 || self.race.is_none() {
+            return;
+        }
+        if watched || self.race.as_ref().is_some_and(Race::is_running) {
+            ui.weak("Overlay: once the race ends.");
+            return;
+        }
+        // A rebuilt race has no overlay until it is laid again; lay it now so the legend stays put.
+        self.sync_overlay();
+        let mut choice = self.forms.overlay.filter(|&with| with < solvers.len());
+        let first = solvers[0];
+        ui.horizontal(|ui| {
+            ui.label("Overlay");
+            let shown = choice.map_or("Off".to_owned(), |with| solvers[with].to_string());
+            egui::ComboBox::from_id_salt("overlay")
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut choice, None, "Off");
+                    for (with, solver) in solvers.iter().enumerate().skip(1) {
+                        ui.selectable_value(&mut choice, Some(with), solver.to_string());
+                    }
+                })
+                .response
+                .on_hover_text(format!("Lay another solver's visited cells over {first}'s"));
+        });
+        if choice != self.forms.overlay {
+            self.forms.overlay = choice;
+            self.sync_overlay();
+        }
+        let Some(overlay) = self.race.as_ref().and_then(|race| race.overlay.as_ref()) else {
+            return;
+        };
+        let scheme = &self.style.scheme;
+        let second = solvers[overlay.with];
+        let rows = [
+            (scheme.color_visiting, format!("{first} only")),
+            (scheme.color_path, format!("{second} only")),
+            (scheme.color_visiting_peak, "Both".to_owned()),
+        ];
+        // Count first, so a long solver name is what gets cut short.
+        for ((color, name), count) in rows.into_iter().zip(overlay.counts) {
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, 2.0, canvas::color(color));
+                ui.add_sized([44.0, 14.0], egui::Label::new(count.to_string()));
+                ui.add(egui::Label::new(&name).truncate()).on_hover_text(name);
+            });
         }
     }
 

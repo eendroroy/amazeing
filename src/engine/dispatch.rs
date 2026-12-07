@@ -1,13 +1,12 @@
 use crate::engine::catalog::{Carving, Search};
 use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind, farthest_from};
-#[cfg(test)]
 use crate::maze::Trace;
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, Run, finished, heads};
 #[cfg(test)]
-use crate::maze::steps::{streamed, streamed_per_root};
+use crate::maze::steps::streamed_per_root;
+use crate::maze::steps::{Emitter, Run, finished, heads, streamed};
 use crate::maze::{Maze, Node, NodeHeuFn, OPEN, Terrain, paths, solver};
 
 /// How many routes a maze should leave between its start and its goal.
@@ -133,7 +132,6 @@ pub(super) fn solve_run(maze: Maze, source: Node, destination: Node, options: So
 }
 
 /// Solves in one go, handing each step to `emit`.
-#[cfg(test)]
 pub(super) fn solve_maze_stream(
     maze: &Maze,
     source: Node,
