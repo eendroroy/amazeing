@@ -246,6 +246,8 @@ impl App {
             self.tool = Tool::Start;
         }
         let walking = self.tab == Tab::Play && self.session.as_ref().is_some_and(|s| s.game.play.is_some());
+        // In a row, as on a narrow screen, each button is only as wide as its name.
+        let width = if ui.layout().main_dir().is_horizontal() { 0.0 } else { 52.0 };
         for (tool, name, key) in self.tools() {
             // Each group of tools is set apart: moving, picking and drawing.
             if matches!(tool, Tool::Start | Tool::Open) {
@@ -253,7 +255,7 @@ impl App {
             }
             let button = egui::Button::new(name)
                 .selected(self.tool == tool && !walking)
-                .min_size(egui::vec2(52.0, 32.0))
+                .min_size(egui::vec2(width, 32.0))
                 .wrap_mode(egui::TextWrapMode::Extend);
             if ui
                 .add_enabled(!walking, button)
@@ -266,20 +268,43 @@ impl App {
         }
     }
 
-    /// What a click on the maze will do.
-    pub(super) fn hint(&self) -> &'static str {
+    /// What a click on the maze will do. The narrow layout's hint is one short line about taps,
+    /// with no keys, Shift or right-drag.
+    pub(super) fn hint(&self, narrow: bool) -> &'static str {
         let Some(session) = &self.session else {
-            return "Press Generate, or open a maze from the File menu.";
+            return if narrow {
+                "Tap Generate, or open a maze from File."
+            } else {
+                "Press Generate, or open a maze from the File menu."
+            };
         };
         if let Some(race) = &self.race {
-            return if race.instant {
-                "Comparing solvers. Watch (Space) races them."
-            } else {
-                "Racing the solvers. Reset (R) stops."
+            return match (race.instant, narrow) {
+                (true, false) => "Comparing solvers. Watch (Space) races them.",
+                (true, true) => "Comparing solvers. Watch races them.",
+                (false, false) => "Racing the solvers. Reset (R) stops.",
+                (false, true) => "Racing the solvers. Reset stops.",
             };
         }
         if self.tab == Tab::Play && session.game.play.is_some() {
-            return "Drag over neighbouring cells, or use the arrow keys.";
+            return if narrow {
+                "Tap or drag over neighbouring cells."
+            } else {
+                "Drag over neighbouring cells, or use the arrow keys."
+            };
+        }
+        if narrow {
+            return match self.tool {
+                Tool::Pan => "Drag to move the view; pinch to zoom.",
+                Tool::Start if self.tab == Tab::Build && session.draft => "Tap to pick the start; again to remove it.",
+                Tool::Start => "Tap a cell to set the start.",
+                Tool::Goal => "Tap a cell to set the goal.",
+                Tool::Open => "Drag to open cells.",
+                Tool::Wall => "Drag to block cells.",
+                Tool::Mud => "Drag to paint mud (cost 5).",
+                Tool::Water => "Drag to paint water (cost 10).",
+                Tool::Erase => "Drag to remove mud and water.",
+            };
         }
         match self.tool {
             Tool::Pan => "Drag to move the view.",

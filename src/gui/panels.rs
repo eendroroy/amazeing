@@ -14,15 +14,47 @@ pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize);
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
-        let before = self.tab;
         // Short enough that a slider, its value and its name fit the panel.
         ui.spacing_mut().slider_width = 80.0;
-        ui.horizontal(|ui| {
-            for (tab, name) in [(Tab::Build, "Build"), (Tab::Solve, "Solve"), (Tab::Play, "Play")] {
-                ui.selectable_value(&mut self.tab, tab, name);
-            }
-        });
+        ui.horizontal(|ui| self.tab_row(ui));
         ui.separator();
+        egui::Panel::bottom("action").show(ui, |ui| {
+            ui.add_space(4.0);
+            self.tab_actions(ui);
+        });
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.tab_form(ui));
+    }
+
+    /// The side panel as a sheet along the bottom of a narrow screen. The tabs and the main
+    /// buttons always show; the settings between them scroll, and can be folded away to give the
+    /// maze more room.
+    pub(super) fn sheet(&mut self, ui: &mut egui::Ui, height: f32) {
+        ui.horizontal(|ui| {
+            self.tab_row(ui);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let shown = ui.selectable_label(!self.style.folded, "Settings");
+                if shown.on_hover_text("Show or hide the settings").clicked() {
+                    self.style.folded = !self.style.folded;
+                }
+            });
+        });
+        if !self.style.folded {
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .max_height(height)
+                .auto_shrink([false, true])
+                .show(ui, |ui| self.tab_form(ui));
+        }
+        ui.separator();
+        self.tab_actions(ui);
+    }
+
+    /// The Build, Solve and Play tabs.
+    fn tab_row(&mut self, ui: &mut egui::Ui) {
+        let before = self.tab;
+        for (tab, name) in [(Tab::Build, "Build"), (Tab::Solve, "Solve"), (Tab::Play, "Play")] {
+            ui.selectable_value(&mut self.tab, tab, name);
+        }
         if self.tab != before {
             self.enter_tab(before);
         }
@@ -32,19 +64,22 @@ impl App {
         {
             session.set_fog(None);
         }
-        egui::Panel::bottom("action").show(ui, |ui| {
-            ui.add_space(4.0);
-            match self.tab {
-                Tab::Build => self.build_actions(ui),
-                Tab::Solve => self.solve_actions(ui),
-                Tab::Play => self.play_actions(ui),
-            }
-        });
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match self.tab {
+    }
+
+    fn tab_actions(&mut self, ui: &mut egui::Ui) {
+        match self.tab {
+            Tab::Build => self.build_actions(ui),
+            Tab::Solve => self.solve_actions(ui),
+            Tab::Play => self.play_actions(ui),
+        }
+    }
+
+    fn tab_form(&mut self, ui: &mut egui::Ui) {
+        match self.tab {
             Tab::Build => self.build_tab(ui),
             Tab::Solve => self.solve_tab(ui),
             Tab::Play => self.play_tab(ui),
-        });
+        }
     }
 
     /// The start and goal stay with the maze; only runs belong to a tab.

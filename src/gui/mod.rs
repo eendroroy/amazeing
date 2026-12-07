@@ -125,6 +125,9 @@ const LANE_TITLE_HEIGHT: f32 = 24.0;
 
 /// Starting width of the side panel; it can be dragged wider.
 const SIDE_WIDTH: f32 = 240.0;
+/// Below this width, in points, the side panel becomes a sheet along the bottom and the tools a
+/// row along the top, as on a phone.
+const NARROW: f32 = 700.0;
 
 /// A drawing size that keeps a GIF of `maze` around 800 pixels on its longer side.
 fn gif_zoom(maze: &Maze) -> f32 {
@@ -208,6 +211,8 @@ struct Style {
     scheme: ColorScheme,
     effects: Effects,
     show_perimeter: bool,
+    /// On a narrow screen, whether the settings are folded away under the tabs.
+    folded: bool,
 }
 
 /// Maze files and presets on disk.
@@ -289,6 +294,7 @@ impl App {
                 scheme,
                 effects: Effects::default(),
                 show_perimeter: false,
+                folded: false,
             },
             library: Library {
                 folder: folder.display().to_string(),
@@ -957,20 +963,38 @@ impl App {
             }
         }
 
+        let screen = ui.max_rect();
+        let narrow = screen.width() < NARROW;
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
-        egui::Panel::left("side")
-            .default_size(SIDE_WIDTH)
-            .show(ui, |ui| self.side_panel(ui));
+        if narrow {
+            // Build's eight tools take two lines; the other tabs' three take one.
+            egui::Panel::top("tool row")
+                .resizable(false)
+                .show(ui, |ui| ui.horizontal_wrapped(|ui| self.tool_strip(ui)));
+            // The main buttons sit at the very bottom, under the thumb.
+            egui::Panel::bottom("sheet")
+                .resizable(false)
+                .show(ui, |ui| self.sheet(ui, screen.height() * 0.25));
+        } else {
+            egui::Panel::left("side")
+                .default_size(SIDE_WIDTH)
+                .show(ui, |ui| self.side_panel(ui));
 
-        egui::Panel::left("tools")
-            .resizable(false)
-            .default_size(60.0)
-            .show(ui, |ui| self.tool_strip(ui));
+            egui::Panel::left("tools")
+                .resizable(false)
+                .default_size(60.0)
+                .show(ui, |ui| self.tool_strip(ui));
+        }
 
         // The status row is filled after the canvas has reported the hovered cell.
         let mut status = None;
         egui::Panel::bottom("bottom").show(ui, |ui| {
-            ui.vertical_centered(|ui| ui.label(self.hint()));
+            let hint = self.hint(narrow);
+            if narrow {
+                ui.add(egui::Label::new(hint).wrap_mode(egui::TextWrapMode::Truncate));
+            } else {
+                ui.vertical_centered(|ui| ui.label(hint));
+            }
             self.playback(ui);
             let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
             status = Some(ui.allocate_space(size).1);
@@ -1134,6 +1158,7 @@ mod tests {
             egui::__run_test_ui(|ui| {
                 app.menu_bar(ui);
                 app.tool_strip(ui);
+                app.sheet(ui, 200.0);
                 app.windows(ui.ctx());
                 app.side_panel(ui);
                 app.playback(ui);

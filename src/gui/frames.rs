@@ -19,13 +19,19 @@ fn run(ctx: &egui::Context, input: egui::RawInput, ui: impl FnMut(&mut egui::Ui)
 struct Window_ {
     ctx: egui::Context,
     time: f64,
+    size: egui::Vec2,
 }
 
 impl Window_ {
     fn new() -> Self {
+        Self::sized(SCREEN.0, SCREEN.1)
+    }
+
+    fn sized(width: f32, height: f32) -> Self {
         Self {
             ctx: egui::Context::default(),
             time: 0.0,
+            size: egui::vec2(width, height),
         }
     }
 
@@ -33,7 +39,7 @@ impl Window_ {
     fn frame(&mut self, app: &mut App, events: Vec<egui::Event>, _modifiers: egui::Modifiers) {
         self.time += 0.05;
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SCREEN.0, SCREEN.1))),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
             time: Some(self.time),
             events,
             ..Default::default()
@@ -332,6 +338,56 @@ fn clicks_pick_the_ends_and_strokes_draw_cells() {
     };
     window.frame(&mut app, vec![egui::Event::PointerMoved(at(0.2, 0.2)), hold], egui::Modifiers::NONE);
     window.frame(&mut app, vec![egui::Event::PointerMoved(at(0.8, 0.8))], egui::Modifiers::NONE);
+}
+
+#[test]
+fn a_phone_screen_leaves_the_maze_the_width_and_most_of_the_height() {
+    const PHONE: (f32, f32) = (375.0, 812.0);
+    let mut window = Window_::sized(PHONE.0, PHONE.1);
+    let mut app = app();
+    (app.forms.create.rows, app.forms.create.cols) = (11, 11);
+    app.new_grid();
+    app.generate_maze(false);
+    for folded in [false, true] {
+        app.style.folded = folded;
+        for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+            go(&mut app, tab);
+            window.settle(&mut app, 3);
+            let area = app.snapshot.area;
+            let least = if folded { 500.0 } else { 300.0 };
+            assert!(area.width() >= PHONE.0 - 1.0, "{area:?}");
+            assert!(area.height() >= least, "folded {folded}, tab {}: {area:?}", tab as u8);
+        }
+    }
+
+    // Build's tools wrap onto two lines at most and the other tabs' fit one; each hint fits one line.
+    let line = PHONE.0 - 16.0;
+    for (tab, lines) in [(Tab::Build, 2.0), (Tab::Solve, 1.0), (Tab::Play, 1.0)] {
+        go(&mut app, tab);
+        let mut height = 0.0;
+        egui::__run_test_ui(|ui| {
+            let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(line, 400.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                height = ui.horizontal_wrapped(|ui| app.tool_strip(ui)).response.rect.height();
+            });
+        });
+        assert!(height <= lines * 40.0, "tab {}: the tools are {height} high", tab as u8);
+    }
+    let mut hints = vec![];
+    for (tool, ..) in Tool::ALL {
+        app.tool = tool;
+        hints.push(app.hint(true));
+    }
+    app.new_grid();
+    app.tool = Tool::Start;
+    hints.push(app.hint(true));
+    app.session = None;
+    hints.push(app.hint(true));
+    for hint in hints {
+        let mut width = 0.0;
+        egui::__run_test_ui(|ui| width = ui.add(egui::Label::new(hint).extend()).rect.width());
+        assert!(width <= line, "'{hint}' is {width} wide");
+    }
 }
 
 #[test]

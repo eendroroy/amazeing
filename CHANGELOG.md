@@ -22,6 +22,10 @@
   maze's picture is kept between frames: panning, zooming and marking cells recolour or move it instead of drawing
   every cell again. Solving on terrain is about a quarter faster.
 - The generator and solver lists show what each one does when hovered.
+- On a screen narrower than 700 points, such as a phone, the maze takes the full width. The tools sit in a row above
+  it, the Build, Solve and Play settings in a sheet below it with their main buttons at the bottom, and **Settings**
+  folds the settings away for more room. The hint is one line about taps, and the **Goal** tool sets the goal
+  where there is no Shift-click.
 - **Breaking, for the library:** `maze::Trace` is now a struct of `root`, `head`, `removed` and `shown`. A step holds
   only how a walker's route changed since its last step, not the whole route. Ranks count back from the head for 32
   cells, and older cells share the lowest rank. The `_stream` generators keep a separate route for each source.
