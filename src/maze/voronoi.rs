@@ -17,8 +17,10 @@ const LEAST_EDGE: f64 = 0.15;
 pub type Corner = (f64, f64);
 
 pub struct Voronoi {
-    /// The corners of each cell, in squares, going round it.
+    /// The corners of each cell, in squares, going round it, without its very short edges.
     corners: Vec<Vec<Corner>>,
+    /// The corners of each cell with every edge, which meet its neighbours' exactly.
+    tiles: Vec<Vec<Corner>>,
     /// The neighbours of each cell, going round it.
     neighbours: Vec<Vec<usize>>,
 }
@@ -30,14 +32,22 @@ impl Voronoi {
         let sites: Vec<Corner> = (0..rows * cols)
             .map(|i| ((i % cols) as f64 + moved(), (i / cols) as f64 + moved()))
             .collect();
-        let (corners, sharing): (Vec<_>, Vec<_>) = (0..rows * cols).map(|i| cell(i, &sites, rows, cols)).unzip();
+        let cells: Vec<_> = (0..rows * cols).map(|i| cell(i, &sites, rows, cols)).collect();
+        let mut corners = Vec::with_capacity(cells.len());
+        let mut tiles = Vec::with_capacity(cells.len());
+        let mut sharing = Vec::with_capacity(cells.len());
+        for (drawn, tile, found) in cells {
+            corners.push(drawn);
+            tiles.push(tile);
+            sharing.push(found);
+        }
         // Kept only where both cells see the shared edge, so that rounding cannot make it one-way.
         let neighbours = sharing
             .iter()
             .enumerate()
             .map(|(i, found)| found.iter().copied().filter(|&n| sharing[n].contains(&i)).collect())
             .collect();
-        Self { corners, neighbours }
+        Self { corners, tiles, neighbours }
     }
 
     /// The layout of this size and seed, worked out if it is not at hand.
@@ -52,14 +62,19 @@ impl Voronoi {
         &self.corners[cell]
     }
 
+    /// Like [`Self::corners`], keeping the very short edges.
+    pub(crate) fn tile(&self, cell: usize) -> &[Corner] {
+        &self.tiles[cell]
+    }
+
     /// The cells touching `cell`, going round it.
     pub fn neighbours(&self, cell: usize) -> &[usize] {
         &self.neighbours[cell]
     }
 }
 
-/// The corners of cell `at`, and the cells it shares an edge with.
-fn cell(at: usize, sites: &[Corner], rows: usize, cols: usize) -> (Vec<Corner>, Vec<usize>) {
+/// The corners of cell `at` to draw, all of its corners, and the cells it shares an edge with.
+fn cell(at: usize, sites: &[Corner], rows: usize, cols: usize) -> (Vec<Corner>, Vec<Corner>, Vec<usize>) {
     let (row, col) = (at / cols, at % cols);
     let (width, height) = (cols as f64, rows as f64);
     // Each corner with the cell across the edge that starts there, if any.
@@ -88,7 +103,8 @@ fn cell(at: usize, sites: &[Corner], rows: usize, cols: usize) -> (Vec<Corner>, 
             sharing.push(other);
         }
     }
-    (corners, sharing)
+    let tile = shape.into_iter().map(|(corner, _)| corner).collect();
+    (corners, tile, sharing)
 }
 
 /// The part of `shape` nearer to `here` than to `there`.

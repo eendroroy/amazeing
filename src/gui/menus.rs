@@ -3,6 +3,7 @@
 use super::{App, Discard, Tab, themes};
 use crate::cli::ArgEffect;
 use crate::engine::HeatKind;
+use crate::geometry::walls::WALL_WIDTHS;
 use crate::maze::{BLOCK, OPEN, Terrain};
 use clap::ValueEnum;
 use eframe::egui;
@@ -195,6 +196,15 @@ impl App {
 
     pub(super) fn view_menu(&mut self, ui: &mut egui::Ui) {
         ui.checkbox(&mut self.style.show_perimeter, "Perimeter");
+        ui.checkbox(&mut self.style.thin_walls, "Thin walls")
+            .on_hover_text("Draw passages as cells and walls as lines between them");
+        ui.add_enabled(
+            self.style.thin_walls,
+            egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
+                .step_by(0.5)
+                .text("Wall thickness"),
+        )
+        .on_hover_text("How thick thin walls are, in pixels at 100% zoom");
         ui.menu_button("Heatmap", |ui| {
             let before = self.forms.solve.heatmap;
             for (kind, name) in

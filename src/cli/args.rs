@@ -209,8 +209,26 @@ pub struct ExportArgs {
     #[clap(long, short)]
     pub output: PathBuf,
 
+    /// Draw passages as cells and walls as lines between them
+    #[clap(long)]
+    pub thin_walls: bool,
+
+    /// How thick thin walls are, in pixels: 0.5 to 10
+    #[clap(long, value_name = "PIXELS", default_value_t = 3.0, value_parser = wall_width, requires = "thin_walls")]
+    pub wall_width: f32,
+
     #[clap(flatten)]
     pub ends: Ends,
+}
+
+fn wall_width(value: &str) -> Result<f32, String> {
+    let width: f32 = value.trim().parse().map_err(|_| "expected a number of pixels".to_owned())?;
+    let range = crate::geometry::walls::WALL_WIDTHS;
+    if range.contains(&width) {
+        Ok(width)
+    } else {
+        Err(format!("must be from {} to {}", range.start(), range.end()))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

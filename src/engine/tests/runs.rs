@@ -47,7 +47,7 @@ fn the_penrose_grid_draws_and_braids() {
     let blank = crate::engine::blank_maze(UnitShape::Penrose, 21, 21, 1.0);
     let cells = blank.data.iter().flatten().filter(|&&c| c == BLOCK).count();
     let drawn = |maze: &Maze| {
-        let svg = crate::svg::to_svg(maze, &Default::default(), 1.0, false, &[], &vec![]);
+        let svg = crate::svg::to_svg(maze, &Default::default(), Default::default(), &[], &vec![]);
         svg.matches("<polygon").count()
     };
     assert!(cells > 300);

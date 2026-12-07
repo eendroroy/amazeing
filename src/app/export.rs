@@ -8,7 +8,7 @@ use crate::engine::{SolveOptions, solve_maze};
 use crate::file::write_atomically;
 use crate::maze::heuristics::dijkstra_heuristic;
 use crate::raster::Painter;
-use crate::svg::{cell_colors, to_svg};
+use crate::svg::{Look, cell_colors, to_svg};
 use std::fs;
 use std::path::Path;
 
@@ -30,6 +30,8 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
             scheme: &scheme,
             zoom: ZOOM,
             perimeter: false,
+            thin_walls: args.thin_walls,
+            wall_width: args.wall_width,
             frames: FRAMES,
         };
         if solve_maze(&maze, start, end, &options(SolverKind::Bfs)).last() != Some(&end) {
@@ -51,8 +53,11 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     };
 
     let written = if format == Format::Png {
-        let painter =
+        let mut painter =
             Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM).unwrap_or_else(|error| exit_with(&error));
+        if args.thin_walls {
+            painter = painter.with_thin_walls(&maze, scheme.color_perimeter, args.wall_width);
+        }
         let colors = cell_colors(&maze, &scheme, &path, &vec![]);
         let perimeter = false.then_some(scheme.color_perimeter);
         let picture = painter.draw(&colors, scheme.color_bg, perimeter);
@@ -62,7 +67,13 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
                 .map_err(std::io::Error::other)
         })
     } else {
-        let svg = to_svg(&maze, &scheme, ZOOM, false, &path, &vec![]);
+        let look = Look {
+            zoom: ZOOM,
+            perimeter: false,
+            thin_walls: args.thin_walls,
+            wall_width: args.wall_width,
+        };
+        let svg = to_svg(&maze, &scheme, look, &path, &vec![]);
         write_atomically(&args.output, |temporary| fs::write(temporary, &svg))
     };
     if let Err(error) = written {

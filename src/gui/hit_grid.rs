@@ -137,7 +137,8 @@ fn crosses_oddly(poly: &[Point], p: Point) -> bool {
         == 1
 }
 
-fn distance_to(poly: &[Point], p: Point) -> f32 {
+/// How far `p` is from the nearest side of `poly`.
+pub(super) fn distance_to(poly: &[Point], p: Point) -> f32 {
     let n = poly.len();
     (0..n)
         .map(|i| {

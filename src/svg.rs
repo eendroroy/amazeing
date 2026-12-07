@@ -2,6 +2,7 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::Heat;
+use crate::geometry::walls::{WALL_WIDTH, maze_walls, outlines};
 use crate::geometry::{factory_for, perimeter_inset};
 use crate::maze::{BLOCK, Maze, Node, OPEN, Terrain};
 use std::fmt::Write;
@@ -37,19 +38,41 @@ pub(crate) fn cell_colors(maze: &Maze, scheme: &ColorScheme, path: &[Node], heat
     fills
 }
 
+/// How a maze picture is drawn.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Look {
+    pub(crate) zoom: f32,
+    pub(crate) perimeter: bool,
+    /// Passages grown until they meet, wall cells left out, and walls drawn as lines.
+    pub(crate) thin_walls: bool,
+    /// How thick thin walls are, in pixels at zoom 1.
+    pub(crate) wall_width: f32,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            zoom: 1.0,
+            perimeter: false,
+            thin_walls: false,
+            wall_width: WALL_WIDTH,
+        }
+    }
+}
+
 /// Draws the maze as the window does. A non-empty `path` is highlighted, with its first and
 /// last cells shown as the source and destination. `heat` colours cells underneath it.
-pub(crate) fn to_svg(
-    maze: &Maze,
-    scheme: &ColorScheme,
-    zoom: f32,
-    show_perimeter: bool,
-    path: &[Node],
-    heat: &Heat,
-) -> String {
+pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node], heat: &Heat) -> String {
+    let Look {
+        zoom,
+        perimeter,
+        thin_walls,
+        wall_width,
+    } = look;
     let factory = factory_for(maze.unit_shape, zoom);
     let (width, height) = factory.wh_for(maze.rows(), maze.cols());
     let fills = cell_colors(maze, scheme, path, heat);
+    let tiles = thin_walls.then(|| outlines(maze, zoom));
 
     let mut svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" \
@@ -58,8 +81,12 @@ pub(crate) fn to_svg(
     );
     for (r, row) in fills.iter().enumerate() {
         for (c, &fill) in row.iter().enumerate() {
-            // Void cells already match the background.
-            let corners = factory.polygon_in(r, c, maze.rows(), maze.cols());
+            // Void cells already match the background, as wall cells do when walls are thin.
+            let corners = match &tiles {
+                Some(_) if maze.data[r][c] != OPEN => continue,
+                Some(tiles) => tiles[r * maze.cols() + c].clone(),
+                None => factory.polygon_in(r, c, maze.rows(), maze.cols()),
+            };
             if fill == scheme.color_bg || corners.is_empty() {
                 continue;
             }
@@ -71,7 +98,23 @@ pub(crate) fn to_svg(
             let _ = writeln!(svg, "\" fill=\"#{fill:06x}\"/>");
         }
     }
-    if show_perimeter {
+    if let Some(tiles) = &tiles {
+        let walls = maze_walls(maze, tiles, zoom);
+        if !walls.is_empty() {
+            svg.push_str("<path d=\"");
+            for (i, ((ax, ay), (bx, by))) in walls.into_iter().enumerate() {
+                let separator = if i == 0 { "" } else { " " };
+                let _ = write!(svg, "{separator}M{ax:.2},{ay:.2}L{bx:.2},{by:.2}");
+            }
+            let _ = writeln!(
+                svg,
+                "\" fill=\"none\" stroke=\"#{:06x}\" stroke-width=\"{:.2}\" stroke-linecap=\"square\"/>",
+                scheme.color_perimeter,
+                wall_width * zoom
+            );
+        }
+    }
+    if perimeter {
         let inset = perimeter_inset(zoom);
         let _ = writeln!(
             svg,
@@ -114,7 +157,11 @@ mod tests {
             let factory = NodeFactory::new(5, 6);
             let path = [factory.at(1, 0).unwrap(), factory.at(1, 1).unwrap(), factory.at(1, 2).unwrap()];
 
-            let svg = to_svg(&maze, &scheme, 1.0, true, &path, &vec![]);
+            let look = Look {
+                perimeter: true,
+                ..Look::default()
+            };
+            let svg = to_svg(&maze, &scheme, look, &path, &vec![]);
 
             // Rings of 1, 6, 12, 12 and 24 cells leave only 6 places each in these 5 rows.
             let visible = if shape == UnitShape::Circular { 24 } else { 29 };
@@ -127,13 +174,26 @@ mod tests {
     }
 
     #[test]
+    fn thin_walls_are_as_thick_as_asked_at_the_zoom() {
+        let maze = Maze::new(UnitShape::Hexagon, 3, 3, OPEN);
+        let look = Look {
+            zoom: 2.0,
+            thin_walls: true,
+            wall_width: 4.5,
+            ..Look::default()
+        };
+        let svg = to_svg(&maze, &ColorScheme::default(), look, &[], &vec![]);
+        assert!(svg.contains("stroke-width=\"9.00\""), "{svg}");
+    }
+
+    #[test]
     fn heat_colours_cells_without_hiding_the_path() {
         let scheme = ColorScheme::default();
         let maze = Maze::new(UnitShape::Square, 1, 3, OPEN);
         let f = NodeFactory::new(1, 3);
         let at = |c| f.at(0, c).unwrap();
         let heat = vec![(at(0), 0), (at(1), 255), (at(2), 255)];
-        let svg = to_svg(&maze, &scheme, 1.0, false, &[at(0)], &heat);
+        let svg = to_svg(&maze, &scheme, Look::default(), &[at(0)], &heat);
         assert_eq!(svg.matches(&format!("{:06x}", scheme.color_heat_high)).count(), 2);
         assert_eq!(svg.matches(&format!("{:06x}", scheme.color_heat_low)).count(), 0);
         assert_eq!(blend(0x000000, 0xff8000, 128), 0x804000);

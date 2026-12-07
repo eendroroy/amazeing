@@ -146,9 +146,13 @@ Draws a maze as a picture. The extension of `--output` picks the format: `.svg` 
 | `<MAZE>` | Maze to draw (required) |
 | `-o`, `--output <FILE>` | `.svg`, `.png` or `.gif` file to write (required); an existing file is replaced |
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | Ends of a shortest route to draw; they go together |
+| `--thin-walls` | Draw passages as cells grown until they meet, leave wall cells out, and draw walls as lines |
+| `--wall-width <PIXELS>` | How thick thin walls are, from 0.5 to 10 (default 3); needs `--thin-walls` |
 
 ```sh
 amazeing export hex.maze -o hex.svg
+amazeing export hex.maze -o thin.svg --thin-walls
+amazeing export hex.maze -o bold.png --thin-walls --wall-width 6
 amazeing export hex.maze -o hex.png --start 0,0 --goal 40,60
 amazeing export hex.maze -o solve.gif --start 0,0 --goal 40,60
 ```

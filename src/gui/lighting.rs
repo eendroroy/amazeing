@@ -50,6 +50,29 @@ impl Effects {
     }
 }
 
+/// Moves `points` of cell `(row, col)` as the shape-changing `effects` move its corners, relative
+/// to `focus`, the centre of the lit cell.
+pub(super) fn deform(
+    effects: &EffectOptions,
+    light: Light,
+    focus: Point,
+    (row, col): (usize, usize),
+    points: &mut [Point],
+) {
+    if !(effects.fisheye || effects.gravity_well || effects.shockwave_pulse) {
+        return;
+    }
+    let distance = (row as f32 - light.cell.row as f32).hypot(col as f32 - light.cell.col as f32);
+    let (scale, ripple) =
+        geometry_deformation(distance, light.time, effects.fisheye, effects.gravity_well, effects.shockwave_pulse);
+    for point in points {
+        let (dx, dy) = (point.0 - focus.0, point.1 - focus.1);
+        let length = dx.hypot(dy);
+        let push = if length > 0.001 { ripple / length } else { 0.0 };
+        *point = (focus.0 + dx * (scale + push), focus.1 + dy * (scale + push));
+    }
+}
+
 /// Applies `effects` to one cell: its colour, and its corners relative to `focus`, the
 /// centre of the lit cell.
 pub(super) fn light_cell(
@@ -60,18 +83,8 @@ pub(super) fn light_cell(
     fill: Color32,
     corners: &mut [Point],
 ) -> Color32 {
+    deform(effects, light, focus, (row, col), corners);
     let distance = (row as f32 - light.cell.row as f32).hypot(col as f32 - light.cell.col as f32);
-
-    if effects.fisheye || effects.gravity_well || effects.shockwave_pulse {
-        let (scale, ripple) =
-            geometry_deformation(distance, light.time, effects.fisheye, effects.gravity_well, effects.shockwave_pulse);
-        for corner in corners {
-            let (dx, dy) = (corner.0 - focus.0, corner.1 - focus.1);
-            let length = dx.hypot(dy);
-            let push = if length > 0.001 { ripple / length } else { 0.0 };
-            *corner = (focus.0 + dx * (scale + push), focus.1 + dy * (scale + push));
-        }
-    }
 
     if !(effects.torch || effects.glow || effects.chromatic_wave) {
         return fill;

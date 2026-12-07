@@ -15,6 +15,7 @@ mod square;
 mod tiled;
 mod triangle;
 mod voronoi;
+pub(crate) mod walls;
 
 pub(crate) use brick::BrickUnitShapeFactory;
 pub(crate) use cairo::CairoUnitShapeFactory;
@@ -98,6 +99,12 @@ pub(crate) trait UnitShapeFactory: Send + Sync {
     /// depend on.
     fn polygon_in(&self, r: usize, c: usize, _rows: usize, _cols: usize) -> Vec<Point> {
         self.polygon(r, c)
+    }
+
+    /// The whole tile of cell `(r, c)` without the gap, where the layout knows it better than
+    /// [`walls::outlines`] can work it out from the gapped polygons.
+    fn tile_in(&self, _r: usize, _c: usize, _rows: usize, _cols: usize) -> Option<Vec<Point>> {
+        None
     }
 }
 

@@ -19,6 +19,37 @@ impl CircularFactory {
         // The outermost cells end one margin from the edge, as on other shapes.
         self.m + self.depth * (rings as f32 - 0.5).max(0.0) - self.gap / 2.0
     }
+
+    /// Ring cell `(r, c)` with `gap` left between it and its neighbours; empty for a place past
+    /// the end of its ring.
+    fn cell(&self, r: usize, c: usize, rows: usize, gap: f32) -> Vec<Point> {
+        let count = ring_cells(r);
+        if c >= count {
+            return Vec::new();
+        }
+        let centre = self.centre(rows);
+        let at = |radius: f32, turn: f32| {
+            let (sin, cos) = (turn * TAU).sin_cos();
+            (centre + radius * sin, centre - radius * cos)
+        };
+        if r == 0 {
+            let radius = (self.depth - gap) / 2.0;
+            // Without a gap the disc meets the first ring, so it follows that ring's arcs.
+            let points = if gap > 0.0 { 24 } else { PIECES };
+            return (0..points).map(|i| at(radius, i as f32 / points as f32)).collect();
+        }
+        let steps = (PIECES / count).max(1);
+        let arc = |radius: f32| {
+            // Half the gap is cut from each side, as a turn at this radius.
+            let trim = gap * 0.5 / (radius * TAU);
+            let from = c as f32 / count as f32 + trim;
+            let to = (c + 1) as f32 / count as f32 - trim;
+            (0..=steps).map(move |i| at(radius, from + (to - from) * i as f32 / steps as f32))
+        };
+        let inner = self.depth * (r as f32 - 0.5) + gap * 0.5;
+        let outer = self.depth * (r as f32 + 0.5) - gap * 0.5;
+        arc(outer).chain(arc(inner).rev()).collect()
+    }
 }
 
 impl UnitShapeFactory for CircularFactory {
@@ -74,29 +105,10 @@ impl UnitShapeFactory for CircularFactory {
 
     /// Empty for a place past the end of its ring.
     fn polygon_in(&self, r: usize, c: usize, rows: usize, _cols: usize) -> Vec<Point> {
-        let count = ring_cells(r);
-        if c >= count {
-            return Vec::new();
-        }
-        let centre = self.centre(rows);
-        let at = |radius: f32, turn: f32| {
-            let (sin, cos) = (turn * TAU).sin_cos();
-            (centre + radius * sin, centre - radius * cos)
-        };
-        if r == 0 {
-            let radius = (self.depth - self.gap) / 2.0;
-            return (0..24).map(|i| at(radius, i as f32 / 24.0)).collect();
-        }
-        let steps = (PIECES / count).max(1);
-        let arc = |radius: f32| {
-            // Half the gap is cut from each side, as a turn at this radius.
-            let trim = self.gap * 0.5 / (radius * TAU);
-            let from = c as f32 / count as f32 + trim;
-            let to = (c + 1) as f32 / count as f32 - trim;
-            (0..=steps).map(move |i| at(radius, from + (to - from) * i as f32 / steps as f32))
-        };
-        let inner = self.depth * (r as f32 - 0.5) + self.gap * 0.5;
-        let outer = self.depth * (r as f32 + 0.5) - self.gap * 0.5;
-        arc(outer).chain(arc(inner).rev()).collect()
+        self.cell(r, c, rows, self.gap)
+    }
+
+    fn tile_in(&self, r: usize, c: usize, rows: usize, _cols: usize) -> Option<Vec<Point>> {
+        Some(self.cell(r, c, rows, 0.0))
     }
 }

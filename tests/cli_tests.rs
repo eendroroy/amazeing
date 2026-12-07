@@ -102,10 +102,25 @@ fn pictures_are_written_in_the_asked_format() {
     assert!(folder.run(&again).status.success());
     assert_eq!(png, std::fs::read(folder.0.join("q.png")).unwrap());
 
+    // Thin walls draw passages without the wall cells, and the walls as lines.
+    for output in ["t.png", "t.gif", "t.svg"] {
+        let thin = folder.run(&["export", "a.maze", "-o", output, "--start", &start, "--goal", &end, "--thin-walls"]);
+        assert!(thin.status.success(), "{output}: {}", text(&thin.stderr));
+    }
+    assert_ne!(png, std::fs::read(folder.0.join("t.png")).unwrap());
+    let wide = ["export", "a.maze", "-o", "w.svg", "--thin-walls", "--wall-width", "7.5"];
+    assert!(folder.run(&wide).status.success());
+    assert!(folder.read("w.svg").contains("stroke-width=\"7.50\""));
+    let (plain, thin) = (folder.read("v.svg"), folder.read("t.svg"));
+    assert!(!plain.contains("<path") && thin.contains("<path"));
+    assert!(thin.matches("<polygon").count() < plain.matches("<polygon").count());
+
     for (args, message) in [
         (&["export", "a.maze", "-o", "a.gif"][..], "--start"),
         (&["export", "a.maze", "-o", "a.bmp"], ".bmp"),
         (&["export", "a.maze", "-o", "a.svg", "--start", "0,0"], "--goal"),
+        (&["export", "a.maze", "-o", "a.svg", "--thin-walls", "--wall-width", "11"], "from 0.5 to 10"),
+        (&["export", "a.maze", "-o", "a.svg", "--wall-width", "2"], "--thin-walls"),
     ] {
         let output = folder.run(args);
         assert!(!output.status.success() && text(&output.stderr).contains(message), "{args:?}");

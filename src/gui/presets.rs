@@ -2,6 +2,7 @@
 
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::file::write_bytes;
+use crate::geometry::walls::{WALL_WIDTH, WALL_WIDTHS};
 use crate::gui::forms::{CreateForm, MAX_SIDE, SolveForm};
 use crate::gui::lighting::Effects;
 use crate::maze::UnitShape;
@@ -18,6 +19,8 @@ pub(super) struct Look {
     pub(super) effects: Effects,
     pub(super) speed: f32,
     pub(super) perimeter: bool,
+    pub(super) thin_walls: bool,
+    pub(super) wall_width: f32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -53,6 +56,11 @@ struct Preset {
     effects: Vec<String>,
     speed: f32,
     perimeter: bool,
+    // Missing from presets saved before thin walls.
+    #[serde(default)]
+    thin_walls: bool,
+    #[serde(default = "default_wall_width")]
+    wall_width: f32,
     // Missing from presets saved before seeds.
     #[serde(default)]
     seed: u32,
@@ -63,6 +71,10 @@ struct Preset {
     /// The mask image itself, in hexadecimal, so a preset is complete on its own.
     #[serde(default)]
     mask_png: Option<String>,
+}
+
+fn default_wall_width() -> f32 {
+    WALL_WIDTH
 }
 
 fn default_mix() -> u8 {
@@ -172,6 +184,8 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         effects: look.effects.0.iter().map(name_of).collect(),
         speed: look.speed,
         perimeter: look.perimeter,
+        thin_walls: look.thin_walls,
+        wall_width: look.wall_width,
         seed: create.seed,
         keep_seed: create.keep_seed,
         heatmap: solve.heatmap.as_ref().map(name_of),
@@ -232,6 +246,12 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         effects: Effects(effects),
         speed: if preset.speed.is_finite() { preset.speed } else { 200.0 },
         perimeter: preset.perimeter,
+        thin_walls: preset.thin_walls,
+        wall_width: if WALL_WIDTHS.contains(&preset.wall_width) {
+            preset.wall_width
+        } else {
+            WALL_WIDTH
+        },
     };
     Ok((create, solve, look))
 }
@@ -270,6 +290,8 @@ mod tests {
             effects: Effects(vec![ArgEffect::FishEye, ArgEffect::Torch]),
             speed: 50.0,
             perimeter: true,
+            thin_walls: true,
+            wall_width: 6.5,
         };
         save(&folder, "my one", &create, &solve, &look).unwrap();
         assert_eq!(list(&folder), ["my one"]);
@@ -285,11 +307,15 @@ mod tests {
         let saved = fs::read_to_string(folder.join("my one.toml")).unwrap();
         let old: String = saved
             .lines()
-            .filter(|l| !l.contains("seed") && !l.contains("weight ="))
+            .filter(|l| {
+                !l.contains("seed") && !l.contains("weight =") && !l.contains("thin_walls") && !l.contains("wall_width")
+            })
             .map(|l| format!("{l}\n"))
             .collect();
         fs::write(folder.join("old.toml"), old).unwrap();
-        let (create_old, solve_old, _) = load(&folder, "old").unwrap();
+        let (create_old, solve_old, look_old) = load(&folder, "old").unwrap();
+        assert!(look_read.thin_walls && !look_old.thin_walls);
+        assert_eq!((look_read.wall_width, look_old.wall_width), (6.5, WALL_WIDTH));
         assert_eq!(solve_old.weight, DEFAULT_WEIGHT);
         assert_eq!((create_old.seed, create_old.keep_seed), (0, false));
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));

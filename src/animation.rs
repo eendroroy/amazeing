@@ -16,6 +16,9 @@ pub(crate) struct Style<'a> {
     pub(crate) scheme: &'a ColorScheme,
     pub(crate) zoom: f32,
     pub(crate) perimeter: bool,
+    pub(crate) thin_walls: bool,
+    /// How thick thin walls are, in pixels at zoom 1.
+    pub(crate) wall_width: f32,
     /// Most frames to write; steps are grouped to fit.
     pub(crate) frames: usize,
 }
@@ -56,8 +59,11 @@ pub(crate) fn solve_gif(
     style: &Style,
 ) -> Result<(), String> {
     let (order, route) = visit_order(maze, source, destination, options);
-    let painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?;
     let scheme = style.scheme;
+    let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?;
+    if style.thin_walls {
+        painter = painter.with_thin_walls(maze, scheme.color_perimeter, style.wall_width);
+    }
     let perimeter = style.perimeter.then_some(scheme.color_perimeter);
     let count = order.len().min(style.frames.max(1));
     let mut colors = cell_colors(maze, scheme, &[], &vec![]);
@@ -118,6 +124,8 @@ mod tests {
             scheme: &scheme,
             zoom: 0.25,
             perimeter: true,
+            thin_walls: false,
+            wall_width: crate::geometry::walls::WALL_WIDTH,
             frames: 6,
         };
         let blank = blank_maze(UnitShape::Square, 9, 9, 1.0);

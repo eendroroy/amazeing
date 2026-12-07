@@ -211,6 +211,10 @@ struct Style {
     scheme: ColorScheme,
     effects: Effects,
     show_perimeter: bool,
+    /// Passages drawn as cells and walls as lines between them.
+    thin_walls: bool,
+    /// How thick thin walls are, in pixels at zoom 1.
+    wall_width: f32,
     /// On a narrow screen, whether the settings are folded away under the tabs.
     folded: bool,
 }
@@ -294,6 +298,8 @@ impl App {
                 scheme,
                 effects: Effects::default(),
                 show_perimeter: false,
+                thin_walls: false,
+                wall_width: crate::geometry::walls::WALL_WIDTH,
                 folded: false,
             },
             library: Library {
@@ -532,14 +538,13 @@ impl App {
             return;
         }
         let Some(session) = &self.session else { return };
-        let svg = to_svg(
-            &session.canvas.maze,
-            &self.style.scheme,
-            1.0,
-            self.style.show_perimeter,
-            session.route(),
-            &session.view.heat,
-        );
+        let look = crate::svg::Look {
+            zoom: 1.0,
+            perimeter: self.style.show_perimeter,
+            thin_walls: self.style.thin_walls,
+            wall_width: self.style.wall_width,
+        };
+        let svg = to_svg(&session.canvas.maze, &self.style.scheme, look, session.route(), &session.view.heat);
         match write_bytes(&path, svg.as_bytes()) {
             Ok(()) => self.prompts.notice = Some(format!("Exported {}", path.display())),
             Err(error) => self.prompts.error = Some(format!("could not write '{}': {error}", path.display())),
@@ -560,6 +565,7 @@ impl App {
             return;
         }
         let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
+        let (thin_walls, wall_width) = (self.style.thin_walls, self.style.wall_width);
         let (options, done) = (self.forms.solve.options(), self.snapshot.saved.0.clone());
         self.prompts.notice = Some("Writing the GIF…".to_owned());
         in_background(move || {
@@ -567,6 +573,8 @@ impl App {
                 scheme: &scheme,
                 zoom: gif_zoom(&maze),
                 perimeter,
+                thin_walls,
+                wall_width,
                 frames: 200,
             };
             let written = animation::solve_gif(&path, &maze, source, destination, &options, &style);
@@ -678,6 +686,8 @@ impl App {
             effects: self.style.effects.clone(),
             speed: self.forms.speed,
             perimeter: self.style.show_perimeter,
+            thin_walls: self.style.thin_walls,
+            wall_width: self.style.wall_width,
         }
     }
 
@@ -697,6 +707,8 @@ impl App {
                 self.style.effects = look.effects;
                 self.forms.speed = look.speed;
                 self.style.show_perimeter = look.perimeter;
+                self.style.thin_walls = look.thin_walls;
+                self.style.wall_width = look.wall_width;
                 self.prompts.error = None;
                 true
             }
@@ -997,6 +1009,8 @@ impl App {
 
         let view = canvas::View {
             perimeter: self.style.show_perimeter,
+            thin_walls: self.style.thin_walls,
+            wall_width: self.style.wall_width,
             painting: self.drags_cells(),
             effects: self.style.effects.options(),
             light: self
@@ -1229,6 +1243,8 @@ mod tests {
         assert_eq!(app.race.as_ref().unwrap().lanes.len(), 4);
         let view = canvas::View {
             perimeter: true,
+            thin_walls: true,
+            wall_width: crate::geometry::walls::WALL_WIDTH,
             painting: false,
             effects: app.style.effects.options(),
             light: None,

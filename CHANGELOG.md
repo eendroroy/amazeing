@@ -7,6 +7,10 @@
 - Seven generators: `houston`, `gradient` (with a Lean setting), `edge-kruskal`, `fractal`, `bsp`, `ant` and
   `drunkards-walk`. All but `ant` and `drunkards-walk` need a square or octagon grid.
 - Six solvers: `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` and `ant-colony`.
+- **View ▸ Thin walls** in the app, and `--thin-walls` for `export`, draw passages as cells grown until they meet and
+  walls as lines between them, on every shape. Wall cells are left out, and the lines take the theme's perimeter
+  colour. **View ▸ Wall thickness**, and `--wall-width` for `export`, set how thick the walls are, from 0.5 to 10
+  pixels. The app's SVG and GIF exports and saved presets keep both settings.
 
 ### Changed
 
@@ -26,9 +30,11 @@
   it, the Build, Solve and Play settings in a sheet below it with their main buttons at the bottom, and **Settings**
   folds the settings away for more room. The hint is one line about taps, and the **Goal** tool sets the goal
   where there is no Shift-click.
-- The start, the goal and, in Play, the walker, keys, chaser and rival are drawn as markers over their cells. A marker
-  never shrinks below a few points, so the ends are easy to find on a large maze fitted to the window. The start is a
-  disc and the goal a target.
+- The start, the goal and, in Play, the walker, keys, chaser and rival are drawn as markers over their cells. The start
+  is a disc and the goal a target. When a cell is too small to hold its marker, as on a large maze fitted to the
+  window, the cell is lit up instead, inside a border that keeps shifting colour, so the ends can be found without
+  covering any other cell. Right after a maze is made or an end is picked, a ring closes in on each new end and
+  fades.
 - While a run is watched, the results table and **More statistics** show `…` for what the run will find, until it
   ends. In a race each solver's numbers show when it arrives.
 - **Breaking, for the library:** `maze::Trace` is now a struct of `root`, `head`, `removed` and `shown`. A step holds

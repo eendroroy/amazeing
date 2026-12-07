@@ -109,10 +109,12 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-o+[.svg, .png or .gif file to write]:OUTPUT:_files' \
 '--output=[.svg, .png or .gif file to write]:OUTPUT:_files' \
+'--wall-width=[How thick thin walls are, in pixels\: 0.5 to 10]:PIXELS:_default' \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
+'--thin-walls[Draw passages as cells and walls as lines between them]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ':maze -- Maze file to draw:_files' \

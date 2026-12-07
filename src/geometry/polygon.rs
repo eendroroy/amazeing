@@ -2,6 +2,12 @@ pub(crate) use crate::geometry::Point;
 
 /// Moves every edge of a convex polygon inward by `gap` so neighbouring cells leave a uniform border.
 pub(crate) fn inset(corners: &[Point], gap: f32) -> Vec<Point> {
+    shift_edges(corners, |_| gap)
+}
+
+/// Moves edge `i` of a convex polygon, from corner `i` to the next, inward by `gap(i)`; a
+/// negative gap moves it outward.
+pub(crate) fn shift_edges(corners: &[Point], gap: impl Fn(usize) -> f32) -> Vec<Point> {
     let n = corners.len();
     let centre = corners
         .iter()
@@ -15,6 +21,7 @@ pub(crate) fn inset(corners: &[Point], gap: f32) -> Vec<Point> {
             if normal.0 * (centre.0 - a.0) + normal.1 * (centre.1 - a.1) < 0. {
                 normal = (-normal.0, -normal.1);
             }
+            let gap = gap(i);
             ((a.0 + normal.0 * gap, a.1 + normal.1 * gap), (dx, dy))
         })
         .collect();

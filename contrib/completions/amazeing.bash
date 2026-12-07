@@ -141,7 +141,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__export)
-            opts="-o -C -h --output --start --goal --colors --help"
+            opts="-o -C -h --output --thin-walls --wall-width --start --goal --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -152,6 +152,10 @@ _amazeing() {
                     return 0
                     ;;
                 -o)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --wall-width)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

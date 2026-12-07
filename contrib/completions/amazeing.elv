@@ -96,10 +96,12 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;export'= {
             cand -o '.svg, .png or .gif file to write'
             cand --output '.svg, .png or .gif file to write'
+            cand --wall-width 'How thick thin walls are, in pixels: 0.5 to 10'
             cand --start 'Zero-based ROW,COL cell to start from'
             cand --goal 'Zero-based ROW,COL cell to reach'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
+            cand --thin-walls 'Draw passages as cells and walls as lines between them'
             cand -h 'Print help'
             cand --help 'Print help'
         }

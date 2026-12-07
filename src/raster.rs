@@ -1,7 +1,8 @@
 //! Maze pictures as pixels, drawn without a window.
 
+use crate::geometry::walls::{Segment, maze_walls, outlines};
 use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset};
-use crate::maze::UnitShape;
+use crate::maze::{Maze, OPEN, UnitShape};
 use image::{Rgb, RgbImage};
 
 /// Samples per pixel along each axis, to smooth slanted edges.
@@ -12,6 +13,12 @@ pub(crate) const MAX_PIXELS: u64 = 40_000_000;
 pub(crate) fn rgb(color: u32) -> Rgb<u8> {
     let [_, r, g, b] = color.to_be_bytes();
     Rgb([r, g, b])
+}
+
+/// The colour of a pixel, as [`rgb`] takes it.
+#[cfg(test)]
+pub(crate) fn rgb_of(Rgb([r, g, b]): Rgb<u8>) -> u32 {
+    u32::from_be_bytes([0, r, g, b])
 }
 
 /// Fills a convex polygon given in sample coordinates.
@@ -31,7 +38,10 @@ fn fill(image: &mut RgbImage, points: &[Point], color: Rgb<u8>) {
         for (i, a) in points.iter().enumerate() {
             let b = points[(i + 1) % points.len()];
             if (a.1 <= centre) != (b.1 <= centre) {
-                let x = a.0 + (centre - a.1) / (b.1 - a.1) * (b.0 - a.0);
+                // Worked out from the top end, so that cells sharing an edge, which go round it
+                // the other way, find the same crossing to the last bit and leave no gap.
+                let (top, end) = if a.1 < b.1 { (*a, b) } else { (b, *a) };
+                let x = top.0 + (centre - top.1) / (end.1 - top.1) * (end.0 - top.0);
                 crossings.push(x);
             }
         }
@@ -44,6 +54,20 @@ fn fill(image: &mut RgbImage, points: &[Point], color: Rgb<u8>) {
     }
 }
 
+/// The corners of a bar `width` thick from `a` to `b`, reaching half its width past each end so
+/// that bars meeting at a corner leave no notch.
+fn bar(a: Point, b: Point, width: f32) -> [Point; 4] {
+    let length = (b.0 - a.0).hypot(b.1 - a.1).max(f32::MIN_POSITIVE);
+    let along = ((b.0 - a.0) / length * width / 2.0, (b.1 - a.1) / length * width / 2.0);
+    let across = (-along.1, along.0);
+    [
+        (a.0 - along.0 + across.0, a.1 - along.1 + across.1),
+        (b.0 + along.0 + across.0, b.1 + along.1 + across.1),
+        (b.0 + along.0 - across.0, b.1 + along.1 - across.1),
+        (a.0 - along.0 - across.0, a.1 - along.1 - across.1),
+    ]
+}
+
 /// A maze layout at one size, ready to be drawn repeatedly with different colours.
 pub(crate) struct Painter {
     width: u32,
@@ -52,6 +76,17 @@ pub(crate) struct Painter {
     cols: usize,
     /// Corners of every cell, in sample coordinates.
     polygons: Vec<Vec<Point>>,
+    /// Set when walls are drawn thin.
+    thin: Option<Thin>,
+}
+
+/// What a maze with thin walls adds to its picture, in sample coordinates.
+struct Thin {
+    /// Which cells are drawn: the passages.
+    passages: Vec<bool>,
+    walls: Vec<Segment>,
+    width: f32,
+    color: u32,
 }
 
 impl Painter {
@@ -87,7 +122,25 @@ impl Painter {
             zoom,
             cols,
             polygons,
+            thin: None,
         })
+    }
+
+    /// Draws `maze`'s passages grown until they meet, its wall cells as nothing, and its walls as
+    /// lines in `color`, `width` pixels thick at zoom 1.
+    pub(crate) fn with_thin_walls(mut self, maze: &Maze, color: u32, width: f32) -> Self {
+        let scale = |(x, y): Point| (x * SAMPLES as f32, y * SAMPLES as f32);
+        let tiles = outlines(maze, self.zoom);
+        let walls = maze_walls(maze, &tiles, self.zoom);
+        self.polygons = tiles.into_iter().map(|tile| tile.into_iter().map(scale).collect()).collect();
+        self.thin = Some(Thin {
+            passages: maze.data.iter().flatten().map(|&cell| cell == OPEN).collect(),
+            walls: walls.into_iter().map(|(a, b)| (scale(a), scale(b))).collect(),
+            // No thinner than a pixel, so that walls show on a small picture.
+            width: (width * self.zoom).max(1.0) * SAMPLES as f32,
+            color,
+        });
+        self
     }
 
     /// Draws every cell in its colour; cells coloured as the background are left out.
@@ -95,8 +148,14 @@ impl Painter {
         let mut large = RgbImage::from_pixel(self.width * SAMPLES, self.height * SAMPLES, rgb(background));
         for (index, polygon) in self.polygons.iter().enumerate() {
             let color = colors[index / self.cols][index % self.cols];
-            if color != background {
+            let shown = self.thin.as_ref().is_none_or(|thin| thin.passages[index]);
+            if color != background && shown {
                 fill(&mut large, polygon, rgb(color));
+            }
+        }
+        if let Some(thin) = &self.thin {
+            for &(a, b) in &thin.walls {
+                fill(&mut large, &bar(a, b, thin.width), rgb(thin.color));
             }
         }
         if let Some(color) = perimeter {
@@ -127,6 +186,7 @@ impl Painter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::maze::{Maze, OPEN};
 
     #[test]
     fn every_shape_paints_its_cells() {
@@ -146,6 +206,56 @@ mod tests {
             let framed = painter.draw(&colors, 0, Some(0x00ff00));
             assert!(framed.pixels().any(|p| p.0[1] > 100), "{shape}");
         }
+    }
+
+    /// With thin walls, an open grid is one passage: no pixel inside it lets the background through.
+    #[test]
+    fn thin_walls_leave_no_pinholes_between_passages() {
+        let (open, wall, background) = (0x60_80_a0_u32, 0xff_ff_ff_u32, 0x00_00_00_u32);
+        let mut holes = vec![];
+        for (shape, zoom) in UnitShape::ALL
+            .into_iter()
+            .flat_map(|shape| [0.5, 1.0, 1.7].map(|zoom| (shape, zoom)))
+        {
+            let (rows, cols) = if shape == UnitShape::Penrose { (14, 14) } else { (8, 9) };
+            let maze = Maze::new(shape, rows, cols, OPEN);
+            let picture = Painter::new(shape, rows, cols, zoom)
+                .unwrap()
+                .with_thin_walls(&maze, wall, crate::geometry::walls::WALL_WIDTH)
+                .draw(&vec![vec![open; cols]; rows], background, None);
+            // A blend of the passage and the background, with no wall in it, is a hole.
+            let [_, r, g, b] = open.to_be_bytes();
+            let count = picture
+                .pixels()
+                .filter(|p| {
+                    let [pr, pg, pb] = p.0;
+                    let share = f32::from(pg) / f32::from(g);
+                    share > 0.05
+                        && share < 0.95
+                        && (f32::from(pr) - f32::from(r) * share).abs() < 3.0
+                        && (f32::from(pb) - f32::from(b) * share).abs() < 3.0
+                })
+                .count();
+            if count > 0 {
+                holes.push(format!("{shape} at {zoom}: {count}"));
+            }
+        }
+        assert!(holes.is_empty(), "{holes:?}");
+    }
+
+    #[test]
+    fn thicker_walls_cover_more_of_the_picture() {
+        let maze = Maze::new(UnitShape::Square, 4, 4, OPEN);
+        let colors = vec![vec![0x60_80_a0; 4]; 4];
+        let walled = |width: f32| {
+            let picture = Painter::new(UnitShape::Square, 4, 4, 1.0)
+                .unwrap()
+                .with_thin_walls(&maze, 0xff_ff_ff, width)
+                .draw(&colors, 0, None);
+            picture.pixels().filter(|p| p.0 == [255, 255, 255]).count()
+        };
+        let (thin, thick) = (walled(1.0), walled(8.0));
+        assert!(thin > 0 && thick > thin * 4, "{thin} and {thick}");
     }
 
     #[test]

@@ -203,6 +203,10 @@ Opening another maze or closing the window asks before discarding unsaved change
 ## Display and presets
 
 - **View ▸ Perimeter** draws the maze's border.
+- **View ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
+  theme's perimeter colour; wall cells are left out. Clicks still pick cells, wall cells included. The SVG, GIF and PNG
+  exports follow it. **Wall thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
+  (3 by default).
 - **View ▸ Theme:** fifteen built-in colour themes, plus `custom` when you start with `--colors`.
 - **View ▸ Effects:** `torch`, `fish-eye`, `glow`, `shockwave-pulse`, `gravity-well`, `chromatic-wave`. They can be
   combined and apply while an animation runs.

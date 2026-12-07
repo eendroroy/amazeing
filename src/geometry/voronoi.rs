@@ -23,6 +23,10 @@ impl VoronoiFactory {
             square: SQUARE * zoom,
         }
     }
+
+    fn place(&self, &(x, y): &(f64, f64)) -> Point {
+        (self.m + x as f32 * self.square, self.m + y as f32 * self.square)
+    }
 }
 
 impl UnitShapeFactory for VoronoiFactory {
@@ -72,9 +76,13 @@ impl UnitShapeFactory for VoronoiFactory {
     }
 
     fn polygon_in(&self, r: usize, c: usize, rows: usize, cols: usize) -> Vec<Point> {
-        let place = |&(x, y): &(f64, f64)| (self.m + x as f32 * self.square, self.m + y as f32 * self.square);
         let layout = Voronoi::of(rows, cols, self.seed);
-        let corners: Vec<Point> = layout.corners(r * cols + c).iter().map(place).collect();
+        let corners: Vec<Point> = layout.corners(r * cols + c).iter().map(|p| self.place(p)).collect();
         inset(&corners, self.b / 2.)
+    }
+
+    fn tile_in(&self, r: usize, c: usize, rows: usize, cols: usize) -> Option<Vec<Point>> {
+        let layout = Voronoi::of(rows, cols, self.seed);
+        Some(layout.tile(r * cols + c).iter().map(|p| self.place(p)).collect())
     }
 }

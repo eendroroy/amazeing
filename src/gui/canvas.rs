@@ -1,8 +1,9 @@
 use crate::cli::ColorScheme;
 use crate::engine::Mark;
+use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset};
-use crate::gui::hit_grid::HitGrid;
-use crate::gui::lighting::{EffectOptions, Light, light_cell};
+use crate::gui::hit_grid::{HitGrid, distance_to};
+use crate::gui::lighting::{EffectOptions, Light, deform, light_cell};
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::svg::{blend, open_color};
@@ -44,6 +45,10 @@ pub(super) struct Pointed {
 /// How the canvas should treat this frame.
 pub(super) struct View {
     pub(super) perimeter: bool,
+    /// Passages drawn grown until they meet, and walls as lines.
+    pub(super) thin_walls: bool,
+    /// How thick thin walls are, in maze units.
+    pub(super) wall_width: f32,
     /// The primary button paints cells instead of panning.
     pub(super) painting: bool,
     pub(super) effects: EffectOptions,
@@ -52,7 +57,8 @@ pub(super) struct View {
     pub(super) pins: Vec<(Node, Pin)>,
 }
 
-/// Something drawn over a cell no smaller than [`PIN_RADIUS`], so that it shows at any zoom.
+/// Something drawn over a cell so that it shows at any zoom. A cell with room for it holds the
+/// whole pin. A smaller cell is highlighted instead, inside a border whose colour shifts.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Pin {
     Start,
@@ -63,10 +69,20 @@ pub(super) enum Pin {
     Walker,
 }
 
-/// The least radius of a pin on screen, in points.
+/// The radius of a pin on screen, in points.
 pub(super) const PIN_RADIUS: f32 = 5.0;
-/// A pin's radius as a share of a cell, once cells are big enough to hold it.
-const PIN_SHARE: f32 = 0.35;
+/// How much of the room in a cell a pin may fill, leaving a rim of the cell around it.
+const PIN_SHARE: f32 = 0.8;
+/// How far a pin's outline reaches past its radius, in points.
+const PIN_OUTLINE: f32 = 1.0;
+/// How long a highlighted cell's border takes to shift from the pin's colour and back, in seconds.
+const SHIFT_PERIOD: f64 = 1.2;
+/// How long the ring that draws the eye to a new end lasts, in seconds.
+const FLASH_TIME: f64 = 1.5;
+/// How much wider than where it settles that ring starts, in points.
+const FLASH_REACH: f32 = 30.0;
+/// Room left between a cell's neighbours and that ring once it settles, in points.
+const RING_GAP: f32 = 1.5;
 
 /// A maze laid out for drawing, with the current pan and zoom.
 pub(super) struct Canvas {
@@ -88,6 +104,21 @@ pub(super) struct Canvas {
     world: Option<Painted>,
     /// The mesh last drawn, reused while nothing moves.
     mesh: Option<(Viewport, Pos2, Arc<Mesh>)>,
+    /// Kept while walls are drawn thin.
+    thin: Option<Thin>,
+    /// The thin walls last drawn and how thick, reused while nothing moves.
+    walls_mesh: Option<(Viewport, Pos2, f32, Arc<Mesh>)>,
+    /// The start and goal last drawn, each with when it came there.
+    ends: Vec<(Node, Pin, f64)>,
+}
+
+/// What thin walls are drawn from.
+struct Thin {
+    /// Every cell grown until it meets its neighbours.
+    outlines: Vec<Vec<Point>>,
+    neighbours: Vec<Vec<usize>>,
+    /// The walls around each passage, in maze coordinates.
+    walls: Vec<Vec<Segment>>,
 }
 
 /// A mesh with a triangle fan per drawn cell, and where each cell's vertices are.
@@ -128,35 +159,119 @@ impl Canvas {
             follow_fit: true,
             world: None,
             mesh: None,
+            thin: None,
+            walls_mesh: None,
+            ends: vec![],
+        }
+    }
+
+    /// Draws walls thin, or as cells again.
+    fn set_thin(&mut self, on: bool) {
+        if on == self.thin.is_some() {
+            return;
+        }
+        self.thin = on.then(|| {
+            let grid = self.maze.grid();
+            Thin {
+                outlines: walls::outlines(&self.maze, 1.0),
+                neighbours: (0..self.polygons.len()).map(|cell| grid.neighbours(cell)).collect(),
+                walls: vec![vec![]; self.polygons.len()],
+            }
+        });
+        self.refresh_walls(0..self.polygons.len());
+        // The cells change shape, and wall cells colour.
+        self.world = None;
+        self.mesh = None;
+        self.walls_mesh = None;
+    }
+
+    /// Whether a cell shows as a passage when walls are thin: open ground, or any cell a
+    /// highlight has opened up, as the cells a generator carves are.
+    fn passage(&self, index: usize) -> bool {
+        match self.marks[index] {
+            None => self.maze.data[index / self.maze.cols()][index % self.maze.cols()] == OPEN,
+            Some(mark) => mark != Mark::Block,
+        }
+    }
+
+    fn is_hidden(&self, index: usize) -> bool {
+        self.hidden.get(index) == Some(&true)
+    }
+
+    /// Finds the walls again around `cells` and their neighbours. A cell under fog has none,
+    /// and none is drawn toward it, so that fog gives nothing away.
+    fn refresh_walls(&mut self, cells: impl IntoIterator<Item = usize>) {
+        let Some(mut thin) = self.thin.take() else {
+            return;
+        };
+        let mut changed: Vec<usize> = cells
+            .into_iter()
+            .flat_map(|cell| std::iter::once(cell).chain(thin.neighbours[cell].iter().copied()))
+            .collect();
+        changed.sort_unstable();
+        changed.dedup();
+        let cols = self.maze.cols();
+        let drawn = |cell: usize| matches!(self.maze.data[cell / cols][cell % cols], OPEN | BLOCK);
+        let covers = |cell: usize| drawn(cell) && (self.is_hidden(cell) || self.passage(cell));
+        let mut moved = false;
+        for cell in changed {
+            let walls = if drawn(cell) && self.passage(cell) && !self.is_hidden(cell) {
+                walls::cell_walls(&thin.outlines, &thin.neighbours[cell], cell, covers, 1.0)
+            } else {
+                vec![]
+            };
+            if walls != thin.walls[cell] {
+                thin.walls[cell] = walls;
+                moved = true;
+            }
+        }
+        self.thin = Some(thin);
+        // A solver's marks leave the walls as they are, so the bars are kept.
+        if moved {
+            self.walls_mesh = None;
         }
     }
 
     /// Replaces the maze with another of the same shape and size, keeping the view.
     pub(super) fn set_maze(&mut self, maze: Maze) {
         debug_assert_eq!((maze.rows(), maze.cols()), (self.maze.rows(), self.maze.cols()));
+        let reshaped = maze.unit_shape != self.maze.unit_shape;
         self.maze = maze;
         self.marks.fill(None);
         self.world = None;
         self.mesh = None;
+        // The ends of a new maze are new, even where they were before.
+        self.ends.clear();
+        if reshaped && self.thin.is_some() {
+            self.set_thin(false);
+            self.set_thin(true);
+        }
+        self.refresh_walls(0..self.polygons.len());
     }
 
     pub(super) fn reset_colors(&mut self) {
         self.marks.fill(None);
         self.repaint_all();
+        self.refresh_walls(0..self.polygons.len());
     }
 
     /// Shows only the cells marked true; none shows everything.
     pub(super) fn set_fog(&mut self, visible: Option<Vec<bool>>) {
         let hidden: Vec<bool> = visible.into_iter().flatten().map(|seen| !seen).collect();
         if hidden != self.hidden {
+            let changed: Vec<usize> = (0..self.polygons.len())
+                .filter(|&i| hidden.get(i).copied().unwrap_or(false) != self.is_hidden(i))
+                .collect();
             self.hidden = hidden;
             self.repaint_all();
+            self.refresh_walls(changed);
         }
     }
 
     pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
         self.scheme = scheme.clone();
         self.repaint_all();
+        self.walls_mesh = None;
     }
 
     #[cfg(test)]
@@ -176,6 +291,7 @@ impl Canvas {
             })
             .collect();
         self.repaint(changes.iter().map(|&(index, _, _)| index));
+        self.refresh_walls(changes.iter().map(|&(index, _, _)| index));
         changes
     }
 
@@ -187,6 +303,7 @@ impl Canvas {
             changes.iter().for_each(|&(index, _, new)| self.marks[index] = new);
         }
         self.repaint(changes.iter().map(|&(index, _, _)| index));
+        self.refresh_walls(changes.iter().map(|&(index, _, _)| index));
     }
 
     pub(super) fn apply(&mut self, marks: &[(Node, Mark)]) {
@@ -198,6 +315,7 @@ impl Canvas {
             self.marks[node.row * cols + node.col] = Some(mark);
         }
         self.repaint(marks.iter().map(|(node, _)| node.row * cols + node.col));
+        self.refresh_walls(marks.iter().map(|(node, _)| node.row * cols + node.col));
     }
 
     /// Changes one cell of the maze itself.
@@ -213,6 +331,7 @@ impl Canvas {
             self.world = None;
             self.mesh = None;
         }
+        self.refresh_walls([row * self.maze.cols() + col]);
     }
 
     /// The colour of a cell, by its index.
@@ -221,7 +340,9 @@ impl Canvas {
         let (row, col) = (index / cols, index % cols);
         let cell = self.maze.data[row][col];
         match self.marks[index] {
-            _ if self.hidden.get(index) == Some(&true) => color(self.scheme.color_block),
+            _ if self.is_hidden(index) => color(self.scheme.color_block),
+            // Thin walls leave everything but the passages to the background.
+            _ if self.thin.is_some() && !self.passage(index) => color(self.scheme.color_bg),
             // Unmarked open ground shows its terrain.
             None | Some(Mark::Open) if cell == OPEN => color(open_color(&self.scheme, self.maze.terrain(row, col))),
             mark => fill(&self.scheme, cell, mark),
@@ -289,6 +410,33 @@ impl Canvas {
         self.to_screen(origin, self.centre_of(node))
     }
 
+    /// Where a cell's corners are drawn, as a highlight follows them.
+    #[cfg(test)]
+    pub(super) fn screen_corners(&self, origin: Pos2, node: Node) -> Vec<Pos2> {
+        let index = node.row * self.maze.cols() + node.col;
+        let corners = self.thin.as_ref().map_or(&self.polygons[index], |thin| &thin.outlines[index]);
+        corners.iter().map(|&corner| self.to_screen(origin, corner)).collect()
+    }
+
+    /// How far from a cell's middle the cells next to it reach on screen, in points.
+    pub(super) fn neighbours_reach(&self, node: Node) -> f32 {
+        let index = node.row * self.maze.cols() + node.col;
+        let middle = centre(&self.polygons[index]);
+        let far = self
+            .maze
+            .grid()
+            .neighbours(index)
+            .into_iter()
+            .flat_map(|cell| self.polygons[cell].iter());
+        far.map(|c| (c.0 - middle.0).hypot(c.1 - middle.1)).fold(0.0, f32::max) * self.view.scale
+    }
+
+    /// How far a cell reaches from its middle to its nearest side on screen, in points.
+    pub(super) fn room(&self, node: Node) -> f32 {
+        let corners = &self.polygons[node.row * self.maze.cols() + node.col];
+        distance_to(corners, centre(corners)) * self.view.scale
+    }
+
     /// Row and column of the cell at a maze position, if it is part of the maze.
     fn cell_at(&self, point: Point) -> Option<(usize, usize)> {
         let index = self.hit_grid.query(point, |i| self.polygons[i].as_slice())?;
@@ -298,6 +446,7 @@ impl Canvas {
 
     /// Draws the maze into the remaining space, handling pan, zoom and painting.
     pub(super) fn show(&mut self, ui: &mut egui::Ui, options: &View) -> Pointed {
+        self.set_thin(options.thin_walls);
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let fitted = Viewport::fit(self.size, area.size());
         if self.follow_fit {
@@ -331,6 +480,9 @@ impl Canvas {
             ),
             None => self.mesh(area.min),
         }));
+        if let Some(walls) = self.walls_shape(area.min, options) {
+            painter.add(Shape::Mesh(walls));
+        }
         if options.perimeter {
             let inset = Vec2::splat(perimeter_inset(1.0));
             let corner = |world: Vec2| area.min + self.view.offset + world * self.view.scale;
@@ -341,7 +493,11 @@ impl Canvas {
                 StrokeKind::Middle,
             );
         }
-        self.draw_pins(&painter, area.min, &options.pins);
+        let time = ui.input(|input| input.time);
+        self.note_ends(&options.pins, time);
+        if self.draw_pins(&painter, area.min, &options.pins, time) {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+        }
 
         let hovered = pointer.and_then(|p| self.cell_under(area, p));
         let (painted, stroke_ended) = self.paint_stroke(ui, &response, area, options.painting);
@@ -353,51 +509,123 @@ impl Canvas {
         }
     }
 
-    /// Draws the pins at their cells' centres, each outlined in black or white, whichever stands
-    /// out from the theme's background, so that it reads on any cell. A pin under fog is left out,
+    /// Notes when the start or goal came to its cell, so that a new one can be pointed out.
+    fn note_ends(&mut self, pins: &[(Node, Pin)], time: f64) {
+        let ends = pins.iter().filter(|(_, pin)| matches!(pin, Pin::Start | Pin::Goal));
+        self.ends = ends
+            .map(|&(node, pin)| {
+                let seen = self.ends.iter().find(|&&(n, p, _)| (n, p) == (node, pin));
+                (node, pin, seen.map_or(time, |&(_, _, since)| since))
+            })
+            .collect();
+    }
+
+    /// Draws the pins at their cells' centres, outlined in black or white, whichever stands out
+    /// from the theme's background, so that they read on any cell. A pin under fog is left out,
     /// except the walker's.
-    fn draw_pins(&self, painter: &egui::Painter, origin: Pos2, pins: &[(Node, Pin)]) {
-        let radius = (self.view.scale * PIN_SHARE).max(PIN_RADIUS);
+    ///
+    /// A cell with room for a whole pin, outline and all, holds it. A smaller cell is filled in a
+    /// lighter shade of the pin's colour instead, inside a border that shifts between that colour
+    /// and black or white, so that it catches the eye without covering any other cell. For a moment
+    /// after a start or goal comes to such a cell, a ring closes in on it and fades. Returns whether
+    /// such a border is shifting and the canvas needs drawing again.
+    fn draw_pins(&self, painter: &egui::Painter, origin: Pos2, pins: &[(Node, Pin)], time: f64) -> bool {
         let edge = contrast(color(self.scheme.color_bg));
-        let outline = Stroke::new(1.5, edge);
+        let mut shifting = false;
         for &(node, pin) in pins {
-            let hidden = self.hidden.get(node.row * self.maze.cols() + node.col) == Some(&true);
-            if hidden && pin != Pin::Walker {
+            let index = node.row * self.maze.cols() + node.col;
+            if self.is_hidden(index) && pin != Pin::Walker {
                 continue;
             }
-            let at = self.to_screen(origin, self.centre_of(node));
-            match pin {
-                Pin::Start => {
-                    painter.circle(at, radius, color(self.scheme.color_source), outline);
-                }
-                Pin::Goal => {
-                    // A target: a ring and a dot, unlike the start's solid disc.
-                    let goal = color(self.scheme.color_destination);
-                    let width = (radius * 0.4).max(2.0);
-                    painter.circle_stroke(at, radius, Stroke::new(width + 3.0, edge));
-                    painter.circle_stroke(at, radius, Stroke::new(width, goal));
-                    painter.circle(at, radius * 0.35, goal, outline);
-                }
-                Pin::Key => {
-                    let size = radius * 0.9;
-                    let corners = [vec2(0.0, -size), vec2(size, 0.0), vec2(0.0, size), vec2(-size, 0.0)];
-                    let fill = fill(&self.scheme, OPEN, Some(Mark::Key));
-                    painter.add(Shape::convex_polygon(corners.map(|c| at + c).to_vec(), fill, outline));
-                }
-                Pin::Rival => {
-                    let rival = fill(&self.scheme, OPEN, Some(Mark::Rival));
-                    painter.circle_stroke(at, radius * 0.8, Stroke::new(radius * 0.4 + 3.0, edge));
-                    painter.circle_stroke(at, radius * 0.8, Stroke::new(radius * 0.4, rival));
-                }
-                Pin::Chaser => {
-                    painter.circle(at, radius, color(ENEMY), outline);
-                }
-                Pin::Walker => {
-                    let walker = color(self.scheme.color_visiting_peak);
-                    painter.circle(at, radius, walker, Stroke::new(2.0, edge));
+            if self.room(node) * PIN_SHARE >= PIN_RADIUS + PIN_OUTLINE {
+                let at = self.to_screen(origin, self.centre_of(node));
+                self.draw_pin(painter, at, pin, PIN_RADIUS, edge);
+            } else {
+                self.draw_highlight(painter, origin, index, pin, edge, time);
+                shifting = true;
+                let since = self
+                    .ends
+                    .iter()
+                    .find(|&&(n, p, _)| (n, p) == (node, pin))
+                    .map(|&(_, _, since)| since);
+                if let Some(age) = since.map(|since| time - since).filter(|&age| age < FLASH_TIME) {
+                    let at = self.to_screen(origin, self.centre_of(node));
+                    let settle = self.neighbours_reach(node) + RING_GAP;
+                    draw_flash(painter, at, self.pin_color(pin), edge, settle, (age / FLASH_TIME) as f32);
                 }
             }
         }
+        shifting
+    }
+
+    /// The colour a pin is drawn in.
+    fn pin_color(&self, pin: Pin) -> Color32 {
+        match pin {
+            Pin::Start => color(self.scheme.color_source),
+            Pin::Goal => color(self.scheme.color_destination),
+            Pin::Key => fill(&self.scheme, OPEN, Some(Mark::Key)),
+            Pin::Rival => fill(&self.scheme, OPEN, Some(Mark::Rival)),
+            Pin::Chaser => color(ENEMY),
+            Pin::Walker => color(self.scheme.color_visiting_peak),
+        }
+    }
+
+    /// Draws a whole pin within `radius` of `at`, its outline reaching [`PIN_OUTLINE`] past it.
+    fn draw_pin(&self, painter: &egui::Painter, at: Pos2, pin: Pin, radius: f32, edge: Color32) {
+        let paint = self.pin_color(pin);
+        let outline = Stroke::new(1.5, edge);
+        // A band whose outer side lies on `radius`, set on a wider band of the edge colour.
+        let band = |width: f32| {
+            let middle = radius - width / 2.0;
+            painter.circle_stroke(at, middle, Stroke::new(width + 1.5, edge));
+            painter.circle_stroke(at, middle, Stroke::new(width, paint));
+        };
+        match pin {
+            Pin::Start | Pin::Chaser => {
+                painter.circle(at, radius, paint, outline);
+            }
+            Pin::Goal => {
+                // A target: a ring and a dot, unlike the start's solid disc.
+                band((radius * 0.4).max(2.0));
+                painter.circle(at, radius * 0.35, paint, outline);
+            }
+            Pin::Key => {
+                let size = radius * 0.9;
+                let corners = [vec2(0.0, -size), vec2(size, 0.0), vec2(0.0, size), vec2(-size, 0.0)];
+                painter.add(Shape::convex_polygon(corners.map(|c| at + c).to_vec(), paint, outline));
+            }
+            Pin::Rival => band(radius * 0.4),
+            Pin::Walker => {
+                painter.circle(at, radius, paint, Stroke::new(2.0, edge));
+            }
+        }
+    }
+
+    /// Fills a cell too small for its pin in a lighter shade of the pin's colour, inside a border
+    /// that shifts between that colour and `edge` every [`SHIFT_PERIOD`] seconds. The border lies
+    /// on the cell's sides and reaches no further than the gap around the cell.
+    fn draw_highlight(&self, painter: &egui::Painter, origin: Pos2, index: usize, pin: Pin, edge: Color32, time: f64) {
+        let paint = self.pin_color(pin);
+        let corners = self.thin.as_ref().map_or(&self.polygons[index], |thin| &thin.outlines[index]);
+        let points: Vec<Pos2> = corners.iter().map(|&corner| self.to_screen(origin, corner)).collect();
+        let mut mesh = Mesh::default();
+        let light = mix(paint, Color32::WHITE, 0.3);
+        mesh.vertices.extend(points.iter().map(|&pos| epaint::Vertex {
+            pos,
+            uv: epaint::WHITE_UV,
+            color: light,
+        }));
+        triangulate(self.is_ring_cell(index), 0, points.len() as u32, &mut mesh.indices);
+        painter.add(Shape::mesh(mesh));
+        let phase = (time / SHIFT_PERIOD * std::f64::consts::TAU).sin() * 0.5 + 0.5;
+        let border = mix(paint, edge, phase as f32);
+        let width = if pin == Pin::Walker { 2.0 } else { 1.5 };
+        painter.add(Shape::closed_line(points, Stroke::new(width, border)));
+    }
+
+    /// Whether a cell is one of a circular maze's ring cells, which are not convex.
+    fn is_ring_cell(&self, index: usize) -> bool {
+        self.maze.unit_shape == UnitShape::Circular && index >= self.maze.cols()
     }
 
     fn cell_under(&self, area: Rect, pointer: Pos2) -> Option<(usize, usize)> {
@@ -446,7 +674,7 @@ impl Canvas {
                 continue;
             }
             let mut fill = self.fill_of(index);
-            corners.clone_from(polygon);
+            corners.clone_from(self.thin.as_ref().map_or(polygon, |thin| &thin.outlines[index]));
             if let (Some((effects, light)), Some(focus)) = (light, focus) {
                 let position = (index / self.maze.cols(), index % self.maze.cols());
                 fill = light_cell(effects, light, focus, position, fill, &mut corners);
@@ -459,17 +687,7 @@ impl Canvas {
             }));
             let count = corners.len() as u32;
             cells[index] = (base, count);
-            if self.maze.unit_shape == UnitShape::Circular && index >= self.maze.cols() {
-                // A ring cell is not convex: join its two arcs piece by piece.
-                for i in 0..(count / 2).saturating_sub(1) {
-                    let (outer, inner) = (base + i, base + count - 1 - i);
-                    mesh.indices.extend([outer, outer + 1, inner - 1, outer, inner - 1, inner]);
-                }
-            } else {
-                for i in 1..count.saturating_sub(1) {
-                    mesh.indices.extend([base, base + i, base + i + 1]);
-                }
-            }
+            triangulate(self.is_ring_cell(index), base, count, &mut mesh.indices);
         }
         Painted { mesh, cells }
     }
@@ -495,6 +713,62 @@ impl Canvas {
         self.mesh = Some((self.view, origin, mesh.clone()));
         mesh
     }
+
+    /// The thin walls on screen, if walls are thin, kept while nothing moves and no light is on.
+    fn walls_shape(&mut self, origin: Pos2, options: &View) -> Option<Arc<Mesh>> {
+        self.thin.as_ref()?;
+        let width = options.wall_width;
+        if let Some(light) = options.light {
+            return Some(Arc::new(self.build_walls(origin, width, Some((&options.effects, light)))));
+        }
+        if let Some((view, at, drawn, mesh)) = &self.walls_mesh
+            && *view == self.view
+            && *at == origin
+            && *drawn == width
+        {
+            return Some(mesh.clone());
+        }
+        let mesh = Arc::new(self.build_walls(origin, width, None));
+        self.walls_mesh = Some((self.view, origin, width, mesh.clone()));
+        Some(mesh)
+    }
+
+    /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved as
+    /// the light moves its cell.
+    fn build_walls(&self, origin: Pos2, width: f32, light: Option<(&EffectOptions, Light)>) -> Mesh {
+        let mut mesh = Mesh::default();
+        let Some(thin) = &self.thin else { return mesh };
+        let cols = self.maze.cols();
+        let focus = light.map(|(_, light)| self.centre_of(light.cell));
+        let width = (width * self.view.scale).max(1.0);
+        let fill = color(self.scheme.color_perimeter);
+        for (index, segments) in thin.walls.iter().enumerate() {
+            for &(a, b) in segments {
+                let mut ends = [a, b];
+                if let (Some((effects, light)), Some(focus)) = (light, focus) {
+                    deform(effects, light, focus, (index / cols, index % cols), &mut ends);
+                }
+                bar(&mut mesh, self.to_screen(origin, ends[0]), self.to_screen(origin, ends[1]), width, fill);
+            }
+        }
+        mesh
+    }
+}
+
+/// Adds a bar `width` thick from `a` to `b`, reaching half its width past each end so that bars
+/// meeting at a corner leave no notch.
+fn bar(mesh: &mut Mesh, a: Pos2, b: Pos2, width: f32, fill: Color32) {
+    let along = (b - a).normalized() * (width / 2.0);
+    let across = along.rot90();
+    let base = mesh.vertices.len() as u32;
+    for pos in [a - along + across, b + along + across, b + along - across, a - along - across] {
+        mesh.vertices.push(epaint::Vertex {
+            pos,
+            uv: epaint::WHITE_UV,
+            color: fill,
+        });
+    }
+    mesh.indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
 }
 
 fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
@@ -521,6 +795,35 @@ fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
         Mark::Enemy => color(ENEMY),
         Mark::Rival => mix(color(scheme.color_source), Color32::WHITE, 0.55),
         Mark::Heat(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
+    }
+}
+
+/// Draws the ring that points out a new end at `at`, `progress` of the way through its time: it
+/// closes in from [`FLASH_REACH`] points out, slowing as it comes, and settles with its inner side
+/// `settle` points from the middle, past the cells next to the end, fading as it goes.
+fn draw_flash(painter: &egui::Painter, at: Pos2, paint: Color32, edge: Color32, settle: f32, progress: f32) {
+    let progress = progress.clamp(0.0, 1.0);
+    let closing = 1.0 - (1.0 - progress).powi(3);
+    let (halo, width) = (2.5, 1.5);
+    let radius = settle + halo / 2.0 + (1.0 - closing) * FLASH_REACH;
+    // Fully there for the first part, then fading out.
+    let shown = ((1.0 - progress) / 0.6).min(1.0);
+    painter.circle_stroke(at, radius, Stroke::new(halo, edge.gamma_multiply(shown)));
+    painter.circle_stroke(at, radius, Stroke::new(width, paint.gamma_multiply(shown)));
+}
+
+/// Triangles covering the `count` corners from `base`: a fan, or for a ring cell, which is not
+/// convex, its two arcs joined piece by piece.
+fn triangulate(ring: bool, base: u32, count: u32, indices: &mut Vec<u32>) {
+    if ring {
+        for i in 0..(count / 2).saturating_sub(1) {
+            let (outer, inner) = (base + i, base + count - 1 - i);
+            indices.extend([outer, outer + 1, inner - 1, outer, inner - 1, inner]);
+        }
+    } else {
+        for i in 1..count.saturating_sub(1) {
+            indices.extend([base, base + i, base + i + 1]);
+        }
     }
 }
 
@@ -598,19 +901,46 @@ mod tests {
         println!("300x500 one cell marked: {:.2} ms per frame", started.elapsed().as_secs_f64() * 50.0);
     }
 
-    /// The mesh on screen must be the one a fresh build would give.
+    /// The mesh on screen must be the one a fresh build would give, and so must the walls.
     fn assert_fresh(canvas: &mut Canvas, origin: Pos2, after: &str) {
         let fresh = canvas.build_mesh(|point| canvas.to_screen(origin, point), None).mesh;
         let shown = canvas.mesh(origin);
         assert_eq!((&shown.vertices, &shown.indices), (&fresh.vertices, &fresh.indices), "after {after}");
+        let Some(kept) = canvas.thin.as_ref().map(|thin| thin.walls.clone()) else {
+            return;
+        };
+        let shown = canvas.walls_shape(origin, &view()).unwrap();
+        canvas.refresh_walls(0..canvas.polygons.len());
+        assert_eq!(kept, canvas.thin.as_ref().unwrap().walls, "walls after {after}");
+        let fresh = canvas.walls_shape(origin, &view()).unwrap();
+        assert_eq!((&shown.vertices, &shown.indices), (&fresh.vertices, &fresh.indices), "wall bars after {after}");
+    }
+
+    fn view() -> View {
+        View {
+            perimeter: false,
+            thin_walls: true,
+            wall_width: walls::WALL_WIDTH,
+            painting: false,
+            effects: EffectOptions::default(),
+            light: None,
+            pins: vec![],
+        }
     }
 
     #[test]
     fn a_recoloured_or_moved_mesh_matches_one_built_afresh() {
+        for thin in [false, true] {
+            recoloured_or_moved(thin);
+        }
+    }
+
+    fn recoloured_or_moved(thin: bool) {
         let scheme = ColorScheme::default();
         let mut maze = Maze::new(UnitShape::Hexagon, 4, 5, OPEN);
         maze.data[0][0] = VOID;
         let mut canvas = Canvas::new(maze, &scheme);
+        canvas.set_thin(thin);
         let origin = Pos2::new(3.0, 4.0);
         let node = |canvas: &Canvas, row, col| canvas.node(row, col).unwrap();
         assert_fresh(&mut canvas, origin, "the first build");
@@ -647,6 +977,175 @@ mod tests {
         maze.data[3][4] = VOID;
         canvas.set_maze(maze);
         assert_fresh(&mut canvas, origin, "a new maze");
+        canvas.apply(&[(node(&canvas, 2, 2), Mark::Visiting(Rank::MAX))]);
+        assert_fresh(&mut canvas, origin, "a cell carved out of walls");
+    }
+
+    /// The segments of an SVG path's `M x,y L x,y` pieces.
+    fn svg_walls(svg: &str) -> Vec<Segment> {
+        let Some(start) = svg.find("<path d=\"") else {
+            return vec![];
+        };
+        let path = &svg[start + 9..];
+        let path = &path[..path.find('"').unwrap()];
+        let point = |text: &str| {
+            let (x, y) = text.split_once(',').unwrap();
+            (x.parse::<f32>().unwrap(), y.parse::<f32>().unwrap())
+        };
+        path.split('M')
+            .filter(|piece| !piece.is_empty())
+            .map(|piece| {
+                let (a, b) = piece.trim().split_once('L').unwrap();
+                (point(a), point(b))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn thin_walls_agree_on_the_canvas_in_svg_and_in_png() {
+        let scheme = ColorScheme::default();
+        for shape in UnitShape::ALL {
+            let (rows, cols) = if shape == UnitShape::Penrose { (14, 14) } else { (6, 7) };
+            let mut maze = Maze::new(shape, rows, cols, OPEN);
+            for index in (0..rows * cols).filter(|i| i % 3 == 1) {
+                maze.data[index / cols][index % cols] = BLOCK;
+            }
+            maze.data[0][0] = VOID;
+            let mut canvas = Canvas::new(maze.clone(), &scheme);
+            canvas.set_thin(true);
+            let thin = canvas.thin.as_ref().unwrap();
+            let walls: Vec<Segment> = thin.walls.concat();
+            assert!(!walls.is_empty(), "{shape}");
+
+            // The canvas draws passages as their grown outlines and wall cells as the background.
+            let painted = canvas.build_mesh(|(x, y)| Pos2::new(x, y), None);
+            for (index, &(start, count)) in painted.cells.iter().enumerate().filter(|(_, cell)| cell.1 > 0) {
+                let vertices = &painted.mesh.vertices[start as usize..(start + count) as usize];
+                let corners: Vec<Point> = vertices.iter().map(|v| (v.pos.x, v.pos.y)).collect();
+                assert_eq!(corners, thin.outlines[index], "{shape} {index}");
+                let open = maze.data[index / cols][index % cols] == OPEN;
+                let background = vertices[0].color == color(scheme.color_bg);
+                assert_eq!(open, !background, "{shape} {index}");
+            }
+
+            // The SVG draws the same walls and only the passages.
+            let look = crate::svg::Look {
+                thin_walls: true,
+                ..Default::default()
+            };
+            let svg = crate::svg::to_svg(&maze, &scheme, look, &[], &vec![]);
+            let drawn = svg_walls(&svg);
+            assert_eq!(drawn.len(), walls.len(), "{shape}");
+            for (&(a, b), &(c, d)) in walls.iter().zip(&drawn) {
+                let near = |p: Point, q: Point| (p.0 - q.0).abs() < 0.01 && (p.1 - q.1).abs() < 0.01;
+                assert!(near(a, c) && near(b, d), "{shape}: {a:?} {b:?} against {c:?} {d:?}");
+            }
+            let passages = (0..rows * cols)
+                .filter(|&i| maze.data[i / cols][i % cols] == OPEN && !thin.outlines[i].is_empty())
+                .count();
+            assert_eq!(svg.matches("<polygon").count(), passages, "{shape}");
+
+            // The PNG draws a wall across the middle of every wall the canvas draws.
+            let picture = crate::raster::Painter::new(shape, rows, cols, 1.0)
+                .unwrap()
+                .with_thin_walls(&maze, scheme.color_perimeter, walls::WALL_WIDTH)
+                .draw(&crate::svg::cell_colors(&maze, &scheme, &[], &vec![]), scheme.color_bg, None);
+            let pixel = |(x, y): Point| crate::raster::rgb_of(*picture.get_pixel(x as u32, y as u32));
+            for &(a, b) in &walls {
+                let middle = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+                assert_eq!(pixel(middle), scheme.color_perimeter, "{shape}: no wall at {middle:?}");
+            }
+            for (index, outline) in thin.outlines.iter().enumerate().filter(|(_, o)| !o.is_empty()) {
+                let open = maze.data[index / cols][index % cols] == OPEN;
+                let at = pixel(centre(outline));
+                assert!(if open { at != scheme.color_bg } else { at != scheme.color_open }, "{shape} {index}");
+            }
+
+            // On the smallest GIF, walls stay a pixel thick, so they still show.
+            let zoom = 0.1;
+            let small = crate::raster::Painter::new(shape, rows, cols, zoom)
+                .unwrap()
+                .with_thin_walls(&maze, scheme.color_perimeter, walls::WALL_WIDTH)
+                .draw(&crate::svg::cell_colors(&maze, &scheme, &[], &vec![]), scheme.color_bg, None);
+            let tiles = walls::outlines(&maze, zoom);
+            for (a, b) in walls::maze_walls(&maze, &tiles, zoom) {
+                let middle = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+                // A wall along the outer edge may lie on the picture's last column or row.
+                let (x, y) = ((middle.0 as u32).min(small.width() - 1), (middle.1 as u32).min(small.height() - 1));
+                let at = crate::raster::rgb_of(*small.get_pixel(x, y));
+                assert!(at != scheme.color_bg && at != scheme.color_open, "{shape}: wall at {middle:?} faded");
+            }
+        }
+    }
+
+    #[test]
+    fn thin_walls_leave_hit_testing_to_the_cells() {
+        for shape in UnitShape::ALL {
+            let (rows, cols) = if shape == UnitShape::Penrose { (14, 14) } else { (4, 5) };
+            let mut canvas = Canvas::new(Maze::new(shape, rows, cols, OPEN), &ColorScheme::default());
+            // The first cell past the top row; the irregular grids leave some places empty.
+            let wall = (cols..rows * cols).find(|&i| !canvas.polygons[i].is_empty()).unwrap();
+            canvas.set_cell((wall / cols, wall % cols), BLOCK);
+            let before: Vec<_> = (0..rows * cols)
+                .filter(|&i| !canvas.polygons[i].is_empty())
+                .map(|i| canvas.cell_at(centre(&canvas.polygons[i])))
+                .collect();
+            canvas.set_thin(true);
+            let after: Vec<_> = (0..rows * cols)
+                .filter(|&i| !canvas.polygons[i].is_empty())
+                .map(|i| canvas.cell_at(centre(&canvas.polygons[i])))
+                .collect();
+            assert_eq!(before, after, "{shape}");
+            // A wall cell, drawn as nothing, can still be picked to open it.
+            let picked = canvas.cell_at(centre(&canvas.polygons[wall]));
+            assert_eq!(picked, Some((wall / cols, wall % cols)), "{shape}");
+        }
+    }
+
+    #[test]
+    fn thin_walls_follow_carved_cells_and_hide_under_fog() {
+        let scheme = ColorScheme::default();
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 5, 5, BLOCK), &scheme);
+        canvas.set_thin(true);
+        let walls = |canvas: &Canvas, row: usize, col: usize| canvas.thin.as_ref().unwrap().walls[row * 5 + col].len();
+        assert_eq!(canvas.thin.as_ref().unwrap().walls.concat(), vec![]);
+        // A generator carving through walls opens cells by marking them.
+        canvas.apply(&[(canvas.node(2, 2).unwrap(), Mark::Visiting(Rank::MAX))]);
+        assert_eq!(walls(&canvas, 2, 2), 4);
+        canvas.apply(&[(canvas.node(2, 3).unwrap(), Mark::Open)]);
+        assert_eq!((walls(&canvas, 2, 2), walls(&canvas, 2, 3)), (3, 3));
+        assert_eq!(canvas.fills()[0], color(scheme.color_bg));
+
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
+        canvas.set_thin(true);
+        let edge = |canvas: &Canvas| {
+            let walls = &canvas.thin.as_ref().unwrap().walls;
+            (walls[1].len(), walls[2].len())
+        };
+        // The middle cell has walls above and below; the last one has three.
+        assert_eq!(edge(&canvas), (2, 3));
+        canvas.set_fog(Some(vec![true, true, false]));
+        // Fog shows no wall toward a hidden cell, and none around it.
+        assert_eq!(edge(&canvas), (2, 0));
+        canvas.set_cell((0, 2), BLOCK);
+        assert_eq!(edge(&canvas), (2, 0));
+        canvas.set_fog(None);
+        assert_eq!(edge(&canvas), (3, 0));
+
+        // A new thickness draws the bars again, that thick.
+        let thick = View { wall_width: 7.0, ..view() };
+        let before = canvas.walls_shape(Pos2::ZERO, &view()).unwrap();
+        let after = canvas.walls_shape(Pos2::ZERO, &thick).unwrap();
+        assert!(!Arc::ptr_eq(&before, &after));
+        let across = |mesh: &Mesh| mesh.vertices[0].pos.distance(mesh.vertices[3].pos);
+        assert!((across(&before) - walls::WALL_WIDTH).abs() < 0.01 && (across(&after) - 7.0).abs() < 0.01);
+
+        // A solver's marks change no wall, so the bars on screen are kept.
+        let bars = canvas.walls_shape(Pos2::ZERO, &view()).unwrap();
+        canvas.apply(&[(canvas.node(0, 0).unwrap(), Mark::Path)]);
+        assert!(Arc::ptr_eq(&bars, &canvas.walls_shape(Pos2::ZERO, &view()).unwrap()));
+        canvas.set_cell((0, 1), BLOCK);
+        assert!(!Arc::ptr_eq(&bars, &canvas.walls_shape(Pos2::ZERO, &view()).unwrap()));
     }
 
     #[test]
