@@ -64,14 +64,14 @@ impl App {
     fn launch_build(&mut self, build: Build) {
         self.tab = Tab::Build;
         self.tool = Tool::Start;
-        self.create.shape = build.shape.unwrap_or(self.create.shape);
-        self.create.rows = build.rows.unwrap_or(self.create.rows);
-        self.create.cols = build.cols.unwrap_or(self.create.cols);
-        self.create.generator = build.generator.unwrap_or(self.create.generator);
-        self.create.alternates = build.routes.unwrap_or(self.create.alternates);
+        self.forms.create.shape = build.shape.unwrap_or(self.forms.create.shape);
+        self.forms.create.rows = build.rows.unwrap_or(self.forms.create.rows);
+        self.forms.create.cols = build.cols.unwrap_or(self.forms.create.cols);
+        self.forms.create.generator = build.generator.unwrap_or(self.forms.create.generator);
+        self.forms.create.alternates = build.routes.unwrap_or(self.forms.create.alternates);
         if let Some(seed) = build.seed {
-            self.create.seed = seed;
-            self.create.keep_seed = true;
+            self.forms.create.seed = seed;
+            self.forms.create.keep_seed = true;
         }
         if !self.new_grid() {
             return;
@@ -100,8 +100,8 @@ impl App {
     fn launch_solve(&mut self, solve: Solve) {
         self.tab = Tab::Solve;
         if let Some((chosen, others)) = solve.solvers.split_first() {
-            self.solve.solver = *chosen;
-            self.compare = others.to_vec();
+            self.forms.solve.solver = *chosen;
+            self.forms.compare = others.to_vec();
         }
         if let Some(ends) = solve.ends {
             self.pick_ends(ends);
@@ -120,26 +120,26 @@ impl App {
             self.open_challenge(code);
         }
         self.tab = Tab::Play;
-        self.play.keys = play.keys.unwrap_or(self.play.keys);
-        self.play.chaser = play.chaser.or(self.play.chaser);
-        self.play.rival = play.rival.or(self.play.rival);
+        self.forms.play.keys = play.keys.unwrap_or(self.forms.play.keys);
+        self.forms.play.chaser = play.chaser.or(self.forms.play.chaser);
+        self.forms.play.rival = play.rival.or(self.forms.play.rival);
         if let Some(radius) = play.fog {
-            self.play.fog = true;
-            self.play.radius = radius;
+            self.forms.play.fog = true;
+            self.forms.play.radius = radius;
         }
         if let Some(ends) = play.ends {
             self.pick_ends(ends);
         }
         let modes = self.modes();
         if let Some(session) = &mut self.session {
-            session.modes = modes;
+            session.game.modes = modes;
         }
         self.enter_tab(Tab::Build);
         if let Some(session) = &mut self.session
             && session.selection.endpoints().is_some()
         {
             session.start_play();
-            self.play.recorded = false;
+            self.forms.play.recorded = false;
         }
     }
 }
@@ -182,7 +182,7 @@ mod tests {
         assert_eq!(session.canvas.maze.rows(), 9);
         let open = |row, col| session.canvas.maze[session.canvas.node(row, col).unwrap()] == OPEN;
         assert!(open(0, 0) && open(8, 8));
-        assert_eq!((app.create.seed, app.create.alternates), (5, 2));
+        assert_eq!((app.forms.create.seed, app.forms.create.alternates), (5, 2));
     }
 
     #[test]
@@ -196,7 +196,10 @@ mod tests {
         };
         let app = app(Launch::Build(build));
         assert!(app.session.as_ref().unwrap().draft);
-        assert_eq!((app.create.rows, app.create.cols, app.create.generator), (7, 11, GeneratorKind::Prim));
+        assert_eq!(
+            (app.forms.create.rows, app.forms.create.cols, app.forms.create.generator),
+            (7, 11, GeneratorKind::Prim)
+        );
     }
 
     /// A 5x5 maze, all open, shown as if opened from a file.
@@ -221,7 +224,7 @@ mod tests {
         let app = open_maze(Launch::Solve(solve));
         assert_eq!(app.tab, Tab::Solve);
         assert_eq!(
-            (app.solve.solver, app.compare.clone()),
+            (app.forms.solve.solver, app.forms.compare.clone()),
             (SolverKind::AStar, vec![SolverKind::Bfs, SolverKind::Dfs])
         );
         assert!(app.session.as_ref().unwrap().selection.endpoints().is_some());
@@ -241,14 +244,14 @@ mod tests {
         let app = open_maze(Launch::Play(play));
         let session = app.session.as_ref().unwrap();
         assert_eq!(app.tab, Tab::Play);
-        assert!(session.play.is_some());
-        assert_eq!((session.modes.keys, session.modes.chaser), (2, Some(SolverKind::Bfs)));
-        assert!(app.play.fog && app.play.radius == 3);
+        assert!(session.game.play.is_some());
+        assert_eq!((session.game.modes.keys, session.game.modes.chaser), (2, Some(SolverKind::Bfs)));
+        assert!(app.forms.play.fog && app.forms.play.radius == 3);
     }
 
     #[test]
     fn play_without_ends_waits_for_them() {
         let app = open_maze(Launch::Play(Play::default()));
-        assert!(app.session.as_ref().unwrap().play.is_none());
+        assert!(app.session.as_ref().unwrap().game.play.is_none());
     }
 }

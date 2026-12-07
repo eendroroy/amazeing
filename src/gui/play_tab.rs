@@ -75,7 +75,7 @@ impl App {
     pub(super) fn play_tab(&mut self, ui: &mut egui::Ui) {
         self.record_time();
         let (year, month, day) = share::date(today());
-        let challenge = self.session.as_ref().is_some_and(|session| session.challenge.is_some());
+        let challenge = self.session.as_ref().is_some_and(|session| session.game.challenge.is_some());
         let mut ask = None;
         ui.label("Maze");
         ui.horizontal_wrapped(|ui| {
@@ -108,9 +108,9 @@ impl App {
             None => {}
         }
         egui::CollapsingHeader::new("Rules").show(ui, |ui| {
-            ui.checkbox(&mut self.play.fog, "Fog");
-            if self.play.fog {
-                ui.add(egui::Slider::new(&mut self.play.radius, 1..=20).text("Sight"));
+            ui.checkbox(&mut self.forms.play.fog, "Fog");
+            if self.forms.play.fog {
+                ui.add(egui::Slider::new(&mut self.forms.play.radius, 1..=20).text("Sight"));
             }
             self.modes_ui(ui);
         });
@@ -121,8 +121,8 @@ impl App {
     pub(super) fn play_actions(&mut self, ui: &mut egui::Ui) {
         let shown = self.session.as_ref().filter(|session| !session.draft);
         let ready = shown.is_some_and(|session| session.selection.endpoints().is_some());
-        let shareable = shown.is_some_and(|session| session.challenge.is_some()) || ready;
-        let label = if self.session.as_ref().is_some_and(|s| s.play.is_some()) {
+        let shareable = shown.is_some_and(|session| session.game.challenge.is_some()) || ready;
+        let label = if self.session.as_ref().is_some_and(|s| s.game.play.is_some()) {
             "Restart"
         } else {
             "Start"
@@ -134,7 +134,7 @@ impl App {
                 && let Some(session) = &mut self.session
             {
                 session.start_play();
-                self.play.recorded = false;
+                self.forms.play.recorded = false;
             }
             share = ui
                 .add_enabled(shareable, egui::Button::new("Share code").min_size(egui::vec2(0.0, 32.0)))
@@ -147,61 +147,61 @@ impl App {
 
     pub(super) fn modes(&self) -> Modes {
         Modes {
-            keys: self.play.keys,
-            chaser: self.play.chaser,
-            rival: self.play.rival.map(|solver| (solver, self.play.pace)),
+            keys: self.forms.play.keys,
+            chaser: self.forms.play.chaser,
+            rival: self.forms.play.rival.map(|solver| (solver, self.forms.play.pace)),
         }
     }
 
     fn modes_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.play.keys).range(0..=10));
+            ui.add(egui::DragValue::new(&mut self.forms.play.keys).range(0..=10));
             ui.label("Keys to collect");
         });
-        follower(ui, "Chaser", &mut self.play.chaser);
-        follower(ui, "Opponent", &mut self.play.rival);
-        if self.play.rival.is_some() {
-            ui.add(egui::Slider::new(&mut self.play.pace, 1..=20).text("Pace"));
+        follower(ui, "Chaser", &mut self.forms.play.chaser);
+        follower(ui, "Opponent", &mut self.forms.play.rival);
+        if self.forms.play.rival.is_some() {
+            ui.add(egui::Slider::new(&mut self.forms.play.pace, 1..=20).text("Pace"));
         }
     }
 
     fn walk_ui(&mut self, ui: &mut egui::Ui) {
         let modes = self.modes();
-        let fog = self.play.fog.then_some(self.play.radius);
+        let fog = self.forms.play.fog.then_some(self.forms.play.radius);
         let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
             ui.weak("Open or generate a maze to play it.");
             return;
         };
         session.set_fog(fog);
         // A walk keeps its rules: changing them ends it.
-        if session.modes != modes {
-            session.modes = modes;
-            if session.play.is_some() {
+        if session.game.modes != modes {
+            session.game.modes = modes;
+            if session.game.play.is_some() {
                 session.stop();
             }
         }
-        if let Some((started, None)) = session.clock {
+        if let Some((started, None)) = session.game.clock {
             session.rival_after(started.elapsed().as_secs_f64());
         }
         if session.selection.endpoints().is_none() {
             ui.weak("Set a start and a goal with the tools beside the maze.");
         }
-        if let Some(play) = &session.play {
+        if let Some(play) = &session.game.play {
             ui.label(if session.canvas.maze.has_terrain() {
                 format!("{} moves, cost {}", play.moves, play.cost)
             } else {
                 format!("{} moves", play.moves)
             });
         }
-        if let Some((started, taken)) = session.clock {
-            let caught = session.play.as_ref().map_or(0, |play| play.caught);
+        if let Some((started, taken)) = session.game.clock {
+            let caught = session.game.play.as_ref().map_or(0, |play| play.caught);
             let running = started.elapsed() + CATCH_PENALTY * caught as u32;
             ui.label(format!("{:.1} s", taken.unwrap_or(running).as_secs_f64()));
             if taken.is_none() {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
             }
         }
-        if let Some(play) = session.play.as_ref().filter(|play| !play.keys.is_empty()) {
+        if let Some(play) = session.game.play.as_ref().filter(|play| !play.keys.is_empty()) {
             ui.label(format!("{} keys left", play.keys.len()));
         }
         if let Some(best) = session
@@ -219,27 +219,27 @@ impl App {
     pub(super) fn record_time(&mut self) {
         let Some(session) = &self.session else { return };
         // Being caught stops the clock too, but is no time to remember.
-        let won = session.play.as_ref().is_some_and(Play::is_won);
-        let (true, Some(code), Some((_, Some(taken)))) = (won, session.challenged(), session.clock) else {
+        let won = session.game.play.as_ref().is_some_and(Play::is_won);
+        let (true, Some(code), Some((_, Some(taken)))) = (won, session.challenged(), session.game.clock) else {
             return;
         };
-        if std::mem::replace(&mut self.play.recorded, true) {
+        if std::mem::replace(&mut self.forms.play.recorded, true) {
             return;
         }
-        let key = best_key(code, session.modes);
+        let key = best_key(code, session.game.modes);
         self.settings.record(&key, taken.as_secs_f64());
         self.keep_settings();
     }
 
     fn challenge_from_settings(&mut self, ctx: &egui::Context) {
-        let options = self.create.next_options();
+        let options = self.forms.create.next_options();
         let mut form = crate::gui::forms::CreateForm {
-            shape: self.create.shape,
-            rows: self.create.rows,
-            cols: self.create.cols,
-            generator: self.create.generator,
-            heuristic: self.create.heuristic.clone(),
-            direction: self.create.direction.clone(),
+            shape: self.forms.create.shape,
+            rows: self.forms.create.rows,
+            cols: self.forms.create.cols,
+            generator: self.forms.create.generator,
+            heuristic: self.forms.create.heuristic.clone(),
+            direction: self.forms.create.direction.clone(),
             ..Default::default()
         };
         (form.jumble, form.extra_cycles, form.seed) = (options.jumble_factor, options.max_extra_cycles, options.seed);
@@ -254,7 +254,7 @@ impl App {
         let replaceable = self
             .session
             .as_ref()
-            .is_none_or(|session| !session.unsaved || session.challenge.is_some());
+            .is_none_or(|session| !session.unsaved || session.game.challenge.is_some());
         if replaceable {
             self.open_challenge(&code);
         } else {
@@ -266,15 +266,15 @@ impl App {
         match share::open_code(code) {
             Ok(Challenge { code, maze, start, goal }) => {
                 let name = format!("maze_{}_{}_{}.maze", maze.rows(), maze.cols(), maze.unit_shape);
-                self.save_as = std::path::Path::new(&self.folder).join(name).display().to_string();
-                self.play.code.clone_from(&code);
-                self.play.recorded = false;
-                self.session = Some(Session::challenge(maze, code, start, goal, &self.scheme));
+                self.library.save_as = std::path::Path::new(&self.library.folder).join(name).display().to_string();
+                self.forms.play.code.clone_from(&code);
+                self.forms.play.recorded = false;
+                self.session = Some(Session::challenge(maze, code, start, goal, &self.style.scheme));
                 self.race = None;
-                self.overwrite = None;
-                self.error = None;
+                self.library.overwrite = None;
+                self.prompts.error = None;
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => self.prompts.error = Some(error),
         }
     }
 
@@ -285,12 +285,12 @@ impl App {
             && let Some((start, goal)) = session.selection.endpoints()
         {
             let code = share::drawn_code(&session.canvas.maze, start, goal);
-            session.challenge = Some((code, start, goal));
-            self.play.recorded = false;
+            session.game.challenge = Some((code, start, goal));
+            self.forms.play.recorded = false;
         }
-        let Some((code, ..)) = &session.challenge else { return };
-        self.play.code.clone_from(code);
+        let Some((code, ..)) = &session.game.challenge else { return };
+        self.forms.play.code.clone_from(code);
         ctx.copy_text(code.clone());
-        self.notice = Some("Code copied.".to_owned());
+        self.prompts.notice = Some("Code copied.".to_owned());
     }
 }

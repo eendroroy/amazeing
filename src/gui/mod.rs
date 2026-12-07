@@ -187,47 +187,72 @@ enum Discard {
 #[cfg(target_arch = "wasm32")]
 type Dropped = (PathBuf, Vec<u8>);
 
-struct App {
-    confirm: Option<Discard>,
-    close_confirmed: bool,
-    /// Where the maze is drawn, for PNG snapshots.
-    canvas_area: egui::Rect,
-    captured: (Sender<capture::Saved>, Receiver<capture::Saved>),
-    /// Name and contents of a file dropped on the page, once the browser has read it.
-    #[cfg(target_arch = "wasm32")]
-    dropped: (Sender<Dropped>, Receiver<Dropped>),
-    notice: Option<String>,
-    tab: Tab,
-    folder: String,
-    files: Vec<PathBuf>,
-    session: Option<Session>,
-    settings: settings::Settings,
-    /// Where the settings are kept; none leaves them unsaved.
-    settings_file: Option<PathBuf>,
-    tool: Tool,
-    window: Option<Window>,
-    /// Solvers compared with the chosen one.
-    compare: Vec<SolverKind>,
-    /// The settings the shown grid was made from.
-    shown_grid: Option<panels::GridKey>,
-    race: Option<Race>,
-    play: PlayForm,
+/// What the side panels ask for before building, solving or playing.
+struct Forms {
     create: CreateForm,
     solve: SolveForm,
+    play: PlayForm,
+    /// Solvers compared with the chosen one.
+    compare: Vec<SolverKind>,
     /// Animation speed in trace steps per second.
     speed: f32,
-    save_as: String,
-    /// An existing file that a second press of Save will overwrite.
-    overwrite: Option<PathBuf>,
+    /// The settings the shown grid was made from.
+    shown_grid: Option<panels::GridKey>,
+}
+
+/// How the maze looks.
+struct Style {
     /// The `--colors` scheme, offered alongside the built-in themes.
     custom: Option<ColorScheme>,
     theme: String,
     scheme: ColorScheme,
     effects: Effects,
     show_perimeter: bool,
+}
+
+/// Maze files and presets on disk.
+struct Library {
+    folder: String,
+    files: Vec<PathBuf>,
+    save_as: String,
+    /// An existing file that a second press of Save will overwrite.
+    overwrite: Option<PathBuf>,
     presets: Vec<String>,
     preset_name: String,
+    /// Name and contents of a file dropped on the page, once the browser has read it.
+    #[cfg(target_arch = "wasm32")]
+    dropped: (Sender<Dropped>, Receiver<Dropped>),
+}
+
+/// Questions and messages waiting for the user.
+struct Prompts {
+    confirm: Option<Discard>,
+    close_confirmed: bool,
+    notice: Option<String>,
     error: Option<String>,
+}
+
+/// PNG snapshots of the maze.
+struct Snapshot {
+    /// Where the maze is drawn.
+    area: egui::Rect,
+    saved: (Sender<capture::Saved>, Receiver<capture::Saved>),
+}
+
+struct App {
+    tab: Tab,
+    session: Option<Session>,
+    race: Option<Race>,
+    tool: Tool,
+    window: Option<Window>,
+    settings: settings::Settings,
+    /// Where the settings are kept; none leaves them unsaved.
+    settings_file: Option<PathBuf>,
+    forms: Forms,
+    style: Style,
+    library: Library,
+    prompts: Prompts,
+    snapshot: Snapshot,
 }
 
 impl App {
@@ -243,38 +268,48 @@ impl App {
         let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
         let scheme = options.scheme.clone().unwrap_or_default();
         let mut app = Self {
-            confirm: None,
-            close_confirmed: false,
-            canvas_area: egui::Rect::NOTHING,
-            captured: channel(),
-            #[cfg(target_arch = "wasm32")]
-            dropped: channel(),
-            notice: None,
             tab: Tab::Build,
-            folder: folder.display().to_string(),
-            files: vec![],
             session: None,
-            settings,
-            settings_file: None,
+            race: None,
             tool: Tool::Start,
             window: None,
-            compare: vec![],
-            shown_grid: None,
-            race: None,
-            play: PlayForm::default(),
-            create: CreateForm::default(),
-            solve: SolveForm::default(),
-            speed: 200.0,
-            save_as: String::new(),
-            overwrite: None,
-            custom: options.scheme,
-            theme: theme.to_owned(),
-            scheme,
-            effects: Effects::default(),
-            presets: presets::folder().map(|f| presets::list(&f)).unwrap_or_default(),
-            preset_name: String::new(),
-            show_perimeter: false,
-            error: None,
+            settings,
+            settings_file: None,
+            forms: Forms {
+                create: CreateForm::default(),
+                solve: SolveForm::default(),
+                play: PlayForm::default(),
+                compare: vec![],
+                speed: 200.0,
+                shown_grid: None,
+            },
+            style: Style {
+                custom: options.scheme,
+                theme: theme.to_owned(),
+                scheme,
+                effects: Effects::default(),
+                show_perimeter: false,
+            },
+            library: Library {
+                folder: folder.display().to_string(),
+                files: vec![],
+                save_as: String::new(),
+                overwrite: None,
+                presets: presets::folder().map(|f| presets::list(&f)).unwrap_or_default(),
+                preset_name: String::new(),
+                #[cfg(target_arch = "wasm32")]
+                dropped: channel(),
+            },
+            prompts: Prompts {
+                confirm: None,
+                close_confirmed: false,
+                notice: None,
+                error: None,
+            },
+            snapshot: Snapshot {
+                area: egui::Rect::NOTHING,
+                saved: channel(),
+            },
         };
         app.list_files();
         if let Some(theme) = theme_wanted {
@@ -300,7 +335,7 @@ impl App {
     #[cfg(target_arch = "wasm32")]
     fn take_dropped_file(&mut self, ctx: &egui::Context) {
         if let Some(file) = ctx.input(|i| i.raw.dropped_files.first().cloned()) {
-            let (sender, context) = (self.dropped.0.clone(), ctx.clone());
+            let (sender, context) = (self.library.dropped.0.clone(), ctx.clone());
             wasm_bindgen_futures::spawn_local(async move {
                 if let Ok(bytes) = file.bytes_async().await {
                     let _ = sender.send((file.path().to_owned(), bytes));
@@ -308,23 +343,23 @@ impl App {
                 }
             });
         }
-        if let Ok((path, bytes)) = self.dropped.1.try_recv() {
+        if let Ok((path, bytes)) = self.library.dropped.1.try_recv() {
             if self.session.as_ref().is_some_and(|session| session.unsaved) {
-                self.error = Some("Save the current maze before dropping another.".to_owned());
+                self.prompts.error = Some("Save the current maze before dropping another.".to_owned());
                 return;
             }
             match crate::file::parse_maze(&String::from_utf8_lossy(&bytes)) {
                 Ok(maze) => self.show(path, maze),
-                Err(error) => self.error = Some(format!("invalid maze file '{}': {error}", path.display())),
+                Err(error) => self.prompts.error = Some(format!("invalid maze file '{}': {error}", path.display())),
             }
         }
     }
 
     fn current_settings(&self) -> settings::Settings {
         let mut settings = self.settings.clone();
-        settings.folder = Some(self.folder.clone());
-        if self.theme != themes::CUSTOM {
-            settings.theme = Some(self.theme.clone());
+        settings.folder = Some(self.library.folder.clone());
+        if self.style.theme != themes::CUSTOM {
+            settings.theme = Some(self.style.theme.clone());
         }
         settings
     }
@@ -332,7 +367,9 @@ impl App {
     /// Asks for a maze file and opens it.
     #[cfg(not(target_arch = "wasm32"))]
     fn open_dialog(&mut self, ctx: &egui::Context) {
-        let dialog = rfd::FileDialog::new().add_filter("Maze", &["maze"]).set_directory(&self.folder);
+        let dialog = rfd::FileDialog::new()
+            .add_filter("Maze", &["maze"])
+            .set_directory(&self.library.folder);
         if let Some(path) = dialog.pick_file() {
             self.request(ctx, Discard::Load(path));
         }
@@ -341,31 +378,31 @@ impl App {
     /// Asks where to save the maze. The dialog itself confirms replacing a file.
     #[cfg(not(target_arch = "wasm32"))]
     fn save_dialog(&mut self) {
-        let current = PathBuf::from(self.save_as.trim());
+        let current = PathBuf::from(self.library.save_as.trim());
         let name = current
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let dialog = rfd::FileDialog::new()
             .add_filter("Maze", &["maze"])
-            .set_directory(&self.folder)
+            .set_directory(&self.library.folder)
             .set_file_name(name);
         if let Some(path) = dialog.save_file() {
-            self.save_as = path.display().to_string();
-            self.overwrite = Some(path);
+            self.library.save_as = path.display().to_string();
+            self.library.overwrite = Some(path);
             self.save();
         }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     fn export_preset_dialog(&mut self) {
-        let name = format!("{}.toml", self.preset_name.trim());
+        let name = format!("{}.toml", self.library.preset_name.trim());
         let dialog = rfd::FileDialog::new().add_filter("Preset", &["toml"]).set_file_name(name);
         if let Some(path) = dialog.save_file() {
             let look = self.look();
-            match presets::save_to(&path, &self.create, &self.solve, &look) {
-                Ok(()) => self.notice = Some(format!("Exported {}", path.display())),
-                Err(error) => self.error = Some(error),
+            match presets::save_to(&path, &self.forms.create, &self.forms.solve, &look) {
+                Ok(()) => self.prompts.notice = Some(format!("Exported {}", path.display())),
+                Err(error) => self.prompts.error = Some(error),
             }
         }
     }
@@ -379,32 +416,32 @@ impl App {
     }
 
     fn list_files(&mut self) {
-        match maze_files(Path::new(&self.folder)) {
+        match maze_files(Path::new(&self.library.folder)) {
             Ok(files) => {
-                self.files = files;
-                self.error = None;
+                self.library.files = files;
+                self.prompts.error = None;
             }
             Err(error) => {
-                self.files.clear();
-                self.error = Some(error);
+                self.library.files.clear();
+                self.prompts.error = Some(error);
             }
         }
     }
 
     fn show(&mut self, path: PathBuf, maze: Maze) {
-        self.save_as = path.display().to_string();
-        self.session = Some(Session::open(path, maze, &self.scheme));
-        self.shown_grid = None;
+        self.library.save_as = path.display().to_string();
+        self.session = Some(Session::open(path, maze, &self.style.scheme));
+        self.forms.shown_grid = None;
         self.race = None;
-        self.overwrite = None;
-        self.error = None;
+        self.library.overwrite = None;
+        self.prompts.error = None;
     }
 
     /// Shows the maze at `path`; on failure the current one stays.
     fn load(&mut self, path: PathBuf) {
         match load_maze_from_file(&path) {
             Ok(maze) => self.show(path, maze),
-            Err(error) => self.error = Some(error),
+            Err(error) => self.prompts.error = Some(error),
         }
     }
 
@@ -414,23 +451,23 @@ impl App {
         match crate::file::parse_maze(text) {
             Ok(maze) => {
                 self.show(PathBuf::from(name), maze);
-                self.save_as = Path::new(&self.folder).join(name).display().to_string();
+                self.library.save_as = Path::new(&self.library.folder).join(name).display().to_string();
             }
-            Err(error) => self.error = Some(format!("invalid sample '{name}': {error}")),
+            Err(error) => self.prompts.error = Some(format!("invalid sample '{name}': {error}")),
         }
     }
 
     /// Carries out `action`, first asking if it would lose unsaved changes.
     fn request(&mut self, ctx: &egui::Context, action: Discard) {
         if self.session.as_ref().is_some_and(|session| session.unsaved) {
-            self.confirm = Some(action);
+            self.prompts.confirm = Some(action);
         } else {
             self.perform(ctx, action);
         }
     }
 
     fn perform(&mut self, ctx: &egui::Context, action: Discard) {
-        self.notice = None;
+        self.prompts.notice = None;
         match action {
             Discard::Load(path) => self.load(path),
             Discard::Sample(name) => self.open_sample(name),
@@ -440,14 +477,14 @@ impl App {
             Discard::Generate(animate) => self.generate_maze(animate),
             Discard::Challenge(code) => self.open_challenge(&code),
             Discard::Close => {
-                self.close_confirmed = true;
+                self.prompts.close_confirmed = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
     }
 
     fn confirm_dialog(&mut self, ctx: &egui::Context) {
-        let Some(action) = self.confirm.clone() else { return };
+        let Some(action) = self.prompts.confirm.clone() else { return };
         let mut answer = None;
         let modal = egui::Modal::new(egui::Id::unique("discard")).show(ctx, |ui| {
             ui.label("This maze has unsaved changes.");
@@ -464,7 +501,7 @@ impl App {
             answer = answer.or(Some(false));
         }
         if let Some(discard) = answer {
-            self.confirm = None;
+            self.prompts.confirm = None;
             if discard {
                 self.perform(ctx, action);
             }
@@ -473,32 +510,39 @@ impl App {
 
     /// Whether `path` may be written; an existing other file needs a second request.
     fn may_write(&mut self, path: &Path, own: bool) -> bool {
-        if path.exists() && !own && self.overwrite.as_deref() != Some(path) {
-            self.error = Some(format!("'{}' exists. Press again to overwrite it.", path.display()));
-            self.overwrite = Some(path.to_owned());
+        if path.exists() && !own && self.library.overwrite.as_deref() != Some(path) {
+            self.prompts.error = Some(format!("'{}' exists. Press again to overwrite it.", path.display()));
+            self.library.overwrite = Some(path.to_owned());
             return false;
         }
-        self.overwrite = None;
-        self.error = None;
+        self.library.overwrite = None;
+        self.prompts.error = None;
         true
     }
 
     fn export_svg(&mut self) {
-        let path = PathBuf::from(self.save_as.trim()).with_extension("svg");
+        let path = PathBuf::from(self.library.save_as.trim()).with_extension("svg");
         if self.session.is_none() || !self.may_write(&path, false) {
             return;
         }
         let Some(session) = &self.session else { return };
-        let svg = to_svg(&session.canvas.maze, &self.scheme, 1.0, self.show_perimeter, session.route(), &session.heat);
+        let svg = to_svg(
+            &session.canvas.maze,
+            &self.style.scheme,
+            1.0,
+            self.style.show_perimeter,
+            session.route(),
+            &session.view.heat,
+        );
         match write_bytes(&path, svg.as_bytes()) {
-            Ok(()) => self.notice = Some(format!("Exported {}", path.display())),
-            Err(error) => self.error = Some(format!("could not write '{}': {error}", path.display())),
+            Ok(()) => self.prompts.notice = Some(format!("Exported {}", path.display())),
+            Err(error) => self.prompts.error = Some(format!("could not write '{}': {error}", path.display())),
         }
     }
 
     /// Writes the picked solve as an animated GIF next to the maze, on a background thread.
     fn export_gif(&mut self) {
-        let path = PathBuf::from(self.save_as.trim()).with_extension("gif");
+        let path = PathBuf::from(self.library.save_as.trim()).with_extension("gif");
         let Some((maze, (source, destination))) = self
             .session
             .as_ref()
@@ -509,9 +553,9 @@ impl App {
         if !self.may_write(&path, false) {
             return;
         }
-        let (scheme, perimeter) = (self.scheme.clone(), self.show_perimeter);
-        let (options, done) = (self.solve.options(), self.captured.0.clone());
-        self.notice = Some("Writing the GIF…".to_owned());
+        let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
+        let (options, done) = (self.forms.solve.options(), self.snapshot.saved.0.clone());
+        self.prompts.notice = Some("Writing the GIF…".to_owned());
         in_background(move || {
             let style = animation::Style {
                 scheme: &scheme,
@@ -529,36 +573,36 @@ impl App {
         let millis = web_time::SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
         let maze = &session.canvas.maze;
         let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());
-        capture::save_png(ctx, self.canvas_area, PathBuf::from(name), self.captured.0.clone());
+        capture::save_png(ctx, self.snapshot.area, PathBuf::from(name), self.snapshot.saved.0.clone());
     }
 
     /// Shows a blank grid from the Build settings. Returns whether it could.
     fn new_grid(&mut self) -> bool {
-        let (shape, rows, cols) = (self.create.shape, self.create.rows, self.create.cols);
-        let session = match self.create.mask_image() {
-            Ok(None) => Ok(Session::blank(shape, rows, cols, &self.scheme)),
-            Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.scheme),
+        let (shape, rows, cols) = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
+        let session = match self.forms.create.mask_image() {
+            Ok(None) => Ok(Session::blank(shape, rows, cols, &self.style.scheme)),
+            Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.style.scheme),
             Err(error) => Err(error),
         };
         let session = match session {
             Ok(session) => session,
             Err(error) => {
-                self.error = Some(error);
+                self.prompts.error = Some(error);
                 return false;
             }
         };
         let name = format!("maze_{rows}_{cols}_{shape}.maze");
-        self.save_as = Path::new(&self.folder).join(name).display().to_string();
+        self.library.save_as = Path::new(&self.library.folder).join(name).display().to_string();
         self.session = Some(session);
-        self.shown_grid = Some(self.grid_key());
+        self.forms.shown_grid = Some(self.grid_key());
         self.race = None;
-        self.overwrite = None;
-        self.error = None;
+        self.library.overwrite = None;
+        self.prompts.error = None;
         true
     }
 
     fn save(&mut self) {
-        let path = PathBuf::from(self.save_as.trim());
+        let path = PathBuf::from(self.library.save_as.trim());
         let own = self
             .session
             .as_ref()
@@ -569,10 +613,10 @@ impl App {
         let Some(session) = &mut self.session else { return };
         match session.save(&path) {
             Ok(()) => {
-                self.notice = Some(format!("Saved {}", path.display()));
+                self.prompts.notice = Some(format!("Saved {}", path.display()));
                 self.list_files();
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => self.prompts.error = Some(error),
         }
     }
 
@@ -580,18 +624,18 @@ impl App {
     fn keep_settings(&mut self) {
         #[cfg(target_arch = "wasm32")]
         if let Err(error) = settings::store(&self.current_settings()) {
-            self.error = Some(error);
+            self.prompts.error = Some(error);
         }
         if let Some(path) = &self.settings_file
             && let Err(error) = settings::save(path, &self.current_settings())
         {
-            self.error = Some(error);
+            self.prompts.error = Some(error);
         }
     }
 
     fn set_theme(&mut self, name: &str) {
         let scheme = if name == themes::CUSTOM {
-            self.custom.clone()
+            self.style.custom.clone()
         } else {
             themes::bundled(name)
         };
@@ -602,56 +646,56 @@ impl App {
         if let Some(race) = &mut self.race {
             race.set_scheme(&scheme);
         }
-        self.scheme = scheme;
-        self.theme = name.to_owned();
+        self.style.scheme = scheme;
+        self.style.theme = name.to_owned();
     }
 
     fn save_preset(&mut self) {
         let Some(folder) = presets::folder() else {
-            self.error = Some("No configuration folder is available for presets.".to_owned());
+            self.prompts.error = Some("No configuration folder is available for presets.".to_owned());
             return;
         };
         let look = self.look();
-        let name = self.preset_name.trim();
-        match presets::save(&folder, name, &self.create, &self.solve, &look) {
+        let name = self.library.preset_name.trim();
+        match presets::save(&folder, name, &self.forms.create, &self.forms.solve, &look) {
             Ok(()) => {
-                self.presets = presets::list(&folder);
-                self.error = None;
+                self.library.presets = presets::list(&folder);
+                self.prompts.error = None;
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => self.prompts.error = Some(error),
         }
     }
 
     fn look(&self) -> Look {
         Look {
-            theme: self.theme.clone(),
-            effects: self.effects.clone(),
-            speed: self.speed,
-            perimeter: self.show_perimeter,
+            theme: self.style.theme.clone(),
+            effects: self.style.effects.clone(),
+            speed: self.forms.speed,
+            perimeter: self.style.show_perimeter,
         }
     }
 
     fn load_preset(&mut self, name: &str) {
         let Some(folder) = presets::folder() else { return };
         if self.apply_preset(presets::load(&folder, name)) {
-            self.preset_name = name.to_owned();
+            self.library.preset_name = name.to_owned();
         }
     }
 
     fn apply_preset(&mut self, read: Result<(CreateForm, SolveForm, Look), String>) -> bool {
         match read {
             Ok((create, solve, look)) => {
-                self.create = create;
-                self.solve = solve;
+                self.forms.create = create;
+                self.forms.solve = solve;
                 self.set_theme(&look.theme);
-                self.effects = look.effects;
-                self.speed = look.speed;
-                self.show_perimeter = look.perimeter;
-                self.error = None;
+                self.style.effects = look.effects;
+                self.forms.speed = look.speed;
+                self.style.show_perimeter = look.perimeter;
+                self.prompts.error = None;
                 true
             }
             Err(error) => {
-                self.error = Some(error);
+                self.prompts.error = Some(error);
                 false
             }
         }
@@ -749,7 +793,7 @@ impl App {
         let columns = if race.lanes.len() > 4 { 3 } else { 2 };
         let rows = race.lanes.len().div_ceil(columns);
         let size = egui::vec2(area.width() / columns as f32, area.height() / rows as f32);
-        let background = canvas::color(self.scheme.color_bg);
+        let background = canvas::color(self.style.scheme.color_bg);
         // Black or white, whichever reads on the theme's background.
         let text = if egui::Rgba::from(background).intensity() > 0.18 {
             egui::Color32::BLACK
@@ -784,7 +828,7 @@ impl App {
     /// Whether the primary button acts on cells instead of panning.
     fn drags_cells(&self) -> bool {
         match self.tab {
-            Tab::Play => self.session.as_ref().is_some_and(|session| session.play.is_some()),
+            Tab::Play => self.session.as_ref().is_some_and(|session| session.game.play.is_some()),
             Tab::Build | Tab::Solve => self.tool.edits(),
         }
     }
@@ -799,7 +843,7 @@ impl App {
                     race.paused = !race.paused;
                 }
                 let reset = ui.button("Reset (R)").clicked();
-                speed_slider(ui, &mut self.speed);
+                speed_slider(ui, &mut self.forms.speed);
                 if reset {
                     self.resolve();
                 }
@@ -822,9 +866,9 @@ impl App {
             if ui.button("Reset (R)").clicked() {
                 session.stop();
             }
-            speed_slider(ui, &mut self.speed);
-            if session.steps > 0 {
-                ui.label(format!("{} steps", session.steps));
+            speed_slider(ui, &mut self.forms.speed);
+            if session.view.steps > 0 {
+                ui.label(format!("{} steps", session.view.steps));
             }
             if let Some(message) = &session.message {
                 ui.label(message);
@@ -833,11 +877,11 @@ impl App {
     }
 
     fn status(&self, ui: &mut egui::Ui, cell: Option<(usize, usize)>) {
-        if let Some(error) = &self.error {
+        if let Some(error) = &self.prompts.error {
             ui.colored_label(ui.visuals().error_fg_color, error);
             return;
         }
-        if let Some(notice) = &self.notice
+        if let Some(notice) = &self.prompts.notice
             && cell.is_none()
         {
             ui.label(notice);
@@ -883,33 +927,33 @@ impl App {
             self.settings.set_window([size.x, size.y]);
         }
         if ui.input(|i| i.viewport().close_requested())
-            && !self.close_confirmed
+            && !self.prompts.close_confirmed
             && self.session.as_ref().is_some_and(|session| session.unsaved)
         {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.confirm = Some(Discard::Close);
+            self.prompts.confirm = Some(Discard::Close);
         }
         // A GIF being written has no input to wake the window with.
-        if self.notice.as_deref() == Some("Writing the GIF…") {
+        if self.prompts.notice.as_deref() == Some("Writing the GIF…") {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
         }
-        if let Ok(saved) = self.captured.1.try_recv() {
+        if let Ok(saved) = self.snapshot.saved.1.try_recv() {
             match saved {
-                Ok(path) => self.notice = Some(format!("Saved {}", path.display())),
-                Err(error) => self.error = Some(error),
+                Ok(path) => self.prompts.notice = Some(format!("Saved {}", path.display())),
+                Err(error) => self.prompts.error = Some(error),
             }
         }
-        if self.confirm.is_none() {
+        if self.prompts.confirm.is_none() {
             self.shortcuts(ui);
         }
 
-        let options = self.solve.options();
+        let options = self.forms.solve.options();
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
-            session.tick(self.speed * elapsed, options);
+            session.tick(self.forms.speed * elapsed, options);
             if let Some(race) = &mut self.race {
-                race.tick(self.speed * elapsed, &session.selection);
+                race.tick(self.forms.speed * elapsed, &session.selection);
             }
         }
 
@@ -933,18 +977,18 @@ impl App {
         });
 
         let view = canvas::View {
-            perimeter: self.show_perimeter,
+            perimeter: self.style.show_perimeter,
             painting: self.drags_cells(),
-            effects: self.effects.options(),
+            effects: self.style.effects.options(),
             light: self
                 .session
                 .as_ref()
                 .and_then(Session::focus)
-                .filter(|_| !self.effects.0.is_empty())
+                .filter(|_| !self.style.effects.0.is_empty())
                 .map(|cell| Light {
                     cell,
                     time: ui.input(|i| i.time) as f32,
-                    glow: canvas::color(self.scheme.color_visiting_peak),
+                    glow: canvas::color(self.style.scheme.color_visiting_peak),
                 }),
         };
         let mut pointed = canvas::Pointed::default();
@@ -952,16 +996,16 @@ impl App {
             .frame(egui::Frame::NONE)
             .show(ui, |ui| match &mut self.session {
                 _ if self.race.is_some() => {
-                    self.canvas_area = ui.available_rect_before_wrap();
+                    self.snapshot.area = ui.available_rect_before_wrap();
                     pointed = self.show_race(ui, &view);
                 }
                 Some(session) => {
-                    self.canvas_area = ui.available_rect_before_wrap();
+                    self.snapshot.area = ui.available_rect_before_wrap();
                     pointed = session.canvas.show(ui, &view);
                 }
                 None => {
                     ui.painter()
-                        .rect_filled(ui.max_rect(), 0.0, canvas::color(self.scheme.color_bg));
+                        .rect_filled(ui.max_rect(), 0.0, canvas::color(self.style.scheme.color_bg));
                     ui.centered_and_justified(|ui| ui.label("No maze yet."));
                 }
             });
@@ -1070,7 +1114,7 @@ mod tests {
             launch: Launch::Open,
         };
         let mut app = App::new(options, remembered.clone());
-        assert_eq!((app.folder.as_str(), app.theme.as_str()), (folder.as_str(), "parchment"));
+        assert_eq!((app.library.folder.as_str(), app.style.theme.as_str()), (folder.as_str(), "parchment"));
         assert_eq!(app.current_settings(), remembered);
         app.set_theme("rose-day");
         assert_eq!(app.current_settings().theme.as_deref(), Some("rose-day"));
@@ -1080,7 +1124,7 @@ mod tests {
             scheme: Some(ColorScheme::default()),
             launch: Launch::Open,
         };
-        assert_eq!(App::new(given, remembered).theme, themes::CUSTOM);
+        assert_eq!(App::new(given, remembered).style.theme, themes::CUSTOM);
     }
 
     /// Lays out every panel once, without a window.
@@ -1107,31 +1151,31 @@ mod tests {
         app.export_gif();
         app.show(folder.join("m.maze"), Maze::new(crate::maze::UnitShape::Square, 4, 4, OPEN));
         app.export_gif();
-        assert!(app.notice.is_none(), "nothing to animate without both ends");
+        assert!(app.prompts.notice.is_none(), "nothing to animate without both ends");
 
-        let options = app.solve.options();
+        let options = app.forms.solve.options();
         let session = app.session.as_mut().unwrap();
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((3, 3), true, options);
         app.export_gif();
-        let written = app.captured.1.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
+        let written = app.snapshot.saved.1.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
         assert_eq!(written, Ok(folder.join("m.gif")));
         app.export_gif();
-        assert!(app.error.as_deref().unwrap().contains("exists"));
+        assert!(app.prompts.error.as_deref().unwrap().contains("exists"));
         std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
     fn comparisons_show_as_soon_as_they_are_added_or_removed() {
         let mut app = app();
-        (app.create.rows, app.create.cols) = (9, 9);
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
         app.new_grid();
         app.pick_end((0, 0), false);
         app.pick_end((8, 8), true);
         app.generate_maze(false);
         app.tab = Tab::Solve;
 
-        app.compare = vec![SolverKind::Dfs];
+        app.forms.compare = vec![SolverKind::Dfs];
         app.resolve();
         let race = app.race.as_ref().unwrap();
         assert!(race.instant && !race.is_running() && race.lanes.len() == 2);
@@ -1140,7 +1184,7 @@ mod tests {
             app.statistics_ui(ui);
         });
 
-        app.compare.clear();
+        app.forms.compare.clear();
         app.resolve();
         assert!(app.race.is_none());
     }
@@ -1152,20 +1196,20 @@ mod tests {
         app.show(PathBuf::from("r.maze"), maze());
         app.tab = Tab::Solve;
         app.start_race();
-        assert!(app.race.is_none() && app.error.is_some());
+        assert!(app.race.is_none() && app.prompts.error.is_some());
 
-        let options = app.solve.options();
+        let options = app.forms.solve.options();
         let session = app.session.as_mut().unwrap();
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((4, 4), true, options);
-        app.compare = SolverKind::value_variants()[1..4].to_vec();
-        app.solve.solver = SolverKind::value_variants()[0];
+        app.forms.compare = SolverKind::value_variants()[1..4].to_vec();
+        app.forms.solve.solver = SolverKind::value_variants()[0];
         app.start_race();
         assert_eq!(app.race.as_ref().unwrap().lanes.len(), 4);
         let view = canvas::View {
             perimeter: true,
             painting: false,
-            effects: app.effects.options(),
+            effects: app.style.effects.options(),
             light: None,
         };
         egui::__run_test_ui(|ui| {
@@ -1184,7 +1228,7 @@ mod tests {
         app.show(PathBuf::from("p.maze"), Maze::new(crate::maze::UnitShape::Square, 3, 3, OPEN));
         app.tab = Tab::Play;
         assert!(!app.drags_cells());
-        let options = app.solve.options();
+        let options = app.forms.solve.options();
         let session = app.session.as_mut().unwrap();
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((2, 2), true, options);
@@ -1192,9 +1236,9 @@ mod tests {
         assert!(app.drags_cells());
         egui::__run_test_ui(|ui| app.play_tab(ui));
 
-        app.create.mask = "/no/such/mask.png".to_owned();
+        app.forms.create.mask = "/no/such/mask.png".to_owned();
         app.new_grid();
-        assert!(app.error.is_some());
+        assert!(app.prompts.error.is_some());
         assert!(!app.session.as_ref().unwrap().draft);
     }
 
@@ -1214,22 +1258,22 @@ mod tests {
         egui::__run_test_ui(|ui| app.play_tab(ui));
 
         app.open_challenge("nonsense");
-        assert!(app.error.is_some() && app.session.is_some(), "the maze stays");
+        assert!(app.prompts.error.is_some() && app.session.is_some(), "the maze stays");
     }
 
     #[test]
     fn built_in_samples_open_from_anywhere_and_save_into_the_folder() {
         let mut app = app();
         let folder = std::env::temp_dir();
-        app.folder = folder.display().to_string();
+        app.library.folder = folder.display().to_string();
         let ctx = egui::Context::default();
         for name in crate::samples::names() {
             app.perform(&ctx, Discard::Sample(name));
             let session = app.session.as_ref().unwrap();
             assert_eq!(session.path.as_deref(), Some(Path::new(name)));
-            assert!(!session.unsaved && !session.draft && app.error.is_none(), "{name}");
+            assert!(!session.unsaved && !session.draft && app.prompts.error.is_none(), "{name}");
             assert_eq!(app.title().as_deref(), Some(name));
-            assert_eq!(PathBuf::from(&app.save_as), folder.join(name));
+            assert_eq!(PathBuf::from(&app.library.save_as), folder.join(name));
         }
         // Saving asks where rather than writing beside wherever the app was started.
         app.save_or_ask();
@@ -1239,7 +1283,7 @@ mod tests {
     #[test]
     fn the_title_names_the_file_and_the_playback_row_wraps() {
         let mut app = app();
-        (app.create.rows, app.create.cols) = (9, 9);
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
         app.new_grid();
         assert_eq!(app.title().as_deref(), Some("Untitled"));
         app.generate_maze(false);
@@ -1250,7 +1294,7 @@ mod tests {
         // In a window 800 points wide, the row beside the side panel and the tools is this wide.
         const ROW: f32 = 800.0 - SIDE_WIDTH - 60.0 - 16.0;
         let session = app.session.as_mut().unwrap();
-        session.steps = 401;
+        session.view.steps = 401;
         session.message = Some("The goal could not be opened, so the cell farthest from the start is the goal.".into());
         let mut width = 0.0;
         egui::__run_test_ui(|ui| {
@@ -1269,16 +1313,16 @@ mod tests {
         const CONTENT_WIDTH: f32 = SIDE_WIDTH - 16.0;
         let mut app = app();
         app.show(PathBuf::from("w.maze"), Maze::new(crate::maze::UnitShape::Square, 5, 5, OPEN));
-        let options = app.solve.options();
+        let options = app.forms.solve.options();
         let session = app.session.as_mut().unwrap();
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((4, 4), true, options);
-        app.solve.solver = SolverKind::WeightedAStar;
-        app.compare = vec![SolverKind::Bfs];
+        app.forms.solve.solver = SolverKind::WeightedAStar;
+        app.forms.compare = vec![SolverKind::Bfs];
         app.start_race();
         let draft = |app: &mut App| {
-            app.create.rows = 9;
-            app.create.cols = 9;
+            app.forms.create.rows = 9;
+            app.forms.create.cols = 9;
             app.new_grid();
         };
         let check = |app: &mut App, tabs: &[Tab]| {
@@ -1303,7 +1347,7 @@ mod tests {
     #[test]
     fn generate_works_again_and_again_and_asks_only_after_drawing() {
         let mut app = app();
-        (app.create.rows, app.create.cols) = (9, 9);
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
         let ctx = egui::Context::default();
         app.new_grid();
         assert!(app.build_refusal().is_none(), "no picks are needed");
@@ -1316,7 +1360,7 @@ mod tests {
         for _ in 0..2 {
             app.request_unless_replaceable(&ctx, Discard::Generate(false));
             let session = app.session.as_ref().unwrap();
-            assert!(app.confirm.is_none() && !session.draft && session.selection.sources.len() == 1);
+            assert!(app.prompts.confirm.is_none() && !session.draft && session.selection.sources.len() == 1);
         }
         let session = app.session.as_mut().unwrap();
         let wall = (0, 0);
@@ -1331,7 +1375,7 @@ mod tests {
         session.redo();
         assert_eq!(session.canvas.maze.data[0][0], value);
         app.request_unless_replaceable(&ctx, Discard::Generate(false));
-        assert!(app.confirm.is_some(), "drawing would be lost");
+        assert!(app.prompts.confirm.is_some(), "drawing would be lost");
     }
 
     #[test]
@@ -1349,22 +1393,22 @@ mod tests {
     fn panels_draw_in_every_state() {
         let mut app = app();
         draw(&mut app);
-        app.create.rows = 9;
-        app.create.cols = 9;
+        app.forms.create.rows = 9;
+        app.forms.create.cols = 9;
         app.new_grid();
         draw(&mut app);
 
         let session = app.session.as_mut().unwrap();
         session.pick_for_generation((4, 4), false);
-        session.animate_generate(app.create.next_options());
+        session.animate_generate(app.forms.create.next_options());
         session.toggle_pause();
         draw(&mut app);
 
         let maze = Maze::new(crate::maze::UnitShape::Square, 4, 4, OPEN);
         app.show(PathBuf::from("open.maze"), maze);
-        app.solve.heatmap = Some(crate::engine::HeatKind::Order);
-        app.solve.all_paths = true;
-        let options = app.solve.options();
+        app.forms.solve.heatmap = Some(crate::engine::HeatKind::Order);
+        app.forms.solve.all_paths = true;
+        let options = app.forms.solve.options();
         let session = app.session.as_mut().unwrap();
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((3, 3), true, options);

@@ -54,14 +54,14 @@ impl App {
             self.tool = Tool::Start;
         }
         let Some(session) = &mut self.session else { return };
-        if before == Tab::Play && session.play.is_some() {
+        if before == Tab::Play && session.game.play.is_some() {
             session.stop();
         }
         if self.tab == Tab::Play && session.selection.endpoints().is_none() {
             session.pick_challenge_ends();
         }
         if self.tab == Tab::Solve && !session.is_running() {
-            session.solve(self.solve.options());
+            session.solve(self.forms.solve.options());
         }
         self.show_comparison();
     }
@@ -71,9 +71,9 @@ impl App {
         self.race = None;
         if let Some(session) = &mut self.session
             && !session.is_running()
-            && session.play.is_none()
+            && session.game.play.is_none()
         {
-            session.solve(self.solve.options());
+            session.solve(self.forms.solve.options());
         }
         self.show_comparison();
     }
@@ -87,17 +87,19 @@ impl App {
 
     /// Shows the compared solvers' routes side by side, without waiting for Watch.
     fn show_comparison(&mut self) {
-        if self.tab != Tab::Solve || self.compare.is_empty() {
+        if self.tab != Tab::Solve || self.forms.compare.is_empty() {
             return;
         }
         let solvers = self.solvers();
         let Some(session) = &self.session else { return };
-        if session.draft || session.is_running() || session.play.is_some() {
+        if session.draft || session.is_running() || session.game.play.is_some() {
             return;
         }
         let maze = &session.canvas.maze;
         // Without both ends there is nothing to compare yet.
-        if let Ok(mut race) = Race::new(maze, &session.selection, &solvers, self.solve.options(), &self.scheme) {
+        if let Ok(mut race) =
+            Race::new(maze, &session.selection, &solvers, self.forms.solve.options(), &self.style.scheme)
+        {
             race.settle(maze, &session.selection);
             self.race = Some(race);
         }
@@ -105,18 +107,18 @@ impl App {
 
     pub(super) fn grid_key(&self) -> GridKey {
         (
-            self.create.shape,
-            self.create.rows,
-            self.create.cols,
-            self.create.mask.trim().to_owned(),
-            self.create.mask_data.as_ref().map_or(0, Vec::len),
+            self.forms.create.shape,
+            self.forms.create.rows,
+            self.forms.create.cols,
+            self.forms.create.mask.trim().to_owned(),
+            self.forms.create.mask_data.as_ref().map_or(0, Vec::len),
         )
     }
 
     /// Asks only when hand drawing would be lost; a seed brings a generated maze back.
     pub(super) fn request_unless_replaceable(&mut self, ctx: &egui::Context, action: Discard) {
-        if self.session.as_ref().is_some_and(|s| s.unsaved && s.edited) {
-            self.confirm = Some(action);
+        if self.session.as_ref().is_some_and(|s| s.unsaved && s.editor.edited) {
+            self.prompts.confirm = Some(action);
         } else {
             self.perform(ctx, action);
         }
@@ -125,12 +127,12 @@ impl App {
     /// Why Generate cannot run, if it cannot. Without picks it starts near the middle, and only a
     /// generator that heads for the goal needs one picked.
     pub(super) fn build_refusal(&self) -> Option<String> {
-        let options = self.create.options();
+        let options = self.forms.create.options();
         let generator = options.generator;
         let session = self
             .session
             .as_ref()
-            .filter(|_| self.shown_grid.as_ref() == Some(&self.grid_key()));
+            .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         if let Some(session) = session {
             if session.is_running() {
                 return Some("A run is in progress; Reset stops it.".to_owned());
@@ -161,7 +163,7 @@ impl App {
         let session = self
             .session
             .as_ref()
-            .filter(|_| self.shown_grid.as_ref() == Some(&self.grid_key()));
+            .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         let selection = session.map(|session| &session.selection);
         let started = selection.is_some_and(|selection| !selection.sources.is_empty());
         let aimed = selection.is_some_and(|selection| selection.destination.is_some());
@@ -175,12 +177,12 @@ impl App {
 
     /// Makes a maze from the settings, making the blank grid first if need be.
     pub(super) fn generate_maze(&mut self, animate: bool) {
-        self.notice = None;
+        self.prompts.notice = None;
         let reuse =
-            self.shown_grid.as_ref() == Some(&self.grid_key()) && self.session.as_ref().is_some_and(|s| s.draft);
+            self.forms.shown_grid.as_ref() == Some(&self.grid_key()) && self.session.as_ref().is_some_and(|s| s.draft);
         if !reuse {
             // Picks carry over to a grid of the same make; a goal the app chose is chosen again.
-            let picks = (self.shown_grid.as_ref() == Some(&self.grid_key()))
+            let picks = (self.forms.shown_grid.as_ref() == Some(&self.grid_key()))
                 .then(|| self.session.as_ref().map(|s| (s.selection.clone(), s.auto_goal)))
                 .flatten();
             if !self.new_grid() {
@@ -201,15 +203,15 @@ impl App {
         {
             session.pick_for_generation((start.row, start.col), false);
         }
-        let generator = self.create.generator;
+        let generator = self.forms.create.generator;
         if session.selection.sources.is_empty()
             || (generator.needs_destination() && session.selection.destination.is_none())
         {
             return;
         }
-        let options = self.create.next_options();
+        let options = self.forms.create.next_options();
         if let Some(reason) = options.generator.refusal(&session.canvas.maze, session.selection.sources.len()) {
-            self.error = Some(format!("{} {reason}.", options.generator));
+            self.prompts.error = Some(format!("{} {reason}.", options.generator));
         } else if animate {
             session.animate_generate(options);
         } else {
@@ -218,17 +220,17 @@ impl App {
     }
 
     fn build_tab(&mut self, ui: &mut egui::Ui) {
-        let before = (self.create.shape, self.create.rows, self.create.cols);
-        self.create.shape_ui(ui);
+        let before = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
+        self.forms.create.shape_ui(ui);
         let session = self
             .session
             .as_ref()
-            .filter(|_| self.shown_grid.as_ref() == Some(&self.grid_key()));
+            .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         let maze = session.map(|s| (&s.canvas.maze, s.selection.sources.len()));
-        pickers::generator(ui, &mut self.create.generator, maze);
-        self.create.seed_ui(ui);
-        self.create.routes_ui(ui);
-        let changed = self.create.changed_options();
+        pickers::generator(ui, &mut self.forms.create.generator, maze);
+        self.forms.create.seed_ui(ui);
+        self.forms.create.routes_ui(ui);
+        let changed = self.forms.create.changed_options();
         let title = if changed == 0 {
             "More options".to_owned()
         } else {
@@ -236,18 +238,18 @@ impl App {
         };
         egui::CollapsingHeader::new(title)
             .id_salt("build more")
-            .show(ui, |ui| self.create.more_ui(ui));
+            .show(ui, |ui| self.forms.create.more_ui(ui));
         if let Some(reason) = self.build_refusal() {
             ui.label(reason);
         } else if let Some(hint) = self.build_hint() {
             ui.weak(hint);
         }
         // A new shape or size shows at once, unless hand drawing would be lost.
-        let resized = before != (self.create.shape, self.create.rows, self.create.cols);
+        let resized = before != (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
         let free = self
             .session
             .as_ref()
-            .is_none_or(|s| !s.is_running() && !(s.unsaved && s.edited));
+            .is_none_or(|s| !s.is_running() && !(s.unsaved && s.editor.edited));
         if resized && free {
             self.new_grid();
         }
@@ -280,7 +282,9 @@ impl App {
 
     /// The chosen solver and those compared with it.
     fn solvers(&self) -> Vec<SolverKind> {
-        std::iter::once(self.solve.solver).chain(self.compare.iter().copied()).collect()
+        std::iter::once(self.forms.solve.solver)
+            .chain(self.forms.compare.iter().copied())
+            .collect()
     }
 
     pub(super) fn start_race(&mut self) {
@@ -288,27 +292,27 @@ impl App {
         let Some(session) = &mut self.session else { return };
         session.stop();
         let maze = &session.canvas.maze;
-        match Race::new(maze, &session.selection, &solvers, self.solve.options(), &self.scheme) {
+        match Race::new(maze, &session.selection, &solvers, self.forms.solve.options(), &self.style.scheme) {
             Ok(race) => {
                 self.race = Some(race);
-                self.error = None;
+                self.prompts.error = None;
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => self.prompts.error = Some(error),
         }
     }
 
     pub(super) fn watch_solve(&mut self) {
-        if !self.compare.is_empty() {
+        if !self.forms.compare.is_empty() {
             self.start_race();
         } else if let Some(session) = &mut self.session {
-            session.animate_solve(self.solve.options());
+            session.animate_solve(self.forms.solve.options());
         }
     }
 
     pub(super) fn solve_tab(&mut self, ui: &mut egui::Ui) {
-        let mut changed = self.solve.solver_ui(ui);
+        let mut changed = self.forms.solve.solver_ui(ui);
         let mut removed = None;
-        for (index, solver) in self.compare.iter_mut().enumerate() {
+        for (index, solver) in self.forms.compare.iter_mut().enumerate() {
             ui.horizontal(|ui| {
                 changed |= pickers::solver(ui, egui::ComboBox::from_id_salt(("compare", index)), solver);
                 if ui.button("×").on_hover_text("Stop comparing this one").clicked() {
@@ -317,18 +321,18 @@ impl App {
             });
         }
         if let Some(index) = removed {
-            self.compare.remove(index);
+            self.forms.compare.remove(index);
             changed = true;
         }
-        let room = self.compare.len() + 1 < MAX_LANES;
+        let room = self.forms.compare.len() + 1 < MAX_LANES;
         if ui.add_enabled(room, egui::Button::new("+ Compare another")).clicked() {
             let used = self.solvers();
             let next = SolverKind::value_variants().iter().find(|s| !used.contains(s));
-            self.compare.extend(next);
+            self.forms.compare.extend(next);
             changed = true;
         }
-        let others = self.compare.clone();
-        changed |= self.solve.settings_ui(ui, &others);
+        let others = self.forms.compare.clone();
+        changed |= self.forms.solve.settings_ui(ui, &others);
         if changed {
             self.resolve();
         }
@@ -338,7 +342,7 @@ impl App {
 
     pub(super) fn results_ui(&mut self, ui: &mut egui::Ui) {
         let solvers = self.solvers();
-        let options = self.solve.options();
+        let options = self.forms.solve.options();
         let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
             ui.weak("Generate or open a maze to solve it.");
             return;
@@ -347,8 +351,14 @@ impl App {
             ui.weak("Set a start and a goal with the tools beside the maze.");
             return;
         };
-        if !session.compared.iter().map(|(solver, _)| *solver).eq(solvers.iter().copied()) {
-            session.compared = solvers
+        if !session
+            .view
+            .compared
+            .iter()
+            .map(|(solver, _)| *solver)
+            .eq(solvers.iter().copied())
+        {
+            session.view.compared = solvers
                 .iter()
                 .map(|&solver| {
                     let options = crate::engine::SolveOptions { solver, ..options };
@@ -364,7 +374,7 @@ impl App {
                     ui.strong(heading);
                 }
                 ui.end_row();
-                for (index, (solver, report)) in session.compared.iter().enumerate() {
+                for (index, (solver, report)) in session.view.compared.iter().enumerate() {
                     let place = race.and_then(|race| race.lanes.get(index)?.place);
                     let name = place.map_or(solver.to_string(), |place| format!("{place}. {solver}"));
                     // Long solver names must not widen the panel.
@@ -387,7 +397,7 @@ impl App {
         let race = self.race.as_ref().filter(|race| !race.instant);
         let Some(session) = &mut self.session else { return };
         let stats = session.maze_stats();
-        if session.compared.is_empty() {
+        if session.view.compared.is_empty() {
             ui.weak("Pick a start and a goal on Solve to see how the solvers do.");
         } else {
             let open = stats.map_or(0, |stats| stats.open);
@@ -395,13 +405,13 @@ impl App {
             egui::ScrollArea::horizontal().id_salt("statistics").show(ui, |ui| {
                 egui::Grid::new("statistics table").striped(true).show(ui, |ui| {
                     ui.strong("");
-                    for (solver, _) in &session.compared {
+                    for (solver, _) in &session.view.compared {
                         ui.strong(solver.to_string());
                     }
                     ui.end_row();
                     let mut row = |name: &str, value: &dyn Fn(usize, &SolveReport) -> String| {
                         ui.label(name);
-                        for (index, (_, report)) in session.compared.iter().enumerate() {
+                        for (index, (_, report)) in session.view.compared.iter().enumerate() {
                             ui.label(value(index, report));
                         }
                         ui.end_row();
@@ -437,7 +447,7 @@ impl App {
             });
         }
         let Some(stats) = stats else { return };
-        let solution = session.report.as_ref().map(|report| report.solution);
+        let solution = session.view.report.as_ref().map(|report| report.solution);
         ui.separator();
         ui.strong("About this maze");
         egui::Grid::new("about").striped(true).show(ui, |ui| {
@@ -472,7 +482,7 @@ impl App {
 
     /// The cell under a click, for the Start and Goal tools.
     pub(super) fn pick_end(&mut self, cell: (usize, usize), goal: bool) {
-        let options = self.solve.options();
+        let options = self.forms.solve.options();
         let Some(session) = &mut self.session else { return };
         let ends = session.selection.endpoints();
         if self.tab == Tab::Build && session.draft {

@@ -83,7 +83,7 @@ impl App {
     pub(super) fn save_or_ask(&mut self) {
         let own = self.session.as_ref().and_then(|s| s.path.clone());
         match own {
-            Some(path) if path.display().to_string() == self.save_as => self.save(),
+            Some(path) if path.display().to_string() == self.library.save_as => self.save(),
             _ => self.window = Some(Window::Save),
         }
     }
@@ -194,23 +194,23 @@ impl App {
     }
 
     pub(super) fn view_menu(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(&mut self.show_perimeter, "Perimeter");
+        ui.checkbox(&mut self.style.show_perimeter, "Perimeter");
         ui.menu_button("Heatmap", |ui| {
-            let before = self.solve.heatmap;
+            let before = self.forms.solve.heatmap;
             for (kind, name) in
                 [(None, "off"), (Some(HeatKind::Order), "visit order"), (Some(HeatKind::Distance), "distance")]
             {
-                ui.radio_value(&mut self.solve.heatmap, kind, name);
+                ui.radio_value(&mut self.forms.solve.heatmap, kind, name);
             }
-            if self.solve.heatmap != before {
+            if self.forms.solve.heatmap != before {
                 self.resolve();
             }
         });
         ui.menu_button("Theme", |ui| {
             let mut theme = None;
-            let custom = self.custom.is_some().then_some(themes::CUSTOM);
+            let custom = self.style.custom.is_some().then_some(themes::CUSTOM);
             for name in custom.into_iter().chain(themes::names()) {
-                if ui.radio(self.theme == name, name).clicked() {
+                if ui.radio(self.style.theme == name, name).clicked() {
                     theme = Some(name);
                 }
             }
@@ -220,12 +220,12 @@ impl App {
         });
         ui.menu_button("Effects", |ui| {
             for effect in ArgEffect::value_variants() {
-                let mut on = self.effects.0.contains(effect);
+                let mut on = self.style.effects.0.contains(effect);
                 if ui.checkbox(&mut on, effect.to_string()).changed() {
                     if on {
-                        self.effects.0.push(effect.clone());
+                        self.style.effects.0.push(effect.clone());
                     } else {
-                        self.effects.0.retain(|e| e != effect);
+                        self.style.effects.0.retain(|e| e != effect);
                     }
                 }
             }
@@ -245,7 +245,7 @@ impl App {
         if !self.tools().any(|(tool, ..)| tool == self.tool) {
             self.tool = Tool::Start;
         }
-        let walking = self.tab == Tab::Play && self.session.as_ref().is_some_and(|s| s.play.is_some());
+        let walking = self.tab == Tab::Play && self.session.as_ref().is_some_and(|s| s.game.play.is_some());
         for (tool, name, key) in self.tools() {
             // Each group of tools is set apart: moving, picking and drawing.
             if matches!(tool, Tool::Start | Tool::Open) {
@@ -278,7 +278,7 @@ impl App {
                 "Racing the solvers. Reset (R) stops."
             };
         }
-        if self.tab == Tab::Play && session.play.is_some() {
+        if self.tab == Tab::Play && session.game.play.is_some() {
             return "Drag over neighbouring cells, or use the arrow keys.";
         }
         match self.tool {
@@ -338,7 +338,7 @@ impl App {
 
     fn library_ui(&mut self, ui: &mut egui::Ui) -> bool {
         ui.label("Folder");
-        let edited = ui.text_edit_singleline(&mut self.folder).lost_focus();
+        let edited = ui.text_edit_singleline(&mut self.library.folder).lost_focus();
         if edited && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             self.list_files();
         }
@@ -346,10 +346,10 @@ impl App {
         let mut chosen = None;
         let current = self.session.as_ref().and_then(|session| session.path.as_ref());
         egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-            if self.files.is_empty() {
+            if self.library.files.is_empty() {
                 ui.weak("No .maze files here. You can also drop a file on the window.");
             }
-            for path in &self.files {
+            for path in &self.library.files {
                 let name = path.file_stem().unwrap_or_default().to_string_lossy();
                 if ui.selectable_label(current == Some(path), name).clicked() {
                     chosen = Some(path.clone());
@@ -367,20 +367,20 @@ impl App {
     }
 
     fn save_ui(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.add(egui::TextEdit::singleline(&mut self.save_as).desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::singleline(&mut self.library.save_as).desired_width(f32::INFINITY));
         let mut saved = false;
         ui.horizontal(|ui| {
             if ui.add_enabled(self.savable(), egui::Button::new("Save")).clicked() {
                 self.save();
-                saved = self.error.is_none();
+                saved = self.prompts.error.is_none();
             }
             #[cfg(not(target_arch = "wasm32"))]
             if ui.button("Choose…").clicked() {
                 self.save_dialog();
-                saved = self.error.is_none();
+                saved = self.prompts.error.is_none();
             }
         });
-        if let Some(error) = &self.error {
+        if let Some(error) = &self.prompts.error {
             ui.colored_label(ui.visuals().error_fg_color, error);
         }
         saved
@@ -388,16 +388,16 @@ impl App {
 
     fn presets_ui(&mut self, ui: &mut egui::Ui) {
         let mut chosen = None;
-        for name in &self.presets {
-            if ui.selectable_label(*name == self.preset_name, name).clicked() {
+        for name in &self.library.presets {
+            if ui.selectable_label(*name == self.library.preset_name, name).clicked() {
                 chosen = Some(name.clone());
             }
         }
         if let Some(name) = chosen {
             self.load_preset(&name);
         }
-        ui.add(egui::TextEdit::singleline(&mut self.preset_name).hint_text("Preset name"));
-        let named = !self.preset_name.trim().is_empty();
+        ui.add(egui::TextEdit::singleline(&mut self.library.preset_name).hint_text("Preset name"));
+        let named = !self.library.preset_name.trim().is_empty();
         if ui.add_enabled(named, egui::Button::new("Save preset")).clicked() {
             self.save_preset();
         }
@@ -415,14 +415,14 @@ impl App {
 
     fn code_ui(&mut self, ui: &mut egui::Ui) -> bool {
         ui.add(
-            egui::TextEdit::singleline(&mut self.play.code)
+            egui::TextEdit::singleline(&mut self.forms.play.code)
                 .hint_text("Code")
                 .desired_width(f32::INFINITY),
         );
-        let filled = !self.play.code.trim().is_empty();
+        let filled = !self.forms.play.code.trim().is_empty();
         let open = ui.add_enabled(filled, egui::Button::new("Open")).clicked();
         if open {
-            self.challenge(ui.ctx(), self.play.code.clone());
+            self.challenge(ui.ctx(), self.forms.play.code.clone());
         }
         open
     }

@@ -57,32 +57,26 @@ pub(super) enum Run {
     Solving(Solving),
 }
 
-pub(super) struct Session {
-    pub(super) canvas: Canvas,
-    /// The file the maze was loaded from or last saved to.
-    pub(super) path: Option<PathBuf>,
-    pub(super) selection: Selection,
-    /// Whether the goal was chosen by the app rather than picked, so a new maze may choose again.
-    pub(super) auto_goal: bool,
-    /// A blank grid waiting to be generated.
-    pub(super) draft: bool,
-    /// Whether the maze differs from the file at `path`.
-    pub(super) unsaved: bool,
+/// Hand edits of the maze, to take back and do again.
+#[derive(Default)]
+pub(super) struct Editor {
+    /// Earlier values of the cells changed by each paint stroke.
+    undo: Vec<Vec<Before>>,
+    /// Strokes taken back, to be done again.
+    redo: Vec<Vec<Before>>,
+    /// Whether the last undo entry is still being painted.
+    stroke_open: bool,
+    /// Whether the maze holds drawing by hand that is not saved.
+    pub(super) edited: bool,
+}
+
+/// A run being shown, or the results of the last one.
+pub(super) struct RunView {
     pub(super) run: Run,
     /// The route following the selection, when no animation is shown.
     live: LiveSolve,
     /// The maze as it was before an animated generation.
     before_run: Option<Maze>,
-    /// Earlier values of the cells changed by each paint stroke.
-    undo: Vec<Vec<Before>>,
-    /// Strokes taken back, to be done again.
-    redo: Vec<Vec<Before>>,
-    /// Whether the maze holds drawing by hand that is not saved.
-    pub(super) edited: bool,
-    /// Reports of the solvers being compared; cleared with the route.
-    pub(super) compared: Vec<(SolverKind, SolveReport)>,
-    /// Whether the last undo entry is still being painted.
-    stroke_open: bool,
     /// Fraction of a trace step carried between frames.
     budget: f32,
     pub(super) steps: usize,
@@ -94,6 +88,30 @@ pub(super) struct Session {
     pub(super) report: Option<SolveReport>,
     /// Heatmap levels of the shown solve.
     pub(super) heat: Heat,
+    /// Reports of the solvers being compared; cleared with the route.
+    pub(super) compared: Vec<(SolverKind, SolveReport)>,
+}
+
+impl Default for RunView {
+    fn default() -> Self {
+        Self {
+            run: Run::Idle,
+            live: LiveSolve::default(),
+            before_run: None,
+            budget: 0.0,
+            steps: 0,
+            owed: 0,
+            history: History::default(),
+            report: None,
+            heat: vec![],
+            compared: vec![],
+        }
+    }
+}
+
+/// A walk by hand and what makes it harder.
+#[derive(Default)]
+pub(super) struct PlayState {
     /// A walk by hand between the picked cells.
     pub(super) play: Option<Play>,
     /// When the walk began and, once it reached the goal, how long it took.
@@ -106,6 +124,22 @@ pub(super) struct Session {
     fog: Option<usize>,
     /// The code of this maze and the ends it is meant to be played between.
     pub(super) challenge: Option<(String, Node, Node)>,
+}
+
+pub(super) struct Session {
+    pub(super) canvas: Canvas,
+    /// The file the maze was loaded from or last saved to.
+    pub(super) path: Option<PathBuf>,
+    pub(super) selection: Selection,
+    /// Whether the goal was chosen by the app rather than picked, so a new maze may choose again.
+    pub(super) auto_goal: bool,
+    /// A blank grid waiting to be generated.
+    pub(super) draft: bool,
+    /// Whether the maze differs from the file at `path`.
+    pub(super) unsaved: bool,
+    pub(super) editor: Editor,
+    pub(super) view: RunView,
+    pub(super) game: PlayState,
     /// Cached statistics of the maze; cleared when it changes.
     stats: Option<MazeStats>,
     pub(super) message: Option<String>,
@@ -120,27 +154,9 @@ impl Session {
             auto_goal: false,
             draft,
             unsaved: false,
-            run: Run::Idle,
-            live: LiveSolve::default(),
-            before_run: None,
-            undo: vec![],
-            redo: vec![],
-            edited: false,
-            compared: vec![],
-            stroke_open: false,
-            budget: 0.0,
-            steps: 0,
-            owed: 0,
-            history: History::default(),
-            report: None,
-            heat: vec![],
-            play: None,
-            clock: None,
-            modes: Modes::default(),
-            trail: vec![],
-            rival: None,
-            fog: None,
-            challenge: None,
+            editor: Editor::default(),
+            view: RunView::default(),
+            game: PlayState::default(),
             stats: None,
             message: None,
         }
@@ -185,28 +201,29 @@ impl Session {
         // The same maze and ends always get the same keys and chaser.
         let place = |node: Node| (node.row * maze.cols() + node.col) as u32;
         let seed = place(source).wrapping_mul(31).wrapping_add(place(destination));
-        play.keys = place_keys(maze, source, destination, self.modes.keys, seed);
+        play.keys = place_keys(maze, source, destination, self.game.modes.keys, seed);
         play.chaser = self
+            .game
             .modes
             .chaser
             .and_then(|solver| place_chaser(maze, solver, source, destination, seed));
-        if let Some((solver, pace)) = self.modes.rival {
+        if let Some((solver, pace)) = self.game.modes.rival {
             match tour(maze, solver, source, &play.keys, destination) {
-                Some(way) => self.rival = Some(Rival { way, pace, at: 0 }),
+                Some(way) => self.game.rival = Some(Rival { way, pace, at: 0 }),
                 None => {
                     self.message = Some(format!("{solver} finds no way through this maze."));
                     return;
                 }
             }
         }
-        self.play = Some(play);
-        self.clock = Some((Instant::now(), None));
+        self.game.play = Some(play);
+        self.game.clock = Some((Instant::now(), None));
         self.draw_play();
     }
 
     /// Whether the clock of a walk is still going.
     pub(super) fn walking(&self) -> bool {
-        self.play.is_some() && self.clock.is_some_and(|(_, taken)| taken.is_none())
+        self.game.play.is_some() && self.game.clock.is_some_and(|(_, taken)| taken.is_none())
     }
 
     /// Moves the rival to where it is `seconds` into the walk.
@@ -214,7 +231,7 @@ impl Session {
         if !self.walking() {
             return;
         }
-        let Some(rival) = &mut self.rival else { return };
+        let Some(rival) = &mut self.game.rival else { return };
         let at = ((seconds * f64::from(rival.pace)) as usize).min(rival.way.len().saturating_sub(1));
         if at == rival.at {
             return;
@@ -228,12 +245,13 @@ impl Session {
 
     /// Colours the walk as it stands.
     fn draw_play(&mut self) {
-        let Some(play) = &self.play else { return };
+        let Some(play) = &self.game.play else { return };
         let mut marks = self.selection.marks();
-        marks.extend(self.trail.iter().map(|&node| (node, Mark::Traversed)));
+        marks.extend(self.game.trail.iter().map(|&node| (node, Mark::Traversed)));
         marks.extend(play.keys.iter().map(|&node| (node, Mark::Key)));
         marks.extend(
-            self.rival
+            self.game
+                .rival
                 .as_ref()
                 .and_then(|r| r.way.get(r.at))
                 .map(|&node| (node, Mark::Rival)),
@@ -248,14 +266,14 @@ impl Session {
     /// A maze that came with its own ends, ready to be played.
     pub(super) fn challenge(maze: Maze, code: String, start: Node, goal: Node, scheme: &ColorScheme) -> Self {
         let mut session = Self::new(Canvas::new(maze, scheme), None, false);
-        session.challenge = Some((code, start, goal));
+        session.game.challenge = Some((code, start, goal));
         session.unsaved = true;
         session.pick_challenge_ends();
         session
     }
 
     pub(super) fn pick_challenge_ends(&mut self) {
-        let Some((_, start, goal)) = &self.challenge else { return };
+        let Some((_, start, goal)) = &self.game.challenge else { return };
         self.selection = Selection {
             sources: vec![*start],
             destination: Some(*goal),
@@ -265,7 +283,7 @@ impl Session {
 
     /// The code, if the picked ends are the ones it gives.
     pub(super) fn challenged(&self) -> Option<&str> {
-        let (code, start, goal) = self.challenge.as_ref()?;
+        let (code, start, goal) = self.game.challenge.as_ref()?;
         (self.selection.endpoints() == Some((*start, *goal))).then_some(code)
     }
 
@@ -275,13 +293,13 @@ impl Session {
             self.clear_selection();
             self.draft = false;
             self.unsaved = true;
-            self.edited = true;
+            self.editor.edited = true;
         }
     }
 
     pub(super) fn set_fog(&mut self, radius: Option<usize>) {
-        if self.fog != radius {
-            self.fog = radius;
+        if self.game.fog != radius {
+            self.game.fog = radius;
             self.show_fog();
         }
     }
@@ -290,25 +308,27 @@ impl Session {
     fn show_fog(&mut self) {
         // A shared maze is hidden before the walk too, so it cannot be studied off the clock.
         let waiting = self.challenged().and(self.selection.source());
-        let eye = match &self.play {
+        let eye = match &self.game.play {
             Some(play) => (!play.is_won()).then_some(play.position),
             None => waiting,
         };
-        let seen = eye.zip(self.fog).map(|(cell, radius)| visible(&self.canvas.maze, cell, radius));
+        let seen = eye
+            .zip(self.game.fog)
+            .map(|(cell, radius)| visible(&self.canvas.maze, cell, radius));
         self.canvas.set_fog(seen);
     }
 
     /// Moves the walker onto a neighbouring open cell.
     pub(super) fn play_to(&mut self, (row, col): (usize, usize)) {
         let Some(to) = self.canvas.node(row, col) else { return };
-        let Some(play) = &mut self.play else { return };
+        let Some(play) = &mut self.game.play else { return };
         let before = play.caught;
         let Some(left) = play.step(&self.canvas.maze, to) else { return };
         let (won, moves, cost) = (play.is_won(), play.moves, play.cost);
         let locked = to == play.destination && !play.keys.is_empty();
         let keys = play.keys.len();
         let caught = play.caught > before;
-        self.trail.push(left);
+        self.game.trail.push(left);
         self.draw_play();
         if locked {
             self.message = Some(format!("Locked: {keys} keys left."));
@@ -324,8 +344,8 @@ impl Session {
     /// Stops the clock, shows the best route and says how the walk compares with it.
     fn finish_play(&mut self, moves: usize, cost: u32) {
         self.stop_clock();
-        let beaten = self.rival.as_ref().map(Rival::arrived);
-        let caught = self.play.as_ref().map_or(0, |play| play.caught);
+        let beaten = self.game.rival.as_ref().map(Rival::arrived);
+        let caught = self.game.play.as_ref().map_or(0, |play| play.caught);
         let maze = &self.canvas.maze;
         let Some((source, destination)) = self.selection.endpoints() else {
             return;
@@ -370,15 +390,15 @@ impl Session {
     }
 
     fn stop_clock(&mut self) {
-        if let Some((started, taken)) = &mut self.clock {
-            let caught = self.play.as_ref().map_or(0, |play| play.caught);
+        if let Some((started, taken)) = &mut self.game.clock {
+            let caught = self.game.play.as_ref().map_or(0, |play| play.caught);
             *taken = Some(started.elapsed() + CATCH_PENALTY * caught as u32);
         }
     }
 
     /// Moves towards the neighbour lying closest to the direction `(x, y)` on screen.
     pub(super) fn play_towards(&mut self, (x, y): (f32, f32)) {
-        let Some(play) = &self.play else { return };
+        let Some(play) = &self.game.play else { return };
         let maze = &self.canvas.maze;
         let from = self.canvas.centre_of(play.position);
         let best = play
@@ -398,7 +418,7 @@ impl Session {
     }
 
     pub(super) fn is_running(&self) -> bool {
-        match &self.run {
+        match &self.view.run {
             Run::Idle => false,
             Run::Generating(run) => run.is_running(),
             Run::Solving(run) => run.is_running(),
@@ -406,7 +426,7 @@ impl Session {
     }
 
     pub(super) fn is_paused(&self) -> bool {
-        match &self.run {
+        match &self.view.run {
             Run::Idle => false,
             Run::Generating(run) => run.is_paused(),
             Run::Solving(run) => run.is_paused(),
@@ -415,26 +435,26 @@ impl Session {
 
     /// Whether another frame is needed without waiting for input.
     pub(super) fn is_busy(&self) -> bool {
-        let searching = match &self.run {
+        let searching = match &self.view.run {
             Run::Solving(run) => run.is_searching(),
-            _ => self.live.is_searching(),
+            _ => self.view.live.is_searching(),
         };
-        searching || self.is_running() && (!self.is_paused() || self.owed > 0)
+        searching || self.is_running() && (!self.is_paused() || self.view.owed > 0)
     }
 
     /// Cells in the route currently shown without animation.
     #[cfg(test)]
     pub(super) fn path_len(&self) -> usize {
-        self.live.path_len()
+        self.view.live.path_len()
     }
 
     /// The route currently shown without animation; empty when there is none.
     pub(super) fn route(&self) -> &[Node] {
-        self.live.path()
+        self.view.live.path()
     }
 
     pub(super) fn toggle_pause(&mut self) {
-        match &mut self.run {
+        match &mut self.view.run {
             Run::Idle => {}
             Run::Generating(run) => run.toggle_pause(),
             Run::Solving(run) => run.toggle_pause(),
@@ -443,7 +463,7 @@ impl Session {
 
     /// The cell that visual effects should centre on.
     pub(super) fn focus(&self) -> Option<Node> {
-        match &self.run {
+        match &self.view.run {
             Run::Idle => None,
             Run::Generating(run) => run.focus(),
             Run::Solving(run) => run.focus(),
@@ -453,19 +473,19 @@ impl Session {
     /// Advances a paused run by one step.
     pub(super) fn step(&mut self) {
         if self.is_running() && self.is_paused() {
-            self.owed += 1;
+            self.view.owed += 1;
         }
     }
 
     pub(super) fn can_step_back(&self) -> bool {
-        self.is_running() && self.is_paused() && self.history.can_go_back()
+        self.is_running() && self.is_paused() && self.view.history.can_go_back()
     }
 
     /// Takes the latest step of a paused run off the screen. Going forward again shows it again.
     pub(super) fn step_back(&mut self) {
-        if self.can_step_back() && self.history.back(&mut self.canvas) {
-            self.steps -= 1;
-            self.owed = 0;
+        if self.can_step_back() && self.view.history.back(&mut self.canvas) {
+            self.view.steps -= 1;
+            self.view.owed = 0;
         }
     }
 
@@ -483,12 +503,18 @@ impl Session {
             return;
         };
         let maze = &self.canvas.maze;
-        self.report = Some(solve_report(maze, source, destination, &options));
+        self.view.report = Some(solve_report(maze, source, destination, &options));
         let Some(kind) = options.heatmap else { return };
-        self.heat = heat(maze, source, destination, &options, kind);
+        self.view.heat = heat(maze, source, destination, &options, kind);
         // The route and the picked cells stay on top.
-        let route = self.report.as_ref().map(|report| report.path.as_slice()).unwrap_or_default();
+        let route = self
+            .view
+            .report
+            .as_ref()
+            .map(|report| report.path.as_slice())
+            .unwrap_or_default();
         let marks: Vec<_> = self
+            .view
             .heat
             .iter()
             .filter(|(node, _)| !self.selection.is_pinned(*node) && !route.contains(node))
@@ -498,7 +524,7 @@ impl Session {
     }
 
     pub(super) fn can_undo(&self) -> bool {
-        !self.undo.is_empty() && !self.is_running()
+        !self.editor.undo.is_empty() && !self.is_running()
     }
 
     /// Opens or blocks a cell of a finished maze. Cells outside the maze stay outside.
@@ -512,23 +538,23 @@ impl Session {
         // A blocked cell can no longer be an end.
         let dropped = value != OPEN && self.drop_pick((row, col));
         // The first change removes any route or trace, which no longer fits.
-        if !self.stroke_open || dropped {
+        if !self.editor.stroke_open || dropped {
             self.stop();
         }
-        if !self.stroke_open {
-            self.redo.clear();
-            self.undo.push(vec![]);
-            self.stroke_open = true;
+        if !self.editor.stroke_open {
+            self.editor.redo.clear();
+            self.editor.undo.push(vec![]);
+            self.editor.stroke_open = true;
         }
-        if let Some(stroke) = self.undo.last_mut() {
+        if let Some(stroke) = self.editor.undo.last_mut() {
             stroke.push(((row, col), old, old_terrain));
         }
         self.canvas.set_cell((row, col), value);
         self.canvas.set_terrain((row, col), terrain);
         self.stats = None;
-        self.challenge = None;
+        self.game.challenge = None;
         self.unsaved = true;
-        self.edited = true;
+        self.editor.edited = true;
     }
 
     /// Removes a cell from the picks. Returns whether it was one.
@@ -541,34 +567,34 @@ impl Session {
     }
 
     pub(super) fn end_stroke(&mut self) {
-        self.stroke_open = false;
+        self.editor.stroke_open = false;
     }
 
     pub(super) fn can_redo(&self) -> bool {
-        !self.redo.is_empty() && !self.is_running()
+        !self.editor.redo.is_empty() && !self.is_running()
     }
 
     pub(super) fn undo(&mut self) {
         if self.can_undo()
-            && let Some(stroke) = self.undo.pop()
+            && let Some(stroke) = self.editor.undo.pop()
         {
             let back = self.restore(stroke);
-            self.redo.push(back);
+            self.editor.redo.push(back);
         }
     }
 
     pub(super) fn redo(&mut self) {
         if self.can_redo()
-            && let Some(stroke) = self.redo.pop()
+            && let Some(stroke) = self.editor.redo.pop()
         {
             let back = self.restore(stroke);
-            self.undo.push(back);
+            self.editor.undo.push(back);
         }
     }
 
     /// Puts back the cells of a stroke, returning what would undo that.
     fn restore(&mut self, stroke: Vec<Before>) -> Vec<Before> {
-        self.stroke_open = false;
+        self.editor.stroke_open = false;
         let mut back = vec![];
         for (cell, value, terrain) in stroke.into_iter().rev() {
             let (row, col) = cell;
@@ -581,9 +607,9 @@ impl Session {
         }
         self.stop();
         self.stats = None;
-        self.challenge = None;
+        self.game.challenge = None;
         self.unsaved = true;
-        self.edited = true;
+        self.editor.edited = true;
         back
     }
 
@@ -595,24 +621,24 @@ impl Session {
 
     /// Stops any run and removes its traces and routes, keeping the picked cells.
     pub(super) fn stop(&mut self) {
-        if let Some(maze) = self.before_run.take()
+        if let Some(maze) = self.view.before_run.take()
             && self.is_running()
         {
             self.canvas.set_maze(maze);
         }
-        self.run = Run::Idle;
-        self.live = LiveSolve::default();
-        self.steps = 0;
-        self.budget = 0.0;
-        self.owed = 0;
-        self.history.clear();
-        self.report = None;
-        self.compared.clear();
-        self.heat.clear();
-        self.play = None;
-        self.clock = None;
-        self.trail.clear();
-        self.rival = None;
+        self.view.run = Run::Idle;
+        self.view.live = LiveSolve::default();
+        self.view.steps = 0;
+        self.view.budget = 0.0;
+        self.view.owed = 0;
+        self.view.history.clear();
+        self.view.report = None;
+        self.view.compared.clear();
+        self.view.heat.clear();
+        self.game.play = None;
+        self.game.clock = None;
+        self.game.trail.clear();
+        self.game.rival = None;
         self.canvas.set_fog(None);
         self.message = None;
         self.redraw();
@@ -662,9 +688,9 @@ impl Session {
         if self.selection.endpoints().is_none() {
             return;
         }
-        let marks = self.live.solve(&self.canvas.maze, &self.selection, options);
+        let marks = self.view.live.solve(&self.canvas.maze, &self.selection, options);
         self.canvas.apply(&marks);
-        if self.live.path_len() == 0 {
+        if self.view.live.path_len() == 0 {
             self.message = Some("No path found.".to_owned());
         }
         self.describe_solve(options);
@@ -677,7 +703,7 @@ impl Session {
         self.stop();
         let mut run = Solving::default();
         if run.start(self.canvas.maze.clone(), &self.selection, options) {
-            self.run = Run::Solving(run);
+            self.view.run = Run::Solving(run);
         }
     }
 
@@ -701,11 +727,11 @@ impl Session {
         }
         let mut run = Generation::default();
         if run.start(self.canvas.maze.clone(), &self.selection, options) {
-            self.before_run = Some(self.canvas.maze.clone());
-            self.steps = 0;
-            self.history.clear();
+            self.view.before_run = Some(self.canvas.maze.clone());
+            self.view.steps = 0;
+            self.view.history.clear();
             self.message = None;
-            self.run = Run::Generating(run);
+            self.view.run = Run::Generating(run);
         }
     }
 
@@ -714,8 +740,8 @@ impl Session {
         let made_for = outcome.goal;
         self.canvas.set_maze(maze);
         self.stats = None;
-        self.owed = 0;
-        self.history.clear();
+        self.view.owed = 0;
+        self.view.history.clear();
         // An end the maze could not reach stays a wall, and cannot be solved from.
         let maze = &self.canvas.maze;
         let starts = self.selection.sources.len();
@@ -745,26 +771,26 @@ impl Session {
         self.canvas.apply(&self.selection.marks());
         self.draft = false;
         self.unsaved = true;
-        self.before_run = None;
+        self.view.before_run = None;
     }
 
     /// Advances the run by `steps` trace steps, which may be a fraction, and collects results.
     pub(super) fn tick(&mut self, steps: f32, options: SolveOptions) {
         if self.is_running() && !self.is_paused() {
-            self.budget += steps;
+            self.view.budget += steps;
         }
-        let whole = self.budget.floor() as usize;
-        self.budget -= whole as f32;
+        let whole = self.view.budget.floor() as usize;
+        self.view.budget -= whole as f32;
 
         // A requested step runs the paused work for just that long.
-        if self.owed > 0 && self.is_running() && self.is_paused() {
-            let before = self.steps;
+        if self.view.owed > 0 && self.is_running() && self.is_paused() {
+            let before = self.view.steps;
             self.toggle_pause();
-            self.advance(self.owed, options);
+            self.advance(self.view.owed, options);
             if self.is_running() {
                 self.toggle_pause();
             }
-            self.owed = self.owed.saturating_sub(self.steps - before);
+            self.view.owed = self.view.owed.saturating_sub(self.view.steps - before);
             return;
         }
         self.advance(whole, options);
@@ -774,12 +800,12 @@ impl Session {
         let mut solved = false;
         let started = Instant::now();
 
-        match &mut self.run {
+        match &mut self.view.run {
             Run::Idle => {
                 if !self.draft {
-                    let marks = self.live.poll_alternatives(&self.canvas.maze, &self.selection, options);
+                    let marks = self.view.live.poll_alternatives(&self.canvas.maze, &self.selection, options);
                     self.canvas.apply(&marks);
-                    if let Some(summary) = self.live.take_summary() {
+                    if let Some(summary) = self.view.live.take_summary() {
                         self.message = Some(summary);
                     }
                 }
@@ -790,14 +816,14 @@ impl Session {
                 }
                 // One at a time, to count the steps that show something.
                 for _ in 0..whole {
-                    if self.history.forward(&mut self.canvas) {
-                        self.steps += 1;
+                    if self.view.history.forward(&mut self.canvas) {
+                        self.view.steps += 1;
                         continue;
                     }
                     let (marks, progress) = run.poll(1, &self.selection);
                     if !marks.is_empty() {
-                        self.steps += 1;
-                        self.history.record(self.canvas.apply_recorded(&marks));
+                        self.view.steps += 1;
+                        self.view.history.record(self.canvas.apply_recorded(&marks));
                     }
                     match progress {
                         Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
@@ -822,20 +848,20 @@ impl Session {
                     return;
                 }
                 for _ in 0..whole {
-                    if self.history.forward(&mut self.canvas) {
-                        self.steps += 1;
+                    if self.view.history.forward(&mut self.canvas) {
+                        self.view.steps += 1;
                         continue;
                     }
                     let (marks, progress) = run.poll(1, &self.canvas.maze, &self.selection, options);
                     if !marks.is_empty() {
-                        self.steps += 1;
-                        self.history.record(self.canvas.apply_recorded(&marks));
+                        self.view.steps += 1;
+                        self.view.history.record(self.canvas.apply_recorded(&marks));
                     }
                     match progress {
                         Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
                         Progress::Running => {}
                         Progress::Finished(path) => {
-                            self.history.clear();
+                            self.view.history.clear();
                             solved = true;
                             self.message = Some(if path.is_empty() {
                                 "No path found.".to_owned()
@@ -862,7 +888,7 @@ impl Session {
             .map_err(|error| format!("could not save '{}': {error}", path.display()))?;
         self.path = Some(path.to_owned());
         self.unsaved = false;
-        self.edited = false;
+        self.editor.edited = false;
         Ok(())
     }
 }
@@ -938,7 +964,7 @@ mod tests {
                 session.tick(1_000_000.0, options);
             }
             let ms = started.elapsed().as_secs_f64() * 1000.0;
-            println!("{solver} watched on 201x201: {} steps in {ms:.0} ms", session.steps);
+            println!("{solver} watched on 201x201: {} steps in {ms:.0} ms", session.view.steps);
         }
     }
 
@@ -976,7 +1002,7 @@ mod tests {
         session.animate_solve(SOLVE);
         assert!(session.is_running());
         finish(&mut session);
-        assert!(session.steps > 0);
+        assert!(session.view.steps > 0);
         assert!(session.message.as_deref().unwrap().starts_with("Path of"));
 
         let path = std::env::temp_dir().join(format!("amazeing-session-{}.maze", std::process::id()));
@@ -1021,7 +1047,7 @@ mod tests {
             }
             for taken in (0..4).rev() {
                 session.step_back();
-                assert_eq!(session.steps, taken);
+                assert_eq!(session.view.steps, taken);
                 assert_eq!(session.canvas.marks(), shown[taken], "solving {solving} step {taken}");
             }
             assert!(!session.can_step_back());
@@ -1029,11 +1055,11 @@ mod tests {
             for (taken, marks) in shown.iter().enumerate().skip(1) {
                 session.step();
                 settle(&mut session);
-                assert_eq!((session.steps, session.canvas.marks()), (taken, marks.as_slice()));
+                assert_eq!((session.view.steps, session.canvas.marks()), (taken, marks.as_slice()));
             }
             session.step();
             settle(&mut session);
-            assert_eq!(session.steps, 5);
+            assert_eq!(session.view.steps, 5);
             session.stop();
             assert!(!session.can_step_back());
         }
@@ -1057,7 +1083,7 @@ mod tests {
         for expected in 1..=3 {
             session.step();
             settle(&mut session);
-            assert_eq!(session.steps, expected);
+            assert_eq!(session.view.steps, expected);
             assert!(session.is_paused());
         }
         while session.is_running() {
@@ -1078,20 +1104,20 @@ mod tests {
         };
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((0, 3), true, options);
-        let report = session.report.as_ref().unwrap();
+        let report = session.view.report.as_ref().unwrap();
         assert_eq!((report.path.len(), report.shortest), (4, 4));
-        assert_eq!(session.heat.len(), 12);
+        assert_eq!(session.view.heat.len(), 12);
 
         session.animate_solve(options);
-        assert!(session.report.is_none() && session.heat.is_empty());
+        assert!(session.view.report.is_none() && session.view.heat.is_empty());
         while session.is_busy() {
             session.tick(64.0, options);
             std::thread::yield_now();
         }
-        assert!(session.report.is_some() && !session.heat.is_empty());
+        assert!(session.view.report.is_some() && !session.view.heat.is_empty());
 
         session.paint((2, 2), BLOCK, Terrain::Plain);
-        assert!(session.report.is_none() && session.heat.is_empty());
+        assert!(session.view.report.is_none() && session.view.heat.is_empty());
         assert_eq!(session.maze_stats().unwrap().open, 11);
     }
 
@@ -1100,21 +1126,21 @@ mod tests {
         let maze = Maze::new(UnitShape::Square, 3, 3, OPEN);
         let mut session = Session::open(PathBuf::from("x.maze"), maze, &ColorScheme::default());
         session.start_play();
-        assert!(session.play.is_none());
+        assert!(session.game.play.is_none());
         session.pick_for_solving((0, 0), false, SOLVE);
         session.pick_for_solving((0, 2), true, SOLVE);
         session.start_play();
         session.play_towards((0.0, -1.0));
-        assert_eq!(session.play.as_ref().unwrap().moves, 0, "nothing above");
+        assert_eq!(session.game.play.as_ref().unwrap().moves, 0, "nothing above");
         session.play_towards((0.0, 1.0));
         session.play_to((1, 1));
         session.play_to((0, 1));
         session.play_towards((1.0, 0.0));
-        let play = session.play.as_ref().unwrap();
+        let play = session.game.play.as_ref().unwrap();
         assert!(play.is_won() && play.moves == 4);
         assert_eq!(session.message.as_deref(), Some("Reached in 4 moves; the shortest takes 2."));
         session.stop();
-        assert!(session.play.is_none());
+        assert!(session.game.play.is_none());
     }
 
     #[test]
@@ -1128,9 +1154,9 @@ mod tests {
         session.set_fog(Some(1));
         session.start_play();
         session.play_to((0, 1));
-        assert!(session.clock.unwrap().1.is_none());
+        assert!(session.game.clock.unwrap().1.is_none());
         session.play_to((0, 2));
-        assert!(session.clock.unwrap().1.is_some());
+        assert!(session.game.clock.unwrap().1.is_some());
         assert_eq!(session.message.as_deref(), Some("Reached at a cost of 11; the cheapest route costs 4."));
 
         session.pick_for_solving((1, 0), false, SOLVE);
@@ -1138,7 +1164,7 @@ mod tests {
         session.pick_challenge_ends();
         assert_eq!(session.challenged(), Some("code"));
         session.paint((1, 1), BLOCK, Terrain::Plain);
-        assert!(session.challenge.is_none(), "a changed maze no longer matches the code");
+        assert!(session.game.challenge.is_none(), "a changed maze no longer matches the code");
     }
 
     #[test]
@@ -1147,13 +1173,13 @@ mod tests {
         let mut session = Session::open(PathBuf::from("x.maze"), maze, &ColorScheme::default());
         session.pick_for_solving((0, 0), false, SOLVE);
         session.pick_for_solving((0, 1), true, SOLVE);
-        session.modes = Modes {
+        session.game.modes = Modes {
             keys: 2,
             chaser: Some(SolverKind::Bfs),
             rival: Some((SolverKind::Bfs, 4)),
         };
         session.start_play();
-        let play = session.play.as_ref().unwrap();
+        let play = session.game.play.as_ref().unwrap();
         assert_eq!(play.keys.len(), 2);
         assert!(play.chaser.is_some());
         let keys = play.keys.clone();
@@ -1162,7 +1188,7 @@ mod tests {
         session.rival_after(1000.0);
         assert!(session.message.as_deref().unwrap().starts_with("The solver arrived"));
         session.start_play();
-        assert_eq!(session.play.as_ref().unwrap().keys, keys, "the same walk again");
+        assert_eq!(session.game.play.as_ref().unwrap().keys, keys, "the same walk again");
     }
 
     #[test]
@@ -1232,7 +1258,7 @@ mod tests {
         session.animate_generate(generate_options());
         session.toggle_pause();
         session.tick(1000.0, SOLVE);
-        assert!(session.is_paused() && session.steps == 0 && !session.is_busy());
+        assert!(session.is_paused() && session.view.steps == 0 && !session.is_busy());
 
         session.stop();
         assert!(!session.is_running() && session.draft);
@@ -1240,9 +1266,9 @@ mod tests {
 
         session.animate_generate(generate_options());
         session.tick(0.5, SOLVE);
-        assert_eq!(session.steps, 0, "half a step is carried over");
+        assert_eq!(session.view.steps, 0, "half a step is carried over");
         finish(&mut session);
-        assert!(!session.draft && session.unsaved && session.steps > 0);
+        assert!(!session.draft && session.unsaved && session.view.steps > 0);
         assert!(session.canvas.maze.data.iter().flatten().any(|&cell| cell == OPEN));
         assert!(session.canvas.maze.data.iter().flatten().any(|&cell| cell == BLOCK));
     }

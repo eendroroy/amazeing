@@ -107,7 +107,7 @@ fn app() -> App {
 /// An app showing a made maze of this shape with both ends picked.
 fn solved(shape: UnitShape) -> App {
     let mut app = app();
-    (app.create.shape, app.create.rows, app.create.cols) = (shape, 11, 11);
+    (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (shape, 11, 11);
     app.new_grid();
     let canvas = &app.session.as_ref().unwrap().canvas;
     let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
@@ -133,7 +133,7 @@ fn every_tab_draws_a_frame_in_each_state() {
     }
 
     // A blank grid being drawn on.
-    (app.create.rows, app.create.cols) = (9, 9);
+    (app.forms.create.rows, app.forms.create.cols) = (9, 9);
     app.new_grid();
     for tab in [Tab::Build, Tab::Solve, Tab::Play] {
         go(&mut app, tab);
@@ -142,13 +142,13 @@ fn every_tab_draws_a_frame_in_each_state() {
 
     // A made maze, solved, with a heatmap and every path.
     let mut app = solved(UnitShape::Square);
-    app.solve.heatmap = Some(HeatKind::Order);
-    app.solve.all_paths = true;
+    app.forms.solve.heatmap = Some(HeatKind::Order);
+    app.forms.solve.all_paths = true;
     for tab in [Tab::Build, Tab::Solve, Tab::Play] {
         go(&mut app, tab);
         window.settle(&mut app, 3);
     }
-    app.solve.heatmap = Some(HeatKind::Distance);
+    app.forms.solve.heatmap = Some(HeatKind::Distance);
     go(&mut app, Tab::Solve);
     app.resolve();
     window.settle(&mut app, 3);
@@ -162,7 +162,7 @@ fn every_tab_draws_a_frame_in_each_state() {
     window.settle(&mut app, 20);
 
     // A race between solvers, with the results and statistics shown.
-    app.compare = vec![SolverKind::Bfs, SolverKind::AStar];
+    app.forms.compare = vec![SolverKind::Bfs, SolverKind::AStar];
     app.start_race();
     window.settle(&mut app, 6);
     app.window = Some(Window::Statistics);
@@ -191,12 +191,12 @@ fn a_walk_draws_with_keys_a_chaser_a_rival_and_fog() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
     go(&mut app, Tab::Play);
-    (app.play.keys, app.play.fog, app.play.radius) = (2, true, 3);
-    app.play.chaser = Some(SolverKind::Bfs);
-    app.play.rival = Some(SolverKind::AStar);
+    (app.forms.play.keys, app.forms.play.fog, app.forms.play.radius) = (2, true, 3);
+    app.forms.play.chaser = Some(SolverKind::Bfs);
+    app.forms.play.rival = Some(SolverKind::AStar);
     let modes = app.modes();
     let session = app.session.as_mut().unwrap();
-    session.modes = modes;
+    session.game.modes = modes;
     session.start_play();
     window.settle(&mut app, 4);
     for key in [egui::Key::ArrowRight, egui::Key::ArrowDown, egui::Key::ArrowLeft, egui::Key::ArrowUp] {
@@ -263,7 +263,7 @@ fn shortcuts_change_tools_and_start_runs() {
     window.press(&mut app, egui::Key::Z, command);
     window.press(&mut app, egui::Key::Z, egui::Modifiers { shift: true, ..command });
     go(&mut app, Tab::Solve);
-    app.compare = vec![SolverKind::Bfs];
+    app.forms.compare = vec![SolverKind::Bfs];
     app.start_race();
     window.settle(&mut app, 3);
     for key in [egui::Key::Space, egui::Key::R, egui::Key::Num0, egui::Key::Space] {
@@ -276,10 +276,10 @@ fn shortcuts_change_tools_and_start_runs() {
 fn clicks_pick_the_ends_and_strokes_draw_cells() {
     let mut window = Window_::new();
     let mut app = app();
-    (app.create.rows, app.create.cols) = (9, 9);
+    (app.forms.create.rows, app.forms.create.cols) = (9, 9);
     app.new_grid();
     window.settle(&mut app, 3);
-    let area = app.canvas_area;
+    let area = app.snapshot.area;
     assert!(area.width() > 100.0);
     let at = |x: f32, y: f32| egui::pos2(area.min.x + area.width() * x, area.min.y + area.height() * y);
 
@@ -341,7 +341,7 @@ fn a_walk_moves_by_dragging() {
     go(&mut app, Tab::Play);
     app.session.as_mut().unwrap().start_play();
     window.settle(&mut app, 3);
-    let area = app.canvas_area;
+    let area = app.snapshot.area;
     let at = |x: f32, y: f32| egui::pos2(area.min.x + area.width() * x, area.min.y + area.height() * y);
     window.drag(&mut app, &[at(0.2, 0.2), at(0.3, 0.2), at(0.4, 0.3), at(0.6, 0.6)]);
 }
@@ -364,7 +364,7 @@ fn a_close_request_asks_before_discarding() {
         .push(egui::ViewportEvent::Close);
     run(&window.ctx, input, |ui| app.frame(ui));
     window.settle(&mut app, 2);
-    assert!(app.confirm.is_some());
+    assert!(app.prompts.confirm.is_some());
 }
 
 #[test]
@@ -394,8 +394,8 @@ fn generate_needs_no_picks_and_ends_at_the_farthest_cell() {
     let mut window = Window_::new();
     for &generator in GeneratorKind::value_variants() {
         let mut app = app();
-        (app.create.shape, app.create.rows, app.create.cols) = (UnitShape::Square, 11, 11);
-        app.create.generator = generator;
+        (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 11, 11);
+        app.forms.create.generator = generator;
         app.new_grid();
         window.settle(&mut app, 1);
         if generator.needs_destination() {
@@ -421,11 +421,11 @@ fn generate_needs_no_picks_and_ends_at_the_farthest_cell() {
 #[test]
 fn a_chosen_goal_is_chosen_again_but_a_picked_one_stays() {
     let mut app = app();
-    (app.create.shape, app.create.rows, app.create.cols) = (UnitShape::Square, 15, 15);
-    app.create.keep_seed = true;
+    (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 15, 15);
+    app.forms.create.keep_seed = true;
     app.new_grid();
     for seed in 1..=8 {
-        app.create.seed = seed;
+        app.forms.create.seed = seed;
         app.generate_maze(false);
         let session = app.session.as_ref().unwrap();
         let (start, goal) = session.selection.endpoints().unwrap();
