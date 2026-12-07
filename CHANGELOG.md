@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The Build and Solve forms say when the chosen heuristic may overestimate on the maze's shape.
+
+### Changed
+
+- `a-star` and `weighted-a-star` break ties towards the cell furthest along, visiting far fewer cells on open ground.
+  Routes keep their cost.
+
+### Fixed
+
+- The docs' list of shapes each heuristic is safe on, now checked by a test: `chebyshev` is safe on 15 shapes and
+  `hex` on 8; `hex` is not safe on `triangle`.
+
 ## 0.12.0
 
 ### Added

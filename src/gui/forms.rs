@@ -190,6 +190,7 @@ impl CreateForm {
         let row = self.generator.row();
         if row.heuristic {
             choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
+            unsafe_note(ui, &self.heuristic, &self.shape);
             ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
         }
         if row.direction {
@@ -276,13 +277,16 @@ impl SolveForm {
     }
 
     /// The settings the chosen solvers use. Returns whether any changed.
-    pub(super) fn settings_ui(&mut self, ui: &mut egui::Ui, others: &[SolverKind]) -> bool {
+    pub(super) fn settings_ui(&mut self, ui: &mut egui::Ui, others: &[SolverKind], shape: Option<UnitShape>) -> bool {
         let used = |wanted: &dyn Fn(SolverKind) -> bool| wanted(self.solver) || others.iter().any(|&s| wanted(s));
         let guided = used(&|solver| solver.row().heuristic);
         let weighted = used(&|solver| solver.row().weight);
         let mut changed = false;
         if guided {
             changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
+            if let Some(shape) = shape {
+                unsafe_note(ui, &self.heuristic, &shape);
+            }
         }
         if weighted {
             changed |= self.weight_ui(ui);
@@ -300,6 +304,13 @@ impl SolveForm {
                 });
             });
         changed
+    }
+}
+
+/// Says when `heuristic` may overestimate on `shape`, so routes it guides may not be the cheapest.
+fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: &UnitShape) {
+    if !heuristic.safe_on(shape) {
+        ui.weak(format!("{heuristic} may overestimate on {shape}: routes may not be the cheapest."));
     }
 }
 

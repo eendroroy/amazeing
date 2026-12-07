@@ -922,3 +922,23 @@ fn the_statistics_window_is_wide_enough_for_every_solver() {
         assert!(shown.is_some_and(|&(_, _, whole)| whole), "{name} is cut off: {shown:?}");
     }
 }
+
+#[test]
+fn the_solve_form_says_when_the_heuristic_may_overestimate_on_the_shape() {
+    use crate::cli::ArgHeuristic;
+    let note = |shape, heuristic| {
+        let mut app = solved(shape);
+        go(&mut app, Tab::Solve);
+        app.forms.solve.solver = SolverKind::AStar;
+        app.forms.solve.heuristic = heuristic;
+        let mut window = Window_::new();
+        window.texts(&mut app);
+        window
+            .texts(&mut app)
+            .iter()
+            .any(|(text, ..)| text.contains("may overestimate"))
+    };
+    assert!(note(UnitShape::Hexagon, ArgHeuristic::Manhattan));
+    assert!(!note(UnitShape::Hexagon, ArgHeuristic::Hex));
+    assert!(!note(UnitShape::Square, ArgHeuristic::Manhattan));
+}

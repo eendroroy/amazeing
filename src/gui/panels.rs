@@ -380,7 +380,8 @@ impl App {
             changed = true;
         }
         let others = self.forms.compare.clone();
-        changed |= self.forms.solve.settings_ui(ui, &others);
+        let shape = self.session.as_ref().map(|s| s.canvas.maze.unit_shape);
+        changed |= self.forms.solve.settings_ui(ui, &others, shape);
         if changed {
             self.resolve();
         }

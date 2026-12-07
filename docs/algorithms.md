@@ -396,13 +396,20 @@ A heuristic estimates the distance left to the destination. It is **safe** when 
 | Name | Alias | Estimate | Safe on |
 |---|---|---|---|
 | `dijkstra` (default) | `d` | Always zero | Every shape |
-| `manhattan` | `m` | Row difference plus column difference | Square and octagon grids |
-| `euclidean` | `e` | Straight line | Square and octagon grids |
-| `chebyshev` | `c` | The larger of the two differences | Square and octagon grids |
-| `octile` | `o` | Diagonal-move distance | Square and octagon grids |
-| `hex` | `x` | Steps on a hexagon grid | Hexagon, brick, square and octagon grids |
+| `manhattan` | `m` | Row difference plus column difference | `square`, `octagon` |
+| `euclidean` | `e` | Straight line | `square`, `octagon` |
+| `chebyshev` | `c` | The larger of the two differences | `triangle`, `square`, `rhombus`, `hexagon`, `octagon`, `brick`, `cairo`, `elongated-triangular`, `trihexagonal`, `snub-square`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal`, `kisrhombille` |
+| `octile` | `o` | Diagonal-move distance | `square`, `octagon` |
+| `hex` | `x` | Steps on a hexagon grid | `square`, `rhombus`, `hexagon`, `octagon`, `brick`, `cairo`, `elongated-triangular`, `tetrakis-square` |
 
-On other shapes, including all the tilings, `circular`, `voronoi` and `penrose`, use `dijkstra`; on `cairo` and `herringbone`, `manhattan` and `hex` are known to overestimate.
+The safe shapes are checked by a test on open grids of several sizes: walls only lengthen routes and terrain costs at
+least one step, so a heuristic safe on the open grid is safe in every maze of that shape. On a shape the heuristic is
+not safe on, it may overestimate; it still guides `weighted-a-star` and greedy searches, but a cheapest route is no
+longer promised. On `octagon-square`, `herringbone`, `rhombitrihexagonal`, `snub-hexagonal`,
+`truncated-trihexagonal`, `pythagorean`, `basketweave`, `circular`, `voronoi` and `penrose` only `dijkstra` is safe.
+
+Where several are safe, the one closest to the true distance does least work: `manhattan` on square and octagon grids,
+`hex` where it is safe, else `chebyshev`.
 
 Heuristics are used by the `a-star` and `beam-search` generators and by the solvers marked in the table above.
 

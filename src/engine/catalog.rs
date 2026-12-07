@@ -596,6 +596,31 @@ mod tests {
         assert_eq!(sorted(&names), sorted(&expected));
     }
 
+    #[test]
+    fn the_docs_list_the_shapes_each_heuristic_is_safe_on() {
+        use crate::cli::ArgHeuristic;
+        use crate::maze::UnitShape;
+        for heu in ArgHeuristic::value_variants() {
+            let name = heu.to_string();
+            let start = format!("| `{name}`");
+            let line = ALGORITHMS
+                .lines()
+                .find(|line| line.starts_with(&start))
+                .unwrap_or_else(|| panic!("{name}"));
+            let safe: Vec<String> = UnitShape::ALL
+                .iter()
+                .filter(|shape| heu.safe_on(shape))
+                .map(|shape| format!("`{shape}`"))
+                .collect();
+            let expected = if safe.len() == UnitShape::ALL.len() {
+                "Every shape".to_owned()
+            } else {
+                safe.join(", ")
+            };
+            assert_eq!(cells(line)[3], expected, "{name}");
+        }
+    }
+
     fn sorted(names: &[impl AsRef<str>]) -> Vec<String> {
         let mut names: Vec<String> = names.iter().map(|name| name.as_ref().to_owned()).collect();
         names.sort();

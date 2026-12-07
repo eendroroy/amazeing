@@ -78,7 +78,7 @@ fn newer_solvers_return_connected_routes_or_none() {
 #[test]
 fn fringe_search_is_as_cheap_as_dijkstra_over_terrain() {
     use crate::maze::Terrain;
-    use crate::maze::heuristics::{dijkstra_heuristic, hex_heuristic};
+    use crate::maze::heuristics::dijkstra_heuristic;
     let cost = |maze: &Maze, path: &[Node]| path.iter().skip(1).map(|&n| maze.cost(n)).sum::<u32>();
     for shape in UnitShape::ALL {
         for seed in 0..20 {
@@ -92,12 +92,11 @@ fn fringe_search_is_as_cheap_as_dijkstra_over_terrain() {
                     maze.set_terrain(node.row, node.col, terrain);
                 }
             }
-            let mut heuristics: Vec<NodeHeuFn> = vec![dijkstra_heuristic];
-            match shape {
-                UnitShape::Square | UnitShape::Octagon => heuristics.push(manhattan_heuristic),
-                UnitShape::Hexagon => heuristics.push(hex_heuristic),
-                _ => {}
-            }
+            let heuristics: Vec<NodeHeuFn> = crate::cli::ArgHeuristic::value_variants()
+                .iter()
+                .filter(|h| h.safe_on(&shape))
+                .map(|h| h.heuristic())
+                .collect();
             let best = cost(&maze, &solver::a_star(&maze, source, destination, dijkstra_heuristic, &mut None));
             for heu in heuristics {
                 let path = fillers::fringe_search(&maze, source, destination, heu, &mut None);
@@ -205,4 +204,55 @@ fn iterative_deepening_and_the_ants_find_routes_on_small_mazes() {
             assert_route(&maze, &ants, source, destination, &case);
         }
     }
+}
+
+#[test]
+fn heuristics_never_overestimate_where_marked_safe() {
+    use crate::cli::ArgHeuristic;
+    use crate::maze::Topology;
+    let mut bad = std::collections::BTreeSet::new();
+    for shape in UnitShape::ALL
+        .into_iter()
+        .chain([UnitShape::Voronoi(7), UnitShape::Voronoi(99)])
+    {
+        for (rows, cols) in [(9, 9), (16, 21), (25, 14)] {
+            let maze = Maze::new(shape, rows, cols, OPEN);
+            let grid = maze.grid();
+            let factory = NodeFactory::new(rows, cols);
+            let node = |i: usize| factory.at(i / cols, i % cols).unwrap();
+            for start in (0..rows * cols).step_by(7) {
+                let mut steps = vec![u32::MAX; rows * cols];
+                steps[start] = 0;
+                let mut queue = std::collections::VecDeque::from([start]);
+                while let Some(cell) = queue.pop_front() {
+                    for next in grid.neighbours(cell) {
+                        if steps[next] == u32::MAX {
+                            steps[next] = steps[cell] + 1;
+                            queue.push_back(next);
+                        }
+                    }
+                }
+                for heu in ArgHeuristic::value_variants().iter().filter(|h| h.safe_on(&shape)) {
+                    for (goal, &true_steps) in steps.iter().enumerate().filter(|&(_, &s)| s != u32::MAX) {
+                        let estimate = heu.heuristic()(node(start), node(goal));
+                        if estimate > true_steps * crate::maze::heuristics::SCALE {
+                            bad.insert(format!("{heu} on {shape} {rows}x{cols}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "overestimates: {bad:?}");
+}
+
+#[test]
+fn a_star_walks_straight_across_open_ground_with_an_exact_heuristic() {
+    let maze = Maze::new(UnitShape::Square, 21, 21, OPEN);
+    let f = NodeFactory::new(21, 21);
+    let (s, d) = (f.at(0, 0).unwrap(), f.at(20, 20).unwrap());
+    let mut visited = 0usize;
+    let path = solve_maze_stream(&maze, s, d, &solve_options(SolverKind::AStar), &mut |_| visited += 1);
+    assert_eq!(path.len(), 41);
+    assert!(visited <= 2 * path.len(), "{visited} steps for a route of {}", path.len());
 }

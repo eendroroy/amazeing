@@ -5,8 +5,9 @@ use super::helper::{emit_indexed_step, reconstruct_indexed_path, validate};
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
 use super::{NodeHeuFn, Pop, Push};
-use crate::maze::node::{DNodeWeightedForward, Node};
+use crate::maze::node::Node;
 use crate::maze::steps::Emitter;
+use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
 #[allow(clippy::too_many_arguments)]
@@ -63,19 +64,16 @@ pub(crate) async fn weighted_traverse_impl(
     // How strongly the heuristic counts against the cost so far.
     let estimate = |node: Node| (heu(node, destination) as f32 * weight) as u32;
 
-    let mut storage: BinaryHeap<DNodeWeightedForward> = BinaryHeap::with_capacity(capacity);
+    // Lowest estimate first; among equal estimates the cell furthest along, which on open ground walks straight to
+    // the goal instead of widening a front of equally good cells.
+    let mut storage: BinaryHeap<Reverse<(u32, Reverse<u32>, Node)>> = BinaryHeap::with_capacity(capacity);
     let mut distance = vec![u32::MAX; capacity];
     let mut parent = vec![None; capacity];
 
     distance[source.row * maze.cols() + source.col] = 0;
-    storage.push(DNodeWeightedForward {
-        node: source,
-        cost: 0,
-        heu_cost: estimate(source),
-    });
+    storage.push(Reverse((estimate(source), Reverse(0), source)));
 
-    while let Some(node) = storage.pop() {
-        let (current, cost, _) = (node.node, node.cost, node.heu_cost);
+    while let Some(Reverse((_, Reverse(cost), current))) = storage.pop() {
         let current_index = current.row * maze.cols() + current.col;
         if cost != distance[current_index] {
             continue;
@@ -93,11 +91,7 @@ pub(crate) async fn weighted_traverse_impl(
             if next_cost < distance[next_index] {
                 distance[next_index] = next_cost;
                 parent[next_index] = Some(current);
-                storage.push(DNodeWeightedForward {
-                    node: next,
-                    cost: next_cost,
-                    heu_cost: next_cost.saturating_add(estimate(next)),
-                });
+                storage.push(Reverse((next_cost.saturating_add(estimate(next)), Reverse(next_cost), next)));
             }
         }
     }
