@@ -453,6 +453,9 @@ impl App {
         self.race = None;
         self.library.overwrite = None;
         self.prompts.error = None;
+        // An opened maze is there to be solved.
+        let before = std::mem::replace(&mut self.tab, Tab::Solve);
+        self.enter_tab(before);
     }
 
     /// Shows the maze at `path`; on failure the current one stays.
@@ -1422,6 +1425,21 @@ mod tests {
         // Saving asks where rather than writing beside wherever the app was started.
         app.save_or_ask();
         assert_eq!(app.window, Some(menus::Window::Save));
+    }
+
+    #[test]
+    fn an_opened_maze_goes_to_solve_from_any_tab() {
+        let ctx = egui::Context::default();
+        for tab in [Tab::Build, Tab::Play] {
+            let mut app = app();
+            app.tab = tab;
+            app.perform(&ctx, Discard::Sample("demo-square-ring-5x5.maze"));
+            assert_eq!(app.tab, Tab::Solve, "from {tab:?}");
+            assert!(app.session.as_ref().unwrap().game.play.is_none());
+        }
+        let mut app = app();
+        app.new_grid();
+        assert_eq!(app.tab, Tab::Build, "a new grid is for building");
     }
 
     #[test]

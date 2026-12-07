@@ -80,6 +80,26 @@ impl Window_ {
         shapes
     }
 
+    /// Each piece of text drawn in a frame, where it is, and whether its clip rectangle shows all of it.
+    fn texts(&mut self, app: &mut App) -> Vec<(String, egui::Rect, bool)> {
+        self.time += 0.05;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        output.textures_delta.clear();
+        let mut texts = vec![];
+        for clipped in &output.shapes {
+            if let egui::Shape::Text(text) = &clipped.shape {
+                let rect = text.visual_bounding_rect();
+                texts.push((text.galley.text().to_owned(), rect, clipped.clip_rect.expand(0.5).contains_rect(rect)));
+            }
+        }
+        texts
+    }
+
     /// A few quiet frames, so animations tick and layouts settle.
     fn settle(&mut self, app: &mut App, frames: usize) {
         for _ in 0..frames {
@@ -867,4 +887,38 @@ fn an_overlay_draws_its_three_shares_in_place_of_the_lanes() {
     window.settle(&mut app, 2);
     let laid = colors(&mut window, &mut app);
     assert!(shares.iter().all(|share| laid.contains(share)), "every share is drawn");
+}
+
+#[test]
+fn the_statistics_window_is_wide_enough_for_every_solver() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    app.forms.compare = vec![
+        SolverKind::Bfs,
+        SolverKind::AStar,
+        SolverKind::Dijkstra,
+        SolverKind::BidirectionalBfs,
+        SolverKind::GreedyBestFirst,
+    ];
+    app.start_race();
+    app.window = Some(Window::Statistics);
+    for _ in 0..200 {
+        if !app.race.as_ref().is_some_and(|race| race.is_running()) {
+            break;
+        }
+        window.settle(&mut app, 1);
+    }
+    window.settle(&mut app, 2);
+    let texts = window.texts(&mut app);
+    // The window is drawn after the panels, from its title on.
+    let title = texts
+        .iter()
+        .position(|(text, ..)| text == "Statistics")
+        .expect("the window is open");
+    for (solver, _) in &app.session.as_ref().unwrap().view.compared {
+        let name = solver.to_string();
+        let shown = texts[title..].iter().find(|(text, ..)| *text == name);
+        assert!(shown.is_some_and(|&(_, _, whole)| whole), "{name} is cut off: {shown:?}");
+    }
 }

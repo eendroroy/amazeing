@@ -29,6 +29,9 @@
 
 ### Changed
 
+- Opening a maze, from a file, the Library, a sample or by dropping it on the window, switches to the **Solve** tab.
+- **More statistics** opens wide enough to show a column for every compared solver, and scrolls only when they do not
+  fit on the screen.
 - **Generate** in the app no longer waits for picked ends. Without a start it grows from the cell nearest the middle,
   and without a goal the goal is the cell farthest from the start. Only `a-star` needs a goal picked first.
 - The menu bar names the maze's file, or `Untitled` until it is saved, and is the one place that says it is unsaved.

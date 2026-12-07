@@ -347,11 +347,15 @@ impl App {
         };
         let mut open = true;
         let mut done = false;
+        // Statistics grows with its table, one column per compared solver, up to the screen's width.
+        let fit = window == Window::Statistics;
         egui::Window::new(title)
             .id(egui::Id::unique("menu window"))
             .open(&mut open)
             .collapsible(false)
+            .resizable(!fit)
             .default_width(340.0)
+            .max_width(if fit { ctx.content_rect().width() - 32.0 } else { f32::INFINITY })
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| match window {
                 Window::Library => done = self.library_ui(ui),

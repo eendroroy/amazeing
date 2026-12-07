@@ -45,7 +45,7 @@ of the maze you started with, otherwise `assets/maze` (the large mazes that are 
 the current directory. To list another, type its path in **Folder** and press `Enter`. Below the folder's files,
 **Samples** lists the mazes built into the app (those in `assets/maze/included`, listed in [its
 README](../assets/maze/README.md)), so they are there however it was started; saving one asks where. You can also drop
-a maze file on the window.
+a maze file on the window. However it is opened, a maze opens on the **Solve** tab.
 
 ## Build a maze
 

@@ -524,56 +524,69 @@ impl App {
         } else {
             let open = stats.map_or(0, |stats| stats.open);
             let terrain = session.canvas.maze.has_terrain();
-            egui::ScrollArea::horizontal().id_salt("statistics").show(ui, |ui| {
-                egui::Grid::new("statistics table").striped(true).show(ui, |ui| {
-                    ui.strong("");
-                    for (solver, _) in &session.view.compared {
-                        ui.strong(solver.to_string());
-                    }
-                    ui.end_row();
-                    // What a run found is held back while it is watched; what the maze holds is not.
-                    let mut row = |name: &str, run: bool, value: &dyn Fn(usize, &SolveReport) -> String| {
-                        ui.label(name);
-                        for (index, (_, report)) in session.view.compared.iter().enumerate() {
-                            if run && watched.get(index) == Some(&true) {
-                                ui.weak(WATCHED).on_hover_text(WATCHED_HINT);
-                            } else {
-                                ui.label(value(index, report));
-                            }
+            // The scroll area asks only for its least width, so it is given the table's width from the last
+            // frame; the window keeps it on screen, and it scrolls only past that.
+            let width_id = egui::Id::unique("statistics width");
+            let wanted = ui.data(|data| data.get_temp::<f32>(width_id)).unwrap_or(0.0);
+            egui::ScrollArea::horizontal()
+                .id_salt("statistics")
+                .min_scrolled_width(wanted)
+                .show(ui, |ui| {
+                    let table = egui::Grid::new("statistics table").striped(true).show(ui, |ui| {
+                        ui.strong("");
+                        for (solver, _) in &session.view.compared {
+                            ui.strong(solver.to_string());
                         }
                         ui.end_row();
-                    };
-                    let percent = |part, whole| format!("{:.1}%", 100.0 * ratio(part, whole));
-                    let found = |report: &SolveReport, value: String| match report.path.len() {
-                        0 => "-".to_owned(),
-                        _ => value,
-                    };
-                    if let Some(race) = race {
-                        row("Place", false, &|i, _| {
-                            let place = race.lanes.get(i).and_then(|lane| lane.place);
-                            place.map_or("-".to_owned(), |p| p.to_string())
+                        // What a run found is held back while it is watched; what the maze holds is not.
+                        let mut row = |name: &str, run: bool, value: &dyn Fn(usize, &SolveReport) -> String| {
+                            ui.label(name);
+                            for (index, (_, report)) in session.view.compared.iter().enumerate() {
+                                if run && watched.get(index) == Some(&true) {
+                                    ui.weak(WATCHED).on_hover_text(WATCHED_HINT);
+                                } else {
+                                    ui.label(value(index, report));
+                                }
+                            }
+                            ui.end_row();
+                        };
+                        let percent = |part, whole| format!("{:.1}%", 100.0 * ratio(part, whole));
+                        let found = |report: &SolveReport, value: String| match report.path.len() {
+                            0 => "-".to_owned(),
+                            _ => value,
+                        };
+                        if let Some(race) = race {
+                            row("Place", false, &|i, _| {
+                                let place = race.lanes.get(i).and_then(|lane| lane.place);
+                                place.map_or("-".to_owned(), |p| p.to_string())
+                            });
+                        }
+                        row("Path", true, &|_, r| length(r));
+                        row("Shortest", false, &|_, r| r.shortest.to_string());
+                        row("Longer than shortest", true, &|_, r| {
+                            let extra = r.path.len().saturating_sub(r.shortest);
+                            found(r, percent(extra, r.shortest))
                         });
-                    }
-                    row("Path", true, &|_, r| length(r));
-                    row("Shortest", false, &|_, r| r.shortest.to_string());
-                    row("Longer than shortest", true, &|_, r| {
-                        let extra = r.path.len().saturating_sub(r.shortest);
-                        found(r, percent(extra, r.shortest))
+                        row("Visited", true, &|_, r| r.visited.to_string());
+                        row("Share of maze visited", true, &|_, r| percent(r.visited, open));
+                        row("Path per visited cell", true, &|_, r| found(r, percent(r.path.len(), r.visited)));
+                        row("Turns", true, &|_, r| found(r, r.route.turns.to_string()));
+                        row("Branches passed", true, &|_, r| found(r, r.route.branches.to_string()));
+                        if terrain {
+                            row("Cost", true, &|_, r| r.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
+                            row("Cheapest cost", false, &|_, r| {
+                                r.cost.map_or("-".to_owned(), |(_, best)| best.to_string())
+                            });
+                        }
+                        row("Time (ms)", true, &|_, r| milliseconds(r));
                     });
-                    row("Visited", true, &|_, r| r.visited.to_string());
-                    row("Share of maze visited", true, &|_, r| percent(r.visited, open));
-                    row("Path per visited cell", true, &|_, r| found(r, percent(r.path.len(), r.visited)));
-                    row("Turns", true, &|_, r| found(r, r.route.turns.to_string()));
-                    row("Branches passed", true, &|_, r| found(r, r.route.branches.to_string()));
-                    if terrain {
-                        row("Cost", true, &|_, r| r.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
-                        row("Cheapest cost", false, &|_, r| {
-                            r.cost.map_or("-".to_owned(), |(_, best)| best.to_string())
-                        });
+                    let width = table.response.rect.width();
+                    if width > wanted {
+                        // Wider than last frame, as when results arrive: draw again at the new width.
+                        ui.ctx().request_repaint();
                     }
-                    row("Time (ms)", true, &|_, r| milliseconds(r));
+                    ui.data_mut(|data| data.insert_temp(width_id, width));
                 });
-            });
         }
         let Some(stats) = stats else { return };
         let solution = session.view.report.as_ref().map(|report| report.solution);
