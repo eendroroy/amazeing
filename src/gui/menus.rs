@@ -220,6 +220,9 @@ impl App {
             let mut theme = None;
             let custom = self.style.custom.is_some().then_some(themes::CUSTOM);
             for name in custom.into_iter().chain(themes::names()) {
+                if name == themes::FIRST_LIGHT {
+                    ui.separator();
+                }
                 if ui.radio(self.style.theme == name, name).clicked() {
                     theme = Some(name);
                 }

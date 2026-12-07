@@ -32,7 +32,7 @@
         .controls input[type="color"] { width: 42px; height: 25px; padding: 1px 2px; }
         .controls input[type="text"] { box-sizing: border-box; width: 100%; min-width: 0; }
         #colorScheme { margin: 0 0 8px; overflow-x: auto; font-size: 0.8rem; }
-        #gradient-preview {
+        #gradient-preview, #heat-preview {
             max-width: 250px;
             height: 16px;
             margin: 6px 0;
@@ -57,6 +57,7 @@
             height: auto;
         }
 
+        #maze-preview #thin-svg { max-width: 264px; }
         .preview-background { fill: var(--back); }
         .preview-perimeter { fill: none; stroke: var(--peri); stroke-width: 3; }
         .preview-cell { stroke: var(--back); stroke-width: 1; }
@@ -68,6 +69,11 @@
         .preview-cell.path { fill: var(--path); }
         .preview-cell.sour { fill: var(--sour); }
         .preview-cell.dest { fill: var(--dest); }
+        .preview-cell.mudd { fill: var(--mudd); }
+        .preview-cell.watr { fill: var(--watr); }
+        .thin-cell.back { fill: var(--back); }
+        .thin-cell.open { fill: var(--open); }
+        .thin-wall { stroke: var(--bloc); stroke-width: 3; stroke-linecap: round; }
         .preview-cell.animated { animation: visiting 8s linear infinite; }
 
         @keyframes visiting {
@@ -110,53 +116,73 @@
                 <tbody>
                 <tr>
                     <td>Background:</td>
-                    <td><input id="back-i" type="color" value="#070a0d" onchange="changeColor('back', this.value)"></td>
-                    <td><input id="back-ii" type="text" value="#070a0d" onchange="changeColor('back', this.value)"></td>
+                    <td><input id="back-i" type="color" value="#04070a" onchange="changeColor('back', this.value)"></td>
+                    <td><input id="back-ii" type="text" value="#04070a" onchange="changeColor('back', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Block:</td>
-                    <td><input id="bloc-i" type="color" value="#162128" onchange="changeColor('bloc', this.value)"></td>
-                    <td><input id="bloc-ii" type="text" value="#162128" onchange="changeColor('bloc', this.value)"></td>
+                    <td><input id="bloc-i" type="color" value="#182029" onchange="changeColor('bloc', this.value)"></td>
+                    <td><input id="bloc-ii" type="text" value="#182029" onchange="changeColor('bloc', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Open:</td>
-                    <td><input id="open-i" type="color" value="#547083" onchange="changeColor('open', this.value)"></td>
-                    <td><input id="open-ii" type="text" value="#547083" onchange="changeColor('open', this.value)"></td>
+                    <td><input id="open-i" type="color" value="#718aa5" onchange="changeColor('open', this.value)"></td>
+                    <td><input id="open-ii" type="text" value="#718aa5" onchange="changeColor('open', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Visiting:</td>
-                    <td><input id="visi-i" type="color" value="#dd9aa5" onchange="changeColor('visi', this.value)"></td>
-                    <td><input id="visi-ii" type="text" value="#dd9aa5" onchange="changeColor('visi', this.value)"></td>
+                    <td><input id="visi-i" type="color" value="#f4a5c3" onchange="changeColor('visi', this.value)"></td>
+                    <td><input id="visi-ii" type="text" value="#f4a5c3" onchange="changeColor('visi', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Visiting Peak:</td>
-                    <td><input id="visp-i" type="color" value="#fff8cc" onchange="changeColor('visp', this.value)"></td>
-                    <td><input id="visp-ii" type="text" value="#fff8cc" onchange="changeColor('visp', this.value)"></td>
+                    <td><input id="visp-i" type="color" value="#fffcea" onchange="changeColor('visp', this.value)"></td>
+                    <td><input id="visp-ii" type="text" value="#fffcea" onchange="changeColor('visp', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Path:</td>
-                    <td><input id="path-i" type="color" value="#bd8e6c" onchange="changeColor('path', this.value)"></td>
-                    <td><input id="path-ii" type="text" value="#bd8e6c" onchange="changeColor('path', this.value)"></td>
+                    <td><input id="path-i" type="color" value="#ffbf80" onchange="changeColor('path', this.value)"></td>
+                    <td><input id="path-ii" type="text" value="#ffbf80" onchange="changeColor('path', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Source:</td>
-                    <td><input id="sour-i" type="color" value="#9b954b" onchange="changeColor('sour', this.value)"></td>
-                    <td><input id="sour-ii" type="text" value="#9b954b" onchange="changeColor('sour', this.value)"></td>
+                    <td><input id="sour-i" type="color" value="#6eb470" onchange="changeColor('sour', this.value)"></td>
+                    <td><input id="sour-ii" type="text" value="#6eb470" onchange="changeColor('sour', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Destination:</td>
-                    <td><input id="dest-i" type="color" value="#4d9f99" onchange="changeColor('dest', this.value)"></td>
-                    <td><input id="dest-ii" type="text" value="#4d9f99" onchange="changeColor('dest', this.value)"></td>
+                    <td><input id="dest-i" type="color" value="#64c9e1" onchange="changeColor('dest', this.value)"></td>
+                    <td><input id="dest-ii" type="text" value="#64c9e1" onchange="changeColor('dest', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Traversed:</td>
-                    <td><input id="trav-i" type="color" value="#283946" onchange="changeColor('trav', this.value)"></td>
-                    <td><input id="trav-ii" type="text" value="#283946" onchange="changeColor('trav', this.value)"></td>
+                    <td><input id="trav-i" type="color" value="#3c4c5d" onchange="changeColor('trav', this.value)"></td>
+                    <td><input id="trav-ii" type="text" value="#3c4c5d" onchange="changeColor('trav', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Perimeter:</td>
-                    <td><input id="peri-i" type="color" value="#53838a" onchange="changeColor('peri', this.value)"></td>
-                    <td><input id="peri-ii" type="text" value="#53838a" onchange="changeColor('peri', this.value)"></td>
+                    <td><input id="peri-i" type="color" value="#6a7e93" onchange="changeColor('peri', this.value)"></td>
+                    <td><input id="peri-ii" type="text" value="#6a7e93" onchange="changeColor('peri', this.value)"></td>
+                </tr>
+                <tr>
+                    <td>Mud:</td>
+                    <td><input id="mudd-i" type="color" value="#916230" onchange="changeColor('mudd', this.value)"></td>
+                    <td><input id="mudd-ii" type="text" value="#916230" onchange="changeColor('mudd', this.value)"></td>
+                </tr>
+                <tr>
+                    <td>Water:</td>
+                    <td><input id="watr-i" type="color" value="#2772b7" onchange="changeColor('watr', this.value)"></td>
+                    <td><input id="watr-ii" type="text" value="#2772b7" onchange="changeColor('watr', this.value)"></td>
+                </tr>
+                <tr>
+                    <td>Heat low:</td>
+                    <td><input id="hlow-i" type="color" value="#735f97" onchange="changeColor('hlow', this.value)"></td>
+                    <td><input id="hlow-ii" type="text" value="#735f97" onchange="changeColor('hlow', this.value)"></td>
+                </tr>
+                <tr>
+                    <td>Heat high:</td>
+                    <td><input id="hhig-i" type="color" value="#8adbbf" onchange="changeColor('hhig', this.value)"></td>
+                    <td><input id="hhig-ii" type="text" value="#8adbbf" onchange="changeColor('hhig', this.value)"></td>
                 </tr>
                 </tbody>
             </table>
@@ -165,6 +191,11 @@
             <h2 id="output-title">Scheme</h2>
             <p id="scheme-name" aria-live="polite"></p>
             <pre id="colorScheme"></pre>
+            <label for="scheme-kind">Kind:</label>
+            <select id="scheme-kind">
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+            </select>
             <label for="color-affinity">Color affinity:</label>
             <select id="color-affinity">
                 <option value="any">Any color</option>
@@ -181,6 +212,8 @@
             <p id="palette-message" role="alert"></p>
             <div>Visiting gradient: peak to trail</div>
             <div id="gradient-preview"></div>
+            <div>Heatmap: low to high</div>
+            <div id="heat-preview"></div>
     </section>
 
 <section id="maze-preview" aria-labelledby="maze-preview-title">
@@ -191,6 +224,10 @@
         <rect class="preview-background" width="530" height="370"></rect>
         <rect class="preview-perimeter" x="5" y="5" width="520" height="360"></rect>
         <g id="maze-cells"></g>
+    </svg>
+    <h2 id="thin-preview-title">Thin walls</h2>
+    <svg id="thin-svg" viewBox="0 0 132 66" role="img" aria-labelledby="thin-preview-title">
+        <g id="thin-cells"></g>
     </svg>
     <div class="preview-legend" aria-label="Maze color legend">
         <span><i style="--swatch: var(--back)"></i>Background</span>
@@ -203,6 +240,8 @@
         <span><i style="--swatch: var(--sour)"></i>Source</span>
         <span><i style="--swatch: var(--dest)"></i>Destination</span>
         <span><i style="--swatch: var(--peri)"></i>Perimeter</span>
+        <span><i style="--swatch: var(--mudd)"></i>Mud</span>
+        <span><i style="--swatch: var(--watr)"></i>Water</span>
     </div>
 </section>
 </main>
@@ -217,14 +256,21 @@
         sour: "color_source",
         dest: "color_destination",
         trav: "color_traversed",
-        peri: "color_perimeter"
+        peri: "color_perimeter",
+        mudd: "color_mud",
+        watr: "color_water",
+        hlow: "color_heat_low",
+        hhig: "color_heat_high"
     };
 
     const colorLabels = {
         back: "Background", bloc: "Block", open: "Open", visi: "Visiting",
         visp: "Visiting peak", path: "Path", sour: "Source", dest: "Destination",
-        trav: "Traversed", peri: "Perimeter"
+        trav: "Traversed", peri: "Perimeter", mudd: "Mud", watr: "Water",
+        hlow: "Heat low", hhig: "Heat high"
     };
+    // The chaser's fixed red (`ENEMY` in src/gui/canvas.rs).
+    const enemyColor = "#e53935";
     const defaultColors = Object.fromEntries(
         Object.keys(colorMappings).map(name => [name, document.getElementById(name + "-i").value])
     );
@@ -272,6 +318,8 @@
         vertical(32, 12, 20, "path");
         horizontal(20, 32, 36, "path");
         vertical(36, 20, 25, "path");
+        paint([[3, 31], [3, 32], [3, 33]], "mudd");
+        paint([[7, 31], [7, 32], [7, 33]], "watr");
         paint([[1, 2]], "sour");
         paint([[25, 36]], "dest");
         const search = [[2, 8], [3, 8], [4, 8], [5, 8], [6, 8], [7, 8],
@@ -291,6 +339,39 @@
             cell.setAttribute("class", `preview-cell ${color}${searchIndex < 0 ? "" : " animated"}`);
             if (searchIndex >= 0) cell.style.animationDelay = `${-(search.length - 1 - searchIndex) * 0.55 - 0.3}s`;
             cells.appendChild(cell);
+        }));
+    }
+
+    function createThinPreview() {
+        // Passages as touching cells, walls as lines in the block colour between a passage and a wall.
+        const cells = document.getElementById("thin-cells");
+        const svgNamespace = "http://www.w3.org/2000/svg";
+        const rows = ["#####.###", "#.....#.#", "#.###.#.#", "#...#...#", "###.#####"];
+        const wall = (row, col) => row < 0 || row >= rows.length || col < 0 || col >= rows[row].length
+            || rows[row][col] === "#";
+        const corners = [[0, -7.5], [6.5, -3.75], [6.5, 3.75], [0, 7.5], [-6.5, 3.75], [-6.5, -3.75]];
+        rows.forEach((line, row) => [...line].forEach((_, col) => {
+            const x = 12 + col * 13 + (row % 2) * 6.5;
+            const y = 11 + row * 11.25;
+            const points = corners.map(([dx, dy]) => [x + dx, y + dy]);
+            const cell = document.createElementNS(svgNamespace, "polygon");
+            cell.setAttribute("points", points.map(point => point.join(",")).join(" "));
+            cell.setAttribute("class", `thin-cell ${wall(row, col) ? "back" : "open"}`);
+            cells.appendChild(cell);
+            if (wall(row, col)) return;
+            const shift = row % 2;
+            const neighbours = [[row - 1, col + shift], [row, col + 1], [row + 1, col + shift],
+                [row + 1, col - 1 + shift], [row, col - 1], [row - 1, col - 1 + shift]];
+            neighbours.forEach(([r, c], edge) => {
+                if (!wall(r, c)) return;
+                const [from, to] = [points[edge], points[(edge + 1) % 6]];
+                const bar = document.createElementNS(svgNamespace, "line");
+                for (const [name, value] of [["x1", from[0]], ["y1", from[1]], ["x2", to[0]], ["y2", to[1]]]) {
+                    bar.setAttribute(name, value);
+                }
+                bar.setAttribute("class", "thin-wall");
+                cells.appendChild(bar);
+            });
         }));
     }
 
@@ -323,38 +404,54 @@
         return Math.hypot(...x.map((value, i) => value - y[i]));
     }
 
+    // "dark" or "light" by background luminance, or "" for one in between.
+    function schemeKind(colors) {
+        const back = luminance(colors.back);
+        return back >= 0.4 ? "light" : back <= 0.006 ? "dark" : "";
+    }
+
+    // The same rules as `bundled_schemes_pass_the_contrast_rules` in src/gui/themes.rs.
     function paletteError(colors) {
         const light = Object.fromEntries(Object.entries(colors).map(([name, color]) => [name, luminance(color)]));
-        for (const [name, maximum] of [["back", 0.005], ["bloc", 0.02], ["trav", 0.05]]) {
-            if (light[name] > maximum) return `${colorLabels[name]} must be darker (maximum luminance ${maximum}).`;
-        }
-        const ordered = ["back", "bloc", "trav", "open", "visi"];
-        for (let i = 1; i < ordered.length; i++) {
-            const before = ordered[i - 1], after = ordered[i];
-            if (light[before] >= light[after]) {
-                return `${colorLabels[after]} must be lighter than ${colorLabels[before].toLowerCase()}.`;
-            }
+        const label = name => colorLabels[name].toLowerCase();
+        const ratio = (a, b) => contrast(light[a], light[b]);
+        const apart = (a, b) => perceptualDistance(colors[a], colors[b]);
+        const kind = schemeKind(colors);
+        if (!kind) return "Background must be dark (luminance at most 0.006) or light (at least 0.4).";
+        if (kind === "dark") {
+            if (light.bloc > 0.02) return "Block must be darker in a dark scheme (maximum luminance 0.02).";
+            if (ratio("bloc", "back") < 1.2) return "Block and background need at least 1.2:1 contrast.";
+        } else {
+            if (light.open < 0.75) return "Open must be lighter in a light scheme (minimum luminance 0.75).";
+            if (light.bloc > 0.15) return "Block must be darker in a light scheme (maximum luminance 0.15).";
         }
         for (const [a, b, minimum] of [
-            ["bloc", "back", 1.2], ["trav", "bloc", 1.3], ["open", "bloc", 3],
-            ["path", "open", 1.5], ["path", "trav", 1.5], ["visi", "open", 2],
-            ["visi", "bloc", 3], ["visp", "open", 4], ["visp", "bloc", 10]
+            ["open", "bloc", 4.5], ["open", "back", 1.2], ["peri", "back", 3],
+            ["trav", "bloc", 1.5], ["trav", "open", 1.5], ["visi", "open", 1.8], ["visi", "bloc", 3],
+            ["visp", "open", 3], ["visp", "trav", 2], ["visp", "visi", 1.6],
+            ["path", "open", 2], ["path", "trav", 2], ["sour", "open", 1.4], ["dest", "open", 1.4],
+            ["mudd", "open", 1.25], ["watr", "open", 1.25], ["mudd", "bloc", 3], ["watr", "bloc", 3],
+            ["hlow", "bloc", 2.5], ["hhig", "hlow", 3]
         ]) {
-            if (contrast(light[a], light[b]) < minimum) {
-                return `${colorLabels[a]} and ${colorLabels[b].toLowerCase()} need at least ${minimum}:1 contrast.`;
+            if (ratio(a, b) < minimum) return `${colorLabels[a]} and ${label(b)} need at least ${minimum}:1 contrast.`;
+        }
+        for (const [a, b, minimum] of [
+            ["visp", "visi", 0.15], ["visi", "open", 0.1], ["visi", "path", 0.1], ["visi", "sour", 0.1],
+            ["visi", "dest", 0.1], ["visp", "path", 0.15], ["sour", "dest", 0.15],
+            ["mudd", "open", 0.1], ["watr", "open", 0.1], ["mudd", "watr", 0.15]
+        ]) {
+            if (apart(a, b) < minimum) return `${colorLabels[a]} should be more distinct from ${label(b)}.`;
+        }
+        for (const [a, b, minimum, distance] of [
+            ["visp", "bloc", 2, 0.25], ["visp", "sour", 1.5, 0.2], ["visp", "dest", 1.5, 0.2]
+        ]) {
+            if (ratio(a, b) < minimum && apart(a, b) < distance) {
+                return `${colorLabels[a]} needs ${minimum}:1 contrast with ${label(b)}, or to be more distinct.`;
             }
         }
-        for (const name of Object.keys(colorMappings)) {
-            if (name !== "visp" && (light.visp <= light[name] || contrast(light.visp, light[name]) < 2)) {
-                return `Visiting peak must be lighter than ${colorLabels[name].toLowerCase()} with at least 2:1 contrast.`;
-            }
+        if (contrast(luminance(enemyColor), light.open) < 1.5 && perceptualDistance(enemyColor, colors.open) < 0.2) {
+            return "Open should be more distinct from the chaser's red.";
         }
-        for (const name of ["open", "path", "sour", "dest", "peri"]) {
-            if (perceptualDistance(colors.visi, colors[name]) < 0.075) {
-                return `Visiting should be more distinct from ${colorLabels[name].toLowerCase()}.`;
-            }
-        }
-        if (colors.sour === colors.dest) return "Source and destination must have different colors.";
         return "";
     }
 
@@ -371,6 +468,8 @@
             .join("\n");
         document.getElementById("gradient-preview").style.background =
             `linear-gradient(to right, ${currentColors.visp}, ${currentColors.visi})`;
+        document.getElementById("heat-preview").style.background =
+            `linear-gradient(to right, ${currentColors.hlow}, ${currentColors.hhig})`;
     }
 
     function changeColor(name, color) {
@@ -404,41 +503,92 @@
             Math.round((channel + offset) * 255).toString(16).padStart(2, "0")).join("");
     }
 
-    function colorAtLuminance(hue, saturation, target) {
-        let low = 0, high = 1;
-        for (let i = 0; i < 20; i++) {
-            const mid = (low + high) / 2;
-            if (luminance(hslColor(hue, saturation, mid)) < target) low = mid;
-            else high = mid;
-        }
-        return hslColor(hue, saturation, (low + high) / 2);
+    function oklabToLinear(l, a, b) {
+        const [x, y, z] = [l + 0.3963377774 * a + 0.2158037573 * b, l - 0.1055613458 * a - 0.0638541728 * b,
+            l - 0.0894841775 * a - 1.2914855480 * b].map(value => value ** 3);
+        return [4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z,
+            -1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z,
+            -0.0041960863 * x - 0.7034186147 * y + 1.7076147010 * z];
     }
 
-    function harmoniousPalette(hue, direction) {
-        // Analogous maze tones with a contrasting visiting hue and complementary accents.
-        const color = (offset, saturation, target) =>
-            colorAtLuminance(hue + direction * offset, saturation, target);
+    // A colour of this OKLCH hue and chroma at a target relative luminance. Chroma is lowered
+    // until the colour fits in sRGB, so the hue is kept.
+    function colorAtLuminance(hue, chroma, target) {
+        const angle = hue * Math.PI / 180;
+        const encode = value => {
+            const clamped = Math.min(1, Math.max(0, value));
+            const gamma = clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * clamped ** (1 / 2.4) - 0.055;
+            return Math.round(gamma * 255).toString(16).padStart(2, "0");
+        };
+        for (let c = chroma; c >= 0; c -= 0.002) {
+            const [a, b] = [c * Math.cos(angle), c * Math.sin(angle)];
+            let low = 0, high = 1;
+            for (let i = 0; i < 30; i++) {
+                const mid = (low + high) / 2;
+                const [r, g, bl] = oklabToLinear(mid, a, b).map(value => Math.min(1, Math.max(0, value)));
+                if (0.2126 * r + 0.7152 * g + 0.0722 * bl < target) low = mid;
+                else high = mid;
+            }
+            const rgb = oklabToLinear((low + high) / 2, a, b);
+            if (rgb.every(value => value >= -1e-4 && value <= 1 + 1e-4)) return "#" + rgb.map(encode).join("");
+        }
+        return "#" + oklabToLinear(Math.cbrt(target), 0, 0).map(encode).join("");
+    }
+
+    // The OKLCH hue of a fully saturated colour of this HSL hue, which the names and affinities use.
+    function okHue(hue) {
+        const color = hslColor(hue, 1, 0.5);
+        const [r, g, b] = [1, 3, 5].map(offset => {
+            const value = parseInt(color.slice(offset, offset + 2), 16) / 255;
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+        const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+        return (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360;
+    }
+
+    function harmoniousPalette(hue, direction, kind = "dark") {
+        // Soft tones, easy on the eyes: tinted maze colours of one hue, with a visiting trail, path and
+        // ends spread around the wheel from it. Terrain and heat keep fixed hues, so that mud looks
+        // like mud whatever the maze's own colour.
+        const base = okHue(hue);
+        const color = (offset, chroma, target) => colorAtLuminance(base + direction * offset, chroma, target);
+        if (kind === "light") {
+            return {
+                back: color(0, 0.025, 0.50), bloc: color(0, 0.04, 0.025), open: color(0, 0.018, 0.86),
+                visi: color(105, 0.10, 0.40), visp: color(270, 0.12, 0.105), path: color(180, 0.11, 0.23),
+                sour: color(225, 0.12, 0.40), dest: color(320, 0.11, 0.46), trav: color(20, 0.06, 0.53),
+                peri: color(0, 0.035, 0.09), mudd: colorAtLuminance(65, 0.08, 0.38),
+                watr: colorAtLuminance(240, 0.08, 0.50), hlow: colorAtLuminance(95, 0.10, 0.60),
+                hhig: colorAtLuminance(30, 0.12, 0.13)
+            };
+        }
+        // Passages near the chaser's red lose chroma until it stands out against them.
+        let chroma = 0.05, open = color(0, chroma, 0.245);
+        while (chroma > 0 && perceptualDistance(open, enemyColor) < 0.21) {
+            chroma -= 0.005;
+            open = color(0, chroma, 0.245);
+        }
         return {
-            back: color(0, 0.30, 0.003),
-            bloc: color(0, 0.30, 0.016),
-            open: color(0, 0.22, 0.165),
-            visi: color(90, 0.42, 0.410),
-            visp: color(270, 0.60, 0.950),
-            path: color(180, 0.38, 0.310),
-            sour: color(210, 0.35, 0.290),
-            dest: color(330, 0.35, 0.290),
-            trav: color(0, 0.28, 0.039),
-            peri: color(-18, 0.25, 0.200)
+            back: color(0, 0.01, 0.002), bloc: color(0, 0.02, 0.014), open,
+            visi: color(105, 0.10, 0.50), visp: color(270, 0.06, 0.97), path: color(180, 0.11, 0.60),
+            sour: color(225, 0.12, 0.37), dest: color(320, 0.10, 0.50), trav: color(0, 0.035, 0.07),
+            peri: color(0, 0.04, 0.20), mudd: colorAtLuminance(65, 0.09, 0.15),
+            watr: colorAtLuminance(250, 0.13, 0.16), hlow: colorAtLuminance(300, 0.09, 0.14),
+            hhig: colorAtLuminance(170, 0.09, 0.60)
         };
     }
 
-    function suggestedSchemeName(hue) {
+    function suggestedSchemeName(hue, kind = "dark") {
         const names = [
-            "Garnet Night", "Ember Night", "Amber Dusk", "Olive Night",
-            "Forest Night", "Jade Night", "Teal Night", "Ocean Night",
-            "Indigo Night", "Violet Night", "Plum Night", "Rose Night"
+            "Garnet", "Ember", "Amber", "Olive", "Forest", "Jade",
+            "Teal", "Ocean", "Indigo", "Violet", "Plum", "Rose"
         ];
-        return names[Math.floor(((((hue % 360) + 360) % 360) + 15) % 360 / 30)];
+        const name = names[Math.floor(((((hue % 360) + 360) % 360) + 15) % 360 / 30)];
+        return `${name} ${kind === "light" ? "Day" : "Night"}`;
     }
 
     function randomize_colors() {
@@ -452,17 +602,22 @@
             document.getElementById("palette-message").textContent = "Choose a valid color affinity.";
             return;
         }
+        const kind = document.getElementById("scheme-kind").value;
+        if (kind !== "dark" && kind !== "light") {
+            document.getElementById("palette-message").textContent = "Choose a dark or light scheme.";
+            return;
+        }
         const [start, width] = families[family];
         const hue = (start + Math.random() * width + 360) % 360;
         const direction = Math.random() < 0.5 ? -1 : 1;
-        const colors = harmoniousPalette(hue, direction);
+        const colors = harmoniousPalette(hue, direction, kind);
         const error = paletteError(colors);
         if (error) {
             document.getElementById("palette-message").textContent = `Unable to generate a valid palette: ${error}`;
             return;
         }
         currentColors = colors;
-        schemeName = suggestedSchemeName(hue);
+        schemeName = suggestedSchemeName(hue, kind);
         schemeModified = false;
         renderPalette();
         document.getElementById("palette-message").textContent = "";
@@ -471,6 +626,7 @@
     const initialError = paletteError(currentColors);
     if (initialError) throw new Error(`Invalid default palette: ${initialError}`);
     createMazePreview();
+    createThinPreview();
     renderPalette();
 </script>
 

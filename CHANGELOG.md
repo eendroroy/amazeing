@@ -8,9 +8,15 @@
   `drunkards-walk`. All but `ant` and `drunkards-walk` need a square or octagon grid.
 - Six solvers: `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` and `ant-colony`.
 - **View ▸ Thin walls** in the app, and `--thin-walls` for `export`, draw passages as cells grown until they meet and
-  walls as lines between them, on every shape. Wall cells are left out, and the lines take the theme's perimeter
+  walls as lines between them, on every shape. Wall cells are left out, and the lines take the theme's wall
   colour. **View ▸ Wall thickness**, and `--wall-width` for `export`, set how thick the walls are, from 0.5 to 10
   pixels. The app's SVG and GIF exports and saved presets keep both settings.
+- Light themes: `parchment`, `mist-blue` and `sage-day` are now light, and `safe-day` and `ink` are new; `ink` is
+  meant for printing exports. A new dark theme, `high-contrast`, has near-white passages on near-black walls. With a
+  light theme the app's panels and menus are light too, and the best path, keys and rival are shaded darker instead of
+  lighter so they still stand out.
+- The scheme generator makes light palettes as well as dark ones, in soft colours, sets mud, water and the heatmap's
+  ends, and previews terrain and thin walls.
 
 ### Changed
 
@@ -37,9 +43,21 @@
   fades.
 - While a run is watched, the results table and **More statistics** show `…` for what the run will find, until it
   ends. In a race each solver's numbers show when it arrives.
+- Every theme was redrawn in softer colours, easier on the eyes, and retuned to one set of contrast rules, which the
+  tests check in both the app and the scheme generator. Passages stand out from walls at least 4.5:1 (the default was 3.1:1), and each theme now has its own
+  trail, path and end colours. Every bundled theme sets mud, water and the heatmap's ends.
+- `safe-contrast` is now `safe-night`.
 - **Breaking, for the library:** `maze::Trace` is now a struct of `root`, `head`, `removed` and `shown`. A step holds
   only how a walker's route changed since its last step, not the whole route. Ranks count back from the head for 32
   cells, and older cells share the lowest rank. The `_stream` generators keep a separate route for each source.
+
+### Removed
+
+- The themes `violet-night` and `rose-day`, which were near copies of `twilight-aurora` and `parchment`. Remembered
+  settings naming one of them, or `safe-contrast`, open with the default theme, and a look preset naming one keeps
+  the current theme.
+- The unused scheme files `0.toml` to `3.toml`, `blue`, `green`, `red`, `pale_1`, `reddish_yellow` and
+  `white_yellow`.
 
 ## 0.11.1
 

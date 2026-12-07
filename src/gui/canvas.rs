@@ -1,4 +1,4 @@
-use crate::cli::ColorScheme;
+use crate::cli::{self, ColorScheme, apart};
 use crate::engine::Mark;
 use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset};
@@ -21,7 +21,7 @@ pub(super) fn color(hex: u32) -> Color32 {
 }
 
 /// Red in every theme, so that a chaser is never mistaken.
-const ENEMY: u32 = 0xe5_39_35;
+pub(super) const ENEMY: u32 = 0xe5_39_35;
 
 /// Shades between the newest visited cell and older ones, by trace rank.
 const GRADIENT_STEPS: f32 = crate::maze::steps::SHOWN_DEPTH as f32;
@@ -609,7 +609,7 @@ impl Canvas {
         let corners = self.thin.as_ref().map_or(&self.polygons[index], |thin| &thin.outlines[index]);
         let points: Vec<Pos2> = corners.iter().map(|&corner| self.to_screen(origin, corner)).collect();
         let mut mesh = Mesh::default();
-        let light = mix(paint, Color32::WHITE, 0.3);
+        let light = shade(paint, &self.scheme);
         mesh.vertices.extend(points.iter().map(|&pos| epaint::Vertex {
             pos,
             uv: epaint::WHITE_UV,
@@ -741,7 +741,7 @@ impl Canvas {
         let cols = self.maze.cols();
         let focus = light.map(|(_, light)| self.centre_of(light.cell));
         let width = (width * self.view.scale).max(1.0);
-        let fill = color(self.scheme.color_perimeter);
+        let fill = color(self.scheme.color_block);
         for (index, segments) in thin.walls.iter().enumerate() {
             for &(a, b) in segments {
                 let mut ends = [a, b];
@@ -790,10 +790,10 @@ fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
         }
         Mark::Traversed => color(scheme.color_traversed),
         Mark::Path => color(scheme.color_path),
-        Mark::BestPath => mix(color(scheme.color_path), Color32::WHITE, 0.55),
-        Mark::Key => mix(color(scheme.color_destination), Color32::WHITE, 0.55),
+        Mark::BestPath => shade(color(scheme.color_path), scheme),
+        Mark::Key => shade(color(scheme.color_destination), scheme),
         Mark::Enemy => color(ENEMY),
-        Mark::Rival => mix(color(scheme.color_source), Color32::WHITE, 0.55),
+        Mark::Rival => shade(color(scheme.color_source), scheme),
         Mark::Heat(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
     }
 }
@@ -845,6 +845,28 @@ fn mix(from: Color32, to: Color32, amount: f32) -> Color32 {
     from.lerp_to_gamma(to, amount.clamp(0.0, 1.0))
 }
 
+/// A shade of `paint` that tells apart a mark drawn from it, such as the best path from the path:
+/// `paint` mixed towards white or black, whichever leaves it further from both passages and walls,
+/// while still visibly different from `paint`. In a dark scheme that is lighter, and in a light
+/// one usually darker; a colour between the passages and the walls goes towards the one it is
+/// further from.
+fn shade(paint: Color32, scheme: &ColorScheme) -> Color32 {
+    let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+    let base = hex(paint);
+    let score = |shade: Color32| {
+        let shade = hex(shade);
+        if apart(shade, base) < 0.08 {
+            return -1.0;
+        }
+        cli::contrast(shade, scheme.color_open).min(cli::contrast(shade, scheme.color_block))
+    };
+    [0.55, 0.45, 0.3]
+        .into_iter()
+        .flat_map(|amount| [Color32::WHITE, Color32::BLACK].map(|to| mix(paint, to, amount)))
+        .max_by(|a, b| score(*a).total_cmp(&score(*b)))
+        .expect("there are candidates")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -853,6 +875,31 @@ mod tests {
     use clap::ValueEnum;
 
     /// Run with `cargo test --release -- --ignored --nocapture race_frame`.
+
+    #[test]
+    fn shaded_marks_stand_apart_from_passages_walls_and_their_own_colour_in_every_theme() {
+        let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+        for name in crate::gui::themes::names() {
+            let scheme = crate::gui::themes::bundled(name).unwrap();
+            for (mark, base) in [
+                (Mark::BestPath, scheme.color_path),
+                (Mark::Key, scheme.color_destination),
+                (Mark::Rival, scheme.color_source),
+            ] {
+                let shade = hex(fill(&scheme, OPEN, Some(mark)));
+                assert!(cli::contrast(shade, scheme.color_open) >= 2.0, "{name} {mark:?} on passages");
+                assert!(cli::contrast(shade, scheme.color_block) >= 2.0, "{name} {mark:?} by walls");
+                assert!(apart(shade, base) >= 0.08, "{name} {mark:?} against its own colour");
+            }
+        }
+        // Dark schemes keep their lighter shades; light ones darken a colour that is lighter than walls.
+        let twilight = crate::gui::themes::bundled("twilight-aurora").unwrap();
+        let parchment = crate::gui::themes::bundled("parchment").unwrap();
+        let key = |scheme: &ColorScheme| hex(fill(scheme, OPEN, Some(Mark::Key)));
+        assert!(cli::contrast(key(&twilight), 0xffffff) < cli::contrast(twilight.color_destination, 0xffffff));
+        assert!(cli::contrast(key(&parchment), 0xffffff) > cli::contrast(parchment.color_destination, 0xffffff));
+    }
+
     #[test]
     #[ignore = "a measurement, not a check"]
     fn race_frame_cost() {
@@ -1048,12 +1095,12 @@ mod tests {
             // The PNG draws a wall across the middle of every wall the canvas draws.
             let picture = crate::raster::Painter::new(shape, rows, cols, 1.0)
                 .unwrap()
-                .with_thin_walls(&maze, scheme.color_perimeter, walls::WALL_WIDTH)
+                .with_thin_walls(&maze, scheme.color_block, walls::WALL_WIDTH)
                 .draw(&crate::svg::cell_colors(&maze, &scheme, &[], &vec![]), scheme.color_bg, None);
             let pixel = |(x, y): Point| crate::raster::rgb_of(*picture.get_pixel(x as u32, y as u32));
             for &(a, b) in &walls {
                 let middle = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
-                assert_eq!(pixel(middle), scheme.color_perimeter, "{shape}: no wall at {middle:?}");
+                assert_eq!(pixel(middle), scheme.color_block, "{shape}: no wall at {middle:?}");
             }
             for (index, outline) in thin.outlines.iter().enumerate().filter(|(_, o)| !o.is_empty()) {
                 let open = maze.data[index / cols][index % cols] == OPEN;
@@ -1065,7 +1112,7 @@ mod tests {
             let zoom = 0.1;
             let small = crate::raster::Painter::new(shape, rows, cols, zoom)
                 .unwrap()
-                .with_thin_walls(&maze, scheme.color_perimeter, walls::WALL_WIDTH)
+                .with_thin_walls(&maze, scheme.color_block, walls::WALL_WIDTH)
                 .draw(&crate::svg::cell_colors(&maze, &scheme, &[], &vec![]), scheme.color_bg, None);
             let tiles = walls::outlines(&maze, zoom);
             for (a, b) in walls::maze_walls(&maze, &tiles, zoom) {

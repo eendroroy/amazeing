@@ -935,6 +935,15 @@ impl eframe::App for App {
 impl App {
     /// One frame of the whole window.
     fn frame(&mut self, ui: &mut egui::Ui) {
+        // Panels follow the maze: light ones around a light scheme, dark ones otherwise.
+        let theme = if self.style.scheme.is_light() {
+            egui::Theme::Light
+        } else {
+            egui::Theme::Dark
+        };
+        if ui.ctx().theme() != theme {
+            ui.ctx().set_theme(theme);
+        }
         self.take_dropped_file(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);
@@ -1150,8 +1159,11 @@ mod tests {
         let mut app = App::new(options, remembered.clone());
         assert_eq!((app.library.folder.as_str(), app.style.theme.as_str()), (folder.as_str(), "parchment"));
         assert_eq!(app.current_settings(), remembered);
+        app.set_theme("sage-day");
+        assert_eq!(app.current_settings().theme.as_deref(), Some("sage-day"));
+        // A theme no longer bundled leaves the current one in place.
         app.set_theme("rose-day");
-        assert_eq!(app.current_settings().theme.as_deref(), Some("rose-day"));
+        assert_eq!(app.current_settings().theme.as_deref(), Some("sage-day"));
 
         let given = Options {
             maze: None,

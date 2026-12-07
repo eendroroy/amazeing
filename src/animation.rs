@@ -62,7 +62,7 @@ pub(crate) fn solve_gif(
     let scheme = style.scheme;
     let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?;
     if style.thin_walls {
-        painter = painter.with_thin_walls(maze, scheme.color_perimeter, style.wall_width);
+        painter = painter.with_thin_walls(maze, scheme.color_block, style.wall_width);
     }
     let perimeter = style.perimeter.then_some(scheme.color_perimeter);
     let count = order.len().min(style.frames.max(1));

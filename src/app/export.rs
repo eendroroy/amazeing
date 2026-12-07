@@ -56,7 +56,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
         let mut painter =
             Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM).unwrap_or_else(|error| exit_with(&error));
         if args.thin_walls {
-            painter = painter.with_thin_walls(&maze, scheme.color_perimeter, args.wall_width);
+            painter = painter.with_thin_walls(&maze, scheme.color_block, args.wall_width);
         }
         let colors = cell_colors(&maze, &scheme, &path, &vec![]);
         let perimeter = false.then_some(scheme.color_perimeter);

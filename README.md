@@ -97,37 +97,43 @@ is rebuilt. Sample counts must be between 10 and 1000, and durations must be pos
 
 ## Color schemes
 
-The default palette is **Twilight Aurora**, with dark blue maze tones, a reddish visiting trail, and a pale
-yellow visiting peak. Choose another under **View ▸ Theme**, or start with `--colors` (`-C`):
+The default palette is **Twilight Aurora**, with blue passages, a pink visiting trail, a pale yellow visiting peak
+and an amber path. Choose another under **View ▸ Theme**, or start with `--colors` (`-C`):
 
 ```sh
 amazeing --colors assets/scheme/parchment.toml assets/maze/001_005_005_square.maze
 ```
 
-The collection contains fifteen dark themes. Nine are soft: `twilight-aurora`, `ocean-night`, `ember-night`, `violet-night`, `forest-night`,
-`parchment`, `mist-blue`, `rose-day`, and `sage-day`. Six are stronger in colour: `neon-grid`, `lava`, `deep-reef`,
-`aurora-pop`, `mono-amber` and `safe-contrast`, the last made to keep the path and ends apart with red-green colour
-blindness. Each file is in `assets/scheme/` with a `.toml` extension.
-Their base colors increase in relative luminance from background to block, traversed, open, and visiting; the
-visiting peak is lighter still, with at least 2:1 base-color contrast against every other semantic color and
-4:1 against open cells. Visiting uses a distinct color with at least 2:1 contrast against open cells.
+There are sixteen themes, each a `.toml` file in `assets/scheme/`. Eleven are dark: `twilight-aurora`,
+`ocean-night`, `ember-night`, `forest-night`, `neon-grid`, `lava`, `deep-reef`, `aurora-pop`, `mono-amber`,
+`safe-night` and `high-contrast`. Five are light: `parchment`, `mist-blue`, `sage-day`, `safe-day` and `ink`.
+All of them use soft colours, easy on the eyes, chosen so the trail, path and ends are still easy to tell apart.
+`safe-night` and `safe-day` keep them apart with red-green colour blindness too.
+`high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision. `ink` is for
+printing exports: white passages, black walls, greys for the search and a dark red path. With a light theme the app's
+panels and menus turn light too.
+
+Every theme passes the same rules, checked by the tests (WCAG contrast ratios, and distances in OKLab colour space):
+- passages and walls at least 4.5:1, which also holds for thin walls, drawn in the wall colour;
+- the visiting trail, its peak, the path and the ends each stand apart from passages, visited cells and one another;
+- mud and water differ from passages and from each other, and the heatmap's ends differ from walls and from each other;
+- the chaser's fixed red stands out against passages.
+
 Effects modify displayed colour and geometry while an animation runs. The effects compose:
 torch and glow shape the frontier's light and tint, chromatic wave adds soft moving brightness rings, and the
 fish-eye, gravity-well, and shockwave combine into one bounded deformation instead of overwriting one another.
 For a restrained animated look, try chromatic wave with fish-eye.
 Glow and luminance effects are deliberately softened to preserve cell and path contrast; color schemes remain
 unchanged when effects are disabled.
-The older numbered and color-named schemes are also still available in `assets/scheme/`.
-Custom TOML schemes using the existing ten color fields remain supported.
+Custom TOML schemes need the ten base fields; mud, water and the heatmap's ends are optional.
 
 The offline [color scheme generator](assets/scheme-generator.html) previews all palette colors in an animated
-hexagonal maze and produces TOML that can be copied into a scheme file. Random palettes follow the same darkness,
-lightness-order and contrast rules as the bundled themes, using analogous maze colors with complementary and
-contrasting accents. Visiting colors are also checked for perceptual separation from open cells, the path,
-endpoints, and perimeter. The generator suggests a name for each palette and marks it as modified after manual
-edits. Optionally select a color affinity to guide the maze's base hue before randomizing. Manual color choices
-remain unrestricted, with a warning when they violate those rules. These checks do not restrict custom schemes
-loaded by the application.
+hexagonal maze, with terrain and thin walls, and produces TOML that can be copied into a scheme file. Choose
+**Dark** or **Light**, and optionally a color affinity to guide the maze's base hue, then randomize: palettes use
+soft, tinted maze colors with accents spread around the color wheel, and follow the same rules as the bundled themes.
+The generator suggests a name for each palette, ending in "Night" or "Day", and marks it as modified after manual
+edits. Manual color choices remain unrestricted, with a warning when they break a rule. These checks do not
+restrict custom schemes loaded by the application.
 
 ## Generate Maze
 

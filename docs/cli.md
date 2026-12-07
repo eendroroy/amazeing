@@ -190,23 +190,23 @@ square
 
 ## Colour scheme files
 
-All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. The files in `assets/scheme/` are ready to use or copy:
+All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. Thin walls take `color_block`; `color_perimeter` is the outline around the maze. A scheme whose background has a relative luminance of at least 0.4 is light, and the app's panels turn light with it. The files in `assets/scheme/` are ready to use or copy; this is `parchment.toml`:
 
 ```toml
-color_bg = 0x100e0b
-color_block = 0x24231e
-color_open = 0x7b766b
-color_visiting = 0x7abe77
-color_visiting_peak = 0xffffe8
-color_path = 0xd78f9e
-color_source = 0xbe966f
-color_destination = 0x8aafbe
-color_traversed = 0x3a382f
-color_perimeter = 0x8e897a
-color_heat_low = 0x4b2e83
-color_heat_high = 0x4fd1a5
-color_mud = 0x8a6a3f
-color_water = 0x2f6fb0
+color_bg = 0xc3bbaa
+color_block = 0x3f2611
+color_open = 0xf4eee2
+color_visiting = 0x66b7b2
+color_visiting_peak = 0x84437f
+color_path = 0x59915b
+color_source = 0xa5a3e9
+color_destination = 0xefa464
+color_traversed = 0xd6be8d
+color_perimeter = 0x6a4f39
+color_mud = 0xcb9d71
+color_water = 0x8bc2e9
+color_heat_low = 0xe0cb7e
+color_heat_high = 0xa34a3d
 ```
 
 ## Shell completions

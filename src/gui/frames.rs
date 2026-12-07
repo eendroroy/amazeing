@@ -579,7 +579,7 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     let mut app = solved(UnitShape::Hexagon);
     // How many bars there are, and how thick the first is on screen.
     let bars = |window: &mut Window_, app: &mut App| -> (usize, f32) {
-        let wall = canvas::color(app.style.scheme.color_perimeter);
+        let wall = canvas::color(app.style.scheme.color_block);
         let shapes = window.shapes(app);
         let mesh = |shape: &egui::Shape| match shape {
             egui::Shape::Mesh(mesh) if !mesh.vertices.is_empty() => Some(mesh.clone()),
@@ -815,4 +815,25 @@ fn a_chosen_goal_is_chosen_again_but_a_picked_one_stays() {
     let goal = session.selection.destination.unwrap();
     assert_eq!((goal.row, goal.col), picked);
     assert!(!session.auto_goal && session.message.is_none());
+}
+
+#[test]
+fn a_light_theme_draws_light_panels_and_dark_pin_outlines() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    app.set_theme("parchment");
+    window.settle(&mut app, 2);
+    assert_eq!(window.ctx.theme(), egui::Theme::Light);
+    assert!(!window.ctx.global_style().visuals.dark_mode);
+    let outlined = |window: &mut Window_, app: &mut App, edge: egui::Color32| {
+        window.shapes(app).iter().any(|shape| {
+            matches!(shape,
+            egui::Shape::Circle(circle) if circle.stroke.color == edge && circle.radius >= PIN_RADIUS)
+        })
+    };
+    assert!(outlined(&mut window, &mut app, egui::Color32::BLACK));
+    app.set_theme("twilight-aurora");
+    window.settle(&mut app, 2);
+    assert_eq!(window.ctx.theme(), egui::Theme::Dark);
+    assert!(outlined(&mut window, &mut app, egui::Color32::WHITE));
 }

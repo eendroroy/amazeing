@@ -10,4 +10,6 @@ pub(crate) use args::{
     AmazeingArgs, ArgCommand, ArgEffect, ArgHeuristic, ArgWeightDirection, BuildArgs, ExportArgs, GenerateArgs,
     PlayArgs, ReportArgs, SolveArgs, SolveCoordinate,
 };
-pub(crate) use colors::ColorScheme;
+#[cfg(test)]
+pub(crate) use colors::luminance;
+pub(crate) use colors::{ColorScheme, apart, contrast};

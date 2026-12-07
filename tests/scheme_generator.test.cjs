@@ -12,26 +12,29 @@ function generator() {
     for (const match of html.matchAll(/<input id="([^"]+)"[^>]*value="([^"]+)"/g)) {
         nodes.set(match[1], {value: match[2], style: {}});
     }
-    for (const id of ["colorScheme", "gradient-preview", "palette-message", "scheme-name"]) {
+    for (const id of ["colorScheme", "gradient-preview", "heat-preview", "palette-message", "scheme-name"]) {
         nodes.set(id, {style: {}, textContent: ""});
     }
     nodes.set("color-affinity", {value: "any"});
+    nodes.set("scheme-kind", {value: "dark"});
     const previewProperties = {};
     nodes.set("maze-preview", {style: {setProperty(name, value) { previewProperties[name] = value; }}});
     const cells = [];
     nodes.set("maze-cells", {appendChild(cell) { cells.push(cell); }});
+    const thin = [];
+    nodes.set("thin-cells", {appendChild(shape) { thin.push(shape); }});
     const document = {
         getElementById(id) { return nodes.get(id); },
         createElementNS(namespace, tag) {
             assert.equal(namespace, "http://www.w3.org/2000/svg");
-            assert.equal(tag, "polygon");
-            return {style: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }};
+            assert.ok(["polygon", "line"].includes(tag), tag);
+            return {tag, style: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }};
         },
     };
     const script = html.match(/<script type="text\/javascript">([\s\S]*?)<\/script>/)[1];
     const context = vm.createContext({document, Math});
     vm.runInContext(script, context);
-    return {nodes, cells, previewProperties, context, run: code => vm.runInContext(code, context)};
+    return {nodes, cells, thin, previewProperties, context, run: code => vm.runInContext(code, context)};
 }
 
 function readPalette(text) {
@@ -42,51 +45,25 @@ function readPalette(text) {
     }));
 }
 
-function perceptualDistance(a, b) {
-    const lab = rgb => {
-        const [r, g, b] = [16, 8, 0].map(shift => {
-            const value = ((rgb >> shift) & 255) / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-        return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-            1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-            0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
-    };
-    const x = lab(a), y = lab(b);
-    return Math.hypot(...x.map((value, i) => value - y[i]));
+const shortNames = {bg: "back", block: "bloc", open: "open", visiting: "visi", visiting_peak: "visp", path: "path",
+    source: "sour", destination: "dest", traversed: "trav", perimeter: "peri", mud: "mudd", water: "watr",
+    heat_low: "hlow", heat_high: "hhig"};
+const names = Object.values(shortNames);
+
+// Every field present, and the generator's rules met. `bundled_schemes_pass_the_contrast_rules`
+// in src/gui/themes.rs checks the bundled files against its own copy of the rules.
+function assertPalette(colors, g = generator()) {
+    assert.deepEqual(Object.keys(colors).sort(), Object.keys(shortNames).map(name => "color_" + name).sort());
+    g.context.candidate = Object.fromEntries(Object.entries(colors).map(([key, value]) =>
+        [shortNames[key.slice(6)], "#" + value.toString(16).padStart(6, "0")]));
+    assert.equal(g.run("paletteError(candidate)"), "");
+    return g.run("schemeKind(candidate)");
 }
 
-function assertPalette(colors) {
-    const luminance = rgb => {
-        const channels = [16, 8, 0].map(shift => {
-            const value = ((rgb >> shift) & 255) / 255;
-            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-    };
-    const light = Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, luminance(value)]));
-    const ratio = (a, b) => (Math.max(light[a], light[b]) + 0.05) / (Math.min(light[a], light[b]) + 0.05);
-    assert.equal(Object.keys(colors).length, 10);
-    for (const [name, max] of [["bg", 0.005], ["block", 0.02], ["traversed", 0.05]]) {
-        assert.ok(light["color_" + name] <= max, name);
-    }
-    const order = ["bg", "block", "traversed", "open", "visiting"].map(name => "color_" + name);
-    for (let i = 1; i < order.length; i++) assert.ok(light[order[i - 1]] < light[order[i]]);
-    for (const [a, b, min] of [
-        ["block", "bg", 1.2], ["traversed", "block", 1.3], ["open", "block", 3],
-        ["path", "open", 1.5], ["path", "traversed", 1.5], ["visiting", "open", 2],
-        ["visiting", "block", 3], ["visiting_peak", "open", 4], ["visiting_peak", "block", 10],
-    ]) assert.ok(ratio("color_" + a, "color_" + b) >= min, `${a}/${b}`);
-    for (const name of Object.keys(colors).filter(name => name !== "color_visiting_peak")) {
-        assert.ok(light.color_visiting_peak > light[name] && ratio("color_visiting_peak", name) >= 2, name);
-    }
-    for (const name of ["open", "path", "source", "destination", "perimeter"]) {
-        assert.ok(perceptualDistance(colors.color_visiting, colors["color_" + name]) >= 0.075, `visiting/${name}`);
-    }
-    assert.notEqual(colors.color_source, colors.color_destination);
+function bundledNames() {
+    const source = fs.readFileSync(path.join(root, "src/gui/themes.rs"), "utf8");
+    const list = source.match(/const BUNDLED: \[\(&str, &str\); \d+\] = bundled!\(([\s\S]*?)\);/)[1];
+    return [...list.matchAll(/"([a-z-]+)"/g)].map(match => match[1]);
 }
 
 test("initial palette matches the bundled default and previews its gradient", () => {
@@ -94,47 +71,47 @@ test("initial palette matches the bundled default and previews its gradient", ()
     const expected = fs.readFileSync(path.join(root, "assets/scheme/twilight-aurora.toml"), "utf8").trim();
     assert.equal(g.nodes.get("colorScheme").textContent, expected);
     assert.equal(g.nodes.get("scheme-name").textContent, "Suggested name: Twilight Aurora");
-    assert.match(g.nodes.get("gradient-preview").style.background, /#fff8cc.*#dd9aa5/);
+    assert.match(g.nodes.get("gradient-preview").style.background, /#fffcea.*#f4a5c3/);
+    assert.match(g.nodes.get("heat-preview").style.background, /#735f97.*#8adbbf/);
     assertPalette(readPalette(expected));
 });
 
 test("manual colors are accepted with warnings and malformed input is rejected", () => {
     const g = generator();
     const before = g.nodes.get("colorScheme").textContent;
-    g.nodes.get("back-i").value = "#ffffff";
-    g.run("changeColor('back', '#ffffff')");
+    g.nodes.get("back-i").value = "#808080";
+    g.run("changeColor('back', '#808080')");
     assert.equal(g.nodes.get("scheme-name").textContent, "Suggested name: Twilight Aurora (modified)");
-    assert.equal(g.nodes.get("back-i").value, "#ffffff");
-    assert.equal(g.nodes.get("back-ii").value, "#ffffff");
+    assert.equal(g.nodes.get("back-i").value, "#808080");
+    assert.equal(g.nodes.get("back-ii").value, "#808080");
     assert.notEqual(g.nodes.get("colorScheme").textContent, before);
-    assert.match(g.nodes.get("colorScheme").textContent, /color_bg = 0xffffff/);
+    assert.match(g.nodes.get("colorScheme").textContent, /color_bg = 0x808080/);
     assert.match(g.nodes.get("palette-message").textContent, /Warning: Background/);
-    assert.equal(g.previewProperties["--back"], "#ffffff");
+    assert.equal(g.previewProperties["--back"], "#808080");
 
     g.nodes.get("visp-ii").value = "bad";
     g.run("changeColor('visp', 'bad')");
-    assert.equal(g.nodes.get("visp-ii").value, "#fff8cc");
+    assert.equal(g.nodes.get("visp-ii").value, "#fffcea");
     assert.match(g.nodes.get("palette-message").textContent, /six-digit.*Warning: Background/);
 
-    g.run("changeColor('back', '#070a0d')");
+    g.run("changeColor('back', '#04070a')");
     assert.equal(g.nodes.get("palette-message").textContent, "");
-    g.run("changeColor('peri', '#538389')");
+    g.run("changeColor('peri', '#6a7e94')");
     assert.equal(g.nodes.get("palette-message").textContent, "");
-    assert.equal(g.previewProperties["--peri"], "#538389");
-    assert.match(g.nodes.get("colorScheme").textContent, /color_perimeter = 0x538389/);
+    assert.equal(g.previewProperties["--peri"], "#6a7e94");
+    assert.match(g.nodes.get("colorScheme").textContent, /color_perimeter = 0x6a7e94/);
     assertPalette(readPalette(g.nodes.get("colorScheme").textContent));
 });
 
 test("hexagonal preview shows all colors and a connected animated search", () => {
     const g = generator();
-    const names = ["back", "bloc", "open", "visi", "visp", "path", "sour", "dest", "trav", "peri"];
     assert.equal(g.cells.length, 27 * 39);
     for (const name of names) {
         assert.equal(g.previewProperties["--" + name], g.nodes.get(name + "-i").value);
-        assert.ok(html.includes(`var(--${name})`), name);
-        assert.ok(html.includes(`--swatch: var(--${name})`), name);
+        assert.ok(html.includes(`var(--${name})`) || ["hlow", "hhig"].includes(name), name);
+        assert.ok(html.includes(`--swatch: var(--${name})`) || ["hlow", "hhig"].includes(name), name);
     }
-    for (const name of names.filter(name => !["back", "peri"].includes(name))) {
+    for (const name of names.filter(name => !["back", "peri", "hlow", "hhig"].includes(name))) {
         assert.ok(g.cells.some(cell => cell.attributes.class.split(" ").includes(name)), name);
     }
     const animated = g.cells.filter(cell => cell.attributes.class.includes(" animated"));
@@ -160,13 +137,13 @@ test("hexagonal preview shows all colors and a connected animated search", () =>
 
 test("warnings follow the palette as edits are made and clear on randomization", () => {
     const g = generator();
-    g.run("changeColor('visp', '#dd9aa5')");
+    g.run("changeColor('visp', '#f4a5c3')");
     assert.match(g.nodes.get("palette-message").textContent, /Warning: Visiting peak/);
-    assert.match(g.nodes.get("gradient-preview").style.background, /#dd9aa5.*#dd9aa5/);
-    g.run("changeColor('sour', '#4d9f99')");
+    assert.match(g.nodes.get("gradient-preview").style.background, /#f4a5c3.*#f4a5c3/);
+    g.run("changeColor('sour', '#64c9e1')");
     assert.match(g.nodes.get("palette-message").textContent, /Warning:/);
-    g.run("changeColor('visp', '#fff8cc')");
-    assert.match(g.nodes.get("palette-message").textContent, /Source and destination/);
+    g.run("changeColor('visp', '#fffcea')");
+    assert.match(g.nodes.get("palette-message").textContent, /Source should be more distinct from destination/);
     g.run("randomize_colors()");
     assert.equal(g.nodes.get("palette-message").textContent, "");
     assertPalette(readPalette(g.nodes.get("colorScheme").textContent));
@@ -181,32 +158,33 @@ test("manual colors warn when visiting is perceptually too close to another role
 
 test("bundled palettes satisfy generator rules", () => {
     const g = generator();
-    const names = ["twilight-aurora", "ocean-night", "ember-night", "violet-night", "forest-night",
-        "parchment", "mist-blue", "rose-day", "sage-day"];
-    for (const name of names) {
+    const bundled = bundledNames();
+    assert.equal(bundled.length, 16);
+    const kinds = {};
+    for (const name of bundled) {
         const text = fs.readFileSync(path.join(root, "assets/scheme", name + ".toml"), "utf8").trim();
-        const colors = readPalette(text);
-        assertPalette(colors);
-        const shortNames = {bg: "back", block: "bloc", open: "open", visiting: "visi", visiting_peak: "visp",
-            path: "path", source: "sour", destination: "dest", traversed: "trav", perimeter: "peri"};
-        const candidate = Object.fromEntries(Object.entries(colors).map(([key, value]) =>
-            [shortNames[key.slice(6)], "#" + value.toString(16).padStart(6, "0")]));
-        g.context.candidate = candidate;
-        assert.equal(g.run("paletteError(candidate)"), "", name);
+        (kinds[assertPalette(readPalette(text), g)] ??= []).push(name);
     }
+    assert.deepEqual(kinds.light, ["parchment", "mist-blue", "sage-day", "safe-day", "ink"]);
+    assert.equal(kinds.dark.length, 11);
+    const files = fs.readdirSync(path.join(root, "assets/scheme")).map(file => file.replace(/\.toml$/, ""));
+    assert.deepEqual(files.sort(), [...bundled].sort(), "every scheme file is bundled");
 });
 
 test("random palettes remain valid, synchronized, and varied", () => {
     const g = generator();
     const palettes = new Set();
     for (let i = 0; i < 100; i++) {
+        const kind = i % 2 ? "light" : "dark";
+        g.nodes.get("scheme-kind").value = kind;
         g.run("randomize_colors()");
         const output = g.nodes.get("colorScheme").textContent;
         palettes.add(output);
-        assertPalette(readPalette(output));
+        assert.equal(assertPalette(readPalette(output)), kind);
+        assert.match(g.nodes.get("scheme-name").textContent, kind === "light" ? / Day$/ : / Night$/);
         assert.equal(g.nodes.get("palette-message").textContent, "");
         assert.ok(g.nodes.get("gradient-preview").style.background.includes(g.nodes.get("visp-i").value));
-        for (const name of ["back", "bloc", "open", "visi", "visp", "path", "sour", "dest", "trav", "peri"]) {
+        for (const name of names) {
             assert.equal(g.nodes.get(name + "-i").value, g.nodes.get(name + "-ii").value);
         }
     }
@@ -215,37 +193,45 @@ test("random palettes remain valid, synchronized, and varied", () => {
 
 test("harmonious palettes satisfy the rules across the entire hue wheel", () => {
     const g = generator();
-    for (let hue = 0; hue < 360; hue++) {
-        for (const direction of [-1, 1]) {
-            const colors = g.run(`harmoniousPalette(${hue}, ${direction})`);
-            g.context.candidate = colors;
-            assert.equal(g.run("paletteError(candidate)"), "", `hue ${hue}, direction ${direction}`);
-            const fields = {back: "bg", bloc: "block", open: "open", visi: "visiting", visp: "visiting_peak",
-                path: "path", sour: "source", dest: "destination", trav: "traversed", peri: "perimeter"};
-            const exported = Object.fromEntries(Object.entries(colors).map(([name, value]) =>
-                ["color_" + fields[name], parseInt(value.slice(1), 16)]));
-            assertPalette(exported);
+    for (const kind of ["dark", "light"]) {
+        for (let hue = 0; hue < 360; hue++) {
+            for (const direction of [-1, 1]) {
+                const colors = g.run(`harmoniousPalette(${hue}, ${direction}, "${kind}")`);
+                g.context.candidate = colors;
+                assert.equal(g.run("paletteError(candidate)"), "", `${kind} hue ${hue}, direction ${direction}`);
+                assert.equal(g.run("schemeKind(candidate)"), kind);
+                const fields = Object.fromEntries(Object.entries(shortNames).map(([field, name]) => [name, field]));
+                const exported = Object.fromEntries(Object.entries(colors).map(([name, value]) =>
+                    ["color_" + fields[name], parseInt(value.slice(1), 16)]));
+                assert.equal(assertPalette(exported, g), kind);
+            }
         }
     }
 });
 
-test("generated palettes use distinct visiting and complementary hues across the color wheel", () => {
+test("generated palettes spread soft colours around the wheel from the maze's hue", () => {
     const g = generator();
-    const hueOf = color => {
-        const [r, green, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255);
-        const max = Math.max(r, green, b), min = Math.min(r, green, b), delta = max - min;
-        if (delta === 0) return 0;
-        const sector = max === r ? (green - b) / delta
-            : max === green ? (b - r) / delta + 2 : (r - green) / delta + 4;
-        return (sector * 60 + 360) % 360;
+    const lab = color => {
+        const [r, green, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255)
+            .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * green + 0.0514459929 * b);
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * green + 0.1073969566 * b);
+        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * green + 0.6299787005 * b);
+        return [1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
     };
+    const hueOf = color => { const [a, b] = lab(color); return (Math.atan2(b, a) * 180 / Math.PI + 360) % 360; };
+    const chromaOf = color => Math.hypot(...lab(color));
     const distance = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-    for (let hue = 0; hue < 360; hue += 10) {
-        const colors = g.run(`harmoniousPalette(${hue}, 1)`);
-        assert.ok(distance(hueOf(colors.open), hueOf(colors.visi)) > 85, `visiting hue ${hue}`);
-        assert.ok(distance(hueOf(colors.visi), hueOf(colors.visp)) > 150, `peak hue ${hue}`);
-        assert.ok(distance(hueOf(colors.open), hueOf(colors.path)) > 175, `complementary hue ${hue}`);
-        assert.ok(distance(hueOf(colors.sour), hueOf(colors.dest)) > 115, `endpoints hue ${hue}`);
+    for (let hue = 0; hue < 360; hue += 10) for (const kind of ["dark", "light"]) {
+        const colors = g.run(`harmoniousPalette(${hue}, 1, "${kind}")`);
+        const base = g.run(`okHue(${hue})`);
+        assert.ok(distance(base, hueOf(colors.visi)) > 90, `visiting hue ${hue}`);
+        assert.ok(distance(base, hueOf(colors.path)) > 170, `complementary hue ${hue}`);
+        assert.ok(distance(hueOf(colors.sour), hueOf(colors.dest)) > 80, `endpoints hue ${hue}`);
+        for (const name of ["visi", "visp", "path", "sour", "dest"]) {
+            assert.ok(chromaOf(colors[name]) <= 0.125, `${kind} ${name} is soft at hue ${hue}`);
+        }
     }
 });
 
@@ -253,7 +239,7 @@ test("generation reports errors without replacing the current palette", () => {
     const g = generator();
     const before = g.nodes.get("colorScheme").textContent;
     const name = g.nodes.get("scheme-name").textContent;
-    g.run("harmoniousPalette = () => ({...defaultColors, back: '#ffffff'})");
+    g.run("harmoniousPalette = () => ({...defaultColors, back: '#808080'})");
     g.run("randomize_colors()");
     assert.equal(g.nodes.get("colorScheme").textContent, before);
     assert.equal(g.nodes.get("scheme-name").textContent, name);
@@ -265,6 +251,7 @@ test("suggested names track generated hues and manual edits", () => {
     assert.equal(g.run("suggestedSchemeName(0)"), "Garnet Night");
     assert.equal(g.run("suggestedSchemeName(180)"), "Teal Night");
     assert.equal(g.run("suggestedSchemeName(360)"), "Garnet Night");
+    assert.equal(g.run("suggestedSchemeName(180, 'light')"), "Teal Day");
     assert.equal(new Set(Array.from({length: 12}, (_, i) => g.run(`suggestedSchemeName(${i * 30})`))).size, 12);
     g.context.Math = Object.create(Math);
     g.context.Math.random = () => 0.5;

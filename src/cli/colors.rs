@@ -46,22 +46,66 @@ fn default_heat_high() -> u32 {
 impl Default for ColorScheme {
     fn default() -> Self {
         Self {
-            color_bg: 0x070a0d,
-            color_block: 0x162128,
-            color_open: 0x547083,
-            color_visiting: 0xdd9aa5,
-            color_path: 0xbd8e6c,
-            color_visiting_peak: 0xfff8cc,
-            color_source: 0x9b954b,
-            color_destination: 0x4d9f99,
-            color_traversed: 0x283946,
-            color_perimeter: 0x53838a,
-            color_heat_low: default_heat_low(),
-            color_heat_high: default_heat_high(),
-            color_mud: default_mud(),
-            color_water: default_water(),
+            color_bg: 0x04070a,
+            color_block: 0x182029,
+            color_open: 0x718aa5,
+            color_visiting: 0xf4a5c3,
+            color_path: 0xffbf80,
+            color_visiting_peak: 0xfffcea,
+            color_source: 0x6eb470,
+            color_destination: 0x64c9e1,
+            color_traversed: 0x3c4c5d,
+            color_perimeter: 0x6a7e93,
+            color_heat_low: 0x735f97,
+            color_heat_high: 0x8adbbf,
+            color_mud: 0x916230,
+            color_water: 0x2772b7,
         }
     }
+}
+
+/// Relative luminance of a `0xRRGGBB` colour, from 0 (black) to 1 (white), as WCAG defines it.
+pub(crate) fn luminance(rgb: u32) -> f64 {
+    let channel = |shift| {
+        let value = ((rgb >> shift) & 0xff_u32) as f64 / 255.0;
+        if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+}
+
+/// WCAG contrast ratio between two colours, from 1 (the same) to 21 (black on white).
+pub(crate) fn contrast(a: u32, b: u32) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// Distance between two colours in OKLab, where 0.1 is a plainly visible difference.
+pub(crate) fn apart(a: u32, b: u32) -> f64 {
+    let lab = |rgb: u32| {
+        let channel = |shift: u32| {
+            let value = ((rgb >> shift) & 0xff) as f64 / 255.0;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let (r, g, b) = (channel(16), channel(8), channel(0));
+        let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
+        let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
+        let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
+        [
+            0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+        ]
+    };
+    let (x, y) = (lab(a), lab(b));
+    x.iter().zip(y).map(|(x, y)| (x - y).powi(2)).sum::<f64>().sqrt()
 }
 
 impl ColorScheme {
@@ -71,6 +115,11 @@ impl ColorScheme {
             .map_err(|e| format!("could not read color scheme file '{}': {e}", path.display()))?;
         toml::from_str(&content).map_err(|e| format!("invalid color scheme file '{}': {e}", path.display()))
     }
+
+    /// Whether the scheme is drawn on a light background, which wants light panels around it.
+    pub(crate) fn is_light(&self) -> bool {
+        luminance(self.color_bg) >= 0.4
+    }
 }
 
 #[cfg(test)]
@@ -79,24 +128,6 @@ mod tests {
     use std::io::Write;
     use std::path::PathBuf;
 
-    const EXAMPLE_SCHEMES: [&str; 15] = [
-        "twilight-aurora",
-        "ocean-night",
-        "ember-night",
-        "violet-night",
-        "forest-night",
-        "parchment",
-        "mist-blue",
-        "rose-day",
-        "sage-day",
-        "neon-grid",
-        "lava",
-        "deep-reef",
-        "aurora-pop",
-        "mono-amber",
-        "safe-contrast",
-    ];
-
     fn example_scheme(name: &str) -> ColorScheme {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("assets/scheme")
@@ -104,111 +135,26 @@ mod tests {
         ColorScheme::load(&path).unwrap()
     }
 
-    fn luminance(rgb: u32) -> f64 {
-        let channel = |shift| {
-            let value = ((rgb >> shift) & 0xff_u32) as f64 / 255.0;
-            if value <= 0.04045 {
-                value / 12.92
-            } else {
-                ((value + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-    }
-
-    fn contrast(a: u32, b: u32) -> f64 {
-        let a = luminance(a);
-        let b = luminance(b);
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    }
+    /// The ten fields every scheme file needs.
+    const PLAIN: &str = "color_bg = 0x050608\ncolor_block = 0x162028\ncolor_open = 0x658ea9\n\
+        color_visiting = 0xeca6c3\ncolor_visiting_peak = 0xfff9b1\ncolor_path = 0xfcb980\n\
+        color_source = 0x66c322\ncolor_destination = 0x1dbfce\ncolor_traversed = 0x2d485c\n\
+        color_perimeter = 0x588992\n";
 
     #[test]
-    fn bundled_schemes_have_readable_semantic_colors() {
-        for name in EXAMPLE_SCHEMES {
-            let scheme = example_scheme(name);
-            for value in [
-                scheme.color_bg,
-                scheme.color_block,
-                scheme.color_open,
-                scheme.color_visiting,
-                scheme.color_visiting_peak,
-                scheme.color_path,
-                scheme.color_source,
-                scheme.color_destination,
-                scheme.color_traversed,
-                scheme.color_perimeter,
-            ] {
-                assert!(value <= 0xffffff, "{name}: color exceeds 24-bit RGB");
-            }
-            for (a, b, min) in [
-                (scheme.color_block, scheme.color_bg, 1.2),
-                (scheme.color_traversed, scheme.color_block, 1.3),
-                (scheme.color_open, scheme.color_block, 3.0),
-                (scheme.color_path, scheme.color_open, 1.5),
-                (scheme.color_path, scheme.color_traversed, 1.5),
-                (scheme.color_visiting, scheme.color_open, 2.0),
-                (scheme.color_visiting, scheme.color_block, 3.0),
-                (scheme.color_visiting_peak, scheme.color_open, 4.0),
-                (scheme.color_visiting_peak, scheme.color_block, 10.0),
-            ] {
-                assert!(contrast(a, b) >= min, "{name}: contrast of {a:06x}/{b:06x} is below {min}");
-            }
-            assert!(luminance(scheme.color_bg) <= 0.005, "{name}: background is not sufficiently dark");
-            assert!(luminance(scheme.color_block) <= 0.02, "{name}: block is not sufficiently dark");
-            assert!(luminance(scheme.color_traversed) <= 0.05, "{name}: traversed is not sufficiently dark");
-            let ordered = [
-                scheme.color_bg,
-                scheme.color_block,
-                scheme.color_traversed,
-                scheme.color_open,
-                scheme.color_visiting,
-            ];
-            for pair in ordered.windows(2) {
-                assert!(
-                    luminance(pair[0]) < luminance(pair[1]),
-                    "{name}: luminance order violated for {:06x}/{:06x}",
-                    pair[0],
-                    pair[1]
-                );
-            }
-            for other in [
-                scheme.color_bg,
-                scheme.color_block,
-                scheme.color_open,
-                scheme.color_visiting,
-                scheme.color_path,
-                scheme.color_source,
-                scheme.color_destination,
-                scheme.color_traversed,
-                scheme.color_perimeter,
-            ] {
-                assert!(
-                    luminance(scheme.color_visiting_peak) > luminance(other)
-                        && contrast(scheme.color_visiting_peak, other) >= 2.0,
-                    "{name}: visiting peak {:06x} has contrast {:.2} against {other:06x}, expected at least 2.0 and greater luminance",
-                    scheme.color_visiting_peak,
-                    contrast(scheme.color_visiting_peak, other)
-                );
-            }
-            assert_ne!(scheme.color_source, scheme.color_destination, "{name}: endpoints must differ");
-        }
-    }
-
-    #[test]
-    fn heat_colors_are_optional() {
-        let plain = example_scheme("parchment");
+    fn terrain_and_heat_colors_are_optional() {
+        let plain: ColorScheme = toml::from_str(PLAIN).unwrap();
         assert_eq!((plain.color_heat_low, plain.color_heat_high), (default_heat_low(), default_heat_high()));
-        let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/scheme/parchment.toml"));
-        let own: ColorScheme = toml::from_str(&(text.unwrap() + "\ncolor_heat_low = 0x010203\n")).unwrap();
+        assert_eq!((plain.color_mud, plain.color_water), (default_mud(), default_water()));
+        let own: ColorScheme = toml::from_str(&format!("{PLAIN}color_heat_low = 0x010203\n")).unwrap();
         assert_eq!(own.color_heat_low, 0x010203);
     }
 
     #[test]
-    fn default_has_strong_frontier_contrast() {
-        let scheme = example_scheme("twilight-aurora");
-        assert!(contrast(scheme.color_visiting, scheme.color_open) >= 2.25);
-        assert!(contrast(scheme.color_visiting_peak, scheme.color_visiting) >= 2.1);
-        assert!(contrast(scheme.color_visiting_peak, scheme.color_open) >= 4.5);
+    fn schemes_are_light_by_their_background() {
+        assert!(!ColorScheme::default().is_light());
+        assert!(example_scheme("parchment").is_light());
+        assert!(luminance(0xffffff) > 0.999 && luminance(0x000000) == 0.0);
     }
 
     #[test]

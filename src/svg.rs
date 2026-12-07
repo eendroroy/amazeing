@@ -109,7 +109,7 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
             let _ = writeln!(
                 svg,
                 "\" fill=\"none\" stroke=\"#{:06x}\" stroke-width=\"{:.2}\" stroke-linecap=\"square\"/>",
-                scheme.color_perimeter,
+                scheme.color_block,
                 wall_width * zoom
             );
         }
