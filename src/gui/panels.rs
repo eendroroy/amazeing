@@ -584,6 +584,13 @@ impl App {
                             });
                         }
                         row("Time (ms)", true, &|_, r| milliseconds(r));
+                        if session.view.compared.iter().any(|(_, r)| r.prepared.is_some()) {
+                            // Part of the time above, done before the first step and not shown in a watched run.
+                            row("Making the heuristic (ms)", false, &|_, r| {
+                                r.prepared
+                                    .map_or("-".to_owned(), |time| format!("{:.2}", time.as_secs_f64() * 1000.0))
+                            });
+                        }
                     });
                     let width = table.response.rect.width();
                     if width > wanted {

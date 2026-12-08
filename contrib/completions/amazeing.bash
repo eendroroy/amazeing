@@ -395,7 +395,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__report)
-            opts="-C -h --start --goal --solver --colors --help"
+            opts="-C -h --start --goal --solver --heuristic --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -411,6 +411,10 @@ _amazeing() {
                     ;;
                 --solver)
                     COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony" -- "${cur}"))
+                    return 0
+                    ;;
+                --heuristic)
+                    COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra geometric auto landmarks" -- "${cur}"))
                     return 0
                     ;;
                 --colors)
@@ -429,7 +433,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__solve)
-            opts="-C -h --start --goal --solver --watch --stats --colors --help"
+            opts="-C -h --start --goal --solver --heuristic --watch --stats --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -445,6 +449,10 @@ _amazeing() {
                     ;;
                 --solver)
                     COMPREPLY=($(compgen -W "bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony" -- "${cur}"))
+                    return 0
+                    ;;
+                --heuristic)
+                    COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra geometric auto landmarks" -- "${cur}"))
                     return 0
                     ;;
                 --colors)

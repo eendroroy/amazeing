@@ -101,10 +101,19 @@ iterative-deepening\t''
 jump-search\t''
 swarm\t''
 ant-colony\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l heuristic -d 'Heuristics, separated by commas, one for each solver in the order of --solver (a solver that uses none ignores its own); the last one given repeats [default: auto]' -r -f -a "manhattan\t''
+euclidean\t''
+chebyshev\t''
+octile\t''
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
+dijkstra\t''
+geometric\t'Straight line between cell centres. Safe on every shape'
+auto\t'The strongest safe estimate for the shape'
+landmarks\t'The cheapest costs from a few far-apart cells, walls and terrain included. Safe on every maze'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l watch -d 'Watch the run'
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l stats -d 'Open the statistics window'
-complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s h -l help -d 'Print help'
+complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand play" -l code -d 'Open a shared challenge; it brings its own start and goal' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand play" -l start -d 'Zero-based ROW,COL cell to start from' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand play" -l goal -d 'Zero-based ROW,COL cell to reach' -r
@@ -230,8 +239,17 @@ iterative-deepening\t''
 jump-search\t''
 swarm\t''
 ant-colony\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l heuristic -d 'Heuristic for a solver that uses one' -r -f -a "manhattan\t''
+euclidean\t''
+chebyshev\t''
+octile\t''
+hex\t'Hexagonal (odd-r offset) distance. Exact for hexagon grids'
+dijkstra\t''
+geometric\t'Straight line between cell centres. Safe on every shape'
+auto\t'The strongest safe estimate for the shape'
+landmarks\t'The cheapest costs from a few far-apart cells, walls and terrain included. Safe on every maze'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s C -l colors -d 'Color file (.toml) path' -r -F
-complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s h -l help -d 'Print help'
+complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s o -l output -d '.svg, .png or .gif file to write' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l wall-width -d 'How thick thin walls are, in pixels: 0.5 to 10' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l start -d 'Zero-based ROW,COL cell to start from' -r

@@ -428,7 +428,26 @@ shape, so it does least work:
 those already picked, and works out the cheapest cost from each to every cell. Going from a landmark to the goal costs
 no more than going there by way of the current cell, so how much nearer the goal is to a landmark bounds the cost left
 from below; it is safe in every maze, terrain included, and in perfect mazes often close to exact. The tables are made
-again for each solve and cost one Dijkstra search per landmark, which is not part of the watched run.
+again for each solve and cost one Dijkstra search per landmark, which is not part of the watched run; Statistics and
+`report` show how long it took.
+
+`landmarks` saves cells, not time. On the sample mazes A* visits 50–75% fewer cells with it than with `auto`, but
+making the tables costs more than the search it saves: on a 101×101 perfect square maze A* takes about 0.4 ms with
+`dijkstra` or `auto` and 5 ms with `landmarks`, nearly all of it spent preparing.
+
+How close each heuristic comes to the true distance, on average, on an open grid (1.00 is exact):
+
+| Shape | Strongest safe heuristic | Strength |
+|---|---|---|
+| `square`, `octagon` | `manhattan` (= `auto`) | 1.00 |
+| `hexagon`, `brick` | `hex` (= `auto`) | 1.00 |
+| Every other repeating shape | `auto` | 1.00 (`chebyshev` 0.56–0.83, `hex` 0.68–0.95 where safe) |
+| `circular` | `auto` | 0.71 |
+| `penrose` | `auto` (`geometric`) | 0.81 |
+| `voronoi` | `auto` (`geometric`) | 0.66 |
+
+Walls are not in these numbers: in a perfect maze the route is often many times the straight distance, which only
+`landmarks` sees.
 
 Generators cannot use `geometric`, `auto` or `landmarks`: a maze made from a share code must not depend on
 floating-point layout, on what `auto` picks, or on the maze it is carving.

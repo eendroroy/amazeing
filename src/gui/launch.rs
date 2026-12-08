@@ -1,7 +1,9 @@
 //! What the command line asks the window to show first.
 
+use super::forms::Contender;
 use super::menus::{Tool, Window};
 use super::{App, Tab};
+use crate::cli::ArgHeuristic;
 use crate::engine::{GeneratorKind, Selection, SolverKind};
 use crate::maze::UnitShape;
 
@@ -36,6 +38,8 @@ pub(crate) struct Build {
 pub(crate) struct Solve {
     pub(crate) ends: Option<(Cell, Cell)>,
     pub(crate) solvers: Vec<SolverKind>,
+    /// The heuristic of each solver, in the same order; used by those that take one.
+    pub(crate) heuristics: Vec<ArgHeuristic>,
     pub(crate) watch: bool,
     pub(crate) stats: bool,
 }
@@ -99,9 +103,14 @@ impl App {
 
     fn launch_solve(&mut self, solve: Solve) {
         self.tab = Tab::Solve;
-        if let Some((chosen, others)) = solve.solvers.split_first() {
-            self.forms.solve.solver = *chosen;
-            self.forms.compare = others.iter().map(|&solver| solver.into()).collect();
+        let mut contenders = solve.solvers.iter().enumerate().map(|(index, &solver)| Contender {
+            solver,
+            heuristic: solve.heuristics.get(index).cloned().unwrap_or(ArgHeuristic::Auto),
+        });
+        if let Some(chosen) = contenders.next() {
+            self.forms.solve.solver = chosen.solver;
+            self.forms.solve.heuristic = chosen.heuristic;
+            self.forms.compare = contenders.collect();
         }
         if let Some(ends) = solve.ends {
             self.pick_ends(ends);
@@ -217,16 +226,17 @@ mod tests {
     fn solve_shows_the_route_and_compares() {
         let solve = Solve {
             ends: Some(((0, 0), (4, 4))),
-            solvers: vec![SolverKind::AStar, SolverKind::Bfs, SolverKind::Dfs],
+            solvers: vec![SolverKind::AStar, SolverKind::Bfs, SolverKind::AStar],
+            heuristics: vec![ArgHeuristic::Landmarks, ArgHeuristic::Hex, ArgHeuristic::Dijkstra],
             stats: true,
             ..Default::default()
         };
         let app = open_maze(Launch::Solve(solve));
         assert_eq!(app.tab, Tab::Solve);
-        assert_eq!(
-            (app.forms.solve.solver, app.forms.compare.clone()),
-            (SolverKind::AStar, vec![SolverKind::Bfs.into(), SolverKind::Dfs.into()])
-        );
+        let chosen = (app.forms.solve.solver, app.forms.solve.heuristic.clone());
+        assert_eq!(chosen, (SolverKind::AStar, ArgHeuristic::Landmarks));
+        let compared: Vec<_> = app.forms.compare.iter().map(|c| (c.solver, c.heuristic.clone())).collect();
+        assert_eq!(compared, [(SolverKind::Bfs, ArgHeuristic::Hex), (SolverKind::AStar, ArgHeuristic::Dijkstra)]);
         assert!(app.session.as_ref().unwrap().selection.endpoints().is_some());
         assert_eq!(app.race.as_ref().map(|race| race.lanes.len()), Some(3));
         assert!(matches!(app.window, Some(Window::Statistics)));

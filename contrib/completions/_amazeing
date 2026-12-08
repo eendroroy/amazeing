@@ -53,12 +53,21 @@ _arguments "${_arguments_options[@]}" : \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
 '*--solver=[Solvers, separated by commas\: the first is the chosen one, up to eight more are compared]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony)' \
+'*--heuristic=[Heuristics, separated by commas, one for each solver in the order of --solver (a solver that uses none ignores its own); the last one given repeats \[default\: auto\]]:HEURISTIC:((manhattan\:""
+euclidean\:""
+chebyshev\:""
+octile\:""
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
+dijkstra\:""
+geometric\:"Straight line between cell centres. Safe on every shape"
+auto\:"The strongest safe estimate for the shape"
+landmarks\:"The cheapest costs from a few far-apart cells, walls and terrain included. Safe on every maze"))' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '--watch[Watch the run]' \
 '--stats[Open the statistics window]' \
-'-h[Print help]' \
-'--help[Print help]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
 ':maze -- Maze file to open:_files' \
 && ret=0
 ;;
@@ -98,10 +107,19 @@ _arguments "${_arguments_options[@]}" : \
 '--start=[]:ROW,COL:_default' \
 '--goal=[]:ROW,COL:_default' \
 '--solver=[]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony)' \
+'--heuristic=[Heuristic for a solver that uses one]:HEURISTIC:((manhattan\:""
+euclidean\:""
+chebyshev\:""
+octile\:""
+hex\:"Hexagonal (odd-r offset) distance. Exact for hexagon grids"
+dijkstra\:""
+geometric\:"Straight line between cell centres. Safe on every shape"
+auto\:"The strongest safe estimate for the shape"
+landmarks\:"The cheapest costs from a few far-apart cells, walls and terrain included. Safe on every maze"))' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-h[Print help]' \
-'--help[Print help]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
 ':maze -- Maze file to solve:_files' \
 && ret=0
 ;;

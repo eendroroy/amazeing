@@ -51,12 +51,13 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --start 'Zero-based ROW,COL cell to start from'
             cand --goal 'Zero-based ROW,COL cell to reach'
             cand --solver 'Solvers, separated by commas: the first is the chosen one, up to eight more are compared'
+            cand --heuristic 'Heuristics, separated by commas, one for each solver in the order of --solver (a solver that uses none ignores its own); the last one given repeats [default: auto]'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --watch 'Watch the run'
             cand --stats 'Open the statistics window'
-            cand -h 'Print help'
-            cand --help 'Print help'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
         }
         &'amazeing;play'= {
             cand --code 'Open a shared challenge; it brings its own start and goal'
@@ -88,10 +89,11 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --start 'start'
             cand --goal 'goal'
             cand --solver 'solver'
+            cand --heuristic 'Heuristic for a solver that uses one'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
-            cand -h 'Print help'
-            cand --help 'Print help'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
         }
         &'amazeing;export'= {
             cand -o '.svg, .png or .gif file to write'

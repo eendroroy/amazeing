@@ -1,7 +1,6 @@
 use crate::app::common::{exit_with, load_maze, resolve_node};
 use crate::cli::ReportArgs;
 use crate::engine::{DEFAULT_WEIGHT, SolveOptions, SolveReport, maze_stats, ratio, solve_report};
-use crate::maze::heuristics::Heuristic;
 
 pub(super) fn run(args: ReportArgs) {
     let maze = load_maze(&args.maze);
@@ -11,7 +10,7 @@ pub(super) fn run(args: ReportArgs) {
     };
     let options = SolveOptions {
         solver: args.solver,
-        heuristic: Heuristic::Auto,
+        heuristic: args.heuristic.kind(),
         weight: DEFAULT_WEIGHT,
         all_paths: false,
         max_paths: 0,
@@ -23,7 +22,17 @@ pub(super) fn run(args: ReportArgs) {
         let there = if report.shortest > 0 { ", though there is one" } else { "" };
         exit_with(&format!("{} found no path from --start to --goal{there}", args.solver));
     }
+    let guided = args.solver.row().heuristic;
+    if guided && !args.heuristic.safe_on(&maze.unit_shape) {
+        eprintln!(
+            "note: {} may overestimate on {}, so the route may not be the cheapest",
+            args.heuristic, maze.unit_shape
+        );
+    }
     let stats = maze_stats(&maze);
+    if guided {
+        println!("heuristic      {}", args.heuristic);
+    }
     print!("{}", describe(&report));
     println!("open cells     {}", stats.open);
     println!("dead ends      {}", stats.dead_ends);
@@ -41,8 +50,12 @@ fn describe(report: &SolveReport) -> String {
         .cost
         .map(|(route, cheapest)| format!("route cost     {route}\ncheapest cost  {cheapest}\n"))
         .unwrap_or_default();
+    let prepared = report
+        .prepared
+        .map(|time| format!("preparing      {:.3} ms\n", time.as_secs_f64() * 1000.0))
+        .unwrap_or_default();
     format!(
-        "path cells     {}\nshortest       {}\ncells visited  {}\ntime           {:.3} ms\n{cost}",
+        "path cells     {}\nshortest       {}\ncells visited  {}\ntime           {:.3} ms\n{prepared}{cost}",
         report.path.len(),
         report.shortest,
         report.visited,

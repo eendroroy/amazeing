@@ -194,8 +194,7 @@ impl CreateForm {
                 .filter(|h| h.for_generators())
                 .cloned()
                 .collect();
-            choose(ui, "Heuristic", &mut self.heuristic, &offered);
-            unsafe_note(ui, &self.heuristic, &self.shape);
+            heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, Some(self.shape));
             ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
         }
         if row.direction {
@@ -371,13 +370,35 @@ pub(super) fn heuristic_ui(
     heuristic: &mut ArgHeuristic,
     shape: Option<UnitShape>,
 ) -> bool {
+    heuristic_picker(ui, id, heuristic, ArgHeuristic::value_variants(), shape)
+}
+
+/// A drop-down over `offered`: those safe on `shape` first, then those that may overestimate on it, under a heading.
+/// Returns whether the choice changed.
+fn heuristic_picker(
+    ui: &mut egui::Ui,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    heuristic: &mut ArgHeuristic,
+    offered: &[ArgHeuristic],
+    shape: Option<UnitShape>,
+) -> bool {
     let before = heuristic.clone();
+    let (safe, unsafe_here): (Vec<_>, Vec<_>) = offered
+        .iter()
+        .partition(|option| shape.is_none_or(|shape| option.safe_on(&shape)));
     egui::ComboBox::new(id, "Heuristic")
         .selected_text(heuristic.to_string())
         .height(LIST_HEIGHT)
         .show_ui(ui, |ui| {
-            for option in ArgHeuristic::value_variants() {
+            for option in safe {
                 ui.selectable_value(heuristic, option.clone(), option.to_string());
+            }
+            if let (Some(shape), false) = (shape, unsafe_here.is_empty()) {
+                ui.separator();
+                ui.weak(format!("May overestimate on {shape}"));
+                for option in unsafe_here {
+                    ui.selectable_value(heuristic, option.clone(), option.to_string());
+                }
             }
         });
     if let Some(shape) = shape {

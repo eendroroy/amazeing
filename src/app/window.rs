@@ -1,5 +1,5 @@
 use crate::app::common::{exit_with, load_scheme, resolve_node};
-use crate::cli::{AmazeingArgs, BuildArgs, PlayArgs, SolveArgs, SolveCoordinate};
+use crate::cli::{AmazeingArgs, ArgHeuristic, BuildArgs, PlayArgs, SolveArgs, SolveCoordinate};
 use crate::file::load_maze_from_file;
 use crate::gui::{self, BuildLaunch, Launch, MAX_COMPARED, Options, PlayLaunch, SolveLaunch};
 use crate::maze::Maze;
@@ -68,14 +68,33 @@ fn prepare_solve(args: SolveArgs) -> Prepared {
     if args.solver.len() > MAX_COMPARED {
         return Err(format!("at most {MAX_COMPARED} solvers can be compared"));
     }
+    if args.heuristic.len() > args.solver.len() {
+        return Err("--heuristic names more heuristics than --solver names solvers".to_owned());
+    }
+    // Each solver takes the heuristic in its place; the last one given repeats.
+    let heuristics: Vec<ArgHeuristic> = (0..args.solver.len())
+        .map(|index| {
+            args.heuristic
+                .get(index)
+                .or(args.heuristic.last())
+                .cloned()
+                .unwrap_or(ArgHeuristic::Auto)
+        })
+        .collect();
     for (index, solver) in args.solver.iter().enumerate() {
-        if args.solver[..index].contains(solver) {
-            return Err(format!("--solver names {solver} twice"));
+        // A solver may come twice only with different heuristics.
+        let same = |earlier: usize| {
+            args.solver[earlier] == *solver && (!solver.row().heuristic || heuristics[earlier] == heuristics[index])
+        };
+        if (0..index).any(same) {
+            let with = if solver.row().heuristic { " with the same heuristic" } else { "" };
+            return Err(format!("--solver names {solver} twice{with}"));
         }
     }
     let launch = SolveLaunch {
         ends,
         solvers: args.solver,
+        heuristics,
         watch: args.watch,
         stats: args.stats,
     };
@@ -208,6 +227,34 @@ mod tests {
             panic!("a solve");
         };
         assert!(prepare_solve(args).unwrap_err().contains("at most"));
+
+        let solve = |options: &str| {
+            let ArgCommand::Solve(args) = command(&format!("amazeing solve {file} --start 0,0 --goal 4,4 {options}"))
+            else {
+                panic!("a solve");
+            };
+            prepare_solve(args).map(|(_, launch)| match launch {
+                Launch::Solve(solve) => solve.heuristics,
+                _ => panic!("a solve"),
+            })
+        };
+        use ArgHeuristic::*;
+        assert_eq!(solve("--solver a-star,bfs").unwrap(), [Auto, Auto]);
+        assert_eq!(solve("--solver a-star,a-star --heuristic dijkstra,landmarks").unwrap(), [Dijkstra, Landmarks]);
+        assert_eq!(solve("--solver a-star,ida-star,bfs --heuristic hex").unwrap(), [Hex, Hex, Hex]);
+        assert!(solve("--solver a-star,a-star --heuristic hex").unwrap_err().contains("twice"));
+        assert!(
+            solve("--solver a-star --heuristic hex,auto")
+                .unwrap_err()
+                .contains("more heuristics")
+        );
+        // By place: bfs takes the first and ignores it, so a-star and ida-star get landmarks.
+        let by_place = solve("--solver bfs,a-star,ida-star --heuristic hex,landmarks").unwrap();
+        assert_eq!(by_place, [Hex, Landmarks, Landmarks]);
+        let twice = solve("--solver bfs,a-star,a-star --heuristic dijkstra,landmarks").unwrap_err();
+        assert!(twice.contains("same heuristic"), "{twice}");
+        let plain = solve("--solver bfs,bfs").unwrap_err();
+        assert!(plain.contains("twice") && !plain.contains("heuristic"), "{plain}");
     }
 
     #[test]

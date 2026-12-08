@@ -119,6 +119,11 @@ pub struct SolveArgs {
     #[clap(long, value_enum, value_delimiter = ',', requires = "start")]
     pub solver: Vec<SolverKind>,
 
+    /// Heuristics, separated by commas, one for each solver in the order of --solver (a solver that uses none
+    /// ignores its own); the last one given repeats [default: auto]
+    #[clap(long, value_enum, value_delimiter = ',', requires = "solver")]
+    pub heuristic: Vec<ArgHeuristic>,
+
     /// Watch the run
     #[clap(long, requires = "start")]
     pub watch: bool,
@@ -198,6 +203,10 @@ pub struct ReportArgs {
 
     #[clap(long, value_enum, default_value_t)]
     pub solver: SolverKind,
+
+    /// Heuristic for a solver that uses one
+    #[clap(long, value_enum, default_value_t = ArgHeuristic::Auto)]
+    pub heuristic: ArgHeuristic,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]

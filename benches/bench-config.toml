@@ -75,3 +75,13 @@ measurement_seconds = 5
 samples = 20
 warm_up_seconds = 1
 measurement_seconds = 5
+
+[benchmarks.a_star_heuristics]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 3
+
+[benchmarks.landmarks_preparation_101x101]
+samples = 30
+warm_up_seconds = 1
+measurement_seconds = 3

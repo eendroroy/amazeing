@@ -67,6 +67,7 @@ Opens the Solve tab on a maze file. With `--start` and `--goal` it shows the rou
 | `<MAZE>` | Maze file to open (required) |
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | The two ends; they go together |
 | `--solver <LIST>` | One solver, or up to nine separated by commas: the first is the chosen one and the rest are compared with it (default `dfs`) |
+| `--heuristic <LIST>` | Heuristics, separated by commas, one for each solver in the order of `--solver` (a solver that uses none ignores its own); the last one given repeats (default `auto`). A solver may be listed twice with different heuristics |
 | `--watch` | Watch the run (needs both ends) |
 | `--stats` | Open the statistics window (needs both ends) |
 
@@ -79,6 +80,7 @@ The solvers are `dfs`, `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dea
 amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal 4,4
 amazeing solve assets/maze/included/medium-hexagon-perfect-50x70.maze --start 1,1 --goal 48,68 --solver a-star,bfs,dfs
 amazeing solve maze.maze --start 0,0 --goal 40,60 --solver a-star --watch
+amazeing solve maze.maze --start 0,0 --goal 40,60 --solver a-star,a-star --heuristic dijkstra,landmarks
 amazeing solve maze.maze --start 0,0 --goal 40,60 --stats
 ```
 
@@ -131,9 +133,14 @@ loops and average corridor length, with the shortest route's share of the open c
 | `<MAZE>` | Maze file to solve (required) |
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | Open cells to join (required) |
 | `--solver <NAME>` | Solver (default `dfs`) |
+| `--heuristic <NAME>` | Heuristic for a solver that uses one (default `auto`); see [Heuristics](algorithms.md#heuristics) |
+
+A solver that uses a heuristic also prints its name and, for `landmarks`, how long making it ready took, which is part
+of the time. A heuristic that may overestimate on the maze's shape gets a note on standard error.
 
 ```sh
 amazeing report hex.maze --start 0,0 --goal 40,60 --solver bfs
+amazeing report hex.maze --start 0,0 --goal 40,60 --solver a-star --heuristic landmarks
 ```
 
 ## `export`

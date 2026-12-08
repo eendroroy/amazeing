@@ -79,6 +79,30 @@ fn generate_repeats_a_seed_and_report_prints_numbers() {
     for label in ["path cells", "shortest", "cells visited", "time", "dead ends", "junctions"] {
         assert!(report.contains(label), "{report}");
     }
+    assert!(!report.contains("heuristic"), "bfs uses none: {report}");
+
+    // A guided solver names its heuristic and how long making it took, and warns where it may overestimate.
+    let guided = |heuristic: &str| {
+        let ran = folder.run(&[
+            "report",
+            "a.maze",
+            "--start",
+            &start,
+            "--goal",
+            &end,
+            "--solver",
+            "a-star",
+            "--heuristic",
+            heuristic,
+        ]);
+        assert!(ran.status.success(), "{}", text(&ran.stderr));
+        (text(&ran.stdout), text(&ran.stderr))
+    };
+    let (out, err) = guided("landmarks");
+    assert!(out.contains("heuristic      landmarks") && out.contains("preparing"), "{out}");
+    assert!(err.is_empty(), "{err}");
+    let (_, err) = guided("manhattan");
+    assert!(err.contains("may overestimate on hexagon"), "{err}");
 
     let exported = folder.run(&["export", "a.maze", "-o", "e.svg", "--start", &start, "--goal", &end]);
     assert!(exported.status.success(), "{}", text(&exported.stderr));

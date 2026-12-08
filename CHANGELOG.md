@@ -14,6 +14,14 @@
 - Each solver on the Solve tab that uses a heuristic has its own heuristic picker, so a solver can be compared with
   itself under different heuristics. Results, Statistics and race lanes name the heuristic, as in
   `a-star (landmarks)`.
+- `solve --heuristic` picks a heuristic for each solver, by place in `--solver`, so a solver can be listed twice
+  with different heuristics; `report --heuristic` picks one for its solver (default `auto`). `report` names the
+  heuristic and, for `landmarks`, how long making it took, with a note on standard error when it may overestimate on
+  the shape.
+- Statistics shows how long `landmarks` took to make ready.
+- The heuristic pickers list the heuristics safe on the maze's shape first, and the rest under "May overestimate on".
+- `solver::a_star_estimated`, A* with an estimate made for the maze, such as `auto` or `landmarks`.
+- Benchmarks of A* with `dijkstra`, `auto` and `landmarks`, and of making `landmarks` ready.
 - The Build and Solve forms say when the chosen heuristic may overestimate on the maze's shape.
 
 ### Changed

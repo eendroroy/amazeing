@@ -6,7 +6,7 @@ use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main, meas
 use serde::Deserialize;
 use std::hint::black_box;
 
-use amazeing::maze::heuristics::dijkstra_heuristic;
+use amazeing::maze::heuristics::{Heuristic, dijkstra_heuristic};
 use amazeing::maze::{
     BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, OPEN, Random, Terrain, UnitShape, generator, solver,
 };
@@ -61,7 +61,7 @@ criterion_group! {
         bench_cycle_addition_xlarge, bench_cycle_addition_hexagon,
         bench_cycle_addition_cairo, bench_solve_dfs_stream, bench_solve_bfs_stream,
         bench_generation_dfs_stream, bench_solve_bfs_voronoi, bench_solve_bfs_penrose,
-        bench_solve_dijkstra_terrain
+        bench_solve_dijkstra_terrain, bench_a_star_heuristics, bench_landmarks_preparation
 }
 criterion_main!(benches);
 
@@ -349,6 +349,50 @@ fn bench_solve_dijkstra_terrain(c: &mut Criterion) {
     let mut group = configured_group(c, "solve_dijkstra_terrain_101x101");
     group.bench_function("solve_dijkstra_terrain_101x101", |b| {
         b.iter(|| black_box(solver::a_star(&maze, source, destination, dijkstra_heuristic, &mut None)))
+    });
+    group.finish();
+}
+
+/// Perfect mazes of a few shapes, where heuristics that know only the grid help least.
+fn heuristic_mazes() -> Vec<(&'static str, Maze, Node, Node)> {
+    [
+        ("square_101x101", UnitShape::Square),
+        ("hexagon_75x75", UnitShape::Hexagon),
+        ("cairo_75x75", UnitShape::Cairo),
+    ]
+    .into_iter()
+    .map(|(name, shape)| {
+        let side = if shape == UnitShape::Square { 101 } else { 75 };
+        let (maze, source, destination) = made(shape, side, side);
+        (name, maze, source, destination)
+    })
+    .collect()
+}
+
+/// A* with each heuristic made safe for every shape, its estimate made inside the timing as a solve would.
+fn bench_a_star_heuristics(c: &mut Criterion) {
+    let mut group = configured_group(c, "a_star_heuristics");
+    for (name, maze, source, destination) in heuristic_mazes() {
+        for (label, heuristic) in
+            [("dijkstra", Heuristic::Dijkstra), ("auto", Heuristic::Auto), ("landmarks", Heuristic::Landmarks)]
+        {
+            group.bench_function(format!("a_star_{label}_{name}"), |b| {
+                b.iter(|| {
+                    let estimate = heuristic.estimate(&maze);
+                    black_box(solver::a_star_estimated(&maze, source, destination, &estimate, &mut None))
+                })
+            });
+        }
+    }
+    group.finish();
+}
+
+/// Picking the landmarks and measuring the maze from them, alone.
+fn bench_landmarks_preparation(c: &mut Criterion) {
+    let (maze, _, _) = made(UnitShape::Square, 101, 101);
+    let mut group = configured_group(c, "landmarks_preparation_101x101");
+    group.bench_function("landmarks_preparation_101x101", |b| {
+        b.iter(|| black_box(Heuristic::Landmarks.estimate(&maze)))
     });
     group.finish();
 }

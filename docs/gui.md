@@ -118,8 +118,9 @@ into account; see [weighted terrain](terrain.md).
 
 The panel sums up each solver's route length, the cells it visited (for `dead-end-filling`, the cells it filled in) and
 the time of one solve. **More statistics** opens a window that adds the shortest length and how much longer the route
-is, the share of the maze visited, the path per visited cell, turns and branches passed, and on a maze with terrain the
-cost and cheapest cost. Under **About this maze** it gives the open cells, dead ends, junctions, loops and average
+is, the share of the maze visited, the path per visited cell, turns and branches passed, on a maze with terrain the
+cost and cheapest cost, and for solvers using `landmarks` how long making it ready took (part of the time, and not
+shown in a watched run). Under **About this maze** it gives the open cells, dead ends, junctions, loops and average
 corridor length, then the shortest route's share of the open cells, its turns and the branches off it
 ([what these mean](algorithms.md#texture)).
 
@@ -131,8 +132,8 @@ Under **More options**, **Show every path** draws all routes that do not repeat 
 
 Solvers that use a heuristic show a **Heuristic** picker below them. It starts at `auto`, the strongest safe estimate for the maze's shape; `geometric` and `dijkstra` are
 safe on every shape too. `landmarks` also sees the walls and terrain and usually visits far fewer cells; it measures
-the maze before each solve, which takes a few milliseconds. The form says when the chosen heuristic may overestimate
-on the shape. The Build form offers none of `auto`, `geometric` and `landmarks`, so share codes always make the same
+the maze before each solve, which takes a few milliseconds. The list shows the heuristics safe on the maze's shape
+first and the rest under **May overestimate on …**, and the form says when the chosen one may overestimate. The Build form offers none of `auto`, `geometric` and `landmarks`, so share codes always make the same
 maze.
 
 `bidirectional-bfs` searches from both ends and finds a shortest route, on average after visiting fewer cells than
