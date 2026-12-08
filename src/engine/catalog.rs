@@ -7,7 +7,7 @@
 use crate::engine::dispatch::{GenerateOptions, SolveOptions};
 use crate::engine::{GeneratorKind, SolverKind};
 use crate::maze::automaton::{self, Rule};
-use crate::maze::heuristics::dijkstra_heuristic;
+use crate::maze::heuristics::{Estimate, dijkstra_heuristic};
 use crate::maze::node::WeightDirection;
 use crate::maze::random::Random;
 use crate::maze::solver::Hand;
@@ -17,6 +17,9 @@ use std::future::Future;
 use std::pin::Pin;
 
 /// An algorithm under way.
+/// Dijkstra's search is a-star with no estimate.
+static NO_ESTIMATE: Estimate = Estimate::plain(dijkstra_heuristic);
+
 pub(crate) type Running<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
 /// What a generator works with.
@@ -27,6 +30,8 @@ pub(crate) struct Carving<'a> {
     pub(crate) sources: &'a [Node],
     pub(crate) destination: Option<Node>,
     pub(crate) options: GenerateOptions,
+    /// The options' heuristic, made ready for this grid.
+    pub(crate) heuristic: &'a Estimate,
     pub(crate) steps: &'a Emitter,
 }
 
@@ -36,6 +41,8 @@ pub(crate) struct Search<'a> {
     pub(crate) source: Node,
     pub(crate) destination: Node,
     pub(crate) options: SolveOptions,
+    /// The options' heuristic, made ready for this maze.
+    pub(crate) heuristic: &'a Estimate,
     pub(crate) steps: &'a Emitter,
 }
 
@@ -226,7 +233,7 @@ pub(crate) const GENERATORS: &[GeneratorRow] = {
             let target = c
                 .destination
                 .unwrap_or_else(|| *c.sources.first().expect("at least one source is required"));
-            let (heuristic, jumble) = (c.options.heuristic, c.options.jumble_factor);
+            let (heuristic, jumble) = (c.heuristic, c.options.jumble_factor);
             Box::pin(generator::beam_search_impl(c.maze, c.random, c.sources, target, heuristic, jumble, c.steps))
         })
         .heuristic(),
@@ -235,7 +242,7 @@ pub(crate) const GENERATORS: &[GeneratorRow] = {
             direction: true,
             ..generator_row(K::AStar, Guided, 1, "Growth guided by cost and heuristic", |c| {
                 let target = c.destination.expect("a-star needs a destination");
-                let (heuristic, jumble) = (c.options.heuristic, c.options.jumble_factor);
+                let (heuristic, jumble) = (c.heuristic, c.options.jumble_factor);
                 match c.options.weight_direction {
                     WeightDirection::Backward => Box::pin(generator::a_star_impl::<DNodeWeightedBackward>(
                         c.maze, c.random, c.sources, target, heuristic, jumble, c.steps,
@@ -341,15 +348,15 @@ pub(crate) const SOLVERS: &[SolverRow] = {
             Box::pin(solver::dfs_impl(s.maze, s.source, s.destination, s.steps))
         }),
         solver_row(K::GreedyBestFirst, AnyRoute, 1, "A path", |s| {
-            Box::pin(solver::greedy_best_first_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(solver::greedy_best_first_impl(s.maze, s.source, s.destination, s.heuristic, s.steps))
         })
         .heuristic(),
         solver_row(K::BeamSearch, AnyRoute, 2, "A path; may miss one", |s| {
-            Box::pin(solver::beam_search_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(solver::beam_search_impl(s.maze, s.source, s.destination, s.heuristic, s.steps))
         })
         .heuristic(),
         solver_row(K::AStar, Shortest, 5, SAFE, |s| {
-            let heuristic = s.options.heuristic;
+            let heuristic = s.heuristic;
             Box::pin(solver::weighted_traverse_impl(s.maze, s.source, s.destination, heuristic, 1.0, s.steps))
         })
         .heuristic(),
@@ -370,7 +377,7 @@ pub(crate) const SOLVERS: &[SolverRow] = {
                 3,
                 "Within the weight of the cheapest, with a safe heuristic",
                 |s| {
-                    let (heuristic, weight) = (s.options.heuristic, s.options.weight);
+                    let (heuristic, weight) = (s.heuristic, s.options.weight);
                     Box::pin(solver::weighted_traverse_impl(
                         s.maze,
                         s.source,
@@ -384,7 +391,7 @@ pub(crate) const SOLVERS: &[SolverRow] = {
             .heuristic()
         },
         solver_row(K::BidirectionalAStar, Shortest, 6, SAFE, |s| {
-            Box::pin(solver::bidirectional_a_star_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(solver::bidirectional_a_star_impl(s.maze, s.source, s.destination, s.heuristic, s.steps))
         })
         .heuristic(),
         solver_row(K::Tremaux, Walkers, 2, "A path", |s| {
@@ -394,7 +401,7 @@ pub(crate) const SOLVERS: &[SolverRow] = {
             Box::pin(solver::flood_fill_impl(s.maze, s.source, s.destination, s.steps))
         }),
         solver_row(K::IdaStar, Shortest, 8, "Cheapest, with a safe heuristic, or gives up", |s| {
-            Box::pin(solver::ida_star_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(solver::ida_star_impl(s.maze, s.source, s.destination, s.heuristic, s.steps))
         })
         .heuristic(),
         solver_row(K::LeftWallFollower, Walkers, 1, "A path; may miss one when there are loops", |s| {
@@ -419,12 +426,12 @@ pub(crate) const SOLVERS: &[SolverRow] = {
             Box::pin(fillers::flood_impl(s.maze, s.source, s.destination, s.steps))
         }),
         solver_row(K::FringeSearch, Shortest, 9, SAFE, |s| {
-            Box::pin(fillers::fringe_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(fillers::fringe_impl(s.maze, s.source, s.destination, s.heuristic, s.steps))
         })
         .heuristic(),
         // The heuristic chosen is ignored: dijkstra is a-star without one.
         solver_row(K::Dijkstra, Shortest, 4, "Cheapest", |s| {
-            Box::pin(solver::weighted_traverse_impl(s.maze, s.source, s.destination, dijkstra_heuristic, 1.0, s.steps))
+            Box::pin(solver::weighted_traverse_impl(s.maze, s.source, s.destination, &NO_ESTIMATE, 1.0, s.steps))
         }),
         solver_row(K::Lee, Shortest, 2, SHORTEST, |s| {
             Box::pin(solver::lee_impl(s.maze, s.source, s.destination, s.steps))
@@ -433,11 +440,11 @@ pub(crate) const SOLVERS: &[SolverRow] = {
             Box::pin(solver::iterative_deepening_impl(s.maze, s.source, s.destination, s.steps))
         }),
         solver_row(K::JumpSearch, Shortest, 7, SAFE, |s| {
-            Box::pin(solver::jump_search_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(solver::jump_search_impl(s.maze, s.source, s.destination, s.heuristic, s.steps))
         })
         .heuristic(),
         solver_row(K::Swarm, AnyRoute, 4, "A path", |s| {
-            Box::pin(solver::swarm_impl(s.maze, s.source, s.destination, s.options.heuristic, s.steps))
+            Box::pin(solver::swarm_impl(s.maze, s.source, s.destination, s.heuristic, s.steps))
         })
         .heuristic(),
         solver_row(K::AntColony, AnyRoute, 5, "A path, or gives up", |s| {

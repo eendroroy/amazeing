@@ -2,9 +2,10 @@
 //! fillers that rule cells out, and swarms of walkers.
 
 use super::helper::{emit_indexed_step, reconstruct_indexed_path, validate};
+use super::heuristics::Estimate;
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::structure::Maze;
-use super::{NodeHeuFn, Pop, Push};
+use super::{Pop, Push};
 use crate::maze::node::Node;
 use crate::maze::steps::Emitter;
 use std::cmp::Reverse;
@@ -54,7 +55,7 @@ pub(crate) async fn weighted_traverse_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     weight: f32,
     steps: &Emitter,
 ) -> Vec<Node> {
@@ -62,7 +63,7 @@ pub(crate) async fn weighted_traverse_impl(
 
     let capacity = maze.rows() * maze.cols();
     // How strongly the heuristic counts against the cost so far.
-    let estimate = |node: Node| (heu(node, destination) as f32 * weight) as u32;
+    let estimate = |node: Node| (heu.of(node, destination) as f32 * weight) as u32;
 
     // Lowest estimate first; among equal estimates the cell furthest along, which on open ground walks straight to
     // the goal instead of widening a front of equally good cells.
@@ -144,7 +145,7 @@ macro_rules! forms {
         forms!($(#[$meta])* $plain, $stream, () => $implementation());
     };
     ($(#[$meta:meta])* $plain:ident, $stream:ident, $implementation:ident, heuristic) => {
-        forms!($(#[$meta])* $plain, $stream, (heu: NodeHeuFn) => $implementation(heu));
+        forms!($(#[$meta])* $plain, $stream, (heu: NodeHeuFn) => $implementation(&heu.into()));
     };
 }
 

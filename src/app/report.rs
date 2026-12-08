@@ -1,7 +1,7 @@
 use crate::app::common::{exit_with, load_maze, resolve_node};
 use crate::cli::ReportArgs;
 use crate::engine::{DEFAULT_WEIGHT, SolveOptions, SolveReport, maze_stats, ratio, solve_report};
-use crate::maze::heuristics::dijkstra_heuristic;
+use crate::maze::heuristics::Heuristic;
 
 pub(super) fn run(args: ReportArgs) {
     let maze = load_maze(&args.maze);
@@ -11,7 +11,7 @@ pub(super) fn run(args: ReportArgs) {
     };
     let options = SolveOptions {
         solver: args.solver,
-        heuristic: dijkstra_heuristic,
+        heuristic: Heuristic::Auto,
         weight: DEFAULT_WEIGHT,
         all_paths: false,
         max_paths: 0,

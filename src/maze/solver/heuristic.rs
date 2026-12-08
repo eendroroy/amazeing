@@ -3,6 +3,7 @@
 use super::{wall_follower_step, weighted_traverse_impl};
 use crate::maze::NodeHeuFn;
 use crate::maze::helper::{emit_indexed_step, emit_step, reconstruct_indexed_path, reconstruct_path, validate};
+use crate::maze::heuristics::Estimate;
 use crate::maze::heuristics::SCALE as HEURISTIC_SCALE;
 use crate::maze::node::{DNodeWeightedForward, Node};
 use crate::maze::steps::{Emitter, streamed, traced};
@@ -29,11 +30,11 @@ forms!(
 );
 forms!(beam_search, beam_search_stream, beam_search_impl, heuristic);
 forms!(greedy_best_first, greedy_best_first_stream, greedy_best_first_impl, heuristic);
-forms!(a_star, a_star_stream, (heu: NodeHeuFn) => weighted_traverse_impl(heu, 1.0));
+forms!(a_star, a_star_stream, (heu: NodeHeuFn) => weighted_traverse_impl(&heu.into(), 1.0));
 forms!(
     /// A* with the heuristic counted `weight` times. A weight above 1 usually visits fewer cells;
     /// if the heuristic never overestimates, the route costs at most `weight` times the cheapest.
-    weighted_a_star, weighted_a_star_stream, (heu: NodeHeuFn, weight: f32) => weighted_traverse_impl(heu, weight)
+    weighted_a_star, weighted_a_star_stream, (heu: NodeHeuFn, weight: f32) => weighted_traverse_impl(&heu.into(), weight)
 );
 forms!(jump_search, jump_search_stream, jump_search_impl, heuristic);
 
@@ -53,7 +54,7 @@ pub(crate) async fn bidirectional_a_star_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
@@ -63,7 +64,7 @@ pub(crate) async fn bidirectional_a_star_impl(
     let index = |node: Node| node.row * cols + node.col;
     // Twice the priority, to stay in whole numbers.
     let key = |side: usize, node: Node, cost: u32| {
-        let towards = i64::from(heu(node, destination)) - i64::from(heu(source, node));
+        let towards = i64::from(heu.of(node, destination)) - i64::from(heu.of(source, node));
         2 * i64::from(cost) + if side == 0 { towards } else { -towards }
     };
     let mut sides = [source, destination].map(|_| WeightedSide {
@@ -133,7 +134,7 @@ pub(crate) async fn ida_star_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
@@ -142,7 +143,7 @@ pub(crate) async fn ida_star_impl(
     let index = |node: Node| node.row * cols + node.col;
     let mut on_path = vec![false; maze.rows() * cols];
     let mut path: Vec<Node> = Vec::new();
-    let mut limit = heu(source, destination);
+    let mut limit = heu.of(source, destination);
     let mut taken = 0;
 
     loop {
@@ -170,7 +171,7 @@ pub(crate) async fn ida_star_impl(
                     continue;
                 }
                 let next_cost = cost.saturating_add(HEURISTIC_SCALE.saturating_mul(maze.cost(next)));
-                let estimate = next_cost.saturating_add(heu(next, destination));
+                let estimate = next_cost.saturating_add(heu.of(next, destination));
                 if estimate > limit {
                     over = over.min(estimate);
                 } else {
@@ -194,7 +195,7 @@ pub(crate) async fn beam_search_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
@@ -225,10 +226,10 @@ pub(crate) async fn beam_search_impl(
         }
 
         if next_candidates.len() > BEAM_WIDTH {
-            next_candidates.select_nth_unstable_by_key(BEAM_WIDTH, |n| heu(*n, destination));
+            next_candidates.select_nth_unstable_by_key(BEAM_WIDTH, |n| heu.of(*n, destination));
             next_candidates.truncate(BEAM_WIDTH);
         }
-        next_candidates.sort_by_key(|n| heu(*n, destination));
+        next_candidates.sort_by_key(|n| heu.of(*n, destination));
         current_layer = next_candidates;
     }
 
@@ -239,7 +240,7 @@ pub(crate) async fn greedy_best_first_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
@@ -254,7 +255,7 @@ pub(crate) async fn greedy_best_first_impl(
     storage.push(DNodeWeightedForward {
         node: source,
         cost: 0,
-        heu_cost: heu(source, destination),
+        heu_cost: heu.of(source, destination),
     });
 
     while let Some(node) = storage.pop() {
@@ -275,7 +276,7 @@ pub(crate) async fn greedy_best_first_impl(
                 storage.push(DNodeWeightedForward {
                     node: next,
                     cost: 0,
-                    heu_cost: heu(next, destination),
+                    heu_cost: heu.of(next, destination),
                 });
             }
         }
@@ -292,7 +293,7 @@ pub(crate) async fn jump_search_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
@@ -308,7 +309,7 @@ pub(crate) async fn jump_search_impl(
     let mut came: HashMap<usize, (Node, Vec<Node>)> = HashMap::new();
     let mut open: BinaryHeap<Reverse<(u32, Node, u32)>> = BinaryHeap::new();
     distance[index(source)] = 0;
-    open.push(Reverse((heu(source, destination), source, 0)));
+    open.push(Reverse((heu.of(source, destination), source, 0)));
 
     let route_to = |node: Node, came: &HashMap<usize, (Node, Vec<Node>)>| {
         let mut parts: Vec<&Vec<Node>> = Vec::new();
@@ -351,7 +352,7 @@ pub(crate) async fn jump_search_impl(
             }
             distance[index(at)] = total;
             came.insert(index(at), (current, between));
-            open.push(Reverse((total.saturating_add(heu(at, destination)), at, total)));
+            open.push(Reverse((total.saturating_add(heu.of(at, destination)), at, total)));
         }
     }
     Vec::new()

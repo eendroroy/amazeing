@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::maze::fillers;
-use crate::maze::heuristics::manhattan_heuristic;
 use crate::maze::steps::Step;
 use crate::maze::{BLOCK, NodeFactory, UnitShape};
 use clap::ValueEnum;
@@ -14,7 +13,7 @@ mod solving;
 fn solve_options(solver: SolverKind) -> SolveOptions {
     SolveOptions {
         solver,
-        heuristic: manhattan_heuristic,
+        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
         weight: DEFAULT_WEIGHT,
         all_paths: false,
         max_paths: 0,
@@ -25,7 +24,7 @@ fn solve_options(solver: SolverKind) -> SolveOptions {
 fn generate_options(generator: GeneratorKind) -> GenerateOptions {
     GenerateOptions {
         generator,
-        heuristic: manhattan_heuristic,
+        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
         jumble_factor: 0,
         weight_direction: WeightDirection::Forward,
         max_extra_cycles: 0,

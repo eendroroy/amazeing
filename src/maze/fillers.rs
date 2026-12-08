@@ -2,6 +2,7 @@
 //! shortest route, and fringe search.
 
 use super::helper::{emit_step, reconstruct_path, validate};
+use super::heuristics::Estimate;
 use super::heuristics::SCALE as HEURISTIC_SCALE;
 use super::types::{Trace, Tracer};
 use super::{Maze, Node, NodeHeuFn};
@@ -316,7 +317,7 @@ pub fn fringe_search(
     heu: NodeHeuFn,
     tracer: &mut Option<Tracer>,
 ) -> Vec<Node> {
-    traced(tracer, async |steps| fringe_impl(maze, source, destination, heu, steps).await)
+    traced(tracer, async |steps| fringe_impl(maze, source, destination, &heu.into(), steps).await)
 }
 
 pub fn fringe_search_stream(
@@ -326,7 +327,7 @@ pub fn fringe_search_stream(
     heu: NodeHeuFn,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    streamed(emit, async |steps| fringe_impl(maze, source, destination, heu, steps).await)
+    streamed(emit, async |steps| fringe_impl(maze, source, destination, &heu.into(), steps).await)
 }
 
 /// Fringe search: goes through a list of cells depth first, up to a limit on the estimated total
@@ -335,7 +336,7 @@ pub(crate) async fn fringe_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
@@ -346,7 +347,7 @@ pub(crate) async fn fringe_impl(
     let mut parent = HashMap::new();
     let mut now = vec![(source, 0)];
     let mut later = vec![];
-    let mut limit = heu(source, destination);
+    let mut limit = heu.of(source, destination);
     loop {
         // The smallest estimate over the limit becomes the next limit.
         let mut over = u32::MAX;
@@ -355,7 +356,7 @@ pub(crate) async fn fringe_impl(
             if so_far != cost[index(node)] {
                 continue;
             }
-            let estimate = so_far.saturating_add(heu(node, destination));
+            let estimate = so_far.saturating_add(heu.of(node, destination));
             if estimate > limit {
                 over = over.min(estimate);
                 later.push((node, so_far));

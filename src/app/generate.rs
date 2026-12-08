@@ -3,7 +3,7 @@ use crate::cli::GenerateArgs;
 use crate::engine::{GenerateOptions, blank_maze, generate_maze, middle_cell};
 use crate::file::dump_maze_to_file;
 use crate::maze::Random;
-use crate::maze::heuristics::dijkstra_heuristic;
+use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
 
 pub(super) fn run(args: GenerateArgs) {
@@ -20,7 +20,7 @@ pub(super) fn run(args: GenerateArgs) {
     }
     let options = GenerateOptions {
         generator: args.generator,
-        heuristic: dijkstra_heuristic,
+        heuristic: Heuristic::Dijkstra,
         jumble_factor: 2,
         weight_direction: WeightDirection::Backward,
         max_extra_cycles: 0,

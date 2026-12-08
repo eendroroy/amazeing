@@ -1,13 +1,14 @@
 use crate::engine::catalog::{Carving, Search};
 use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind, farthest_from};
 use crate::maze::Trace;
+use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
 #[cfg(test)]
 use crate::maze::steps::streamed_per_root;
 use crate::maze::steps::{Emitter, Run, finished, heads, streamed};
-use crate::maze::{Maze, Node, NodeHeuFn, OPEN, Terrain, paths, solver};
+use crate::maze::{Maze, Node, OPEN, Terrain, paths, solver};
 
 /// How many routes a maze should leave between its start and its goal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -23,7 +24,7 @@ pub(crate) enum Routes {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct GenerateOptions {
     pub(crate) generator: GeneratorKind,
-    pub(crate) heuristic: NodeHeuFn,
+    pub(crate) heuristic: Heuristic,
     pub(crate) jumble_factor: u32,
     pub(crate) weight_direction: WeightDirection,
     pub(crate) max_extra_cycles: usize,
@@ -85,7 +86,7 @@ pub(crate) const MAX_WEIGHT: f32 = 10.0;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SolveOptions {
     pub(crate) solver: SolverKind,
-    pub(crate) heuristic: NodeHeuFn,
+    pub(crate) heuristic: Heuristic,
     /// How strongly weighted-a-star follows its heuristic; other solvers ignore it.
     pub(crate) weight: f32,
     pub(crate) all_paths: bool,
@@ -112,11 +113,13 @@ fn add_requested_cycles(
 
 /// Solves, showing each step to `steps`.
 async fn solve_with(maze: &Maze, source: Node, destination: Node, options: SolveOptions, steps: &Emitter) -> Vec<Node> {
+    let heuristic = &options.heuristic.estimate(maze);
     let search = Search {
         maze,
         source,
         destination,
         options,
+        heuristic,
         steps,
     };
     (options.solver.row().run)(search).await
@@ -217,7 +220,9 @@ async fn generate_with(
     steps: &Emitter,
 ) -> Outcome {
     let random = &mut Random::new(options.seed);
+    let heuristic = &options.heuristic.estimate(maze);
     let carving = Carving {
+        heuristic,
         maze: &mut *maze,
         random: &mut *random,
         sources,

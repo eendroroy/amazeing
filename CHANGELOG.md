@@ -4,10 +4,15 @@
 
 ### Added
 
+- Two heuristics, safe on every shape: `geometric`, the straight line between cell centres over the longest step
+  between neighbours, and `auto`, the strongest safe estimate for the shape. Solvers can use both; generators cannot,
+  so share codes keep making the same mazes, and codes that ask for them are refused.
 - The Build and Solve forms say when the chosen heuristic may overestimate on the maze's shape.
 
 ### Changed
 
+- The Solve form, `report` and `export` use `auto` instead of `dijkstra`. Routes keep their cost and fewer cells are
+  visited. Generators still default to `dijkstra`.
 - `a-star` and `weighted-a-star` break ties towards the cell furthest along, visiting far fewer cells on open ground.
   Routes keep their cost.
 

@@ -129,7 +129,9 @@ included in an SVG export.
 Under **More options**, **Show every path** draws all routes that do not repeat a cell, with the shortest highlighted.
 **Path limit** (default 100) caps how many are drawn; the app says when the search stopped early.
 
-For `a-star`, `dijkstra` is safe on every shape, `manhattan` suits square grids and `hex` suits hexagon grids.
+The **Heuristic** starts at `auto`, the strongest safe estimate for the maze's shape; `geometric` and `dijkstra` are
+safe on every shape too. The form says when the chosen heuristic may overestimate on the shape. The Build form offers
+neither `auto` nor `geometric`, so share codes always make the same maze.
 
 `bidirectional-bfs` searches from both ends and finds a shortest route, on average after visiting fewer cells than
 `bfs`; for some ends it visits more. `weighted-a-star` counts the heuristic **Weight** times: higher weights usually visit fewer cells and may give a

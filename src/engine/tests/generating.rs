@@ -491,3 +491,37 @@ fn a_maze_without_a_goal_keeps_its_route_limit_to_the_farthest_cell() {
     }
     assert!(looped);
 }
+
+#[test]
+fn guided_generators_make_the_same_mazes_with_every_heuristic() {
+    use crate::maze::heuristics::*;
+    let heuristics = [
+        Heuristic::Manhattan,
+        Heuristic::Euclidean,
+        Heuristic::Chebyshev,
+        Heuristic::Octile,
+        Heuristic::Hex,
+        Heuristic::Dijkstra,
+    ];
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Cairo] {
+        for generator in [GeneratorKind::AStar, GeneratorKind::BeamSearch] {
+            for heuristic in heuristics {
+                let factory = NodeFactory::new(15, 15);
+                let (source, goal) = (factory.at(1, 1).unwrap(), factory.at(13, 13).unwrap());
+                let mut maze = Maze::new(shape, 15, 15, BLOCK);
+                let options = GenerateOptions {
+                    heuristic,
+                    jumble_factor: 3,
+                    seed: 5,
+                    ..generate_options(generator)
+                };
+                generate_maze(&mut maze, &[source], Some(goal), &options);
+                for &cell in maze.data.iter().flatten() {
+                    hash = (hash ^ cell as u8 as u64).wrapping_mul(0x100_0000_01b3);
+                }
+            }
+        }
+    }
+    assert_eq!(hash, 9171637513556027237);
+}

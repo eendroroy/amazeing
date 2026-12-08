@@ -67,7 +67,12 @@ impl Recipe {
             let percent = || number::<u8>(value).map(|v| v.min(100));
             let form = &mut recipe.form;
             match key {
-                "h" => form.heuristic = parse(value)?,
+                "h" => {
+                    form.heuristic = parse(value)?;
+                    if !form.heuristic.for_generators() {
+                        return Err(format!("generators cannot use the {value} heuristic"));
+                    }
+                }
                 "w" => form.direction = parse(value)?,
                 "j" => form.jumble = number(value)?,
                 "l" => form.extra_cycles = number::<usize>(value)?.min(10_000),
@@ -314,6 +319,15 @@ mod tests {
         assert_eq!(code, "r1;hexagon;15x17;growing-tree;99;j=7;b=30;m=80;t=20");
         let fields: Vec<&str> = code.split(';').skip(1).collect();
         assert_eq!(Recipe::parse(&fields).unwrap().code(), code);
+    }
+
+    #[test]
+    fn codes_refuse_heuristics_generators_cannot_use() {
+        for heuristic in ["auto", "geometric"] {
+            let code = format!("r1;square;15x15;a-star;3;h={heuristic}");
+            assert!(open_code(&code).is_err(), "{heuristic}");
+        }
+        assert!(open_code("r1;square;15x15;a-star;3;h=hex").is_ok());
     }
 
     #[test]

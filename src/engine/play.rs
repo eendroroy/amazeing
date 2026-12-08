@@ -2,7 +2,7 @@
 
 use crate::engine::dispatch::{DEFAULT_WEIGHT, SolveOptions, solve_maze};
 use crate::engine::procedure::SolverKind;
-use crate::maze::heuristics::{dijkstra_heuristic, manhattan_heuristic};
+use crate::maze::heuristics::Heuristic;
 use crate::maze::{Maze, Node, NodeFactory, OPEN, Random};
 use std::collections::VecDeque;
 
@@ -48,9 +48,9 @@ fn route(maze: &Maze, solver: SolverKind, from: Node, to: Node) -> Vec<Node> {
         solver,
         // The cheapest route for a-star; greedy needs a sense of direction.
         heuristic: if solver == SolverKind::AStar {
-            dijkstra_heuristic
+            Heuristic::Dijkstra
         } else {
-            manhattan_heuristic
+            Heuristic::Manhattan
         },
         weight: DEFAULT_WEIGHT,
         all_paths: false,
@@ -318,7 +318,7 @@ mod tests {
             let source = middle_cell(&maze).unwrap();
             let options = GenerateOptions {
                 generator: GeneratorKind::Dfs,
-                heuristic: manhattan_heuristic,
+                heuristic: crate::maze::heuristics::Heuristic::Manhattan,
                 jumble_factor: 0,
                 weight_direction: crate::maze::node::WeightDirection::Forward,
                 max_extra_cycles: 0,

@@ -282,6 +282,12 @@ pub enum ArgHeuristic {
     #[default]
     #[clap(alias = "d")]
     Dijkstra,
+    /// Straight line between cell centres. Safe on every shape.
+    #[clap(alias = "g")]
+    Geometric,
+    /// The strongest safe estimate for the shape.
+    #[clap(alias = "a")]
+    Auto,
 }
 
 impl Display for ArgHeuristic {
@@ -293,6 +299,8 @@ impl Display for ArgHeuristic {
             ArgHeuristic::Octile => write!(f, "octile"),
             ArgHeuristic::Hex => write!(f, "hex"),
             ArgHeuristic::Dijkstra => write!(f, "dijkstra"),
+            ArgHeuristic::Geometric => write!(f, "geometric"),
+            ArgHeuristic::Auto => write!(f, "auto"),
         }
     }
 }

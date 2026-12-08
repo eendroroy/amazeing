@@ -6,7 +6,7 @@ use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::SolverKind;
 use crate::engine::{SolveOptions, solve_maze};
 use crate::file::write_atomically;
-use crate::maze::heuristics::dijkstra_heuristic;
+use crate::maze::heuristics::Heuristic;
 use crate::raster::Painter;
 use crate::svg::{Look, cell_colors, to_svg};
 use std::fs;
@@ -88,7 +88,7 @@ const FRAMES: usize = 200;
 fn options(solver: SolverKind) -> SolveOptions {
     SolveOptions {
         solver,
-        heuristic: dijkstra_heuristic,
+        heuristic: Heuristic::Auto,
         weight: DEFAULT_WEIGHT,
         all_paths: false,
         max_paths: 0,

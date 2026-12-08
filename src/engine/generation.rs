@@ -109,14 +109,13 @@ fn apply_step(step: Trace, walkers: &mut Walkers, selection: &Selection, marks: 
 mod tests {
     use super::*;
     use crate::engine::GeneratorKind;
-    use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::node::WeightDirection;
     use crate::maze::{BLOCK, NodeFactory, OPEN, UnitShape};
 
     fn options(generator: GeneratorKind) -> GenerateOptions {
         GenerateOptions {
             generator,
-            heuristic: manhattan_heuristic,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,

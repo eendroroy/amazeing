@@ -95,7 +95,7 @@ fn every_algorithm_runs_on(shape: UnitShape) {
         }
         let options = GenerateOptions {
             generator: kind,
-            heuristic: crate::maze::heuristics::dijkstra_heuristic,
+            heuristic: crate::maze::heuristics::Heuristic::Dijkstra,
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,
@@ -120,7 +120,7 @@ fn every_algorithm_runs_on(shape: UnitShape) {
         for &solver in SolverKind::value_variants() {
             let options = SolveOptions {
                 solver,
-                heuristic: crate::maze::heuristics::dijkstra_heuristic,
+                heuristic: crate::maze::heuristics::Heuristic::Dijkstra,
                 weight: DEFAULT_WEIGHT,
                 all_paths: false,
                 max_paths: 10,

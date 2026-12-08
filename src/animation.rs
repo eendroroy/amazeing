@@ -214,7 +214,6 @@ mod tests {
     use super::*;
     use crate::engine::DEFAULT_WEIGHT;
     use crate::engine::{GenerateOptions, GeneratorKind, SolverKind, blank_maze};
-    use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::node::WeightDirection;
     use crate::maze::{NodeFactory, OPEN, UnitShape};
     use image::AnimationDecoder;
@@ -252,7 +251,7 @@ mod tests {
         let node = |r, c| NodeFactory::new(9, 9).at(r, c).unwrap();
         let options = GenerateOptions {
             generator: GeneratorKind::Dfs,
-            heuristic: manhattan_heuristic,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 1,
@@ -270,7 +269,7 @@ mod tests {
         let open: Vec<Node> = (0..81).map(|i| node(i / 9, i % 9)).filter(|&n| maze[n] == OPEN).collect();
         let solve = SolveOptions {
             solver: SolverKind::Bfs,
-            heuristic: manhattan_heuristic,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
             weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 0,

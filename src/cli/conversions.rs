@@ -1,47 +1,31 @@
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
-use crate::maze::NodeHeuFn;
 use crate::maze::UnitShape;
-use crate::maze::heuristics::{
-    chebyshev_heuristic, dijkstra_heuristic, euclidean_heuristic, hex_heuristic, manhattan_heuristic, octile_heuristic,
-};
+use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
 
 impl ArgHeuristic {
-    pub fn heuristic(&self) -> NodeHeuFn {
+    pub fn kind(&self) -> Heuristic {
         match self {
-            ArgHeuristic::Manhattan => manhattan_heuristic,
-            ArgHeuristic::Euclidean => euclidean_heuristic,
-            ArgHeuristic::Chebyshev => chebyshev_heuristic,
-            ArgHeuristic::Octile => octile_heuristic,
-            ArgHeuristic::Hex => hex_heuristic,
-            ArgHeuristic::Dijkstra => dijkstra_heuristic,
+            ArgHeuristic::Manhattan => Heuristic::Manhattan,
+            ArgHeuristic::Euclidean => Heuristic::Euclidean,
+            ArgHeuristic::Chebyshev => Heuristic::Chebyshev,
+            ArgHeuristic::Octile => Heuristic::Octile,
+            ArgHeuristic::Hex => Heuristic::Hex,
+            ArgHeuristic::Dijkstra => Heuristic::Dijkstra,
+            ArgHeuristic::Geometric => Heuristic::Geometric,
+            ArgHeuristic::Auto => Heuristic::Auto,
         }
     }
 
-    /// Whether the heuristic never overestimates the steps left on `shape`. Walls only lengthen routes, so this holds
-    /// in every maze of the shape; terrain costs at least one step, so it holds there too.
+    /// Whether the heuristic never overestimates on `shape`; see [`Heuristic::safe_on`].
     pub fn safe_on(&self, shape: &UnitShape) -> bool {
-        use UnitShape::*;
-        let square = matches!(shape, Square | Octagon);
-        let hex = square || matches!(shape, Hexagon | Brick | Rhombus | Cairo | ElongatedTriangular | TetrakisSquare);
-        match self {
-            ArgHeuristic::Dijkstra => true,
-            ArgHeuristic::Manhattan => square,
-            ArgHeuristic::Euclidean | ArgHeuristic::Octile => square,
-            ArgHeuristic::Hex => hex,
-            ArgHeuristic::Chebyshev => {
-                hex || matches!(
-                    shape,
-                    Triangle
-                        | Kisrhombille
-                        | Trihexagonal
-                        | SnubSquare
-                        | FloretPentagonal
-                        | Deltoidal
-                        | PrismaticPentagonal
-                )
-            }
-        }
+        self.kind().safe_on(shape)
+    }
+
+    /// Whether a generator may use it. Generated mazes, and so share codes, must not depend on floating-point layout
+    /// or on which heuristic `auto` picks.
+    pub fn for_generators(&self) -> bool {
+        !matches!(self, ArgHeuristic::Geometric | ArgHeuristic::Auto)
     }
 }
 

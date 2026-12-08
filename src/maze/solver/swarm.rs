@@ -3,6 +3,7 @@
 use super::wall_follower_step;
 use crate::maze::NodeHeuFn;
 use crate::maze::helper::{emit_indexed_step, reconstruct_indexed_path, validate};
+use crate::maze::heuristics::Estimate;
 use crate::maze::node::Node;
 use crate::maze::random::Random;
 use crate::maze::steps::{Emitter, streamed, traced};
@@ -21,7 +22,7 @@ pub(crate) async fn swarm_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     steps: &Emitter,
 ) -> Vec<Node> {
     validate(maze, source, destination);
@@ -38,7 +39,7 @@ pub(crate) async fn swarm_impl(
     let mut order = 0;
     for side in 0..2 {
         seen[side][index(ends[side])] = true;
-        open[side].push(Reverse((heu(ends[side], ends[1 - side]), order, ends[side])));
+        open[side].push(Reverse((heu.of(ends[side], ends[1 - side]), order, ends[side])));
         order += 1;
     }
     let mut side = 0;
@@ -59,7 +60,7 @@ pub(crate) async fn swarm_impl(
                 path.append(&mut rest);
                 return path;
             }
-            open[side].push(Reverse((heu(next, ends[1 - side]), order, next)));
+            open[side].push(Reverse((heu.of(next, ends[1 - side]), order, next)));
             order += 1;
         }
         side = 1 - side;

@@ -55,7 +55,6 @@ mod tests {
     use super::*;
     use crate::engine::DEFAULT_WEIGHT;
     use crate::engine::SolverKind;
-    use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{BLOCK, NodeFactory, OPEN, UnitShape};
 
     #[test]
@@ -66,7 +65,7 @@ mod tests {
         maze[at(4)] = BLOCK;
         let options = SolveOptions {
             solver: SolverKind::Bfs,
-            heuristic: manhattan_heuristic,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
             weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 0,

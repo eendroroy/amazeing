@@ -1,4 +1,7 @@
 use crate::maze::node::Node;
+use crate::maze::topology::Topology;
+use crate::maze::{Maze, NodeHeuFn, UnitShape};
+use std::sync::Arc;
 
 // ── precision scale ───────────────────────────────────────────────────────────
 
@@ -63,6 +66,171 @@ pub fn hex_heuristic(node: Node, goal: Node) -> u32 {
 /// Always returns 0 — degrades A* to Dijkstra / uniform-cost search.
 pub fn dijkstra_heuristic(_: Node, _: Node) -> u32 {
     0
+}
+
+// ── heuristics that know the maze ─────────────────────────────────────────────
+
+/// Every heuristic the engine offers, including those that need the maze to estimate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Heuristic {
+    Manhattan,
+    Euclidean,
+    Chebyshev,
+    Octile,
+    Hex,
+    Dijkstra,
+    /// Straight line between cell centres, over the longest step between two neighbours' centres.
+    Geometric,
+    /// The strongest safe estimate for the maze's shape.
+    Auto,
+}
+
+impl Heuristic {
+    /// Whether the heuristic never overestimates the steps left on `shape`. Walls only lengthen routes, so this holds
+    /// in every maze of the shape; terrain costs at least one step, so it holds there too.
+    pub fn safe_on(self, shape: &UnitShape) -> bool {
+        use UnitShape::*;
+        let square = matches!(shape, Square | Octagon);
+        let hex = square || matches!(shape, Hexagon | Brick | Rhombus | Cairo | ElongatedTriangular | TetrakisSquare);
+        match self {
+            Heuristic::Dijkstra | Heuristic::Geometric | Heuristic::Auto => true,
+            Heuristic::Manhattan | Heuristic::Euclidean | Heuristic::Octile => square,
+            Heuristic::Hex => hex,
+            Heuristic::Chebyshev => {
+                hex || matches!(
+                    shape,
+                    Triangle
+                        | Kisrhombille
+                        | Trihexagonal
+                        | SnubSquare
+                        | FloretPentagonal
+                        | Deltoidal
+                        | PrismaticPentagonal
+                )
+            }
+        }
+    }
+
+    /// The estimate for `maze`. Only [`Heuristic::Geometric`] and [`Heuristic::Auto`] look at the maze, and only
+    /// its shape and size: the same estimate serves every maze of that grid.
+    pub fn estimate(self, maze: &Maze) -> Estimate {
+        let plain = |heu: NodeHeuFn| Estimate(Kind::Plain(heu));
+        match self {
+            Heuristic::Manhattan => plain(manhattan_heuristic),
+            Heuristic::Euclidean => plain(euclidean_heuristic),
+            Heuristic::Chebyshev => plain(chebyshev_heuristic),
+            Heuristic::Octile => plain(octile_heuristic),
+            Heuristic::Hex => plain(hex_heuristic),
+            Heuristic::Dijkstra => plain(dijkstra_heuristic),
+            Heuristic::Geometric => Estimate::geometric(maze, dijkstra_heuristic),
+            Heuristic::Auto => {
+                let shape = &maze.unit_shape;
+                if Heuristic::Manhattan.safe_on(shape) {
+                    plain(manhattan_heuristic)
+                } else if matches!(shape, UnitShape::Hexagon | UnitShape::Brick) {
+                    // Exact on the open grid already.
+                    plain(hex_heuristic)
+                } else if Heuristic::Hex.safe_on(shape) {
+                    Estimate::geometric(maze, hex_heuristic)
+                } else if Heuristic::Chebyshev.safe_on(shape) {
+                    Estimate::geometric(maze, chebyshev_heuristic)
+                } else {
+                    Estimate::geometric(maze, dijkstra_heuristic)
+                }
+            }
+        }
+    }
+}
+
+/// A heuristic made ready for one grid: call [`Estimate::of`] for the estimated cost from one cell to another, in
+/// the same units as step costs (× [`SCALE`]).
+#[derive(Debug, Clone)]
+pub struct Estimate(Kind);
+
+#[derive(Debug, Clone)]
+enum Kind {
+    Plain(NodeHeuFn),
+    /// The larger of the geometric estimate and `floor`, both safe, so the larger is safe too.
+    Geometric {
+        floor: NodeHeuFn,
+        centres: Arc<Centres>,
+    },
+}
+
+#[derive(Debug)]
+struct Centres {
+    cols: usize,
+    points: Vec<(f64, f64)>,
+    /// `SCALE` over the longest step between neighbouring centres.
+    per_unit: f64,
+}
+
+impl Estimate {
+    /// An estimate that needs nothing from the maze.
+    pub const fn plain(heu: NodeHeuFn) -> Self {
+        Estimate(Kind::Plain(heu))
+    }
+
+    /// The estimated cost from `node` to `goal`.
+    #[inline]
+    pub fn of(&self, node: Node, goal: Node) -> u32 {
+        match &self.0 {
+            Kind::Plain(heu) => heu(node, goal),
+            Kind::Geometric { floor, centres } => floor(node, goal).max(centres.estimate(node, goal)),
+        }
+    }
+
+    fn geometric(maze: &Maze, floor: NodeHeuFn) -> Self {
+        let grid = maze.grid();
+        let (_, outlines) = grid.layout(1.0);
+        let points: Vec<(f64, f64)> = outlines
+            .iter()
+            .map(|outline| {
+                let n = outline.len().max(1) as f64;
+                outline
+                    .iter()
+                    .fold((0.0, 0.0), |(x, y), p| (x + p.0 as f64 / n, y + p.1 as f64 / n))
+            })
+            .collect();
+        let mut longest: f64 = 0.0;
+        for (cell, outline) in outlines.iter().enumerate() {
+            if outline.is_empty() {
+                continue;
+            }
+            for next in grid.neighbours(cell) {
+                if !outlines[next].is_empty() {
+                    longest = longest.max(distance(points[cell], points[next]));
+                }
+            }
+        }
+        // No steps at all: nothing to estimate.
+        let per_unit = if longest > 0.0 { SCALE as f64 / longest } else { 0.0 };
+        let centres = Arc::new(Centres {
+            cols: maze.cols(),
+            points,
+            per_unit,
+        });
+        Estimate(Kind::Geometric { floor, centres })
+    }
+}
+
+impl From<NodeHeuFn> for Estimate {
+    fn from(heu: NodeHeuFn) -> Self {
+        Estimate(Kind::Plain(heu))
+    }
+}
+
+impl Centres {
+    #[inline]
+    fn estimate(&self, node: Node, goal: Node) -> u32 {
+        let at = |n: Node| self.points[n.row * self.cols + n.col];
+        // Truncated, so rounding never lifts it above a whole number of steps.
+        (distance(at(node), at(goal)) * self.per_unit) as u32
+    }
+}
+
+fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
+    (a.0 - b.0).hypot(a.1 - b.1)
 }
 
 // ── internal helpers ──────────────────────────────────────────────────────────

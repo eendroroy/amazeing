@@ -84,7 +84,7 @@ impl CreateForm {
     pub(super) fn options(&self) -> GenerateOptions {
         GenerateOptions {
             generator: self.generator,
-            heuristic: self.heuristic.heuristic(),
+            heuristic: self.heuristic.kind(),
             jumble_factor: self.jumble,
             weight_direction: self.direction.direction(),
             max_extra_cycles: self.extra_cycles,
@@ -189,7 +189,12 @@ impl CreateForm {
     pub(super) fn more_ui(&mut self, ui: &mut egui::Ui) {
         let row = self.generator.row();
         if row.heuristic {
-            choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
+            let offered: Vec<ArgHeuristic> = ArgHeuristic::value_variants()
+                .iter()
+                .filter(|h| h.for_generators())
+                .cloned()
+                .collect();
+            choose(ui, "Heuristic", &mut self.heuristic, &offered);
             unsafe_note(ui, &self.heuristic, &self.shape);
             ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
         }
@@ -240,7 +245,7 @@ impl Default for SolveForm {
     fn default() -> Self {
         Self {
             solver: SolverKind::default(),
-            heuristic: ArgHeuristic::default(),
+            heuristic: ArgHeuristic::Auto,
             weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 100,
@@ -263,7 +268,7 @@ impl SolveForm {
     pub(super) fn options(&self) -> SolveOptions {
         SolveOptions {
             solver: self.solver,
-            heuristic: self.heuristic.heuristic(),
+            heuristic: self.heuristic.kind(),
             weight: self.weight,
             all_paths: self.all_paths,
             max_paths: self.max_paths,

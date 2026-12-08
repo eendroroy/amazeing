@@ -182,14 +182,13 @@ mod tests {
     use super::*;
     use crate::engine::DEFAULT_WEIGHT;
     use crate::engine::SolverKind;
-    use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{BLOCK, Terrain, UnitShape};
     use clap::ValueEnum;
 
     fn options(solver: SolverKind) -> SolveOptions {
         SolveOptions {
             solver,
-            heuristic: manhattan_heuristic,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
             weight: DEFAULT_WEIGHT,
             all_paths: false,
             max_paths: 0,
@@ -251,7 +250,7 @@ mod tests {
         }
         let run = |solver| {
             let options = SolveOptions {
-                heuristic: dijkstra_heuristic,
+                heuristic: crate::maze::heuristics::Heuristic::Dijkstra,
                 ..options(solver)
             };
             solve_report(&maze, at(0, 0), at(0, 4), &options)

@@ -395,7 +395,9 @@ A heuristic estimates the distance left to the destination. It is **safe** when 
 
 | Name | Alias | Estimate | Safe on |
 |---|---|---|---|
-| `dijkstra` (default) | `d` | Always zero | Every shape |
+| `auto` (default for solvers) | `a` | The strongest safe estimate for the shape: `manhattan` on square and octagon grids, `hex` on hexagon and brick grids, elsewhere the larger of `geometric` and `hex` or `chebyshev` where they are safe | Every shape |
+| `geometric` | `g` | Straight line between cell centres, over the longest step between two neighbours' centres | Every shape |
+| `dijkstra` (default for generators) | `d` | Always zero | Every shape |
 | `manhattan` | `m` | Row difference plus column difference | `square`, `octagon` |
 | `euclidean` | `e` | Straight line | `square`, `octagon` |
 | `chebyshev` | `c` | The larger of the two differences | `triangle`, `square`, `rhombus`, `hexagon`, `octagon`, `brick`, `cairo`, `elongated-triangular`, `trihexagonal`, `snub-square`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal`, `kisrhombille` |
@@ -406,10 +408,13 @@ The safe shapes are checked by a test on open grids of several sizes: walls only
 least one step, so a heuristic safe on the open grid is safe in every maze of that shape. On a shape the heuristic is
 not safe on, it may overestimate; it still guides `weighted-a-star` and greedy searches, but a cheapest route is no
 longer promised. On `octagon-square`, `herringbone`, `rhombitrihexagonal`, `snub-hexagonal`,
-`truncated-trihexagonal`, `pythagorean`, `basketweave`, `circular`, `voronoi` and `penrose` only `dijkstra` is safe.
+`truncated-trihexagonal`, `pythagorean`, `basketweave`, `circular`, `voronoi` and `penrose` only `dijkstra`,
+`geometric` and `auto` are safe.
 
-Where several are safe, the one closest to the true distance does least work: `manhattan` on square and octagon grids,
-`hex` where it is safe, else `chebyshev`.
+`geometric` is safe because no step moves further than the longest step between neighbours' centres. `auto` is at
+least as close to the true distance as any heuristic that is safe on the shape, so it does least work. Generators
+cannot use `geometric` or `auto`: a maze made from a share code must not depend on floating-point layout or on what
+`auto` picks.
 
 Heuristics are used by the `a-star` and `beam-search` generators and by the solvers marked in the table above.
 

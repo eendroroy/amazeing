@@ -11,7 +11,7 @@ use crate::engine::{
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::{Canvas, Pin};
 use crate::gui::history::History;
-use crate::maze::heuristics::dijkstra_heuristic;
+use crate::maze::heuristics::Heuristic;
 use crate::maze::{Maze, Node, OPEN, Rank, Terrain, UnitShape, VOID};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -368,7 +368,7 @@ impl Session {
         let route = |solver| {
             let options = SolveOptions {
                 solver,
-                heuristic: dijkstra_heuristic,
+                heuristic: Heuristic::Dijkstra,
                 weight: DEFAULT_WEIGHT,
                 all_paths: false,
                 max_paths: 0,
@@ -919,12 +919,11 @@ mod tests {
     use crate::engine::{GeneratorKind, HeatKind};
     use crate::file::load_maze_from_file;
     use crate::maze::BLOCK;
-    use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::node::WeightDirection;
 
     const SOLVE: SolveOptions = SolveOptions {
         solver: SolverKind::Bfs,
-        heuristic: manhattan_heuristic,
+        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
         weight: DEFAULT_WEIGHT,
         all_paths: false,
         max_paths: 10,
@@ -934,7 +933,7 @@ mod tests {
     fn generate_options() -> GenerateOptions {
         GenerateOptions {
             generator: GeneratorKind::Dfs,
-            heuristic: manhattan_heuristic,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
             jumble_factor: 0,
             weight_direction: WeightDirection::Forward,
             max_extra_cycles: 0,

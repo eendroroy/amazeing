@@ -2,6 +2,7 @@
 
 use super::{DEFAULT_MIX, can_carve, has_room, randomized_priority, take_candidate};
 use crate::maze::helper::{emit_step, validate_node};
+use crate::maze::heuristics::Estimate;
 use crate::maze::heuristics::SCALE as HEURISTIC_SCALE;
 use crate::maze::node::DNodeWeighted;
 use crate::maze::random::Random;
@@ -129,7 +130,7 @@ pub fn beam_search(
     tracer: &mut Option<Tracer>,
 ) {
     traced_per_root(tracer, async |steps| {
-        beam_search_impl(maze, random, sources, destination, heu, jumble_factor, steps).await
+        beam_search_impl(maze, random, sources, destination, &heu.into(), jumble_factor, steps).await
     })
 }
 
@@ -143,7 +144,7 @@ pub fn beam_search_stream(
     emit: &mut dyn FnMut(Trace),
 ) {
     streamed_per_root(emit, async |steps| {
-        beam_search_impl(maze, random, sources, destination, heu, jumble_factor, steps).await
+        beam_search_impl(maze, random, sources, destination, &heu.into(), jumble_factor, steps).await
     })
 }
 
@@ -153,7 +154,7 @@ pub(crate) async fn beam_search_impl(
     random: &mut Random,
     sources: &[Node],
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     jumble_factor: u32,
     steps: &Emitter,
 ) {
@@ -180,7 +181,9 @@ pub(crate) async fn beam_search_impl(
         let mut candidates: Vec<(Node, Node, u32)> = frontier
             .iter()
             .filter(|(node, _)| maze[*node] == BLOCK)
-            .map(|(node, from)| (*node, *from, randomized_priority(random, 0, heu(*node, destination), jumble_factor)))
+            .map(|(node, from)| {
+                (*node, *from, randomized_priority(random, 0, heu.of(*node, destination), jumble_factor))
+            })
             .collect();
 
         if candidates.is_empty() {
@@ -423,7 +426,7 @@ pub fn a_star<T: DNodeWeighted>(
     tracer: &mut Option<Tracer>,
 ) {
     traced_per_root(tracer, async |steps| {
-        a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, steps).await
+        a_star_impl::<T>(maze, random, sources, destination, &heu.into(), jumble_factor, steps).await
     })
 }
 
@@ -437,7 +440,7 @@ pub fn a_star_stream<T: DNodeWeighted>(
     emit: &mut dyn FnMut(Trace),
 ) {
     streamed_per_root(emit, async |steps| {
-        a_star_impl::<T>(maze, random, sources, destination, heu, jumble_factor, steps).await
+        a_star_impl::<T>(maze, random, sources, destination, &heu.into(), jumble_factor, steps).await
     })
 }
 
@@ -447,7 +450,7 @@ pub(crate) async fn a_star_impl<T: DNodeWeighted>(
     random: &mut Random,
     sources: &[Node],
     destination: Node,
-    heu: NodeHeuFn,
+    heu: &Estimate,
     jumble_factor: u32,
     steps: &Emitter,
 ) {
@@ -461,7 +464,7 @@ pub(crate) async fn a_star_impl<T: DNodeWeighted>(
     let mut parent: HashMap<Node, Node> = HashMap::new();
 
     sources.iter().for_each(|source| {
-        storage.push(T::new(*source, 0, randomized_priority(random, 0, heu(*source, destination), jumble_factor)));
+        storage.push(T::new(*source, 0, randomized_priority(random, 0, heu.of(*source, destination), jumble_factor)));
     });
 
     while let Some(node) = storage.pop() {
@@ -478,7 +481,7 @@ pub(crate) async fn a_star_impl<T: DNodeWeighted>(
                 storage.push(T::new(
                     next,
                     next_cost,
-                    randomized_priority(random, next_cost, heu(next, destination), jumble_factor),
+                    randomized_priority(random, next_cost, heu.of(next, destination), jumble_factor),
                 ));
             }
         }

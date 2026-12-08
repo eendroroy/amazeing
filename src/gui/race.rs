@@ -216,13 +216,12 @@ impl Race {
 mod tests {
     use super::*;
     use crate::engine::DEFAULT_WEIGHT;
-    use crate::maze::heuristics::manhattan_heuristic;
     use crate::maze::{NodeFactory, OPEN, UnitShape};
     use clap::ValueEnum;
 
     const OPTIONS: SolveOptions = SolveOptions {
         solver: SolverKind::Bfs,
-        heuristic: manhattan_heuristic,
+        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
         weight: DEFAULT_WEIGHT,
         all_paths: true,
         max_paths: 10,
@@ -254,7 +253,7 @@ mod tests {
         let mut maze = blank_maze(UnitShape::Square, 11, 11, 1.0);
         let options = GenerateOptions {
             generator: GeneratorKind::Dfs,
-            heuristic: manhattan_heuristic,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
             jumble_factor: 0,
             weight_direction: crate::maze::node::WeightDirection::Forward,
             max_extra_cycles: 1,

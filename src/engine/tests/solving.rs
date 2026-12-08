@@ -76,9 +76,10 @@ fn newer_solvers_return_connected_routes_or_none() {
 }
 
 #[test]
-fn fringe_search_is_as_cheap_as_dijkstra_over_terrain() {
+fn safe_heuristics_find_the_cheapest_route_over_terrain() {
     use crate::maze::Terrain;
     use crate::maze::heuristics::dijkstra_heuristic;
+    use SolverKind::*;
     let cost = |maze: &Maze, path: &[Node]| path.iter().skip(1).map(|&n| maze.cost(n)).sum::<u32>();
     for shape in UnitShape::ALL {
         for seed in 0..20 {
@@ -92,19 +93,22 @@ fn fringe_search_is_as_cheap_as_dijkstra_over_terrain() {
                     maze.set_terrain(node.row, node.col, terrain);
                 }
             }
-            let heuristics: Vec<NodeHeuFn> = crate::cli::ArgHeuristic::value_variants()
-                .iter()
-                .filter(|h| h.safe_on(&shape))
-                .map(|h| h.heuristic())
-                .collect();
             let best = cost(&maze, &solver::a_star(&maze, source, destination, dijkstra_heuristic, &mut None));
-            for heu in heuristics {
-                let path = fillers::fringe_search(&maze, source, destination, heu, &mut None);
-                assert_route(&maze, &path, source, destination, &format!("{shape} {seed}"));
-                assert_eq!(cost(&maze, &path), best, "{shape} {seed}");
-                let path = crate::maze::extra::jump_search(&maze, source, destination, heu, &mut None);
-                assert_route(&maze, &path, source, destination, &format!("jump {shape} {seed}"));
-                assert_eq!(cost(&maze, &path), best, "jump {shape} {seed}");
+            let safe = crate::cli::ArgHeuristic::value_variants().iter().filter(|h| h.safe_on(&shape));
+            for heuristic in safe.map(|h| h.kind()) {
+                for kind in [FringeSearch, JumpSearch, AStar, BidirectionalAStar, IdaStar] {
+                    let options = SolveOptions {
+                        heuristic,
+                        ..solve_options(kind)
+                    };
+                    let path = solve_maze(&maze, source, destination, &options);
+                    if path.is_empty() && kind == IdaStar {
+                        continue; // gave up after its step limit
+                    }
+                    let what = format!("{kind} {heuristic:?} {shape} {seed}");
+                    assert_route(&maze, &path, source, destination, &what);
+                    assert_eq!(cost(&maze, &path), best, "{what}");
+                }
             }
         }
     }
@@ -218,6 +222,9 @@ fn heuristics_never_overestimate_where_marked_safe() {
         for (rows, cols) in [(9, 9), (16, 21), (25, 14)] {
             let maze = Maze::new(shape, rows, cols, OPEN);
             let grid = maze.grid();
+            let safe: Vec<&ArgHeuristic> =
+                ArgHeuristic::value_variants().iter().filter(|h| h.safe_on(&shape)).collect();
+            let estimates: Vec<_> = safe.iter().map(|h| h.kind().estimate(&maze)).collect();
             let factory = NodeFactory::new(rows, cols);
             let node = |i: usize| factory.at(i / cols, i % cols).unwrap();
             for start in (0..rows * cols).step_by(7) {
@@ -232,9 +239,9 @@ fn heuristics_never_overestimate_where_marked_safe() {
                         }
                     }
                 }
-                for heu in ArgHeuristic::value_variants().iter().filter(|h| h.safe_on(&shape)) {
+                for (i, heu) in safe.iter().enumerate() {
                     for (goal, &true_steps) in steps.iter().enumerate().filter(|&(_, &s)| s != u32::MAX) {
-                        let estimate = heu.heuristic()(node(start), node(goal));
+                        let estimate = estimates[i].of(node(start), node(goal));
                         if estimate > true_steps * crate::maze::heuristics::SCALE {
                             bad.insert(format!("{heu} on {shape} {rows}x{cols}"));
                         }
