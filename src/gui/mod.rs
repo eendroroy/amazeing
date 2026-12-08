@@ -20,6 +20,7 @@ mod race;
 mod session;
 mod settings;
 mod themes;
+mod view_panel;
 mod viewport;
 
 use crate::animation;
@@ -217,6 +218,12 @@ struct Style {
     wall_width: f32,
     /// On a narrow screen, whether the settings are folded away under the tabs.
     folded: bool,
+    /// Whether the view panel shows beside the canvas on a wide screen.
+    view_open: bool,
+    /// On a narrow screen, whether the sheet shows the view settings instead of a tab.
+    sheet_view: bool,
+    /// Whether the window was too narrow for side panels at the last frame.
+    narrow: bool,
 }
 
 /// Maze files and presets on disk.
@@ -274,6 +281,7 @@ impl App {
             folder = last;
         }
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
+        let view_open = settings.view_panel.unwrap_or(true);
         let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
         let scheme = options.scheme.clone().unwrap_or_default();
         let mut app = Self {
@@ -301,6 +309,9 @@ impl App {
                 thin_walls: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 folded: false,
+                view_open,
+                sheet_view: false,
+                narrow: false,
             },
             library: Library {
                 folder: folder.display().to_string(),
@@ -370,6 +381,7 @@ impl App {
     fn current_settings(&self) -> settings::Settings {
         let mut settings = self.settings.clone();
         settings.folder = Some(self.library.folder.clone());
+        settings.view_panel = Some(self.style.view_open);
         if self.style.theme != themes::CUSTOM {
             settings.theme = Some(self.style.theme.clone());
         }
@@ -738,6 +750,9 @@ impl App {
                 self.tool = tool;
             }
         }
+        if pressed(egui::Key::V) {
+            self.toggle_view();
+        }
         // While a race is shown, the playback keys act on it.
         if let Some(race) = &mut self.race {
             let running = race.is_running();
@@ -989,6 +1004,7 @@ impl App {
 
         let screen = ui.max_rect();
         let narrow = screen.width() < NARROW;
+        self.style.narrow = narrow;
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         if narrow {
             // Build's seven tools may take two lines; the other tabs' two take one.
@@ -1008,6 +1024,20 @@ impl App {
                 .resizable(false)
                 .default_size(84.0)
                 .show(ui, |ui| self.tool_strip(ui));
+
+            let mut open = self.style.view_open;
+            egui::Panel::right("view")
+                .default_size(view_panel::VIEW_WIDTH)
+                .size_range(200.0..=360.0)
+                .show_collapsible(ui, &mut open, |ui| {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink(false)
+                        .show(ui, |ui| self.view_sections(ui));
+                });
+            // Dragging the panel's edge can close it, or open it again.
+            if open != self.style.view_open {
+                self.toggle_view();
+            }
         }
 
         // The status row is filled after the canvas has reported the hovered cell.
@@ -1145,6 +1175,7 @@ mod tests {
         let remembered = settings::Settings {
             folder: Some(folder.clone()),
             theme: Some("parchment-night".to_owned()),
+            view_panel: Some(true),
             ..Default::default()
         };
         let options = Options {

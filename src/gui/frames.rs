@@ -245,7 +245,7 @@ fn the_menus_draw_with_and_without_a_maze() {
             run(&window.ctx, egui::RawInput::default(), |ui| {
                 app.file_menu(ui);
                 app.edit_menu(ui);
-                app.view_menu(ui);
+                app.view_sections(ui);
                 app.menu_bar(ui);
             });
         }
@@ -905,4 +905,70 @@ fn each_compared_solver_runs_with_its_own_heuristic() {
     window.settle(&mut app, 2);
     let compared = &app.session.as_ref().unwrap().view.compared;
     assert_eq!(compared[1].0.to_string(), "a-star (auto)");
+}
+
+#[test]
+fn the_view_panel_opens_and_closes_beside_the_canvas_and_is_remembered() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    assert!(app.style.view_open, "open the first time");
+    window.settle(&mut app, 12);
+    let beside = app.snapshot.area.width();
+
+    window.press(&mut app, egui::Key::V, egui::Modifiers::NONE);
+    window.settle(&mut app, 12);
+    assert!(!app.style.view_open);
+    let alone = app.snapshot.area.width();
+    assert!(alone - beside > 150.0, "the canvas takes the panel's room: {beside} then {alone}");
+    assert_eq!(app.current_settings().view_panel, Some(false));
+
+    let remembered = settings::Settings {
+        view_panel: Some(false),
+        ..Default::default()
+    };
+    let options = Options {
+        maze: None,
+        scheme: None,
+        launch: Launch::Open,
+    };
+    assert!(!App::new(options, remembered).style.view_open);
+
+    app.toggle_view();
+    window.settle(&mut app, 12);
+    assert!(app.style.view_open);
+    assert!((app.snapshot.area.width() - beside).abs() < 1.0);
+}
+
+#[test]
+fn the_view_settings_change_what_the_menu_did() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    window.settle(&mut app, 2);
+    app.set_theme("fjord");
+    window.settle(&mut app, 2);
+    assert_eq!(app.style.theme, "fjord");
+    assert_eq!(app.style.scheme.color_bg, super::themes::bundled("fjord").unwrap().color_bg);
+    assert!(super::themes::all().iter().all(|(name, _)| *name != super::themes::CUSTOM), "custom only when given");
+}
+
+#[test]
+fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
+    let mut window = Window_::sized(375.0, 812.0);
+    let mut app = solved(UnitShape::Square);
+    window.settle(&mut app, 3);
+    let wide = app.snapshot.area.width();
+    assert!(wide >= 374.0, "no right panel on a phone: {wide}");
+
+    window.press(&mut app, egui::Key::V, egui::Modifiers::NONE);
+    window.settle(&mut app, 3);
+    assert!(app.style.sheet_view && app.style.view_open, "the wide panel's choice is left alone");
+    assert!(app.view_shown());
+    assert!(app.snapshot.area.width() >= 374.0);
+    // The sheet grows to its scrolling limit, and the maze keeps the rest.
+    assert!(app.snapshot.area.height() >= 0.3 * 812.0, "{:?}", app.snapshot.area);
+
+    go(&mut app, Tab::Solve);
+    app.style.sheet_view = false;
+    window.settle(&mut app, 2);
+    assert!(!app.view_shown());
 }

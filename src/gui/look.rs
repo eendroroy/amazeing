@@ -258,6 +258,9 @@ pub(super) fn button(
 pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
     let palette = Palette::of(scheme);
     let mut clicked = None;
+    // As wide as usual, or narrower so that all the choices fit.
+    let room = ui.available_width() - 6.0 - 2.0 * names.len().saturating_sub(1) as f32;
+    let size = vec2(SEGMENT_WIDTH.min(room / names.len().max(1) as f32), SEGMENT_HEIGHT);
     egui::Frame::new()
         .fill(palette.sunken)
         .stroke(Stroke::new(1.0, palette.border))
@@ -268,12 +271,12 @@ pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chose
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (index, name) in names.iter().enumerate() {
                     let response = if index == chosen {
-                        button(ui, scheme, *name, true, true, vec2(SEGMENT_WIDTH, SEGMENT_HEIGHT))
+                        button(ui, scheme, *name, true, true, size)
                     } else {
                         let quiet = egui::Button::new((egui::Atom::grow(), *name, egui::Atom::grow()))
                             .frame_when_inactive(false)
                             .corner_radius(RAISED_ROUNDING)
-                            .min_size(vec2(SEGMENT_WIDTH, SEGMENT_HEIGHT));
+                            .min_size(size);
                         ui.add(quiet)
                     };
                     if response.clicked() {
@@ -285,7 +288,7 @@ pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chose
     clicked
 }
 
-/// How wide each choice of a segmented control is, in points.
+/// How wide each choice of a segmented control is at most, in points.
 const SEGMENT_WIDTH: f32 = 76.0;
 /// How tall each choice of a segmented control is, in points.
 const SEGMENT_HEIGHT: f32 = 24.0;

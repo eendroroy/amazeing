@@ -12,14 +12,19 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
 
 ## The window
 
-- **Menu bar** (top): the **File**, **Edit** and **View** menus, the maze's file name (`Untitled` until it is saved,
-  marked `(unsaved)` while it has changes), **Fit** and **?** (shortcuts).
+- **Menu bar** (top): the **File** and **Edit** menus, the **View** button, the maze's file name (`Untitled` until it
+  is saved, marked `(unsaved)` while it has changes), **Fit** and **?** (shortcuts).
 - **Side panel** (left): the **Build** and **Solve** tabs, each with its main button at the bottom.
 - **Tools** (beside the panel): what a click or drag on the maze does.
 - **Canvas** (centre): the maze.
+- **View panel** (right): theme, walls, heatmap and effects. **View** or `V` opens and closes it, and dragging its
+  edge resizes or closes it; the app remembers whether it was open.
 - **Hint, playback and status** (bottom): what the current tool will do, pause, reset, speed, step count and messages,
   then the shape, size, zoom and the cell under the pointer (as `row,column`, counted from 0). On a narrow window the
   playback row wraps onto more lines.
+
+On a narrow window, such as a phone, the tools sit in a row along the top and the tabs in a sheet along the bottom.
+The sheet has a third tab, **View**, in place of the view panel; **View** or `V` switches to it.
 
 Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again.
 
@@ -125,7 +130,7 @@ for later solves and not shown in a watched run). Under **About this maze** it g
 corridor length, then the shortest route's share of the open cells, its turns and the branches off it
 ([what these mean](algorithms.md#texture)).
 
-**View ▸ Heatmap** colours cells by the order the solver reached them, or by their distance from the start. It is
+The view panel's **Heatmap** colours cells by the order the solver reached them, or by their distance from the start. It is
 included in an SVG export.
 
 Under **More options**, **Show every path** draws all routes that do not repeat a cell, with the shortest highlighted.
@@ -192,22 +197,27 @@ Opening another maze or closing the window asks before discarding unsaved change
 
 ## Display and presets
 
-- **View ▸ Perimeter** draws the maze's border.
-- **View ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
+The view panel holds these, in four sections:
+
+- **Theme:** a card per theme, showing its background, open and wall cells, start and goal; click one to use it.
+  Thirteen built-in dark themes, plus `custom` first when you start with `--colors`. With a light custom scheme the
+  panels and menus turn light too. [Themes](themes.md) shows each one.
+- **Walls ▸ Perimeter** draws the maze's border.
+- **Walls ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
   theme's wall colour; wall cells are left out. Clicks still pick cells, wall cells included. The SVG, GIF and PNG
-  exports follow it. **Wall thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
+  exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
   (3 by default).
-- **View ▸ Theme:** thirteen built-in dark colour themes, plus `custom` when you start with `--colors`. With a light
-  custom scheme the panels and menus turn light too. [Themes](themes.md) shows each one.
-- **View ▸ Effects:** `torch`, `fish-eye`, `glow`, `shockwave-pulse`, `gravity-well`, `chromatic-wave`. They can be
+- **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
+- **Effects:** `torch`, `fish-eye`, `glow`, `shockwave-pulse`, `gravity-well`, `chromatic-wave`. They can be
   combined and apply while an animation runs.
-- **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and View settings; click a name to
+- **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and view settings; click a name to
   load it. Saving under the same name replaces it. Names may use letters, digits, spaces, `-` and `_`.
 
 **Export…** and **Import…** copy a preset to or from any file. A preset includes the mask image, so one file is enough
 to share the settings and, with **Keep** ticked, the seed.
 
-The app remembers the window size, the library folder and the theme in `settings.toml`, next to the presets folder.
+The app remembers the window size, the library folder, the theme and whether the view panel is open in
+`settings.toml`, next to the presets folder.
 
 Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.config/amazeing/presets`), or
 `%APPDATA%\amazeing\presets` on Windows.
@@ -219,6 +229,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | Drag (right or middle drag with a drawing tool) | Pan |
 | Scroll or pinch | Zoom |
 | `0` | Fit the maze to the window |
+| `V` | Show or hide the view panel |
 | `S`, `G`, `O`, `W`, `M`, `A`, `E` | Pick a [tool](#tools) |
 | `Shift`+click with Start | Set the goal |
 | Hold `F` / `Shift`+`F` on Solve | Drag the start / goal with the pointer |

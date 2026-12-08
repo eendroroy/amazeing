@@ -23,7 +23,7 @@ impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
         // Short enough that a slider, its value and its name fit the panel.
         ui.spacing_mut().slider_width = 80.0;
-        ui.horizontal(|ui| self.tab_row(ui));
+        ui.horizontal(|ui| self.tab_row(ui, false));
         ui.separator();
         egui::Panel::bottom("action").show(ui, |ui| {
             ui.add_space(4.0);
@@ -32,12 +32,12 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.tab_form(ui));
     }
 
-    /// The side panel as a sheet along the bottom of a narrow screen. The tabs and the main
-    /// buttons always show; the settings between them scroll, and can be folded away to give the
-    /// maze more room.
+    /// The side panel as a sheet along the bottom of a narrow screen. The tabs, with the view
+    /// settings as a third, and the main buttons always show; the settings between them scroll,
+    /// and can be folded away to give the maze more room.
     pub(super) fn sheet(&mut self, ui: &mut egui::Ui, height: f32) {
         ui.horizontal(|ui| {
-            self.tab_row(ui);
+            self.tab_row(ui, true);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let shown = ui.selectable_label(!self.style.folded, "Settings");
                 if shown.on_hover_text("Show or hide the settings").clicked() {
@@ -50,19 +50,36 @@ impl App {
             egui::ScrollArea::vertical()
                 .max_height(height)
                 .auto_shrink([false, true])
-                .show(ui, |ui| self.tab_form(ui));
+                .show(ui, |ui| {
+                    if self.style.sheet_view {
+                        self.view_sections(ui);
+                    } else {
+                        self.tab_form(ui);
+                    }
+                });
         }
         ui.separator();
         self.tab_actions(ui);
     }
 
-    /// The Build and Solve tabs.
-    fn tab_row(&mut self, ui: &mut egui::Ui) {
+    /// The Build and Solve tabs, and with `view` a third for the view settings.
+    fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
         let tabs = [Tab::Build, Tab::Solve];
-        let chosen = tabs.iter().position(|tab| *tab == self.tab).unwrap_or(0);
-        if let Some(index) = look::segmented(ui, &self.style.scheme, &["Build", "Solve"], chosen)
-            && tabs[index] != self.tab
-        {
+        let names: &[&str] = if view { &["Build", "Solve", "View"] } else { &["Build", "Solve"] };
+        let chosen = match tabs.iter().position(|tab| *tab == self.tab) {
+            _ if view && self.style.sheet_view => 2,
+            at => at.unwrap_or(0),
+        };
+        let Some(index) = look::segmented(ui, &self.style.scheme, names, chosen) else {
+            return;
+        };
+        if index == 2 {
+            self.style.sheet_view = true;
+            self.style.folded = false;
+            return;
+        }
+        self.style.sheet_view = false;
+        if tabs[index] != self.tab {
             self.tab = tabs[index];
             self.enter_tab();
         }

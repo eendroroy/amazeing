@@ -33,6 +33,12 @@ pub(super) fn names() -> impl Iterator<Item = &'static str> {
     BUNDLED.iter().map(|(name, _)| *name)
 }
 
+/// Every built-in theme with its colours, read once.
+pub(super) fn all() -> &'static [(&'static str, ColorScheme)] {
+    static ALL: std::sync::OnceLock<Vec<(&'static str, ColorScheme)>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| names().filter_map(|name| Some((name, bundled(name)?))).collect())
+}
+
 pub(super) fn bundled(name: &str) -> Option<ColorScheme> {
     let (_, text) = BUNDLED.iter().find(|(bundled, _)| *bundled == name)?;
     Some(toml::from_str(text).expect("bundled schemes are valid"))

@@ -1,11 +1,7 @@
 //! The menu bar, the tools beside the maze and the small windows the menus open.
 
-use super::{App, Discard, Tab, look, themes};
-use crate::cli::ArgEffect;
-use crate::engine::HeatKind;
-use crate::geometry::walls::WALL_WIDTHS;
+use super::{App, Discard, Tab, look};
 use crate::maze::{BLOCK, OPEN, Terrain};
-use clap::ValueEnum;
 use eframe::egui;
 
 /// How far below the menu bar its menus open, in points.
@@ -90,7 +86,7 @@ pub(super) enum Window {
     Help,
 }
 
-const SHORTCUTS: [(&str, &str); 10] = [
+const SHORTCUTS: [(&str, &str); 11] = [
     ("S G", "Start and goal tools"),
     ("O W M A E", "Open, wall, mud, water and erase tools"),
     ("Shift+click", "Set the goal"),
@@ -99,6 +95,7 @@ const SHORTCUTS: [(&str, &str); 10] = [
     (". ,", "Step on or back while paused"),
     ("R", "Reset"),
     ("0", "Fit the maze to the window"),
+    ("V", "Show or hide the view settings"),
     ("Ctrl/Cmd+S", "Save"),
     ("Ctrl/Cmd+Z", "Undo; with Shift, redo"),
 ];
@@ -122,7 +119,10 @@ impl App {
         egui::MenuBar::new().ui(ui, |ui| {
             bar_menu(ui, "File", |ui| self.file_menu(ui));
             bar_menu(ui, "Edit", |ui| self.edit_menu(ui));
-            bar_menu(ui, "View", |ui| self.view_menu(ui));
+            let view = ui.add(egui::Button::selectable(self.view_shown(), "View"));
+            if view.on_hover_text("Show or hide the view settings (V)").clicked() {
+                self.toggle_view();
+            }
             ui.separator();
             if let Some(title) = self.title() {
                 let label = ui.label(title);
@@ -222,54 +222,6 @@ impl App {
             session.clear_selection();
             self.race = None;
         }
-    }
-
-    pub(super) fn view_menu(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(&mut self.style.show_perimeter, "Perimeter");
-        ui.checkbox(&mut self.style.thin_walls, "Thin walls")
-            .on_hover_text("Draw passages as cells and walls as lines between them");
-        ui.add_enabled(
-            self.style.thin_walls,
-            egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
-                .step_by(0.5)
-                .text("Wall thickness"),
-        )
-        .on_hover_text("How thick thin walls are, in pixels at 100% zoom");
-        ui.menu_button("Heatmap", |ui| {
-            let before = self.forms.solve.heatmap;
-            for (kind, name) in
-                [(None, "off"), (Some(HeatKind::Order), "visit order"), (Some(HeatKind::Distance), "distance")]
-            {
-                ui.radio_value(&mut self.forms.solve.heatmap, kind, name);
-            }
-            if self.forms.solve.heatmap != before {
-                self.resolve();
-            }
-        });
-        ui.menu_button("Theme", |ui| {
-            let mut theme = None;
-            let custom = self.style.custom.is_some().then_some(themes::CUSTOM);
-            for name in custom.into_iter().chain(themes::names()) {
-                if ui.radio(self.style.theme == name, name).clicked() {
-                    theme = Some(name);
-                }
-            }
-            if let Some(name) = theme {
-                self.set_theme(name);
-            }
-        });
-        ui.menu_button("Effects", |ui| {
-            for effect in ArgEffect::value_variants() {
-                let mut on = self.style.effects.0.contains(effect);
-                if ui.checkbox(&mut on, effect.to_string()).changed() {
-                    if on {
-                        self.style.effects.0.push(effect.clone());
-                    } else {
-                        self.style.effects.0.retain(|e| e != effect);
-                    }
-                }
-            }
-        });
     }
 
     /// The tools of the tab. Only Build changes cells.

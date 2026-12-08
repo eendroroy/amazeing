@@ -8,6 +8,9 @@
   `parchment-night` and `sage-night`, dark versions of `parchment` and `sage-day`.
 - `docs/themes.md`, a guide to the themes, the scheme file format and the contrast rules.
 - **Fill** beside **Size** on Build: about as many cells, in rows and columns that fill the canvas.
+- A view panel on the right with the theme, walls, heatmap and effects, in place of the **View** menu. **View** in the
+  menu bar or `V` opens and closes it, and the app remembers which. Themes show as preview cards and the heatmap as a
+  three-way switch. On a narrow window the settings are a third tab of the bottom sheet.
 
 ### Removed
 

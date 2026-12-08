@@ -1,0 +1,187 @@
+//! The view settings: theme, walls, heatmap and effects. They sit in a panel beside the canvas on a
+//! wide screen, and in the sheet's View tab on a narrow one.
+
+use super::canvas::color;
+use super::{App, look, themes};
+use crate::cli::{ArgEffect, ColorScheme};
+use crate::engine::HeatKind;
+use crate::geometry::walls::WALL_WIDTHS;
+use clap::ValueEnum;
+use eframe::egui::{self, Color32, CornerRadius, Sense, Stroke, StrokeKind, vec2};
+
+/// How wide the view panel starts, in points.
+pub(super) const VIEW_WIDTH: f32 = 240.0;
+/// How tall a theme card's preview is, in points.
+const PREVIEW_HEIGHT: f32 = 34.0;
+/// How many theme cards sit side by side.
+const CARD_COLUMNS: usize = 2;
+
+impl App {
+    /// Opens or closes the view settings: the panel on a wide screen, the sheet's View tab on a narrow one.
+    pub(super) fn toggle_view(&mut self) {
+        if self.style.narrow {
+            self.style.sheet_view = !self.style.sheet_view;
+            self.style.folded = false;
+        } else {
+            self.style.view_open = !self.style.view_open;
+            // A browser never closes the app, so it keeps the choice as soon as it changes.
+            #[cfg(target_arch = "wasm32")]
+            if let Err(error) = super::settings::store(&self.current_settings()) {
+                self.prompts.error = Some(error);
+            }
+        }
+    }
+
+    /// Whether the view settings are showing.
+    pub(super) fn view_shown(&self) -> bool {
+        if self.style.narrow {
+            self.style.sheet_view
+        } else {
+            self.style.view_open
+        }
+    }
+
+    /// Every view section, top to bottom.
+    pub(super) fn view_sections(&mut self, ui: &mut egui::Ui) {
+        // Room for the first card's hover outline, which the scroll area would otherwise clip.
+        ui.add_space(3.0);
+        heading(ui, "Theme");
+        self.theme_section(ui);
+        ui.add_space(6.0);
+        heading(ui, "Walls");
+        self.walls_section(ui);
+        ui.add_space(6.0);
+        heading(ui, "Heatmap");
+        self.heatmap_section(ui);
+        ui.add_space(6.0);
+        heading(ui, "Effects").on_hover_text("Shown while a run is watched, and not while comparing solvers");
+        self.effects_section(ui);
+    }
+
+    /// A card per theme, `custom` first when there is one.
+    fn theme_section(&mut self, ui: &mut egui::Ui) {
+        let custom = self.style.custom.as_ref().map(|scheme| (themes::CUSTOM, scheme));
+        let cards: Vec<(&str, &ColorScheme)> = custom
+            .into_iter()
+            .chain(themes::all().iter().map(|(name, scheme)| (*name, scheme)))
+            .collect();
+        let gap = ui.spacing().item_spacing.x;
+        let width = ((ui.available_width() - gap * (CARD_COLUMNS - 1) as f32) / CARD_COLUMNS as f32).floor();
+        let accent = look::accent(&self.style.scheme);
+        let mut picked = None;
+        for row in cards.chunks(CARD_COLUMNS) {
+            ui.horizontal(|ui| {
+                for &(name, scheme) in row {
+                    if theme_card(ui, name, scheme, name == self.style.theme, accent, width).clicked() {
+                        picked = Some(name.to_owned());
+                    }
+                }
+            });
+        }
+        if let Some(name) = picked {
+            self.set_theme(&name);
+        }
+    }
+
+    fn walls_section(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(&mut self.style.show_perimeter, "Perimeter");
+        ui.checkbox(&mut self.style.thin_walls, "Thin walls")
+            .on_hover_text("Draw passages as cells and walls as lines between them");
+        ui.add_enabled(
+            self.style.thin_walls,
+            egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
+                .step_by(0.5)
+                .text("Thickness"),
+        )
+        .on_hover_text("How thick thin walls are, in pixels at 100% zoom")
+        .on_disabled_hover_text("Needs thin walls");
+    }
+
+    /// Off, visit order or distance; a change solves again to colour the cells.
+    fn heatmap_section(&mut self, ui: &mut egui::Ui) {
+        const KINDS: [Option<HeatKind>; 3] = [None, Some(HeatKind::Order), Some(HeatKind::Distance)];
+        let chosen = KINDS.iter().position(|kind| *kind == self.forms.solve.heatmap).unwrap_or(0);
+        let clicked = look::segmented(ui, &self.style.scheme, &["Off", "Order", "Distance"], chosen);
+        if let Some(index) = clicked.filter(|index| *index != chosen) {
+            self.forms.solve.heatmap = KINDS[index];
+            self.resolve();
+        }
+    }
+
+    fn effects_section(&mut self, ui: &mut egui::Ui) {
+        for effect in ArgEffect::value_variants() {
+            let mut on = self.style.effects.0.contains(effect);
+            if ui.checkbox(&mut on, effect.to_string()).changed() {
+                if on {
+                    self.style.effects.0.push(effect.clone());
+                } else {
+                    self.style.effects.0.retain(|e| e != effect);
+                }
+            }
+        }
+    }
+}
+
+fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.label(egui::RichText::new(text).strong())
+}
+
+/// A small preview of a theme above its name: a row of open and wall cells on its background,
+/// with its start and goal. The chosen card is outlined in the window's accent.
+fn theme_card(
+    ui: &mut egui::Ui,
+    name: &str,
+    scheme: &ColorScheme,
+    chosen: bool,
+    accent: Color32,
+    width: f32,
+) -> egui::Response {
+    let label = ui.text_style_height(&egui::TextStyle::Small);
+    let (rect, response) = ui.allocate_exact_size(vec2(width, PREVIEW_HEIGHT + label + 4.0), Sense::click());
+    let preview = egui::Rect::from_min_size(rect.min, vec2(width, PREVIEW_HEIGHT));
+    let painter = ui.painter();
+    let radius = CornerRadius::same(8);
+    painter.rect_filled(preview, radius, color(scheme.color_bg));
+
+    // Six cells: open, wall, open, open, wall, open; the start and goal sit in the outer open cells.
+    let pattern = [true, false, true, true, false, true];
+    let gap = 3.0;
+    let side = ((preview.width() - 12.0 - gap * 5.0) / 6.0).min(preview.height() - 12.0);
+    let left = preview.center().x - (side * 6.0 + gap * 5.0) / 2.0;
+    for (index, open) in pattern.into_iter().enumerate() {
+        let min = egui::pos2(left + index as f32 * (side + gap), preview.center().y - side / 2.0);
+        let cell = egui::Rect::from_min_size(min, vec2(side, side));
+        let fill = if open { scheme.color_open } else { scheme.color_block };
+        painter.rect_filled(cell, CornerRadius::same(3), color(fill));
+        let end = match index {
+            0 => Some(scheme.color_source),
+            5 => Some(scheme.color_destination),
+            _ => None,
+        };
+        if let Some(end) = end {
+            painter.circle_filled(cell.center(), side * 0.28, color(end));
+        }
+    }
+
+    let outline = if chosen {
+        Stroke::new(2.0, accent)
+    } else if response.hovered() {
+        ui.visuals().widgets.hovered.bg_stroke
+    } else {
+        ui.visuals().widgets.noninteractive.bg_stroke
+    };
+    painter.rect_stroke(preview, radius, outline, StrokeKind::Outside);
+    let text = if chosen {
+        ui.visuals().strong_text_color()
+    } else {
+        ui.visuals().text_color()
+    };
+    painter.text(
+        egui::pos2(preview.center().x, preview.max.y + 3.0),
+        egui::Align2::CENTER_TOP,
+        name,
+        egui::TextStyle::Small.resolve(ui.style()),
+        text,
+    );
+    response.on_hover_text(name)
+}
