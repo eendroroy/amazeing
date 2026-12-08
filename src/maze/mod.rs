@@ -2,6 +2,7 @@ pub mod automaton;
 pub mod circular;
 pub mod constants;
 pub mod cycles;
+mod estimates;
 pub mod extra;
 pub mod fillers;
 pub mod generator;

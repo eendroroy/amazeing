@@ -1,3 +1,4 @@
+use crate::maze::estimates::{Lattice, ring_heuristic};
 use crate::maze::node::Node;
 use crate::maze::topology::Topology;
 use crate::maze::{Maze, NodeHeuFn, UnitShape};
@@ -130,6 +131,11 @@ impl Heuristic {
                 } else if matches!(shape, UnitShape::Hexagon | UnitShape::Brick) {
                     // Exact on the open grid already.
                     plain(hex_heuristic)
+                } else if *shape == UnitShape::Circular {
+                    plain(ring_heuristic)
+                } else if let Some(lattice) = Lattice::of(*shape, maze.rows(), maze.cols()) {
+                    // Exact on the open grid.
+                    Estimate(Kind::Lattice(lattice))
                 } else if Heuristic::Hex.safe_on(shape) {
                     Estimate::geometric(maze, hex_heuristic)
                 } else if Heuristic::Chebyshev.safe_on(shape) {
@@ -155,6 +161,8 @@ enum Kind {
         floor: NodeHeuFn,
         centres: Arc<Centres>,
     },
+    /// Steps on a larger open grid of a repeating shape.
+    Lattice(Arc<Lattice>),
 }
 
 #[derive(Debug)]
@@ -177,6 +185,7 @@ impl Estimate {
         match &self.0 {
             Kind::Plain(heu) => heu(node, goal),
             Kind::Geometric { floor, centres } => floor(node, goal).max(centres.estimate(node, goal)),
+            Kind::Lattice(lattice) => lattice.estimate(node, goal),
         }
     }
 

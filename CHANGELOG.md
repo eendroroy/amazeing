@@ -5,7 +5,8 @@
 ### Added
 
 - Two heuristics, safe on every shape: `geometric`, the straight line between cell centres over the longest step
-  between neighbours, and `auto`, the strongest safe estimate for the shape. Solvers can use both; generators cannot,
+  between neighbours, and `auto`, the strongest safe estimate for the shape: exact on open grids of every repeating shape, and a
+  ring-and-turning bound on circular grids. Solvers can use both; generators cannot,
   so share codes keep making the same mazes, and codes that ask for them are refused.
 - The Build and Solve forms say when the chosen heuristic may overestimate on the maze's shape.
 

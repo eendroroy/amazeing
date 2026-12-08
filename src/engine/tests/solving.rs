@@ -263,3 +263,41 @@ fn a_star_walks_straight_across_open_ground_with_an_exact_heuristic() {
     assert_eq!(path.len(), 41);
     assert!(visited <= 2 * path.len(), "{visited} steps for a route of {}", path.len());
 }
+
+#[test]
+fn auto_is_exact_on_open_grids_of_repeating_shapes() {
+    use crate::maze::Topology;
+    use crate::maze::heuristics::Heuristic;
+    let repeating = UnitShape::ALL
+        .into_iter()
+        .filter(|shape| !matches!(shape, UnitShape::Circular | UnitShape::Voronoi(_) | UnitShape::Penrose));
+    for shape in repeating {
+        let (rows, cols) = (16, 21);
+        let maze = Maze::new(shape, rows, cols, OPEN);
+        let grid = maze.grid();
+        let factory = NodeFactory::new(rows, cols);
+        let node = |i: usize| factory.at(i / cols, i % cols).unwrap();
+        let estimate = Heuristic::Auto.estimate(&maze);
+        let (mut exact, mut pairs) = (0, 0);
+        for start in (0..rows * cols).step_by(13) {
+            let mut steps = vec![u32::MAX; rows * cols];
+            steps[start] = 0;
+            let mut queue = std::collections::VecDeque::from([start]);
+            while let Some(cell) = queue.pop_front() {
+                for next in grid.neighbours(cell) {
+                    if steps[next] == u32::MAX {
+                        steps[next] = steps[cell] + 1;
+                        queue.push_back(next);
+                    }
+                }
+            }
+            for (goal, &true_steps) in steps.iter().enumerate().filter(|&(_, &s)| s != u32::MAX) {
+                pairs += 1;
+                exact +=
+                    usize::from(estimate.of(node(start), node(goal)) == true_steps * crate::maze::heuristics::SCALE);
+            }
+        }
+        // Cells by the edge may have to go round; nearly every pair is exact.
+        assert!(exact * 100 >= pairs * 95, "{shape}: {exact} of {pairs}");
+    }
+}

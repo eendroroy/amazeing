@@ -395,7 +395,7 @@ A heuristic estimates the distance left to the destination. It is **safe** when 
 
 | Name | Alias | Estimate | Safe on |
 |---|---|---|---|
-| `auto` (default for solvers) | `a` | The strongest safe estimate for the shape: `manhattan` on square and octagon grids, `hex` on hexagon and brick grids, elsewhere the larger of `geometric` and `hex` or `chebyshev` where they are safe | Every shape |
+| `auto` (default for solvers) | `a` | The strongest safe estimate for the shape: exact steps on an open grid for every repeating shape, a ring and turning bound on `circular`, and `geometric` on `voronoi` and `penrose` | Every shape |
 | `geometric` | `g` | Straight line between cell centres, over the longest step between two neighbours' centres | Every shape |
 | `dijkstra` (default for generators) | `d` | Always zero | Every shape |
 | `manhattan` | `m` | Row difference plus column difference | `square`, `octagon` |
@@ -412,7 +412,17 @@ longer promised. On `octagon-square`, `herringbone`, `rhombitrihexagonal`, `snub
 `geometric` and `auto` are safe.
 
 `geometric` is safe because no step moves further than the longest step between neighbours' centres. `auto` is at
-least as close to the true distance as any heuristic that is safe on the shape, so it does least work. Generators
+least as close to the true distance as any heuristic that is safe on the shape, so it does least work:
+
+- On square and octagon grids it is `manhattan`, and on hexagon and brick grids `hex`, both exact on an open grid.
+- On the other repeating shapes it counts the steps between the two cells on a larger open grid of the same shape,
+  worked out once per shape and size (a few milliseconds) and reused. The maze's grid sits inside that grid with the
+  same neighbours, so no route in the maze is shorter; on an open grid it is exact.
+- On `circular` a route either passes the centre, crossing every ring from both ends, or stays out at some least
+  ring, where no step turns further than one cell of that ring. The smaller of these bounds is the estimate.
+- On `voronoi` and `penrose`, which do not repeat, it is `geometric`.
+
+Generators
 cannot use `geometric` or `auto`: a maze made from a share code must not depend on floating-point layout or on what
 `auto` picks.
 
