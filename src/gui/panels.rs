@@ -1,8 +1,9 @@
-//! The side panel: the Build, Solve and Play tasks, each with one main button at the bottom.
+//! The side panel: the Build and Solve tasks, each with one main button at the bottom.
 
 use super::canvas;
 use super::forms::{Contender, heuristic_ui};
-use super::menus::{Tool, Window};
+use super::look;
+use super::menus::Window;
 use super::pickers;
 use super::race::{MAX_LANES, Race};
 use super::{App, Discard, Tab};
@@ -55,20 +56,15 @@ impl App {
         self.tab_actions(ui);
     }
 
-    /// The Build, Solve and Play tabs.
+    /// The Build and Solve tabs.
     fn tab_row(&mut self, ui: &mut egui::Ui) {
-        let before = self.tab;
-        for (tab, name) in [(Tab::Build, "Build"), (Tab::Solve, "Solve"), (Tab::Play, "Play")] {
-            ui.selectable_value(&mut self.tab, tab, name);
-        }
-        if self.tab != before {
-            self.enter_tab(before);
-        }
-        // Fog belongs to its tab.
-        if self.tab != Tab::Play
-            && let Some(session) = &mut self.session
+        let tabs = [Tab::Build, Tab::Solve];
+        let chosen = tabs.iter().position(|tab| *tab == self.tab).unwrap_or(0);
+        if let Some(index) = look::segmented(ui, &self.style.scheme, &["Build", "Solve"], chosen)
+            && tabs[index] != self.tab
         {
-            session.set_fog(None);
+            self.tab = tabs[index];
+            self.enter_tab();
         }
     }
 
@@ -76,31 +72,22 @@ impl App {
         match self.tab {
             Tab::Build => self.build_actions(ui),
             Tab::Solve => self.solve_actions(ui),
-            Tab::Play => self.play_actions(ui),
         }
     }
 
     fn tab_form(&mut self, ui: &mut egui::Ui) {
+        // Room for the first field's hover outline, which the scroll area would otherwise clip.
+        ui.add_space(FORM_TOP);
         match self.tab {
             Tab::Build => self.build_tab(ui),
             Tab::Solve => self.solve_tab(ui),
-            Tab::Play => self.play_tab(ui),
         }
     }
 
     /// The start and goal stay with the maze; only runs belong to a tab.
-    pub(super) fn enter_tab(&mut self, before: Tab) {
+    pub(super) fn enter_tab(&mut self) {
         self.race = None;
-        if self.tab == Tab::Play && self.tool.edits() {
-            self.tool = Tool::Start;
-        }
         let Some(session) = &mut self.session else { return };
-        if before == Tab::Play && session.game.play.is_some() {
-            session.stop();
-        }
-        if self.tab == Tab::Play && session.selection.endpoints().is_none() {
-            session.pick_challenge_ends();
-        }
         if self.tab == Tab::Solve && !session.is_running() {
             session.solve(self.forms.solve.options());
         }
@@ -112,7 +99,6 @@ impl App {
         self.race = None;
         if let Some(session) = &mut self.session
             && !session.is_running()
-            && session.game.play.is_none()
         {
             session.solve(self.forms.solve.options());
         }
@@ -133,7 +119,7 @@ impl App {
         }
         let solvers = self.solvers();
         let Some(session) = &self.session else { return };
-        if session.draft || session.is_running() || session.game.play.is_some() {
+        if session.draft || session.is_running() {
             return;
         }
         let maze = &session.canvas.maze;
@@ -186,7 +172,9 @@ impl App {
         // The picks belong to the grid made from these settings.
         let Some(session) = session else {
             let needs = generator.needs_destination();
-            return needs.then(|| format!("{generator} heads for a goal: press New blank grid, then pick one."));
+            return needs.then(|| {
+                format!("{generator} heads for a goal: change the shape or size for a blank grid, then pick one.")
+            });
         };
         let Some(goal) = session.selection.destination else {
             let needs = generator.needs_destination();
@@ -285,34 +273,26 @@ impl App {
         } else if let Some(hint) = self.build_hint() {
             ui.weak(hint);
         }
-        // A new shape or size shows at once, unless hand drawing would be lost.
+        // A new shape or size shows at once; hand drawing is not thrown away without asking.
         let resized = before != (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
-        let free = self
-            .session
-            .as_ref()
-            .is_none_or(|s| !s.is_running() && !(s.unsaved && s.editor.edited));
-        if resized && free {
-            self.new_grid();
+        if resized && !self.session.as_ref().is_some_and(|s| s.is_running()) {
+            self.request_unless_replaceable(ui.ctx(), Discard::Resize);
         }
     }
 
     fn build_actions(&mut self, ui: &mut egui::Ui) {
         let ready = self.build_refusal().is_none();
         let mut animate = None;
-        let blank = ui.button("New blank grid").on_hover_text("Draw your own with the Open tool");
-        if blank.clicked() {
-            self.tool = Tool::Open;
-            self.request_unless_replaceable(ui.ctx(), Discard::NewGrid);
-        }
         ui.horizontal(|ui| {
-            if ui.add_enabled(ready, primary("Generate")).clicked() {
+            let scheme = &self.style.scheme;
+            let watch_width = 88.0;
+            let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
+            let generate = look::button(ui, scheme, strong("Generate"), true, ready, egui::vec2(wide, ACTION_HEIGHT));
+            if generate.clicked() {
                 animate = Some(false);
             }
-            if ui
-                .add_enabled(ready, egui::Button::new("Watch").min_size(egui::vec2(0.0, 32.0)))
-                .on_hover_text("Watch it being made (Space)")
-                .clicked()
-            {
+            let watch = look::button(ui, scheme, "Watch", false, ready, egui::vec2(watch_width, ACTION_HEIGHT));
+            if watch.on_hover_text("Watch it being made (Space)").clicked() {
                 animate = Some(true);
             }
         });
@@ -360,7 +340,8 @@ impl App {
             ui.horizontal(|ui| {
                 let picker = egui::ComboBox::from_id_salt(("compare", index));
                 changed |= pickers::solver(ui, picker, &mut contender.solver);
-                if ui.button("×").on_hover_text("Stop comparing this one").clicked() {
+                let stop = look::button(ui, &self.style.scheme, "×", false, true, egui::vec2(28.0, 24.0));
+                if stop.on_hover_text("Stop comparing this one").clicked() {
                     removed = Some(index);
                 }
             });
@@ -381,7 +362,7 @@ impl App {
             changed = true;
         }
         let room = self.forms.compare.len() + 1 < MAX_LANES;
-        if ui.add_enabled(room, egui::Button::new("+ Compare another")).clicked() {
+        if side_button(ui, &self.style.scheme, "+ Compare another", room).clicked() {
             let used = self.solvers();
             let next = SolverKind::value_variants()
                 .iter()
@@ -460,7 +441,7 @@ impl App {
                 }
             });
         });
-        if ui.button("More statistics").clicked() {
+        if side_button(ui, &self.style.scheme, "More statistics", true).clicked() {
             self.window = Some(Window::Statistics);
         }
         self.overlay_ui(ui, &solvers, watched.contains(&true));
@@ -628,7 +609,8 @@ impl App {
             .session
             .as_ref()
             .is_some_and(|s| !s.draft && !s.is_running() && s.selection.endpoints().is_some());
-        let button = ui.add_enabled(ready, primary("Watch"));
+        let size = egui::vec2(ui.available_width(), ACTION_HEIGHT);
+        let button = look::button(ui, &self.style.scheme, strong("Watch"), true, ready, size);
         if button.on_disabled_hover_text("Set a start and a goal first").clicked() {
             self.watch_solve();
         }
@@ -667,9 +649,18 @@ fn milliseconds(report: &SolveReport) -> String {
     format!("{:.2}", report.elapsed.as_secs_f64() * 1000.0)
 }
 
-/// The one main button of a tab.
-pub(super) fn primary(name: &str) -> egui::Button<'_> {
-    egui::Button::new(egui::RichText::new(name).strong())
-        .selected(true)
-        .min_size(egui::vec2(130.0, 32.0))
+/// The space above the first field of a tab, in points.
+const FORM_TOP: f32 = 3.0;
+
+/// How tall the main buttons at the foot of the side panel are, in points.
+const ACTION_HEIGHT: f32 = 32.0;
+
+/// The name on a tab's main button.
+fn strong(name: &str) -> egui::RichText {
+    egui::RichText::new(name).strong()
+}
+
+/// A plain button of the side panel, raised like the tools.
+fn side_button(ui: &mut egui::Ui, scheme: &crate::cli::ColorScheme, name: &str, enabled: bool) -> egui::Response {
+    look::button(ui, scheme, name, false, enabled, egui::vec2(0.0, 28.0))
 }

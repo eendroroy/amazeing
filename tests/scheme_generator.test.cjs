@@ -94,7 +94,7 @@ test("manual colors are accepted with warnings and malformed input is rejected",
     assert.equal(g.nodes.get("visp-ii").value, "#fffcea");
     assert.match(g.nodes.get("palette-message").textContent, /six-digit.*Warning: Background/);
 
-    g.run("changeColor('back', '#04070a')");
+    g.run("changeColor('back', '#0b0e12')");
     assert.equal(g.nodes.get("palette-message").textContent, "");
     g.run("changeColor('peri', '#6a7e94')");
     assert.equal(g.nodes.get("palette-message").textContent, "");
@@ -159,14 +159,14 @@ test("manual colors warn when visiting is perceptually too close to another role
 test("bundled palettes satisfy generator rules", () => {
     const g = generator();
     const bundled = bundledNames();
-    assert.equal(bundled.length, 16);
+    assert.equal(bundled.length, 13);
     const kinds = {};
     for (const name of bundled) {
         const text = fs.readFileSync(path.join(root, "assets/scheme", name + ".toml"), "utf8").trim();
         (kinds[assertPalette(readPalette(text), g)] ??= []).push(name);
     }
-    assert.deepEqual(kinds.light, ["parchment", "mist-blue", "sage-day", "safe-day", "ink"]);
-    assert.equal(kinds.dark.length, 11);
+    assert.equal(kinds.light, undefined);
+    assert.equal(kinds.dark.length, 13);
     const files = fs.readdirSync(path.join(root, "assets/scheme")).map(file => file.replace(/\.toml$/, ""));
     assert.deepEqual(files.sort(), [...bundled].sort(), "every scheme file is bundled");
 });

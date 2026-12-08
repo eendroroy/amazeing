@@ -11,15 +11,14 @@ mod history;
 mod hit_grid;
 mod launch;
 mod lighting;
+mod look;
 mod menus;
 mod panels;
 mod pickers;
-mod play_tab;
 mod presets;
 mod race;
 mod session;
 mod settings;
-mod share;
 mod themes;
 mod viewport;
 
@@ -34,10 +33,9 @@ use forms::{CreateForm, SolveForm};
 pub(crate) use launch::Launch;
 // A browser has no command line to ask for a view.
 #[cfg_attr(target_arch = "wasm32", allow(unused_imports))]
-pub(crate) use launch::{Build as BuildLaunch, Play as PlayLaunch, Solve as SolveLaunch, code_error};
+pub(crate) use launch::{Build as BuildLaunch, Solve as SolveLaunch};
 use lighting::{Effects, Light};
 use menus::{Tool, Window};
-use play_tab::PlayForm;
 use presets::Look;
 use race::Race;
 use session::Session;
@@ -172,7 +170,6 @@ fn race_fit(race: Option<&mut Race>) {
 enum Tab {
     Build,
     Solve,
-    Play,
 }
 
 /// Something that would throw away unsaved changes, waiting for the user to agree.
@@ -181,10 +178,10 @@ enum Discard {
     Load(PathBuf),
     /// A built-in sample, by file name.
     Sample(&'static str),
-    NewGrid,
+    /// Shows a blank grid of the shape and size on Build.
+    Resize,
     /// Makes a maze, watched if true.
     Generate(bool),
-    Challenge(String),
     Close,
 }
 
@@ -196,7 +193,6 @@ type Dropped = (PathBuf, Vec<u8>);
 struct Forms {
     create: CreateForm,
     solve: SolveForm,
-    play: PlayForm,
     /// Solvers compared with the chosen one, each with its heuristic.
     compare: Vec<forms::Contender>,
     /// The race lane laid over the chosen solver's, once the race has ended.
@@ -291,7 +287,6 @@ impl App {
             forms: Forms {
                 create: CreateForm::default(),
                 solve: SolveForm::default(),
-                play: PlayForm::default(),
                 compare: vec![],
                 overlay: None,
                 speed: 200.0,
@@ -453,8 +448,8 @@ impl App {
         self.library.overwrite = None;
         self.prompts.error = None;
         // An opened maze is there to be solved.
-        let before = std::mem::replace(&mut self.tab, Tab::Solve);
-        self.enter_tab(before);
+        self.tab = Tab::Solve;
+        self.enter_tab();
     }
 
     /// Shows the maze at `path`; on failure the current one stays.
@@ -491,11 +486,10 @@ impl App {
         match action {
             Discard::Load(path) => self.load(path),
             Discard::Sample(name) => self.open_sample(name),
-            Discard::NewGrid => {
+            Discard::Resize => {
                 self.new_grid();
             }
             Discard::Generate(animate) => self.generate_maze(animate),
-            Discard::Challenge(code) => self.open_challenge(&code),
             Discard::Close => {
                 self.prompts.close_confirmed = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -649,19 +643,6 @@ impl App {
         }
     }
 
-    /// Writes the settings now, rather than only when the window closes.
-    fn keep_settings(&mut self) {
-        #[cfg(target_arch = "wasm32")]
-        if let Err(error) = settings::store(&self.current_settings()) {
-            self.prompts.error = Some(error);
-        }
-        if let Some(path) = &self.settings_file
-            && let Err(error) = settings::save(path, &self.current_settings())
-        {
-            self.prompts.error = Some(error);
-        }
-    }
-
     fn set_theme(&mut self, name: &str) {
         let scheme = if name == themes::CUSTOM {
             self.style.custom.clone()
@@ -677,6 +658,11 @@ impl App {
         }
         self.style.scheme = scheme;
         self.style.theme = name.to_owned();
+        // A browser never closes the app, so it keeps the theme as soon as it changes.
+        #[cfg(target_arch = "wasm32")]
+        if let Err(error) = settings::store(&self.current_settings()) {
+            self.prompts.error = Some(error);
+        }
     }
 
     fn save_preset(&mut self) {
@@ -776,25 +762,12 @@ impl App {
                 }
                 Tab::Build => {}
                 Tab::Solve => self.watch_solve(),
-                Tab::Play => {}
             }
             return;
         }
         let redo = ui.input(|i| i.modifiers.shift);
         let Some(session) = &mut self.session else { return };
-        if self.tab == Tab::Play {
-            for (key, direction) in [
-                (egui::Key::ArrowLeft, (-1.0, 0.0)),
-                (egui::Key::ArrowRight, (1.0, 0.0)),
-                (egui::Key::ArrowUp, (0.0, -1.0)),
-                (egui::Key::ArrowDown, (0.0, 1.0)),
-            ] {
-                if pressed(key) {
-                    session.play_towards(direction);
-                }
-            }
-        }
-        if command(egui::Key::Z) && self.tab != Tab::Play {
+        if command(egui::Key::Z) {
             if redo {
                 session.redo();
             } else {
@@ -877,10 +850,7 @@ impl App {
 
     /// Whether the primary button acts on cells instead of panning.
     fn drags_cells(&self) -> bool {
-        match self.tab {
-            Tab::Play => self.session.as_ref().is_some_and(|session| session.game.play.is_some()),
-            Tab::Build | Tab::Solve => self.tool.edits(),
-        }
+        self.tool.edits()
     }
 
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
@@ -981,6 +951,7 @@ impl App {
         if ui.ctx().theme() != theme {
             ui.ctx().set_theme(theme);
         }
+        look::dress(ui.ctx(), &self.style.scheme);
         self.take_dropped_file(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);
@@ -1020,7 +991,7 @@ impl App {
         let narrow = screen.width() < NARROW;
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         if narrow {
-            // Build's eight tools take two lines; the other tabs' three take one.
+            // Build's seven tools may take two lines; the other tabs' two take one.
             egui::Panel::top("tool row")
                 .resizable(false)
                 .show(ui, |ui| ui.horizontal_wrapped(|ui| self.tool_strip(ui)));
@@ -1035,7 +1006,7 @@ impl App {
 
             egui::Panel::left("tools")
                 .resizable(false)
-                .default_size(60.0)
+                .default_size(84.0)
                 .show(ui, |ui| self.tool_strip(ui));
         }
 
@@ -1117,19 +1088,6 @@ impl App {
 
         if let Some(session) = &mut self.session
             && view.painting
-            && self.tab == Tab::Play
-        {
-            for &cell in &pointed.painted {
-                session.play_to(cell);
-                ui.ctx().request_repaint();
-            }
-        }
-
-        self.record_time();
-
-        if let Some(session) = &mut self.session
-            && view.painting
-            && self.tab != Tab::Play
         {
             let shift = ui.input(|i| i.modifiers.shift);
             if !pointed.painted.is_empty() {
@@ -1186,7 +1144,7 @@ mod tests {
         let folder = std::env::temp_dir().display().to_string();
         let remembered = settings::Settings {
             folder: Some(folder.clone()),
-            theme: Some("parchment".to_owned()),
+            theme: Some("parchment-night".to_owned()),
             ..Default::default()
         };
         let options = Options {
@@ -1195,13 +1153,13 @@ mod tests {
             launch: Launch::Open,
         };
         let mut app = App::new(options, remembered.clone());
-        assert_eq!((app.library.folder.as_str(), app.style.theme.as_str()), (folder.as_str(), "parchment"));
+        assert_eq!((app.library.folder.as_str(), app.style.theme.as_str()), (folder.as_str(), "parchment-night"));
         assert_eq!(app.current_settings(), remembered);
-        app.set_theme("sage-day");
-        assert_eq!(app.current_settings().theme.as_deref(), Some("sage-day"));
+        app.set_theme("sage-night");
+        assert_eq!(app.current_settings().theme.as_deref(), Some("sage-night"));
         // A theme no longer bundled leaves the current one in place.
         app.set_theme("rose-day");
-        assert_eq!(app.current_settings().theme.as_deref(), Some("sage-day"));
+        assert_eq!(app.current_settings().theme.as_deref(), Some("sage-night"));
 
         let given = Options {
             maze: None,
@@ -1213,7 +1171,7 @@ mod tests {
 
     /// Lays out every panel once, without a window.
     fn draw(app: &mut App) {
-        for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+        for tab in [Tab::Build, Tab::Solve] {
             app.tab = tab;
             egui::__run_test_ui(|ui| {
                 app.menu_bar(ui);
@@ -1316,7 +1274,7 @@ mod tests {
             app.playback(ui);
             app.show_race(ui, &view);
         });
-        app.set_theme("parchment");
+        app.set_theme("parchment-night");
         app.show(PathBuf::from("other.maze"), maze());
         assert!(app.race.is_none());
     }
@@ -1359,7 +1317,7 @@ mod tests {
             app.solve_tab(ui);
             app.show_race(ui, &view);
         });
-        app.set_theme("parchment");
+        app.set_theme("parchment-night");
         // Removing the solver before it moves the overlay with its own.
         app.forms.compare.remove(0);
         app.forms.overlay = Some(1);
@@ -1376,42 +1334,13 @@ mod tests {
     }
 
     #[test]
-    fn play_takes_over_dragging_and_a_bad_mask_keeps_the_maze() {
+    fn a_bad_mask_keeps_the_maze() {
         let mut app = app();
         app.show(PathBuf::from("p.maze"), Maze::new(crate::maze::UnitShape::Square, 3, 3, OPEN));
-        app.tab = Tab::Play;
-        assert!(!app.drags_cells());
-        let options = app.forms.solve.options();
-        let session = app.session.as_mut().unwrap();
-        session.pick_for_solving((0, 0), false, options);
-        session.pick_for_solving((2, 2), true, options);
-        session.start_play();
-        assert!(app.drags_cells());
-        egui::__run_test_ui(|ui| app.play_tab(ui));
-
         app.forms.create.mask = "/no/such/mask.png".to_owned();
         app.new_grid();
         assert!(app.prompts.error.is_some());
         assert!(!app.session.as_ref().unwrap().draft);
-    }
-
-    #[test]
-    fn a_code_opens_its_maze_and_a_finished_walk_is_remembered() {
-        let mut app = app();
-        app.tab = Tab::Play;
-        app.open_challenge("m1;square;1x3;0.0;0.2;3o");
-        let session = app.session.as_mut().unwrap();
-        session.start_play();
-        session.play_to((0, 1));
-        app.record_time();
-        assert!(app.settings.best.is_empty(), "not there yet");
-        app.session.as_mut().unwrap().play_to((0, 2));
-        app.record_time();
-        assert_eq!(app.settings.best.len(), 1);
-        egui::__run_test_ui(|ui| app.play_tab(ui));
-
-        app.open_challenge("nonsense");
-        assert!(app.prompts.error.is_some() && app.session.is_some(), "the maze stays");
     }
 
     #[test]
@@ -1436,12 +1365,11 @@ mod tests {
     #[test]
     fn an_opened_maze_goes_to_solve_from_any_tab() {
         let ctx = egui::Context::default();
-        for tab in [Tab::Build, Tab::Play] {
+        for tab in [Tab::Build, Tab::Solve] {
             let mut app = app();
             app.tab = tab;
             app.perform(&ctx, Discard::Sample("demo-square-ring-5x5.maze"));
             assert_eq!(app.tab, Tab::Solve, "from {tab:?}");
-            assert!(app.session.as_ref().unwrap().game.play.is_none());
         }
         let mut app = app();
         app.new_grid();
@@ -1507,7 +1435,7 @@ mod tests {
                 assert!(width <= CONTENT_WIDTH + 0.5, "tab {} is {width} wide", tab as u8);
             }
         };
-        check(&mut app, &[Tab::Build, Tab::Solve, Tab::Play]);
+        check(&mut app, &[Tab::Build, Tab::Solve]);
         draft(&mut app);
         check(&mut app, &[Tab::Build]);
     }
@@ -1549,7 +1477,7 @@ mod tests {
     #[test]
     fn only_build_offers_drawing_tools() {
         let mut app = app();
-        for (tab, count) in [(Tab::Build, 8), (Tab::Solve, 3), (Tab::Play, 3)] {
+        for (tab, count) in [(Tab::Build, 7), (Tab::Solve, 2)] {
             (app.tab, app.tool) = (tab, Tool::Wall);
             assert_eq!(app.tools().count(), count);
             egui::__run_test_ui(|ui| app.tool_strip(ui));

@@ -116,18 +116,18 @@
                 <tbody>
                 <tr>
                     <td>Background:</td>
-                    <td><input id="back-i" type="color" value="#04070a" onchange="changeColor('back', this.value)"></td>
-                    <td><input id="back-ii" type="text" value="#04070a" onchange="changeColor('back', this.value)"></td>
+                    <td><input id="back-i" type="color" value="#0b0e12" onchange="changeColor('back', this.value)"></td>
+                    <td><input id="back-ii" type="text" value="#0b0e12" onchange="changeColor('back', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Block:</td>
-                    <td><input id="bloc-i" type="color" value="#182029" onchange="changeColor('bloc', this.value)"></td>
-                    <td><input id="bloc-ii" type="text" value="#182029" onchange="changeColor('bloc', this.value)"></td>
+                    <td><input id="bloc-i" type="color" value="#1b222c" onchange="changeColor('bloc', this.value)"></td>
+                    <td><input id="bloc-ii" type="text" value="#1b222c" onchange="changeColor('bloc', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Open:</td>
-                    <td><input id="open-i" type="color" value="#718aa5" onchange="changeColor('open', this.value)"></td>
-                    <td><input id="open-ii" type="text" value="#718aa5" onchange="changeColor('open', this.value)"></td>
+                    <td><input id="open-i" type="color" value="#728ba6" onchange="changeColor('open', this.value)"></td>
+                    <td><input id="open-ii" type="text" value="#728ba6" onchange="changeColor('open', this.value)"></td>
                 </tr>
                 <tr>
                     <td>Visiting:</td>
@@ -269,8 +269,6 @@
         trav: "Traversed", peri: "Perimeter", mudd: "Mud", watr: "Water",
         hlow: "Heat low", hhig: "Heat high"
     };
-    // The chaser's fixed red (`ENEMY` in src/gui/canvas.rs).
-    const enemyColor = "#e53935";
     const defaultColors = Object.fromEntries(
         Object.keys(colorMappings).map(name => [name, document.getElementById(name + "-i").value])
     );
@@ -449,9 +447,6 @@
                 return `${colorLabels[a]} needs ${minimum}:1 contrast with ${label(b)}, or to be more distinct.`;
             }
         }
-        if (contrast(luminance(enemyColor), light.open) < 1.5 && perceptualDistance(enemyColor, colors.open) < 0.2) {
-            return "Open should be more distinct from the chaser's red.";
-        }
         return "";
     }
 
@@ -566,12 +561,7 @@
                 hhig: colorAtLuminance(30, 0.12, 0.13)
             };
         }
-        // Passages near the chaser's red lose chroma until it stands out against them.
-        let chroma = 0.05, open = color(0, chroma, 0.245);
-        while (chroma > 0 && perceptualDistance(open, enemyColor) < 0.21) {
-            chroma -= 0.005;
-            open = color(0, chroma, 0.245);
-        }
+        const open = color(0, 0.05, 0.245);
         return {
             back: color(0, 0.01, 0.002), bloc: color(0, 0.02, 0.014), open,
             visi: color(105, 0.10, 0.50), visp: color(270, 0.06, 0.97), path: color(180, 0.11, 0.60),

@@ -189,7 +189,7 @@ fn mistakes_are_explained_without_writing_files() {
     fails(&["solve", "split.maze", "--start", "0,0", "--goal", "0,0"], "must differ");
     fails(&["solve", "split.maze", "--start", "0,0", "--goal", "0,2", "--solver", "bfs,bfs"], "twice");
     fails(&["solve", "missing.maze"], "missing.maze");
-    fails(&["play", "--code", "not-a-code"], "");
+    fails(&["play"], "play");
     fails(&["build", "--rows", "5", "--cols", "5", "--start", "0,0", "--goal", "5,5"], "outside");
     fails(&["compare"], "compare");
     fails(&["export", "split.maze", "-o", "split.maze"], "maze file itself");

@@ -1,0 +1,324 @@
+//! How the window looks: panels, fields and menus tinted from the maze background, soft rounded widgets
+//! with faint outlines, floating menus on shadows, and the chosen and main buttons raised and filled with
+//! the accent: the colour halfway between the maze theme's start and goal colours.
+
+use super::canvas::{color, contrast};
+use crate::cli::ColorScheme;
+use eframe::egui::{self, Color32, CornerRadius, Response, Shape, Stroke, Ui, epaint, vec2};
+
+/// How round ordinary widgets are, in points.
+const ROUNDING: u8 = 8;
+/// How round raised buttons are: the tools and each tab's main button.
+pub(super) const RAISED_ROUNDING: u8 = 11;
+/// How round menus, pop-ups and windows are.
+const POPUP_ROUNDING: u8 = 12;
+
+/// The colour that marks a chosen widget: halfway between the start and goal colours.
+pub(super) fn accent(scheme: &ColorScheme) -> Color32 {
+    color(scheme.color_source).lerp_to_gamma(color(scheme.color_destination), 0.5)
+}
+
+/// The window's own colours, all drawn from the maze background so the panels feel of a piece with it:
+/// a few steps of surface from sunk to raised, two of outline and two of text.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Palette {
+    /// Behind the panels.
+    panel: Color32,
+    /// Text fields and other places to type into, sunk below the panel.
+    sunken: Color32,
+    /// Buttons, pickers and other resting widgets.
+    surface: Color32,
+    /// A widget under the pointer.
+    hover: Color32,
+    /// A widget being pressed.
+    pressed: Color32,
+    /// Menus, pop-ups and windows, floating above the panels.
+    elevated: Color32,
+    /// Faint outlines: panel edges, separators, resting fields.
+    border: Color32,
+    /// Outlines that should be seen: hovered widgets, windows.
+    border_strong: Color32,
+    text: Color32,
+    /// Hints and other quiet text.
+    muted: Color32,
+}
+
+impl Palette {
+    fn of(scheme: &ColorScheme) -> Self {
+        let base = color(scheme.color_bg);
+        if scheme.is_light() {
+            let up = |amount| base.lerp_to_gamma(Color32::WHITE, amount);
+            let down = |amount| base.lerp_to_gamma(Color32::BLACK, amount);
+            let surface = up(0.72);
+            Self {
+                panel: up(0.35),
+                sunken: up(0.9),
+                surface,
+                hover: surface.lerp_to_gamma(Color32::BLACK, 0.05),
+                pressed: surface.lerp_to_gamma(Color32::BLACK, 0.1),
+                elevated: up(0.85),
+                border: down(0.12),
+                border_strong: down(0.24),
+                text: down(0.88),
+                muted: down(0.55),
+            }
+        } else {
+            let up = |amount| base.lerp_to_gamma(Color32::WHITE, amount);
+            Self {
+                panel: up(0.035),
+                sunken: base.lerp_to_gamma(Color32::BLACK, 0.3),
+                surface: up(0.085),
+                hover: up(0.13),
+                pressed: up(0.17),
+                elevated: up(0.07),
+                border: up(0.11),
+                border_strong: up(0.2),
+                text: up(0.9),
+                muted: up(0.55),
+            }
+        }
+    }
+}
+
+/// Styles every widget after `scheme`, unless that is already done.
+pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme) {
+    let accent = accent(scheme);
+    let palette = Palette::of(scheme);
+    let style = ctx.global_style();
+    if style.visuals.selection.bg_fill == accent && style.visuals.panel_fill == palette.panel {
+        return;
+    }
+    let ink = contrast(accent);
+    ctx.all_styles_mut(|style| {
+        use egui::{FontFamily, FontId, TextStyle};
+        for (text, size) in [
+            (TextStyle::Small, 11.0),
+            (TextStyle::Body, 13.5),
+            (TextStyle::Button, 13.5),
+            (TextStyle::Monospace, 12.5),
+            (TextStyle::Heading, 18.0),
+        ] {
+            let family = if text == TextStyle::Monospace {
+                FontFamily::Monospace
+            } else {
+                FontFamily::Proportional
+            };
+            style.text_styles.insert(text, FontId::new(size, family));
+        }
+
+        let spacing = &mut style.spacing;
+        spacing.item_spacing = vec2(8.0, 7.0);
+        spacing.button_padding = vec2(12.0, 5.0);
+        spacing.interact_size.y = spacing.interact_size.y.max(24.0);
+        spacing.menu_margin = egui::Margin::same(6);
+        spacing.window_margin = egui::Margin::same(12);
+        spacing.slider_rail_height = 6.0;
+        spacing.scroll = egui::style::ScrollStyle::thin();
+
+        let visuals = &mut style.visuals;
+        visuals.selection.bg_fill = accent;
+        visuals.selection.stroke = Stroke::new(1.0, ink);
+        visuals.hyperlink_color = accent;
+        visuals.text_cursor.stroke = Stroke::new(2.0, accent);
+        visuals.panel_fill = palette.panel;
+        visuals.window_fill = palette.elevated;
+        visuals.window_stroke = Stroke::new(1.0, palette.border_strong);
+        visuals.extreme_bg_color = palette.sunken;
+        visuals.text_edit_bg_color = Some(palette.sunken);
+        visuals.faint_bg_color = palette.surface.gamma_multiply(0.5);
+        visuals.code.bg_color = palette.surface;
+        visuals.window_corner_radius = CornerRadius::same(POPUP_ROUNDING);
+        visuals.menu_corner_radius = CornerRadius::same(POPUP_ROUNDING);
+        let shade = Color32::from_black_alpha(if visuals.dark_mode { 140 } else { 40 });
+        visuals.window_shadow = epaint::Shadow {
+            offset: [0, 10],
+            blur: 28,
+            spread: 0,
+            color: shade,
+        };
+        visuals.popup_shadow = epaint::Shadow {
+            offset: [0, 6],
+            blur: 18,
+            spread: 0,
+            color: shade,
+        };
+        visuals.slider_trailing_fill = true;
+        visuals.handle_shape = egui::style::HandleShape::Circle;
+        visuals.collapsing_header_frame = false;
+        visuals.indent_has_left_vline = false;
+
+        let widgets = &mut visuals.widgets;
+        widgets.noninteractive.bg_fill = palette.panel;
+        widgets.noninteractive.weak_bg_fill = palette.panel;
+        widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.border);
+        // Labels sit between the text of widgets and the hints.
+        widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text.lerp_to_gamma(palette.muted, 0.4));
+        for (state, fill, stroke) in [
+            (&mut widgets.inactive, palette.surface, Stroke::new(1.0, palette.border)),
+            (&mut widgets.hovered, palette.hover, Stroke::new(1.0, accent.gamma_multiply(0.7))),
+            (&mut widgets.active, palette.pressed, Stroke::new(1.5, accent)),
+            (&mut widgets.open, palette.hover, Stroke::new(1.0, palette.border_strong)),
+        ] {
+            // Buttons take the weak fill; check boxes, radio buttons and slider handles the stronger one, so
+            // that they still show on a menu.
+            state.weak_bg_fill = fill;
+            state.bg_fill = fill.lerp_to_gamma(palette.text, 0.16);
+            state.bg_stroke = stroke;
+            state.fg_stroke = Stroke::new(1.0, palette.text);
+        }
+        widgets.hovered.expansion = 1.0;
+        widgets.active.expansion = 0.5;
+        for state in [
+            &mut widgets.noninteractive,
+            &mut widgets.inactive,
+            &mut widgets.hovered,
+            &mut widgets.active,
+            &mut widgets.open,
+        ] {
+            state.corner_radius = CornerRadius::same(ROUNDING);
+        }
+    });
+}
+
+/// Lays out a button with `add` and raises it: a soft shadow below, a faint light above, and the theme's
+/// accent under a chosen one. The button itself should have no fill of its own when chosen.
+pub(super) fn raised(
+    ui: &mut Ui,
+    scheme: &ColorScheme,
+    chosen: bool,
+    add: impl FnOnce(&mut Ui) -> Response,
+) -> Response {
+    let under = ui.painter().add(Shape::Noop);
+    let response = add(ui);
+    let rect = response.rect;
+    let radius = CornerRadius::same(RAISED_ROUNDING);
+    let dark = ui.visuals().dark_mode;
+    // Pressing settles the button; hovering lifts it.
+    let lift = if response.is_pointer_button_down_on() {
+        0.4
+    } else if response.hovered() {
+        1.5
+    } else {
+        1.0
+    };
+    let fade = if response.enabled() { 1.0 } else { 0.4 };
+    let shadow = epaint::Shadow {
+        offset: [0, (3.0 * lift) as i8],
+        blur: (10.0 * lift) as u8,
+        spread: 0,
+        color: Color32::from_black_alpha(if dark { 150 } else { 50 }).gamma_multiply(fade),
+    };
+    let light = epaint::Shadow {
+        offset: [0, -2],
+        blur: 6,
+        spread: 0,
+        color: Color32::from_white_alpha(if dark { 10 } else { 120 }).gamma_multiply(fade),
+    };
+    let mut shapes = vec![light.as_shape(rect, radius).into(), shadow.as_shape(rect, radius).into()];
+    if chosen {
+        let rect = rect.expand(if response.hovered() { 1.0 } else { 0.0 });
+        shapes.push(Shape::rect_filled(rect, radius, accent(scheme).gamma_multiply(fade)));
+    } else {
+        // The resting fill, so that the shadow does not show through.
+        let fill = ui.visuals().widgets.inactive.weak_bg_fill;
+        shapes.push(Shape::rect_filled(rect, radius, fill));
+    }
+    ui.painter().set(under, Shape::Vec(shapes));
+    response
+}
+
+/// A raised button of the side panel, its text centred in `size`. A `chosen` button is filled with
+/// the accent; a disabled one rests like the others, so it does not pass for a faded choice.
+pub(super) fn button(
+    ui: &mut Ui,
+    scheme: &ColorScheme,
+    text: impl Into<egui::RichText>,
+    chosen: bool,
+    enabled: bool,
+    size: egui::Vec2,
+) -> Response {
+    let chosen = chosen && enabled;
+    let mut text = text.into();
+    if chosen {
+        // Strong text would otherwise take the panel's text colour, which fades on the accent.
+        text = text.color(ui.visuals().selection.stroke.color);
+    }
+    let mut button = egui::Button::new((egui::Atom::grow(), text, egui::Atom::grow()))
+        .selected(chosen)
+        .corner_radius(RAISED_ROUNDING)
+        .min_size(size);
+    if chosen {
+        button = button.fill(Color32::TRANSPARENT);
+    }
+    raised(ui, scheme, chosen, |ui| ui.add_enabled(enabled, button))
+}
+
+/// Side-by-side choices in a sunken track, the chosen one raised and filled with the accent.
+/// Returns the one clicked.
+pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
+    let palette = Palette::of(scheme);
+    let mut clicked = None;
+    egui::Frame::new()
+        .fill(palette.sunken)
+        .stroke(Stroke::new(1.0, palette.border))
+        .corner_radius(RAISED_ROUNDING + 3)
+        .inner_margin(2)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (index, name) in names.iter().enumerate() {
+                    let response = if index == chosen {
+                        button(ui, scheme, *name, true, true, vec2(SEGMENT_WIDTH, SEGMENT_HEIGHT))
+                    } else {
+                        let quiet = egui::Button::new((egui::Atom::grow(), *name, egui::Atom::grow()))
+                            .frame_when_inactive(false)
+                            .corner_radius(RAISED_ROUNDING)
+                            .min_size(vec2(SEGMENT_WIDTH, SEGMENT_HEIGHT));
+                        ui.add(quiet)
+                    };
+                    if response.clicked() {
+                        clicked = Some(index);
+                    }
+                }
+            });
+        });
+    clicked
+}
+
+/// How wide each choice of a segmented control is, in points.
+const SEGMENT_WIDTH: f32 = 76.0;
+/// How tall each choice of a segmented control is, in points.
+const SEGMENT_HEIGHT: f32 = 24.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chosen_button_takes_the_theme_colour_with_readable_text() {
+        let ctx = egui::Context::default();
+        for name in crate::gui::themes::names() {
+            let scheme = crate::gui::themes::bundled(name).unwrap();
+            dress(&ctx, &scheme);
+            let style = ctx.global_style();
+            assert_eq!(style.visuals.selection.bg_fill, accent(&scheme), "{name}");
+            assert_eq!(style.visuals.widgets.inactive.corner_radius, CornerRadius::same(ROUNDING));
+            let ink = style.visuals.selection.stroke.color;
+            let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+            assert!(crate::cli::contrast(hex(ink), hex(accent(&scheme))) >= 3.0, "{name}");
+        }
+    }
+
+    #[test]
+    fn panel_text_is_readable_and_widgets_stand_out_in_every_theme() {
+        let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+        for name in crate::gui::themes::names() {
+            let p = Palette::of(&crate::gui::themes::bundled(name).unwrap());
+            for back in [p.panel, p.surface, p.sunken, p.elevated] {
+                assert!(crate::cli::contrast(hex(p.text), hex(back)) >= 7.0, "{name}");
+            }
+            assert!(crate::cli::contrast(hex(p.muted), hex(p.panel)) >= 3.0, "{name}");
+            assert_ne!(p.surface, p.panel, "{name}");
+        }
+    }
+}

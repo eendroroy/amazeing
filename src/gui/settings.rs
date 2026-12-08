@@ -2,7 +2,6 @@
 
 use crate::file::write_bytes;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,8 +11,6 @@ pub(super) struct Settings {
     pub(super) folder: Option<String>,
     pub(super) theme: Option<String>,
     pub(super) window: Option<[f32; 2]>,
-    /// Fewest seconds taken on each shared maze, by the key of its code.
-    pub(super) best: BTreeMap<String, f64>,
 }
 
 impl Settings {
@@ -21,13 +18,6 @@ impl Settings {
     pub(super) fn window(&self) -> Option<[f32; 2]> {
         self.window
             .filter(|size| size.iter().all(|&side| (200.0..=20_000.0).contains(&side)))
-    }
-
-    /// Records a finishing time. Returns the best one, including this.
-    pub(super) fn record(&mut self, key: &str, seconds: f64) -> f64 {
-        let best = self.best.entry(key.to_owned()).or_insert(seconds);
-        *best = best.min(seconds);
-        *best
     }
 
     pub(super) fn set_window(&mut self, size: [f32; 2]) {
@@ -81,13 +71,9 @@ mod tests {
 
         let mut settings = Settings {
             folder: Some("mazes".to_owned()),
-            theme: Some("parchment".to_owned()),
+            theme: Some("parchment-night".to_owned()),
             window: None,
-            ..Default::default()
         };
-        assert_eq!(settings.record("a", 9.5), 9.5);
-        assert_eq!(settings.record("a", 12.0), 9.5);
-        assert_eq!(settings.record("a", 7.0), 7.0);
         settings.set_window([900.0, 700.0]);
         save(&file, &settings).unwrap();
         assert_eq!(load(&file), settings);

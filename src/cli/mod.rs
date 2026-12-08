@@ -8,8 +8,10 @@ mod conversions;
 #[cfg_attr(target_arch = "wasm32", allow(unused_imports))]
 pub(crate) use args::{
     AmazeingArgs, ArgCommand, ArgEffect, ArgHeuristic, ArgWeightDirection, BuildArgs, ExportArgs, GenerateArgs,
-    PlayArgs, ReportArgs, SolveArgs, SolveCoordinate,
+    ReportArgs, SolveArgs, SolveCoordinate,
 };
+#[cfg(test)]
+pub(crate) use colors::light_example;
 #[cfg(test)]
 pub(crate) use colors::luminance;
 pub(crate) use colors::{ColorScheme, apart, contrast};

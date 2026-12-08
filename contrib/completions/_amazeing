@@ -71,22 +71,6 @@ landmarks\:"The cheapest costs from a few far-apart cells, walls and terrain inc
 ':maze -- Maze file to open:_files' \
 && ret=0
 ;;
-(play)
-_arguments "${_arguments_options[@]}" : \
-'--code=[Open a shared challenge; it brings its own start and goal]:CODE:_default' \
-'--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
-'--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
-'--keys=[Keys to collect before the goal counts]:N:_default' \
-'--chaser=[Solver of an enemy that follows the walker]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony)' \
-'--rival=[Solver that walks against the player]:SOLVER:(bfs dfs greedy-best-first beam-search a-star dead-end-filling wall-follower bidirectional-bfs weighted-a-star bidirectional-a-star tremaux flood-fill ida-star left-wall-follower random-mouse pledge chain cul-de-sac-filling blind-alley-filling flood-all-shortest fringe-search dijkstra lee iterative-deepening jump-search swarm ant-colony)' \
-'--fog=[Show only the cells within this many steps of the walker]::RADIUS:_default' \
-'-C+[Color file (.toml) path]:Colors.toml:_files' \
-'--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-h[Print help]' \
-'--help[Print help]' \
-'::maze -- Maze file to play:_files' \
-&& ret=0
-;;
 (generate)
 _arguments "${_arguments_options[@]}" : \
 '-o+[Maze file to write]:OUTPUT:_files' \
@@ -158,10 +142,6 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
-(play)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
 (generate)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -192,7 +172,6 @@ _amazeing_commands() {
     local commands; commands=(
 'build:Open the window on Build' \
 'solve:Open the window on Solve' \
-'play:Open the window on Play' \
 'generate:Write a new maze file, without opening a window' \
 'report:Solve a maze file and print statistics, without opening a window' \
 'export:Draw a maze as SVG, PNG or GIF, without opening a window' \
@@ -220,7 +199,6 @@ _amazeing__subcmd__help_commands() {
     local commands; commands=(
 'build:Open the window on Build' \
 'solve:Open the window on Solve' \
-'play:Open the window on Play' \
 'generate:Write a new maze file, without opening a window' \
 'report:Solve a maze file and print statistics, without opening a window' \
 'export:Draw a maze as SVG, PNG or GIF, without opening a window' \
@@ -248,11 +226,6 @@ _amazeing__subcmd__help__subcmd__help_commands() {
     local commands; commands=()
     _describe -t commands 'amazeing help help commands' commands "$@"
 }
-(( $+functions[_amazeing__subcmd__help__subcmd__play_commands] )) ||
-_amazeing__subcmd__help__subcmd__play_commands() {
-    local commands; commands=()
-    _describe -t commands 'amazeing help play commands' commands "$@"
-}
 (( $+functions[_amazeing__subcmd__help__subcmd__report_commands] )) ||
 _amazeing__subcmd__help__subcmd__report_commands() {
     local commands; commands=()
@@ -262,11 +235,6 @@ _amazeing__subcmd__help__subcmd__report_commands() {
 _amazeing__subcmd__help__subcmd__solve_commands() {
     local commands; commands=()
     _describe -t commands 'amazeing help solve commands' commands "$@"
-}
-(( $+functions[_amazeing__subcmd__play_commands] )) ||
-_amazeing__subcmd__play_commands() {
-    local commands; commands=()
-    _describe -t commands 'amazeing play commands' commands "$@"
 }
 (( $+functions[_amazeing__subcmd__report_commands] )) ||
 _amazeing__subcmd__report_commands() {

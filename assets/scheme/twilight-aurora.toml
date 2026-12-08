@@ -1,6 +1,6 @@
-color_bg = 0x04070a
-color_block = 0x182029
-color_open = 0x718aa5
+color_bg = 0x0b0e12
+color_block = 0x1b222c
+color_open = 0x728ba6
 color_visiting = 0xf4a5c3
 color_visiting_peak = 0xfffcea
 color_path = 0xffbf80

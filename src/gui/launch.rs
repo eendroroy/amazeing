@@ -17,7 +17,6 @@ pub(crate) enum Launch {
     Open,
     Build(Build),
     Solve(Solve),
-    Play(Play),
 }
 
 /// Fills the Build form; with both ends, makes the maze too.
@@ -44,24 +43,12 @@ pub(crate) struct Solve {
     pub(crate) stats: bool,
 }
 
-/// Sets the rules of a walk, and starts it once both ends are known.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Play {
-    pub(crate) code: Option<String>,
-    pub(crate) ends: Option<(Cell, Cell)>,
-    pub(crate) keys: Option<usize>,
-    pub(crate) chaser: Option<SolverKind>,
-    pub(crate) rival: Option<SolverKind>,
-    pub(crate) fog: Option<usize>,
-}
-
 impl App {
     pub(super) fn launch(&mut self, launch: Launch) {
         match launch {
             Launch::Open => {}
             Launch::Build(build) => self.launch_build(build),
             Launch::Solve(solve) => self.launch_solve(solve),
-            Launch::Play(play) => self.launch_play(play),
         }
     }
 
@@ -115,7 +102,7 @@ impl App {
         if let Some(ends) = solve.ends {
             self.pick_ends(ends);
         }
-        self.enter_tab(Tab::Build);
+        self.enter_tab();
         if solve.stats {
             self.window = Some(Window::Statistics);
         }
@@ -123,39 +110,6 @@ impl App {
             self.watch_solve();
         }
     }
-
-    fn launch_play(&mut self, play: Play) {
-        if let Some(code) = &play.code {
-            self.open_challenge(code);
-        }
-        self.tab = Tab::Play;
-        self.forms.play.keys = play.keys.unwrap_or(self.forms.play.keys);
-        self.forms.play.chaser = play.chaser.or(self.forms.play.chaser);
-        self.forms.play.rival = play.rival.or(self.forms.play.rival);
-        if let Some(radius) = play.fog {
-            self.forms.play.fog = true;
-            self.forms.play.radius = radius;
-        }
-        if let Some(ends) = play.ends {
-            self.pick_ends(ends);
-        }
-        let modes = self.modes();
-        if let Some(session) = &mut self.session {
-            session.game.modes = modes;
-        }
-        self.enter_tab(Tab::Build);
-        if let Some(session) = &mut self.session
-            && session.selection.endpoints().is_some()
-        {
-            session.start_play();
-            self.forms.play.recorded = false;
-        }
-    }
-}
-
-/// Why a challenge code cannot be opened, if it cannot.
-pub(crate) fn code_error(code: &str) -> Option<String> {
-    super::share::open_code(code).err()
 }
 
 #[cfg(test)]
@@ -240,28 +194,5 @@ mod tests {
         assert!(app.session.as_ref().unwrap().selection.endpoints().is_some());
         assert_eq!(app.race.as_ref().map(|race| race.lanes.len()), Some(3));
         assert!(matches!(app.window, Some(Window::Statistics)));
-    }
-
-    #[test]
-    fn play_starts_with_its_rules() {
-        let play = Play {
-            ends: Some(((0, 0), (4, 4))),
-            keys: Some(2),
-            chaser: Some(SolverKind::Bfs),
-            fog: Some(3),
-            ..Default::default()
-        };
-        let app = open_maze(Launch::Play(play));
-        let session = app.session.as_ref().unwrap();
-        assert_eq!(app.tab, Tab::Play);
-        assert!(session.game.play.is_some());
-        assert_eq!((session.game.modes.keys, session.game.modes.chaser), (2, Some(SolverKind::Bfs)));
-        assert!(app.forms.play.fog && app.forms.play.radius == 3);
-    }
-
-    #[test]
-    fn play_without_ends_waits_for_them() {
-        let app = open_maze(Launch::Play(Play::default()));
-        assert!(app.session.as_ref().unwrap().game.play.is_none());
     }
 }

@@ -286,7 +286,7 @@ mod tests {
             ..Default::default()
         };
         let look = Look {
-            theme: "parchment".to_owned(),
+            theme: "parchment-night".to_owned(),
             effects: Effects(vec![ArgEffect::FishEye, ArgEffect::Torch]),
             speed: 50.0,
             perimeter: true,
@@ -319,7 +319,7 @@ mod tests {
         assert_eq!(solve_old.weight, DEFAULT_WEIGHT);
         assert_eq!((create_old.seed, create_old.keep_seed), (0, false));
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
-        assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment", 50.0, true));
+        assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment-night", 50.0, true));
         assert_eq!(look_read.effects.0, look.effects.0);
 
         let mask = folder.join("mask.png");

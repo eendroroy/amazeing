@@ -29,7 +29,6 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--version', '--version', [CompletionResultType]::ParameterName, 'Print version')
             [CompletionResult]::new('build', 'build', [CompletionResultType]::ParameterValue, 'Open the window on Build')
             [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Open the window on Solve')
-            [CompletionResult]::new('play', 'play', [CompletionResultType]::ParameterValue, 'Open the window on Play')
             [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Write a new maze file, without opening a window')
             [CompletionResult]::new('report', 'report', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG or GIF, without opening a window')
@@ -63,20 +62,6 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--stats', '--stats', [CompletionResultType]::ParameterName, 'Open the statistics window')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
-            break
-        }
-        'amazeing;play' {
-            [CompletionResult]::new('--code', '--code', [CompletionResultType]::ParameterName, 'Open a shared challenge; it brings its own start and goal')
-            [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to start from')
-            [CompletionResult]::new('--goal', '--goal', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to reach')
-            [CompletionResult]::new('--keys', '--keys', [CompletionResultType]::ParameterName, 'Keys to collect before the goal counts')
-            [CompletionResult]::new('--chaser', '--chaser', [CompletionResultType]::ParameterName, 'Solver of an enemy that follows the walker')
-            [CompletionResult]::new('--rival', '--rival', [CompletionResultType]::ParameterName, 'Solver that walks against the player')
-            [CompletionResult]::new('--fog', '--fog', [CompletionResultType]::ParameterName, 'Show only the cells within this many steps of the walker')
-            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
-            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
             break
         }
         'amazeing;generate' {
@@ -120,7 +105,6 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing;help' {
             [CompletionResult]::new('build', 'build', [CompletionResultType]::ParameterValue, 'Open the window on Build')
             [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Open the window on Solve')
-            [CompletionResult]::new('play', 'play', [CompletionResultType]::ParameterValue, 'Open the window on Play')
             [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Write a new maze file, without opening a window')
             [CompletionResult]::new('report', 'report', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG or GIF, without opening a window')
@@ -131,9 +115,6 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;help;solve' {
-            break
-        }
-        'amazeing;help;play' {
             break
         }
         'amazeing;help;generate' {

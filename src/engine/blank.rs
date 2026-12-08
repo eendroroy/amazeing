@@ -39,12 +39,12 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
 }
 
 /// How far `node` lies from the middle row and column, squared.
-pub(crate) fn from_middle(maze: &Maze, node: Node) -> usize {
+fn from_middle(maze: &Maze, node: Node) -> usize {
     node.row.abs_diff(maze.rows() / 2).pow(2) + node.col.abs_diff(maze.cols() / 2).pow(2)
 }
 
 /// Blank cells whose neighbours are all blank too. Some generators can only start from one.
-pub(crate) fn inner_cells(maze: &Maze) -> Vec<Node> {
+fn inner_cells(maze: &Maze) -> Vec<Node> {
     let factory = NodeFactory::new(maze.rows(), maze.cols());
     (0..maze.rows() * maze.cols())
         .filter_map(|index| factory.at(index / maze.cols(), index % maze.cols()))

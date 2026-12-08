@@ -25,6 +25,7 @@ amazeing            # opens the app
 - [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
 - [Command line guide](docs/cli.md): opening the app on a view, and generating, reporting and exporting without a window, file formats and completions.
 - [Browser version](docs/web.md): building it and how it differs.
+- [Themes](docs/themes.md): every built-in theme, the scheme file format, how the window follows the theme, and the contrast rules.
 - [Sample mazes](assets/maze/README.md): the mazes built into the app, by size and shape, with a start and goal for each.
 - [Developer guide](docs/development.md): code layout, checks, coverage, benchmarks, shell completions, and adding
   algorithms, themes and sample mazes.
@@ -35,7 +36,6 @@ amazeing                                                   # open the app
 amazeing FILE.maze                                         # open the app on a maze
 amazeing build --rows 41 --cols 61 --start 0,0 --goal 40,60  # open Build and make a maze
 amazeing solve FILE.maze --start 0,0 --goal 40,60          # open Solve on a route
-amazeing play FILE.maze --start 0,0 --goal 40,60           # open Play and start the walk
 amazeing generate --rows 41 --cols 61 -o FILE.maze         # write a maze without a window
 amazeing report FILE.maze --start 0,0 --goal 40,60         # route and statistics
 amazeing export FILE.maze -o FILE.svg                      # draw a maze without a window
@@ -83,23 +83,21 @@ The default palette is **Twilight Aurora**, with blue passages, a pink visiting 
 and an amber path. Choose another under **View ▸ Theme**, or start with `--colors` (`-C`):
 
 ```sh
-amazeing --colors assets/scheme/parchment.toml assets/maze/included/demo-square-ring-5x5.maze
+amazeing --colors assets/scheme/parchment-night.toml assets/maze/included/demo-square-ring-5x5.maze
 ```
 
-There are sixteen themes, each a `.toml` file in `assets/scheme/`. Eleven are dark: `twilight-aurora`,
-`ocean-night`, `ember-night`, `forest-night`, `neon-grid`, `lava`, `deep-reef`, `aurora-pop`, `mono-amber`,
-`safe-night` and `high-contrast`. Five are light: `parchment`, `mist-blue`, `sage-day`, `safe-day` and `ink`.
+There are thirteen themes, all dark, each a `.toml` file in `assets/scheme/`: `twilight-aurora`, `ocean-night`,
+`ember-night`, `parchment-night`, `sage-night`, `mocha-pastel`, `rose-dusk`, `wave-ink`, `city-night`,
+`evergreen-night`, `fjord`, `safe-night` and `high-contrast`.
 All of them use soft colours, easy on the eyes, chosen so the trail, path and ends are still easy to tell apart.
-`safe-night` and `safe-day` keep them apart with red-green colour blindness too.
-`high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision. `ink` is for
-printing exports: white passages, black walls, greys for the search and a dark red path. With a light theme the app's
-panels and menus turn light too.
+`safe-night` keeps them apart with red-green colour blindness too.
+`high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision. A custom scheme
+with a light background turns the app's panels and menus light too.
 
-Every theme passes the same rules, checked by the tests (WCAG contrast ratios, and distances in OKLab colour space):
+Every theme passes the same rules ([listed in full](docs/themes.md#contrast-rules)), checked by the tests (WCAG contrast ratios, and distances in OKLab colour space):
 - passages and walls at least 4.5:1, which also holds for thin walls, drawn in the wall colour;
 - the visiting trail, its peak, the path and the ends each stand apart from passages, visited cells and one another;
-- mud and water differ from passages and from each other, and the heatmap's ends differ from walls and from each other;
-- the chaser's fixed red stands out against passages.
+- mud and water differ from passages and from each other, and the heatmap's ends differ from walls and from each other.
 
 Effects modify displayed colour and geometry while an animation runs. The effects compose:
 torch and glow shape the frontier's light and tint, chromatic wave adds soft moving brightness rings, and the

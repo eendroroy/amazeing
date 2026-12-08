@@ -46,9 +46,9 @@ fn default_heat_high() -> u32 {
 impl Default for ColorScheme {
     fn default() -> Self {
         Self {
-            color_bg: 0x04070a,
-            color_block: 0x182029,
-            color_open: 0x718aa5,
+            color_bg: 0x0b0e12,
+            color_block: 0x1b222c,
+            color_open: 0x728ba6,
             color_visiting: 0xf4a5c3,
             color_path: 0xffbf80,
             color_visiting_peak: 0xfffcea,
@@ -108,6 +108,17 @@ pub(crate) fn apart(a: u32, b: u32) -> f64 {
     x.iter().zip(y).map(|(x, y)| (x - y).powi(2)).sum::<f64>().sqrt()
 }
 
+/// A light scheme, for tests of how light custom schemes are drawn: no bundled theme is light.
+#[cfg(test)]
+pub(crate) fn light_example() -> ColorScheme {
+    toml::from_str(
+        "color_bg = 0xc3bbaa\ncolor_block = 0x3f2611\ncolor_open = 0xf4eee2\ncolor_visiting = 0x66b7b2\n\
+         color_visiting_peak = 0x84437f\ncolor_path = 0x59915b\ncolor_source = 0xa5a3e9\n\
+         color_destination = 0xefa464\ncolor_traversed = 0xd6be8d\ncolor_perimeter = 0x6a4f39\n",
+    )
+    .unwrap()
+}
+
 impl ColorScheme {
     /// Load a `ColorScheme` from a TOML file.
     pub(crate) fn load(path: &Path) -> Result<Self, String> {
@@ -153,7 +164,7 @@ mod tests {
     #[test]
     fn schemes_are_light_by_their_background() {
         assert!(!ColorScheme::default().is_light());
-        assert!(example_scheme("parchment").is_light());
+        assert!(light_example().is_light());
         assert!(luminance(0xffffff) > 0.999 && luminance(0x000000) == 0.0);
     }
 

@@ -14,7 +14,7 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
 
 - **Menu bar** (top): the **File**, **Edit** and **View** menus, the maze's file name (`Untitled` until it is saved,
   marked `(unsaved)` while it has changes), **Fit** and **?** (shortcuts).
-- **Side panel** (left): the **Build**, **Solve** and **Play** tabs, each with its main button at the bottom.
+- **Side panel** (left): the **Build** and **Solve** tabs, each with its main button at the bottom.
 - **Tools** (beside the panel): what a click or drag on the maze does.
 - **Canvas** (centre): the maze.
 - **Hint, playback and status** (bottom): what the current tool will do, pause, reset, speed, step count and messages,
@@ -27,7 +27,6 @@ Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the win
 
 | Tool | Click or drag | Key | Tabs |
 |---|---|---|---|
-| **Pan** | Moves the view | `H` | All |
 | **Start** | Sets the start; on a blank grid it adds or removes one | `S` | All |
 | **Goal** | Sets the goal | `G` | All |
 | **Open** | Opens cells; with `Shift`, blocks them | `O` | Build |
@@ -35,8 +34,8 @@ Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the win
 | **Mud**, **Water** | Paints open cells that [cost more to cross](terrain.md) | `M`, `A` | Build |
 | **Erase** | Removes mud and water | `E` | Build |
 
-`Shift`+click with **Start** sets the goal. With a drawing tool, pan with the right or middle button. The start and goal
-stay when you change tab. Tools are off during a walk.
+`Shift`+click with **Start** sets the goal. With **Start** or **Goal**, a drag pans; with a drawing tool, pan with the right or middle button. The start and goal
+stay when you change tab.
 
 ## Open a maze
 
@@ -98,8 +97,8 @@ See [Algorithms](algorithms.md) for how the generators differ.
 Use the drawing tools on **Build**. **Edit ▸ Undo** and **Redo** (`Ctrl`/`Cmd`+`Z`, with `Shift` to redo) go through the
 strokes one at a time. A start or goal that you wall over is removed.
 
-To draw from nothing, press **New blank grid** on Build and use **Open**. While unsaved drawing is on screen, changing
-the shape or size does not replace it.
+To draw from nothing, choose a shape and size on Build, then use **Open** on the blank grid. While unsaved drawing is on screen, changing
+the shape or size asks before replacing it.
 
 Only `a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search` and `jump-search` take the cost of mud and water
 into account; see [weighted terrain](terrain.md).
@@ -134,7 +133,7 @@ Solvers that use a heuristic show a **Heuristic** picker below them. It starts a
 safe on every shape too. `landmarks` also sees the walls and terrain and usually visits far fewer cells; it measures
 the maze the first time it is solved with it, which takes a few milliseconds, and keeps the result until the maze
 changes. The list shows the heuristics safe on the maze's shape
-first and the rest under **May overestimate on …**, and the form says when the chosen one may overestimate. The Build form offers none of `auto`, `geometric` and `landmarks`, so share codes always make the same
+first and the rest under **May overestimate on …**, and the form says when the chosen one may overestimate. The Build form offers none of `auto`, `geometric` and `landmarks`, so a seed always makes the same
 maze.
 
 `bidirectional-bfs` searches from both ends and finds a shortest route, on average after visiting fewer cells than
@@ -167,34 +166,6 @@ reached its route colour, and cells both reached the trail's peak colour. A lege
 the first count plus the last equals the chosen solver's **Visited**. **Watch** turns it off, so a race ends on its
 lanes' routes; pick it again afterwards.
 
-## Play
-
-On **Play**, set a start and a goal and click **Start**. Move by dragging over neighbouring open cells or with
-the arrow keys; right-drag pans. The walking options are under **Rules**. At the goal the app shows a shortest route and compares your moves with it. **Restart**
-begins again.
-
-- **This one:** the maze on screen, with a shared maze's own ends.
-
-- **Daily:** a 31 × 31 maze that is the same for everyone on one date (counted in UTC).
-- **Random:** a maze from the shape, size, method and options on Build, with its share of mud and water. The generator starts from a cell near the middle, and the mask is not used.
-- **Share code** copies a code for the maze; **Code…** opens one. A code of a maze made
-  by **Daily** or **Random** holds its settings and seed (it starts `r1`). Any other maze is written out cell by cell,
-  with the start and goal you picked (`m1`); on a large maze that code is long. A code from another release may give a
-  different maze if a generator has changed since.
-- **Fog** shows only the cells within **Sight** steps of you, walls or not. The whole maze returns at the goal. A maze with a code is
-  hidden before **Start** too, so that it cannot be studied off the clock.
-- **Time and best:** the clock starts with **Start**. The best time of each code is kept, between its own start and goal.
-  A browser keeps best times in its local storage.
-- **Keys to collect:** the goal counts only once every key is picked up. Keys lie in dead ends where there are enough.
-- **Chaser:** a red enemy follows you with the chosen solver. It moves when you do, after resting for ten moves, and
-  misses every third. When it reaches you, 10 seconds are added and it goes back to its lair to rest again, so a walk
-  can always be finished.
-- **Opponent:** a solver walks its route against you at **Pace** cells a second.
-- **Mud and water:** on a maze with terrain, the lowest total cost wins rather than the fewest moves.
-
-The same maze, start and goal always get the same keys and chaser. Best times are kept apart for each number of keys and
-chaser.
-
 ## Animations
 
 **Pause** / **Resume** (`Space`) holds a run, **Step** (`.`) advances a held run by one step, **Back** (`,`) takes the
@@ -224,8 +195,8 @@ Opening another maze or closing the window asks before discarding unsaved change
   theme's wall colour; wall cells are left out. Clicks still pick cells, wall cells included. The SVG, GIF and PNG
   exports follow it. **Wall thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
   (3 by default).
-- **View ▸ Theme:** sixteen built-in colour themes, eleven dark and then five light, plus `custom` when you start with
-  `--colors`. With a light theme the panels and menus turn light too.
+- **View ▸ Theme:** thirteen built-in dark colour themes, plus `custom` when you start with `--colors`. With a light
+  custom scheme the panels and menus turn light too. [Themes](themes.md) shows each one.
 - **View ▸ Effects:** `torch`, `fish-eye`, `glow`, `shockwave-pulse`, `gravity-well`, `chromatic-wave`. They can be
   combined and apply while an animation runs.
 - **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and View settings; click a name to
@@ -246,14 +217,13 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | Drag (right or middle drag with a drawing tool) | Pan |
 | Scroll or pinch | Zoom |
 | `0` | Fit the maze to the window |
-| `H`, `S`, `G`, `O`, `W`, `M`, `A`, `E` | Pick a [tool](#tools) |
+| `S`, `G`, `O`, `W`, `M`, `A`, `E` | Pick a [tool](#tools) |
 | `Shift`+click with Start | Set the goal |
 | Hold `F` / `Shift`+`F` on Solve | Drag the start / goal with the pointer |
 | `Space` | Watch (Build, Solve); pause or resume |
 | `.` | Take one step while paused |
 | `,` | Go back one step while paused |
 | `R` | Reset |
-| Arrow keys | Move (Play) |
 | `Ctrl`/`Cmd`+`S` | Save the maze |
 | `Ctrl`/`Cmd`+`I` | Save a PNG of the canvas |
 | `Ctrl`/`Cmd`+`Z`, with `Shift` | Undo, redo |

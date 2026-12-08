@@ -8,9 +8,9 @@ mod heat;
 mod mark;
 mod mask;
 mod order;
-mod play;
 mod playback;
 mod procedure;
+mod reach;
 mod selection;
 mod solving;
 mod stats;
@@ -18,19 +18,19 @@ mod stats;
 pub(crate) use blank::blank_maze;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use blank::middle_cell;
-pub(crate) use blank::{from_middle, inner_cells, start_cell};
+pub(crate) use blank::start_cell;
 pub(crate) use catalog::{generator_groups, solver_groups};
-pub(crate) use dispatch::{
-    DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze, solve_maze,
-};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use dispatch::solve_maze;
+pub(crate) use dispatch::{DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze};
 pub(crate) use generation::Generation;
 pub(crate) use heat::{Heat, HeatKind, heat};
 pub(crate) use mark::{Mark, Marks, Share};
 pub(crate) use mask::{apply_mask, load_mask};
 pub(crate) use order::{step_heads, visit_order};
-pub(crate) use play::{FOLLOWERS, Play, farthest_from, farthest_pair, place_chaser, place_keys, tour, visible};
 pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind};
+pub(crate) use reach::farthest_from;
 pub(crate) use selection::Selection;
 pub(crate) use solving::{LiveSolve, Solving};
 pub(crate) use stats::{MazeStats, SolveReport, maze_stats, ratio, solve_report};

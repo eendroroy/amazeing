@@ -23,7 +23,7 @@ impl ArgHeuristic {
         self.kind().safe_on(shape)
     }
 
-    /// Whether a generator may use it. Generated mazes, and so share codes, must not depend on floating-point layout
+    /// Whether a generator may use it. Generated mazes must not depend on floating-point layout
     /// or on which heuristic `auto` picks.
     pub fn for_generators(&self) -> bool {
         !matches!(self, ArgHeuristic::Geometric | ArgHeuristic::Auto | ArgHeuristic::Landmarks)

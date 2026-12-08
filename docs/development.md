@@ -7,7 +7,7 @@ How the code is laid out, how to build and check it, and how to add algorithms, 
 ## Setup
 
 - Rust 1.95 or newer (`rust-version` in `Cargo.toml`), edition 2024.
-- For the browser build: `rustup target add wasm32-unknown-unknown` and [Trunk](https://trunkrs.dev).
+- For the browser build: `rustup target add wasm32-unknown-unknown` and `Trunk`.
 - For the scheme generator test: Node 22.
 - For coverage: `cargo install cargo-llvm-cov` and `rustup component add llvm-tools-preview`.
 
@@ -30,7 +30,7 @@ everything else is internal.
 | `src/maze/generator/`, `src/maze/solver/` | Algorithms by family; each public `foo` / `foo_stream` pair comes from the `forms!` macro |
 | `src/engine/` | Run logic shared by every front end: the algorithm catalog, dispatch, stepped runs, playback, stats, heatmaps, play |
 | `src/geometry/` | Where each cell is drawn, as plain points, for every shape; thin walls |
-| `src/gui/` | The `eframe` app: panels, menus, canvas, races, play, themes, presets, settings |
+| `src/gui/` | The `eframe` app: panels, menus, canvas, races, themes, presets, settings |
 | `src/app/`, `src/cli/` | The command line: arguments, colour files, completions, and the `generate`, `report` and `export` commands |
 | `src/svg.rs`, `src/raster.rs`, `src/animation.rs` | SVG, PNG and GIF output without a window |
 | `src/file.rs` | Reading and writing `.maze` files |
@@ -89,9 +89,8 @@ date. How users install them is in the [command line guide](cli.md#shell-complet
 
 ## Rules that are easy to break
 
-- **Share codes and the daily maze.** A code stores a seed (`src/gui/share.rs`), and the maze behind it is whatever
-  the generator draws from that seed. A change to a generator that reorders its random draws changes the maze behind
-  every code already shared. Compare generated mazes for fixed seeds before and after any generator change.
+- **Seeds.** A maze is whatever the generator draws from its seed. A change to a generator that reorders its random
+  draws changes the maze behind every seed already used. Compare generated mazes for fixed seeds before and after any generator change.
   `Random` (`src/maze/random.rs`) is kept in the project rather than taken from `rand` for the same reason.
 - **Public API.** A change to `pub mod maze` that breaks callers needs a minor-version bump and a **Breaking** entry
   in the CHANGELOG.
@@ -120,9 +119,9 @@ and check that both give the same result, so a new row is covered at once.
 
 1. Add `assets/scheme/NAME.toml` with every field, including `color_mud`, `color_water`, `color_heat_low` and
    `color_heat_high`. The generator page (`assets/scheme-generator.html`) makes palettes that pass the rules.
-2. Add the name to `BUNDLED` in `src/gui/themes.rs`: dark themes first, then light ones from `FIRST_LIGHT`.
+2. Add the name to `BUNDLED` in `src/gui/themes.rs`. Built-in themes are all dark; a test checks it.
 3. Run `cargo test --lib themes` and the Node test. Both check every bundled theme against the same contrast and
-   colour-distance rules, which the README's colour section describes. A theme is light when its background's
+   colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
 
 ## Adding a sample maze

@@ -20,9 +20,6 @@ pub(super) fn color(hex: u32) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-/// Red in every theme, so that a chaser is never mistaken.
-pub(super) const ENEMY: u32 = 0xe5_39_35;
-
 /// Shades between the newest visited cell and older ones, by trace rank.
 const GRADIENT_STEPS: f32 = crate::maze::steps::SHOWN_DEPTH as f32;
 
@@ -63,10 +60,6 @@ pub(super) struct View {
 pub(super) enum Pin {
     Start,
     Goal,
-    Key,
-    Rival,
-    Chaser,
-    Walker,
 }
 
 /// The radius of a pin on screen, in points.
@@ -91,8 +84,6 @@ pub(super) struct Canvas {
     polygons: Vec<Vec<Point>>,
     /// What is highlighted on every cell, row by row.
     marks: Vec<Option<Mark>>,
-    /// Cells hidden by fog, row by row; empty when everything is shown.
-    hidden: Vec<bool>,
     /// Where the current paint stroke was last seen.
     stroke: Option<Pos2>,
     scheme: ColorScheme,
@@ -149,7 +140,6 @@ impl Canvas {
         Self {
             maze,
             marks,
-            hidden: vec![],
             stroke: None,
             scheme: scheme.clone(),
             size: vec2(width as f32, height as f32),
@@ -194,12 +184,7 @@ impl Canvas {
         }
     }
 
-    fn is_hidden(&self, index: usize) -> bool {
-        self.hidden.get(index) == Some(&true)
-    }
-
-    /// Finds the walls again around `cells` and their neighbours. A cell under fog has none,
-    /// and none is drawn toward it, so that fog gives nothing away.
+    /// Finds the walls again around `cells` and their neighbours.
     fn refresh_walls(&mut self, cells: impl IntoIterator<Item = usize>) {
         let Some(mut thin) = self.thin.take() else {
             return;
@@ -212,10 +197,10 @@ impl Canvas {
         changed.dedup();
         let cols = self.maze.cols();
         let drawn = |cell: usize| matches!(self.maze.data[cell / cols][cell % cols], OPEN | BLOCK);
-        let covers = |cell: usize| drawn(cell) && (self.is_hidden(cell) || self.passage(cell));
+        let covers = |cell: usize| drawn(cell) && self.passage(cell);
         let mut moved = false;
         for cell in changed {
-            let walls = if drawn(cell) && self.passage(cell) && !self.is_hidden(cell) {
+            let walls = if covers(cell) {
                 walls::cell_walls(&thin.outlines, &thin.neighbours[cell], cell, covers, 1.0)
             } else {
                 vec![]
@@ -253,19 +238,6 @@ impl Canvas {
         self.marks.fill(None);
         self.repaint_all();
         self.refresh_walls(0..self.polygons.len());
-    }
-
-    /// Shows only the cells marked true; none shows everything.
-    pub(super) fn set_fog(&mut self, visible: Option<Vec<bool>>) {
-        let hidden: Vec<bool> = visible.into_iter().flatten().map(|seen| !seen).collect();
-        if hidden != self.hidden {
-            let changed: Vec<usize> = (0..self.polygons.len())
-                .filter(|&i| hidden.get(i).copied().unwrap_or(false) != self.is_hidden(i))
-                .collect();
-            self.hidden = hidden;
-            self.repaint_all();
-            self.refresh_walls(changed);
-        }
     }
 
     pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
@@ -340,7 +312,6 @@ impl Canvas {
         let (row, col) = (index / cols, index % cols);
         let cell = self.maze.data[row][col];
         match self.marks[index] {
-            _ if self.is_hidden(index) => color(self.scheme.color_block),
             // Thin walls leave everything but the passages to the background.
             _ if self.thin.is_some() && !self.passage(index) => color(self.scheme.color_bg),
             // Unmarked open ground shows its terrain.
@@ -521,8 +492,7 @@ impl Canvas {
     }
 
     /// Draws the pins at their cells' centres, outlined in black or white, whichever stands out
-    /// from the theme's background, so that they read on any cell. A pin under fog is left out,
-    /// except the walker's.
+    /// from the theme's background, so that they read on any cell.
     ///
     /// A cell with room for a whole pin, outline and all, holds it. A smaller cell is filled in a
     /// lighter shade of the pin's colour instead, inside a border that shifts between that colour
@@ -534,9 +504,6 @@ impl Canvas {
         let mut shifting = false;
         for &(node, pin) in pins {
             let index = node.row * self.maze.cols() + node.col;
-            if self.is_hidden(index) && pin != Pin::Walker {
-                continue;
-            }
             if self.room(node) * PIN_SHARE >= PIN_RADIUS + PIN_OUTLINE {
                 let at = self.to_screen(origin, self.centre_of(node));
                 self.draw_pin(painter, at, pin, PIN_RADIUS, edge);
@@ -563,10 +530,6 @@ impl Canvas {
         match pin {
             Pin::Start => color(self.scheme.color_source),
             Pin::Goal => color(self.scheme.color_destination),
-            Pin::Key => fill(&self.scheme, OPEN, Some(Mark::Key)),
-            Pin::Rival => fill(&self.scheme, OPEN, Some(Mark::Rival)),
-            Pin::Chaser => color(ENEMY),
-            Pin::Walker => color(self.scheme.color_visiting_peak),
         }
     }
 
@@ -581,22 +544,13 @@ impl Canvas {
             painter.circle_stroke(at, middle, Stroke::new(width, paint));
         };
         match pin {
-            Pin::Start | Pin::Chaser => {
+            Pin::Start => {
                 painter.circle(at, radius, paint, outline);
             }
             Pin::Goal => {
                 // A target: a ring and a dot, unlike the start's solid disc.
                 band((radius * 0.4).max(2.0));
                 painter.circle(at, radius * 0.35, paint, outline);
-            }
-            Pin::Key => {
-                let size = radius * 0.9;
-                let corners = [vec2(0.0, -size), vec2(size, 0.0), vec2(0.0, size), vec2(-size, 0.0)];
-                painter.add(Shape::convex_polygon(corners.map(|c| at + c).to_vec(), paint, outline));
-            }
-            Pin::Rival => band(radius * 0.4),
-            Pin::Walker => {
-                painter.circle(at, radius, paint, Stroke::new(2.0, edge));
             }
         }
     }
@@ -619,8 +573,7 @@ impl Canvas {
         painter.add(Shape::mesh(mesh));
         let phase = (time / SHIFT_PERIOD * std::f64::consts::TAU).sin() * 0.5 + 0.5;
         let border = mix(paint, edge, phase as f32);
-        let width = if pin == Pin::Walker { 2.0 } else { 1.5 };
-        painter.add(Shape::closed_line(points, Stroke::new(width, border)));
+        painter.add(Shape::closed_line(points, Stroke::new(1.5, border)));
     }
 
     /// Whether a cell is one of a circular maze's ring cells, which are not convex.
@@ -791,9 +744,6 @@ fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
         Mark::Traversed => color(scheme.color_traversed),
         Mark::Path => color(scheme.color_path),
         Mark::BestPath => shade(color(scheme.color_path), scheme),
-        Mark::Key => shade(color(scheme.color_destination), scheme),
-        Mark::Enemy => color(ENEMY),
-        Mark::Rival => shade(color(scheme.color_source), scheme),
         Mark::Heat(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
         // The trail, the route and the trail's peak, which every theme keeps apart from each other
         // and from passages and walls.
@@ -899,27 +849,21 @@ mod tests {
     }
 
     #[test]
-    fn shaded_marks_stand_apart_from_passages_walls_and_their_own_colour_in_every_theme() {
+    fn the_best_path_stands_apart_from_passages_walls_and_the_path_in_every_theme() {
         let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
         for name in crate::gui::themes::names() {
             let scheme = crate::gui::themes::bundled(name).unwrap();
-            for (mark, base) in [
-                (Mark::BestPath, scheme.color_path),
-                (Mark::Key, scheme.color_destination),
-                (Mark::Rival, scheme.color_source),
-            ] {
-                let shade = hex(fill(&scheme, OPEN, Some(mark)));
-                assert!(cli::contrast(shade, scheme.color_open) >= 2.0, "{name} {mark:?} on passages");
-                assert!(cli::contrast(shade, scheme.color_block) >= 2.0, "{name} {mark:?} by walls");
-                assert!(apart(shade, base) >= 0.08, "{name} {mark:?} against its own colour");
-            }
+            let shade = hex(fill(&scheme, OPEN, Some(Mark::BestPath)));
+            assert!(cli::contrast(shade, scheme.color_open) >= 2.0, "{name} on passages");
+            assert!(cli::contrast(shade, scheme.color_block) >= 2.0, "{name} by walls");
+            assert!(apart(shade, scheme.color_path) >= 0.08, "{name} against the path");
         }
         // Dark schemes keep their lighter shades; light ones darken a colour that is lighter than walls.
         let twilight = crate::gui::themes::bundled("twilight-aurora").unwrap();
-        let parchment = crate::gui::themes::bundled("parchment").unwrap();
-        let key = |scheme: &ColorScheme| hex(fill(scheme, OPEN, Some(Mark::Key)));
-        assert!(cli::contrast(key(&twilight), 0xffffff) < cli::contrast(twilight.color_destination, 0xffffff));
-        assert!(cli::contrast(key(&parchment), 0xffffff) > cli::contrast(parchment.color_destination, 0xffffff));
+        let parchment = cli::light_example();
+        let best = |scheme: &ColorScheme| hex(fill(scheme, OPEN, Some(Mark::BestPath)));
+        assert!(cli::contrast(best(&twilight), 0xffffff) < cli::contrast(twilight.color_path, 0xffffff));
+        assert!(cli::contrast(best(&parchment), 0xffffff) > cli::contrast(parchment.color_path, 0xffffff));
     }
 
     #[test]
@@ -1032,8 +976,6 @@ mod tests {
         assert_fresh(&mut canvas, origin, "a cell made void");
         canvas.set_terrain((1, 3), Terrain::Mud);
         assert_fresh(&mut canvas, origin, "terrain");
-        canvas.set_fog(Some((0..20).map(|i| i % 3 != 0).collect()));
-        assert_fresh(&mut canvas, origin, "fog");
         let other = ColorScheme {
             color_open: 0x12_34_56,
             ..scheme.clone()
@@ -1172,7 +1114,7 @@ mod tests {
     }
 
     #[test]
-    fn thin_walls_follow_carved_cells_and_hide_under_fog() {
+    fn thin_walls_follow_carved_cells() {
         let scheme = ColorScheme::default();
         let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 5, 5, BLOCK), &scheme);
         canvas.set_thin(true);
@@ -1193,12 +1135,7 @@ mod tests {
         };
         // The middle cell has walls above and below; the last one has three.
         assert_eq!(edge(&canvas), (2, 3));
-        canvas.set_fog(Some(vec![true, true, false]));
-        // Fog shows no wall toward a hidden cell, and none around it.
-        assert_eq!(edge(&canvas), (2, 0));
         canvas.set_cell((0, 2), BLOCK);
-        assert_eq!(edge(&canvas), (2, 0));
-        canvas.set_fog(None);
         assert_eq!(edge(&canvas), (3, 0));
 
         // A new thickness draws the bars again, that thick.
@@ -1225,16 +1162,6 @@ mod tests {
         assert_eq!(canvas.fills(), [color(scheme.color_open), color(scheme.color_mud)]);
         canvas.apply(&[(canvas.node(0, 1).unwrap(), Mark::Path)]);
         assert_eq!(canvas.fills()[1], color(scheme.color_path));
-    }
-
-    #[test]
-    fn fog_hides_cells_until_lifted() {
-        let scheme = ColorScheme::default();
-        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 2, OPEN), &scheme);
-        canvas.set_fog(Some(vec![true, false]));
-        assert_eq!(canvas.fills(), [color(scheme.color_open), color(scheme.color_block)]);
-        canvas.set_fog(None);
-        assert_eq!(canvas.fills(), [color(scheme.color_open); 2]);
     }
 
     #[test]

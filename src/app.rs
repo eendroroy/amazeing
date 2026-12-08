@@ -29,7 +29,6 @@ pub fn run() {
     match args.command.clone() {
         Some(ArgCommand::Build(command)) => window::build(&args, command),
         Some(ArgCommand::Solve(command)) => window::solve(&args, command),
-        Some(ArgCommand::Play(command)) => window::play(&args, command),
         Some(ArgCommand::Generate(command)) => generate::run(command),
         Some(ArgCommand::Report(command)) => report::run(command),
         Some(ArgCommand::Export(command)) => export::run(&args, command),

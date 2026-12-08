@@ -24,7 +24,7 @@ The GitHub Pages workflow publishes it under `/app/`.
   cell shapes. Drop your own `.maze` file on the page to open it.
 - Saving a maze, SVG, PNG or GIF downloads the file.
 - Presets, system file dialogs and mask paths are not available.
-- Best times on the Play tab, with the theme in use when one is set, are kept in the browser's local storage.
+- The theme in use is kept in the browser's local storage.
 - There are no background threads. Animated runs are worked out as they are shown, as on the desktop, but showing a
   solve at once and searching for all paths can pause the page on a large maze.
 - There is no command line.

@@ -2,17 +2,14 @@
 //! Holds no widgets, so it can be tested without a window.
 
 use crate::cli::ColorScheme;
-use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::{
-    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Outcome, Play, Progress, Selection, SolveOptions,
-    SolveReport, SolverKind, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats,
-    place_chaser, place_keys, solve_maze, solve_report, tour, visible,
+    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Outcome, Progress, Selection, SolveOptions,
+    SolveReport, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats, solve_report,
 };
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::{Canvas, Pin};
 use crate::gui::history::History;
-use crate::maze::heuristics::Heuristic;
-use crate::maze::{Maze, Node, OPEN, Rank, Terrain, UnitShape, VOID};
+use crate::maze::{Maze, Node, OPEN, Terrain, UnitShape, VOID};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use web_time::Instant;
@@ -20,33 +17,6 @@ use web_time::Instant;
 /// How long one frame may spend taking steps. A run is worked out as it is shown, so this keeps
 /// the window responsive when steps are slow.
 pub(super) const FRAME_BUDGET: Duration = Duration::from_millis(12);
-
-/// Time added to a walk for each time the chaser reaches the walker.
-pub(super) const CATCH_PENALTY: Duration = Duration::from_secs(10);
-
-/// What a walk is made harder with.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(super) struct Modes {
-    /// Keys to collect before the destination counts.
-    pub(super) keys: usize,
-    /// The solver of an enemy that follows the walker.
-    pub(super) chaser: Option<SolverKind>,
-    /// The solver walking against the player, and its cells per second.
-    pub(super) rival: Option<(SolverKind, u32)>,
-}
-
-/// The walk of the rival solver.
-struct Rival {
-    way: Vec<Node>,
-    pace: u32,
-    at: usize,
-}
-
-impl Rival {
-    fn arrived(&self) -> bool {
-        self.at + 1 >= self.way.len()
-    }
-}
 
 /// A cell, its value and its terrain as they were before being painted.
 type Before = ((usize, usize), i8, Terrain);
@@ -109,23 +79,6 @@ impl Default for RunView {
     }
 }
 
-/// A walk by hand and what makes it harder.
-#[derive(Default)]
-pub(super) struct PlayState {
-    /// A walk by hand between the picked cells.
-    pub(super) play: Option<Play>,
-    /// When the walk began and, once it reached the goal, how long it took.
-    pub(super) clock: Option<(Instant, Option<Duration>)>,
-    pub(super) modes: Modes,
-    /// Where the walker has been.
-    trail: Vec<Node>,
-    rival: Option<Rival>,
-    /// How many steps around the walker can be seen; none shows the whole maze.
-    fog: Option<usize>,
-    /// The code of this maze and the ends it is meant to be played between.
-    pub(super) challenge: Option<(String, Node, Node)>,
-}
-
 pub(super) struct Session {
     pub(super) canvas: Canvas,
     /// The file the maze was loaded from or last saved to.
@@ -139,7 +92,6 @@ pub(super) struct Session {
     pub(super) unsaved: bool,
     pub(super) editor: Editor,
     pub(super) view: RunView,
-    pub(super) game: PlayState,
     /// Cached statistics of the maze; cleared when it changes.
     stats: Option<MazeStats>,
     pub(super) message: Option<String>,
@@ -156,7 +108,6 @@ impl Session {
             unsaved: false,
             editor: Editor::default(),
             view: RunView::default(),
-            game: PlayState::default(),
             stats: None,
             message: None,
         }
@@ -187,119 +138,11 @@ impl Session {
         Ok(session)
     }
 
-    /// Starts walking from the source towards the destination.
-    pub(super) fn start_play(&mut self) {
-        let Some((source, destination)) = self.selection.endpoints() else {
-            return;
-        };
-        if self.draft {
-            return;
-        }
-        self.stop();
-        let maze = &self.canvas.maze;
-        let mut play = Play::new(source, destination);
-        // The same maze and ends always get the same keys and chaser.
-        let place = |node: Node| (node.row * maze.cols() + node.col) as u32;
-        let seed = place(source).wrapping_mul(31).wrapping_add(place(destination));
-        play.keys = place_keys(maze, source, destination, self.game.modes.keys, seed);
-        play.chaser = self
-            .game
-            .modes
-            .chaser
-            .and_then(|solver| place_chaser(maze, solver, source, destination, seed));
-        if let Some((solver, pace)) = self.game.modes.rival {
-            match tour(maze, solver, source, &play.keys, destination) {
-                Some(way) => self.game.rival = Some(Rival { way, pace, at: 0 }),
-                None => {
-                    self.message = Some(format!("{solver} finds no way through this maze."));
-                    return;
-                }
-            }
-        }
-        self.game.play = Some(play);
-        self.game.clock = Some((Instant::now(), None));
-        self.draw_play();
-    }
-
-    /// Whether the clock of a walk is still going.
-    pub(super) fn walking(&self) -> bool {
-        self.game.play.is_some() && self.game.clock.is_some_and(|(_, taken)| taken.is_none())
-    }
-
-    /// Moves the rival to where it is `seconds` into the walk.
-    pub(super) fn rival_after(&mut self, seconds: f64) {
-        if !self.walking() {
-            return;
-        }
-        let Some(rival) = &mut self.game.rival else { return };
-        let at = ((seconds * f64::from(rival.pace)) as usize).min(rival.way.len().saturating_sub(1));
-        if at == rival.at {
-            return;
-        }
-        rival.at = at;
-        if rival.arrived() {
-            self.message = Some("The solver arrived first. Finish if you like.".to_owned());
-        }
-        self.draw_play();
-    }
-
-    /// What to draw over the maze at a size that shows at any zoom: the ends and, in a walk, the
-    /// keys, the rival, the chaser and the walker, in that order.
+    /// What to draw over the maze at a size that shows at any zoom: the ends.
     pub(super) fn pins(&self) -> Vec<(Node, Pin)> {
         let mut pins: Vec<_> = self.selection.sources.iter().map(|&node| (node, Pin::Start)).collect();
         pins.extend(self.selection.destination.map(|node| (node, Pin::Goal)));
-        if let Some(play) = &self.game.play {
-            pins.extend(play.keys.iter().map(|&node| (node, Pin::Key)));
-            let rival = self.game.rival.as_ref().and_then(|r| r.way.get(r.at));
-            pins.extend(rival.map(|&node| (node, Pin::Rival)));
-            pins.extend(play.chaser.map(|chaser| (chaser.position, Pin::Chaser)));
-            pins.push((play.position, Pin::Walker));
-        }
         pins
-    }
-
-    /// Colours the walk as it stands.
-    fn draw_play(&mut self) {
-        let Some(play) = &self.game.play else { return };
-        let mut marks = self.selection.marks();
-        marks.extend(self.game.trail.iter().map(|&node| (node, Mark::Traversed)));
-        marks.extend(play.keys.iter().map(|&node| (node, Mark::Key)));
-        marks.extend(
-            self.game
-                .rival
-                .as_ref()
-                .and_then(|r| r.way.get(r.at))
-                .map(|&node| (node, Mark::Rival)),
-        );
-        marks.extend(play.chaser.map(|chaser| (chaser.position, Mark::Enemy)));
-        marks.push((play.position, Mark::Visiting(Rank::MAX)));
-        self.canvas.reset_colors();
-        self.canvas.apply(&marks);
-        self.show_fog();
-    }
-
-    /// A maze that came with its own ends, ready to be played.
-    pub(super) fn challenge(maze: Maze, code: String, start: Node, goal: Node, scheme: &ColorScheme) -> Self {
-        let mut session = Self::new(Canvas::new(maze, scheme), None, false);
-        session.game.challenge = Some((code, start, goal));
-        session.unsaved = true;
-        session.pick_challenge_ends();
-        session
-    }
-
-    pub(super) fn pick_challenge_ends(&mut self) {
-        let Some((_, start, goal)) = &self.game.challenge else { return };
-        self.selection = Selection {
-            sources: vec![*start],
-            destination: Some(*goal),
-        };
-        self.stop();
-    }
-
-    /// The code, if the picked ends are the ones it gives.
-    pub(super) fn challenged(&self) -> Option<&str> {
-        let (code, start, goal) = self.game.challenge.as_ref()?;
-        (self.selection.endpoints() == Some((*start, *goal))).then_some(code)
     }
 
     /// Lets a blank grid be drawn on by hand instead of generated.
@@ -309,126 +152,6 @@ impl Session {
             self.draft = false;
             self.unsaved = true;
             self.editor.edited = true;
-        }
-    }
-
-    pub(super) fn set_fog(&mut self, radius: Option<usize>) {
-        if self.game.fog != radius {
-            self.game.fog = radius;
-            self.show_fog();
-        }
-    }
-
-    /// Hides what the walker cannot see. The whole maze returns at the goal.
-    fn show_fog(&mut self) {
-        // A shared maze is hidden before the walk too, so it cannot be studied off the clock.
-        let waiting = self.challenged().and(self.selection.source());
-        let eye = match &self.game.play {
-            Some(play) => (!play.is_won()).then_some(play.position),
-            None => waiting,
-        };
-        let seen = eye
-            .zip(self.game.fog)
-            .map(|(cell, radius)| visible(&self.canvas.maze, cell, radius));
-        self.canvas.set_fog(seen);
-    }
-
-    /// Moves the walker onto a neighbouring open cell.
-    pub(super) fn play_to(&mut self, (row, col): (usize, usize)) {
-        let Some(to) = self.canvas.node(row, col) else { return };
-        let Some(play) = &mut self.game.play else { return };
-        let before = play.caught;
-        let Some(left) = play.step(&self.canvas.maze, to) else { return };
-        let (won, moves, cost) = (play.is_won(), play.moves, play.cost);
-        let locked = to == play.destination && !play.keys.is_empty();
-        let keys = play.keys.len();
-        let caught = play.caught > before;
-        self.game.trail.push(left);
-        self.draw_play();
-        if locked {
-            self.message = Some(format!("Locked: {keys} keys left."));
-        }
-        if caught {
-            self.message = Some("Caught! 10 s added; the chaser is back in its lair.".to_owned());
-        }
-        if won {
-            self.finish_play(moves, cost);
-        }
-    }
-
-    /// Stops the clock, shows the best route and says how the walk compares with it.
-    fn finish_play(&mut self, moves: usize, cost: u32) {
-        self.stop_clock();
-        let beaten = self.game.rival.as_ref().map(Rival::arrived);
-        let caught = self.game.play.as_ref().map_or(0, |play| play.caught);
-        let maze = &self.canvas.maze;
-        let Some((source, destination)) = self.selection.endpoints() else {
-            return;
-        };
-        let route = |solver| {
-            let options = SolveOptions {
-                solver,
-                heuristic: Heuristic::Dijkstra,
-                weight: DEFAULT_WEIGHT,
-                all_paths: false,
-                max_paths: 0,
-                heatmap: None,
-            };
-            solve_maze(maze, source, destination, &options)
-        };
-        let shortest = route(SolverKind::Bfs);
-        // Every route includes both ends, so moves are one fewer than cells.
-        let best = shortest.len().saturating_sub(1);
-        let (shown, message) = if maze.has_terrain() {
-            // On costly ground the cheapest route wins, however long it is.
-            let cheapest = route(SolverKind::AStar);
-            let least: u32 = cheapest.iter().skip(1).map(|n| maze.terrain(n.row, n.col).cost()).sum();
-            (cheapest, format!("Reached at a cost of {cost}; the cheapest route costs {least}."))
-        } else {
-            (shortest, format!("Reached in {moves} moves; the shortest takes {best}."))
-        };
-        let marks: Vec<_> = shown
-            .iter()
-            .filter(|node| !self.selection.is_pinned(**node))
-            .map(|&node| (node, Mark::Path))
-            .collect();
-        self.canvas.apply(&marks);
-        let mut message = match beaten {
-            Some(true) => format!("{message} The solver was there first."),
-            Some(false) => format!("{message} You beat the solver."),
-            None => message,
-        };
-        if caught > 0 {
-            message += &format!(" Caught {caught} times.");
-        }
-        self.message = Some(message);
-    }
-
-    fn stop_clock(&mut self) {
-        if let Some((started, taken)) = &mut self.game.clock {
-            let caught = self.game.play.as_ref().map_or(0, |play| play.caught);
-            *taken = Some(started.elapsed() + CATCH_PENALTY * caught as u32);
-        }
-    }
-
-    /// Moves towards the neighbour lying closest to the direction `(x, y)` on screen.
-    pub(super) fn play_towards(&mut self, (x, y): (f32, f32)) {
-        let Some(play) = &self.game.play else { return };
-        let maze = &self.canvas.maze;
-        let from = self.canvas.centre_of(play.position);
-        let best = play
-            .position
-            .neighbours_open_iter(maze, &maze.unit_shape)
-            .map(|node| {
-                let to = self.canvas.centre_of(node);
-                let (dx, dy) = (to.0 - from.0, to.1 - from.1);
-                ((dx * x + dy * y) / dx.hypot(dy).max(f32::EPSILON), node)
-            })
-            // Cells more than about 70 degrees off are not "that way".
-            .filter(|(alignment, _)| *alignment > 0.35)
-            .max_by(|a, b| a.0.total_cmp(&b.0));
-        if let Some((_, node)) = best {
-            self.play_to((node.row, node.col));
         }
     }
 
@@ -572,7 +295,6 @@ impl Session {
         self.canvas.set_cell((row, col), value);
         self.canvas.set_terrain((row, col), terrain);
         self.stats = None;
-        self.game.challenge = None;
         self.unsaved = true;
         self.editor.edited = true;
     }
@@ -627,7 +349,6 @@ impl Session {
         }
         self.stop();
         self.stats = None;
-        self.game.challenge = None;
         self.unsaved = true;
         self.editor.edited = true;
         back
@@ -655,14 +376,8 @@ impl Session {
         self.view.report = None;
         self.view.compared.clear();
         self.view.heat.clear();
-        self.game.play = None;
-        self.game.clock = None;
-        self.game.trail.clear();
-        self.game.rival = None;
-        self.canvas.set_fog(None);
         self.message = None;
         self.redraw();
-        self.show_fog();
     }
 
     pub(super) fn clear_selection(&mut self) {
@@ -916,7 +631,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{GeneratorKind, HeatKind};
+    use crate::engine::{DEFAULT_WEIGHT, GeneratorKind, HeatKind, SolverKind};
     use crate::file::load_maze_from_file;
     use crate::maze::BLOCK;
     use crate::maze::node::WeightDirection;
@@ -1138,76 +853,6 @@ mod tests {
         session.paint((2, 2), BLOCK, Terrain::Plain);
         assert!(session.view.report.is_none() && session.view.heat.is_empty());
         assert_eq!(session.maze_stats().unwrap().open, 11);
-    }
-
-    #[test]
-    fn a_walk_counts_moves_and_compares_with_the_shortest() {
-        let maze = Maze::new(UnitShape::Square, 3, 3, OPEN);
-        let mut session = Session::open(PathBuf::from("x.maze"), maze, &ColorScheme::default());
-        session.start_play();
-        assert!(session.game.play.is_none());
-        session.pick_for_solving((0, 0), false, SOLVE);
-        session.pick_for_solving((0, 2), true, SOLVE);
-        session.start_play();
-        session.play_towards((0.0, -1.0));
-        assert_eq!(session.game.play.as_ref().unwrap().moves, 0, "nothing above");
-        session.play_towards((0.0, 1.0));
-        session.play_to((1, 1));
-        session.play_to((0, 1));
-        session.play_towards((1.0, 0.0));
-        let play = session.game.play.as_ref().unwrap();
-        assert!(play.is_won() && play.moves == 4);
-        assert_eq!(session.message.as_deref(), Some("Reached in 4 moves; the shortest takes 2."));
-        session.stop();
-        assert!(session.game.play.is_none());
-    }
-
-    #[test]
-    fn a_challenge_is_timed_and_terrain_is_judged_by_cost() {
-        let mut maze = Maze::new(UnitShape::Square, 2, 3, OPEN);
-        maze.set_terrain(0, 1, Terrain::Water);
-        let f = crate::maze::NodeFactory::new(2, 3);
-        let (start, goal) = (f.at(0, 0).unwrap(), f.at(0, 2).unwrap());
-        let mut session = Session::challenge(maze, "code".to_owned(), start, goal, &ColorScheme::default());
-        assert_eq!(session.challenged(), Some("code"));
-        session.set_fog(Some(1));
-        session.start_play();
-        session.play_to((0, 1));
-        assert!(session.game.clock.unwrap().1.is_none());
-        session.play_to((0, 2));
-        assert!(session.game.clock.unwrap().1.is_some());
-        assert_eq!(session.message.as_deref(), Some("Reached at a cost of 11; the cheapest route costs 4."));
-
-        session.pick_for_solving((1, 0), false, SOLVE);
-        assert_eq!(session.challenged(), None, "other ends are another walk");
-        session.pick_challenge_ends();
-        assert_eq!(session.challenged(), Some("code"));
-        session.paint((1, 1), BLOCK, Terrain::Plain);
-        assert!(session.game.challenge.is_none(), "a changed maze no longer matches the code");
-    }
-
-    #[test]
-    fn keys_a_chaser_and_a_rival_are_set_up_and_shown() {
-        let maze = Maze::new(UnitShape::Square, 8, 8, OPEN);
-        let mut session = Session::open(PathBuf::from("x.maze"), maze, &ColorScheme::default());
-        session.pick_for_solving((0, 0), false, SOLVE);
-        session.pick_for_solving((0, 1), true, SOLVE);
-        session.game.modes = Modes {
-            keys: 2,
-            chaser: Some(SolverKind::Bfs),
-            rival: Some((SolverKind::Bfs, 4)),
-        };
-        session.start_play();
-        let play = session.game.play.as_ref().unwrap();
-        assert_eq!(play.keys.len(), 2);
-        assert!(play.chaser.is_some());
-        let keys = play.keys.clone();
-        session.play_to((0, 1));
-        assert!(session.message.as_deref().unwrap().starts_with("Locked"));
-        session.rival_after(1000.0);
-        assert!(session.message.as_deref().unwrap().starts_with("The solver arrived"));
-        session.start_play();
-        assert_eq!(session.game.play.as_ref().unwrap().keys, keys, "the same walk again");
     }
 
     #[test]

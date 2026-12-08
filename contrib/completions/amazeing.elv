@@ -26,7 +26,6 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --version 'Print version'
             cand build 'Open the window on Build'
             cand solve 'Open the window on Solve'
-            cand play 'Open the window on Play'
             cand generate 'Write a new maze file, without opening a window'
             cand report 'Solve a maze file and print statistics, without opening a window'
             cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
@@ -58,19 +57,6 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --stats 'Open the statistics window'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
-        }
-        &'amazeing;play'= {
-            cand --code 'Open a shared challenge; it brings its own start and goal'
-            cand --start 'Zero-based ROW,COL cell to start from'
-            cand --goal 'Zero-based ROW,COL cell to reach'
-            cand --keys 'Keys to collect before the goal counts'
-            cand --chaser 'Solver of an enemy that follows the walker'
-            cand --rival 'Solver that walks against the player'
-            cand --fog 'Show only the cells within this many steps of the walker'
-            cand -C 'Color file (.toml) path'
-            cand --colors 'Color file (.toml) path'
-            cand -h 'Print help'
-            cand --help 'Print help'
         }
         &'amazeing;generate'= {
             cand -o 'Maze file to write'
@@ -110,7 +96,6 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;help'= {
             cand build 'Open the window on Build'
             cand solve 'Open the window on Solve'
-            cand play 'Open the window on Play'
             cand generate 'Write a new maze file, without opening a window'
             cand report 'Solve a maze file and print statistics, without opening a window'
             cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
@@ -119,8 +104,6 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;help;build'= {
         }
         &'amazeing;help;solve'= {
-        }
-        &'amazeing;help;play'= {
         }
         &'amazeing;help;generate'= {
         }

@@ -1,7 +1,7 @@
 use crate::app::common::{exit_with, load_scheme, resolve_node};
-use crate::cli::{AmazeingArgs, ArgHeuristic, BuildArgs, PlayArgs, SolveArgs, SolveCoordinate};
+use crate::cli::{AmazeingArgs, ArgHeuristic, BuildArgs, SolveArgs, SolveCoordinate};
 use crate::file::load_maze_from_file;
-use crate::gui::{self, BuildLaunch, Launch, MAX_COMPARED, Options, PlayLaunch, SolveLaunch};
+use crate::gui::{self, BuildLaunch, Launch, MAX_COMPARED, Options, SolveLaunch};
 use crate::maze::Maze;
 use std::path::{Path, PathBuf};
 
@@ -25,10 +25,6 @@ pub(super) fn build(global: &AmazeingArgs, args: BuildArgs) {
 
 pub(super) fn solve(global: &AmazeingArgs, args: SolveArgs) {
     start(global, prepare_solve(args));
-}
-
-pub(super) fn play(global: &AmazeingArgs, args: PlayArgs) {
-    start(global, prepare_play(args));
 }
 
 fn prepare_open(global: &AmazeingArgs) -> Prepared {
@@ -99,28 +95,6 @@ fn prepare_solve(args: SolveArgs) -> Prepared {
         stats: args.stats,
     };
     Ok((Some(maze), Launch::Solve(launch)))
-}
-
-fn prepare_play(args: PlayArgs) -> Prepared {
-    let maze = args.maze.as_deref().map(load).transpose()?;
-    if let Some(code) = &args.code
-        && let Some(error) = gui::code_error(code)
-    {
-        return Err(error);
-    }
-    let ends = match &maze {
-        Some((_, maze)) => ends(maze, args.ends.start, args.ends.goal)?,
-        None => None,
-    };
-    let launch = PlayLaunch {
-        code: args.code,
-        ends,
-        keys: args.keys.map(|n| n as usize),
-        chaser: args.chaser,
-        rival: args.rival,
-        fog: args.fog.map(|n| n as usize),
-    };
-    Ok((maze, Launch::Play(launch)))
 }
 
 fn cell(at: SolveCoordinate) -> (usize, usize) {
@@ -258,26 +232,8 @@ mod tests {
     }
 
     #[test]
-    fn play_takes_a_file_or_a_code_and_open_takes_a_file() {
+    fn open_takes_a_file() {
         let file = fixture(SQUARE);
-        let ArgCommand::Play(args) = command(&format!("amazeing play {file} --start 0,0 --goal 4,4 --keys 2 --fog 3"))
-        else {
-            panic!("a play");
-        };
-        let (maze, launch) = prepare_play(args).unwrap();
-        assert!(maze.is_some());
-        let Launch::Play(play) = launch else { panic!("a play") };
-        assert_eq!((play.keys, play.fog), (Some(2), Some(3)));
-
-        let ArgCommand::Play(args) = command("amazeing play --code zzz") else {
-            panic!("a play")
-        };
-        assert!(prepare_play(args).is_err());
-        let ArgCommand::Play(args) = command(&format!("amazeing play {file} --start 0,0 --goal 0,0")) else {
-            panic!("a play");
-        };
-        assert!(prepare_play(args).unwrap_err().contains("must differ"));
-
         let args = AmazeingArgs::try_parse_from(["amazeing", &file]).unwrap();
         let (maze, launch) = prepare_open(&args).unwrap();
         assert!(maze.is_some() && matches!(launch, Launch::Open));

@@ -34,7 +34,7 @@ pub(crate) fn stored() -> Option<String> {
 pub(crate) fn store(text: &str) -> Result<(), String> {
     storage()
         .and_then(|storage| storage.set_item(STORAGE_KEY, text).ok())
-        .ok_or_else(|| "the browser would not keep the best time".to_owned())
+        .ok_or_else(|| "the browser would not keep the settings".to_owned())
 }
 
 /// Starts the app in the element with id `amazeing`.

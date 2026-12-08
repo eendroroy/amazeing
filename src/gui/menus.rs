@@ -1,6 +1,6 @@
 //! The menu bar, the tools beside the maze and the small windows the menus open.
 
-use super::{App, Discard, Tab, themes};
+use super::{App, Discard, Tab, look, themes};
 use crate::cli::ArgEffect;
 use crate::engine::HeatKind;
 use crate::geometry::walls::WALL_WIDTHS;
@@ -8,10 +8,42 @@ use crate::maze::{BLOCK, OPEN, Terrain};
 use clap::ValueEnum;
 use eframe::egui;
 
+/// How far below the menu bar its menus open, in points.
+const MENU_GAP: f32 = 4.0;
+
+/// A menu of the menu bar, opened a little below the bar rather than against it. Like egui's own
+/// menu buttons, hovering it while another menu of the bar is open switches to it.
+fn bar_menu(ui: &mut egui::Ui, name: &str, content: impl FnOnce(&mut egui::Ui)) {
+    use egui::containers::menu::MenuConfig;
+    let open_key = ui.scope_id().with("open bar menu");
+    let response = ui.button(name);
+    // The bar's own config, which marks it a bar, would make each menu a bar too.
+    let config = MenuConfig::new();
+    let mut menu = egui::Popup::menu(&response).gap(MENU_GAP);
+    let id = menu.get_id();
+    if response.hovered() && !response.clicked() {
+        let open = ui.data(|d| d.get_temp::<egui::Id>(open_key));
+        if open.is_some_and(|open| open != id && egui::Popup::is_id_open(ui.ctx(), open)) {
+            menu = menu.open_memory(Some(egui::SetOpenCommand::Bool(true)));
+        }
+    }
+    let info = egui::UiStackInfo::new(egui::UiKind::Menu).with_tag_value(MenuConfig::MENU_CONFIG_TAG, config.clone());
+    let shown = menu
+        .close_behavior(config.close_behavior)
+        .style(config.style)
+        .info(info)
+        .show(content);
+    if shown.is_some() {
+        ui.data_mut(|d| d.insert_temp(open_key, id));
+    }
+}
+
+/// The radius of the colour dot before a tool's name, in points.
+const SWATCH_RADIUS: f32 = 4.5;
+
 /// What a click or drag on the maze does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Tool {
-    Pan,
     Start,
     Goal,
     Open,
@@ -22,8 +54,7 @@ pub(super) enum Tool {
 }
 
 impl Tool {
-    pub(super) const ALL: [(Tool, &str, egui::Key); 8] = [
-        (Tool::Pan, "Pan", egui::Key::H),
+    pub(super) const ALL: [(Tool, &str, egui::Key); 7] = [
         (Tool::Start, "Start", egui::Key::S),
         (Tool::Goal, "Goal", egui::Key::G),
         (Tool::Open, "Open", egui::Key::O),
@@ -45,7 +76,7 @@ impl Tool {
             Tool::Mud => Some((OPEN, Terrain::Mud)),
             Tool::Water => Some((OPEN, Terrain::Water)),
             Tool::Erase => (present == OPEN).then_some((OPEN, Terrain::Plain)),
-            Tool::Pan | Tool::Start | Tool::Goal => None,
+            Tool::Start | Tool::Goal => None,
         }
     }
 }
@@ -55,13 +86,12 @@ pub(super) enum Window {
     Library,
     Save,
     Presets,
-    Code,
     Statistics,
     Help,
 }
 
-const SHORTCUTS: [(&str, &str); 11] = [
-    ("H S G", "Pan, start and goal tools"),
+const SHORTCUTS: [(&str, &str); 10] = [
+    ("S G", "Start and goal tools"),
     ("O W M A E", "Open, wall, mud, water and erase tools"),
     ("Shift+click", "Set the goal"),
     ("F, Shift+F", "Drag the start or goal (Solve)"),
@@ -71,7 +101,6 @@ const SHORTCUTS: [(&str, &str); 11] = [
     ("0", "Fit the maze to the window"),
     ("Ctrl/Cmd+S", "Save"),
     ("Ctrl/Cmd+Z", "Undo; with Shift, redo"),
-    ("Arrow keys", "Move (Play)"),
 ];
 
 impl App {
@@ -91,9 +120,9 @@ impl App {
 
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("File", |ui| self.file_menu(ui));
-            ui.menu_button("Edit", |ui| self.edit_menu(ui));
-            ui.menu_button("View", |ui| self.view_menu(ui));
+            bar_menu(ui, "File", |ui| self.file_menu(ui));
+            bar_menu(ui, "Edit", |ui| self.edit_menu(ui));
+            bar_menu(ui, "View", |ui| self.view_menu(ui));
             ui.separator();
             if let Some(title) = self.title() {
                 let label = ui.label(title);
@@ -221,9 +250,6 @@ impl App {
             let mut theme = None;
             let custom = self.style.custom.is_some().then_some(themes::CUSTOM);
             for name in custom.into_iter().chain(themes::names()) {
-                if name == themes::FIRST_LIGHT {
-                    ui.separator();
-                }
                 if ui.radio(self.style.theme == name, name).clicked() {
                     theme = Some(name);
                 }
@@ -259,27 +285,61 @@ impl App {
         if !self.tools().any(|(tool, ..)| tool == self.tool) {
             self.tool = Tool::Start;
         }
-        let walking = self.tab == Tab::Play && self.session.as_ref().is_some_and(|s| s.game.play.is_some());
-        // In a row, as on a narrow screen, each button is only as wide as its name.
-        let width = if ui.layout().main_dir().is_horizontal() { 0.0 } else { 52.0 };
+        // In a row, as on a narrow screen, each button is only as wide as its name; in a column all are as wide.
+        let width = if ui.layout().main_dir().is_horizontal() { 0.0 } else { 76.0 };
         for (tool, name, key) in self.tools() {
             // Each group of tools is set apart: moving, picking and drawing.
             if matches!(tool, Tool::Start | Tool::Open) {
                 ui.separator();
             }
-            let button = egui::Button::new(name)
-                .selected(self.tool == tool && !walking)
-                .min_size(egui::vec2(width, 32.0))
-                .wrap_mode(egui::TextWrapMode::Extend);
-            if ui
-                .add_enabled(!walking, button)
-                .on_hover_text(format!("{name} ({key:?})"))
-                .on_disabled_hover_text("Walking: drag over cells or use the arrow keys")
-                .clicked()
-            {
+            // A slot before the name holds a dot in the colour the tool picks or paints.
+            let slot = egui::IdSalt::new(("swatch", name));
+            let dot = egui::Atom::custom(slot, egui::Vec2::splat(SWATCH_RADIUS * 2.0 + 1.0));
+            let chosen = self.tool == tool;
+            let mut button = egui::Button::new((dot, name))
+                .selected(chosen)
+                .corner_radius(look::RAISED_ROUNDING)
+                .min_size(egui::vec2(width, 32.0));
+            if chosen {
+                button = button.fill(egui::Color32::TRANSPARENT);
+            }
+            let mut at = None;
+            let response = look::raised(ui, &self.style.scheme, chosen, |ui| {
+                let laid = button.atom_ui(ui);
+                at = laid.rect(slot).map(|rect| rect.center());
+                laid.response
+            })
+            .on_hover_text(format!("{name} ({key:?})"));
+            if response.clicked() {
                 self.tool = tool;
             }
+            let Some(at) = at else { continue };
+            let edge = if chosen {
+                ui.visuals().selection.stroke.color
+            } else {
+                ui.visuals().widgets.inactive.fg_stroke.color
+            };
+            let stroke = egui::Stroke::new(1.0, edge.gamma_multiply(0.7));
+            match self.swatch(tool) {
+                Some(fill) => ui.painter().circle(at, SWATCH_RADIUS, fill, stroke),
+                None => ui.painter().circle_stroke(at, SWATCH_RADIUS, stroke),
+            };
         }
+    }
+
+    /// The colour a tool picks or paints; none for Erase, which takes colour away.
+    fn swatch(&self, tool: Tool) -> Option<egui::Color32> {
+        let scheme = &self.style.scheme;
+        let hex = match tool {
+            Tool::Start => scheme.color_source,
+            Tool::Goal => scheme.color_destination,
+            Tool::Open => scheme.color_open,
+            Tool::Wall => scheme.color_block,
+            Tool::Mud => scheme.color_mud,
+            Tool::Water => scheme.color_water,
+            Tool::Erase => return None,
+        };
+        Some(super::canvas::color(hex))
     }
 
     /// What a click on the maze will do. The narrow layout's hint is one short line about taps,
@@ -300,16 +360,8 @@ impl App {
                 (false, true) => "Racing the solvers. Reset stops.",
             };
         }
-        if self.tab == Tab::Play && session.game.play.is_some() {
-            return if narrow {
-                "Tap or drag over neighbouring cells."
-            } else {
-                "Drag over neighbouring cells, or use the arrow keys."
-            };
-        }
         if narrow {
             return match self.tool {
-                Tool::Pan => "Drag to move the view; pinch to zoom.",
                 Tool::Start if self.tab == Tab::Build && session.draft => "Tap to pick the start; again to remove it.",
                 Tool::Start => "Tap a cell to set the start.",
                 Tool::Goal => "Tap a cell to set the goal.",
@@ -321,7 +373,6 @@ impl App {
             };
         }
         match self.tool {
-            Tool::Pan => "Drag to move the view.",
             Tool::Start if self.tab == Tab::Build && session.draft => {
                 "Click to pick the start; click again to remove it. Shift-click sets the goal."
             }
@@ -341,7 +392,6 @@ impl App {
             Window::Library => "Library",
             Window::Save => "Save as",
             Window::Presets => "Presets",
-            Window::Code => "Open a code",
             Window::Statistics => "Statistics",
             Window::Help => "Shortcuts",
         };
@@ -361,7 +411,6 @@ impl App {
                 Window::Library => done = self.library_ui(ui),
                 Window::Save => done = self.save_ui(ui),
                 Window::Presets => self.presets_ui(ui),
-                Window::Code => done = self.code_ui(ui),
                 Window::Statistics => self.statistics_ui(ui),
                 Window::Help => {
                     egui::Grid::new("shortcuts").striped(true).show(ui, |ui| {
@@ -454,20 +503,6 @@ impl App {
                 self.import_preset_dialog();
             }
         });
-    }
-
-    fn code_ui(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.add(
-            egui::TextEdit::singleline(&mut self.forms.play.code)
-                .hint_text("Code")
-                .desired_width(f32::INFINITY),
-        );
-        let filled = !self.forms.play.code.trim().is_empty();
-        let open = ui.add_enabled(filled, egui::Button::new("Open")).clicked();
-        if open {
-            self.challenge(ui.ctx(), self.forms.play.code.clone());
-        }
-        open
     }
 }
 

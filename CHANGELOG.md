@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Eight dark themes: `mocha-pastel`, `rose-dusk`, `wave-ink`, `city-night`, `evergreen-night` and `fjord`, and
+  `parchment-night` and `sage-night`, dark versions of `parchment` and `sage-day`.
+- `docs/themes.md`, a guide to the themes, the scheme file format and the contrast rules.
+
+### Removed
+
+- The themes `forest-night`, `neon-grid`, `lava`, `deep-reef`, `aurora-pop`, `mono-amber`, and every light theme:
+  `parchment`, `mist-blue`, `sage-day`, `safe-day` and `ink`. All 13 built-in themes are dark; a light scheme can still
+  be loaded with `--colors`. A saved theme that was removed falls back to `twilight-aurora`.
+- The Play tab and the `play` command: walking a maze, keys, the chaser, the opponent, fog, the daily and random
+  mazes, and best times.
+- Share codes, with **Share code** and **Code…**.
+- The **New blank grid** button on Build; changing the shape or size still shows a blank grid to draw on.
+- The **Pan** tool; with **Start** or **Goal**, a drag already pans.
+
+### Changed
+
+- `twilight-aurora`, `ocean-night`, `ember-night`, `safe-night` and `high-contrast` have slightly lifted, tinted
+  backgrounds and walls, with their accents kept.
+- Buttons are softer and rounder, raised on shadows instead of outlined. The chosen tool and each tab's main button
+  are filled with the theme's accent, halfway between its start and goal colours, and each tool shows a dot in the
+  colour it picks or paints. Build and Solve are a segmented control, and the menu bar's menus open just below it.
+- Panels, fields, buttons and menus take their colours from the theme's background instead of egui's grey, with
+  slightly larger text, more room between widgets, faint outlines and menus on soft shadows.
+- Changing the shape or size on Build while unsaved drawing is on screen asks before replacing it with a blank grid,
+  rather than leaving the drawing.
+- In a browser, the theme is kept in local storage as soon as it is picked.
+
 ## 0.12.1
 
 ### Added

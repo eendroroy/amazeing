@@ -1,6 +1,6 @@
 //! Runs whole frames of the window without opening one, so every panel, menu and canvas is drawn.
 
-use super::canvas::{self, PIN_RADIUS, Pin};
+use super::canvas::{self, PIN_RADIUS};
 use super::menus::{Tool, Window};
 use super::{App, Launch, Options, Tab, settings};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind, farthest_from};
@@ -47,16 +47,6 @@ impl Window_ {
             ..Default::default()
         };
         run(&self.ctx, input, |ui| app.frame(ui));
-    }
-
-    /// The circles drawn in one quiet frame, as centre and radius.
-    fn circles(&mut self, app: &mut App) -> Vec<(egui::Pos2, f32)> {
-        let shapes = self.shapes(app);
-        let circle = |shape: &egui::Shape| match shape {
-            egui::Shape::Circle(circle) => Some((circle.center, circle.radius)),
-            _ => None,
-        };
-        shapes.iter().filter_map(circle).collect()
     }
 
     /// Everything drawn in one quiet frame, with groups opened up.
@@ -149,9 +139,8 @@ impl Window_ {
 
 /// Changes tab as the tab buttons do.
 fn go(app: &mut App, tab: Tab) {
-    let before = app.tab;
     app.tab = tab;
-    app.enter_tab(before);
+    app.enter_tab();
 }
 
 fn app() -> App {
@@ -186,7 +175,7 @@ fn every_tab_draws_a_frame_in_each_state() {
     let mut window = Window_::new();
     let mut app = app();
     window.settle(&mut app, 2);
-    for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+    for tab in [Tab::Build, Tab::Solve] {
         go(&mut app, tab);
         window.settle(&mut app, 2);
     }
@@ -194,7 +183,7 @@ fn every_tab_draws_a_frame_in_each_state() {
     // A blank grid being drawn on.
     (app.forms.create.rows, app.forms.create.cols) = (9, 9);
     app.new_grid();
-    for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+    for tab in [Tab::Build, Tab::Solve] {
         go(&mut app, tab);
         window.settle(&mut app, 2);
     }
@@ -203,7 +192,7 @@ fn every_tab_draws_a_frame_in_each_state() {
     let mut app = solved(UnitShape::Square);
     app.forms.solve.heatmap = Some(HeatKind::Order);
     app.forms.solve.all_paths = true;
-    for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+    for tab in [Tab::Build, Tab::Solve] {
         go(&mut app, tab);
         window.settle(&mut app, 3);
     }
@@ -235,7 +224,7 @@ fn every_shape_draws_on_every_tab() {
     let mut window = Window_::new();
     for shape in UnitShape::ALL {
         let mut app = solved(shape);
-        for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+        for tab in [Tab::Build, Tab::Solve] {
             go(&mut app, tab);
             window.settle(&mut app, 2);
         }
@@ -246,31 +235,12 @@ fn every_shape_draws_on_every_tab() {
 }
 
 #[test]
-fn a_walk_draws_with_keys_a_chaser_a_rival_and_fog() {
-    let mut window = Window_::new();
-    let mut app = solved(UnitShape::Square);
-    go(&mut app, Tab::Play);
-    (app.forms.play.keys, app.forms.play.fog, app.forms.play.radius) = (2, true, 3);
-    app.forms.play.chaser = Some(SolverKind::Bfs);
-    app.forms.play.rival = Some(SolverKind::AStar);
-    let modes = app.modes();
-    let session = app.session.as_mut().unwrap();
-    session.game.modes = modes;
-    session.start_play();
-    window.settle(&mut app, 4);
-    for key in [egui::Key::ArrowRight, egui::Key::ArrowDown, egui::Key::ArrowLeft, egui::Key::ArrowUp] {
-        window.press(&mut app, key, egui::Modifiers::NONE);
-    }
-    window.settle(&mut app, 30);
-}
-
-#[test]
 fn the_menus_draw_with_and_without_a_maze() {
     let mut window = Window_::new();
     for made in [false, true] {
         let mut app = if made { solved(UnitShape::Hexagon) } else { app() };
         window.settle(&mut app, 1);
-        for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+        for tab in [Tab::Build, Tab::Solve] {
             go(&mut app, tab);
             run(&window.ctx, egui::RawInput::default(), |ui| {
                 app.file_menu(ui);
@@ -291,7 +261,7 @@ fn every_window_draws() {
     let mut window = Window_::new();
     for made in [false, true] {
         let mut app = if made { solved(UnitShape::Square) } else { app() };
-        for open in [Window::Library, Window::Save, Window::Presets, Window::Code, Window::Statistics, Window::Help] {
+        for open in [Window::Library, Window::Save, Window::Presets, Window::Statistics, Window::Help] {
             app.window = Some(open);
             window.settle(&mut app, 2);
         }
@@ -306,10 +276,10 @@ fn shortcuts_change_tools_and_start_runs() {
     window.settle(&mut app, 1);
     for (tool, _, key) in Tool::ALL {
         window.press(&mut app, key, egui::Modifiers::NONE);
-        assert_eq!(app.tool == tool, app.tools().any(|(t, _, _)| t == tool) || tool == Tool::Pan, "{tool:?}");
+        assert_eq!(app.tool == tool, app.tools().any(|(t, _, _)| t == tool), "{tool:?}");
     }
     // Space watches on each tab; the same key pauses and resumes.
-    for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+    for tab in [Tab::Build, Tab::Solve] {
         go(&mut app, tab);
         window.press(&mut app, egui::Key::Space, egui::Modifiers::NONE);
         window.settle(&mut app, 3);
@@ -375,7 +345,7 @@ fn clicks_pick_the_ends_and_strokes_draw_cells() {
             .flatten()
             .any(|&cell| cell == OPEN)
     );
-    app.tool = Tool::Pan;
+    app.tool = Tool::Start;
     window.drag(&mut app, &[at(0.4, 0.4), at(0.5, 0.5), at(0.6, 0.6)]);
 
     // Dragging an end while holding F, on Solve.
@@ -403,7 +373,7 @@ fn a_phone_screen_leaves_the_maze_the_width_and_most_of_the_height() {
     app.generate_maze(false);
     for folded in [false, true] {
         app.style.folded = folded;
-        for tab in [Tab::Build, Tab::Solve, Tab::Play] {
+        for tab in [Tab::Build, Tab::Solve] {
             go(&mut app, tab);
             window.settle(&mut app, 3);
             let area = app.snapshot.area;
@@ -415,7 +385,7 @@ fn a_phone_screen_leaves_the_maze_the_width_and_most_of_the_height() {
 
     // Build's tools wrap onto two lines at most and the other tabs' fit one; each hint fits one line.
     let line = PHONE.0 - 16.0;
-    for (tab, lines) in [(Tab::Build, 2.0), (Tab::Solve, 1.0), (Tab::Play, 1.0)] {
+    for (tab, lines) in [(Tab::Build, 2.0), (Tab::Solve, 1.0)] {
         go(&mut app, tab);
         let mut height = 0.0;
         egui::__run_test_ui(|ui| {
@@ -646,33 +616,6 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
 }
 
 #[test]
-fn a_walk_pins_the_walker_its_keys_the_chaser_and_the_rival() {
-    let mut window = Window_::new();
-    let mut app = solved(UnitShape::Square);
-    go(&mut app, Tab::Play);
-    (app.forms.play.keys, app.forms.play.fog, app.forms.play.radius) = (2, true, 3);
-    app.forms.play.chaser = Some(SolverKind::Bfs);
-    app.forms.play.rival = Some(SolverKind::AStar);
-    let modes = app.modes();
-    let session = app.session.as_mut().unwrap();
-    session.game.modes = modes;
-    session.start_play();
-    window.settle(&mut app, 30);
-    let pins = app.session.as_ref().unwrap().pins();
-    let count = |kind| pins.iter().filter(|(_, pin)| *pin == kind).count();
-    assert_eq!((count(Pin::Start), count(Pin::Goal), count(Pin::Key)), (1, 1, 2), "{pins:?}");
-    assert_eq!((count(Pin::Chaser), count(Pin::Rival)), (1, 1), "{pins:?}");
-    assert_eq!(pins.last().map(|(_, pin)| *pin), Some(Pin::Walker), "the walker is drawn on top");
-    // Fog hides what lies beyond sight, but never the walker.
-    let circles = window.circles(&mut app);
-    let session = app.session.as_ref().unwrap();
-    let walker = session
-        .canvas
-        .screen_of(app.snapshot.area.min, session.game.play.as_ref().unwrap().position);
-    assert!(circles.iter().any(|&(centre, _)| centre.distance(walker) < 0.5));
-}
-
-#[test]
 fn results_wait_for_each_watched_run_to_end() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
@@ -716,18 +659,6 @@ fn results_wait_for_each_watched_run_to_end() {
     }
     assert!(app.watched().iter().all(|&watched| !watched));
     assert!(seen_one_done, "one lane arrived before the other");
-}
-
-#[test]
-fn a_walk_moves_by_dragging() {
-    let mut window = Window_::new();
-    let mut app = solved(UnitShape::Square);
-    go(&mut app, Tab::Play);
-    app.session.as_mut().unwrap().start_play();
-    window.settle(&mut app, 3);
-    let area = app.snapshot.area;
-    let at = |x: f32, y: f32| egui::pos2(area.min.x + area.width() * x, area.min.y + area.height() * y);
-    window.drag(&mut app, &[at(0.2, 0.2), at(0.3, 0.2), at(0.4, 0.3), at(0.6, 0.6)]);
 }
 
 #[test]
@@ -838,10 +769,11 @@ fn a_chosen_goal_is_chosen_again_but_a_picked_one_stays() {
 }
 
 #[test]
-fn a_light_theme_draws_light_panels_and_dark_pin_outlines() {
+fn a_light_custom_scheme_draws_light_panels_and_dark_pin_outlines() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
-    app.set_theme("parchment");
+    app.style.custom = Some(crate::cli::light_example());
+    app.set_theme(super::themes::CUSTOM);
     window.settle(&mut app, 2);
     assert_eq!(window.ctx.theme(), egui::Theme::Light);
     assert!(!window.ctx.global_style().visuals.dark_mode);

@@ -5,8 +5,6 @@ use crate::cli::ColorScheme;
 /// Name used for the scheme passed with `--colors`.
 pub(super) const CUSTOM: &str = "custom";
 pub(super) const DEFAULT: &str = "twilight-aurora";
-/// The first light theme in [`BUNDLED`]; the theme menu draws a line above it.
-pub(super) const FIRST_LIGHT: &str = "parchment";
 
 macro_rules! bundled {
     ($($name:literal),*) => {
@@ -14,25 +12,21 @@ macro_rules! bundled {
     };
 }
 
-/// Dark themes first, then light ones, as the theme menu lists them. `tests/scheme_generator.test.cjs`
-/// reads this list too.
-const BUNDLED: [(&str, &str); 16] = bundled!(
+/// All dark, in the order the theme menu lists them. `tests/scheme_generator.test.cjs` reads this list too.
+const BUNDLED: [(&str, &str); 13] = bundled!(
     "twilight-aurora",
     "ocean-night",
     "ember-night",
-    "forest-night",
-    "neon-grid",
-    "lava",
-    "deep-reef",
-    "aurora-pop",
-    "mono-amber",
+    "parchment-night",
+    "sage-night",
+    "mocha-pastel",
+    "rose-dusk",
+    "wave-ink",
+    "city-night",
+    "evergreen-night",
+    "fjord",
     "safe-night",
-    "high-contrast",
-    "parchment",
-    "mist-blue",
-    "sage-day",
-    "safe-day",
-    "ink"
+    "high-contrast"
 );
 
 pub(super) fn names() -> impl Iterator<Item = &'static str> {
@@ -48,7 +42,6 @@ pub(super) fn bundled(name: &str) -> Option<ColorScheme> {
 mod tests {
     use super::*;
     use crate::cli::{apart, contrast, luminance};
-    use crate::gui::canvas::ENEMY;
 
     #[test]
     fn every_bundled_theme_parses() {
@@ -60,11 +53,10 @@ mod tests {
     }
 
     #[test]
-    fn dark_themes_come_before_light_ones() {
-        let light: Vec<bool> = names().map(|name| bundled(name).unwrap().is_light()).collect();
-        assert_eq!(light.iter().filter(|&&light| light).count(), 5);
-        assert!(light.windows(2).all(|pair| pair[0] <= pair[1]), "{light:?}");
-        assert_eq!(names().position(|name| name == FIRST_LIGHT), light.iter().position(|&light| light));
+    fn every_bundled_theme_is_dark() {
+        for name in names() {
+            assert!(!bundled(name).unwrap().is_light(), "{name}");
+        }
     }
 
     /// The rules of `paletteError` in `assets/scheme-generator.html`, kept apart from it so that
@@ -127,7 +119,6 @@ mod tests {
                 (s.color_visiting_peak, s.color_block, 2.0, 0.25, "peak/block"),
                 (s.color_visiting_peak, s.color_source, 1.5, 0.2, "peak/source"),
                 (s.color_visiting_peak, s.color_destination, 1.5, 0.2, "peak/destination"),
-                (ENEMY, s.color_open, 1.5, 0.2, "chaser/open"),
             ] {
                 assert!(contrast(a, b) >= min || apart(a, b) >= distance, "{}", fail(what));
             }

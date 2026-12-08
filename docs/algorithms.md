@@ -450,7 +450,7 @@ How close each heuristic comes to the true distance, on average, on an open grid
 Walls are not in these numbers: in a perfect maze the route is often many times the straight distance, which only
 `landmarks` sees.
 
-Generators cannot use `geometric`, `auto` or `landmarks`: a maze made from a share code must not depend on
+Generators cannot use `geometric`, `auto` or `landmarks`: a maze made from a seed must not depend on
 floating-point layout, on what `auto` picks, or on the maze it is carving.
 
 Heuristics are used by the `a-star` and `beam-search` generators and by the solvers marked in the table above.

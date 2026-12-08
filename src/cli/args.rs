@@ -24,7 +24,7 @@ fn shape(value: &str) -> Result<UnitShape, String> {
     value.parse()
 }
 
-/// Create, solve and play mazes. Without a command, opens the window.
+/// Create and solve mazes. Without a command, opens the window.
 ///
 /// See https://eendroroy.github.io/amazeing for more details
 #[derive(Debug, Clone, Parser)]
@@ -47,8 +47,6 @@ pub enum ArgCommand {
     Build(BuildArgs),
     /// Open the window on Solve
     Solve(SolveArgs),
-    /// Open the window on Play
-    Play(PlayArgs),
     /// Write a new maze file, without opening a window
     Generate(GenerateArgs),
     /// Solve a maze file and print statistics, without opening a window
@@ -131,37 +129,6 @@ pub struct SolveArgs {
     /// Open the statistics window
     #[clap(long, requires = "start")]
     pub stats: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Parser)]
-pub struct PlayArgs {
-    /// Maze file to play
-    #[clap(required_unless_present = "code", conflicts_with = "code")]
-    pub maze: Option<PathBuf>,
-
-    /// Open a shared challenge; it brings its own start and goal
-    #[clap(long)]
-    pub code: Option<String>,
-
-    #[clap(flatten)]
-    pub ends: Ends,
-
-    /// Keys to collect before the goal counts
-    #[clap(long, value_name = "N", value_parser = clap::value_parser!(u32).range(0..=10))]
-    pub keys: Option<u32>,
-
-    /// Solver of an enemy that follows the walker
-    #[clap(long, value_enum, value_name = "SOLVER")]
-    pub chaser: Option<SolverKind>,
-
-    /// Solver that walks against the player
-    #[clap(long, value_enum, value_name = "SOLVER")]
-    pub rival: Option<SolverKind>,
-
-    /// Show only the cells within this many steps of the walker
-    #[clap(long, value_name = "RADIUS", num_args = 0..=1, default_missing_value = "4",
-        value_parser = clap::value_parser!(u32).range(1..=20))]
-    pub fog: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]
@@ -412,22 +379,6 @@ mod tests {
     }
 
     #[test]
-    fn play_takes_a_file_or_a_code() {
-        assert!(parse(&["play"]).is_err());
-        assert!(parse(&["play", "a.maze", "--code", "m1"]).is_err());
-        assert!(parse(&["play", "--code", "m1"]).is_ok());
-        let ArgCommand::Play(play) = command(&["play", "a.maze", "--fog"]) else {
-            panic!("expected play")
-        };
-        assert_eq!(play.fog, Some(4));
-        let ArgCommand::Play(play) = command(&["play", "a.maze", "--fog", "7", "--keys", "2"]) else {
-            panic!("expected play")
-        };
-        assert_eq!((play.fog, play.keys), (Some(7), Some(2)));
-        assert!(parse(&["play", "a.maze", "--fog", "0"]).is_err());
-    }
-
-    #[test]
     fn export_ends_go_together() {
         let base = ["export", "a.maze", "-o", "a.svg"];
         let with = |extra: &[&'static str]| parse(&base.iter().chain(extra).copied().collect::<Vec<_>>());
@@ -440,7 +391,7 @@ mod tests {
 
     #[test]
     fn removed_commands_are_not_commands() {
-        for name in ["gui", "compare"] {
+        for name in ["gui", "compare", "play"] {
             assert!(parse(&[name]).unwrap().command.is_none(), "{name}");
         }
     }

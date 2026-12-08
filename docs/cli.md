@@ -15,7 +15,6 @@ amazeing [OPTIONS] <COMMAND>
 | (none) | yes | Open the app, optionally on a maze file |
 | `build` | yes | Open Build, with the form filled in and, given both ends, the maze made |
 | `solve` | yes | Open Solve on a maze, showing the route and compared solvers |
-| `play` | yes | Open Play on a maze or a challenge code, with the rules set |
 | `generate` | no | Write a new maze file |
 | `report` | no | Solve a maze file and print statistics |
 | `export` | no | Draw a maze as SVG, PNG or GIF |
@@ -34,7 +33,7 @@ amazeing [OPTIONS] <COMMAND>
 ```sh
 amazeing
 amazeing assets/maze/included/medium-hexagon-perfect-50x70.maze
-amazeing --colors assets/scheme/parchment.toml assets/maze/included/demo-square-ring-5x5.maze
+amazeing --colors assets/scheme/parchment-night.toml assets/maze/included/demo-square-ring-5x5.maze
 ```
 
 ## `build`
@@ -82,26 +81,6 @@ amazeing solve assets/maze/included/medium-hexagon-perfect-50x70.maze --start 1,
 amazeing solve maze.maze --start 0,0 --goal 40,60 --solver a-star --watch
 amazeing solve maze.maze --start 0,0 --goal 40,60 --solver a-star,a-star --heuristic dijkstra,landmarks
 amazeing solve maze.maze --start 0,0 --goal 40,60 --stats
-```
-
-## `play`
-
-Opens the Play tab. With both ends, or a challenge code that brings its own, the walk starts at once.
-
-| Option | Meaning |
-|---|---|
-| `<MAZE>` | Maze file to play; not needed with `--code` |
-| `--code <CODE>` | Open a shared challenge |
-| `--start <ROW,COL>`, `--goal <ROW,COL>` | Ends of the walk; they go together |
-| `--keys <N>` | Keys to collect before the goal counts, 0 to 10 |
-| `--chaser <SOLVER>` | An enemy that follows the walker, using this solver |
-| `--rival <SOLVER>` | A solver that walks against the player |
-| `--fog [RADIUS]` | Show only the cells within this many steps of the walker, 1 to 20 (default `4`) |
-
-```sh
-amazeing play maze.maze --start 0,0 --goal 40,60
-amazeing play maze.maze --start 0,0 --goal 40,60 --keys 3 --chaser bfs --rival a-star --fog 4
-amazeing play --code CODE
 ```
 
 ## `generate`
@@ -200,23 +179,23 @@ square
 
 ## Colour scheme files
 
-All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. Thin walls take `color_block`; `color_perimeter` is the outline around the maze. A scheme whose background has a relative luminance of at least 0.4 is light, and the app's panels turn light with it. The files in `assets/scheme/` are ready to use or copy; this is `parchment.toml`:
+[Themes](themes.md) describes each key, the built-in themes and the rules they follow. All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. Thin walls take `color_block`; `color_perimeter` is the outline around the maze. A scheme whose background has a relative luminance of at least 0.4 is light, and the app's panels turn light with it. The files in `assets/scheme/` are ready to use or copy; this is `parchment-night.toml`:
 
 ```toml
-color_bg = 0xc3bbaa
-color_block = 0x3f2611
-color_open = 0xf4eee2
-color_visiting = 0x66b7b2
-color_visiting_peak = 0x84437f
-color_path = 0x59915b
+color_bg = 0x14110d
+color_block = 0x2b241b
+color_open = 0x938b7d
+color_visiting = 0x7fd6cf
+color_visiting_peak = 0xfff8eb
+color_path = 0x9ee493
 color_source = 0xa5a3e9
 color_destination = 0xefa464
-color_traversed = 0xd6be8d
-color_perimeter = 0x6a4f39
-color_mud = 0xcb9d71
+color_traversed = 0x4c4133
+color_perimeter = 0x8a6f55
+color_mud = 0x8f6648
 color_water = 0x8bc2e9
-color_heat_low = 0xe0cb7e
-color_heat_high = 0xa34a3d
+color_heat_low = 0xa34a3d
+color_heat_high = 0xe0cb7e
 ```
 
 ## Shell completions
