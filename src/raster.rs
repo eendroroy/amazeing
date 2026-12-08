@@ -1,7 +1,7 @@
 //! Maze pictures as pixels, drawn without a window.
 
 use crate::geometry::walls::{Segment, maze_walls, outlines};
-use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset};
+use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset, soften};
 use crate::maze::{Maze, OPEN, UnitShape};
 use image::{Rgb, RgbImage};
 
@@ -106,7 +106,8 @@ impl Painter {
         if estimate > MAX_PIXELS * 4 {
             return Err(too_large());
         }
-        let ((width, height), mut polygons) = cell_layout(shape, rows, cols, zoom);
+        let ((width, height), polygons) = cell_layout(shape, rows, cols, zoom);
+        let mut polygons = soften(&polygons, zoom);
         if width == 0 || height == 0 {
             return Err("the picture would be empty; use a larger --zoom".to_owned());
         }

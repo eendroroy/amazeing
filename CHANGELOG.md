@@ -26,6 +26,7 @@
 - Buttons are softer and rounder, raised on shadows instead of outlined. The chosen tool and each tab's main button
   are filled with the theme's accent, halfway between its start and goal colours, and each tool shows a dot in the
   colour it picks or paints. Build and Solve are a segmented control, and the menu bar's menus open just below it.
+- Cells have slightly rounded corners, in the window and in exported SVG and PNG pictures, except with thin walls.
 - Panels, fields, buttons and menus take their colours from the theme's background instead of egui's grey, with
   slightly larger text, more room between widgets, faint outlines and menus on soft shadows.
 - Changing the shape or size on Build while unsaved drawing is on screen asks before replacing it with a blank grid,

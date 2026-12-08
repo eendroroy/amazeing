@@ -3,7 +3,7 @@
 use crate::cli::ColorScheme;
 use crate::engine::Heat;
 use crate::geometry::walls::{WALL_WIDTH, maze_walls, outlines};
-use crate::geometry::{factory_for, perimeter_inset};
+use crate::geometry::{corner_samples, factory_for, perimeter_inset, rounded};
 use crate::maze::{BLOCK, Maze, Node, OPEN, Terrain};
 use std::fmt::Write;
 
@@ -73,6 +73,7 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
     let (width, height) = factory.wh_for(maze.rows(), maze.cols());
     let fills = cell_colors(maze, scheme, path, heat);
     let tiles = thin_walls.then(|| outlines(maze, zoom));
+    let samples = corner_samples(maze.rows() * maze.cols());
 
     let mut svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" \
@@ -85,7 +86,7 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
             let corners = match &tiles {
                 Some(_) if maze.data[r][c] != OPEN => continue,
                 Some(tiles) => tiles[r * maze.cols() + c].clone(),
-                None => factory.polygon_in(r, c, maze.rows(), maze.cols()),
+                None => rounded(&factory.polygon_in(r, c, maze.rows(), maze.cols()), zoom, samples),
             };
             if fill == scheme.color_bg || corners.is_empty() {
                 continue;

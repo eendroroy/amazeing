@@ -1,7 +1,7 @@
 use crate::cli::{self, ColorScheme, apart};
 use crate::engine::{Mark, Share};
 use crate::geometry::walls::{self, Segment};
-use crate::geometry::{BORDER, Point, perimeter_inset};
+use crate::geometry::{BORDER, Point, perimeter_inset, soften};
 use crate::gui::hit_grid::{HitGrid, distance_to};
 use crate::gui::lighting::{EffectOptions, Light, deform, light_cell};
 use crate::gui::viewport::Viewport;
@@ -82,6 +82,8 @@ pub(super) struct Canvas {
     pub(super) maze: Maze,
     size: Vec2,
     polygons: Vec<Vec<Point>>,
+    /// Each cell as drawn: its polygon with softened corners.
+    shapes: Vec<Vec<Point>>,
     /// What is highlighted on every cell, row by row.
     marks: Vec<Option<Mark>>,
     /// Where the current paint stroke was last seen.
@@ -137,6 +139,7 @@ impl Canvas {
         let ((width, height), polygons) = maze.grid().layout(1.0);
         let hit_grid = HitGrid::new(polygons.iter().map(Vec::as_slice), BORDER);
         let marks = vec![None; polygons.len()];
+        let shapes = soften(&polygons, 1.0);
         Self {
             maze,
             marks,
@@ -144,6 +147,7 @@ impl Canvas {
             scheme: scheme.clone(),
             size: vec2(width as f32, height as f32),
             polygons,
+            shapes,
             hit_grid,
             view: Viewport { scale: 1.0, offset: Vec2::ZERO },
             follow_fit: true,
@@ -385,7 +389,7 @@ impl Canvas {
     #[cfg(test)]
     pub(super) fn screen_corners(&self, origin: Pos2, node: Node) -> Vec<Pos2> {
         let index = node.row * self.maze.cols() + node.col;
-        let corners = self.thin.as_ref().map_or(&self.polygons[index], |thin| &thin.outlines[index]);
+        let corners = self.thin.as_ref().map_or(&self.shapes[index], |thin| &thin.outlines[index]);
         corners.iter().map(|&corner| self.to_screen(origin, corner)).collect()
     }
 
@@ -560,7 +564,7 @@ impl Canvas {
     /// on the cell's sides and reaches no further than the gap around the cell.
     fn draw_highlight(&self, painter: &egui::Painter, origin: Pos2, index: usize, pin: Pin, edge: Color32, time: f64) {
         let paint = self.pin_color(pin);
-        let corners = self.thin.as_ref().map_or(&self.polygons[index], |thin| &thin.outlines[index]);
+        let corners = self.thin.as_ref().map_or(&self.shapes[index], |thin| &thin.outlines[index]);
         let points: Vec<Pos2> = corners.iter().map(|&corner| self.to_screen(origin, corner)).collect();
         let mut mesh = Mesh::default();
         let light = shade(paint, &self.scheme);
@@ -569,7 +573,7 @@ impl Canvas {
             uv: epaint::WHITE_UV,
             color: light,
         }));
-        triangulate(self.is_ring_cell(index), 0, points.len() as u32, &mut mesh.indices);
+        triangulate(self.is_ring_cell(index), 0, corners, &mut mesh.indices);
         painter.add(Shape::mesh(mesh));
         let phase = (time / SHIFT_PERIOD * std::f64::consts::TAU).sin() * 0.5 + 0.5;
         let border = mix(paint, edge, phase as f32);
@@ -622,7 +626,7 @@ impl Canvas {
         let mut mesh = Mesh::default();
         let mut cells = vec![(0, 0); self.polygons.len()];
         let mut corners = vec![];
-        for (index, (cell, polygon)) in self.maze.data.iter().flatten().zip(&self.polygons).enumerate() {
+        for (index, (cell, polygon)) in self.maze.data.iter().flatten().zip(&self.shapes).enumerate() {
             if !matches!(*cell, OPEN | BLOCK) {
                 continue;
             }
@@ -640,7 +644,7 @@ impl Canvas {
             }));
             let count = corners.len() as u32;
             cells[index] = (base, count);
-            triangulate(self.is_ring_cell(index), base, count, &mut mesh.indices);
+            triangulate(self.is_ring_cell(index), base, &corners, &mut mesh.indices);
         }
         Painted { mesh, cells }
     }
@@ -769,16 +773,52 @@ fn draw_flash(painter: &egui::Painter, at: Pos2, paint: Color32, edge: Color32, 
 
 /// Triangles covering the `count` corners from `base`: a fan, or for a ring cell, which is not
 /// convex, its two arcs joined piece by piece.
-fn triangulate(ring: bool, base: u32, count: u32, indices: &mut Vec<u32>) {
+fn triangulate(ring: bool, base: u32, corners: &[Point], indices: &mut Vec<u32>) {
     if ring {
-        for i in 0..(count / 2).saturating_sub(1) {
-            let (outer, inner) = (base + i, base + count - 1 - i);
-            indices.extend([outer, outer + 1, inner - 1, outer, inner - 1, inner]);
-        }
+        clip_ears(base, corners, indices);
     } else {
-        for i in 1..count.saturating_sub(1) {
+        for i in 1..(corners.len() as u32).saturating_sub(1) {
             indices.extend([base, base + i, base + i + 1]);
         }
+    }
+}
+
+/// Triangles covering a simple polygon that need not be convex, such as a ring cell with rounded
+/// corners: each cuts off a corner whose triangle holds no other corner.
+fn clip_ears(base: u32, corners: &[Point], indices: &mut Vec<u32>) {
+    let cross = |a: Point, b: Point, c: Point| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
+    let area: f32 = (0..corners.len())
+        .map(|i| cross((0.0, 0.0), corners[i], corners[(i + 1) % corners.len()]))
+        .sum();
+    let turn = area.signum();
+    let mut left: Vec<usize> = (0..corners.len()).collect();
+    while left.len() > 3 {
+        let m = left.len();
+        let ear = (0..m).find(|&k| {
+            let (a, b, c) = (corners[left[(k + m - 1) % m]], corners[left[k]], corners[left[(k + 1) % m]]);
+            let turned = cross(a, b, c) * turn;
+            // A corner on a straight line goes without a triangle.
+            turned.abs() <= f32::EPSILON
+                || turned > 0.0
+                    && left.iter().all(|&i| {
+                        let p = corners[i];
+                        p == a
+                            || p == b
+                            || p == c
+                            || cross(a, b, p) * turn < 0.0
+                            || cross(b, c, p) * turn < 0.0
+                            || cross(c, a, p) * turn < 0.0
+                    })
+        });
+        let Some(k) = ear else { break };
+        let (a, b, c) = (left[(k + m - 1) % m], left[k], left[(k + 1) % m]);
+        if cross(corners[a], corners[b], corners[c]).abs() > f32::EPSILON {
+            indices.extend([base + a as u32, base + b as u32, base + c as u32]);
+        }
+        left.remove(k);
+    }
+    if let [a, b, c] = left[..] {
+        indices.extend([base + a as u32, base + b as u32, base + c as u32]);
     }
 }
 
@@ -1165,6 +1205,41 @@ mod tests {
     }
 
     #[test]
+    fn rounded_cells_keep_their_size_and_ring_cells_are_covered_whole() {
+        let canvas = Canvas::new(Maze::new(UnitShape::Square, 3, 3, OPEN), &ColorScheme::default());
+        let (polygon, shape) = (&canvas.polygons[4], &canvas.shapes[4]);
+        assert_eq!(shape.len(), polygon.len() * 5);
+        let span = |points: &[Point]| {
+            points.iter().map(|p| p.0).fold(f32::MIN, f32::max) - points.iter().map(|p| p.0).fold(f32::MAX, f32::min)
+        };
+        assert!((span(shape) - span(polygon)).abs() < 0.01, "rounding trims corners, not sides");
+
+        let area = |points: &[Point]| {
+            (0..points.len())
+                .map(|i| {
+                    let (a, b) = (points[i], points[(i + 1) % points.len()]);
+                    a.0 * b.1 - b.0 * a.1
+                })
+                .sum::<f32>()
+                .abs()
+                / 2.0
+        };
+        let circle = Canvas::new(Maze::new(UnitShape::Circular, 4, 8, OPEN), &ColorScheme::default());
+        let mesh = circle.build_mesh(|(x, y)| Pos2::new(x, y), None).mesh;
+        let covered = mesh
+            .indices
+            .chunks(3)
+            .map(|t| {
+                area(&[t[0], t[1], t[2]].map(|i| (mesh.vertices[i as usize].pos.x, mesh.vertices[i as usize].pos.y)))
+            })
+            .sum::<f32>();
+        let drawn: f32 = circle.shapes.iter().map(|shape| area(shape)).sum();
+        let sharp: f32 = circle.polygons.iter().map(|polygon| area(polygon)).sum();
+        assert!((covered - drawn).abs() < drawn * 1e-3, "triangles {covered} cover the cells {drawn}");
+        assert!(drawn < sharp * 0.995, "ring cells lose their corners: {drawn} of {sharp}");
+    }
+
+    #[test]
     fn mesh_and_hit_test_skip_void_cells() {
         for shape in UnitShape::ALL {
             // A small Penrose grid is mostly void places; it is covered by its own tests.
@@ -1175,7 +1250,7 @@ mod tests {
             maze.data[0][0] = VOID;
             let canvas = Canvas::new(maze, &ColorScheme::default());
             let mesh = canvas.build_mesh(|(x, y)| Pos2::new(x, y), None).mesh;
-            let visible: usize = canvas.polygons[1..].iter().map(Vec::len).sum();
+            let visible: usize = canvas.shapes[1..].iter().map(Vec::len).sum();
             assert_eq!(mesh.vertices.len(), visible, "{shape}");
             assert!(mesh.is_valid(), "{shape}");
 
