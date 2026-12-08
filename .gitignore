@@ -7,3 +7,4 @@ Cargo.lock
 /.claude/
 lcov.info
 /graphify-out/
+/plan/
