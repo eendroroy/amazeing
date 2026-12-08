@@ -130,8 +130,10 @@ Under **More options**, **Show every path** draws all routes that do not repeat 
 **Path limit** (default 100) caps how many are drawn; the app says when the search stopped early.
 
 The **Heuristic** starts at `auto`, the strongest safe estimate for the maze's shape; `geometric` and `dijkstra` are
-safe on every shape too. The form says when the chosen heuristic may overestimate on the shape. The Build form offers
-neither `auto` nor `geometric`, so share codes always make the same maze.
+safe on every shape too. `landmarks` also sees the walls and terrain and usually visits far fewer cells; it measures
+the maze before each solve, which takes a few milliseconds. The form says when the chosen heuristic may overestimate
+on the shape. The Build form offers none of `auto`, `geometric` and `landmarks`, so share codes always make the same
+maze.
 
 `bidirectional-bfs` searches from both ends and finds a shortest route, on average after visiting fewer cells than
 `bfs`; for some ends it visits more. `weighted-a-star` counts the heuristic **Weight** times: higher weights usually visit fewer cells and may give a

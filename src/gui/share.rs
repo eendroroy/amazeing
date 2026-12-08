@@ -323,7 +323,7 @@ mod tests {
 
     #[test]
     fn codes_refuse_heuristics_generators_cannot_use() {
-        for heuristic in ["auto", "geometric"] {
+        for heuristic in ["auto", "geometric", "landmarks"] {
             let code = format!("r1;square;15x15;a-star;3;h={heuristic}");
             assert!(open_code(&code).is_err(), "{heuristic}");
         }

@@ -3,11 +3,13 @@
 //! - [`Lattice`]: for a repeating shape, the steps between two cells on a larger open grid of it. The maze's own
 //!   grid sits inside that grid with the same neighbours, so no route in the maze is shorter.
 //! - [`ring_heuristic`]: for the circular grid, a bound from the rings to cross and the angle to turn.
+//! - [`Landmarks`]: for one maze, walls and terrain included, a bound from the cheapest costs out of a few cells.
 
 use crate::maze::circular::ring_cells;
 use crate::maze::heuristics::SCALE;
-use crate::maze::{Node, NodeFactory, UnitShape};
-use std::collections::VecDeque;
+use crate::maze::{Maze, Node, NodeFactory, OPEN, UnitShape};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 /// The most table entries one lattice may take, in all its tables together (2 bytes each).
@@ -150,4 +152,108 @@ pub(crate) fn ring_heuristic(node: Node, goal: Node) -> u32 {
         best = best.min((crossing.max(turning) * scale) as u32);
     }
     best
+}
+
+/// Landmarks picked in one maze, if it has room for their tables.
+const LANDMARKS: usize = 8;
+/// The most cost entries all landmarks of one maze may take together (4 bytes each).
+const MOST_COSTS: usize = 8_000_000;
+
+/// The cheapest costs from a few far-apart cells to every cell of one maze. By the triangle inequality, how much
+/// nearer one cell is to a landmark than another bounds the cost between them from below, walls and terrain included.
+#[derive(Debug)]
+pub(crate) struct Landmarks {
+    cols: usize,
+    /// What entering each cell costs, row by row.
+    costs: Vec<u32>,
+    /// For each landmark, the cheapest cost from it to every cell, or `u32::MAX` where it cannot reach.
+    from: Vec<Vec<u32>>,
+}
+
+impl Landmarks {
+    /// Landmarks for `maze`, or none when it has no open cell or is too big for their tables. Each landmark is the
+    /// open cell costliest to reach from those already picked, so they spread to the maze's far ends.
+    pub(crate) fn of(maze: &Maze) -> Option<Landmarks> {
+        let (rows, cols) = (maze.rows(), maze.cols());
+        let cells = rows * cols;
+        let count = LANDMARKS.min(MOST_COSTS / cells.max(1));
+        let factory = NodeFactory::new(rows, cols);
+        let open = |cell: usize| maze.data[cell / cols][cell % cols] == OPEN;
+        let first = (0..cells).find(|&cell| open(cell))?;
+        if count == 0 {
+            return None;
+        }
+        let costs = (0..cells)
+            .map(|cell| factory.at(cell / cols, cell % cols).map_or(1, |node| maze.cost(node)))
+            .collect::<Vec<_>>();
+        let mut landmarks = Landmarks {
+            cols,
+            costs,
+            from: Vec::with_capacity(count),
+        };
+        // The cost to each cell from the nearest landmark so far; the first is picked furthest from any open cell.
+        let mut nearest = landmarks.cheapest_from(maze, &factory, first);
+        while landmarks.from.len() < count {
+            let far = (0..cells)
+                .filter(|&cell| open(cell) && nearest[cell] != u32::MAX)
+                .max_by_key(|&cell| (nearest[cell], Reverse(cell)))?;
+            if nearest[far] == 0 && !landmarks.from.is_empty() {
+                break;
+            }
+            let table = landmarks.cheapest_from(maze, &factory, far);
+            nearest
+                .iter_mut()
+                .zip(&table)
+                .for_each(|(near, &cost)| *near = (*near).min(cost));
+            landmarks.from.push(table);
+        }
+        Some(landmarks)
+    }
+
+    /// The cheapest cost from `start` to every cell, stepping as the solvers do: to open neighbours, paying what the
+    /// cell entered costs.
+    fn cheapest_from(&self, maze: &Maze, factory: &NodeFactory, start: usize) -> Vec<u32> {
+        let cols = self.cols;
+        let mut table = vec![u32::MAX; self.costs.len()];
+        table[start] = 0;
+        let mut queue = BinaryHeap::from([Reverse((0, start))]);
+        while let Some(Reverse((cost, cell))) = queue.pop() {
+            if cost != table[cell] {
+                continue;
+            }
+            let Some(node) = factory.at(cell / cols, cell % cols) else { continue };
+            for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+                let index = next.row * cols + next.col;
+                let next_cost = cost.saturating_add(self.costs[index]);
+                if next_cost < table[index] {
+                    table[index] = next_cost;
+                    queue.push(Reverse((next_cost, index)));
+                }
+            }
+        }
+        table
+    }
+
+    /// The cost from `node` to `goal` (× `SCALE`), at most that of any route in the maze the landmarks were picked in.
+    ///
+    /// With `D` the cost from a landmark `L` and `c` a cell's cost, `L → goal` costs at most `L → node → goal`, so
+    /// `node → goal ≥ D(goal) − D(node)`. A step costs the cell entered, so going back along a route costs
+    /// `D(x) + c(L) − c(x)`, and `node → L ≤ node → goal → L` gives `node → goal ≥ D(node) − D(goal) + c(goal) − c(node)`.
+    #[inline]
+    pub(crate) fn estimate(&self, node: Node, goal: Node) -> u32 {
+        let (at, to) = (node.row * self.cols + node.col, goal.row * self.cols + goal.col);
+        let (at_cost, to_cost) = (self.costs[at], self.costs[to]);
+        let mut best = 0;
+        for table in &self.from {
+            let (from_at, from_to) = (table[at], table[to]);
+            // A cell no landmark reaches lies apart from the others and says nothing.
+            if from_at == u32::MAX || from_to == u32::MAX {
+                continue;
+            }
+            let towards = from_to.saturating_sub(from_at);
+            let back = (from_at + to_cost).saturating_sub(from_to + at_cost);
+            best = best.max(towards).max(back);
+        }
+        best.saturating_mul(SCALE)
+    }
 }

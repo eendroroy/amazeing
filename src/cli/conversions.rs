@@ -14,6 +14,7 @@ impl ArgHeuristic {
             ArgHeuristic::Dijkstra => Heuristic::Dijkstra,
             ArgHeuristic::Geometric => Heuristic::Geometric,
             ArgHeuristic::Auto => Heuristic::Auto,
+            ArgHeuristic::Landmarks => Heuristic::Landmarks,
         }
     }
 
@@ -25,7 +26,7 @@ impl ArgHeuristic {
     /// Whether a generator may use it. Generated mazes, and so share codes, must not depend on floating-point layout
     /// or on which heuristic `auto` picks.
     pub fn for_generators(&self) -> bool {
-        !matches!(self, ArgHeuristic::Geometric | ArgHeuristic::Auto)
+        !matches!(self, ArgHeuristic::Geometric | ArgHeuristic::Auto | ArgHeuristic::Landmarks)
     }
 }
 

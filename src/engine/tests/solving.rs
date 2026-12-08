@@ -301,3 +301,52 @@ fn auto_is_exact_on_open_grids_of_repeating_shapes() {
         assert!(exact * 100 >= pairs * 95, "{shape}: {exact} of {pairs}");
     }
 }
+
+#[test]
+fn landmarks_never_overestimate_in_walled_mazes_with_terrain() {
+    use crate::maze::heuristics::{Heuristic, SCALE};
+    use crate::maze::{Terrain, VOID};
+    use std::cmp::Reverse;
+    let size = 15;
+    let factory = NodeFactory::new(size, size);
+    let node = |i: usize| factory.at(i / size, i % size).unwrap();
+    for shape in UnitShape::ALL.into_iter().chain([UnitShape::Voronoi(7)]) {
+        for seed in 0..4 {
+            let (mut maze, source, _) = looped(shape, seed, size);
+            let mut random = Random::new(seed);
+            for i in 0..size * size {
+                let cell = node(i);
+                // Mask off a corner, and give a third of the rest mud or water.
+                if cell.row < 3 && cell.col < 3 && cell != source {
+                    maze[cell] = VOID;
+                } else if maze[cell] == OPEN && random.below(3) == 0 {
+                    let terrain = if random.coin() { Terrain::Mud } else { Terrain::Water };
+                    maze.set_terrain(cell.row, cell.col, terrain);
+                }
+            }
+            let estimate = Heuristic::Landmarks.estimate(&maze);
+            for start in (0..size * size).filter(|&i| maze[node(i)] == OPEN).step_by(5) {
+                let mut cost = vec![u32::MAX; size * size];
+                cost[start] = 0;
+                let mut queue = std::collections::BinaryHeap::from([Reverse((0, start))]);
+                while let Some(Reverse((so_far, cell))) = queue.pop() {
+                    if so_far != cost[cell] {
+                        continue;
+                    }
+                    for next in node(cell).neighbours_open_iter(&maze, &maze.unit_shape) {
+                        let index = next.row * size + next.col;
+                        let total = so_far + maze.cost(next);
+                        if total < cost[index] {
+                            cost[index] = total;
+                            queue.push(Reverse((total, index)));
+                        }
+                    }
+                }
+                for (goal, &true_cost) in cost.iter().enumerate().filter(|&(_, &c)| c != u32::MAX) {
+                    let guess = estimate.of(node(start), node(goal));
+                    assert!(guess <= true_cost * SCALE, "{shape} {seed}: {start} to {goal}, {guess} > {true_cost}");
+                }
+            }
+        }
+    }
+}

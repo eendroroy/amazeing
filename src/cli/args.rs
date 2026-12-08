@@ -288,6 +288,9 @@ pub enum ArgHeuristic {
     /// The strongest safe estimate for the shape.
     #[clap(alias = "a")]
     Auto,
+    /// The cheapest costs from a few far-apart cells, walls and terrain included. Safe on every maze.
+    #[clap(alias = "l")]
+    Landmarks,
 }
 
 impl Display for ArgHeuristic {
@@ -301,6 +304,7 @@ impl Display for ArgHeuristic {
             ArgHeuristic::Dijkstra => write!(f, "dijkstra"),
             ArgHeuristic::Geometric => write!(f, "geometric"),
             ArgHeuristic::Auto => write!(f, "auto"),
+            ArgHeuristic::Landmarks => write!(f, "landmarks"),
         }
     }
 }

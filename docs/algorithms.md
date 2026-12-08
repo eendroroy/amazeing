@@ -396,6 +396,7 @@ A heuristic estimates the distance left to the destination. It is **safe** when 
 | Name | Alias | Estimate | Safe on |
 |---|---|---|---|
 | `auto` (default for solvers) | `a` | The strongest safe estimate for the shape: exact steps on an open grid for every repeating shape, a ring and turning bound on `circular`, and `geometric` on `voronoi` and `penrose` | Every shape |
+| `landmarks` | `l` | The cheapest costs from up to 8 far-apart cells, walls and terrain included, or `auto` where larger | Every shape |
 | `geometric` | `g` | Straight line between cell centres, over the longest step between two neighbours' centres | Every shape |
 | `dijkstra` (default for generators) | `d` | Always zero | Every shape |
 | `manhattan` | `m` | Row difference plus column difference | `square`, `octagon` |
@@ -409,10 +410,11 @@ least one step, so a heuristic safe on the open grid is safe in every maze of th
 not safe on, it may overestimate; it still guides `weighted-a-star` and greedy searches, but a cheapest route is no
 longer promised. On `octagon-square`, `herringbone`, `rhombitrihexagonal`, `snub-hexagonal`,
 `truncated-trihexagonal`, `pythagorean`, `basketweave`, `circular`, `voronoi` and `penrose` only `dijkstra`,
-`geometric` and `auto` are safe.
+`geometric`, `auto` and `landmarks` are safe.
 
-`geometric` is safe because no step moves further than the longest step between neighbours' centres. `auto` is at
-least as close to the true distance as any heuristic that is safe on the shape, so it does least work:
+`geometric` is safe because no step moves further than the longest step between neighbours' centres. Of the
+heuristics that do not look at the walls, `auto` is at least as close to the true distance as any that is safe on the
+shape, so it does least work:
 
 - On square and octagon grids it is `manhattan`, and on hexagon and brick grids `hex`, both exact on an open grid.
 - On the other repeating shapes it counts the steps between the two cells on a larger open grid of the same shape,
@@ -422,9 +424,14 @@ least as close to the true distance as any heuristic that is safe on the shape, 
   ring, where no step turns further than one cell of that ring. The smaller of these bounds is the estimate.
 - On `voronoi` and `penrose`, which do not repeat, it is `geometric`.
 
-Generators
-cannot use `geometric` or `auto`: a maze made from a share code must not depend on floating-point layout or on what
-`auto` picks.
+`landmarks` sees the walls. Before a solve it picks up to 8 open cells far apart, each the costliest to reach from
+those already picked, and works out the cheapest cost from each to every cell. Going from a landmark to the goal costs
+no more than going there by way of the current cell, so how much nearer the goal is to a landmark bounds the cost left
+from below; it is safe in every maze, terrain included, and in perfect mazes often close to exact. The tables are made
+again for each solve and cost one Dijkstra search per landmark, which is not part of the watched run.
+
+Generators cannot use `geometric`, `auto` or `landmarks`: a maze made from a share code must not depend on
+floating-point layout, on what `auto` picks, or on the maze it is carving.
 
 Heuristics are used by the `a-star` and `beam-search` generators and by the solvers marked in the table above.
 

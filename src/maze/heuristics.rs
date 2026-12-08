@@ -1,4 +1,4 @@
-use crate::maze::estimates::{Lattice, ring_heuristic};
+use crate::maze::estimates::{Landmarks, Lattice, ring_heuristic};
 use crate::maze::node::Node;
 use crate::maze::topology::Topology;
 use crate::maze::{Maze, NodeHeuFn, UnitShape};
@@ -84,6 +84,8 @@ pub enum Heuristic {
     Geometric,
     /// The strongest safe estimate for the maze's shape.
     Auto,
+    /// The cheapest costs from a few far-apart cells, walls and terrain included, or `Auto` where larger.
+    Landmarks,
 }
 
 impl Heuristic {
@@ -94,7 +96,7 @@ impl Heuristic {
         let square = matches!(shape, Square | Octagon);
         let hex = square || matches!(shape, Hexagon | Brick | Rhombus | Cairo | ElongatedTriangular | TetrakisSquare);
         match self {
-            Heuristic::Dijkstra | Heuristic::Geometric | Heuristic::Auto => true,
+            Heuristic::Dijkstra | Heuristic::Geometric | Heuristic::Auto | Heuristic::Landmarks => true,
             Heuristic::Manhattan | Heuristic::Euclidean | Heuristic::Octile => square,
             Heuristic::Hex => hex,
             Heuristic::Chebyshev => {
@@ -112,8 +114,9 @@ impl Heuristic {
         }
     }
 
-    /// The estimate for `maze`. Only [`Heuristic::Geometric`] and [`Heuristic::Auto`] look at the maze, and only
-    /// its shape and size: the same estimate serves every maze of that grid.
+    /// The estimate for `maze`. [`Heuristic::Geometric`] and [`Heuristic::Auto`] look only at its shape and size, so
+    /// the same estimate serves every maze of that grid. [`Heuristic::Landmarks`] looks at its walls and terrain too:
+    /// make it again after any change to the maze.
     pub fn estimate(self, maze: &Maze) -> Estimate {
         let plain = |heu: NodeHeuFn| Estimate(Kind::Plain(heu));
         match self {
@@ -124,6 +127,16 @@ impl Heuristic {
             Heuristic::Hex => plain(hex_heuristic),
             Heuristic::Dijkstra => plain(dijkstra_heuristic),
             Heuristic::Geometric => Estimate::geometric(maze, dijkstra_heuristic),
+            Heuristic::Landmarks => {
+                let floor = Box::new(Heuristic::Auto.estimate(maze));
+                match Landmarks::of(maze) {
+                    Some(landmarks) => Estimate(Kind::Landmarks {
+                        landmarks: Arc::new(landmarks),
+                        floor,
+                    }),
+                    None => *floor,
+                }
+            }
             Heuristic::Auto => {
                 let shape = &maze.unit_shape;
                 if Heuristic::Manhattan.safe_on(shape) {
@@ -163,6 +176,11 @@ enum Kind {
     },
     /// Steps on a larger open grid of a repeating shape.
     Lattice(Arc<Lattice>),
+    /// The larger of the landmarks' bound and `floor`, both safe.
+    Landmarks {
+        landmarks: Arc<Landmarks>,
+        floor: Box<Estimate>,
+    },
 }
 
 #[derive(Debug)]
@@ -186,6 +204,7 @@ impl Estimate {
             Kind::Plain(heu) => heu(node, goal),
             Kind::Geometric { floor, centres } => floor(node, goal).max(centres.estimate(node, goal)),
             Kind::Lattice(lattice) => lattice.estimate(node, goal),
+            Kind::Landmarks { landmarks, floor } => landmarks.estimate(node, goal).max(floor.of(node, goal)),
         }
     }
 
