@@ -135,8 +135,8 @@ loops and average corridor length, with the shortest route's share of the open c
 | `--solver <NAME>` | Solver (default `dfs`) |
 | `--heuristic <NAME>` | Heuristic for a solver that uses one (default `auto`); see [Heuristics](algorithms.md#heuristics) |
 
-A solver that uses a heuristic also prints its name and, for `landmarks`, how long making it ready took, which is part
-of the time. A heuristic that may overestimate on the maze's shape gets a note on standard error.
+A solver that uses a heuristic also prints its name and, for `landmarks`, how long making it ready took. That is not part
+of the time, which is a second solve that reuses it. A heuristic that may overestimate on the maze's shape gets a note on standard error.
 
 ```sh
 amazeing report hex.maze --start 0,0 --goal 40,60 --solver bfs

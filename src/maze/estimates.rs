@@ -11,6 +11,8 @@ use crate::maze::{Maze, Node, NodeFactory, OPEN, UnitShape};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use web_time::Instant;
 
 /// The most table entries one lattice may take, in all its tables together (2 bytes each).
 const MOST_ENTRIES: usize = 16_000_000;
@@ -158,43 +160,91 @@ pub(crate) fn ring_heuristic(node: Node, goal: Node) -> u32 {
 const LANDMARKS: usize = 8;
 /// The most cost entries all landmarks of one maze may take together (4 bytes each).
 const MOST_COSTS: usize = 8_000_000;
+/// The most cost entries the kept landmarks may take together; the oldest go first.
+const MOST_KEPT_COSTS: usize = 2 * MOST_COSTS;
+
+/// Landmarks made recently, newest last. A race, Statistics and the overlay solve one maze several times.
+static KEPT_LANDMARKS: Mutex<Vec<Arc<Landmarks>>> = Mutex::new(Vec::new());
 
 /// The cheapest costs from a few far-apart cells to every cell of one maze. By the triangle inequality, how much
 /// nearer one cell is to a landmark than another bounds the cost between them from below, walls and terrain included.
 #[derive(Debug)]
 pub(crate) struct Landmarks {
+    shape: UnitShape,
     cols: usize,
+    /// The maze's cells, row by row, to tell whether a maze is the one these were made for.
+    cells: Vec<i8>,
     /// What entering each cell costs, row by row.
     costs: Vec<u32>,
     /// For each landmark, the cheapest cost from it to every cell, or `u32::MAX` where it cannot reach.
     from: Vec<Vec<u32>>,
+    /// How long picking the landmarks and measuring the maze from them took.
+    made_in: Duration,
 }
 
 impl Landmarks {
-    /// Landmarks for `maze`, or none when it has no open cell or is too big for their tables. Each landmark is the
-    /// open cell costliest to reach from those already picked, so they spread to the maze's far ends.
-    pub(crate) fn of(maze: &Maze) -> Option<Landmarks> {
+    /// Landmarks for `maze`, or none when it has no open cell or is too big for their tables. They are kept for
+    /// reuse while the maze's cells, terrain and shape stay the same.
+    pub(crate) fn of(maze: &Maze) -> Option<Arc<Landmarks>> {
+        let mut kept = KEPT_LANDMARKS.lock().unwrap_or_else(|poison| poison.into_inner());
+        // Made under the lock, so that two solves of one maze at once make it only once.
+        Landmarks::kept_or_made(&mut kept, maze)
+    }
+
+    /// The landmarks in `kept` made for `maze`, or new ones, kept newest last.
+    fn kept_or_made(kept: &mut Vec<Arc<Landmarks>>, maze: &Maze) -> Option<Arc<Landmarks>> {
         let (rows, cols) = (maze.rows(), maze.cols());
-        let cells = rows * cols;
-        let count = LANDMARKS.min(MOST_COSTS / cells.max(1));
         let factory = NodeFactory::new(rows, cols);
-        let open = |cell: usize| maze.data[cell / cols][cell % cols] == OPEN;
-        let first = (0..cells).find(|&cell| open(cell))?;
+        let cells: Vec<i8> = maze.data.iter().flatten().copied().collect();
+        let costs: Vec<u32> = (0..rows * cols)
+            .map(|cell| factory.at(cell / cols, cell % cols).map_or(1, |node| maze.cost(node)))
+            .collect();
+        let made_for = |kept: &Landmarks| {
+            kept.shape == maze.unit_shape && kept.cols == cols && kept.cells == cells && kept.costs == costs
+        };
+        if let Some(at) = kept.iter().position(|landmarks| made_for(landmarks)) {
+            let found = kept.remove(at);
+            kept.push(found.clone());
+            return Some(found);
+        }
+        let landmarks = Arc::new(Landmarks::make(maze, cells, costs)?);
+        kept.push(landmarks.clone());
+        let entries = |kept: &[Arc<Landmarks>]| -> usize { kept.iter().map(|l| l.from.len() * l.costs.len()).sum() };
+        while kept.len() > KEPT || (kept.len() > 1 && entries(kept) > MOST_KEPT_COSTS) {
+            kept.remove(0);
+        }
+        Some(landmarks)
+    }
+
+    /// How long making these landmarks took, when they were first made.
+    pub(crate) fn made_in(&self) -> Duration {
+        self.made_in
+    }
+
+    /// Picks the landmarks and measures the maze from each. Each landmark is the open cell costliest to reach from
+    /// those already picked, so they spread to the maze's far ends.
+    fn make(maze: &Maze, cells: Vec<i8>, costs: Vec<u32>) -> Option<Landmarks> {
+        let started = Instant::now();
+        let (rows, cols) = (maze.rows(), maze.cols());
+        let count = LANDMARKS.min(MOST_COSTS / cells.len().max(1));
+        let factory = NodeFactory::new(rows, cols);
+        let open = |cell: usize| cells[cell] == OPEN;
+        let first = (0..cells.len()).find(|&cell| open(cell))?;
         if count == 0 {
             return None;
         }
-        let costs = (0..cells)
-            .map(|cell| factory.at(cell / cols, cell % cols).map_or(1, |node| maze.cost(node)))
-            .collect::<Vec<_>>();
         let mut landmarks = Landmarks {
+            shape: maze.unit_shape,
             cols,
+            cells: Vec::new(),
             costs,
             from: Vec::with_capacity(count),
+            made_in: Duration::ZERO,
         };
         // The cost to each cell from the nearest landmark so far; the first is picked furthest from any open cell.
         let mut nearest = landmarks.cheapest_from(maze, &factory, first);
         while landmarks.from.len() < count {
-            let far = (0..cells)
+            let far = (0..cells.len())
                 .filter(|&cell| open(cell) && nearest[cell] != u32::MAX)
                 .max_by_key(|&cell| (nearest[cell], Reverse(cell)))?;
             if nearest[far] == 0 && !landmarks.from.is_empty() {
@@ -207,6 +257,8 @@ impl Landmarks {
                 .for_each(|(near, &cost)| *near = (*near).min(cost));
             landmarks.from.push(table);
         }
+        landmarks.cells = cells;
+        landmarks.made_in = started.elapsed();
         Some(landmarks)
     }
 
@@ -255,5 +307,43 @@ impl Landmarks {
             best = best.max(towards).max(back);
         }
         best.saturating_mul(SCALE)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::maze::{BLOCK, Terrain};
+
+    #[test]
+    fn landmarks_are_reused_until_the_maze_changes() {
+        let mut kept = Vec::new();
+        let mut maze = Maze::new(UnitShape::Square, 9, 9, OPEN);
+        let first = Landmarks::kept_or_made(&mut kept, &maze).unwrap();
+        assert!(Arc::ptr_eq(&first, &Landmarks::kept_or_made(&mut kept, &maze).unwrap()));
+        assert_eq!(kept.len(), 1);
+
+        // A wall, a terrain or another shape each make new ones.
+        maze.data[4][4] = BLOCK;
+        let walled = Landmarks::kept_or_made(&mut kept, &maze).unwrap();
+        assert!(!Arc::ptr_eq(&first, &walled));
+        maze.set_terrain(2, 2, Terrain::Mud);
+        let muddy = Landmarks::kept_or_made(&mut kept, &maze).unwrap();
+        assert!(!Arc::ptr_eq(&walled, &muddy));
+        maze.unit_shape = UnitShape::Hexagon;
+        assert!(!Arc::ptr_eq(&muddy, &Landmarks::kept_or_made(&mut kept, &maze).unwrap()));
+
+        // Back to an earlier maze: found again, and moved to the newest place.
+        maze.unit_shape = UnitShape::Square;
+        assert!(Arc::ptr_eq(&muddy, &Landmarks::kept_or_made(&mut kept, &maze).unwrap()));
+        assert!(Arc::ptr_eq(kept.last().unwrap(), &muddy));
+
+        // Only the newest few are kept.
+        for col in 0..KEPT {
+            maze.data[0][col] = BLOCK;
+            Landmarks::kept_or_made(&mut kept, &maze).unwrap();
+        }
+        assert_eq!(kept.len(), KEPT);
+        assert!(!kept.iter().any(|landmarks| Arc::ptr_eq(landmarks, &first)));
     }
 }

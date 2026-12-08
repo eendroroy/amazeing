@@ -369,7 +369,8 @@ fn heuristic_mazes() -> Vec<(&'static str, Maze, Node, Node)> {
     .collect()
 }
 
-/// A* with each heuristic made safe for every shape, its estimate made inside the timing as a solve would.
+/// A* with each heuristic safe on every shape, its estimate got inside the timing as a solve gets it: `landmarks` are
+/// made once per maze and kept, so this times a repeated solve of one maze.
 fn bench_a_star_heuristics(c: &mut Criterion) {
     let mut group = configured_group(c, "a_star_heuristics");
     for (name, maze, source, destination) in heuristic_mazes() {
@@ -387,12 +388,24 @@ fn bench_a_star_heuristics(c: &mut Criterion) {
     group.finish();
 }
 
-/// Picking the landmarks and measuring the maze from them, alone.
+/// Picking the landmarks and measuring the maze from them, alone. The mazes take turns, and there are more of them
+/// than are kept, so each is made afresh.
 fn bench_landmarks_preparation(c: &mut Criterion) {
-    let (maze, _, _) = made(UnitShape::Square, 101, 101);
+    let mazes: Vec<Maze> = (0..8)
+        .map(|seed| {
+            let mut maze = Maze::new(UnitShape::Square, 101, 101, BLOCK);
+            let start = NodeFactory::new(101, 101).at(50, 50).unwrap();
+            generator::dfs(&mut maze, &mut Random::new(seed), &[start], &mut None);
+            maze
+        })
+        .collect();
+    let mut turn = 0;
     let mut group = configured_group(c, "landmarks_preparation_101x101");
     group.bench_function("landmarks_preparation_101x101", |b| {
-        b.iter(|| black_box(Heuristic::Landmarks.estimate(&maze)))
+        b.iter(|| {
+            turn = (turn + 1) % mazes.len();
+            black_box(Heuristic::Landmarks.estimate(&mazes[turn]))
+        })
     });
     group.finish();
 }

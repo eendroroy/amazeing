@@ -9,8 +9,8 @@
   ring-and-turning bound on circular grids. Solvers can use both; generators cannot,
   so share codes keep making the same mazes, and codes that ask for them are refused.
 - A `landmarks` heuristic that sees walls and terrain: it measures the cheapest costs from up to 8 far-apart cells
-  before a solve and is safe in every maze. A* visits 50–75% fewer cells with it than with `auto` on most sample
-  mazes. Solvers can use it; generators and share codes cannot.
+  the first time a maze is solved with it, keeps them until the maze changes, and is safe in every maze. A* visits
+  50–75% fewer cells with it than with `auto` on most sample mazes, and once the tables are made it is faster too. Solvers can use it; generators and share codes cannot.
 - Each solver on the Solve tab that uses a heuristic has its own heuristic picker, so a solver can be compared with
   itself under different heuristics. Results, Statistics and race lanes name the heuristic, as in
   `a-star (landmarks)`.

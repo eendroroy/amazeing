@@ -2,7 +2,6 @@
 
 use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_heads};
 use crate::geometry::cell_layout;
-use crate::maze::heuristics::Heuristic;
 use crate::maze::heuristics::dijkstra_heuristic;
 use crate::maze::{Maze, Node, NodeFactory, OPEN, solver};
 use std::collections::HashSet;
@@ -143,8 +142,8 @@ pub(crate) struct SolveReport {
     pub(crate) cost: Option<(u32, u32)>,
     /// Time for one run without recording steps, preparing the heuristic included.
     pub(crate) elapsed: Duration,
-    /// Time to make `landmarks` ready for the maze, part of `elapsed`. Other heuristics take next to nothing, or
-    /// are kept between solves.
+    /// Time it took to make `landmarks` ready for the maze. They are kept and reused, so `elapsed` does not include
+    /// it. Other heuristics take next to nothing, or are also kept.
     pub(crate) prepared: Option<Duration>,
 }
 
@@ -155,12 +154,13 @@ fn route_cost(maze: &Maze, path: &[Node]) -> u32 {
 
 /// Solves from `source` to `destination`, which must be open cells.
 pub(crate) fn solve_report(maze: &Maze, source: Node, destination: Node, options: &SolveOptions) -> SolveReport {
-    let landmarks = options.solver.row().heuristic && options.heuristic == Heuristic::Landmarks;
-    let prepared = landmarks.then(|| {
-        let started = Instant::now();
-        std::hint::black_box(options.heuristic.estimate(maze));
-        started.elapsed()
-    });
+    // Made here so the timed solve below reuses it; what it cost to make is kept with it.
+    let prepared = options
+        .solver
+        .row()
+        .heuristic
+        .then(|| options.heuristic.estimate(maze).prepared())
+        .flatten();
     let started = Instant::now();
     let mut path = solve_maze(maze, source, destination, options);
     let elapsed = started.elapsed();

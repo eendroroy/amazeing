@@ -130,10 +130,7 @@ impl Heuristic {
             Heuristic::Landmarks => {
                 let floor = Box::new(Heuristic::Auto.estimate(maze));
                 match Landmarks::of(maze) {
-                    Some(landmarks) => Estimate(Kind::Landmarks {
-                        landmarks: Arc::new(landmarks),
-                        floor,
-                    }),
+                    Some(landmarks) => Estimate(Kind::Landmarks { landmarks, floor }),
                     None => *floor,
                 }
             }
@@ -205,6 +202,15 @@ impl Estimate {
             Kind::Geometric { floor, centres } => floor(node, goal).max(centres.estimate(node, goal)),
             Kind::Lattice(lattice) => lattice.estimate(node, goal),
             Kind::Landmarks { landmarks, floor } => landmarks.estimate(node, goal).max(floor.of(node, goal)),
+        }
+    }
+
+    /// How long making the estimate's tables took, for `landmarks`; they are kept and reused, so a solve may not
+    /// have waited for them.
+    pub(crate) fn prepared(&self) -> Option<std::time::Duration> {
+        match &self.0 {
+            Kind::Landmarks { landmarks, .. } => Some(landmarks.made_in()),
+            _ => None,
         }
     }
 
