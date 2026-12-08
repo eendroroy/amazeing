@@ -19,6 +19,10 @@
   heuristic and, for `landmarks`, how long making it took, with a note on standard error when it may overestimate on
   the shape.
 - Statistics shows how long `landmarks` took to make ready.
+- `landmarks` are made about three times faster: each cell's open neighbours are found once, the searches use a
+  breadth-first queue without terrain and a bucket queue with it, and the first landmark is the first open cell
+  instead of the far end of an extra search.
+- `geometric`, and `auto` on `voronoi` and `penrose`, keep each grid's cell centres for reuse.
 - The heuristic pickers list the heuristics safe on the maze's shape first, and the rest under "May overestimate on".
 - `solver::a_star_estimated`, A* with an estimate made for the maze, such as `auto` or `landmarks`.
 - Benchmarks of A* with `dijkstra`, `auto` and `landmarks`, and of making `landmarks` ready.

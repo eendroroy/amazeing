@@ -9,7 +9,7 @@ use crate::maze::circular::ring_cells;
 use crate::maze::heuristics::SCALE;
 use crate::maze::{Maze, Node, NodeFactory, OPEN, UnitShape};
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use web_time::Instant;
@@ -225,32 +225,34 @@ impl Landmarks {
     /// those already picked, so they spread to the maze's far ends.
     fn make(maze: &Maze, cells: Vec<i8>, costs: Vec<u32>) -> Option<Landmarks> {
         let started = Instant::now();
-        let (rows, cols) = (maze.rows(), maze.cols());
         let count = LANDMARKS.min(MOST_COSTS / cells.len().max(1));
-        let factory = NodeFactory::new(rows, cols);
         let open = |cell: usize| cells[cell] == OPEN;
+        // The first open cell lies on the maze's edge, which is where landmarks do most good.
         let first = (0..cells.len()).find(|&cell| open(cell))?;
         if count == 0 {
             return None;
         }
+        let passages = Passages::of(maze, &cells);
         let mut landmarks = Landmarks {
             shape: maze.unit_shape,
-            cols,
+            cols: maze.cols(),
             cells: Vec::new(),
             costs,
             from: Vec::with_capacity(count),
             made_in: Duration::ZERO,
         };
-        // The cost to each cell from the nearest landmark so far; the first is picked furthest from any open cell.
-        let mut nearest = landmarks.cheapest_from(maze, &factory, first);
+        let first = landmarks.cheapest_from(&passages, first);
+        // The cost to each cell from the nearest landmark so far.
+        let mut nearest = first.clone();
+        landmarks.from.push(first);
         while landmarks.from.len() < count {
             let far = (0..cells.len())
                 .filter(|&cell| open(cell) && nearest[cell] != u32::MAX)
                 .max_by_key(|&cell| (nearest[cell], Reverse(cell)))?;
-            if nearest[far] == 0 && !landmarks.from.is_empty() {
+            if nearest[far] == 0 {
                 break;
             }
-            let table = landmarks.cheapest_from(maze, &factory, far);
+            let table = landmarks.cheapest_from(&passages, far);
             nearest
                 .iter_mut()
                 .zip(&table)
@@ -263,25 +265,52 @@ impl Landmarks {
     }
 
     /// The cheapest cost from `start` to every cell, stepping as the solvers do: to open neighbours, paying what the
-    /// cell entered costs.
-    fn cheapest_from(&self, maze: &Maze, factory: &NodeFactory, start: usize) -> Vec<u32> {
-        let cols = self.cols;
+    /// cell entered costs. Without terrain every step costs one and a plain breadth-first search does; with it, a
+    /// queue of one bucket per cost, since costs are small whole numbers.
+    fn cheapest_from(&self, passages: &Passages, start: usize) -> Vec<u32> {
         let mut table = vec![u32::MAX; self.costs.len()];
         table[start] = 0;
-        let mut queue = BinaryHeap::from([Reverse((0, start))]);
-        while let Some(Reverse((cost, cell))) = queue.pop() {
-            if cost != table[cell] {
-                continue;
-            }
-            let Some(node) = factory.at(cell / cols, cell % cols) else { continue };
-            for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
-                let index = next.row * cols + next.col;
-                let next_cost = cost.saturating_add(self.costs[index]);
-                if next_cost < table[index] {
-                    table[index] = next_cost;
-                    queue.push(Reverse((next_cost, index)));
+        let most = self.costs.iter().copied().max().unwrap_or(1);
+        if most == 1 {
+            let mut queue = Vec::with_capacity(self.costs.len());
+            queue.push(start);
+            let mut head = 0;
+            while let Some(&cell) = queue.get(head) {
+                head += 1;
+                let next_cost = table[cell] + 1;
+                for &next in passages.from(cell) {
+                    let next = next as usize;
+                    if table[next] == u32::MAX {
+                        table[next] = next_cost;
+                        queue.push(next);
+                    }
                 }
             }
+            return table;
+        }
+        // Every cost is at least one and at most `most`, so the buckets for costs `cost..=cost + most` never overlap.
+        let width = most as usize + 1;
+        let mut buckets = vec![Vec::new(); width];
+        buckets[0].push(start);
+        let (mut waiting, mut cost) = (1usize, 0u32);
+        while waiting > 0 {
+            let slot = cost as usize % width;
+            while let Some(cell) = buckets[slot].pop() {
+                waiting -= 1;
+                if table[cell] != cost {
+                    continue;
+                }
+                for &next in passages.from(cell) {
+                    let next = next as usize;
+                    let next_cost = cost + self.costs[next];
+                    if next_cost < table[next] {
+                        table[next] = next_cost;
+                        buckets[next_cost as usize % width].push(next);
+                        waiting += 1;
+                    }
+                }
+            }
+            cost += 1;
         }
         table
     }
@@ -307,6 +336,36 @@ impl Landmarks {
             best = best.max(towards).max(back);
         }
         best.saturating_mul(SCALE)
+    }
+}
+
+/// The open neighbours of every open cell, worked out once for all the landmarks' searches.
+struct Passages {
+    /// Where each cell's neighbours start in `cells`; one more entry than there are cells.
+    starts: Vec<u32>,
+    cells: Vec<u32>,
+}
+
+impl Passages {
+    fn of(maze: &Maze, cells: &[i8]) -> Self {
+        let cols = maze.cols();
+        let factory = NodeFactory::new(maze.rows(), cols);
+        let mut starts = Vec::with_capacity(cells.len() + 1);
+        let mut found = Vec::with_capacity(cells.len() * 3);
+        for (cell, &kind) in cells.iter().enumerate() {
+            starts.push(found.len() as u32);
+            if let (OPEN, Some(node)) = (kind, factory.at(cell / cols, cell % cols)) {
+                let open = node.neighbours_open_iter(maze, &maze.unit_shape);
+                found.extend(open.map(|next| (next.row * cols + next.col) as u32));
+            }
+        }
+        starts.push(found.len() as u32);
+        Passages { starts, cells: found }
+    }
+
+    #[inline]
+    fn from(&self, cell: usize) -> &[u32] {
+        &self.cells[self.starts[cell] as usize..self.starts[cell + 1] as usize]
     }
 }
 

@@ -2,7 +2,7 @@ use crate::maze::estimates::{Landmarks, Lattice, ring_heuristic};
 use crate::maze::node::Node;
 use crate::maze::topology::Topology;
 use crate::maze::{Maze, NodeHeuFn, UnitShape};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 // ── precision scale ───────────────────────────────────────────────────────────
 
@@ -215,6 +215,37 @@ impl Estimate {
     }
 
     fn geometric(maze: &Maze, floor: NodeHeuFn) -> Self {
+        let centres = Centres::of(maze);
+        Estimate(Kind::Geometric { floor, centres })
+    }
+}
+
+/// Cell centres made recently, newest last, with the shape and size of the grid they belong to. They depend on the
+/// grid alone, and laying out a Voronoi or Penrose grid takes far longer than a solve.
+type GridKey = (UnitShape, usize, usize);
+static KEPT_CENTRES: Mutex<Vec<(GridKey, Arc<Centres>)>> = Mutex::new(Vec::new());
+const KEPT_CENTRE_SETS: usize = 4;
+
+impl Centres {
+    /// The centres of `maze`'s grid, kept for reuse.
+    fn of(maze: &Maze) -> Arc<Centres> {
+        let key = (maze.unit_shape, maze.rows(), maze.cols());
+        let mut kept = KEPT_CENTRES.lock().unwrap_or_else(|poison| poison.into_inner());
+        if let Some(at) = kept.iter().position(|(k, _)| *k == key) {
+            let found = kept.remove(at);
+            let centres = found.1.clone();
+            kept.push(found);
+            return centres;
+        }
+        let centres = Arc::new(Centres::make(maze));
+        if kept.len() == KEPT_CENTRE_SETS {
+            kept.remove(0);
+        }
+        kept.push((key, centres.clone()));
+        centres
+    }
+
+    fn make(maze: &Maze) -> Centres {
         let grid = maze.grid();
         let (_, outlines) = grid.layout(1.0);
         let points: Vec<(f64, f64)> = outlines
@@ -239,12 +270,11 @@ impl Estimate {
         }
         // No steps at all: nothing to estimate.
         let per_unit = if longest > 0.0 { SCALE as f64 / longest } else { 0.0 };
-        let centres = Arc::new(Centres {
+        Centres {
             cols: maze.cols(),
             points,
             per_unit,
-        });
-        Estimate(Kind::Geometric { floor, centres })
+        }
     }
 }
 

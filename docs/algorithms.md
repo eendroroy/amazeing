@@ -424,16 +424,16 @@ shape, so it does least work:
   ring, where no step turns further than one cell of that ring. The smaller of these bounds is the estimate.
 - On `voronoi` and `penrose`, which do not repeat, it is `geometric`.
 
-`landmarks` sees the walls. Before a solve it picks up to 8 open cells far apart, each the costliest to reach from
-those already picked, and works out the cheapest cost from each to every cell. Going from a landmark to the goal costs
+`landmarks` sees the walls. Before a solve it picks up to 8 open cells far apart: the first open cell, on the maze's edge, then
+each the costliest to reach from those already picked, and works out the cheapest cost from each to every cell. Going from a landmark to the goal costs
 no more than going there by way of the current cell, so how much nearer the goal is to a landmark bounds the cost left
 from below; it is safe in every maze, terrain included, and in perfect mazes often close to exact. The tables cost one
-Dijkstra search per landmark. They are made the first time a maze is solved with `landmarks` and kept while its
+search per landmark: breadth-first without terrain, and with one bucket per cost with it. They are made the first time a maze is solved with `landmarks` and kept while its
 cells, terrain and shape stay the same, so a race, Statistics and the overlay share them; the last few mazes are
 kept. Making them is not part of the watched run; Statistics and `report` show how long it took.
 
 On the sample mazes A* visits 50–75% fewer cells with `landmarks` than with `auto`. Making the tables costs more than
-one search saves, but only once per maze: on a 101×101 perfect square maze making them takes about 5 ms, and A*
+one search saves, but only once per maze: on a 101×101 perfect square maze making them takes about 1.7 ms, and A*
 then takes about 0.2 ms with `landmarks` against 0.37 ms with `dijkstra` or `auto`.
 
 How close each heuristic comes to the true distance, on average, on an open grid (1.00 is exact):
