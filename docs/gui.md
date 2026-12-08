@@ -129,7 +129,7 @@ included in an SVG export.
 Under **More options**, **Show every path** draws all routes that do not repeat a cell, with the shortest highlighted.
 **Path limit** (default 100) caps how many are drawn; the app says when the search stopped early.
 
-The **Heuristic** starts at `auto`, the strongest safe estimate for the maze's shape; `geometric` and `dijkstra` are
+Solvers that use a heuristic show a **Heuristic** picker below them. It starts at `auto`, the strongest safe estimate for the maze's shape; `geometric` and `dijkstra` are
 safe on every shape too. `landmarks` also sees the walls and terrain and usually visits far fewer cells; it measures
 the maze before each solve, which takes a few milliseconds. The form says when the chosen heuristic may overestimate
 on the shape. The Build form offers none of `auto`, `geometric` and `landmarks`, so share codes always make the same
@@ -155,7 +155,9 @@ See [Algorithms](algorithms.md#solvers) for what each solver guarantees.
 
 Press **+ Compare another** to add up to eight more solvers, nine in all. Their routes show side by side at once, with a column for
 each in the results table; removing them all returns to the single maze. **Watch** races them, each taking the same
-number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. They share the heuristic and weight; effects are not shown while comparing.
+number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. Each solver that uses a heuristic has its own picker, so one solver can race itself: add
+`a-star` twice and give one `dijkstra` and the other `landmarks`. Such solvers are named with their heuristic, as in
+`a-star (landmarks)`. They share the weight; effects are not shown while comparing.
 
 **Overlay**, under the results table, lays one compared solver's visited cells over the chosen solver's on a single
 maze, in place of the lanes: cells only the chosen solver reached take the theme's trail colour, cells only the other

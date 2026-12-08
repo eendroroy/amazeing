@@ -25,7 +25,6 @@ mod viewport;
 
 use crate::animation;
 use crate::cli::ColorScheme;
-use crate::engine::SolverKind;
 use crate::file::{load_maze_from_file, write_bytes};
 use crate::maze::Maze;
 use crate::svg::to_svg;
@@ -198,8 +197,8 @@ struct Forms {
     create: CreateForm,
     solve: SolveForm,
     play: PlayForm,
-    /// Solvers compared with the chosen one.
-    compare: Vec<SolverKind>,
+    /// Solvers compared with the chosen one, each with its heuristic.
+    compare: Vec<forms::Contender>,
     /// The race lane laid over the chosen solver's, once the race has ended.
     overlay: Option<usize>,
     /// Animation speed in trace steps per second.
@@ -849,7 +848,7 @@ impl App {
         let mut pointed = canvas::Pointed::default();
         let Some(mut race) = self.race.take() else { return pointed };
         if let Some(overlay) = &mut race.overlay {
-            let title = format!("{} and {}", race.lanes[0].solver, race.lanes[overlay.with].solver);
+            let title = format!("{} and {}", race.lanes[0].contender, race.lanes[overlay.with].contender);
             let width = ui.available_width();
             self.lane_title(ui, width, &title);
             pointed = overlay.canvas.show(ui, view);
@@ -865,7 +864,7 @@ impl App {
             let cell = egui::Rect::from_min_size(corner, size).shrink(2.0);
             let builder = egui::UiBuilder::new().max_rect(cell).id_salt(("lane", index));
             ui.scope_builder(builder, |ui| {
-                self.lane_title(ui, cell.width(), &lane.solver.to_string());
+                self.lane_title(ui, cell.width(), &lane.contender.to_string());
                 // The lanes share one maze, so a cell picked in any of them counts.
                 let here = lane.canvas.show(ui, view);
                 pointed.clicked = pointed.clicked.or(here.clicked);
@@ -1169,6 +1168,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::SolverKind;
     use crate::maze::OPEN;
     use clap::ValueEnum;
 
@@ -1249,7 +1249,7 @@ mod tests {
         assert!(app.prompts.error.as_deref().unwrap().contains("exists"));
 
         // With a race on screen, the GIF holds every lane side by side.
-        app.forms.compare = vec![crate::engine::SolverKind::Dfs];
+        app.forms.compare = vec![crate::engine::SolverKind::Dfs.into()];
         app.start_race();
         app.library.save_as = folder.join("r.maze").display().to_string();
         app.export_gif();
@@ -1271,7 +1271,7 @@ mod tests {
         app.generate_maze(false);
         app.tab = Tab::Solve;
 
-        app.forms.compare = vec![SolverKind::Dfs];
+        app.forms.compare = vec![SolverKind::Dfs.into()];
         app.resolve();
         let race = app.race.as_ref().unwrap();
         assert!(race.instant && !race.is_running() && race.lanes.len() == 2);
@@ -1298,7 +1298,7 @@ mod tests {
         let session = app.session.as_mut().unwrap();
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((4, 4), true, options);
-        app.forms.compare = SolverKind::value_variants()[1..4].to_vec();
+        app.forms.compare = SolverKind::value_variants()[1..4].iter().map(|&solver| solver.into()).collect();
         app.forms.solve.solver = SolverKind::value_variants()[0];
         app.start_race();
         assert_eq!(app.race.as_ref().unwrap().lanes.len(), 4);
@@ -1331,7 +1331,7 @@ mod tests {
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((5, 5), true, options);
         app.forms.solve.solver = SolverKind::Bfs;
-        app.forms.compare = vec![SolverKind::Dfs, SolverKind::AStar];
+        app.forms.compare = vec![SolverKind::Dfs.into(), SolverKind::AStar.into()];
         app.forms.overlay = Some(2);
         // A watched race keeps its results, and so the overlay, until it ends.
         app.start_race();
@@ -1342,7 +1342,10 @@ mod tests {
         app.resolve();
         app.sync_overlay();
         let race = app.race.as_ref().unwrap();
-        assert_eq!(race.overlay.as_ref().map(|overlay| race.lanes[overlay.with].solver), Some(SolverKind::AStar));
+        assert_eq!(
+            race.overlay.as_ref().map(|overlay| race.lanes[overlay.with].contender.solver),
+            Some(SolverKind::AStar)
+        );
         let view = canvas::View {
             perimeter: true,
             thin_walls: false,
@@ -1363,7 +1366,10 @@ mod tests {
         app.resolve();
         app.sync_overlay();
         let race = app.race.as_ref().unwrap();
-        assert_eq!(race.overlay.as_ref().map(|overlay| race.lanes[overlay.with].solver), Some(SolverKind::AStar));
+        assert_eq!(
+            race.overlay.as_ref().map(|overlay| race.lanes[overlay.with].contender.solver),
+            Some(SolverKind::AStar)
+        );
         app.forms.overlay = None;
         app.sync_overlay();
         assert!(app.race.as_ref().unwrap().overlay.is_none());
@@ -1480,7 +1486,7 @@ mod tests {
         session.pick_for_solving((0, 0), false, options);
         session.pick_for_solving((4, 4), true, options);
         app.forms.solve.solver = SolverKind::WeightedAStar;
-        app.forms.compare = vec![SolverKind::Bfs];
+        app.forms.compare = vec![SolverKind::Bfs.into()];
         app.start_race();
         let draft = |app: &mut App| {
             app.forms.create.rows = 9;

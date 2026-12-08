@@ -101,7 +101,7 @@ impl App {
         self.tab = Tab::Solve;
         if let Some((chosen, others)) = solve.solvers.split_first() {
             self.forms.solve.solver = *chosen;
-            self.forms.compare = others.to_vec();
+            self.forms.compare = others.iter().map(|&solver| solver.into()).collect();
         }
         if let Some(ends) = solve.ends {
             self.pick_ends(ends);
@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(app.tab, Tab::Solve);
         assert_eq!(
             (app.forms.solve.solver, app.forms.compare.clone()),
-            (SolverKind::AStar, vec![SolverKind::Bfs, SolverKind::Dfs])
+            (SolverKind::AStar, vec![SolverKind::Bfs.into(), SolverKind::Dfs.into()])
         );
         assert!(app.session.as_ref().unwrap().selection.endpoints().is_some());
         assert_eq!(app.race.as_ref().map(|race| race.lanes.len()), Some(3));

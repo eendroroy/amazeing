@@ -1,8 +1,9 @@
 //! Several solvers on one maze, advanced in step.
 
 use crate::cli::ColorScheme;
-use crate::engine::{LiveSolve, Mark, Progress, Selection, Share, SolveOptions, SolverKind, Solving, visit_order};
+use crate::engine::{LiveSolve, Mark, Progress, Selection, Share, SolveOptions, Solving, visit_order};
 use crate::gui::canvas::Canvas;
+use crate::gui::forms::Contender;
 use crate::gui::session::FRAME_BUDGET;
 use crate::maze::Maze;
 use std::collections::HashSet;
@@ -12,7 +13,8 @@ pub(super) const MIN_LANES: usize = 2;
 pub(super) const MAX_LANES: usize = 9;
 
 pub(super) struct Lane {
-    pub(super) solver: SolverKind,
+    /// The solver and the heuristic it runs with.
+    pub(super) contender: Contender,
     pub(super) canvas: Canvas,
     pub(super) steps: usize,
     /// Finishing position, starting at 1; lanes ending on the same step share it.
@@ -28,10 +30,9 @@ impl Lane {
 
     fn options(&self, base: SolveOptions) -> SolveOptions {
         SolveOptions {
-            solver: self.solver,
             all_paths: false,
             heatmap: None,
-            ..base
+            ..self.contender.options(base)
         }
     }
 }
@@ -57,11 +58,11 @@ pub(super) struct Race {
 }
 
 impl Race {
-    /// Starts `solvers` from the picked source to the destination.
+    /// Starts `solvers`, each with its heuristic, from the picked source to the destination.
     pub(super) fn new(
         maze: &Maze,
         selection: &Selection,
-        solvers: &[SolverKind],
+        solvers: &[Contender],
         options: SolveOptions,
         scheme: &ColorScheme,
     ) -> Result<Self, String> {
@@ -73,12 +74,11 @@ impl Race {
         }
         let lanes = solvers
             .iter()
-            .map(|&solver| {
-                let options = SolveOptions { solver, ..options };
+            .map(|contender| {
                 let mut canvas = Canvas::new(maze.clone(), scheme);
                 canvas.apply(&selection.marks());
                 let mut lane = Lane {
-                    solver,
+                    contender: contender.clone(),
                     canvas,
                     steps: 0,
                     place: None,
@@ -116,15 +116,7 @@ impl Race {
 
     /// Each lane's solver with the options it runs with, in lane order.
     pub(super) fn lane_options(&self) -> Vec<SolveOptions> {
-        self.lanes
-            .iter()
-            .map(|lane| {
-                lane.options(SolveOptions {
-                    solver: lane.solver,
-                    ..self.options
-                })
-            })
-            .collect()
+        self.lanes.iter().map(|lane| lane.options(self.options)).collect()
     }
 
     pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
@@ -148,10 +140,7 @@ impl Race {
         let (source, destination) = selection.endpoints()?;
         let maze = &self.lanes[0].canvas.maze;
         let reached = |lane: &Lane| -> HashSet<_> {
-            let options = lane.options(SolveOptions {
-                solver: lane.solver,
-                ..self.options
-            });
+            let options = lane.options(self.options);
             visit_order(maze, source, destination, &options).0.into_iter().collect()
         };
         let (first, second) = (reached(&self.lanes[0]), reached(&self.lanes[with]));
@@ -215,7 +204,7 @@ impl Race {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::DEFAULT_WEIGHT;
+    use crate::engine::{DEFAULT_WEIGHT, SolverKind};
     use crate::maze::{NodeFactory, OPEN, UnitShape};
     use clap::ValueEnum;
 
@@ -239,7 +228,7 @@ mod tests {
         let (maze, selection) = setup();
         let scheme = ColorScheme::default();
         let new = |selection: &Selection, count: usize| {
-            Race::new(&maze, selection, &vec![SolverKind::Bfs; count], OPTIONS, &scheme)
+            Race::new(&maze, selection, &vec![Contender::from(SolverKind::Bfs); count], OPTIONS, &scheme)
         };
         assert!(new(&selection, 1).is_err() && new(&selection, 10).is_err());
         assert!(new(&Selection::default(), 2).is_err());
@@ -280,7 +269,8 @@ mod tests {
             .chunks(MAX_LANES)
             .filter(|chunk| chunk.len() >= MIN_LANES)
         {
-            let mut race = Race::new(&maze, &selection, solvers, OPTIONS, &ColorScheme::default()).unwrap();
+            let solvers: Vec<Contender> = solvers.iter().map(|&solver| solver.into()).collect();
+            let mut race = Race::new(&maze, &selection, &solvers, OPTIONS, &ColorScheme::default()).unwrap();
             while race.is_running() {
                 race.tick(1.0, &selection);
                 std::thread::yield_now();
@@ -294,7 +284,7 @@ mod tests {
                 let (lane_a, lane_b) = (&race.lanes[a], &race.lanes[b]);
                 let (place, step) = (lane_a.place.cmp(&lane_b.place), steps[a].cmp(&steps[b]));
                 let counted = (steps[a], lane_a.steps, steps[b], lane_b.steps);
-                assert_eq!(place, step, "{} {} {counted:?}", lane_a.solver, lane_b.solver);
+                assert_eq!(place, step, "{} {} {counted:?}", lane_a.contender, lane_b.contender);
             }
         }
     }
@@ -306,7 +296,7 @@ mod tests {
             maze[crate::maze::NodeFactory::new(7, 7).at(3, col).unwrap()] = crate::maze::BLOCK;
         }
         let (source, destination) = selection.endpoints().unwrap();
-        let solvers = [SolverKind::Bfs, SolverKind::Dfs, SolverKind::AStar];
+        let solvers = [SolverKind::Bfs, SolverKind::Dfs, SolverKind::AStar].map(Contender::from);
         let scheme = ColorScheme::default();
         let mut race = Race::new(&maze, &selection, &solvers, OPTIONS, &scheme).unwrap();
         race.set_overlay(Some(1), &selection, &scheme);
@@ -316,13 +306,13 @@ mod tests {
             race.set_overlay(Some(with), &selection, &scheme);
             assert_eq!(race.overlay.is_none(), invalid, "{with}");
             let Some(overlay) = &race.overlay else { continue };
-            let visited = |solver| {
-                let options = SolveOptions { solver, ..OPTIONS };
+            let visited = |contender: &Contender| {
+                let options = contender.options(OPTIONS);
                 crate::engine::solve_report(&maze, source, destination, &options).visited
             };
             let [first, second, both] = overlay.counts;
-            assert_eq!(first + both, visited(solvers[0]));
-            assert_eq!(second + both, visited(solvers[with]));
+            assert_eq!(first + both, visited(&solvers[0]));
+            assert_eq!(second + both, visited(&solvers[with]));
             assert!(both > 0);
         }
         race.set_overlay(None, &selection, &scheme);
@@ -332,7 +322,7 @@ mod tests {
     #[test]
     fn lanes_stay_level_and_finish_with_places() {
         let (maze, selection) = setup();
-        let solvers = [SolverKind::Bfs, SolverKind::AStar, SolverKind::Dfs];
+        let solvers = [SolverKind::Bfs, SolverKind::AStar, SolverKind::Dfs].map(Contender::from);
         let mut race = Race::new(&maze, &selection, &solvers, OPTIONS, &ColorScheme::default()).unwrap();
         race.paused = true;
         race.tick(100.0, &selection);
@@ -347,11 +337,36 @@ mod tests {
             std::thread::yield_now();
         }
         for lane in &race.lanes {
-            assert!(lane.place.is_some() && lane.steps > 0, "{}", lane.solver);
+            assert!(lane.place.is_some() && lane.steps > 0, "{}", lane.contender);
         }
         let bfs = &race.lanes[0];
         let first = race.lanes.iter().min_by_key(|lane| lane.place).unwrap();
         assert!(first.steps <= bfs.steps);
         assert_eq!(first.place, Some(1));
+    }
+
+    #[test]
+    fn a_solver_can_race_itself_under_other_heuristics() {
+        use crate::cli::ArgHeuristic;
+        use crate::maze::heuristics::Heuristic;
+        let (maze, selection) = generated();
+        let solvers = [ArgHeuristic::Dijkstra, ArgHeuristic::Landmarks].map(|heuristic| Contender {
+            solver: SolverKind::AStar,
+            heuristic,
+        });
+        let mut race = Race::new(&maze, &selection, &solvers, OPTIONS, &ColorScheme::default()).unwrap();
+        let used: Vec<_> = race
+            .lane_options()
+            .iter()
+            .map(|options| (options.solver, options.heuristic))
+            .collect();
+        assert_eq!(used, [(SolverKind::AStar, Heuristic::Dijkstra), (SolverKind::AStar, Heuristic::Landmarks)]);
+        while race.is_running() {
+            race.tick(1.0, &selection);
+            std::thread::yield_now();
+        }
+        // The guided lane gets there first.
+        assert!(race.lanes[1].steps < race.lanes[0].steps);
+        assert_eq!(race.lanes.iter().map(|lane| lane.place).collect::<Vec<_>>(), [Some(2), Some(1)]);
     }
 }

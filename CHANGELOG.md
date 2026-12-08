@@ -11,6 +11,9 @@
 - A `landmarks` heuristic that sees walls and terrain: it measures the cheapest costs from up to 8 far-apart cells
   before a solve and is safe in every maze. A* visits 50–75% fewer cells with it than with `auto` on most sample
   mazes. Solvers can use it; generators and share codes cannot.
+- Each solver on the Solve tab that uses a heuristic has its own heuristic picker, so a solver can be compared with
+  itself under different heuristics. Results, Statistics and race lanes name the heuristic, as in
+  `a-star (landmarks)`.
 - The Build and Solve forms say when the chosen heuristic may overestimate on the maze's shape.
 
 ### Changed

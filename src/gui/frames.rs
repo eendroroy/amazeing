@@ -221,7 +221,7 @@ fn every_tab_draws_a_frame_in_each_state() {
     window.settle(&mut app, 20);
 
     // A race between solvers, with the results and statistics shown.
-    app.forms.compare = vec![SolverKind::Bfs, SolverKind::AStar];
+    app.forms.compare = vec![SolverKind::Bfs.into(), SolverKind::AStar.into()];
     app.start_race();
     window.settle(&mut app, 6);
     app.window = Some(Window::Statistics);
@@ -322,7 +322,7 @@ fn shortcuts_change_tools_and_start_runs() {
     window.press(&mut app, egui::Key::Z, command);
     window.press(&mut app, egui::Key::Z, egui::Modifiers { shift: true, ..command });
     go(&mut app, Tab::Solve);
-    app.forms.compare = vec![SolverKind::Bfs];
+    app.forms.compare = vec![SolverKind::Bfs.into()];
     app.start_race();
     window.settle(&mut app, 3);
     for key in [egui::Key::Space, egui::Key::R, egui::Key::Num0, egui::Key::Space] {
@@ -697,7 +697,7 @@ fn results_wait_for_each_watched_run_to_end() {
     // In a race each lane shows its numbers when it arrives.
     // One step a frame, so that lanes arriving on different steps arrive in different frames.
     app.forms.speed = 20.0;
-    app.forms.compare = vec![SolverKind::Bfs, SolverKind::Dfs];
+    app.forms.compare = vec![SolverKind::Bfs.into(), SolverKind::Dfs.into()];
     app.start_race();
     window.settle(&mut app, 1);
     assert!(app.watched().iter().all(|&watched| watched), "{:?}", app.watched());
@@ -868,7 +868,7 @@ fn an_overlay_draws_its_three_shares_in_place_of_the_lanes() {
     go(&mut app, Tab::Solve);
     // On an open grid the two spread differently, so each has cells of its own.
     app.forms.solve.solver = SolverKind::Dfs;
-    app.forms.compare = vec![SolverKind::GreedyBestFirst];
+    app.forms.compare = vec![SolverKind::GreedyBestFirst.into()];
     app.resolve();
     let colors = |window: &mut Window_, app: &mut App| -> std::collections::HashSet<egui::Color32> {
         let meshes = window.shapes(app).into_iter().filter_map(|shape| match shape {
@@ -895,11 +895,11 @@ fn the_statistics_window_is_wide_enough_for_every_solver() {
     let mut app = solved(UnitShape::Square);
     go(&mut app, Tab::Solve);
     app.forms.compare = vec![
-        SolverKind::Bfs,
-        SolverKind::AStar,
-        SolverKind::Dijkstra,
-        SolverKind::BidirectionalBfs,
-        SolverKind::GreedyBestFirst,
+        SolverKind::Bfs.into(),
+        SolverKind::AStar.into(),
+        SolverKind::Dijkstra.into(),
+        SolverKind::BidirectionalBfs.into(),
+        SolverKind::GreedyBestFirst.into(),
     ];
     app.start_race();
     app.window = Some(Window::Statistics);
@@ -941,4 +941,36 @@ fn the_solve_form_says_when_the_heuristic_may_overestimate_on_the_shape() {
     assert!(note(UnitShape::Hexagon, ArgHeuristic::Manhattan));
     assert!(!note(UnitShape::Hexagon, ArgHeuristic::Hex));
     assert!(!note(UnitShape::Square, ArgHeuristic::Manhattan));
+}
+
+#[test]
+fn each_compared_solver_runs_with_its_own_heuristic() {
+    use crate::cli::ArgHeuristic;
+    use crate::gui::forms::Contender;
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    app.forms.solve.solver = SolverKind::AStar;
+    app.forms.solve.heuristic = ArgHeuristic::Landmarks;
+    let with = |solver, heuristic| Contender { solver, heuristic };
+    app.forms.compare =
+        vec![with(SolverKind::AStar, ArgHeuristic::Dijkstra), with(SolverKind::Bfs, ArgHeuristic::Dijkstra)];
+    let mut window = Window_::new();
+    window.settle(&mut app, 2);
+    let texts = window.texts(&mut app);
+    let shown = |wanted: &str| texts.iter().filter(|(text, ..)| text == wanted).count();
+    // A picker for each solver that takes a heuristic, and none for bfs.
+    assert_eq!(shown("Heuristic"), 2);
+    let compared = &app.session.as_ref().unwrap().view.compared;
+    let names: Vec<String> = compared.iter().map(|(contender, _)| contender.to_string()).collect();
+    assert_eq!(names, ["a-star (landmarks)", "a-star (dijkstra)", "bfs"]);
+    // Both find a shortest route; landmarks looks at fewer cells to do it.
+    let (guided, blind) = (&compared[0].1, &compared[1].1);
+    assert_eq!(guided.path.len(), blind.path.len());
+    assert!(guided.visited < blind.visited, "{} against {}", guided.visited, blind.visited);
+
+    // Changing a compared solver's heuristic runs it again.
+    app.forms.compare[0].heuristic = ArgHeuristic::Auto;
+    window.settle(&mut app, 2);
+    let compared = &app.session.as_ref().unwrap().view.compared;
+    assert_eq!(compared[1].0.to_string(), "a-star (auto)");
 }

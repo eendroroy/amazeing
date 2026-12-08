@@ -89,7 +89,7 @@ pub(super) struct RunView {
     /// Heatmap levels of the shown solve.
     pub(super) heat: Heat,
     /// Reports of the solvers being compared; cleared with the route.
-    pub(super) compared: Vec<(SolverKind, SolveReport)>,
+    pub(super) compared: Vec<(super::forms::Contender, SolveReport)>,
 }
 
 impl Default for RunView {

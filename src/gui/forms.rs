@@ -255,11 +255,20 @@ impl Default for SolveForm {
 }
 
 impl SolveForm {
-    /// The weight as a control of its own, for a race that includes weighted-a-star.
-    pub(super) fn weight_ui(&mut self, ui: &mut egui::Ui) -> bool {
+    /// The chosen solver with its heuristic.
+    pub(super) fn contender(&self) -> Contender {
+        Contender {
+            solver: self.solver,
+            heuristic: self.heuristic.clone(),
+        }
+    }
+
+    /// The weight as a control of its own, for a race that includes weighted-a-star. `unguided` says that every
+    /// weighted solver uses the dijkstra heuristic, so the weight does nothing.
+    pub(super) fn weight_ui(&mut self, ui: &mut egui::Ui, unguided: bool) -> bool {
         let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT).text("Weight");
         let changed = ui.add(slider).changed();
-        if self.heuristic == ArgHeuristic::Dijkstra {
+        if unguided {
             ui.weak("No effect with the dijkstra heuristic.");
         }
         changed
@@ -276,25 +285,28 @@ impl SolveForm {
         }
     }
 
-    /// The solver drop-down. Returns whether it changed.
-    pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui) -> bool {
-        pickers::solver(ui, egui::ComboBox::from_label("Solver"), &mut self.solver)
+    /// The solver drop-down, with its heuristic below when it takes one. Returns whether either changed.
+    pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui, shape: Option<UnitShape>) -> bool {
+        let mut changed = pickers::solver(ui, egui::ComboBox::from_label("Solver"), &mut self.solver);
+        if self.solver.row().heuristic {
+            ui.indent("solve heuristic", |ui| {
+                changed |= heuristic_ui(ui, "solve heuristic", &mut self.heuristic, shape);
+            });
+        }
+        changed
     }
 
-    /// The settings the chosen solvers use. Returns whether any changed.
-    pub(super) fn settings_ui(&mut self, ui: &mut egui::Ui, others: &[SolverKind], shape: Option<UnitShape>) -> bool {
-        let used = |wanted: &dyn Fn(SolverKind) -> bool| wanted(self.solver) || others.iter().any(|&s| wanted(s));
-        let guided = used(&|solver| solver.row().heuristic);
-        let weighted = used(&|solver| solver.row().weight);
+    /// The settings the chosen solvers share. Returns whether any changed.
+    pub(super) fn settings_ui(&mut self, ui: &mut egui::Ui, others: &[Contender]) -> bool {
+        let chosen = self.contender();
+        let weighted: Vec<&Contender> = std::iter::once(&chosen)
+            .chain(others)
+            .filter(|c| c.solver.row().weight)
+            .collect();
         let mut changed = false;
-        if guided {
-            changed |= choose(ui, "Heuristic", &mut self.heuristic, ArgHeuristic::value_variants());
-            if let Some(shape) = shape {
-                unsafe_note(ui, &self.heuristic, &shape);
-            }
-        }
-        if weighted {
-            changed |= self.weight_ui(ui);
+        if !weighted.is_empty() {
+            let unguided = weighted.iter().all(|c| c.heuristic == ArgHeuristic::Dijkstra);
+            changed |= self.weight_ui(ui, unguided);
         }
         egui::CollapsingHeader::new("More options")
             .id_salt("solve more")
@@ -310,6 +322,68 @@ impl SolveForm {
             });
         changed
     }
+}
+
+/// A solver on the Solve tab with the heuristic it runs with, so that one solver can be compared with itself under
+/// different heuristics.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Contender {
+    pub(super) solver: SolverKind,
+    /// Used only by solvers that take a heuristic.
+    pub(super) heuristic: ArgHeuristic,
+}
+
+impl Contender {
+    /// `options` for this solver and heuristic.
+    pub(super) fn options(&self, options: SolveOptions) -> SolveOptions {
+        SolveOptions {
+            solver: self.solver,
+            heuristic: self.heuristic.kind(),
+            ..options
+        }
+    }
+}
+
+impl From<SolverKind> for Contender {
+    fn from(solver: SolverKind) -> Self {
+        Self {
+            solver,
+            heuristic: ArgHeuristic::Auto,
+        }
+    }
+}
+
+/// The solver's name, and its heuristic's when it takes one.
+impl Display for Contender {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.solver.row().heuristic {
+            write!(f, "{} ({})", self.solver, self.heuristic)
+        } else {
+            write!(f, "{}", self.solver)
+        }
+    }
+}
+
+/// A heuristic drop-down, with a note when the heuristic may overestimate on `shape`. Returns whether it changed.
+pub(super) fn heuristic_ui(
+    ui: &mut egui::Ui,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    heuristic: &mut ArgHeuristic,
+    shape: Option<UnitShape>,
+) -> bool {
+    let before = heuristic.clone();
+    egui::ComboBox::new(id, "Heuristic")
+        .selected_text(heuristic.to_string())
+        .height(LIST_HEIGHT)
+        .show_ui(ui, |ui| {
+            for option in ArgHeuristic::value_variants() {
+                ui.selectable_value(heuristic, option.clone(), option.to_string());
+            }
+        });
+    if let Some(shape) = shape {
+        unsafe_note(ui, heuristic, &shape);
+    }
+    *heuristic != before
 }
 
 /// Says when `heuristic` may overestimate on `shape`, so routes it guides may not be the cheapest.

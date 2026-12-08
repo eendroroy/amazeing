@@ -1,6 +1,7 @@
 //! The side panel: the Build, Solve and Play tasks, each with one main button at the bottom.
 
 use super::canvas;
+use super::forms::{Contender, heuristic_ui};
 use super::menus::{Tool, Window};
 use super::pickers;
 use super::race::{MAX_LANES, Race};
@@ -320,10 +321,10 @@ impl App {
         }
     }
 
-    /// The chosen solver and those compared with it.
-    fn solvers(&self) -> Vec<SolverKind> {
-        std::iter::once(self.forms.solve.solver)
-            .chain(self.forms.compare.iter().copied())
+    /// The chosen solver and those compared with it, each with its heuristic.
+    fn solvers(&self) -> Vec<Contender> {
+        std::iter::once(self.forms.solve.contender())
+            .chain(self.forms.compare.iter().cloned())
             .collect()
     }
 
@@ -352,15 +353,22 @@ impl App {
     }
 
     pub(super) fn solve_tab(&mut self, ui: &mut egui::Ui) {
-        let mut changed = self.forms.solve.solver_ui(ui);
+        let shape = self.session.as_ref().map(|s| s.canvas.maze.unit_shape);
+        let mut changed = self.forms.solve.solver_ui(ui, shape);
         let mut removed = None;
-        for (index, solver) in self.forms.compare.iter_mut().enumerate() {
+        for (index, contender) in self.forms.compare.iter_mut().enumerate() {
             ui.horizontal(|ui| {
-                changed |= pickers::solver(ui, egui::ComboBox::from_id_salt(("compare", index)), solver);
+                let picker = egui::ComboBox::from_id_salt(("compare", index));
+                changed |= pickers::solver(ui, picker, &mut contender.solver);
                 if ui.button("×").on_hover_text("Stop comparing this one").clicked() {
                     removed = Some(index);
                 }
             });
+            if contender.solver.row().heuristic {
+                ui.indent(("compare heuristic", index), |ui| {
+                    changed |= heuristic_ui(ui, ("compare heuristic", index), &mut contender.heuristic, shape);
+                });
+            }
         }
         if let Some(index) = removed {
             self.forms.compare.remove(index);
@@ -375,13 +383,15 @@ impl App {
         let room = self.forms.compare.len() + 1 < MAX_LANES;
         if ui.add_enabled(room, egui::Button::new("+ Compare another")).clicked() {
             let used = self.solvers();
-            let next = SolverKind::value_variants().iter().find(|s| !used.contains(s));
-            self.forms.compare.extend(next);
+            let next = SolverKind::value_variants()
+                .iter()
+                .find(|s| !used.iter().any(|c| c.solver == **s));
+            let heuristic = self.forms.solve.heuristic.clone();
+            self.forms.compare.extend(next.map(|&solver| Contender { solver, heuristic }));
             changed = true;
         }
         let others = self.forms.compare.clone();
-        let shape = self.session.as_ref().map(|s| s.canvas.maze.unit_shape);
-        changed |= self.forms.solve.settings_ui(ui, &others, shape);
+        changed |= self.forms.solve.settings_ui(ui, &others);
         if changed {
             self.resolve();
         }
@@ -412,18 +422,12 @@ impl App {
             ui.weak("Set a start and a goal with the tools beside the maze.");
             return;
         };
-        if !session
-            .view
-            .compared
-            .iter()
-            .map(|(solver, _)| *solver)
-            .eq(solvers.iter().copied())
-        {
+        if !session.view.compared.iter().map(|(contender, _)| contender).eq(solvers.iter()) {
             session.view.compared = solvers
                 .iter()
-                .map(|&solver| {
-                    let options = crate::engine::SolveOptions { solver, ..options };
-                    (solver, solve_report(&session.canvas.maze, source, destination, &options))
+                .map(|contender| {
+                    let options = contender.options(options);
+                    (contender.clone(), solve_report(&session.canvas.maze, source, destination, &options))
                 })
                 .collect();
         }
@@ -463,7 +467,7 @@ impl App {
     }
 
     /// Picks a compared solver to lay over the chosen one, and says what the colours mean.
-    fn overlay_ui(&mut self, ui: &mut egui::Ui, solvers: &[SolverKind], watched: bool) {
+    fn overlay_ui(&mut self, ui: &mut egui::Ui, solvers: &[Contender], watched: bool) {
         if solvers.len() < 2 || self.race.is_none() {
             return;
         }
@@ -474,7 +478,7 @@ impl App {
         // A rebuilt race has no overlay until it is laid again; lay it now so the legend stays put.
         self.sync_overlay();
         let mut choice = self.forms.overlay.filter(|&with| with < solvers.len());
-        let first = solvers[0];
+        let first = &solvers[0];
         ui.horizontal(|ui| {
             ui.label("Overlay");
             let shown = choice.map_or("Off".to_owned(), |with| solvers[with].to_string());
@@ -497,7 +501,7 @@ impl App {
             return;
         };
         let scheme = &self.style.scheme;
-        let second = solvers[overlay.with];
+        let second = &solvers[overlay.with];
         let rows = [
             (scheme.color_visiting, format!("{first} only")),
             (scheme.color_path, format!("{second} only")),
