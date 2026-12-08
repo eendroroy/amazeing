@@ -250,7 +250,7 @@ impl App {
 
     fn build_tab(&mut self, ui: &mut egui::Ui) {
         let before = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
-        self.forms.create.shape_ui(ui);
+        self.forms.create.shape_ui(ui, self.snapshot.area.size());
         let session = self
             .session
             .as_ref()

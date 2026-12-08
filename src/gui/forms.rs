@@ -4,6 +4,7 @@ use super::pickers;
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, load_mask};
+use crate::geometry::factory_for;
 use crate::maze::{Random, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
@@ -12,6 +13,39 @@ use std::path::Path;
 
 /// Largest grid side offered; bigger mazes can still be opened from files.
 pub(super) const MAX_SIDE: usize = 500;
+
+/// Rows and columns that keep about `rows × cols` cells and lay them out in `area`'s proportions,
+/// so that the maze fills the canvas. None for an empty canvas, and for a shape whose outline does
+/// not stretch with its rows and columns, such as a circle.
+pub(super) fn filling(shape: UnitShape, rows: usize, cols: usize, area: egui::Vec2) -> Option<(usize, usize)> {
+    if area.x < 1.0 || area.y < 1.0 {
+        return None;
+    }
+    let factory = factory_for(shape, 1.0);
+    let size = |rows: usize, cols: usize| {
+        let (width, height) = factory.wh_for(rows, cols);
+        (width as f32, height as f32)
+    };
+    // How much wider a column makes the grid, and how much taller a row.
+    let (base, wider, taller) = (size(20, 20), size(20, 40), size(40, 20));
+    let (across, down) = ((wider.0 - base.0) / 20.0, (taller.1 - base.1) / 20.0);
+    if across <= 0.0 || down <= 0.0 || (wider.1 - base.1).abs() > down || (taller.0 - base.0).abs() > across {
+        return None;
+    }
+    let aspect = area.x / area.y;
+    let cells = (rows * cols) as f32;
+    let side = |value: f32| (value.round() as usize).clamp(1, MAX_SIDE);
+    let rows = side((cells * across / (aspect * down)).sqrt());
+    // The columns nearest the canvas's proportions, margins included.
+    let guess = side(cells / rows as f32);
+    let off = |cols: usize| {
+        let (width, height) = size(rows, cols);
+        (width / height / aspect).ln().abs()
+    };
+    let cols =
+        (guess.saturating_sub(3).max(1)..=(guess + 3).min(MAX_SIDE)).min_by(|a, b| off(*a).total_cmp(&off(*b)))?;
+    Some((rows, cols))
+}
 
 const MAX_ALTERNATES: u8 = 10;
 const LIST_HEIGHT: f32 = 400.0;
@@ -123,7 +157,8 @@ impl CreateForm {
         self.mask_data.as_ref().map(decode).transpose()
     }
 
-    pub(super) fn shape_ui(&mut self, ui: &mut egui::Ui) {
+    /// The shape and size pickers. `area` is the size of the canvas, which **Fill** matches.
+    pub(super) fn shape_ui(&mut self, ui: &mut egui::Ui, area: egui::Vec2) {
         pickers::shape(ui, &mut self.shape);
         if let UnitShape::Voronoi(seed) = &mut self.shape {
             ui.horizontal(|ui| {
@@ -137,6 +172,14 @@ impl CreateForm {
             ui.add(egui::DragValue::new(&mut self.cols).range(1..=MAX_SIDE));
             ui.label("Size")
                 .on_hover_text("Rows × columns. A circle is as wide as the smaller one.");
+            let filling = filling(self.shape, self.rows, self.cols, area);
+            let fill = ui.add_enabled(filling.is_some(), egui::Button::new("Fill"));
+            let fill = fill
+                .on_hover_text("Keep about as many cells, laid out to fill the canvas")
+                .on_disabled_hover_text("This shape keeps its own outline");
+            if let (true, Some((rows, cols))) = (fill.clicked(), filling) {
+                (self.rows, self.cols) = (rows, cols);
+            }
         });
     }
 
@@ -417,6 +460,22 @@ fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: &UnitShape) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fill_keeps_the_cells_and_takes_the_canvas_proportions() {
+        let wide = egui::vec2(1200.0, 600.0);
+        let (rows, cols) = filling(UnitShape::Square, 30, 30, wide).unwrap();
+        assert!((rows * cols).abs_diff(900) < 60, "{rows} × {cols}");
+        assert!((cols as f32 / rows as f32 - 2.0).abs() < 0.2, "{rows} × {cols}");
+
+        for shape in [UnitShape::Hexagon, UnitShape::Triangle] {
+            let (rows, cols) = filling(shape, 41, 61, wide).unwrap();
+            let (width, height) = factory_for(shape, 1.0).wh_for(rows, cols);
+            assert!((width as f32 / height as f32 / 2.0 - 1.0).abs() < 0.1, "{shape}: {rows} × {cols}");
+        }
+        assert_eq!(filling(UnitShape::Circular, 10, 10, wide), None, "a circle keeps its outline");
+        assert_eq!(filling(UnitShape::Square, 10, 10, egui::Vec2::ZERO), None);
+    }
 
     #[test]
     fn a_kept_seed_is_reused_and_an_unkept_one_changes() {

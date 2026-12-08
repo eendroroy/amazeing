@@ -49,7 +49,9 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
 ## Build a maze
 
 1. On **Build**, choose a **Shape** and a **Size** (rows × columns, 1 to 500). A blank grid shows at once. Triangle and
-   octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area. A
+   octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area.
+   **Fill** keeps about as many cells but changes the rows and columns so the grid fills the canvas; a circle keeps
+   its outline, so Fill is off for it. A
    `circular` grid is rings around a centre cell, about as many cells across as the smaller of the
    rows and columns; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
    seed**, which moves its cells. A `penrose` grid is a ragged patch of rhombi; it

@@ -7,6 +7,7 @@
 - Eight dark themes: `mocha-pastel`, `rose-dusk`, `wave-ink`, `city-night`, `evergreen-night` and `fjord`, and
   `parchment-night` and `sage-night`, dark versions of `parchment` and `sage-day`.
 - `docs/themes.md`, a guide to the themes, the scheme file format and the contrast rules.
+- **Fill** beside **Size** on Build: about as many cells, in rows and columns that fill the canvas.
 
 ### Removed
 
