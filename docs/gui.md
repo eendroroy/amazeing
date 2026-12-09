@@ -212,7 +212,9 @@ The view panel holds these, in four sections:
   - **Light:** **Torch** fades the cells away from it toward the background; **Glow** tints the cells near it in the
     theme's accent.
   - **Lens:** **Magnify** draws the cells near it a little larger.
-  - **Ripple:** rings travel out from it, as light and shade with **Colour** or pushing cells aside with **Shape**.
+  - **Ripple:** each newly carved or visited cell starts a ring, as light and shade with **Colour** or pushing cells
+    aside with **Shape**; at most one ring starts every 0.08 seconds. When a watched solve reaches the goal, a burst
+    runs from the goal back along the route; when a watched generation finishes, a sweep crosses the maze.
 
   **Along the run** has six checkboxes, for effects that follow the whole run:
   - **Trail:** newly reached cells keep a glow in the accent that fades within about 0.6 seconds.
@@ -224,6 +226,7 @@ The view panel holds these, in four sections:
     generation has no frontier to show, so it is left out while generating.
   - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
 
+  Effects follow the run's time: pausing freezes them, and **Step** moves them on by one step.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
   **Strength** (0.5 to 2.0) makes them weaker or stronger and is kept in presets. When more than 20,000 cells are in
   reach, cells stay still and only their colours change.

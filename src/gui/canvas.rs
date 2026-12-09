@@ -2,9 +2,9 @@ use crate::cli::{self, ColorScheme, apart};
 use crate::engine::{Mark, Share};
 use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset, soften};
-use crate::gui::effects::{self, Sizes, fade};
+use crate::gui::effects::{self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, fade};
 use crate::gui::hit_grid::{HitGrid, distance_to};
-use crate::gui::lighting::{EffectOptions, Light, Lit, MOST_BENT_CELLS};
+use crate::gui::lighting::{EffectOptions, Finale, Light, Lit, MOST_BENT_CELLS, Pulse, Ripple};
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::svg::{blend, open_color};
@@ -114,6 +114,8 @@ pub(super) struct Canvas {
     reached: Vec<f32>,
     /// Which cells a solve may grow from next, worked out again once the marks change.
     frontier: Option<Vec<bool>>,
+    /// The ripples newly reached cells started: where, and when on the effects' clock.
+    pulses: Vec<(Point, f32)>,
     /// The route the flow band travels: each cell on it and how far along it lies, in maze units.
     flow: Vec<(usize, f32)>,
     /// How far along that route each cell lies, or NaN off it; empty without a route.
@@ -182,6 +184,7 @@ impl Canvas {
             clock: 0.0,
             reached: vec![f32::NEG_INFINITY; marks_len],
             frontier: None,
+            pulses: vec![],
             flow: vec![],
             flow_at: vec![],
         }
@@ -277,6 +280,12 @@ impl Canvas {
         let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_)));
         if visiting(new) && !visiting(old) {
             self.reached[index] = self.clock;
+            if self.pulses.last().is_none_or(|&(_, born)| self.clock - born >= PULSE_GAP) {
+                self.pulses.push((self.centres[index], self.clock));
+                if self.pulses.len() > MOST_PULSES {
+                    self.pulses.remove(0);
+                }
+            }
         }
         self.frontier = None;
     }
@@ -285,6 +294,12 @@ impl Canvas {
     fn forget_run(&mut self) {
         self.reached.fill(f32::NEG_INFINITY);
         self.frontier = None;
+        self.pulses.clear();
+    }
+
+    /// The effects' clock, in seconds.
+    pub(super) fn clock(&self) -> f32 {
+        self.clock
     }
 
     /// Works out which cells a solve may grow from next: reached cells with an open neighbour
@@ -377,6 +392,7 @@ impl Canvas {
                 .iter()
                 .for_each(|&(index, _, _)| self.reached[index] = f32::NEG_INFINITY);
             self.frontier = None;
+            self.pulses.clear();
         } else {
             for &(index, old, new) in changes {
                 self.marks[index] = new;
@@ -760,19 +776,26 @@ impl Canvas {
             focus: self.centres.get(index).copied().unwrap_or_default(),
             scale: self.view.scale,
             bends: true,
+            pulses: vec![],
         };
+        if effects.effects.ripple != Ripple::Off {
+            lit.pulses = self
+                .pulses
+                .iter()
+                .map(|&(at, born)| Pulse { at, age: light.time - born })
+                .filter(|pulse| (0.0..PULSE_SECONDS).contains(&pulse.age))
+                .collect();
+        }
         lit.bends = self.in_reach(&lit).count() <= MOST_BENT_CELLS;
         lit
     }
 
-    /// The drawn cells any effect reaches.
+    /// The drawn cells an effect around the lit cell, or a ripple, reaches.
     fn in_reach<'a>(&'a self, lit: &'a Lit) -> impl Iterator<Item = usize> + 'a {
-        let reach = lit.reach();
-        let (fx, fy) = lit.focus;
         let cells = self.world.as_ref().map(|world| world.cells.as_slice());
-        self.centres.iter().enumerate().filter_map(move |(index, &(x, y))| {
+        self.centres.iter().enumerate().filter_map(move |(index, &centre)| {
             let drawn = cells.is_none_or(|cells| cells.get(index).is_some_and(|&(_, count)| count > 0));
-            (drawn && (x - fx).hypot(y - fy) <= reach).then_some(index)
+            (drawn && lit.touches(centre)).then_some(index)
         })
     }
 
@@ -804,9 +827,7 @@ impl Canvas {
             }
         }
         let Some(world) = &self.world else { return Arc::new(mesh) };
-        let reach = lit.reach();
-        let (fx, fy) = lit.focus;
-        let cells: Box<dyn Iterator<Item = usize>> = if lit.effects.reaches_every_cell() {
+        let cells: Box<dyn Iterator<Item = usize>> = if lit.effects.reaches_every_cell() || lit.finale().is_some() {
             Box::new(0..self.centres.len())
         } else {
             Box::new(self.in_reach(lit))
@@ -818,7 +839,7 @@ impl Canvas {
                 continue;
             }
             let centre = self.centres[index];
-            let near = (centre.0 - fx).hypot(centre.1 - fy) <= reach;
+            let near = lit.touches(centre);
             let (along, scale) = self.run_look(index, lit);
             if !near && along.is_none() && scale == 1.0 {
                 continue;
@@ -884,16 +905,36 @@ impl Canvas {
                 scale = effects::pop(age, sizes);
             }
         }
+        // Halfway from the accent to white, so a band stands out on what it crosses.
+        let [r, g, b, _] = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
+        let bright = [r, g, b];
+        let route_at = self.flow_at.get(index).copied().filter(|at| !at.is_nan());
+        let route_length = self.flow.last().map_or(0.0, |&(_, along)| along) * lit.scale;
         if along.flow
-            && let Some(&at) = self.flow_at.get(index).filter(|at| !at.is_nan())
+            && let Some(at) = route_at
         {
-            let length = self.flow.last().map_or(0.0, |&(_, along)| along) * lit.scale;
-            let behind = effects::flow_head(lit.light.time, length, sizes) - at * lit.scale;
+            let behind = effects::flow_head(lit.light.time, route_length, sizes) - at * lit.scale;
             let amount = effects::flow(behind, sizes);
             if amount > 0.0 {
-                // Halfway from the accent to white, so the band stands out on the route.
-                let bright = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
-                fill = Some(effects::mix(own(fill), [bright[0], bright[1], bright[2]], amount));
+                fill = Some(effects::mix(own(fill), bright, amount));
+            }
+        }
+        if let Some(finale) = lit.finale() {
+            let age = finale.age(lit.light.time);
+            // How far the band has gone past this cell, from where it started.
+            let behind = match finale {
+                Finale::Burst(_) => route_at.and_then(|at| {
+                    let from_goal = route_length - at * lit.scale;
+                    effects::finale_front(age, route_length, sizes).map(|front| front - from_goal)
+                }),
+                Finale::Sweep(_) => {
+                    let width = self.size.x * lit.scale;
+                    effects::finale_front(age, width, sizes).map(|front| front - self.centres[index].0 * lit.scale)
+                }
+            };
+            let amount = behind.map_or(0.0, |behind| effects::finale(behind, sizes));
+            if amount > 0.0 {
+                fill = Some(effects::mix(own(fill), bright, amount));
             }
         }
         (fill.map(|[r, g, b, a]| Color32::from_rgba_premultiplied(r, g, b, a)), scale)
@@ -945,7 +986,6 @@ impl Canvas {
     fn build_walls(&self, origin: Pos2, width: f32, lit: Option<&Lit>) -> Mesh {
         let mut mesh = Mesh::default();
         let Some(thin) = &self.thin else { return mesh };
-        let reach = lit.map_or(0.0, Lit::reach);
         let width = (width * self.view.scale).max(1.0);
         let fill = color(self.scheme.color_block);
         for (index, segments) in thin.walls.iter().enumerate() {
@@ -953,7 +993,7 @@ impl Canvas {
                 let mut ends = [a, b];
                 if let Some(lit) = lit {
                     let centre = self.centres[index];
-                    if lit.distance(centre) <= reach * lit.scale {
+                    if lit.touches(centre) {
                         lit.deform(centre, &mut ends);
                     }
                 }
@@ -1140,6 +1180,7 @@ fn shade(paint: Color32, scheme: &ColorScheme) -> Color32 {
 mod tests {
     use super::*;
     use crate::cli::ArgEffect;
+    use crate::gui::effects::{MOST_PULSES, PULSE_GAP};
     use crate::maze::{UnitShape, VOID};
 
     /// Run with `cargo test --release -- --ignored --nocapture race_frame`.
@@ -1536,6 +1577,7 @@ mod tests {
                 time: 1.0,
                 glow: Color32::WHITE,
                 background: Color32::BLACK,
+                finale: None,
             };
             let effects =
                 EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::RippleShape], 1.0);
@@ -1561,13 +1603,14 @@ mod tests {
             time: 0.7,
             glow: Color32::WHITE,
             background: Color32::BLACK,
+            finale: None,
         }
     }
 
     #[test]
     fn effects_cover_the_same_share_of_the_canvas_at_any_cell_count() {
-        let effects = EffectOptions::from_args(&[ArgEffect::Glow, ArgEffect::RippleColour], 1.0);
-        let shares: Vec<f32> = [10, 60]
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify], 1.0);
+        let shares: Vec<f32> = [20, 60]
             .into_iter()
             .map(|side| {
                 let canvas = lit_square(side);
@@ -1732,5 +1775,77 @@ mod tests {
         let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
         assert!(changed(&canvas, &plain, &drawn).is_empty(), "no route, no band");
+    }
+
+    #[test]
+    fn ripples_start_at_reached_cells_a_few_at_a_time() {
+        let (mut canvas, _) = along_canvas();
+        canvas.set_clock(1.0);
+        canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1), (0, 2)]));
+        assert_eq!(canvas.pulses.len(), 1, "one ripple at a time");
+        for step in 0..40 {
+            canvas.set_clock(2.0 + step as f32 * (PULSE_GAP + 0.001));
+            canvas.apply(&visiting(&canvas, &[(1 + step / 20, step % 20)]));
+        }
+        assert_eq!(canvas.pulses.len(), MOST_PULSES);
+        canvas.reset_colors();
+        assert!(canvas.pulses.is_empty());
+    }
+
+    #[test]
+    fn rings_that_meet_push_no_further_than_one() {
+        let effects = EffectOptions::from_args(&[ArgEffect::RippleShape], 2.0);
+        let (canvas, light) = along_canvas();
+        let mut lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let (cell, from) = (5 * 20 + 5, 5 * 20 + 3);
+        let (centre, at) = (canvas.centres[cell], canvas.centres[from]);
+        // Old enough for its ring to have come just to the cell.
+        let age = (centre.0 - at.0).hypot(centre.1 - at.1) * lit.scale / lit.sizes.speed;
+        lit.pulses = vec![Pulse { at, age }; MOST_PULSES];
+        let before = canvas.shapes[cell].clone();
+        let mut corners = before.clone();
+        lit.deform(centre, &mut corners);
+        let moved = (corners[0].0 - before[0].0).hypot(corners[0].1 - before[0].1) * lit.scale;
+        assert!(moved > 0.0 && moved <= lit.sizes.push + 1e-3, "{moved} of {}", lit.sizes.push);
+    }
+
+    #[test]
+    fn the_sweep_and_the_burst_cross_once() {
+        let effects = EffectOptions::from_args(&[ArgEffect::RippleColour], 1.0);
+        let (mut canvas, light) = along_canvas();
+        let plain = canvas.mesh(Pos2::ZERO);
+        let mut at = |finale, time| {
+            let lit = canvas.lit(
+                &effects,
+                Light {
+                    time,
+                    finale: Some(finale),
+                    ..light
+                },
+                vec2(600.0, 600.0),
+            );
+            let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+            changed(&canvas, &plain, &drawn)
+        };
+        assert!(!at(Finale::Sweep(10.0), 10.5).is_empty(), "crossing");
+        assert!(at(Finale::Sweep(10.0), 11.2).is_empty(), "gone once it has crossed");
+
+        let route: Vec<Node> = (0..20).map(|col| canvas.node(0, col).unwrap()).collect();
+        canvas.set_flow(&route);
+        let mut lit_any = std::collections::BTreeSet::new();
+        for twentieth in 0..20 {
+            let lit = canvas.lit(
+                &effects,
+                Light {
+                    time: 10.0 + twentieth as f32 * 0.05,
+                    finale: Some(Finale::Burst(10.0)),
+                    ..light
+                },
+                vec2(600.0, 600.0),
+            );
+            let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+            lit_any.extend(changed(&canvas, &plain, &drawn));
+        }
+        assert!(!lit_any.is_empty() && lit_any.iter().all(|&index| index < 20), "{lit_any:?}");
     }
 }

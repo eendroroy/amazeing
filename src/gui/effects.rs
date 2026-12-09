@@ -3,7 +3,6 @@
 //! and any zoom. A few limits follow the size of a cell on screen instead, so that cells never
 //! crash into each other and a coarse maze still shows every effect.
 
-use std::f32::consts::TAU;
 use std::ops::RangeInclusive;
 
 /// How far the torch reaches, as a share of the canvas's shorter side.
@@ -32,8 +31,22 @@ const SCALE_LIMITS: RangeInclusive<f32> = 0.88..=1.12;
 
 /// How far ripples reach, as a share of the canvas's shorter side.
 const RIPPLE_REACH: f32 = 0.25;
-/// The distance between ripple crests, as a share of the canvas's shorter side.
+/// How wide a ripple's ring is, as a share of the canvas's shorter side.
 const WAVELENGTH: f32 = 0.06;
+/// How long the ripple a newly reached cell starts lasts, in seconds of the run.
+pub(crate) const PULSE_SECONDS: f32 = 0.6;
+/// The least time between two ripples starting, in seconds of the run, so a fast run does not
+/// set off a ripple on every cell.
+pub(crate) const PULSE_GAP: f32 = 0.08;
+/// The most ripples running at once.
+pub(crate) const MOST_PULSES: usize = 12;
+/// How long the burst along the route, or the sweep across the maze, takes when a run ends, in
+/// seconds.
+pub(crate) const FINALE_SECONDS: f32 = 1.0;
+/// How long that burst or sweep's band is, as a share of the canvas's shorter side.
+const FINALE_BAND: f32 = 0.15;
+/// How much of the bright colour the middle of that band takes, at strength 1.
+const FINALE_PEAK: f32 = 0.7;
 /// How fast ripples travel, in shares of the canvas's shorter side per second.
 const RIPPLE_SPEED: f32 = 0.4;
 /// How far the shape ripple pushes cells at its crest, as a share of the canvas's shorter side.
@@ -81,9 +94,12 @@ pub(crate) struct Sizes {
     pub(crate) lens: f32,
     pub(crate) ripple: f32,
     wavelength: f32,
-    speed: f32,
-    push: f32,
+    /// How fast ripples travel, in points per second.
+    pub(crate) speed: f32,
+    pub(crate) push: f32,
     strength: f32,
+    /// How long the band of the burst or sweep at a run's end is, in points.
+    finale_band: f32,
     /// How long the band travelling along the route is, in points.
     pub(crate) band: f32,
     /// How fast the band travels, in points per second.
@@ -105,14 +121,10 @@ impl Sizes {
             speed: RIPPLE_SPEED * side,
             push: (RIPPLE_PUSH * reach).min(PUSH_CELLS * cell),
             strength,
+            finale_band: (FINALE_BAND * reach).max(f32::EPSILON),
             band: (FLOW_BAND * reach).max(f32::EPSILON),
             flow_speed: FLOW_SPEED * side,
         }
-    }
-
-    /// How far a ripple's crests have come at `distance` points after `seconds`, as an angle.
-    fn phase(&self, distance: f32, seconds: f32) -> f32 {
-        TAU * (distance - seconds * self.speed) / self.wavelength
     }
 }
 
@@ -125,27 +137,45 @@ pub(crate) fn smooth_falloff(distance: f32, radius: f32) -> f32 {
     1.0 - t * t * (3.0 - 2.0 * t)
 }
 
-/// How much a cell `distance` points from the lit cell grows, and how far its corners are pushed
-/// outward, in points.
-pub(crate) fn geometry_deformation(
-    distance: f32,
-    seconds: f32,
-    sizes: &Sizes,
-    magnify: bool,
-    shape_ripple: bool,
-) -> (f32, f32) {
-    let scale = if magnify {
-        1.0 + ZOOM_STRENGTH * sizes.strength * smooth_falloff(distance, sizes.lens)
-    } else {
-        1.0
-    };
-    let scale = scale.clamp(*SCALE_LIMITS.start(), *SCALE_LIMITS.end());
-    let push = if shape_ripple {
-        sizes.phase(distance, seconds).sin() * sizes.push * smooth_falloff(distance, sizes.ripple)
-    } else {
-        0.0
-    };
-    (scale, push)
+/// How much larger the lens draws a cell `distance` points from the lit cell.
+pub(crate) fn lens_scale(distance: f32, sizes: &Sizes) -> f32 {
+    let scale = 1.0 + ZOOM_STRENGTH * sizes.strength * smooth_falloff(distance, sizes.lens);
+    scale.clamp(*SCALE_LIMITS.start(), *SCALE_LIMITS.end())
+}
+
+/// How strongly the ring of a ripple that started `age` seconds ago shows `distance` points from
+/// where it started: the most on the ring, which widens over time, and fading as it ages.
+pub(crate) fn ring(distance: f32, age: f32, sizes: &Sizes) -> f32 {
+    if !(0.0..PULSE_SECONDS).contains(&age) {
+        return 0.0;
+    }
+    let t = (distance - age * sizes.speed) / (sizes.wavelength / 2.0);
+    if t.abs() >= 1.0 {
+        return 0.0;
+    }
+    (1.0 - t * t) * (1.0 - age / PULSE_SECONDS) * smooth_falloff(distance, sizes.ripple)
+}
+
+/// How far from where it started a ripple's ring can show, in points.
+pub(crate) fn ring_reach(sizes: &Sizes) -> f32 {
+    (PULSE_SECONDS * sizes.speed + sizes.wavelength / 2.0).min(sizes.ripple)
+}
+
+/// Where the band of the burst or sweep that started `age` seconds ago has come to, in points
+/// from where it started, on a way `length` points long; none before it starts or once it has
+/// passed the end.
+pub(crate) fn finale_front(age: f32, length: f32, sizes: &Sizes) -> Option<f32> {
+    (0.0..FINALE_SECONDS)
+        .contains(&age)
+        .then(|| age / FINALE_SECONDS * (length + sizes.finale_band))
+}
+
+/// How much of the bright colour a cell `behind` points behind the burst or sweep's front takes.
+pub(crate) fn finale(behind: f32, sizes: &Sizes) -> f32 {
+    if !(0.0..=sizes.finale_band).contains(&behind) {
+        return 0.0;
+    }
+    (FINALE_PEAK * sizes.strength).min(1.0) * (std::f32::consts::PI * behind / sizes.finale_band).sin()
 }
 
 /// The effects that change colours.
@@ -153,19 +183,19 @@ pub(crate) fn geometry_deformation(
 pub(crate) struct Tints {
     pub(crate) torch: bool,
     pub(crate) glow: bool,
-    pub(crate) colour_ripple: bool,
 }
 
 /// The colour of a cell `distance` points from the lit cell, from its own colour `base`, the glow
-/// colour `source` and the `background` the torch fades toward.
+/// colour `source`, the `background` the torch fades toward and how strongly the ripples' rings
+/// show on it, `ripple`.
 pub(crate) fn color_effect(
     base: [u8; 4],
     source: [u8; 3],
     background: [u8; 3],
     distance: f32,
-    seconds: f32,
+    ripple: f32,
     sizes: &Sizes,
-    Tints { torch, glow, colour_ripple }: Tints,
+    Tints { torch, glow }: Tints,
 ) -> [u8; 4] {
     let tint = if glow {
         (GLOW_PEAK * sizes.strength).min(GLOW_MOST) * smooth_falloff(distance, sizes.glow)
@@ -178,12 +208,7 @@ pub(crate) fn color_effect(
     } else {
         1.0
     };
-    let wave = if colour_ripple {
-        let amplitude = COLOUR_RIPPLE_AMPLITUDE * sizes.strength;
-        1.0 + amplitude * sizes.phase(distance, seconds).sin() * smooth_falloff(distance, sizes.ripple)
-    } else {
-        1.0
-    };
+    let wave = 1.0 + COLOUR_RIPPLE_AMPLITUDE * sizes.strength * ripple.clamp(0.0, 1.0);
     let mix = |channel: usize| {
         let tinted = base[channel] as f32 * (1.0 - tint) + source[channel] as f32 * tint;
         let faded = fade(tinted, background[channel], lit);
@@ -311,41 +336,51 @@ mod tests {
     }
 
     #[test]
-    fn geometry_effects_compose_and_stay_bounded() {
-        let (scale, _) = geometry_deformation(0.0, 0.5, &sizes(), true, false);
-        assert!((scale - (1.0 + ZOOM_STRENGTH)).abs() < 1e-6);
+    fn lens_and_rings_stay_bounded() {
+        assert!((lens_scale(0.0, &sizes()) - (1.0 + ZOOM_STRENGTH)).abs() < 1e-6);
         for strength in [0.5, 1.0, 2.0] {
             let sizes = Sizes::new(SIDE, 20.0, strength);
             for distance in [0.0, 10.0, 50.0, 150.0, 1000.0] {
-                for seconds in [0.0, 1.0, 10.0] {
-                    let (scale, push) = geometry_deformation(distance, seconds, &sizes, true, true);
-                    assert!(SCALE_LIMITS.contains(&scale));
-                    assert!(push.abs() <= sizes.push + 1e-6);
+                assert!(SCALE_LIMITS.contains(&lens_scale(distance, &sizes)));
+                for age in [0.0, 0.1, 0.3, 0.59, 1.0] {
+                    assert!((0.0..=1.0).contains(&ring(distance, age, &sizes)));
                 }
             }
         }
     }
 
     #[test]
+    fn a_ring_widens_and_fades_out() {
+        let sizes = sizes();
+        let crest = |age: f32| age * sizes.speed;
+        assert!(ring(crest(0.1), 0.1, &sizes) > ring(crest(0.1) + 20.0, 0.1, &sizes));
+        assert!(ring(crest(0.3), 0.3, &sizes) < ring(crest(0.1), 0.1, &sizes), "older rings are fainter");
+        assert_eq!(ring(0.0, 0.3, &sizes), 0.0, "the ring has left its middle");
+        assert_eq!(ring(crest(0.7), PULSE_SECONDS + 0.1, &sizes), 0.0);
+        assert!(ring_reach(&sizes) <= sizes.ripple);
+    }
+
+    #[test]
+    fn the_run_end_band_crosses_once() {
+        let sizes = sizes();
+        let length = 500.0;
+        assert_eq!(finale_front(-0.1, length, &sizes), None);
+        let (early, late) = (finale_front(0.2, length, &sizes).unwrap(), finale_front(0.8, length, &sizes).unwrap());
+        assert!(early < late && late <= length + sizes.finale_band);
+        assert_eq!(finale_front(FINALE_SECONDS, length, &sizes), None, "gone once it has crossed");
+        assert!(finale(sizes.finale_band / 2.0, &sizes) > 0.5);
+        assert_eq!(finale(-1.0, &sizes), 0.0);
+    }
+
+    #[test]
     fn effects_end_at_their_reach() {
         let sizes = sizes();
         let beyond = sizes.torch.max(sizes.ripple).max(sizes.lens) + 1.0;
-        assert_eq!(geometry_deformation(beyond, 0.3, &sizes, true, true), (1.0, 0.0));
+        assert_eq!(lens_scale(beyond, &sizes), 1.0);
+        assert_eq!(ring(beyond, 0.3, &sizes), 0.0);
         let base = [80, 120, 200, 255];
         assert_eq!(
-            color_effect(
-                base,
-                [255, 0, 0],
-                [0, 0, 0],
-                beyond,
-                0.3,
-                &sizes,
-                Tints {
-                    glow: true,
-                    colour_ripple: true,
-                    ..Tints::default()
-                }
-            ),
+            color_effect(base, [255, 0, 0], [0, 0, 0], beyond, 0.0, &sizes, Tints { glow: true, ..Tints::default() }),
             base
         );
     }
@@ -363,7 +398,7 @@ mod tests {
         let base = [80, 120, 200, 255];
         let source = [255, 220, 160];
         assert_eq!(color_effect(base, source, [0; 3], 2.0, 0.0, &sizes(), Tints::default()), base);
-        let tinted = color_effect(base, source, [0; 3], 0.0, 0.5, &sizes(), Tints { glow: true, ..Tints::default() });
+        let tinted = color_effect(base, source, [0; 3], 0.0, 0.0, &sizes(), Tints { glow: true, ..Tints::default() });
         assert_eq!(tinted[0], (base[0] as f32 * (1.0 - GLOW_PEAK) + source[0] as f32 * GLOW_PEAK) as u8);
         assert_eq!(tinted[3], base[3]);
     }

@@ -2,7 +2,7 @@
 
 use crate::cli::ArgEffect;
 use crate::geometry::Point;
-use crate::gui::effects::{Sizes, Tints, ambient, color_effect, geometry_deformation};
+use crate::gui::effects::{FINALE_SECONDS, Sizes, Tints, ambient, color_effect, lens_scale, ring, ring_reach};
 use crate::maze::Node;
 use eframe::egui::Color32;
 
@@ -122,9 +122,11 @@ impl Effects {
         [light, lens, ripple].into_iter().chain(along).flatten().collect()
     }
 
-    /// Only the effects that still show once a run has ended: the band along the route.
+    /// Only the effects that still show once a run has ended: the band along the route, and the
+    /// ripples, which finish and carry the band that crosses the maze at the end.
     pub(super) fn after_the_run(&self) -> Self {
         Self {
+            ripple: self.ripple,
             along: Along {
                 flow: self.along.flow,
                 ..Along::default()
@@ -213,8 +215,8 @@ impl EffectOptions {
         self.magnify() || self.shape_ripple()
     }
 
-    /// How far from the lit cell any chosen effect reaches, in points. Beyond it only the torch
-    /// changes cells, all by the same amount.
+    /// How far from the lit cell the effects around it reach, in points. Beyond it only the torch
+    /// changes cells, all by the same amount, and ripples reach from where they started.
     pub(super) fn reach(&self, sizes: &Sizes) -> f32 {
         let light = match self.effects.light {
             Lamp::Off => 0.0,
@@ -222,20 +224,51 @@ impl EffectOptions {
             Lamp::Glow => sizes.glow,
         };
         let lens = if self.magnify() { sizes.lens } else { 0.0 };
-        let ripple = if self.effects.ripple == Ripple::Off { 0.0 } else { sizes.ripple };
-        light.max(lens).max(ripple)
+        light.max(lens)
+    }
+}
+
+/// A ripple a newly reached cell started: where, in maze coordinates, and how long ago, in
+/// seconds of the run.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Pulse {
+    pub(super) at: Point,
+    pub(super) age: f32,
+}
+
+/// The band that crosses the maze once when a watched run ends.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Finale {
+    /// From the goal back along the route, when a solve reaches the goal; started at this time.
+    Burst(f32),
+    /// Across the maze from left to right, when a generation finishes; started at this time.
+    Sweep(f32),
+}
+
+impl Finale {
+    /// How long ago it started, at `time`.
+    pub(super) fn age(&self, time: f32) -> f32 {
+        let (Finale::Burst(born) | Finale::Sweep(born)) = *self;
+        time - born
+    }
+
+    /// Whether it is still crossing at `time`.
+    pub(super) fn running(&self, time: f32) -> bool {
+        (0.0..FINALE_SECONDS).contains(&self.age(time))
     }
 }
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Light {
     pub(super) cell: Node,
-    /// Seconds since start, driving the animated rings.
+    /// Seconds of the run: they stand still while it is paused.
     pub(super) time: f32,
     /// The theme accent, which the glow tints toward.
     pub(super) glow: Color32,
     /// The theme background, which the torch fades toward.
     pub(super) background: Color32,
+    /// The band crossing the maze because a watched run just ended.
+    pub(super) finale: Option<Finale>,
 }
 
 /// One lit frame: the effects, their sizes on this canvas, and where the light is.
@@ -249,6 +282,8 @@ pub(super) struct Lit<'a> {
     pub(super) scale: f32,
     /// Whether cells may move this frame; not with too many cells in reach.
     pub(super) bends: bool,
+    /// The ripples running, when Ripple is on.
+    pub(super) pulses: Vec<Pulse>,
 }
 
 impl Lit<'_> {
@@ -257,9 +292,28 @@ impl Lit<'_> {
         (at.0 - self.focus.0).hypot(at.1 - self.focus.1) * self.scale
     }
 
-    /// How far any effect reaches, in maze units.
+    /// How far the effects around the lit cell reach, in maze units.
+    #[cfg(test)]
     pub(super) fn reach(&self) -> f32 {
         self.effects.reach(&self.sizes) / self.scale.max(f32::EPSILON)
+    }
+
+    /// Whether an effect around the lit cell, or a ripple, reaches the cell centred at `centre`.
+    pub(super) fn touches(&self, centre: Point) -> bool {
+        if self.distance(centre) <= self.effects.reach(&self.sizes) {
+            return true;
+        }
+        let reach = ring_reach(&self.sizes);
+        self.pulses
+            .iter()
+            .any(|pulse| (centre.0 - pulse.at.0).hypot(centre.1 - pulse.at.1) * self.scale <= reach)
+    }
+
+    /// Whether the band crossing the maze at a run's end shows this frame.
+    pub(super) fn finale(&self) -> Option<Finale> {
+        self.light
+            .finale
+            .filter(|finale| self.effects.effects.ripple != Ripple::Off && finale.running(self.light.time))
     }
 
     /// How much of their own colour the torch leaves cells beyond its reach, the rest being the
@@ -268,25 +322,43 @@ impl Lit<'_> {
         if self.effects.torch() { ambient(&self.sizes) } else { 1.0 }
     }
 
+    /// How strongly the ripples' rings show on the cell centred at `centre`, and how far they push
+    /// it, in maze units.
+    fn ripples(&self, centre: Point) -> (f32, (f32, f32)) {
+        let (mut strength, mut push) = (0.0, (0.0, 0.0));
+        for pulse in &self.pulses {
+            let (dx, dy) = (centre.0 - pulse.at.0, centre.1 - pulse.at.1);
+            let length = dx.hypot(dy);
+            let ring = ring(length * self.scale, pulse.age, &self.sizes);
+            strength += ring;
+            if length > 0.001 {
+                push = (push.0 + ring * dx / length, push.1 + ring * dy / length);
+            }
+        }
+        // Rings that meet push no further than one ring would, so cells never crash.
+        let most = self.sizes.push / self.scale.max(f32::EPSILON);
+        let length = push.0.hypot(push.1) * most;
+        let cut = if length > most { most / length } else { 1.0 };
+        (strength, (push.0 * most * cut, push.1 * most * cut))
+    }
+
     /// Moves `points` of the cell centred at `centre` as the shape-changing effects move them.
     pub(super) fn deform(&self, centre: Point, points: &mut [Point]) {
         if !(self.bends && self.effects.bends()) {
             return;
         }
-        let effects = self.effects;
-        let (scale, push) = geometry_deformation(
-            self.distance(centre),
-            self.light.time,
-            &self.sizes,
-            effects.magnify(),
-            effects.shape_ripple(),
-        );
-        let push = push / self.scale.max(f32::EPSILON);
-        for point in points {
-            let (dx, dy) = (point.0 - self.focus.0, point.1 - self.focus.1);
-            let length = dx.hypot(dy);
-            let outward = if length > 0.001 { push / length } else { 0.0 };
-            *point = (self.focus.0 + dx * (scale + outward), self.focus.1 + dy * (scale + outward));
+        if self.effects.magnify() {
+            let scale = lens_scale(self.distance(centre), &self.sizes);
+            for point in points.iter_mut() {
+                *point =
+                    (self.focus.0 + (point.0 - self.focus.0) * scale, self.focus.1 + (point.1 - self.focus.1) * scale);
+            }
+        }
+        if self.effects.shape_ripple() {
+            let (_, (dx, dy)) = self.ripples(centre);
+            for point in points.iter_mut() {
+                *point = (point.0 + dx, point.1 + dy);
+            }
         }
     }
 
@@ -297,18 +369,18 @@ impl Lit<'_> {
         if !(effects.torch() || effects.glow() || effects.colour_ripple()) {
             return fill;
         }
+        let ripple = if effects.colour_ripple() { self.ripples(centre).0 } else { 0.0 };
         let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
         let [r, g, b, _] = color_effect(
             fill.to_array(),
             rgb(self.light.glow),
             rgb(self.light.background),
             self.distance(centre),
-            self.light.time,
+            ripple,
             &self.sizes,
             Tints {
                 torch: effects.torch(),
                 glow: effects.glow(),
-                colour_ripple: effects.colour_ripple(),
             },
         );
         Color32::from_rgb(r, g, b)

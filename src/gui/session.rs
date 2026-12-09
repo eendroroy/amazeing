@@ -9,6 +9,7 @@ use crate::engine::{
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::{Canvas, Pin};
 use crate::gui::history::History;
+use crate::gui::lighting::Finale;
 use crate::maze::{Maze, Node, OPEN, Terrain, UnitShape, VOID};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -62,6 +63,8 @@ pub(super) struct RunView {
     pub(super) compared: Vec<(super::forms::Contender, SolveReport)>,
     /// The route the last watched solve found; cleared with the route.
     solved: Vec<Node>,
+    /// The band crossing the maze because a watched run just ended; cleared with the route.
+    pub(super) finale: Option<Finale>,
 }
 
 impl Default for RunView {
@@ -78,6 +81,7 @@ impl Default for RunView {
             heat: vec![],
             compared: vec![],
             solved: vec![],
+            finale: None,
         }
     }
 }
@@ -393,6 +397,7 @@ impl Session {
         self.view.report = None;
         self.view.compared.clear();
         self.view.solved.clear();
+        self.view.finale = None;
         self.view.heat.clear();
         self.message = None;
         self.redraw();
@@ -583,6 +588,7 @@ impl Session {
                         Progress::Running => {}
                         Progress::Finished(made) => {
                             self.finish_generation(made.maze, made.outcome);
+                            self.view.finale = Some(Finale::Sweep(self.canvas.clock()));
                             break;
                         }
                         Progress::Failed => {
@@ -621,6 +627,9 @@ impl Session {
                             } else {
                                 format!("Path of {} cells.", path.len())
                             });
+                            if !path.is_empty() {
+                                self.view.finale = Some(Finale::Burst(self.canvas.clock()));
+                            }
                             self.view.solved = path;
                             break;
                         }

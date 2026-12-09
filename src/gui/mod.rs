@@ -268,6 +268,9 @@ struct App {
     settings_file: Option<PathBuf>,
     forms: Forms,
     style: Style,
+    /// The effects' clock, in seconds: it runs with the run, stands still while it is paused, and
+    /// moves on by a step's time with each step.
+    effect_time: f32,
     library: Library,
     prompts: Prompts,
     snapshot: Snapshot,
@@ -316,6 +319,7 @@ impl App {
                 sheet_view: false,
                 narrow: false,
             },
+            effect_time: 0.0,
             library: Library {
                 folder: folder.display().to_string(),
                 files: vec![],
@@ -387,14 +391,19 @@ impl App {
     fn lighting(&self, time: f32) -> (lighting::EffectOptions, Option<Light>) {
         let strength = self.style.effect_strength;
         let chosen = self.style.effects;
+        let Some(session) = &self.session else {
+            return (Effects::default().options(strength), None);
+        };
+        let finale = session
+            .view
+            .finale
+            .filter(|finale| chosen.ripple != lighting::Ripple::Off && finale.running(time));
         let light = |cell| Light {
             cell,
             time,
             glow: look::accent(&self.style.scheme),
             background: canvas::color(self.style.scheme.color_bg),
-        };
-        let Some(session) = &self.session else {
-            return (Effects::default().options(strength), None);
+            finale,
         };
         if session.is_running()
             && chosen.any()
@@ -404,8 +413,11 @@ impl App {
             return (effects.options(strength), Some(light(cell)));
         }
         let after = chosen.after_the_run();
-        match session.flow_route().last() {
-            Some(&end) if after.any() => (after.options(strength), Some(light(end))),
+        let route_end = session.flow_route().last().copied();
+        let flowing = after.along.flow && route_end.is_some();
+        let cell = route_end.or_else(|| session.canvas.node(0, 0));
+        match cell {
+            Some(cell) if flowing || finale.is_some() => (after.options(strength), Some(light(cell))),
             _ => (Effects::default().options(strength), None),
         }
     }
@@ -1030,9 +1042,13 @@ impl App {
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
-            session.canvas.set_clock(ui.input(|i| i.time) as f32);
+            let frozen = session.is_running() && session.is_paused();
+            let before = session.view.steps;
+            session.canvas.set_clock(self.effect_time);
             session.tick(self.forms.speed * elapsed, options);
-            if self.style.effects.along.flow {
+            self.effect_time +=
+                effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
+            if self.style.effects.along.flow || self.style.effects.ripple != lighting::Ripple::Off {
                 session.follow_route();
             }
             if let Some(race) = &mut self.race {
@@ -1092,7 +1108,7 @@ impl App {
             status = Some(ui.allocate_space(size).1);
         });
 
-        let (effects, light) = self.lighting(ui.input(|i| i.time) as f32);
+        let (effects, light) = self.lighting(self.effect_time);
         let view = canvas::View {
             perimeter: self.style.show_perimeter,
             thin_walls: self.style.thin_walls,
@@ -1173,14 +1189,25 @@ impl App {
         if let Some(rect) = status {
             ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.status(ui, pointed.hovered));
         }
-        // Effects keep moving while a run is paused.
         if self.race.as_ref().is_some_and(|race| race.is_running() && !race.paused) {
             ui.ctx().request_repaint();
         }
-        if view.light.is_some() || self.session.as_ref().is_some_and(Session::is_busy) {
+        // Effects stand still while a run is paused, so they need no new frames then.
+        let frozen = self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.is_running() && session.is_paused());
+        if (view.light.is_some() && !frozen) || self.session.as_ref().is_some_and(Session::is_busy) {
             ui.ctx().request_repaint();
         }
     }
+}
+
+/// How far the effects' clock moves this frame, in seconds: as long as the frame while a run goes
+/// on or nothing runs, and while it is paused, a step's time for each step shown, at most a
+/// frame's worth so that one slow step does not outlast the effects it starts.
+fn effect_advance(frozen: bool, elapsed: f32, stepped: usize, speed: f32) -> f32 {
+    if frozen { (stepped as f32 / speed.max(1.0)).min(0.1) } else { elapsed }
 }
 
 #[cfg(test)]
@@ -1278,6 +1305,14 @@ mod tests {
         let raced = image::image_dimensions(folder.join("r.gif")).unwrap();
         assert!(raced.0 > single.0 && raced.1 <= single.1, "{raced:?} {single:?}");
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn effect_time_stands_still_while_paused_and_moves_a_step_at_a_time() {
+        assert_eq!(effect_advance(true, 0.016, 0, 200.0), 0.0);
+        assert!((effect_advance(true, 0.016, 1, 200.0) - 0.005).abs() < 1e-6);
+        assert_eq!(effect_advance(true, 0.016, 5, 1.0), 0.1, "a slow step moves at most a frame's worth");
+        assert_eq!(effect_advance(false, 0.016, 3, 200.0), 0.016);
     }
 
     #[test]

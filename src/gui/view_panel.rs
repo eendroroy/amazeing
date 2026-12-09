@@ -137,7 +137,7 @@ impl App {
             .on_hover_text("Draws the cells near the newest cell a little larger");
         const RIPPLES: [Ripple; 3] = [Ripple::Off, Ripple::Colour, Ripple::Shape];
         choice(ui, &scheme, "Ripple", &["Off", "Colour", "Shape"], &RIPPLES, &mut effects.ripple)
-            .on_hover_text("Rings travel out from the newest cell, as light and shade or pushing cells aside");
+            .on_hover_text("Each newly reached cell starts a ring, as light and shade or pushing cells aside. When a watched solve finds the goal a burst runs back along the route; when a watched generation ends a sweep crosses the maze");
         ui.add_space(6.0);
         subheading(ui, "Along the run");
         let along = &mut effects.along;
