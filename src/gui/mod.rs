@@ -123,7 +123,7 @@ fn icon() -> egui::IconData {
 const LANE_TITLE_HEIGHT: f32 = 24.0;
 
 /// Starting width of the side panel; it can be dragged wider.
-const SIDE_WIDTH: f32 = 240.0;
+const SIDE_WIDTH: f32 = 220.0;
 /// Below this width, in points, the side panel becomes a sheet along the bottom, as on a phone.
 const NARROW: f32 = 700.0;
 
@@ -1680,6 +1680,9 @@ mod tests {
                 app.tab = tab;
                 let mut width = 0.0;
                 egui::__run_test_ui(|ui| {
+                    // Packed as on a wide window, where the side panel shows.
+                    look::dress(ui.ctx(), &app.style.scheme, false);
+                    ui.set_style(ui.ctx().global_style());
                     let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(CONTENT_WIDTH, 2000.0));
                     ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
                         app.side_panel(ui);
