@@ -2,7 +2,7 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Solving
 
-As Dev, I want route length, visited cells, time and cost, so that I can compare solvers.
+As a user, I want route length, visited cells, time and cost, so that I can compare solvers.
 
 - The results panel shows length, visited and time; **More statistics** adds cost, shares, turns and branches.
 - `report` prints the same measures.

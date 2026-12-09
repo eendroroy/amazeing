@@ -167,6 +167,8 @@ fn solved(shape: UnitShape) -> App {
     let (first, last) = (cells[0], cells[cells.len() - 1]);
     app.pick_end(first, false);
     app.pick_end(last, true);
+    // One maze every time, so that what a test sees of its runs never depends on chance.
+    (app.forms.create.seed, app.forms.create.keep_seed) = (7, true);
     app.generate_maze(false);
     app
 }
@@ -622,6 +624,7 @@ fn results_wait_for_each_watched_run_to_end() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
     go(&mut app, Tab::Solve);
+    app.show_route();
     window.settle(&mut app, 1);
     assert_eq!(app.watched(), [false], "a drawn route is no secret");
     app.watch_solve();
@@ -747,7 +750,8 @@ fn generate_needs_no_picks_and_ends_at_the_farthest_cell() {
         assert!(start != goal && maze[start] == OPEN && maze[goal] == OPEN, "{generator}");
         assert!(session.auto_goal && session.message.is_none(), "{generator}");
         go(&mut app, Tab::Solve);
-        app.resolve();
+        assert_eq!(app.session.as_ref().unwrap().path_len(), 0, "the route waits for Solve");
+        app.show_route();
         assert!(app.session.as_ref().unwrap().path_len() > 1, "{generator}");
         window.settle(&mut app, 1);
     }
@@ -821,7 +825,7 @@ fn an_overlay_draws_its_three_shares_in_place_of_the_lanes() {
     // On an open grid the two spread differently, so each has cells of its own.
     app.forms.solve.solver = SolverKind::Dfs;
     app.forms.compare = vec![SolverKind::GreedyBestFirst.into()];
-    app.resolve();
+    app.show_route();
     let colors = |window: &mut Window_, app: &mut App| -> std::collections::HashSet<egui::Color32> {
         let meshes = window.shapes(app).into_iter().filter_map(|shape| match shape {
             egui::Shape::Mesh(mesh) => Some(mesh.vertices.iter().map(|vertex| vertex.color).collect::<Vec<_>>()),
@@ -906,6 +910,7 @@ fn each_compared_solver_runs_with_its_own_heuristic() {
     let with = |solver, heuristic| Contender { solver, heuristic };
     app.forms.compare =
         vec![with(SolverKind::AStar, ArgHeuristic::Dijkstra), with(SolverKind::Bfs, ArgHeuristic::Dijkstra)];
+    app.show_route();
     let mut window = Window_::new();
     window.settle(&mut app, 2);
     let texts = window.texts(&mut app);
@@ -1054,6 +1059,7 @@ fn a_wide_window_shows_the_hint_at_the_end_of_the_playback_row_and_the_maze_in_t
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
     go(&mut app, Tab::Solve);
+    app.show_route();
     window.settle(&mut app, 2);
     let hint = app.hint(false);
     let texts = window.texts(&mut app);

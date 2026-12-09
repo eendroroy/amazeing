@@ -13,15 +13,17 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
 ## The window
 
 - **Menu bar** (top): the **File** and **Edit** menus and the maze's file name (`Untitled` until it is saved, marked
-  `(unsaved)` while it has changes) on the left; **View**, **Fit** and **?** (shortcuts) on the right. **View** stays
-  pressed while the view panel is open.
-- **Side panel** (left): the **Build** and **Solve** tabs, each with its main button at the bottom.
-- **Tools** (a row along the top of the canvas): what a click or drag on the maze does, in two groups: **Start** and
+  `(unsaved)` while it has changes) on the left; **Maze code**, **View**, **Fit** and **?** (shortcuts) on the right.
+  **View** stays pressed while the view panel is open.
+- **Tool row** (under the menu bar, from the window's left edge): the **Build** and **Solve**
+  tabs, and at the right end what a click or drag on the maze does, in two groups: **Start** and
   **Goal**, then the drawing tools on Build. The chosen tool is lit.
+- **Side panel** (left): the chosen tab's settings.
 - **Canvas** (centre): the maze.
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
   edge resizes or closes it. It starts closed; the app remembers whether you left it open.
-- **Playback and status** (bottom): pause, **< Back**, **Step >**, reset, speed, how long the run has been watched and messages
+- **Playback and status** (bottom, from the window's left edge): the tab's main buttons (**Generate** and **Watch**,
+  or **Solve** and **Watch**) at the left end, then pause, **< Back**, **Step >**, reset, speed, how long the run has been watched and messages
   (each button's key is in its tooltip), ending with the hint, what the current tool will do; when the row is short
   the hint is cut, and hovering it shows it whole. The status row below gives the shape and size, the seed behind a
   generated maze, its dead ends and loops, then the step of a watched run or the solve's route, visited cells, cost
@@ -64,8 +66,8 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
 
 1. On **Build**, choose a **Shape** and a **Size** (rows × columns, 1 to 500). A blank grid shows at once. Triangle and
    octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area.
-   **Fill** keeps about as many cells but changes the rows and columns so the grid fills the canvas; a circle keeps
-   its outline, so Fill is off for it. The grid shown at start is already filled this way. A
+   **Fill**, beside **Size**, keeps about as many cells but changes the rows and columns so the grid, as it is drawn, fills the
+   canvas; it works on every shape but the circle, which keeps its outline, so Fill is off for it. The grid shown at start is already filled this way. A
    `circular` grid is rings around a centre cell, about as many cells across as the smaller of the
    rows and columns; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
    seed**, which moves its cells. A `penrose` grid is a ragged patch of rhombi; it
@@ -110,7 +112,7 @@ See [Algorithms](algorithms.md) for how the generators differ.
 
 ### Maze code
 
-**Maze code** at the right end of the tool row (or **Edit ▸ Maze code…**) opens the code of a made maze: one line
+**Maze code** in the menu bar, left of **View** (or **Edit ▸ Maze code…**), opens the code of a made maze: one line
 that makes the same maze again, in parts split by `;`, such as `hexagon;49x50;dfs;seed=1392627385;start=24,25;braid=10`.
 It starts with the shape, the size (rows x columns) and the method, then lists the seed and the picked ends, and only
 those options that differ from their defaults and that the method uses:
@@ -118,7 +120,7 @@ those options that differ from their defaults and that the method uses:
 | Setting | Value |
 |---|---|
 | `seed=` | The seed; left out, a new one is drawn |
-| `start=` | Starts as `row,col`, several split by `/` |
+| `start=` | Starts as `row,col`, several split by `/`; on shapes that lay out more rows or columns than asked for, such as triangle and herringbone, these count the cells as drawn |
 | `goal=` | The goal as `row,col`; left out, the maze picks its own |
 | `heuristic=`, `jumble=` | For methods that take a heuristic |
 | `weighting=` | `forward` or `backward`, for methods that weigh cells |
@@ -147,10 +149,11 @@ into account; see [weighted terrain](terrain.md).
    `tremaux`, `flood-fill`, `ida-star`, `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search`, `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` or `ant-colony`. Those guided by distance
    (`greedy-best-first`, `beam-search`, `a-star`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`, `jump-search`, `swarm`) also take a **Heuristic**, and
    `weighted-a-star` a **Weight**.
-2. Set the start with **Start** and the goal with **Goal** (or `Shift`+click). The route appears at once and follows
-   later changes to the settings.
-3. Hold `F` (start) or `Shift`+`F` (goal) and move the pointer to drag an end around.
-4. Click **Watch** (`Space`) to see the search. **Edit ▸ Clear start and goal** removes both ends.
+2. Set the start with **Start** and the goal with **Goal** (or `Shift`+click). Coming to **Solve** shows no route
+   yet: it waits for you.
+3. Click **Solve** for the route at once; from then on it follows the ends and later changes to the settings, until
+   you leave the tab. Hold `F` (start) or `Shift`+`F` (goal) and move the pointer to drag an end around.
+4. Or click **Watch** (`Space`) to see the search. **Edit ▸ Clear start and goal** removes both ends.
 
 The panel sums up each solver's route length, the cells it visited (for `dead-end-filling`, the cells it filled in) and
 the time of one solve. **More statistics** opens a window that adds the shortest length and how much longer the route
@@ -191,7 +194,7 @@ See [Algorithms](algorithms.md#solvers) for what each solver guarantees.
 
 ### Compare solvers
 
-Press **+ Compare another** to add up to eight more solvers, nine in all. Their routes show at once, in lanes laid out to show each maze largest (side by side on a wide canvas, stacked on a
+Press **+ Compare another** to add up to eight more solvers, nine in all. After **Solve**, their routes show at once, in lanes laid out to show each maze largest (side by side on a wide canvas, stacked on a
 tall one, such as a phone held upright), with a column for
 each in the results table; removing them all returns to the single maze. **Watch** races them, each taking the same
 number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. Each solver that uses a heuristic has its own picker, so one solver can race itself: add
@@ -245,7 +248,7 @@ races included.
 
 1. Press **Record** at the start of the playback row (or **File ▸ Export ▸ Record watched runs**). Its dot turns red,
    and a dim border marks what will be recorded. The recorder stays on until you press **Record** again, and its
-   settings show at the bottom of the side panel while it is on.
+   settings show at the foot of the side panel while it is on.
 2. Press **Watch** on **Build** or **Solve**. Recording starts at once; the run waits through the **lead-in pause**
    ("Starting in 2"), then plays. The dot pulses and the border turns solid while recording.
 3. When the run ends, recording goes on through the **end pause**, then stops by itself.
@@ -260,7 +263,7 @@ While recording:
 - **Pause** pauses the recording too, so the video has no frozen stretch.
 - Pan, zoom and **Fit** are locked, and the **View** panel stays shown or hidden as it was, so the picture holds still.
 
-While the recorder is on, its settings show at the bottom of the side panel, above the main button, each name above
+While the recorder is on, its settings show at the foot of the side panel, each name above
 its choices. They are kept between launches, and wait while a recording is made:
 
 | Setting | Choices | Default |

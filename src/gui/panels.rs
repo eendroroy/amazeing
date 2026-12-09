@@ -24,13 +24,14 @@ impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
         // Short enough that a slider, its value and its name fit the panel.
         ui.spacing_mut().slider_width = 80.0;
-        ui.horizontal(|ui| self.tab_row(ui, false));
-        ui.separator();
-        egui::Panel::bottom("action").show(ui, |ui| {
-            ui.add_space(4.0);
-            self.video_section(ui);
-            self.tab_actions(ui);
-        });
+        // The tabs sit in the tool row and the main buttons in the bottom bar; the video settings
+        // stay at the foot of the panel.
+        if self.recorder.on {
+            egui::Panel::bottom("video").show(ui, |ui| {
+                ui.add_space(4.0);
+                self.video_section(ui);
+            });
+        }
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.tab_form(ui));
     }
 
@@ -66,7 +67,7 @@ impl App {
     }
 
     /// The Build and Solve tabs, and with `view` a third for the view settings.
-    fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
+    pub(super) fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
         let tabs = [Tab::Build, Tab::Solve];
         let names: &[&str] = if view { &["Build", "Solve", "View"] } else { &["Build", "Solve"] };
         let chosen = match tabs.iter().position(|tab| *tab == self.tab) {
@@ -88,7 +89,7 @@ impl App {
         }
     }
 
-    fn tab_actions(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn tab_actions(&mut self, ui: &mut egui::Ui) {
         match self.tab {
             Tab::Build => self.build_actions(ui),
             Tab::Solve => self.solve_actions(ui),
@@ -107,16 +108,33 @@ impl App {
     /// The start and goal stay with the maze; only runs belong to a tab.
     pub(super) fn enter_tab(&mut self) {
         self.race = None;
+        // The route waits for Solve or Watch.
+        self.route_asked = false;
         let Some(session) = &mut self.session else { return };
         if self.tab == Tab::Solve && !session.is_running() {
+            session.stop();
+        }
+    }
+
+    /// Shows the route at once, and the compared solvers' routes beside it; from then on it
+    /// follows the ends and settings.
+    pub(super) fn show_route(&mut self) {
+        self.route_asked = true;
+        self.race = None;
+        if let Some(session) = &mut self.session
+            && !session.is_running()
+        {
             session.solve(self.forms.solve.options());
         }
         self.show_comparison();
     }
 
-    /// Draws the route again after a setting that changes it.
+    /// Draws the route again after a setting that changes it, once one is shown.
     pub(super) fn resolve(&mut self) {
         self.race = None;
+        if !self.route_asked {
+            return;
+        }
         if let Some(session) = &mut self.session
             && !session.is_running()
         {
@@ -134,7 +152,7 @@ impl App {
 
     /// Shows the compared solvers' routes side by side, without waiting for Watch.
     pub(super) fn show_comparison(&mut self) {
-        if self.tab != Tab::Solve || self.forms.compare.is_empty() {
+        if self.tab != Tab::Solve || self.forms.compare.is_empty() || !self.route_asked {
             return;
         }
         let solvers = self.solvers();
@@ -340,6 +358,7 @@ impl App {
     }
 
     pub(super) fn start_race(&mut self) {
+        self.route_asked = true;
         // A watched race ends on its routes, not on an overlay that would replace them.
         self.forms.overlay = None;
         let solvers = self.solvers();
@@ -359,6 +378,7 @@ impl App {
         if !self.forms.compare.is_empty() {
             self.start_race();
         } else if let Some(session) = &mut self.session {
+            self.route_asked = true;
             session.animate_solve(self.forms.solve.options());
         }
     }
@@ -434,6 +454,11 @@ impl App {
             ui.weak("Set a start and a goal with the tools beside the maze.");
             return;
         };
+        // The numbers would give the route away before it is asked for.
+        if !self.route_asked {
+            ui.weak("Press Solve to see the route, or Watch to see the search.");
+            return;
+        }
         if !session.view.compared.iter().map(|(contender, _)| contender).eq(solvers.iter()) {
             session.view.compared = solvers
                 .iter()
@@ -640,9 +665,26 @@ impl App {
             .session
             .as_ref()
             .is_some_and(|s| !s.draft && !s.is_running() && s.selection.endpoints().is_some());
-        let size = egui::vec2(ui.available_width(), ACTION_HEIGHT);
-        let button = look::button(ui, &self.style.scheme, strong("Watch"), true, ready, size);
-        if button.on_disabled_hover_text("Set a start and a goal first").clicked() {
+        let (mut solve, mut watch) = (false, false);
+        ui.horizontal(|ui| {
+            let scheme = &self.style.scheme;
+            let watch_width = 88.0;
+            let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
+            let button = look::button(ui, scheme, strong("Solve"), true, ready, egui::vec2(wide, ACTION_HEIGHT));
+            solve = button
+                .on_hover_text("Show the route at once")
+                .on_disabled_hover_text("Set a start and a goal first")
+                .clicked();
+            let button = look::button(ui, scheme, "Watch", false, ready, egui::vec2(watch_width, ACTION_HEIGHT));
+            watch = button
+                .on_hover_text("Watch the search (Space)")
+                .on_disabled_hover_text("Set a start and a goal first")
+                .clicked();
+        });
+        if solve {
+            self.show_route();
+        }
+        if watch {
             self.watch_solve();
         }
     }
@@ -654,8 +696,10 @@ impl App {
         let ends = session.selection.endpoints();
         if self.tab == Tab::Build && session.draft {
             session.pick_for_generation(cell, goal);
-        } else {
+        } else if self.route_asked {
             session.pick_for_solving(cell, goal, options);
+        } else {
+            session.pick_end(cell, goal);
         }
         if self.tab == Tab::Solve && session.selection.endpoints() != ends {
             self.race = None;

@@ -3,8 +3,10 @@
 use super::pickers;
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
-use crate::engine::{GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, load_mask};
-use crate::geometry::factory_for;
+use crate::engine::{
+    GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, blank_maze, load_mask,
+};
+use crate::maze::topology::Topology;
 use crate::maze::{Random, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
@@ -14,6 +16,56 @@ use std::path::Path;
 /// Largest grid side offered; bigger mazes can still be opened from files.
 pub(super) const MAX_SIDE: usize = 500;
 
+/// The size of a blank grid as it is drawn, laid out as the canvas lays it out.
+fn laid_out(shape: UnitShape, rows: usize, cols: usize) -> egui::Vec2 {
+    let maze = blank_maze(shape, rows, cols, 1.0);
+    let ((width, height), _) = Topology::layout(&maze.grid(), 1.0);
+    egui::vec2(width as f32, height as f32)
+}
+
+/// How a shape's drawn size follows its rows and columns: the size at `PROBE` × `PROBE`, and
+/// how much each extra column and row adds to it. None for a shape whose outline does not stretch
+/// with them, such as a circle.
+#[derive(Clone, Copy)]
+struct Growth {
+    base: egui::Vec2,
+    per_col: egui::Vec2,
+    per_row: egui::Vec2,
+}
+
+/// Big enough to even out tiles that repeat every few rows or columns.
+const PROBE: usize = 24;
+
+impl Growth {
+    fn of(shape: UnitShape) -> Option<Self> {
+        thread_local! {
+            static KNOWN: std::cell::RefCell<Vec<(UnitShape, Option<Growth>)>> = const { std::cell::RefCell::new(Vec::new()) };
+        }
+        if let Some(known) = KNOWN.with(|known| known.borrow().iter().find(|(seen, _)| *seen == shape).map(|(_, g)| *g))
+        {
+            return known;
+        }
+        let base = laid_out(shape, PROBE, PROBE);
+        let step = PROBE as f32;
+        let per_col = (laid_out(shape, PROBE, 2 * PROBE) - base) / step;
+        let per_row = (laid_out(shape, 2 * PROBE, PROBE) - base) / step;
+        // A column must widen the grid more than it heightens it, and a row the other way round.
+        let growth = (per_col.x > 0.0 && per_row.y > 0.0 && per_col.x > per_col.y.abs() && per_row.y > per_row.x.abs())
+            .then_some(Self { base, per_col, per_row });
+        KNOWN.with(|known| known.borrow_mut().push((shape, growth)));
+        growth
+    }
+
+    fn size(&self, rows: usize, cols: usize) -> egui::Vec2 {
+        self.base + self.per_col * (cols as f32 - PROBE as f32) + self.per_row * (rows as f32 - PROBE as f32)
+    }
+}
+
+/// Whether **Fill** can lay this shape out to the canvas's proportions.
+pub(super) fn can_fill(shape: UnitShape) -> bool {
+    Growth::of(shape).is_some()
+}
+
 /// Rows and columns that keep about `rows × cols` cells and lay them out in `area`'s proportions,
 /// so that the maze fills the canvas. None for an empty canvas, and for a shape whose outline does
 /// not stretch with its rows and columns, such as a circle.
@@ -21,30 +73,29 @@ pub(super) fn filling(shape: UnitShape, rows: usize, cols: usize, area: egui::Ve
     if area.x < 1.0 || area.y < 1.0 {
         return None;
     }
-    let factory = factory_for(shape, 1.0);
-    let size = |rows: usize, cols: usize| {
-        let (width, height) = factory.wh_for(rows, cols);
-        (width as f32, height as f32)
-    };
-    // How much wider a column makes the grid, and how much taller a row.
-    let (base, wider, taller) = (size(20, 20), size(20, 40), size(40, 20));
-    let (across, down) = ((wider.0 - base.0) / 20.0, (taller.1 - base.1) / 20.0);
-    if across <= 0.0 || down <= 0.0 || (wider.1 - base.1).abs() > down || (taller.0 - base.0).abs() > across {
-        return None;
-    }
+    let growth = Growth::of(shape)?;
     let aspect = area.x / area.y;
     let cells = (rows * cols) as f32;
-    let side = |value: f32| (value.round() as usize).clamp(1, MAX_SIDE);
-    let rows = side((cells * across / (aspect * down)).sqrt());
-    // The columns nearest the canvas's proportions, margins included.
-    let guess = side(cells / rows as f32);
-    let off = |cols: usize| {
-        let (width, height) = size(rows, cols);
-        (width / height / aspect).ln().abs()
+    // How far a size is from the canvas's proportions, with a little weight on keeping the cells.
+    let score = |rows: usize, cols: usize, size: egui::Vec2| {
+        (size.x / size.y / aspect).ln().abs() + 0.25 * ((rows * cols) as f32 / cells).ln().abs()
     };
-    let cols =
-        (guess.saturating_sub(3).max(1)..=(guess + 3).min(MAX_SIDE)).min_by(|a, b| off(*a).total_cmp(&off(*b)))?;
-    Some((rows, cols))
+    // Every row count, with the column counts nearest the same number of cells, judged by how the
+    // shape grows; the best few are laid out for real, since tiles do not grow quite evenly.
+    let mut guesses: Vec<(f32, usize, usize)> = (1..=MAX_SIDE)
+        .flat_map(|rows| {
+            let near = (cells / rows as f32).round() as usize;
+            (near.saturating_sub(1).max(1)..=(near + 1).min(MAX_SIDE)).map(move |cols| (rows, cols))
+        })
+        .map(|(rows, cols)| (score(rows, cols, growth.size(rows, cols)), rows, cols))
+        .collect();
+    guesses.sort_by(|a, b| a.0.total_cmp(&b.0));
+    guesses
+        .into_iter()
+        .take(6)
+        .map(|(_, rows, cols)| (score(rows, cols, laid_out(shape, rows, cols)), rows, cols))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, rows, cols)| (rows, cols))
 }
 
 pub(super) const MAX_ALTERNATES: u8 = 10;
@@ -172,12 +223,14 @@ impl CreateForm {
             ui.add(egui::DragValue::new(&mut self.cols).range(1..=MAX_SIDE));
             ui.label("Size")
                 .on_hover_text("Rows × columns. A circle is as wide as the smaller one.");
-            let filling = filling(self.shape, self.rows, self.cols, area);
-            let fill = ui.add_enabled(filling.is_some(), egui::Button::new("Fill"));
+            let fill = ui.add_enabled(can_fill(self.shape) && area.min_elem() >= 1.0, egui::Button::new("Fill"));
             let fill = fill
                 .on_hover_text("Keep about as many cells, laid out to fill the canvas")
                 .on_disabled_hover_text("This shape keeps its own outline");
-            if let (true, Some((rows, cols))) = (fill.clicked(), filling) {
+            // Laying out the candidates takes a moment, so only when asked.
+            if fill.clicked()
+                && let Some((rows, cols)) = filling(self.shape, self.rows, self.cols, area)
+            {
                 (self.rows, self.cols) = (rows, cols);
             }
         });
@@ -477,10 +530,16 @@ mod tests {
         assert!((rows * cols).abs_diff(900) < 60, "{rows} × {cols}");
         assert!((cols as f32 / rows as f32 - 2.0).abs() < 0.2, "{rows} × {cols}");
 
-        for shape in [UnitShape::Hexagon, UnitShape::Triangle] {
-            let (rows, cols) = filling(shape, 41, 61, wide).unwrap();
-            let (width, height) = factory_for(shape, 1.0).wh_for(rows, cols);
-            assert!((width as f32 / height as f32 / 2.0 - 1.0).abs() < 0.1, "{shape}: {rows} × {cols}");
+        // Every shape that stretches, drawn as the canvas draws it.
+        for area in [wide, egui::vec2(1000.0, 700.0), egui::vec2(400.0, 800.0)] {
+            for shape in UnitShape::ALL.into_iter().filter(|&shape| can_fill(shape)) {
+                let (rows, cols) = filling(shape, 41, 61, area).unwrap();
+                let size = laid_out(shape, rows, cols);
+                let off = size.x / size.y / (area.x / area.y);
+                assert!((off - 1.0).abs() < 0.08, "{shape}: {rows} × {cols} is {off:.2} of the canvas's shape");
+                let kept = (rows * cols) as f32 / (41.0 * 61.0);
+                assert!((kept - 1.0).abs() < 0.3, "{shape}: {rows} × {cols} keeps {kept:.2} of the cells");
+            }
         }
         assert_eq!(filling(UnitShape::Circular, 10, 10, wide), None, "a circle keeps its outline");
         assert_eq!(filling(UnitShape::Square, 10, 10, egui::Vec2::ZERO), None);

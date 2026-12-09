@@ -2,7 +2,7 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Files and sharing
 
-As Priya, I want to export my settings as one file, so that a friend gets the same look and
+As a user, I want to export my settings as one file, so that a friend gets the same look and
 maze.
 
 - An exported preset carries the mask image and, with **Keep**, the seed.

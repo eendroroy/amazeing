@@ -17,6 +17,15 @@ fn bar_button(ui: &mut egui::Ui, scheme: &ColorScheme, name: &str, chosen: bool,
     .inner
 }
 
+/// Like [`bar_button`], as wide as its name.
+pub(super) fn wide_bar_button(ui: &mut egui::Ui, scheme: &ColorScheme, name: &str) -> egui::Response {
+    ui.scope(|ui| {
+        ui.set_style(ui.ctx().global_style());
+        look::button(ui, scheme, name, false, true, egui::vec2(0.0, 0.0))
+    })
+    .inner
+}
+
 /// A menu of the menu bar, opened a little below the bar rather than against it. Like egui's own
 /// menu buttons, hovering it while another menu of the bar is open switches to it.
 fn bar_menu(ui: &mut egui::Ui, scheme: &ColorScheme, name: &str, content: impl FnOnce(&mut egui::Ui)) {
@@ -156,6 +165,7 @@ impl App {
                 if view.on_hover_text("Show or hide the view settings (V)").clicked() {
                     self.toggle_view();
                 }
+                self.code_button(ui);
             });
         });
     }

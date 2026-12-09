@@ -2,7 +2,7 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Files and sharing
 
-As Priya, I want to save, open and drop maze files, so that I can keep my work.
+As a user, I want to save, open and drop maze files, so that I can keep my work.
 
 - Opening a maze switches to **Solve**; saving over another existing file needs a second press.
 - Requirements: FR-FIL-1, FR-FIL-2, FR-MOD-4.

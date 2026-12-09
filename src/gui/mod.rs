@@ -338,6 +338,8 @@ struct App {
     /// The canvas in the frame before, while the start grid waits for it to settle.
     start_area: Option<egui::Rect>,
     code_box: maze_code::CodeBox,
+    /// Whether the route was asked for, with Solve or Watch, since the Solve tab was entered.
+    route_asked: bool,
 }
 
 impl App {
@@ -414,6 +416,7 @@ impl App {
             fill_at_start: None,
             start_area: None,
             code_box: Default::default(),
+            route_asked: false,
         };
         app.list_files();
         if let Some(theme) = theme_wanted {
@@ -796,13 +799,15 @@ impl App {
 
     /// Lays the blank grid shown at start out to fill the canvas, as **Fill** does, once the
     /// canvas's size is known, unless something else is shown by then.
-    fn fill_start_grid(&mut self) {
-        let area = self.snapshot.area;
-        if self.fill_at_start.is_none() || !area.is_positive() {
+    fn fill_start_grid(&mut self, ctx: &egui::Context) {
+        if self.fill_at_start.is_none() {
             return;
         }
-        // The first frames may still be laying the panels out; wait for the canvas to settle.
-        if self.start_area.replace(area) != Some(area) {
+        // The first frames may still be laying the panels out; wait for the canvas to settle,
+        // drawing again until it has, since nothing else may ask for another frame.
+        let area = self.snapshot.area;
+        if !area.is_positive() || self.start_area.replace(area) != Some(area) {
+            ctx.request_repaint();
             return;
         }
         let start = self.fill_at_start.take();
@@ -1110,6 +1115,13 @@ impl App {
 
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
     /// when the window is narrow.
+    /// The playback row, and the room under it for the status row, which is filled later.
+    fn bottom_rows(&mut self, ui: &mut egui::Ui) -> egui::Rect {
+        self.playback(ui);
+        let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        ui.allocate_space(size).1
+    }
+
     fn playback(&mut self, ui: &mut egui::Ui) {
         // The row ends with the hint, the short one for taps on a narrow window.
         let hint = Some(self.hint(self.style.narrow));
@@ -1200,7 +1212,7 @@ impl eframe::App for App {
 impl App {
     /// One frame of the whole window.
     fn frame(&mut self, ui: &mut egui::Ui) {
-        self.fill_start_grid();
+        self.fill_start_grid(ui.ctx());
         // Panels follow the maze: light ones around a light scheme, dark ones otherwise.
         let theme = if self.style.scheme.is_light() {
             egui::Theme::Light
@@ -1283,11 +1295,6 @@ impl App {
                 .resizable(false)
                 .show(ui, |ui| self.sheet(ui, screen.height() * 0.25));
         } else {
-            egui::Panel::left("side")
-                .default_size(SIDE_WIDTH)
-                .resizable(!self.view_locked())
-                .show(ui, |ui| self.side_panel(ui));
-
             let mut open = self.style.view_open;
             egui::Panel::right("view")
                 .default_size(view_panel::VIEW_WIDTH)
@@ -1303,20 +1310,27 @@ impl App {
                 self.toggle_view();
             }
         }
-        // Added after the side panels, the tools take only the canvas's width, in a row just above it.
-        // Build's seven tools may take two lines; the other tabs' two take one.
+        // Added after the view panel and before the side panel, the tool row and the bottom bar
+        // reach the window's left edge, with the side panel between them.
         egui::Panel::top("tool row").resizable(false).show(ui, |ui| {
-            // The maze code's button at the right end of the row; a narrow screen keeps the row for
-            // the tools, which may wrap, and has the code under Edit.
+            // A narrow screen keeps the row for the tools, which may wrap, and has the tabs in its
+            // sheet.
             if self.style.narrow {
                 ui.horizontal_wrapped(|ui| self.tool_strip(ui));
             } else {
                 ui.horizontal(|ui| {
+                    self.tab_row(ui, false);
+                    // The tool groups at the right end, pushed over by their width in the frame before.
+                    let id = egui::Id::unique("tool groups width");
+                    let width: f32 = ui.ctx().data(|data| data.get_temp(id)).unwrap_or(0.0);
+                    ui.add_space((ui.available_width() - width).max(0.0));
+                    let left = ui.cursor().min.x;
                     self.tool_strip(ui);
-                    // Only as tall as the row: a centred layout would take all the height it is offered.
-                    let room = egui::vec2(ui.available_width(), ui.min_rect().height());
-                    let layout = egui::Layout::right_to_left(egui::Align::Center);
-                    ui.allocate_ui_with_layout(room, layout, |ui| self.code_button(ui));
+                    let used = ui.min_rect().right() - left;
+                    if (used - width).abs() > 0.5 {
+                        ui.ctx().data_mut(|data| data.insert_temp(id, used));
+                        ui.ctx().request_repaint();
+                    }
                 });
             }
         });
@@ -1324,10 +1338,28 @@ impl App {
         // The status row is filled after the canvas has reported the hovered cell.
         let mut status = None;
         egui::Panel::bottom("bottom").show(ui, |ui| {
-            self.playback(ui);
-            let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-            status = Some(ui.allocate_space(size).1);
+            if narrow {
+                status = Some(self.bottom_rows(ui));
+                return;
+            }
+            // The main buttons at the left end, as wide as the side panel, beside the playback
+            // and status rows.
+            ui.horizontal(|ui| {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(SIDE_WIDTH - 16.0, 2.0 * ui.spacing().interact_size.y),
+                    egui::Layout::top_down(egui::Align::Min).with_main_align(egui::Align::Center),
+                    |ui| self.tab_actions(ui),
+                );
+                ui.separator();
+                status = Some(ui.vertical(|ui| self.bottom_rows(ui)).inner);
+            });
         });
+        if !narrow {
+            egui::Panel::left("side")
+                .default_size(SIDE_WIDTH)
+                .resizable(!self.view_locked())
+                .show(ui, |ui| self.side_panel(ui));
+        }
 
         let (effects, light) = self.lighting(self.effect_time);
         let view = canvas::View {
@@ -1572,6 +1604,23 @@ mod tests {
     }
 
     #[test]
+    fn every_shape_makes_the_same_maze_and_start_again_from_its_code() {
+        // Triangles, herringbone and others lay out more rows or columns than asked for.
+        for shape in crate::maze::UnitShape::ALL {
+            let mut first = app();
+            (first.forms.create.shape, first.forms.create.rows, first.forms.create.cols) = (shape, 12, 14);
+            first.new_grid();
+            first.generate_maze(false);
+            let code = first.maze_code().expect("a plain grid has a code").to_owned();
+            let mut second = app();
+            second.make_from_code(&maze_code::decode(&code).unwrap());
+            let (one, two) = (first.session.unwrap(), second.session.unwrap());
+            assert_eq!(two.selection.sources, one.selection.sources, "{code}");
+            assert!(two.canvas.maze.data == one.canvas.maze.data, "{code}");
+        }
+    }
+
+    #[test]
     fn a_maze_with_an_outline_or_hand_drawn_walls_has_no_code() {
         let mut app = app();
         (app.forms.create.rows, app.forms.create.cols) = (9, 9);
@@ -1724,6 +1773,37 @@ mod tests {
     }
 
     #[test]
+    fn the_route_waits_for_solve_and_then_follows_the_ends() {
+        let mut app = app();
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+        app.new_grid();
+        app.generate_maze(false);
+        app.tab = Tab::Solve;
+        app.enter_tab();
+        let route = |app: &App| app.session.as_ref().unwrap().path_len();
+        assert_eq!(route(&app), 0, "entering Solve shows no route");
+        let cells: Vec<(usize, usize)> = {
+            let maze = &app.session.as_ref().unwrap().canvas.maze;
+            (0..9)
+                .flat_map(|r| (0..9).map(move |c| (r, c)))
+                .filter(|&(r, c)| maze.data[r][c] == OPEN)
+                .collect()
+        };
+        app.pick_end(cells[0], false);
+        app.pick_end(cells[cells.len() - 1], true);
+        assert_eq!(route(&app), 0, "picking the ends shows no route");
+        app.show_route();
+        assert!(route(&app) > 0);
+        app.pick_end(cells[1], false);
+        assert!(route(&app) > 0, "once asked for, the route follows the ends");
+        app.tab = Tab::Build;
+        app.enter_tab();
+        app.tab = Tab::Solve;
+        app.enter_tab();
+        assert_eq!(route(&app), 0, "and waits again on coming back");
+    }
+
+    #[test]
     fn comparisons_show_as_soon_as_they_are_added_or_removed() {
         let mut app = app();
         (app.forms.create.rows, app.forms.create.cols) = (9, 9);
@@ -1732,6 +1812,7 @@ mod tests {
         app.pick_end((8, 8), true);
         app.generate_maze(false);
         app.tab = Tab::Solve;
+        app.show_route();
 
         app.forms.compare = vec![SolverKind::Dfs.into()];
         app.resolve();

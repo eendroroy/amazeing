@@ -2,7 +2,7 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Comparing
 
-As Tom, I want the same solver with different heuristics, so that I can show
+As a user, I want the same solver with different heuristics, so that I can show
 what the heuristic changes.
 
 - Lanes are named with their heuristic, such as `a-star (landmarks)`.

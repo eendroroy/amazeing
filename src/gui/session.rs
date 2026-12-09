@@ -444,6 +444,23 @@ impl Session {
         self.redraw();
     }
 
+    /// Picks an end of the route without showing the route, which waits to be asked for.
+    pub(super) fn pick_end(&mut self, (row, col): (usize, usize), as_destination: bool) {
+        if self.draft || self.is_running() {
+            return;
+        }
+        let Some(node) = self.canvas.node(row, col) else { return };
+        if self
+            .selection
+            .pick_for_solving(node, self.canvas.maze[node], as_destination)
+            .is_empty()
+        {
+            return;
+        }
+        self.auto_goal &= !as_destination;
+        self.stop();
+    }
+
     /// Picks an end of the route, and shows the route once both are chosen.
     pub(super) fn pick_for_solving(&mut self, (row, col): (usize, usize), as_destination: bool, options: SolveOptions) {
         if self.draft || self.is_running() {

@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes the product as of version 0.14.0 in the [changelog](../../CHANGELOG.md). The
+requirements). It describes the product as of version 0.14.1 in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -64,7 +64,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-GEN-1 | The user picks a shape and a size of 1 to 500 rows and columns in the app (1 to 1000 on the command line). A blank grid shows at once. The grid shown at start fills the canvas. | Must | T |
+| FR-GEN-1 | The user picks a shape and a size of 1 to 500 rows and columns in the app (1 to 1000 on the command line). A blank grid shows at once. The grid shown at start fills the canvas. **Fill** lays any shape but the circle out to the canvas's proportions, keeping about as many cells. | Must | T |
 | FR-GEN-2 | The user picks a generator from a grouped list. Generators that cannot work on the grid are greyed out, with the reason. | Must | M |
 | FR-GEN-3 | The same shape, size, mask, starts, settings and seed always give the same maze. | Must | T |
 | FR-GEN-4 | **Seed** shows the number behind the last maze. **Keep** reuses it. | Must | T |
@@ -95,7 +95,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-SOL-1 | The user picks a solver from a grouped list of every solver in [Algorithms](../algorithms.md#solvers). | Must | T |
-| FR-SOL-2 | The route shows as soon as both ends are set, and follows later changes to the settings. | Must | T |
+| FR-SOL-2 | Entering **Solve** shows no route. **Solve** shows it at once; from then on it follows the ends and later changes to the settings until the tab is left. | Must | T |
 | FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. | Must | T |
 | FR-SOL-4 | The default heuristic is `auto`, the strongest safe estimate for the shape. | Should | T |
 | FR-SOL-5 | Solvers that weigh terrain (`a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`, `jump-search`) find the cheapest route over mud and water. | Must | T |

@@ -2,9 +2,10 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Solving
 
-As Lena, I want the route to appear when I pick the ends, so that I get instant
-feedback.
+As a user, I want the route to appear at once when I ask for it, so that I get instant
+feedback without it being given away before I look.
 
-- When both ends are set, then the route shows without pressing anything.
-- When I change the solver, then the route updates.
+- When I come to Solve, then no route shows until I press Solve or Watch.
+- When I press Solve, then the route shows at once.
+- When I then change the ends or the solver, then the route updates.
 - Requirements: FR-SOL-1, FR-SOL-2.

@@ -2,7 +2,7 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Building
 
-As Priya, I want many shapes and generators, so that my mazes look different.
+As a user, I want many shapes and generators, so that my mazes look different.
 
 - When I pick a generator that cannot work on the grid, then it is greyed out with the reason.
 - When I pick `a-star` as a generator, then its heuristic picker shows under **Method** and it asks for a goal.

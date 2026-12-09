@@ -2,7 +2,7 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Files and sharing
 
-As Tom, I want to record a watched run as a video, so that I can put it on YouTube or play it in a talk.
+As a user, I want to record a watched run as a video, so that I can put it on YouTube or play it in a talk.
 
 - Given **Record** is on, when I press **Watch**, then recording starts, the run waits for the lead-in pause, and the
   recording stops on its own after the end pause and offers a name made from the run.

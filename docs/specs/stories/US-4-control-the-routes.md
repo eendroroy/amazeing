@@ -2,7 +2,7 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Building
 
-As Priya, I want to set how many routes join the ends, so that the maze is as easy or hard
+As a user, I want to set how many routes join the ends, so that the maze is as easy or hard
 as I like.
 
 - When **Alternate routes** is 0, then exactly one route joins the ends.

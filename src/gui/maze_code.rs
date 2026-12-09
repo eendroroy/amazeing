@@ -7,7 +7,7 @@
 use super::forms::{CreateForm, MAX_ALTERNATES, MAX_SIDE};
 use super::{App, Discard};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
-use crate::engine::GeneratorKind;
+use crate::engine::{GeneratorKind, blank_maze};
 use crate::maze::UnitShape;
 use clap::ValueEnum;
 use eframe::egui;
@@ -86,7 +86,11 @@ impl App {
         } else {
             "Type a maze code to make a maze"
         };
-        if ui.button("Maze code").on_hover_text(tip).clicked() {
+        let scheme = self.style.scheme.clone();
+        if super::menus::wide_bar_button(ui, &scheme, "Maze code")
+            .on_hover_text(tip)
+            .clicked()
+        {
             self.open_code();
         }
     }
@@ -265,6 +269,10 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
         starts: vec![],
         goal: None,
     };
+    // Some shapes lay out more rows or columns than asked for, as triangles do; ends are cells
+    // of the grid as laid out.
+    let blank = blank_maze(shape, rows, cols, 1.0);
+    let grid = (blank.rows(), blank.cols());
     for word in words {
         let (key, value) = word
             .split_once('=')
@@ -274,11 +282,9 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
         let number = |most: usize| value.parse::<usize>().ok().filter(|&n| n <= most).ok_or_else(bad);
         match key {
             "seed" => code.seed = Some(value.parse().map_err(|_| bad())?),
-            "start" => code.starts = parse_cells(value, rows, cols).ok_or_else(bad)?,
+            "start" => code.starts = parse_cells(value, grid).ok_or_else(bad)?,
             "goal" => {
-                let goal = parse_cells(value, rows, cols)
-                    .filter(|cells| cells.len() == 1)
-                    .ok_or_else(bad)?;
+                let goal = parse_cells(value, grid).filter(|cells| cells.len() == 1).ok_or_else(bad)?;
                 code.goal = goal.first().copied();
             }
             "heuristic" => code.heuristic = ArgHeuristic::from_str(value, true).map_err(|_| bad())?,
@@ -312,8 +318,8 @@ fn cells(cells: &[Cell]) -> String {
         .join("/")
 }
 
-/// Cells inside a grid of `rows` × `cols`; none if any is not.
-fn parse_cells(text: &str, rows: usize, cols: usize) -> Option<Vec<Cell>> {
+/// Cells inside a grid of `(rows, cols)`; none if any is not.
+fn parse_cells(text: &str, (rows, cols): Cell) -> Option<Vec<Cell>> {
     text.split('/')
         .map(|cell| {
             let (row, col) = cell.split_once(',')?;

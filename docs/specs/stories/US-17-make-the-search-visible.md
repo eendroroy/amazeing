@@ -2,7 +2,7 @@
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Watching and effects
 
-As Tom, I want effects such as Trail, Frontier and Glow, so that the projector shows
+As a user, I want effects such as Trail, Frontier and Glow, so that the projector shows
 what is happening.
 
 - Effects pause with the run and step with it; **Strength** makes them bigger or smaller.

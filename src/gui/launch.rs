@@ -103,6 +103,8 @@ impl App {
             self.pick_ends(ends);
         }
         self.enter_tab();
+        // Asked for on the command line, the route shows at once.
+        self.show_route();
         if solve.stats {
             self.window = Some(Window::Statistics);
         }

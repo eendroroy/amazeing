@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.14.1
+
+### Changed
+
+- Coming to **Solve** no longer solves the maze: the route and results wait for the new **Solve** button, or
+  **Watch**. Once shown, the route follows the ends and settings as before.
+- The **Build** and **Solve** tabs moved to the tool row, which now starts at the window's left edge, with the tools
+  at its right end. The main buttons moved to the left end of the bottom bar, which also spans the window.
+- **Maze code** moved to the menu bar, left of **View**.
+
+### Fixed
+
+- **Fill** now fills the canvas on every shape but the circle. Triangle, octagon-square, herringbone, Penrose and
+  several Archimedean tilings used to come out far too narrow or too wide.
+- A maze code's start or goal near the edge of a triangle, herringbone or similar grid, which lay out more rows or
+  columns than asked for, is no longer refused.
+
 ## 0.14.0
 
 ### Added
