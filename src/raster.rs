@@ -144,6 +144,35 @@ impl Painter {
         self
     }
 
+    /// The picture's width and height, in pixels.
+    pub(crate) fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    /// Each cell's centre, in pixels; a cell with no shape gets the corner.
+    pub(crate) fn centres(&self) -> Vec<Point> {
+        let samples = SAMPLES as f32;
+        self.polygons
+            .iter()
+            .map(|polygon| {
+                let count = polygon.len().max(1) as f32;
+                let (x, y) = polygon.iter().fold((0.0, 0.0), |(x, y), point| (x + point.0, y + point.1));
+                (x / count / samples, y / count / samples)
+            })
+            .collect()
+    }
+
+    /// How wide a cell is, in pixels.
+    pub(crate) fn cell_size(&self) -> f32 {
+        let polygon = self.polygons.iter().find(|polygon| !polygon.is_empty());
+        polygon.map_or(1.0, |polygon| {
+            let (low, high) = polygon
+                .iter()
+                .fold((f32::MAX, f32::MIN), |(low, high), point| (low.min(point.0), high.max(point.0)));
+            (high - low) / SAMPLES as f32
+        })
+    }
+
     /// Draws every cell in its colour; cells coloured as the background are left out.
     pub(crate) fn draw(&self, colors: &[Vec<u32>], background: u32, perimeter: Option<u32>) -> RgbImage {
         let mut large = RgbImage::from_pixel(self.width * SAMPLES, self.height * SAMPLES, rgb(background));

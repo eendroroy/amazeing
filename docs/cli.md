@@ -125,7 +125,8 @@ amazeing report hex.maze --start 0,0 --goal 40,60 --solver a-star --heuristic la
 ## `export`
 
 Draws a maze as a picture. The extension of `--output` picks the format: `.svg` (also a name without one), `.png` or
-`.gif`. A GIF animates the solve between the ends, so it needs both.
+`.gif`. A GIF animates the solve between the ends, so it needs both. It is drawn without effects; the app's
+**File ▸ Export** draws them.
 
 | Option | Meaning |
 |---|---|

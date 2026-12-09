@@ -3,6 +3,11 @@
 use crate::cli::ColorScheme;
 use crate::engine::{SolveOptions, step_heads, visit_order};
 use crate::file::write_bytes;
+use crate::geometry::Point;
+use crate::gui::effects::{
+    self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, flow_head, recent, ring, trail,
+    unreached,
+};
 use crate::maze::{Maze, Node};
 use crate::raster::{Painter, rgb};
 use crate::svg::cell_colors;
@@ -21,9 +26,54 @@ pub(crate) struct Style<'a> {
     pub(crate) wall_width: f32,
     /// Most frames to write; steps are grouped to fit.
     pub(crate) frames: usize,
+    pub(crate) effects: GifEffects,
+}
+
+/// The effects a GIF draws, sized from the picture's shorter side. Their time follows the frames,
+/// not the clock, so the same maze and settings always give the same GIF.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct GifEffects {
+    /// Cells fade toward the background away from each run's newest cell.
+    pub(crate) torch: bool,
+    /// Cells near each run's newest cell take on the accent.
+    pub(crate) glow: bool,
+    /// Rings of light and shade from newly reached cells; a GIF draws rings that push as colour.
+    pub(crate) ripple: bool,
+    /// Newly reached cells keep a fading glow in the accent.
+    pub(crate) trail: bool,
+    /// Cells not reached yet sit dimmed until the run ends.
+    pub(crate) reveal: bool,
+    /// A bright band runs once along each route after the run.
+    pub(crate) flow: bool,
+    pub(crate) strength: f32,
+    /// The colour the glow, the trail and the band tint toward.
+    pub(crate) accent: u32,
+}
+
+impl Default for GifEffects {
+    fn default() -> Self {
+        Self {
+            torch: false,
+            glow: false,
+            ripple: false,
+            trail: false,
+            reveal: false,
+            flow: false,
+            strength: 1.0,
+            accent: 0,
+        }
+    }
+}
+
+impl GifEffects {
+    fn any(&self) -> bool {
+        self.torch || self.glow || self.ripple || self.trail || self.reveal || self.flow
+    }
 }
 
 const FRAME_MS: u32 = 50;
+/// Seconds of the effects' time per frame.
+const FRAME_SECONDS: f32 = FRAME_MS as f32 / 1000.0;
 /// The finished picture is held longer.
 const LAST_FRAME_MS: u32 = 2000;
 
@@ -58,6 +108,34 @@ struct Lane<'a> {
     recent: Vec<Node>,
     ends: (Node, Node),
     routed: bool,
+    cols: usize,
+    /// The frame each cell was first reached on.
+    reached: Vec<Option<usize>>,
+    /// The cell reached last, while the run goes on.
+    head: Option<usize>,
+    /// The ripples started: at which cell, on which frame.
+    pulses: Vec<(usize, usize)>,
+    /// The frame the route was first shown on.
+    routed_at: Option<usize>,
+    /// How far along the route each cell lies, in pixels, or NaN off it.
+    route_at: Vec<f32>,
+}
+
+/// What the effects of every lane are drawn on: the cells' centres and the effects' sizes.
+struct Scene {
+    centres: Vec<Point>,
+    sizes: Sizes,
+    background: u32,
+}
+
+/// A colour's red, green and blue.
+fn channels(color: u32) -> [u8; 3] {
+    let [_, r, g, b] = color.to_be_bytes();
+    [r, g, b]
+}
+
+fn distance(a: Point, b: Point) -> f32 {
+    (a.0 - b.0).hypot(a.1 - b.1)
 }
 
 impl<'a> Lane<'a> {
@@ -79,15 +157,43 @@ impl<'a> Lane<'a> {
             recent: vec![],
             ends: (source, destination),
             routed: false,
+            cols: maze.cols(),
+            reached: vec![None; maze.rows() * maze.cols()],
+            head: None,
+            pulses: vec![],
+            routed_at: None,
+            route_at: vec![],
         }
+    }
+
+    /// Notes how far along the route each cell lies, from the cells' `centres`.
+    fn place_route(&mut self, centres: &[Point]) {
+        self.route_at = vec![f32::NAN; centres.len()];
+        let mut along = 0.0;
+        let mut last: Option<Point> = None;
+        for node in &self.route {
+            let index = node.row * self.cols + node.col;
+            let centre = centres[index];
+            along += last.map_or(0.0, |last| distance(last, centre));
+            self.route_at[index] = along;
+            last = Some(centre);
+        }
+    }
+
+    /// How long the route is, in pixels.
+    fn route_length(&self) -> f32 {
+        self.route
+            .last()
+            .map_or(0.0, |node| self.route_at[node.row * self.cols + node.col])
     }
 
     fn pinned(&self, node: Node) -> bool {
         node == self.ends.0 || node == self.ends.1
     }
 
-    /// Shows the steps in `range` as the trail's head; once the steps have run out, the route.
-    fn show(&mut self, range: std::ops::Range<usize>) {
+    /// Shows the steps in `range`, on frame `frame`, as the trail's head; once the steps have run
+    /// out, the route.
+    fn show(&mut self, range: std::ops::Range<usize>, frame: usize) {
         let scheme = self.scheme;
         for node in self.recent.drain(..) {
             self.colors[node.row][node.col] = scheme.color_traversed;
@@ -99,15 +205,101 @@ impl<'a> Lane<'a> {
             for node in &reached {
                 self.colors[node.row][node.col] = scheme.color_visiting;
             }
+            self.note_reached(range.start..range.end.min(len), frame);
             self.recent = reached;
         } else if !self.routed {
             self.routed = true;
+            self.routed_at = Some(frame);
+            self.head = None;
             for &node in &self.route {
                 if !self.pinned(node) {
                     self.colors[node.row][node.col] = scheme.color_path;
                 }
             }
         }
+    }
+}
+
+impl Lane<'_> {
+    /// Stamps the cells first reached by the steps in `range` with `frame`, moves the light to the
+    /// last, and starts a ripple at the first, as the app does: one at a time, a few at once.
+    fn note_reached(&mut self, range: std::ops::Range<usize>, frame: usize) {
+        let mut first = None;
+        for node in &self.steps[range] {
+            let index = node.row * self.cols + node.col;
+            if self.reached[index].is_none() {
+                self.reached[index] = Some(frame);
+                first = first.or(Some(index));
+            }
+            self.head = Some(index);
+        }
+        let age = |born: usize| (frame - born) as f32 * FRAME_SECONDS;
+        self.pulses.retain(|&(_, born)| age(born) < PULSE_SECONDS);
+        if let Some(index) = first
+            && self.pulses.last().is_none_or(|&(_, born)| age(born) >= PULSE_GAP)
+        {
+            if self.pulses.len() == MOST_PULSES {
+                self.pulses.remove(0);
+            }
+            self.pulses.push((index, frame));
+        }
+    }
+
+    /// The lane's colours on frame `frame` with `chosen` effects on.
+    fn lit(&self, frame: usize, chosen: &GifEffects, scene: &Scene) -> Vec<Vec<u32>> {
+        let sizes = &scene.sizes;
+        let (background, accent) = (channels(scene.background), channels(chosen.accent));
+        let [r, g, b, _] = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
+        let bright = [r, g, b];
+        let seconds = |since: usize| frame.saturating_sub(since) as f32 * FRAME_SECONDS;
+        let running = !self.routed;
+        let focus = self.head.filter(|_| running).map(|index| scene.centres[index]);
+        let tints = Tints {
+            torch: chosen.torch && focus.is_some(),
+            glow: chosen.glow && focus.is_some(),
+        };
+        let head = self
+            .routed_at
+            .filter(|_| chosen.flow && !self.route.is_empty())
+            .map(|at| flow_head(seconds(at), self.route_length(), sizes));
+        let pulses: Vec<(Point, f32)> = if chosen.ripple {
+            let pulses = self.pulses.iter().map(|&(index, born)| (scene.centres[index], seconds(born)));
+            pulses.filter(|&(_, age)| age < PULSE_SECONDS).collect()
+        } else {
+            vec![]
+        };
+        let mut colors = self.colors.clone();
+        for (index, &centre) in scene.centres.iter().enumerate() {
+            let (row, col) = (index / self.cols, index % self.cols);
+            let own = self.colors[row][col];
+            if own == scene.background {
+                continue;
+            }
+            let [r, g, b] = channels(own);
+            let mut fill = [r, g, b, 255];
+            let pinned = [self.ends.0, self.ends.1].iter().any(|end| (end.row, end.col) == (row, col));
+            if chosen.reveal && running && self.reached[index].is_none() && !pinned {
+                fill = unreached(fill, background, sizes);
+            }
+            if chosen.trail
+                && let Some(at) = self.reached[index]
+                && recent(seconds(at))
+            {
+                fill = effects::mix(fill, accent, trail(seconds(at), sizes));
+            }
+            if let Some(head) = head
+                && let Some(&at) = self.route_at.get(index).filter(|at| !at.is_nan())
+            {
+                fill = effects::mix(fill, bright, flow(head - at, sizes));
+            }
+            let ripple: f32 = pulses.iter().map(|&(at, age)| ring(distance(centre, at), age, sizes)).sum();
+            if tints.torch || tints.glow || ripple > 0.0 {
+                let distance = focus.map_or(f32::MAX, |focus| distance(centre, focus));
+                fill = color_effect(fill, accent, background, distance, ripple, sizes, tints);
+            }
+            colors[row][col] = u32::from_be_bytes([0, fill[0], fill[1], fill[2]]);
+        }
+        colors
     }
 }
 
@@ -139,18 +331,40 @@ fn lanes_gif(
     }
     let perimeter = style.perimeter.then_some(scheme.color_perimeter);
     let total = runs.iter().map(|(steps, _)| steps.len()).max().unwrap_or(0);
-    let count = total.min(style.frames.max(1));
     let columns = columns(runs.len());
     let rows = runs.len().div_ceil(columns);
     let mut lanes: Vec<Lane> = runs
         .into_iter()
         .map(|(steps, route)| Lane::new(maze, ends, steps, route, scheme))
         .collect();
+    let chosen = style.effects;
+    let (width, height) = painter.size();
+    let scene = Scene {
+        centres: painter.centres(),
+        sizes: Sizes::new(width.min(height) as f32, painter.cell_size(), chosen.strength),
+        background: scheme.color_bg,
+    };
+    lanes.iter_mut().for_each(|lane| lane.place_route(&scene.centres));
+    // With Flow, a few frames after the run let the band cross the longest route once.
+    let longest = lanes.iter().map(Lane::route_length).fold(0.0, f32::max);
+    let crossing = (longest + scene.sizes.band) / scene.sizes.flow_speed.max(f32::EPSILON);
+    let flowing = if chosen.flow && longest > 0.0 {
+        ((crossing / FRAME_SECONDS).ceil() as usize).min(style.frames / 4)
+    } else {
+        0
+    };
+    let steps = total.min(style.frames.saturating_sub(flowing).max(1));
+    let count = steps + flowing;
     encode(path, count, |index| {
-        let range = if index < count { group(total, count, index) } else { total..total };
+        let range = if index < steps { group(total, steps, index) } else { total..total };
         let mut images = lanes.iter_mut().map(|lane| {
-            lane.show(range.clone());
-            painter.draw(&lane.colors, scheme.color_bg, perimeter)
+            lane.show(range.clone(), index);
+            // The last frame, held, shows the routes plainly.
+            if chosen.any() && index < count {
+                painter.draw(&lane.lit(index, &chosen, &scene), scheme.color_bg, perimeter)
+            } else {
+                painter.draw(&lane.colors, scheme.color_bg, perimeter)
+            }
         });
         if columns == 1 && rows == 1 {
             return images.next().expect("a lane");
@@ -246,6 +460,7 @@ mod tests {
             thin_walls: false,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             frames: 6,
+            effects: GifEffects::default(),
         };
         let blank = blank_maze(UnitShape::Square, 9, 9, 1.0);
         let node = |r, c| NodeFactory::new(9, 9).at(r, c).unwrap();
@@ -308,6 +523,87 @@ mod tests {
             );
         }
         assert!((0..height).all(|y| near(last.get_pixel(width + 1, y), scheme.color_perimeter)));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    /// A small made maze, its first and last open cells, and a breadth-first solve.
+    fn sample() -> (Maze, Node, Node, SolveOptions) {
+        let node = |r, c| NodeFactory::new(15, 15).at(r, c).unwrap();
+        let mut maze = blank_maze(UnitShape::Square, 15, 15, 1.0);
+        let options = GenerateOptions {
+            generator: GeneratorKind::Dfs,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
+            jumble_factor: 0,
+            weight_direction: WeightDirection::Forward,
+            max_extra_cycles: 1,
+            braid: 0,
+            sparse: 0,
+            terrain: 0,
+            mix: 50,
+            seed: 7,
+            routes: Default::default(),
+        };
+        crate::engine::generate_maze(&mut maze, &[node(7, 7)], None, &options);
+        let open: Vec<Node> = (0..225).map(|i| node(i / 15, i % 15)).filter(|&n| maze[n] == OPEN).collect();
+        let solve = SolveOptions {
+            solver: SolverKind::Bfs,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
+            weight: DEFAULT_WEIGHT,
+            all_paths: false,
+            max_paths: 0,
+            heatmap: None,
+        };
+        (maze, open[0], open[open.len() - 1], solve)
+    }
+
+    #[test]
+    fn effects_in_a_gif_follow_the_steps_and_end_on_the_plain_route() {
+        let folder = std::env::temp_dir().join(format!("amazeing-gif-effects-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let scheme = ColorScheme::default();
+        let (maze, source, destination, solve) = sample();
+        let write = |name: &str, effects: GifEffects| {
+            let style = Style {
+                scheme: &scheme,
+                zoom: 0.5,
+                perimeter: false,
+                thin_walls: false,
+                wall_width: crate::geometry::walls::WALL_WIDTH,
+                frames: 40,
+                effects,
+            };
+            let path = folder.join(name);
+            solve_gif(&path, &maze, source, destination, &solve, &style).unwrap();
+            frames(&path).into_iter().map(|frame| frame.into_buffer()).collect::<Vec<_>>()
+        };
+        let plain = write("plain.gif", GifEffects::default());
+        let chosen = GifEffects {
+            torch: true,
+            ripple: true,
+            trail: true,
+            reveal: true,
+            flow: true,
+            accent: scheme.color_path,
+            ..GifEffects::default()
+        };
+        let lit = write("lit.gif", chosen);
+        assert_eq!(lit, write("again.gif", chosen), "the same maze and effects give the same GIF");
+        assert!(lit.len() <= 41, "{} frames", lit.len());
+        assert_ne!(lit[lit.len() / 2], plain[lit.len() / 2]);
+        assert_eq!(lit.last(), plain.last(), "the held frame shows the route plainly");
+
+        let flowing = write(
+            "flow.gif",
+            GifEffects {
+                flow: true,
+                accent: scheme.color_path,
+                ..GifEffects::default()
+            },
+        );
+        let held = flowing.last().unwrap();
+        assert_eq!(Some(held), plain.last());
+        let after_the_run = flowing[..flowing.len() - 1].iter().rev().take(4);
+        assert!(after_the_run.into_iter().any(|frame| frame != held), "the band crosses the route after the run");
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

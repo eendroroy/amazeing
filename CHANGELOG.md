@@ -16,6 +16,8 @@
   instant solve; Frontier shows only while solving.
 - **Calm** under **Effects**: keeps the light and the effects that only change colours, and leaves out the lens,
   ripples, Pop and Flow. Presets keep it as `calm`.
+- GIFs exported from the app draw the effects that show: Light, Ripple (as colour), Trail, Reveal and Flow, timed by
+  frames so the same maze always gives the same GIF.
 - Each lane of a race of compared solvers has its own light, with the chosen effects except Frontier.
 - Ripples start at each newly carved or visited cell, and with Ripple on a watched solve ends with a burst from the
   goal back along the route and a watched generation with a sweep across the maze.

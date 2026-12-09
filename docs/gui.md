@@ -191,6 +191,11 @@ generation brings back the blank grid.
 | Animated GIF of a race of compared solvers | **File ▸ Export ▸ GIF of the race**, while the lanes are shown | The maze's path with a `.gif` extension; lanes side by side in the order of the Solve list, unlabelled |
 | Picture of the canvas | **File ▸ Export ▸ PNG of the view** (`Ctrl`/`Cmd`+`I`) | `maze_<time>_<rows>_<cols>.png` in the current directory |
 
+GIFs draw the effects that show and only change colours: **Light**, **Ripple** (shape ripples drawn as colour),
+**Trail**, **Reveal** and **Flow**, sized from the picture's shorter side. Their time follows the frames, not the clock,
+so the same maze and settings always give the same GIF. With **Flow**, a few frames after the run let the band cross
+each route once; the last frame, held, shows the routes plainly. Thin walls keep the theme's wall colour.
+
 **Save** asks for a path the first time; a new grid is named `maze_<rows>_<cols>_<shape>.maze` in the library folder.
 To overwrite a different existing file, press the button a second time.
 

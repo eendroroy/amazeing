@@ -33,6 +33,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
             thin_walls: args.thin_walls,
             wall_width: args.wall_width,
             frames: FRAMES,
+            effects: Default::default(),
         };
         if solve_maze(&maze, start, end, &options(SolverKind::Bfs)).last() != Some(&end) {
             exit_with("there is no path from --start to --goal");

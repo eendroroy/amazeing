@@ -2,7 +2,7 @@
 
 mod canvas;
 mod capture;
-mod effects;
+pub(crate) mod effects;
 mod files;
 mod forms;
 #[cfg(test)]
@@ -642,6 +642,7 @@ impl App {
         let (thin_walls, wall_width) = (self.style.thin_walls, self.style.wall_width);
         let lanes = self.race.as_ref().map(Race::lane_options);
         let (options, done) = (self.forms.solve.options(), self.snapshot.saved.0.clone());
+        let effects = self.gif_effects();
         self.prompts.notice = Some("Writing the GIF…".to_owned());
         in_background(move || {
             let columns = animation::columns(lanes.as_ref().map_or(1, Vec::len));
@@ -653,6 +654,7 @@ impl App {
                 thin_walls,
                 wall_width,
                 frames: 200,
+                effects,
             };
             let written = match &lanes {
                 Some(lanes) => animation::race_gif(&path, &maze, source, destination, lanes, &style),
@@ -660,6 +662,23 @@ impl App {
             };
             let _ = done.send(written.map(|()| path));
         });
+    }
+
+    /// The effects a GIF draws, from those that show: the light, the ripples as colour, the
+    /// trail, reveal and the band along the route.
+    fn gif_effects(&self) -> animation::GifEffects {
+        let shown = self.style.effects.shown();
+        let [r, g, b, _] = look::accent(&self.style.scheme).to_array();
+        animation::GifEffects {
+            torch: shown.light == lighting::Lamp::Torch,
+            glow: shown.light == lighting::Lamp::Glow,
+            ripple: shown.ripple != lighting::Ripple::Off,
+            trail: shown.along.trail,
+            reveal: shown.along.reveal,
+            flow: shown.along.flow,
+            strength: self.style.effect_strength,
+            accent: u32::from_be_bytes([0, r, g, b]),
+        }
     }
 
     fn save_image(&self, ctx: &egui::Context) {
