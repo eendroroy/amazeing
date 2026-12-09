@@ -223,6 +223,10 @@ struct Style {
     view_open: bool,
     /// On a narrow screen, whether the sheet shows the view settings instead of a tab.
     sheet_view: bool,
+    /// Whether the view settings' Theme section is open.
+    themes_open: bool,
+    /// Whether the Theme section should scroll the chosen theme into view at its next frame.
+    scroll_to_theme: bool,
     /// Whether the window was too narrow for side panels at the last frame.
     narrow: bool,
 }
@@ -288,6 +292,7 @@ impl App {
         }
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
         let view_open = settings.view_panel.unwrap_or(true);
+        let themes_open = settings.themes_open.unwrap_or(true);
         let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
         let scheme = options.scheme.clone().unwrap_or_default();
         let mut app = Self {
@@ -318,6 +323,8 @@ impl App {
                 folded: false,
                 view_open,
                 sheet_view: false,
+                themes_open,
+                scroll_to_theme: true,
                 narrow: false,
             },
             effect_time: 0.0,
@@ -440,6 +447,7 @@ impl App {
         let mut settings = self.settings.clone();
         settings.folder = Some(self.library.folder.clone());
         settings.view_panel = Some(self.style.view_open);
+        settings.themes_open = Some(self.style.themes_open);
         if self.style.theme != themes::CUSTOM {
             settings.theme = Some(self.style.theme.clone());
         }
@@ -736,6 +744,7 @@ impl App {
         }
         self.style.scheme = scheme;
         self.style.theme = name.to_owned();
+        self.style.scroll_to_theme = true;
         // A browser never closes the app, so it keeps the theme as soon as it changes.
         #[cfg(target_arch = "wasm32")]
         if let Err(error) = settings::store(&self.current_settings()) {
@@ -1286,6 +1295,7 @@ mod tests {
             folder: Some(folder.clone()),
             theme: Some("parchment-night".to_owned()),
             view_panel: Some(true),
+            themes_open: Some(false),
             ..Default::default()
         };
         let options = Options {
@@ -1295,6 +1305,7 @@ mod tests {
         };
         let mut app = App::new(options, remembered.clone());
         assert_eq!((app.library.folder.as_str(), app.style.theme.as_str()), (folder.as_str(), "parchment-night"));
+        assert!(!app.style.themes_open);
         assert_eq!(app.current_settings(), remembered);
         app.set_theme("sage-night");
         assert_eq!(app.current_settings().theme.as_deref(), Some("sage-night"));
@@ -1587,6 +1598,29 @@ mod tests {
             });
         });
         assert!(width <= ROW + 0.5, "the row is {width} wide");
+    }
+
+    #[test]
+    fn no_view_section_makes_the_view_panel_wider() {
+        // The panel's width less its margins.
+        const CONTENT_WIDTH: f32 = view_panel::VIEW_WIDTH - 16.0;
+        let mut app = app();
+        app.show(PathBuf::from("w.maze"), Maze::new(crate::maze::UnitShape::Square, 5, 5, OPEN));
+        app.style.thin_walls = true;
+        for themes_open in [true, false] {
+            app.style.themes_open = themes_open;
+            let mut width = 0.0;
+            egui::__run_test_ui(|ui| {
+                look::dress(ui.ctx(), &app.style.scheme, false);
+                ui.set_style(ui.ctx().global_style());
+                let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(CONTENT_WIDTH, 2000.0));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                    app.view_sections(ui);
+                    width = ui.min_rect().width();
+                });
+            });
+            assert!(width <= CONTENT_WIDTH + 0.5, "Theme open {themes_open}: {width} wide");
+        }
     }
 
     #[test]

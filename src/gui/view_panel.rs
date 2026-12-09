@@ -12,10 +12,18 @@ use eframe::egui::{self, Color32, CornerRadius, Sense, Stroke, StrokeKind, vec2}
 
 /// How wide the view panel starts, in points.
 pub(super) const VIEW_WIDTH: f32 = 240.0;
-/// How tall a theme card's preview is, in points.
-const PREVIEW_HEIGHT: f32 = 34.0;
-/// How many theme cards sit side by side.
-const CARD_COLUMNS: usize = 2;
+/// How tall a theme's strip of colours is, in points.
+const STRIP_HEIGHT: f32 = 16.0;
+/// How many theme strips sit side by side.
+const STRIP_COLUMNS: usize = 2;
+/// How many rows of strips show at once; the rest scroll.
+const STRIP_ROWS_SHOWN: f32 = 3.0;
+/// Room around the strips for the chosen one's outline, which the scroll area would otherwise clip.
+const STRIP_MARGIN: i8 = 3;
+/// How wide the closed section's strip of the chosen theme is, in points.
+const HEADER_STRIP_WIDTH: f32 = 64.0;
+/// How wide the names before the effects' segmented controls are, in points.
+const CHOICE_LABEL_WIDTH: f32 = 48.0;
 
 impl App {
     /// Opens or closes the view settings: the panel on a wide screen, the sheet's View tab on a narrow one.
@@ -44,12 +52,11 @@ impl App {
 
     /// Every view section, top to bottom.
     pub(super) fn view_sections(&mut self, ui: &mut egui::Ui) {
-        // Room for the first card's hover outline, which the scroll area would otherwise clip.
+        // Short enough that a slider, its value and its name fit the panel.
+        ui.spacing_mut().slider_width = 80.0;
+        // Room for the first widget's hover outline, which the scroll area would otherwise clip.
         ui.add_space(3.0);
-        egui::CollapsingHeader::new(egui::RichText::new("Theme").strong())
-            .id_salt("view-theme")
-            .default_open(true)
-            .show_unindented(ui, |ui| self.theme_section(ui));
+        self.theme_part(ui);
         ui.add_space(6.0);
         egui::CollapsingHeader::new(egui::RichText::new("Effects").strong())
             .id_salt("view-effects")
@@ -65,35 +72,99 @@ impl App {
         self.heatmap_section(ui);
     }
 
-    /// A card per theme, `custom` first when there is one.
+    /// The Theme section, which opens and closes like the others. Closed, its title shows the chosen
+    /// theme's colours and name, so the choice stays in sight; its name and colours open it too.
+    fn theme_part(&mut self, ui: &mut egui::Ui) {
+        let open = self.style.themes_open;
+        let id = ui.make_persistent_id("view-theme");
+        let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, open);
+        state.set_open(open);
+        let scheme = self.style.scheme.clone();
+        let theme = self.style.theme.clone();
+        let (toggle, title, _) = state
+            .show_header(ui, |ui| {
+                let title = ui.add(egui::Label::new(egui::RichText::new("Theme").strong()).sense(Sense::click()));
+                let mut clicked = title.clicked();
+                if !open {
+                    let size = vec2(HEADER_STRIP_WIDTH, STRIP_HEIGHT - 4.0);
+                    let strip = theme_strip(ui, &scheme, false, look::accent(&scheme), size);
+                    let name = ui.add(egui::Label::new(egui::RichText::new(&theme).small()).truncate());
+                    clicked |= strip.clicked() || name.clicked();
+                }
+                clicked
+            })
+            .body_unindented(|ui| self.theme_section(ui));
+        if toggle.clicked() || title.inner {
+            self.style.themes_open = !open;
+            // Opening shows the chosen theme, wherever it sits in the list.
+            self.style.scroll_to_theme = !open;
+            #[cfg(target_arch = "wasm32")]
+            if let Err(error) = super::settings::store(&self.current_settings()) {
+                self.prompts.error = Some(error);
+            }
+        }
+    }
+
+    /// A strip of colours per theme, `custom` first when there is one, in a box that shows a few rows
+    /// and scrolls through the rest. The line under it names the theme pointed at, or else the chosen one.
     fn theme_section(&mut self, ui: &mut egui::Ui) {
         let custom = self.style.custom.as_ref().map(|scheme| (themes::CUSTOM, scheme));
         let cards: Vec<(&str, &ColorScheme)> = custom
             .into_iter()
             .chain(themes::all().iter().map(|(name, scheme)| (*name, scheme)))
             .collect();
-        let gap = ui.spacing().item_spacing.x;
-        let width = ((ui.available_width() - gap * (CARD_COLUMNS - 1) as f32) / CARD_COLUMNS as f32).floor();
         let accent = look::accent(&self.style.scheme);
+        let gap = ui.spacing().item_spacing;
+        let margin = f32::from(STRIP_MARGIN);
+        let shown = STRIP_ROWS_SHOWN * STRIP_HEIGHT + (STRIP_ROWS_SHOWN - 1.0) * gap.y + 2.0 * margin;
+        let scroll = std::mem::take(&mut self.style.scroll_to_theme);
         let mut picked = None;
-        for row in cards.chunks(CARD_COLUMNS) {
-            ui.horizontal(|ui| {
-                for &(name, scheme) in row {
-                    if theme_card(ui, name, scheme, name == self.style.theme, accent, width).clicked() {
-                        picked = Some(name.to_owned());
+        let mut pointed = None;
+        egui::ScrollArea::vertical()
+            .id_salt("themes")
+            .max_height(shown)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                egui::Frame::NONE.inner_margin(STRIP_MARGIN).show(ui, |ui| {
+                    // Rows only as tall as the strips, so that the box shows as many rows as it means to.
+                    ui.spacing_mut().interact_size.y = STRIP_HEIGHT;
+                    let width =
+                        ((ui.available_width() - gap.x * (STRIP_COLUMNS - 1) as f32) / STRIP_COLUMNS as f32).floor();
+                    for row in cards.chunks(STRIP_COLUMNS) {
+                        ui.horizontal(|ui| {
+                            for &(name, scheme) in row {
+                                let chosen = name == self.style.theme;
+                                let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, STRIP_HEIGHT));
+                                if strip.hovered() || strip.has_focus() {
+                                    pointed = Some(name);
+                                }
+                                if chosen && scroll {
+                                    strip.scroll_to_me(Some(egui::Align::Center));
+                                }
+                                if strip.on_hover_text(name).clicked() {
+                                    picked = Some(name.to_owned());
+                                }
+                            }
+                        });
                     }
-                }
+                });
             });
-        }
+        let named = pointed.unwrap_or(&self.style.theme);
+        ui.horizontal(|ui| {
+            ui.weak("Theme:");
+            ui.add(egui::Label::new(named).truncate());
+        });
         if let Some(name) = picked {
             self.set_theme(&name);
         }
     }
 
     fn walls_section(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(&mut self.style.show_perimeter, "Perimeter");
-        ui.checkbox(&mut self.style.thin_walls, "Thin walls")
-            .on_hover_text("Draw passages as cells and walls as lines between them");
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.style.show_perimeter, "Perimeter");
+            ui.checkbox(&mut self.style.thin_walls, "Thin walls")
+                .on_hover_text("Draw passages as cells and walls as lines between them");
+        });
         ui.add_enabled(
             self.style.thin_walls,
             egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
@@ -177,9 +248,15 @@ impl App {
                 true,
             ),
         ];
-        for (on, name, hint, enabled) in toggles {
-            ui.add_enabled(enabled, egui::Checkbox::new(on, name)).on_hover_text(hint);
-        }
+        // Two to a row, in columns.
+        egui::Grid::new("along the run").num_columns(2).show(ui, |ui| {
+            for (index, (on, name, hint, enabled)) in toggles.into_iter().enumerate() {
+                ui.add_enabled(enabled, egui::Checkbox::new(on, name)).on_hover_text(hint);
+                if index % 2 == 1 {
+                    ui.end_row();
+                }
+            }
+        });
     }
 }
 
@@ -188,8 +265,7 @@ fn subheading(ui: &mut egui::Ui, text: &str) {
     ui.label(egui::RichText::new(text).small().weak());
 }
 
-/// A segmented control picking one of `values`, under its name `label`. The name sits above
-/// rather than beside it, since three choices need the panel's whole width.
+/// A segmented control picking one of `values`, after its name `label`.
 fn choice<T: Copy + PartialEq>(
     ui: &mut egui::Ui,
     scheme: &ColorScheme,
@@ -198,9 +274,9 @@ fn choice<T: Copy + PartialEq>(
     values: &[T],
     value: &mut T,
 ) -> egui::Response {
-    ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing.y = 2.0;
-        ui.label(label);
+    ui.horizontal(|ui| {
+        let height = ui.spacing().interact_size.y;
+        ui.add_sized([CHOICE_LABEL_WIDTH, height], egui::Label::new(label).truncate());
         let chosen = values.iter().position(|v| v == value).unwrap_or(0);
         if let Some(index) = look::segmented(ui, scheme, names, chosen) {
             *value = values[index];
@@ -213,62 +289,42 @@ fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
     ui.label(egui::RichText::new(text).strong())
 }
 
-/// A small preview of a theme above its name: a row of open and wall cells on its background,
-/// with its start and goal. The chosen card is outlined in the window's accent.
-fn theme_card(
+/// A theme's colours side by side on its background: open, wall, start, goal, route and the cells
+/// a run has reached. The chosen one is outlined in the window's accent.
+fn theme_strip(
     ui: &mut egui::Ui,
-    name: &str,
     scheme: &ColorScheme,
     chosen: bool,
     accent: Color32,
-    width: f32,
+    size: egui::Vec2,
 ) -> egui::Response {
-    let label = ui.text_style_height(&egui::TextStyle::Small);
-    let (rect, response) = ui.allocate_exact_size(vec2(width, PREVIEW_HEIGHT + label + 4.0), Sense::click());
-    let preview = egui::Rect::from_min_size(rect.min, vec2(width, PREVIEW_HEIGHT));
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter();
-    let radius = CornerRadius::same(8);
-    painter.rect_filled(preview, radius, color(scheme.color_bg));
-
-    // Six cells: open, wall, open, open, wall, open; the start and goal sit in the outer open cells.
-    let pattern = [true, false, true, true, false, true];
-    let gap = 3.0;
-    let side = ((preview.width() - 12.0 - gap * 5.0) / 6.0).min(preview.height() - 12.0);
-    let left = preview.center().x - (side * 6.0 + gap * 5.0) / 2.0;
-    for (index, open) in pattern.into_iter().enumerate() {
-        let min = egui::pos2(left + index as f32 * (side + gap), preview.center().y - side / 2.0);
-        let cell = egui::Rect::from_min_size(min, vec2(side, side));
-        let fill = if open { scheme.color_open } else { scheme.color_block };
-        painter.rect_filled(cell, CornerRadius::same(3), color(fill));
-        let end = match index {
-            0 => Some(scheme.color_source),
-            5 => Some(scheme.color_destination),
-            _ => None,
-        };
-        if let Some(end) = end {
-            painter.circle_filled(cell.center(), side * 0.28, color(end));
-        }
+    let radius = CornerRadius::same(4);
+    painter.rect_filled(rect, radius, color(scheme.color_bg));
+    let colours = [
+        scheme.color_open,
+        scheme.color_block,
+        scheme.color_source,
+        scheme.color_destination,
+        scheme.color_path,
+        scheme.color_visiting,
+    ];
+    let inner = rect.shrink(3.0);
+    let gap = 1.0;
+    let side = (inner.width() - gap * (colours.len() - 1) as f32) / colours.len() as f32;
+    for (index, hex) in colours.into_iter().enumerate() {
+        let min = egui::pos2(inner.min.x + index as f32 * (side + gap), inner.min.y);
+        let swatch = egui::Rect::from_min_size(min, vec2(side, inner.height()));
+        painter.rect_filled(swatch, CornerRadius::same(2), color(hex));
     }
-
     let outline = if chosen {
         Stroke::new(2.0, accent)
-    } else if response.hovered() {
+    } else if response.hovered() || response.has_focus() {
         ui.visuals().widgets.hovered.bg_stroke
     } else {
         ui.visuals().widgets.noninteractive.bg_stroke
     };
-    painter.rect_stroke(preview, radius, outline, StrokeKind::Outside);
-    let text = if chosen {
-        ui.visuals().strong_text_color()
-    } else {
-        ui.visuals().text_color()
-    };
-    painter.text(
-        egui::pos2(preview.center().x, preview.max.y + 3.0),
-        egui::Align2::CENTER_TOP,
-        name,
-        egui::TextStyle::Small.resolve(ui.style()),
-        text,
-    );
-    response.on_hover_text(name)
+    painter.rect_stroke(rect, radius, outline, StrokeKind::Outside);
+    response
 }

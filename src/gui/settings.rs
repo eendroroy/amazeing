@@ -1,5 +1,5 @@
-//! What is remembered between runs: the window size, the listed folder, the theme and whether the
-//! view panel is open.
+//! What is remembered between runs: the window size, the listed folder, the theme, and whether the
+//! view panel and its Theme section are open.
 
 use crate::file::write_bytes;
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,8 @@ pub(super) struct Settings {
     pub(super) window: Option<[f32; 2]>,
     /// Whether the view panel was open; open when never set.
     pub(super) view_panel: Option<bool>,
+    /// Whether the view panel's Theme section was open; open when never set.
+    pub(super) themes_open: Option<bool>,
 }
 
 impl Settings {
@@ -77,6 +79,7 @@ mod tests {
             theme: Some("parchment-night".to_owned()),
             window: None,
             view_panel: Some(false),
+            themes_open: Some(false),
         };
         settings.set_window([900.0, 700.0]);
         save(&file, &settings).unwrap();

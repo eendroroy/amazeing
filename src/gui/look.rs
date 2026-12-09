@@ -292,9 +292,7 @@ pub(super) fn button(
 pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
     let palette = Palette::of(scheme);
     let mut clicked = None;
-    // As wide as usual, or narrower so that all the choices fit.
-    let room = ui.available_width() - 6.0 - 2.0 * names.len().saturating_sub(1) as f32;
-    let size = vec2(SEGMENT_WIDTH.min(room / names.len().max(1) as f32), SEGMENT_HEIGHT);
+    let sizes = segment_widths(ui, names).map(|width| vec2(width, SEGMENT_HEIGHT));
     egui::Frame::new()
         .fill(palette.sunken)
         .stroke(Stroke::new(1.0, palette.border))
@@ -303,7 +301,10 @@ pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chose
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                for (index, name) in names.iter().enumerate() {
+                // The choices are centred in their width, so they need little padding of their own.
+                ui.spacing_mut().button_padding.x = SEGMENT_PADDING;
+                ui.spacing_mut().icon_spacing = 0.0;
+                for ((index, name), size) in names.iter().enumerate().zip(sizes.clone()) {
                     let response = if index == chosen {
                         button(ui, scheme, *name, true, true, size)
                     } else {
@@ -324,6 +325,29 @@ pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chose
 
 /// How wide each choice of a segmented control is at most, in points.
 const SEGMENT_WIDTH: f32 = 76.0;
+/// Room on each side of a choice's name, in points.
+const SEGMENT_PADDING: f32 = 2.0;
+
+/// How wide each choice of a segmented control is: all as wide, up to [`SEGMENT_WIDTH`], when that fits
+/// every name; otherwise each as wide as its name, sharing what room is left, so a long name never
+/// pushes the control past the space it has.
+fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> + Clone + use<'a> {
+    let count = names.len().max(1) as f32;
+    // The frame's margin and stroke, and the gaps between choices.
+    let room = ui.available_width() - 6.0 - 2.0 * (count - 1.0);
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let needs: Vec<f32> = names
+        .iter()
+        .map(|name| {
+            let text = ui.painter().layout_no_wrap((*name).to_owned(), font.clone(), Color32::WHITE);
+            text.size().x + 2.0 * SEGMENT_PADDING
+        })
+        .collect();
+    let even = SEGMENT_WIDTH.min(room / count);
+    let fits = needs.iter().all(|need| *need <= even);
+    let spare = ((room - needs.iter().sum::<f32>()) / count).max(0.0);
+    needs.into_iter().map(move |need| if fits { even } else { need + spare })
+}
 /// How tall each choice of a segmented control is, in points.
 const SEGMENT_HEIGHT: f32 = 24.0;
 

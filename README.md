@@ -81,7 +81,7 @@ In the app, a click in a gap between cells selects the nearest cell.
 ## Color schemes
 
 The default palette is **Twilight Aurora**, with blue passages, a pink visiting trail, a pale yellow visiting peak
-and an amber path. Choose another in the view panel's **Theme** cards, or start with `--colors` (`-C`):
+and an amber path. Choose another in the view panel's **Theme** section, or start with `--colors` (`-C`):
 
 ```sh
 amazeing --colors assets/scheme/parchment-night.toml assets/maze/included/demo-square-ring-5x5.maze

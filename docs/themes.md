@@ -6,7 +6,7 @@ be light.
 
 ## Choosing a theme
 
-- **In the app:** the view panel's **Theme** section shows a card per theme. The choice is saved in `settings.toml`
+- **In the app:** the view panel's **Theme** section shows a strip of colours per theme. The choice is saved in `settings.toml`
   (in a browser, in local storage) and used next time. A saved theme that is no longer built in is ignored, and the default is used.
 - **From the command line:** `--colors <FILE>` (`-C`) loads a scheme file. In the app it shows as the theme
   `custom`, and `export` draws with it:

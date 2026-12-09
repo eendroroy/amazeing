@@ -206,8 +206,10 @@ Opening another maze or closing the window asks before discarding unsaved change
 
 The view panel holds these, in four sections:
 
-- **Theme:** a card per theme, showing its background, open and wall cells, start and goal; click one to use it.
-  Thirteen built-in dark themes, plus `custom` first when you start with `--colors`. With a light custom scheme the
+- **Theme:** a strip per theme, two to a row, showing on its background its open, wall, start, goal, route and
+  visited colours; click one to use it. Three rows show at a time and the rest scroll. The line below names the theme
+  under the pointer (or keyboard focus), otherwise the chosen one. Closed, the section's title shows the chosen
+  theme's strip and name. Thirteen built-in dark themes, plus `custom` first when you start with `--colors`. With a light custom scheme the
   panels and menus turn light too. [Themes](themes.md) shows each one.
 - **Walls ▸ Perimeter** draws the maze's border.
 - **Walls ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
@@ -251,7 +253,8 @@ The view panel holds these, in four sections:
 **Export…** and **Import…** copy a preset to or from any file. A preset includes the mask image, so one file is enough
 to share the settings and, with **Keep** ticked, the seed.
 
-The app remembers the window size, the library folder, the theme and whether the view panel is open in
+The app remembers the window size, the library folder, the theme and whether the view panel and its Theme section
+are open in
 `settings.toml`, next to the presets folder.
 
 Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.config/amazeing/presets`), or
