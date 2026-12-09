@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.13.0
+
+### Changed
+
+- A more compact window, with more room for the maze. On a wide window widgets sit closer together, while a narrow
+  (touch) window keeps its sizes. The tools are a thin row along the top of the canvas instead of a column beside
+  the side panel, and the side panel starts at 220 points instead of 240.
+- The view panel fits without scrolling. Themes are strips of six colours (open, wall, start, goal, route and
+  visited), two to a row, in a box that shows three rows and scrolls. The line below names the theme under the pointer
+  or focus. The Theme section folds closed, showing the chosen theme's strip and name, and the app remembers whether
+  it is open. Effect names sit beside their switches, and toggles are two to a row. Long switch names no longer
+  widen the panel.
+- The bottom bar takes two rows instead of three. The playback row reads **◀ Back**, **Step ▶** and **Reset**, with
+  each key in a tooltip. It shows how long a watched run has taken and ends with the hint.
+- The status row gives the shape and size, the seed behind a generated maze, its dead ends and loops, the step of a
+  watched run or the solve's route, visited cells, cost and time (or a race's finishing order). At the right end it
+  gives the cell under the pointer, what it is (open, wall, mud or water and its cost), whether it is an end, how far
+  along the route it is, and the zoom. When the row is short, the least useful pieces give way first; hovering any
+  piece explains it.
+- Race lanes are laid out to show each maze largest: stacked on a tall canvas, such as a phone held upright, or for a
+  wide maze, and side by side otherwise.
+- The effects along the run are easier to see.
+
 ## 0.12.2
 
 ### Added
