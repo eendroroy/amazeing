@@ -913,14 +913,17 @@ fn each_compared_solver_runs_with_its_own_heuristic() {
 fn the_view_panel_opens_and_closes_beside_the_canvas_and_is_remembered() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
-    assert!(app.style.view_open, "open the first time");
+    assert!(!app.style.view_open, "closed the first time");
     window.settle(&mut app, 12);
-    let beside = app.snapshot.area.width();
+    let alone = app.snapshot.area.width();
 
     window.press(&mut app, egui::Key::V, egui::Modifiers::NONE);
     window.settle(&mut app, 12);
+    assert!(app.style.view_open);
+    let beside = app.snapshot.area.width();
+    window.press(&mut app, egui::Key::V, egui::Modifiers::NONE);
+    window.settle(&mut app, 12);
     assert!(!app.style.view_open);
-    let alone = app.snapshot.area.width();
     assert!(alone - beside > 150.0, "the canvas takes the panel's room: {beside} then {alone}");
     assert_eq!(app.current_settings().view_panel, Some(false));
 
@@ -963,7 +966,7 @@ fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
 
     window.press(&mut app, egui::Key::V, egui::Modifiers::NONE);
     window.settle(&mut app, 3);
-    assert!(app.style.sheet_view && app.style.view_open, "the wide panel's choice is left alone");
+    assert!(app.style.sheet_view && !app.style.view_open, "the wide panel's choice is left alone");
     assert!(app.view_shown());
     assert!(app.snapshot.area.width() >= 374.0);
     // The sheet grows to its scrolling limit, and the maze keeps the rest.

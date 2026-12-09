@@ -1,18 +1,28 @@
 //! The menu bar, the tools beside the maze and the small windows the menus open.
 
 use super::{App, Discard, Tab, look};
+use crate::cli::ColorScheme;
 use crate::maze::{BLOCK, OPEN, Terrain};
 use eframe::egui;
 
 /// How far below the menu bar its menus open, in points.
 const MENU_GAP: f32 = 4.0;
 
+/// A raised button of the menu bar, like the panel's buttons: the bar's own style would flatten it.
+fn bar_button(ui: &mut egui::Ui, scheme: &ColorScheme, name: &str, chosen: bool, enabled: bool) -> egui::Response {
+    ui.scope(|ui| {
+        ui.set_style(ui.ctx().global_style());
+        look::button(ui, scheme, name, chosen, enabled, egui::vec2(BAR_BUTTON_WIDTH, 0.0))
+    })
+    .inner
+}
+
 /// A menu of the menu bar, opened a little below the bar rather than against it. Like egui's own
 /// menu buttons, hovering it while another menu of the bar is open switches to it.
-fn bar_menu(ui: &mut egui::Ui, name: &str, content: impl FnOnce(&mut egui::Ui)) {
+fn bar_menu(ui: &mut egui::Ui, scheme: &ColorScheme, name: &str, content: impl FnOnce(&mut egui::Ui)) {
     use egui::containers::menu::MenuConfig;
     let open_key = ui.scope_id().with("open bar menu");
-    let response = ui.button(name);
+    let response = bar_button(ui, scheme, name, false, true);
     // The bar's own config, which marks it a bar, would make each menu a bar too.
     let config = MenuConfig::new();
     let mut menu = egui::Popup::menu(&response).gap(MENU_GAP);
@@ -84,7 +94,11 @@ pub(super) enum Window {
     Presets,
     Statistics,
     Help,
+    Colours,
 }
+
+/// How wide the buttons at the right of the menu bar are at least, in points.
+const BAR_BUTTON_WIDTH: f32 = 24.0;
 
 const SHORTCUTS: [(&str, &str); 11] = [
     ("S G", "Start and goal tools"),
@@ -117,12 +131,9 @@ impl App {
 
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
-            bar_menu(ui, "File", |ui| self.file_menu(ui));
-            bar_menu(ui, "Edit", |ui| self.edit_menu(ui));
-            let view = ui.add(egui::Button::selectable(self.view_shown(), "View"));
-            if view.on_hover_text("Show or hide the view settings (V)").clicked() {
-                self.toggle_view();
-            }
+            let scheme = self.style.scheme.clone();
+            bar_menu(ui, &scheme, "File", |ui| self.file_menu(ui));
+            bar_menu(ui, &scheme, "Edit", |ui| self.edit_menu(ui));
             ui.separator();
             if let Some(title) = self.title() {
                 let label = ui.label(title);
@@ -131,12 +142,16 @@ impl App {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("?").on_hover_text("Shortcuts").clicked() {
+                if bar_button(ui, &scheme, "?", false, true).on_hover_text("Shortcuts").clicked() {
                     self.window = Some(Window::Help);
                 }
-                let fit = ui.add_enabled(self.session.is_some(), egui::Button::new("Fit"));
+                let fit = bar_button(ui, &scheme, "Fit", false, self.session.is_some());
                 if fit.on_hover_text("Fit the maze to the window (0)").clicked() {
                     self.fit();
+                }
+                let view = bar_button(ui, &scheme, "View", self.view_shown(), true);
+                if view.on_hover_text("Show or hide the view settings (V)").clicked() {
+                    self.toggle_view();
                 }
             });
         });
@@ -239,44 +254,65 @@ impl App {
         }
         // A thin strip for a mouse; fingers on a narrow screen get taller buttons.
         let height = if self.style.narrow { 32.0 } else { 24.0 };
-        for (tool, name, key) in self.tools() {
-            // The drawing tools are set apart from picking the ends.
-            if tool == Tool::Open {
-                ui.separator();
+        // Picking the ends and drawing are two groups, each drawn like the Build and Solve tabs.
+        let (ends, drawing): (Vec<_>, Vec<_>) = self.tools().partition(|(tool, ..)| !tool.edits());
+        // Rows as tall as the groups, which a wrapping row would otherwise line up off centre:
+        // the buttons, the frame's margin and its stroke.
+        ui.spacing_mut().interact_size.y = height + 6.0;
+        for group in [ends, drawing] {
+            if group.is_empty() {
+                continue;
             }
-            // A slot before the name holds a dot in the colour the tool picks or paints.
-            let slot = egui::IdSalt::new(("swatch", name));
-            let dot = egui::Atom::custom(slot, egui::Vec2::splat(SWATCH_RADIUS * 2.0 + 1.0));
-            let chosen = self.tool == tool;
-            let mut button = egui::Button::new((dot, name))
-                .selected(chosen)
-                .corner_radius(look::RAISED_ROUNDING)
-                .min_size(egui::vec2(0.0, height));
-            if chosen {
-                button = button.fill(egui::Color32::TRANSPARENT);
-            }
-            let mut at = None;
-            let response = look::raised(ui, &self.style.scheme, chosen, |ui| {
-                let laid = button.atom_ui(ui);
-                at = laid.rect(slot).map(|rect| rect.center());
-                laid.response
-            })
-            .on_hover_text(format!("{name} ({key:?})"));
-            if response.clicked() {
-                self.tool = tool;
-            }
-            let Some(at) = at else { continue };
-            let edge = if chosen {
-                ui.visuals().selection.stroke.color
-            } else {
-                ui.visuals().widgets.inactive.fg_stroke.color
-            };
-            let stroke = egui::Stroke::new(1.0, edge.gamma_multiply(0.7));
-            match self.swatch(tool) {
-                Some(fill) => ui.painter().circle(at, SWATCH_RADIUS, fill, stroke),
-                None => ui.painter().circle_stroke(at, SWATCH_RADIUS, stroke),
-            };
+            look::segment_frame(&self.style.scheme).show(ui, |ui| {
+                // The buttons keep their own height inside the taller row.
+                ui.spacing_mut().interact_size.y = height;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    for (tool, name, key) in group {
+                        self.tool_button(ui, tool, name, key, height);
+                    }
+                });
+            });
         }
+    }
+
+    /// One tool of the strip: raised and coloured when chosen, quiet otherwise, with a dot in its colour.
+    fn tool_button(&mut self, ui: &mut egui::Ui, tool: Tool, name: &'static str, key: egui::Key, height: f32) {
+        // A slot before the name holds a dot in the colour the tool picks or paints.
+        let slot = egui::IdSalt::new(("swatch", name));
+        let dot = egui::Atom::custom(slot, egui::Vec2::splat(SWATCH_RADIUS * 2.0 + 1.0));
+        let chosen = self.tool == tool;
+        let mut at = None;
+        let mut lay = |ui: &mut egui::Ui, button: egui::Button| {
+            let laid = button.atom_ui(ui);
+            at = laid.rect(slot).map(|rect| rect.center());
+            laid.response
+        };
+        let button = egui::Button::new((dot, name))
+            .selected(chosen)
+            .corner_radius(look::RAISED_ROUNDING)
+            .min_size(egui::vec2(0.0, height));
+        let response = if chosen {
+            let button = button.fill(egui::Color32::TRANSPARENT);
+            look::raised(ui, &self.style.scheme, true, |ui| lay(ui, button))
+        } else {
+            lay(ui, button.frame_when_inactive(false))
+        }
+        .on_hover_text(format!("{name} ({key:?})"));
+        if response.clicked() {
+            self.tool = tool;
+        }
+        let Some(at) = at else { return };
+        let edge = if chosen {
+            ui.visuals().selection.stroke.color
+        } else {
+            ui.visuals().widgets.inactive.fg_stroke.color
+        };
+        let stroke = egui::Stroke::new(1.0, edge.gamma_multiply(0.7));
+        match self.swatch(tool) {
+            Some(fill) => ui.painter().circle(at, SWATCH_RADIUS, fill, stroke),
+            None => ui.painter().circle_stroke(at, SWATCH_RADIUS, stroke),
+        };
     }
 
     /// The colour a tool picks or paints; none for Erase, which takes colour away.
@@ -346,6 +382,7 @@ impl App {
             Window::Presets => "Presets",
             Window::Statistics => "Statistics",
             Window::Help => "Shortcuts",
+            Window::Colours => "Theme colours",
         };
         let mut open = true;
         let mut done = false;
@@ -356,7 +393,8 @@ impl App {
             .open(&mut open)
             .collapsible(false)
             .resizable(!fit)
-            .default_width(340.0)
+            // The colours' descriptions want a wider window than the rest.
+            .default_width(if window == Window::Colours { 480.0 } else { 340.0 })
             .max_width(if fit { ctx.content_rect().width() - 32.0 } else { f32::INFINITY })
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| match window {
@@ -364,6 +402,7 @@ impl App {
                 Window::Save => done = self.save_ui(ui),
                 Window::Presets => self.presets_ui(ui),
                 Window::Statistics => self.statistics_ui(ui),
+                Window::Colours => self.colours_ui(ui),
                 Window::Help => {
                     egui::Grid::new("shortcuts").striped(true).show(ui, |ui| {
                         for (keys, action) in SHORTCUTS {
@@ -378,6 +417,22 @@ impl App {
         if (done || !open) && self.window == Some(window) {
             self.window = None;
         }
+    }
+
+    /// Every colour of the theme in use: a swatch, its name, what it paints and its hex value.
+    fn colours_ui(&mut self, ui: &mut egui::Ui) {
+        ui.strong(&self.style.theme);
+        egui::Grid::new("theme colours").striped(true).num_columns(3).show(ui, |ui| {
+            for (hex, name, what) in super::themes::roles(&self.style.scheme) {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(28.0, 16.0), egui::Sense::hover());
+                let outline = ui.visuals().widgets.noninteractive.bg_stroke;
+                ui.painter().rect_filled(rect, 3.0, super::canvas::color(hex));
+                ui.painter().rect_stroke(rect, 3.0, outline, egui::StrokeKind::Outside);
+                ui.strong(name).on_hover_text(format!("#{hex:06x}"));
+                ui.label(what);
+                ui.end_row();
+            }
+        });
     }
 
     fn library_ui(&mut self, ui: &mut egui::Ui) -> bool {

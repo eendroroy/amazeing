@@ -212,10 +212,11 @@ impl Session {
     }
 
     /// Hands the canvas the route the flow band travels along.
-    pub(super) fn follow_route(&mut self) {
+    /// Sets the route the flow band travels along. Returns whether it changed.
+    pub(super) fn follow_route(&mut self) -> bool {
         let live = self.view.live.path();
         let route = if live.is_empty() { &self.view.solved } else { live };
-        self.canvas.set_flow(route);
+        self.canvas.set_flow(route)
     }
 
     /// The route currently shown without animation; empty when there is none.

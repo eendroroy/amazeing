@@ -322,12 +322,12 @@ impl Canvas {
         self.frontier = Some(frontier);
     }
 
-    /// Sets the route the flow band travels along; an empty one leaves no band.
-    pub(super) fn set_flow(&mut self, route: &[Node]) {
+    /// Sets the route the flow band travels along; an empty one leaves no band. Returns whether it changed.
+    pub(super) fn set_flow(&mut self, route: &[Node]) -> bool {
         let cols = self.maze.cols();
         let indices = route.iter().map(|node| node.row * cols + node.col);
         if self.flow.len() == route.len() && self.flow.iter().map(|&(index, _)| index).eq(indices.clone()) {
-            return;
+            return false;
         }
         let mut along = 0.0;
         let mut last: Option<usize> = None;
@@ -348,6 +348,7 @@ impl Canvas {
                 self.flow_at[index] = along;
             }
         }
+        true
     }
 
     pub(super) fn reset_colors(&mut self) {
@@ -911,7 +912,7 @@ impl Canvas {
             && let Some(at) = route_at
         {
             let behind = effects::flow_head(lit.light.time, route_length, sizes) - at * lit.scale;
-            let amount = effects::flow(behind, sizes);
+            let amount = effects::flow(behind, sizes) * lit.light.after;
             if amount > 0.0 {
                 fill = Some(effects::mix(own(fill), bright, amount));
             }
@@ -1603,6 +1604,7 @@ mod tests {
                 background: Color32::BLACK,
                 finale: None,
                 fade: 1.0,
+                after: 1.0,
             };
             let effects =
                 EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::RippleShape], 1.0);
@@ -1630,6 +1632,7 @@ mod tests {
             background: Color32::BLACK,
             finale: None,
             fade: 1.0,
+            after: 1.0,
         }
     }
 
@@ -1911,6 +1914,7 @@ mod tests {
                 background: Color32::BLACK,
                 finale: None,
                 fade: 1.0,
+                after: 1.0,
             };
             let lit = canvas.lit(effects, light, vec2(600.0, 600.0));
             let mesh = canvas.build_walls(Pos2::ZERO, 0.1, Some(&lit));

@@ -10,9 +10,14 @@ use eframe::egui::Color32;
 /// colours change, so a fine maze stays smooth.
 pub(super) const MOST_BENT_CELLS: usize = 20_000;
 
-/// How long the effects that end with a run take to come in as it starts and to go as it ends,
-/// in seconds of the run.
+/// How long the effects that end with a run take to come in as it starts, in seconds of the run.
 pub(super) const FADE_SECONDS: f32 = 0.2;
+/// How long they take to go once it ends, in seconds.
+pub(super) const FADE_OUT_SECONDS: f32 = 1.0;
+/// How long the band along the route goes on at full strength once a run has ended, in seconds.
+pub(super) const AFTER_HOLD_SECONDS: f32 = 2.0;
+/// How long it then takes to fade away, in seconds.
+pub(super) const AFTER_FADE_SECONDS: f32 = 1.0;
 
 /// The Light control: a light around the newest cell.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -312,6 +317,8 @@ pub(super) struct Light {
     /// How much the effects that end with the run show, from 0 to 1, as it starts and ends. The
     /// band along the route, the ripples and the band at the end keep their own time.
     pub(super) fade: f32,
+    /// How much the band along the route shows, from 0 to 1: it fades away a while after the run.
+    pub(super) after: f32,
 }
 
 /// How far the effects that end with a run show as it starts and ends, and where their light
@@ -324,22 +331,34 @@ pub(super) struct Fade {
     pub(super) cell: Option<Node>,
     /// Whether that run was a solve.
     pub(super) solving: bool,
+    /// Seconds since the run last showed a newest cell, or since a new route appeared.
+    pub(super) ended: f32,
 }
 
 impl Fade {
     /// Comes in while a run shows its newest cell `focus`, and goes once it shows none, by
     /// `advance` seconds of the run.
     pub(super) fn follow(&mut self, focus: Option<Node>, solving: bool, advance: f32) {
-        let step = advance / FADE_SECONDS;
         if let Some(cell) = focus {
-            (self.cell, self.solving) = (Some(cell), solving);
-            self.level = (self.level + step).min(1.0);
+            (self.cell, self.solving, self.ended) = (Some(cell), solving, 0.0);
+            self.level = (self.level + advance / FADE_SECONDS).min(1.0);
         } else {
-            self.level = (self.level - step).max(0.0);
+            self.ended += advance;
+            self.level = (self.level - advance / FADE_OUT_SECONDS).max(0.0);
             if self.level == 0.0 {
                 self.cell = None;
             }
         }
+    }
+
+    /// Starts the band along the route over, for a route that has just appeared.
+    pub(super) fn restart_after(&mut self) {
+        self.ended = 0.0;
+    }
+
+    /// How much the band along the route shows: fully for a while after the run, then fading to nothing.
+    pub(super) fn after(&self) -> f32 {
+        1.0 - ((self.ended - AFTER_HOLD_SECONDS) / AFTER_FADE_SECONDS).clamp(0.0, 1.0)
     }
 
     /// Where the light stays while the effects go, once the run shows no newest cell.
@@ -510,7 +529,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fade_comes_in_and_goes_in_a_fifth_of_a_second() {
+    fn a_fade_comes_in_quickly_and_goes_slowly() {
         let cell = crate::maze::NodeFactory::new(3, 3).at(1, 2).unwrap();
         let mut fade = Fade::default();
         fade.follow(Some(cell), true, FADE_SECONDS / 2.0);
@@ -519,9 +538,22 @@ mod tests {
         assert_eq!(fade.level, 1.0);
         fade.follow(None, true, 0.0);
         assert_eq!(fade.fading(), Some(cell), "paused, it holds");
-        fade.follow(None, true, FADE_SECONDS * 0.75);
+        fade.follow(None, true, FADE_OUT_SECONDS * 0.75);
         assert_eq!(fade.fading(), Some(cell), "the light stays where the run ended while it goes");
-        fade.follow(None, true, FADE_SECONDS * 0.75);
+        fade.follow(None, true, FADE_OUT_SECONDS * 0.75);
         assert_eq!((fade.level, fade.fading()), (0.0, None));
+    }
+
+    #[test]
+    fn the_band_along_the_route_holds_then_fades_and_a_new_route_restarts_it() {
+        let mut fade = Fade::default();
+        fade.follow(None, true, AFTER_HOLD_SECONDS);
+        assert_eq!(fade.after(), 1.0, "full while it holds");
+        fade.follow(None, true, AFTER_FADE_SECONDS / 2.0);
+        assert!((fade.after() - 0.5).abs() < 1e-6);
+        fade.follow(None, true, AFTER_FADE_SECONDS);
+        assert_eq!(fade.after(), 0.0);
+        fade.restart_after();
+        assert_eq!(fade.after(), 1.0);
     }
 }

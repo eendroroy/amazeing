@@ -274,6 +274,7 @@ impl App {
             .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         let maze = session.map(|s| (&s.canvas.maze, s.selection.sources.len()));
         pickers::generator(ui, &mut self.forms.create.generator, maze);
+        self.forms.create.heuristic_ui(ui);
         self.forms.create.seed_ui(ui);
         self.forms.create.routes_ui(ui);
         let changed = self.forms.create.changed_options();

@@ -44,10 +44,40 @@ pub(super) fn bundled(name: &str) -> Option<ColorScheme> {
     Some(toml::from_str(text).expect("bundled schemes are valid"))
 }
 
+/// Every colour of `scheme`, with its name and what it paints, in the order the colours window lists them.
+pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str); 14] {
+    [
+        (scheme.color_bg, "Background", "Behind the maze and around it."),
+        (scheme.color_open, "Open", "Passages: cells a run can enter."),
+        (scheme.color_block, "Wall", "Walls: cells no run can enter."),
+        (scheme.color_perimeter, "Perimeter", "The outline around the maze, when Perimeter is on."),
+        (scheme.color_source, "Start", "Where a run starts."),
+        (scheme.color_destination, "Goal", "Where a solve heads for."),
+        (scheme.color_visiting_peak, "Newest", "Cells a run has just reached; they fade toward Visiting."),
+        (scheme.color_visiting, "Visiting", "Cells a run has reached and still works from."),
+        (scheme.color_traversed, "Traversed", "Cells a run is done with."),
+        (scheme.color_path, "Route", "The route found from start to goal."),
+        (scheme.color_heat_low, "Heat low", "The low end of the heatmap: reached first or near."),
+        (scheme.color_heat_high, "Heat high", "The high end of the heatmap: reached last or far."),
+        (scheme.color_mud, "Mud", "Ground that costs 5 to cross."),
+        (scheme.color_water, "Water", "Ground that costs 10 to cross."),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::cli::{apart, contrast, luminance};
+
+    #[test]
+    fn the_colours_window_names_and_describes_each_colour_once() {
+        let roles = roles(&bundled(DEFAULT).unwrap());
+        let mut names: Vec<_> = roles.iter().map(|(_, name, _)| *name).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), roles.len());
+        assert!(roles.iter().all(|(_, _, what)| what.ends_with('.')));
+    }
 
     #[test]
     fn every_bundled_theme_parses() {

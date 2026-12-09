@@ -337,7 +337,7 @@ impl App {
             folder = last;
         }
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
-        let view_open = settings.view_panel.unwrap_or(true);
+        let view_open = settings.view_panel.unwrap_or(false);
         let themes_open = settings.themes_open.unwrap_or(true);
         let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
         let scheme = options.scheme.clone().unwrap_or_default();
@@ -460,6 +460,7 @@ impl App {
             background: canvas::color(self.style.scheme.color_bg),
             finale,
             fade,
+            after: self.fade.after(),
         };
         if session.is_running()
             && chosen.any()
@@ -484,7 +485,10 @@ impl App {
         let flowing = after.along.flow && route_end.is_some();
         let cell = route_end.or_else(|| session.canvas.node(0, 0));
         match cell {
-            Some(cell) if flowing || finale.is_some() => (after.options(strength), Some(light(cell, 1.0))),
+            // The band along the route fades away a while after the run.
+            Some(cell) if (flowing && self.fade.after() > 0.0) || finale.is_some() => {
+                (after.options(strength), Some(light(cell, 1.0)))
+            }
             _ => (Effects::default().options(strength), None),
         }
     }
@@ -963,6 +967,7 @@ impl App {
             background: canvas::color(self.style.scheme.color_bg),
             finale: None,
             fade: lane.fade.level,
+            after: 1.0,
         });
         canvas::View {
             effects: effects.options(self.style.effect_strength),
@@ -1051,11 +1056,11 @@ impl App {
                 session.toggle_pause();
             }
             let stepping = running && session.is_paused();
-            let back = ui.add_enabled(session.can_step_back(), egui::Button::new("◀ Back"));
+            let back = ui.add_enabled(session.can_step_back(), egui::Button::new("< Back"));
             if back.on_hover_text(KEY_BACK).on_disabled_hover_text(KEY_BACK).clicked() {
                 session.step_back();
             }
-            let step = ui.add_enabled(stepping, egui::Button::new("Step ▶"));
+            let step = ui.add_enabled(stepping, egui::Button::new("Step >"));
             if step.on_hover_text(KEY_STEP).on_disabled_hover_text(KEY_STEP).clicked() {
                 session.step();
                 ui.ctx().request_repaint();
@@ -1149,8 +1154,8 @@ impl App {
             let advance = effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
             self.effect_time += advance;
             let shown = self.style.effects.shown();
-            if shown.along.flow || shown.ripple != lighting::Ripple::Off {
-                session.follow_route();
+            if (shown.along.flow || shown.ripple != lighting::Ripple::Off) && session.follow_route() {
+                self.fade.restart_after();
             }
             let focus = session.focus().filter(|_| session.is_running() && shown.any());
             self.fade.follow(focus, session.is_solving(), advance);

@@ -17,7 +17,7 @@ const STRIP_HEIGHT: f32 = 16.0;
 /// How many theme strips sit side by side.
 const STRIP_COLUMNS: usize = 2;
 /// How many rows of strips show at once; the rest scroll.
-const STRIP_ROWS_SHOWN: f32 = 3.0;
+const STRIP_ROWS_SHOWN: f32 = 4.0;
 /// Room around the strips for the chosen one's outline, which the scroll area would otherwise clip.
 const STRIP_MARGIN: i8 = 3;
 /// How wide the closed section's strip of the chosen theme is, in points.
@@ -105,8 +105,8 @@ impl App {
         }
     }
 
-    /// A strip of colours per theme, `custom` first when there is one, in a box that shows a few rows
-    /// and scrolls through the rest. The line under it names the theme pointed at, or else the chosen one.
+    /// A named strip of colours per theme, `custom` first when there is one, in a box that shows a few rows
+    /// and scrolls through the rest.
     fn theme_section(&mut self, ui: &mut egui::Ui) {
         let custom = self.style.custom.as_ref().map(|scheme| (themes::CUSTOM, scheme));
         let cards: Vec<(&str, &ColorScheme)> = custom
@@ -116,17 +116,18 @@ impl App {
         let accent = look::accent(&self.style.scheme);
         let gap = ui.spacing().item_spacing;
         let margin = f32::from(STRIP_MARGIN);
-        let shown = STRIP_ROWS_SHOWN * STRIP_HEIGHT + (STRIP_ROWS_SHOWN - 1.0) * gap.y + 2.0 * margin;
+        // A card is its name in small type over its strip.
+        let card = ui.text_style_height(&egui::TextStyle::Small) + gap.y + STRIP_HEIGHT;
+        let shown = STRIP_ROWS_SHOWN * card + (STRIP_ROWS_SHOWN - 1.0) * gap.y + 2.0 * margin;
         let scroll = std::mem::take(&mut self.style.scroll_to_theme);
         let mut picked = None;
-        let mut pointed = None;
         egui::ScrollArea::vertical()
             .id_salt("themes")
             .max_height(shown)
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 egui::Frame::NONE.inner_margin(STRIP_MARGIN).show(ui, |ui| {
-                    // Rows only as tall as the strips, so that the box shows as many rows as it means to.
+                    // Rows only as tall as the cards, so that the box shows as many rows as it means to.
                     ui.spacing_mut().interact_size.y = STRIP_HEIGHT;
                     let width =
                         ((ui.available_width() - gap.x * (STRIP_COLUMNS - 1) as f32) / STRIP_COLUMNS as f32).floor();
@@ -134,26 +135,32 @@ impl App {
                         ui.horizontal(|ui| {
                             for &(name, scheme) in row {
                                 let chosen = name == self.style.theme;
-                                let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, STRIP_HEIGHT));
-                                if strip.hovered() || strip.has_focus() {
-                                    pointed = Some(name);
-                                }
-                                if chosen && scroll {
-                                    strip.scroll_to_me(Some(egui::Align::Center));
-                                }
-                                if strip.on_hover_text(name).clicked() {
-                                    picked = Some(name.to_owned());
-                                }
+                                let layout = egui::Layout::top_down(egui::Align::Min);
+                                ui.allocate_ui_with_layout(vec2(width, card), layout, |ui| {
+                                    ui.set_width(width);
+                                    let mut text = egui::RichText::new(name).small();
+                                    text = if chosen { text.color(accent) } else { text.weak() };
+                                    let label = ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
+                                    let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, STRIP_HEIGHT));
+                                    if chosen && scroll {
+                                        strip.scroll_to_me(Some(egui::Align::Center));
+                                    }
+                                    if label.clicked() || strip.on_hover_text(name).clicked() {
+                                        picked = Some(name.to_owned());
+                                    }
+                                });
                             }
                         });
                     }
                 });
             });
-        let named = pointed.unwrap_or(&self.style.theme);
-        ui.horizontal(|ui| {
-            ui.weak("Theme:");
-            ui.add(egui::Label::new(named).truncate());
-        });
+        if ui
+            .small_button("Colours…")
+            .on_hover_text("Every colour of this theme and what it paints")
+            .clicked()
+        {
+            self.window = Some(super::menus::Window::Colours);
+        }
         if let Some(name) = picked {
             self.set_theme(&name);
         }

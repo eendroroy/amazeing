@@ -287,39 +287,43 @@ pub(super) fn button(
     raised(ui, scheme, chosen, |ui| ui.add_enabled(enabled, button))
 }
 
-/// Side-by-side choices in a sunken track, the chosen one raised and filled with the accent.
-/// Returns the one clicked.
-pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
+/// The sunken frame a segmented control's choices sit in.
+pub(super) fn segment_frame(scheme: &ColorScheme) -> egui::Frame {
     let palette = Palette::of(scheme);
-    let mut clicked = None;
-    let sizes = segment_widths(ui, names).map(|width| vec2(width, SEGMENT_HEIGHT));
     egui::Frame::new()
         .fill(palette.sunken)
         .stroke(Stroke::new(1.0, palette.border))
         .corner_radius(RAISED_ROUNDING + 3)
         .inner_margin(2)
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                // The choices are centred in their width, so they need little padding of their own.
-                ui.spacing_mut().button_padding.x = SEGMENT_PADDING;
-                ui.spacing_mut().icon_spacing = 0.0;
-                for ((index, name), size) in names.iter().enumerate().zip(sizes.clone()) {
-                    let response = if index == chosen {
-                        button(ui, scheme, *name, true, true, size)
-                    } else {
-                        let quiet = egui::Button::new((egui::Atom::grow(), *name, egui::Atom::grow()))
-                            .frame_when_inactive(false)
-                            .corner_radius(RAISED_ROUNDING)
-                            .min_size(size);
-                        ui.add(quiet)
-                    };
-                    if response.clicked() {
-                        clicked = Some(index);
-                    }
+}
+
+/// Side-by-side choices in a sunken track, the chosen one raised and filled with the accent.
+/// Returns the one clicked.
+pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
+    let mut clicked = None;
+    let sizes = segment_widths(ui, names).map(|width| vec2(width, SEGMENT_HEIGHT));
+    segment_frame(scheme).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            // The choices are centred in their width, so they need little padding of their own.
+            ui.spacing_mut().button_padding.x = SEGMENT_PADDING;
+            ui.spacing_mut().icon_spacing = 0.0;
+            for ((index, name), size) in names.iter().enumerate().zip(sizes.clone()) {
+                let response = if index == chosen {
+                    button(ui, scheme, *name, true, true, size)
+                } else {
+                    let quiet = egui::Button::new((egui::Atom::grow(), *name, egui::Atom::grow()))
+                        .frame_when_inactive(false)
+                        .corner_radius(RAISED_ROUNDING)
+                        .min_size(size);
+                    ui.add(quiet)
+                };
+                if response.clicked() {
+                    clicked = Some(index);
                 }
-            });
+            }
         });
+    });
     clicked
 }
 

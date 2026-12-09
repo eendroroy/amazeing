@@ -229,15 +229,24 @@ impl CreateForm {
         .count()
     }
 
+    /// The generator's heuristic, indented under the generator as Solve shows the solver's, when it takes one.
+    pub(super) fn heuristic_ui(&mut self, ui: &mut egui::Ui) {
+        if !self.generator.row().heuristic {
+            return;
+        }
+        let offered: Vec<ArgHeuristic> = ArgHeuristic::value_variants()
+            .iter()
+            .filter(|h| h.for_generators())
+            .cloned()
+            .collect();
+        ui.indent("build heuristic", |ui| {
+            heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, Some(self.shape));
+        });
+    }
+
     pub(super) fn more_ui(&mut self, ui: &mut egui::Ui) {
         let row = self.generator.row();
         if row.heuristic {
-            let offered: Vec<ArgHeuristic> = ArgHeuristic::value_variants()
-                .iter()
-                .filter(|h| h.for_generators())
-                .cloned()
-                .collect();
-            heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, Some(self.shape));
             ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
         }
         if row.direction {
