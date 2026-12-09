@@ -15,7 +15,7 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
 - **Menu bar** (top): the **File** and **Edit** menus, the **View** button, the maze's file name (`Untitled` until it
   is saved, marked `(unsaved)` while it has changes), **Fit** and **?** (shortcuts).
 - **Side panel** (left): the **Build** and **Solve** tabs, each with its main button at the bottom.
-- **Tools** (beside the panel): what a click or drag on the maze does.
+- **Tools** (a row along the top of the canvas): what a click or drag on the maze does.
 - **Canvas** (centre): the maze.
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
   edge resizes or closes it; the app remembers whether it was open.
@@ -23,7 +23,7 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
   then the shape, size, zoom and the cell under the pointer (as `row,column`, counted from 0). On a narrow window the
   playback row wraps onto more lines.
 
-On a narrow window, such as a phone, the tools sit in a row along the top and the tabs in a sheet along the bottom.
+On a narrow window, such as a phone, the tools take the whole width and the tabs sit in a sheet along the bottom.
 The sheet has a third tab, **View**, in place of the view panel; **View** or `V` switches to it.
 
 Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again.

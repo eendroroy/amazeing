@@ -123,8 +123,7 @@ const LANE_TITLE_HEIGHT: f32 = 24.0;
 
 /// Starting width of the side panel; it can be dragged wider.
 const SIDE_WIDTH: f32 = 240.0;
-/// Below this width, in points, the side panel becomes a sheet along the bottom and the tools a
-/// row along the top, as on a phone.
+/// Below this width, in points, the side panel becomes a sheet along the bottom, as on a phone.
 const NARROW: f32 = 700.0;
 
 /// A drawing size that keeps a GIF of `maze` around 800 pixels on its longer side.
@@ -1111,10 +1110,6 @@ impl App {
         self.style.narrow = narrow;
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         if narrow {
-            // Build's seven tools may take two lines; the other tabs' two take one.
-            egui::Panel::top("tool row")
-                .resizable(false)
-                .show(ui, |ui| ui.horizontal_wrapped(|ui| self.tool_strip(ui)));
             // The main buttons sit at the very bottom, under the thumb.
             egui::Panel::bottom("sheet")
                 .resizable(false)
@@ -1123,11 +1118,6 @@ impl App {
             egui::Panel::left("side")
                 .default_size(SIDE_WIDTH)
                 .show(ui, |ui| self.side_panel(ui));
-
-            egui::Panel::left("tools")
-                .resizable(false)
-                .default_size(84.0)
-                .show(ui, |ui| self.tool_strip(ui));
 
             let mut open = self.style.view_open;
             egui::Panel::right("view")
@@ -1143,6 +1133,11 @@ impl App {
                 self.toggle_view();
             }
         }
+        // Added after the side panels, the tools take only the canvas's width, in a row just above it.
+        // Build's seven tools may take two lines; the other tabs' two take one.
+        egui::Panel::top("tool row")
+            .resizable(false)
+            .show(ui, |ui| ui.horizontal_wrapped(|ui| self.tool_strip(ui)));
 
         // The status row is filled after the canvas has reported the hovered cell.
         let mut status = None;
@@ -1578,8 +1573,8 @@ mod tests {
         app.show(PathBuf::from("dir/kept.maze"), Maze::new(crate::maze::UnitShape::Square, 5, 5, OPEN));
         assert_eq!(app.title().as_deref(), Some("kept.maze"));
 
-        // In a window 800 points wide, the row beside the side panel and the tools is this wide.
-        const ROW: f32 = 800.0 - SIDE_WIDTH - 60.0 - 16.0;
+        // In a window 800 points wide, the row beside the side panel is this wide.
+        const ROW: f32 = 800.0 - SIDE_WIDTH - 16.0;
         let session = app.session.as_mut().unwrap();
         session.view.steps = 401;
         session.message = Some("The goal could not be opened, so the cell farthest from the start is the goal.".into());

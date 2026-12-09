@@ -237,11 +237,11 @@ impl App {
         if !self.tools().any(|(tool, ..)| tool == self.tool) {
             self.tool = Tool::Start;
         }
-        // In a row, as on a narrow screen, each button is only as wide as its name; in a column all are as wide.
-        let width = if ui.layout().main_dir().is_horizontal() { 0.0 } else { 76.0 };
+        // A thin strip for a mouse; fingers on a narrow screen get taller buttons.
+        let height = if self.style.narrow { 32.0 } else { 24.0 };
         for (tool, name, key) in self.tools() {
-            // Each group of tools is set apart: moving, picking and drawing.
-            if matches!(tool, Tool::Start | Tool::Open) {
+            // The drawing tools are set apart from picking the ends.
+            if tool == Tool::Open {
                 ui.separator();
             }
             // A slot before the name holds a dot in the colour the tool picks or paints.
@@ -251,7 +251,7 @@ impl App {
             let mut button = egui::Button::new((dot, name))
                 .selected(chosen)
                 .corner_radius(look::RAISED_ROUNDING)
-                .min_size(egui::vec2(width, 32.0));
+                .min_size(egui::vec2(0.0, height));
             if chosen {
                 button = button.fill(egui::Color32::TRANSPARENT);
             }
