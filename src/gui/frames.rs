@@ -1029,21 +1029,26 @@ fn each_race_lane_has_its_own_light_which_stands_still_while_paused() {
 }
 
 #[test]
-fn a_wide_window_shows_the_hint_at_the_end_of_the_status_row() {
+fn a_wide_window_shows_the_hint_at_the_end_of_the_playback_row_and_the_maze_in_the_status() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
     window.settle(&mut app, 2);
     let hint = app.hint(false);
     let texts = window.texts(&mut app);
-    let status = texts
-        .iter()
-        .find(|(text, ..)| text.starts_with("square  |"))
-        .expect("the status shows");
-    // The hint may be cut short, but its start shows, whole, on the status's line and to its right.
+    let reset = texts.iter().find(|(text, ..)| text == "Reset").expect("the playback row shows");
+    // The hint may be cut short, but its start shows, whole, on the playback row and to its right.
     let start: String = hint.chars().take(12).collect();
     let shown = texts.iter().find(|(text, ..)| text.starts_with(&start));
     let &(_, rect, whole) = shown.unwrap_or_else(|| panic!("no hint in {texts:?}"));
     assert!(whole, "the hint is clipped");
-    assert!((rect.center().y - status.1.center().y).abs() < 4.0, "{rect:?} and {:?}", status.1);
-    assert!(rect.min.x > status.1.max.x);
+    assert!((rect.center().y - reset.1.center().y).abs() < 4.0, "{rect:?} and {:?}", reset.1);
+    assert!(rect.min.x > reset.1.max.x);
+    // The status names the maze and gives the solve's result and the zoom.
+    let maze = &app.session.as_ref().unwrap().canvas.maze;
+    let grid = format!("square {} x {}", maze.rows(), maze.cols());
+    for wanted in [grid.as_str(), "route", "visited"] {
+        assert!(texts.iter().any(|(text, ..)| text == wanted), "no {wanted} in the status");
+    }
+    assert!(texts.iter().any(|(text, ..)| text.ends_with('%')), "no zoom in the status");
 }

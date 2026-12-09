@@ -19,6 +19,7 @@ mod presets;
 mod race;
 mod session;
 mod settings;
+mod status;
 mod themes;
 mod view_panel;
 mod viewport;
@@ -138,6 +139,15 @@ fn gif_zoom(maze: &Maze) -> f32 {
         _ => (width as usize * maze.cols()).max(height as usize * maze.rows()) as f32,
     };
     (800.0 / side).clamp(0.1, 1.0)
+}
+
+/// The hint at the end of the playback row: quiet, cut short when the row is, and whole on hover.
+fn hint_ui(ui: &mut egui::Ui, hint: Option<&str>) {
+    let Some(hint) = hint else { return };
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.add(egui::Label::new(egui::RichText::new(hint).weak()).truncate())
+            .on_hover_text(hint);
+    });
 }
 
 /// The playback buttons' keys, which their tooltips give.
@@ -974,6 +984,8 @@ impl App {
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
     /// when the window is narrow.
     fn playback(&mut self, ui: &mut egui::Ui) {
+        // A wide window ends this row with the hint; a narrow one gives it a line of its own.
+        let hint = (!self.style.narrow).then(|| self.hint(false));
         ui.horizontal_wrapped(|ui| {
             if let Some(race) = &mut self.race {
                 let pause = if race.paused { "Resume" } else { "Pause" };
@@ -990,9 +1002,13 @@ impl App {
                 if reset {
                     self.resolve();
                 }
+                hint_ui(ui, hint);
                 return;
             }
-            let Some(session) = &mut self.session else { return };
+            let Some(session) = &mut self.session else {
+                hint_ui(ui, hint);
+                return;
+            };
             let running = session.is_running();
             let pause = if session.is_paused() { "Resume" } else { "Pause" };
             if ui
@@ -1018,55 +1034,14 @@ impl App {
             }
             speed_slider(ui, &mut self.forms.speed);
             if session.view.steps > 0 {
-                ui.label(format!("{} steps", session.view.steps));
+                ui.weak(status::clock(session.view.watched))
+                    .on_hover_text("How long the run has been watched, pauses left out");
             }
             if let Some(message) = &session.message {
                 ui.label(message);
             }
+            hint_ui(ui, hint);
         });
-    }
-
-    /// The status, then on a wide window the hint at the row's far end. The status keeps the room it
-    /// needs; the hint takes what is left, cut short if need be, and shows whole on hover.
-    fn status_row(&self, ui: &mut egui::Ui, cell: Option<(usize, usize)>, narrow: bool) {
-        ui.horizontal(|ui| {
-            self.status(ui, cell);
-            if !narrow {
-                let hint = self.hint(false);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add(egui::Label::new(egui::RichText::new(hint).weak()).truncate())
-                        .on_hover_text(hint);
-                });
-            }
-        });
-    }
-
-    fn status(&self, ui: &mut egui::Ui, cell: Option<(usize, usize)>) {
-        if let Some(error) = &self.prompts.error {
-            let text = egui::RichText::new(error).color(ui.visuals().error_fg_color);
-            ui.add(egui::Label::new(text).truncate()).on_hover_text(error);
-            return;
-        }
-        if let Some(notice) = &self.prompts.notice
-            && cell.is_none()
-        {
-            ui.add(egui::Label::new(notice).truncate()).on_hover_text(notice);
-            return;
-        }
-        // The file and whether it is saved show in the menu bar.
-        let Some(session) = &self.session else { return };
-        let maze = &session.canvas.maze;
-        let mut text = format!(
-            "{}  |  {} x {}  |  {:.0}%",
-            maze.unit_shape,
-            maze.rows(),
-            maze.cols(),
-            session.canvas.scale() * 100.0
-        );
-        if let Some((row, col)) = cell {
-            text += &format!("  |  cell {row},{col}");
-        }
-        ui.add(egui::Label::new(text).truncate());
     }
 }
 
@@ -1131,6 +1106,9 @@ impl App {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
             let before = session.view.steps;
+            if session.is_running() && !session.is_paused() {
+                session.view.watched += elapsed;
+            }
             session.canvas.set_clock(self.effect_time);
             session.tick(self.forms.speed * elapsed, options);
             if let Some(race) = &mut self.race {
@@ -1273,7 +1251,8 @@ impl App {
         self.confirm_dialog(ui.ctx());
 
         if let Some(rect) = status {
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.status_row(ui, pointed.hovered, narrow));
+            let stats = self.session.as_mut().and_then(Session::maze_stats);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.status_row(ui, pointed.hovered, stats));
         }
         if self.race.as_ref().is_some_and(|race| race.is_running() && !race.paused) {
             ui.ctx().request_repaint();
@@ -1364,7 +1343,7 @@ mod tests {
                 app.windows(ui.ctx());
                 app.side_panel(ui);
                 app.playback(ui);
-                app.status_row(ui, Some((0, 0)), false);
+                app.status_row(ui, Some((0, 0)), None);
                 app.shortcuts(ui);
             });
         }
@@ -1630,6 +1609,29 @@ mod tests {
             });
         });
         assert!(width <= ROW + 0.5, "the row is {width} wide");
+    }
+
+    #[test]
+    fn the_status_row_drops_pieces_rather_than_overflow() {
+        let mut app = app();
+        app.show(PathBuf::from("w.maze"), Maze::new(crate::maze::UnitShape::Square, 25, 25, OPEN));
+        let options = app.forms.solve.options();
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_solving((0, 0), false, options);
+        session.pick_for_solving((24, 24), true, options);
+        session.seed = Some(4_000_000_000);
+        let stats = session.maze_stats();
+        for room in [900.0, 400.0, 200.0] {
+            let mut width = 0.0;
+            egui::__run_test_ui(|ui| {
+                let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(room, 40.0));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                    app.status_row(ui, Some((0, 0)), stats);
+                    width = ui.min_rect().width();
+                });
+            });
+            assert!(width <= room + 0.5, "{width} wide in {room}");
+        }
     }
 
     #[test]

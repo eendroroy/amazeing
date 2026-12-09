@@ -19,10 +19,15 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
 - **Canvas** (centre): the maze.
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
   edge resizes or closes it; the app remembers whether it was open.
-- **Playback and status** (bottom): pause, back, step, reset, speed, step count and messages (each button's key is in
-  its tooltip), then the shape, size, zoom and the cell under the pointer (as `row,column`, counted from 0). The
-  status row ends with the hint, what the current tool will do; when the row is short it is cut, and hovering it shows
-  it whole. On a narrow window the hint has a line of its own above, and the playback row wraps onto more lines.
+- **Playback and status** (bottom): pause, back, step, reset, speed, how long the run has been watched and messages
+  (each button's key is in its tooltip), ending with the hint, what the current tool will do; when the row is short
+  the hint is cut, and hovering it shows it whole. The status row below gives the shape and size, the seed behind a
+  generated maze, its dead ends and loops, then the step of a watched run or the solve's route, visited cells, cost
+  and time (or, after a race, the finishing order). At its right end are the cell under the pointer (as
+  `row,column`, counted from 0), what it is (open, wall, mud or water and its cost), whether it is the start or goal,
+  how far along the route it is, and the zoom. When the row is short the least useful pieces give way first; hover
+  any piece to see what it means. On a narrow window the hint has a line of its own above, and the playback row wraps
+  onto more lines.
 
 On a narrow window, such as a phone, the tools take the whole width and the tabs sit in a sheet along the bottom.
 The sheet has a third tab, **View**, in place of the view panel; **View** or `V` switches to it.

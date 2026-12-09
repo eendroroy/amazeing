@@ -65,6 +65,8 @@ pub(super) struct RunView {
     solved: Vec<Node>,
     /// The band crossing the maze because a watched run just ended; cleared with the route.
     pub(super) finale: Option<Finale>,
+    /// How long the watched run has been going, in seconds, pauses left out.
+    pub(super) watched: f32,
 }
 
 impl Default for RunView {
@@ -82,6 +84,7 @@ impl Default for RunView {
             compared: vec![],
             solved: vec![],
             finale: None,
+            watched: 0.0,
         }
     }
 }
@@ -101,6 +104,8 @@ pub(super) struct Session {
     pub(super) view: RunView,
     /// Cached statistics of the maze; cleared when it changes.
     stats: Option<MazeStats>,
+    /// The seed that made the maze; none for a maze opened, drawn or changed by hand.
+    pub(super) seed: Option<u32>,
     pub(super) message: Option<String>,
 }
 
@@ -116,6 +121,7 @@ impl Session {
             editor: Editor::default(),
             view: RunView::default(),
             stats: None,
+            seed: None,
             message: None,
         }
     }
@@ -316,6 +322,7 @@ impl Session {
         self.canvas.set_cell((row, col), value);
         self.canvas.set_terrain((row, col), terrain);
         self.stats = None;
+        self.seed = None;
         self.unsaved = true;
         self.editor.edited = true;
     }
@@ -398,6 +405,7 @@ impl Session {
         self.view.compared.clear();
         self.view.solved.clear();
         self.view.finale = None;
+        self.view.watched = 0.0;
         self.view.heat.clear();
         self.message = None;
         self.redraw();
@@ -477,18 +485,22 @@ impl Session {
         let mut maze = self.canvas.maze.clone();
         let outcome = generate_maze(&mut maze, &self.selection.sources, self.selection.destination, &options);
         self.finish_generation(maze, outcome);
+        self.seed = Some(options.seed);
     }
 
     pub(super) fn animate_generate(&mut self, options: GenerateOptions) {
         if !self.draft || self.is_running() {
             return;
         }
+        let seed = options.seed;
         let mut run = Generation::default();
         if run.start(self.canvas.maze.clone(), &self.selection, options) {
             self.view.before_run = Some(self.canvas.maze.clone());
             self.view.steps = 0;
+            self.view.watched = 0.0;
             self.view.history.clear();
             self.message = None;
+            self.seed = Some(seed);
             self.view.run = Run::Generating(run);
         }
     }
