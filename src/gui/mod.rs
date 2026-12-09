@@ -1055,7 +1055,9 @@ impl App {
         if ui.ctx().theme() != theme {
             ui.ctx().set_theme(theme);
         }
-        look::dress(ui.ctx(), &self.style.scheme);
+        let screen = ui.max_rect();
+        let narrow = screen.width() < NARROW;
+        look::dress(ui.ctx(), &self.style.scheme, narrow);
         self.take_dropped_file(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);
@@ -1106,8 +1108,6 @@ impl App {
             }
         }
 
-        let screen = ui.max_rect();
-        let narrow = screen.width() < NARROW;
         self.style.narrow = narrow;
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         if narrow {

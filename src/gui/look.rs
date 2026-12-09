@@ -4,7 +4,7 @@
 
 use super::canvas::{color, contrast};
 use crate::cli::ColorScheme;
-use eframe::egui::{self, Color32, CornerRadius, Response, Shape, Stroke, Ui, epaint, vec2};
+use eframe::egui::{self, Color32, CornerRadius, Response, Shape, Stroke, Ui, Vec2, epaint, vec2};
 
 /// How round ordinary widgets are, in points.
 const ROUNDING: u8 = 8;
@@ -80,12 +80,46 @@ impl Palette {
     }
 }
 
-/// Styles every widget after `scheme`, unless that is already done.
-pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme) {
+/// How tightly widgets are packed. A wide window is used with a mouse and gets the compact one; a narrow
+/// one is used by touch and keeps room for fingers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Density {
+    item_spacing: Vec2,
+    button_padding: Vec2,
+    interact_height: f32,
+    window_margin: i8,
+}
+
+impl Density {
+    const COMFORTABLE: Self = Self {
+        item_spacing: vec2(8.0, 7.0),
+        button_padding: vec2(12.0, 5.0),
+        interact_height: 24.0,
+        window_margin: 12,
+    };
+    const COMPACT: Self = Self {
+        item_spacing: vec2(6.0, 4.0),
+        button_padding: vec2(8.0, 3.0),
+        interact_height: 22.0,
+        window_margin: 8,
+    };
+
+    fn of(narrow: bool) -> Self {
+        if narrow { Self::COMFORTABLE } else { Self::COMPACT }
+    }
+
+    fn is_on(self, style: &egui::Style) -> bool {
+        style.spacing.item_spacing == self.item_spacing && style.spacing.button_padding == self.button_padding
+    }
+}
+
+/// Styles every widget after `scheme`, packed for a narrow or a wide window, unless that is already done.
+pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
     let accent = accent(scheme);
     let palette = Palette::of(scheme);
+    let density = Density::of(narrow);
     let style = ctx.global_style();
-    if style.visuals.selection.bg_fill == accent && style.visuals.panel_fill == palette.panel {
+    if style.visuals.selection.bg_fill == accent && style.visuals.panel_fill == palette.panel && density.is_on(&style) {
         return;
     }
     let ink = contrast(accent);
@@ -107,11 +141,11 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme) {
         }
 
         let spacing = &mut style.spacing;
-        spacing.item_spacing = vec2(8.0, 7.0);
-        spacing.button_padding = vec2(12.0, 5.0);
-        spacing.interact_size.y = spacing.interact_size.y.max(24.0);
+        spacing.item_spacing = density.item_spacing;
+        spacing.button_padding = density.button_padding;
+        spacing.interact_size.y = density.interact_height;
         spacing.menu_margin = egui::Margin::same(6);
-        spacing.window_margin = egui::Margin::same(12);
+        spacing.window_margin = egui::Margin::same(density.window_margin);
         spacing.slider_rail_height = 6.0;
         spacing.scroll = egui::style::ScrollStyle::thin();
 
@@ -302,7 +336,7 @@ mod tests {
         let ctx = egui::Context::default();
         for name in crate::gui::themes::names() {
             let scheme = crate::gui::themes::bundled(name).unwrap();
-            dress(&ctx, &scheme);
+            dress(&ctx, &scheme, false);
             let style = ctx.global_style();
             assert_eq!(style.visuals.selection.bg_fill, accent(&scheme), "{name}");
             assert_eq!(style.visuals.widgets.inactive.corner_radius, CornerRadius::same(ROUNDING));
@@ -310,6 +344,23 @@ mod tests {
             let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
             assert!(crate::cli::contrast(hex(ink), hex(accent(&scheme))) >= 3.0, "{name}");
         }
+    }
+
+    #[test]
+    fn a_wide_window_is_packed_tighter_and_a_narrow_one_keeps_room_for_touch() {
+        let ctx = egui::Context::default();
+        let scheme = crate::gui::themes::bundled(crate::gui::themes::names().next().unwrap()).unwrap();
+        for narrow in [false, true, false] {
+            dress(&ctx, &scheme, narrow);
+            let style = ctx.global_style();
+            let density = Density::of(narrow);
+            assert!(density.is_on(&style), "narrow {narrow}");
+            assert_eq!(style.spacing.interact_size.y, density.interact_height);
+        }
+        let (wide, narrow) = (Density::of(false), Density::of(true));
+        assert!(wide.item_spacing.y < narrow.item_spacing.y);
+        // Buttons stay big enough to hit with a mouse.
+        assert!(wide.interact_height >= 22.0);
     }
 
     #[test]

@@ -594,10 +594,11 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     assert_eq!(count, expected);
 
     // View ▸ Wall thickness redraws the bars at the new thickness.
-    let scale = app.session.as_ref().unwrap().canvas.scale();
     app.style.wall_width = 8.0;
     window.settle(&mut app, 2);
     let (count, thick) = bars(&mut window, &mut app);
+    // The view panel may still be settling on its width, so the scale is read from the frame just drawn.
+    let scale = app.session.as_ref().unwrap().canvas.scale();
     assert_eq!(count, expected);
     assert!((thick - (8.0 * scale).max(1.0)).abs() < 0.01 && thick > thin, "{thin} then {thick} at {scale}");
 
