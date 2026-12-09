@@ -285,8 +285,9 @@ impl Display for ArgHeuristic {
     }
 }
 
-/// The effect names kept in presets. Each picks one of the three effect controls: Light (torch,
-/// glow), Lens (magnify) and Ripple (colour, shape). The names before the three controls still
+/// The effect names kept in presets. The first five pick one of the three controls around the
+/// newest cell: Light (torch, glow), Lens (magnify) and Ripple (colour, shape); the next six are
+/// the effects along the run. The names before the three controls still
 /// load: `fish-eye`, `chromatic-wave` and `shockwave-pulse` as their new names, and `gravity-well`
 /// as no lens.
 #[derive(Debug, Clone, Copy, PartialEq, ValueEnum)]
@@ -306,6 +307,18 @@ pub enum ArgEffect {
     /// Ripple ▸ shape: rings travel out from the newest cell, pushing cells gently aside.
     #[clap(aliases = ["shockwave-pulse", "sp"])]
     RippleShape,
+    /// Along the run: newly reached cells keep a fading glow in the accent.
+    Trail,
+    /// Along the run: newly reached cells grow to full size.
+    Pop,
+    /// Along the run: cells not reached yet sit sunk toward the background.
+    Reveal,
+    /// Along the run: a bright band travels along the found route.
+    Flow,
+    /// Along the run: the cells a solve may grow from next glow softly.
+    Frontier,
+    /// Along the run: cells the run stepped back past turn a muted grey.
+    Backtrack,
     /// Removed: it shrank the cells being watched. Still loads, as no lens.
     #[clap(alias = "gw", hide = true)]
     GravityWell,
@@ -319,6 +332,12 @@ impl Display for ArgEffect {
             ArgEffect::Magnify => write!(f, "magnify"),
             ArgEffect::RippleColour => write!(f, "ripple-colour"),
             ArgEffect::RippleShape => write!(f, "ripple-shape"),
+            ArgEffect::Trail => write!(f, "trail"),
+            ArgEffect::Pop => write!(f, "pop"),
+            ArgEffect::Reveal => write!(f, "reveal"),
+            ArgEffect::Flow => write!(f, "flow"),
+            ArgEffect::Frontier => write!(f, "frontier"),
+            ArgEffect::Backtrack => write!(f, "backtrack"),
             ArgEffect::GravityWell => write!(f, "gravity-well"),
         }
     }

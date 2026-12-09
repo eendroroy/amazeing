@@ -43,6 +43,33 @@ const PUSH_CELLS: f32 = 0.35;
 /// How much the colour ripple brightens or darkens at its crest, at strength 1.
 const COLOUR_RIPPLE_AMPLITUDE: f32 = 0.18;
 
+/// How long a newly reached cell keeps its trail, in seconds.
+const TRAIL_SECONDS: f32 = 0.6;
+/// How much of the accent a cell takes the moment it is reached, at strength 1.
+const TRAIL_PEAK: f32 = 0.5;
+/// How long a newly reached cell takes to grow to full size, in seconds.
+const POP_SECONDS: f32 = 0.15;
+/// How large a newly reached cell starts, at strength 1.
+const POP_FROM: f32 = 0.6;
+/// The smallest a newly reached cell may start, however strong.
+const POP_SMALLEST: f32 = 0.3;
+/// How much of its own colour a cell the run has not reached keeps under Reveal, at strength 1.
+const REVEAL_KEPT: f32 = 0.35;
+/// How much of its own colour a cell the run stepped back past keeps under Backtrack, at strength 1.
+const BACKTRACK_KEPT: f32 = 0.7;
+/// How grey a cell the run stepped back past turns (0 = its colour, 1 = grey), at strength 1.
+const BACKTRACK_GREY: f32 = 0.6;
+/// How much of the accent a frontier cell takes, at strength 1.
+const FRONTIER_PEAK: f32 = 0.45;
+/// How long the band travelling along the route is, as a share of the canvas's shorter side.
+const FLOW_BAND: f32 = 0.10;
+/// How fast the band travels, in shares of the canvas's shorter side per second.
+const FLOW_SPEED: f32 = 0.5;
+/// How much of the bright colour the middle of the band takes, at strength 1.
+const FLOW_PEAK: f32 = 0.6;
+/// The least of its own colour a faded cell keeps, however strong.
+const LEAST_KEPT: f32 = 0.1;
+
 /// The strengths offered: half as large and strong as usual, up to twice.
 pub(crate) const STRENGTHS: RangeInclusive<f32> = 0.5..=2.0;
 
@@ -57,6 +84,10 @@ pub(crate) struct Sizes {
     speed: f32,
     push: f32,
     strength: f32,
+    /// How long the band travelling along the route is, in points.
+    pub(crate) band: f32,
+    /// How fast the band travels, in points per second.
+    pub(crate) flow_speed: f32,
 }
 
 impl Sizes {
@@ -74,6 +105,8 @@ impl Sizes {
             speed: RIPPLE_SPEED * side,
             push: (RIPPLE_PUSH * reach).min(PUSH_CELLS * cell),
             strength,
+            band: (FLOW_BAND * reach).max(f32::EPSILON),
+            flow_speed: FLOW_SPEED * side,
         }
     }
 
@@ -167,6 +200,78 @@ pub(crate) fn ambient(sizes: &Sizes) -> f32 {
 /// A colour channel moved toward the background's, keeping `kept` of its own (1 = untouched).
 pub(crate) fn fade(channel: f32, background: u8, kept: f32) -> f32 {
     background as f32 + (channel - background as f32) * kept
+}
+
+/// How much of their own colour cells keep where an effect that fades them keeps `kept` at
+/// strength 1.
+fn kept(kept: f32, sizes: &Sizes) -> f32 {
+    (1.0 - (1.0 - kept) * sizes.strength).clamp(LEAST_KEPT, 1.0)
+}
+
+/// `base` moved `amount` of the way toward `toward` (0 = untouched, 1 = all the way).
+pub(crate) fn mix(base: [u8; 4], toward: [u8; 3], amount: f32) -> [u8; 4] {
+    let amount = amount.clamp(0.0, 1.0);
+    let channel = |i: usize| (base[i] as f32 + (toward[i] as f32 - base[i] as f32) * amount).round() as u8;
+    [channel(0), channel(1), channel(2), base[3]]
+}
+
+/// How much of the accent a cell reached `age` seconds ago takes: the most at once, none after
+/// [`TRAIL_SECONDS`].
+pub(crate) fn trail(age: f32, sizes: &Sizes) -> f32 {
+    if !(0.0..TRAIL_SECONDS).contains(&age) {
+        return 0.0;
+    }
+    let left = 1.0 - age / TRAIL_SECONDS;
+    (TRAIL_PEAK * sizes.strength).min(GLOW_MOST) * left * left
+}
+
+/// Whether a cell reached `age` seconds ago still shows its trail or is still growing.
+pub(crate) fn recent(age: f32) -> bool {
+    (0.0..TRAIL_SECONDS.max(POP_SECONDS)).contains(&age)
+}
+
+/// How large a cell reached `age` seconds ago is drawn: small at once, easing out to full size
+/// after [`POP_SECONDS`].
+pub(crate) fn pop(age: f32, sizes: &Sizes) -> f32 {
+    if !(0.0..POP_SECONDS).contains(&age) {
+        return 1.0;
+    }
+    let from = (1.0 - (1.0 - POP_FROM) * sizes.strength).max(POP_SMALLEST);
+    let t = age / POP_SECONDS;
+    let eased = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
+    from + (1.0 - from) * eased
+}
+
+/// A cell the run has not reached yet, sunk toward the background as under fog.
+pub(crate) fn unreached(base: [u8; 4], background: [u8; 3], sizes: &Sizes) -> [u8; 4] {
+    mix(base, background, 1.0 - kept(REVEAL_KEPT, sizes))
+}
+
+/// A cell the run stepped back past, greyed and sunk toward the background.
+pub(crate) fn left_behind(base: [u8; 4], background: [u8; 3], sizes: &Sizes) -> [u8; 4] {
+    let luma = (0.299 * base[0] as f32 + 0.587 * base[1] as f32 + 0.114 * base[2] as f32).round() as u8;
+    let grey = mix(base, [luma; 3], (BACKTRACK_GREY * sizes.strength).min(1.0));
+    mix(grey, background, 1.0 - kept(BACKTRACK_KEPT, sizes))
+}
+
+/// How much of the accent a frontier cell takes.
+pub(crate) fn frontier(sizes: &Sizes) -> f32 {
+    (FRONTIER_PEAK * sizes.strength).min(GLOW_MOST)
+}
+
+/// How far along the route the band's head is after `seconds`, in points, on a route `length`
+/// points long. It runs from the start past the goal, then starts again.
+pub(crate) fn flow_head(seconds: f32, length: f32, sizes: &Sizes) -> f32 {
+    (seconds * sizes.flow_speed).rem_euclid(length + sizes.band)
+}
+
+/// How much of the bright colour a route cell `behind` points behind the band's head takes:
+/// the most in the band's middle, none outside it.
+pub(crate) fn flow(behind: f32, sizes: &Sizes) -> f32 {
+    if !(0.0..=sizes.band).contains(&behind) {
+        return 0.0;
+    }
+    (FLOW_PEAK * sizes.strength).min(1.0) * (std::f32::consts::PI * behind / sizes.band).sin()
 }
 
 #[cfg(test)]
@@ -283,5 +388,51 @@ mod tests {
             assert_eq!(far[channel], expected, "channel {channel}");
             assert!(far[channel] > (base[channel] as f32 * kept) as u8 || base[channel] <= background[channel]);
         }
+    }
+
+    #[test]
+    fn trail_fades_to_nothing_within_its_time() {
+        let sizes = sizes();
+        assert!(trail(0.0, &sizes) > 0.3);
+        assert!(trail(0.3, &sizes) < trail(0.1, &sizes));
+        assert_eq!(trail(TRAIL_SECONDS, &sizes), 0.0);
+        assert_eq!(trail(-0.1, &sizes), 0.0, "not reached yet");
+        assert!(!recent(TRAIL_SECONDS) && recent(0.0));
+    }
+
+    #[test]
+    fn pop_grows_to_full_size() {
+        let sizes = sizes();
+        assert!((pop(0.0, &sizes) - POP_FROM).abs() < 1e-6);
+        assert!(pop(0.05, &sizes) > pop(0.0, &sizes));
+        assert_eq!(pop(POP_SECONDS, &sizes), 1.0);
+        assert!(pop(0.0, &Sizes::new(SIDE, 20.0, 2.0)) >= POP_SMALLEST);
+    }
+
+    #[test]
+    fn fading_effects_keep_some_colour() {
+        let (base, background) = ([200, 100, 50, 255], [20, 20, 20]);
+        for strength in [0.5, 1.0, 2.0] {
+            let sizes = Sizes::new(SIDE, 20.0, strength);
+            for faded in [unreached(base, background, &sizes), left_behind(base, background, &sizes)] {
+                assert_ne!(faded, base);
+                assert!(faded[0] > background[0], "{faded:?}");
+                assert_eq!(faded[3], base[3]);
+            }
+        }
+        let grey = left_behind(base, background, &sizes());
+        assert!(grey[0] - grey[2] < base[0] - base[2], "greyer: {grey:?}");
+    }
+
+    #[test]
+    fn the_flow_band_travels_along_the_route_and_starts_again() {
+        let sizes = sizes();
+        assert_eq!(flow(-1.0, &sizes), 0.0);
+        assert_eq!(flow(sizes.band + 1.0, &sizes), 0.0);
+        assert!(flow(sizes.band / 2.0, &sizes) > 0.5);
+        let length = 400.0;
+        assert!(flow_head(0.1, length, &sizes) < flow_head(0.2, length, &sizes));
+        let lap = (length + sizes.band) / sizes.flow_speed;
+        assert!(flow_head(lap + 0.1, length, &sizes) - flow_head(0.1, length, &sizes) < 1e-2);
     }
 }

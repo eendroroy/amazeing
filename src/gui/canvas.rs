@@ -2,7 +2,7 @@ use crate::cli::{self, ColorScheme, apart};
 use crate::engine::{Mark, Share};
 use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset, soften};
-use crate::gui::effects::{Sizes, fade};
+use crate::gui::effects::{self, Sizes, fade};
 use crate::gui::hit_grid::{HitGrid, distance_to};
 use crate::gui::lighting::{EffectOptions, Light, Lit, MOST_BENT_CELLS};
 use crate::gui::viewport::Viewport;
@@ -108,6 +108,16 @@ pub(super) struct Canvas {
     walls_mesh: Option<(Viewport, Pos2, f32, Arc<Mesh>)>,
     /// The start and goal last drawn, each with when it came there.
     ends: Vec<(Node, Pin, f64)>,
+    /// The effects' clock, in seconds: when the marks applied now arrive.
+    clock: f32,
+    /// When the run last reached each cell, on the effects' clock, for Trail and Pop.
+    reached: Vec<f32>,
+    /// Which cells a solve may grow from next, worked out again once the marks change.
+    frontier: Option<Vec<bool>>,
+    /// The route the flow band travels: each cell on it and how far along it lies, in maze units.
+    flow: Vec<(usize, f32)>,
+    /// How far along that route each cell lies, or NaN off it; empty without a route.
+    flow_at: Vec<f32>,
 }
 
 /// What thin walls are drawn from.
@@ -144,6 +154,7 @@ impl Canvas {
         let ((width, height), polygons) = maze.grid().layout(1.0);
         let hit_grid = HitGrid::new(polygons.iter().map(Vec::as_slice), BORDER);
         let marks = vec![None; polygons.len()];
+        let marks_len = marks.len();
         let shapes = soften(&polygons, 1.0);
         let centres = polygons
             .iter()
@@ -168,6 +179,11 @@ impl Canvas {
             thin: None,
             walls_mesh: None,
             ends: vec![],
+            clock: 0.0,
+            reached: vec![f32::NEG_INFINITY; marks_len],
+            frontier: None,
+            flow: vec![],
+            flow_at: vec![],
         }
     }
 
@@ -239,6 +255,7 @@ impl Canvas {
         let reshaped = maze.unit_shape != self.maze.unit_shape;
         self.maze = maze;
         self.marks.fill(None);
+        self.forget_run();
         self.world = None;
         self.mesh = None;
         // The ends of a new maze are new, even where they were before.
@@ -250,8 +267,76 @@ impl Canvas {
         self.refresh_walls(0..self.polygons.len());
     }
 
+    /// Sets the effects' clock, in seconds; marks applied from now on arrive at this time.
+    pub(super) fn set_clock(&mut self, seconds: f32) {
+        self.clock = seconds;
+    }
+
+    /// Notes a cell's mark changing from `old` to `new`, for the effects along the run.
+    fn note_change(&mut self, index: usize, old: Option<Mark>, new: Option<Mark>) {
+        let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_)));
+        if visiting(new) && !visiting(old) {
+            self.reached[index] = self.clock;
+        }
+        self.frontier = None;
+    }
+
+    /// Forgets what the effects along the run kept of the last run.
+    fn forget_run(&mut self) {
+        self.reached.fill(f32::NEG_INFINITY);
+        self.frontier = None;
+    }
+
+    /// Works out which cells a solve may grow from next: reached cells with an open neighbour
+    /// it has not reached.
+    fn refresh_frontier(&mut self) {
+        if self.frontier.is_some() {
+            return;
+        }
+        let grid = self.maze.grid();
+        let cols = self.maze.cols();
+        let marks = &self.marks;
+        let reached = |mark: Option<Mark>| matches!(mark, Some(Mark::Source | Mark::Visiting(_) | Mark::Traversed));
+        let unreached = |cell: usize| {
+            self.maze.data[cell / cols][cell % cols] == OPEN && matches!(marks[cell], None | Some(Mark::Destination))
+        };
+        let frontier = (0..marks.len())
+            .map(|cell| reached(marks[cell]) && grid.neighbours(cell).into_iter().any(unreached))
+            .collect();
+        self.frontier = Some(frontier);
+    }
+
+    /// Sets the route the flow band travels along; an empty one leaves no band.
+    pub(super) fn set_flow(&mut self, route: &[Node]) {
+        let cols = self.maze.cols();
+        let indices = route.iter().map(|node| node.row * cols + node.col);
+        if self.flow.len() == route.len() && self.flow.iter().map(|&(index, _)| index).eq(indices.clone()) {
+            return;
+        }
+        let mut along = 0.0;
+        let mut last: Option<usize> = None;
+        self.flow = indices
+            .map(|index| {
+                if let Some(last) = last {
+                    let ((x0, y0), (x1, y1)) = (self.centres[last], self.centres[index]);
+                    along += (x1 - x0).hypot(y1 - y0);
+                }
+                last = Some(index);
+                (index, along)
+            })
+            .collect();
+        self.flow_at.clear();
+        if !self.flow.is_empty() {
+            self.flow_at.resize(self.marks.len(), f32::NAN);
+            for &(index, along) in &self.flow {
+                self.flow_at[index] = along;
+            }
+        }
+    }
+
     pub(super) fn reset_colors(&mut self) {
         self.marks.fill(None);
+        self.forget_run();
         self.repaint_all();
         self.refresh_walls(0..self.polygons.len());
     }
@@ -275,6 +360,7 @@ impl Canvas {
             .map(|&(node, mark)| {
                 let index = node.row * cols + node.col;
                 let old = self.marks[index].replace(mark);
+                self.note_change(index, old, Some(mark));
                 (index, old, Some(mark))
             })
             .collect();
@@ -287,8 +373,15 @@ impl Canvas {
     pub(super) fn replay(&mut self, changes: &[Change], backwards: bool) {
         if backwards {
             changes.iter().rev().for_each(|&(index, old, _)| self.marks[index] = old);
+            changes
+                .iter()
+                .for_each(|&(index, _, _)| self.reached[index] = f32::NEG_INFINITY);
+            self.frontier = None;
         } else {
-            changes.iter().for_each(|&(index, _, new)| self.marks[index] = new);
+            for &(index, old, new) in changes {
+                self.marks[index] = new;
+                self.note_change(index, old, new);
+            }
         }
         self.repaint(changes.iter().map(|&(index, _, _)| index));
         self.refresh_walls(changes.iter().map(|&(index, _, _)| index));
@@ -300,7 +393,9 @@ impl Canvas {
         }
         let cols = self.maze.cols();
         for &(node, mark) in marks {
-            self.marks[node.row * cols + node.col] = Some(mark);
+            let index = node.row * cols + node.col;
+            let old = self.marks[index].replace(mark);
+            self.note_change(index, old, Some(mark));
         }
         self.repaint(marks.iter().map(|(node, _)| node.row * cols + node.col));
         self.refresh_walls(marks.iter().map(|(node, _)| node.row * cols + node.col));
@@ -682,13 +777,17 @@ impl Canvas {
     }
 
     /// The maze on screen with the light on: the cached drawing, faded by the torch, with only
-    /// the cells in the effects' reach drawn again.
+    /// the cells in the effects' reach, and the cells the effects along the run change, drawn
+    /// again.
     fn lit_mesh(&mut self, origin: Pos2, lit: &Lit) -> Arc<Mesh> {
+        if lit.effects.along().frontier {
+            self.refresh_frontier();
+        }
         let base = self.mesh(origin);
         let mut mesh = (*base).clone();
         let ambient = lit.ambient();
+        let background = lit.light.background;
         if ambient < 1.0 {
-            let background = lit.light.background;
             for vertex in &mut mesh.vertices {
                 let [r, g, b, a] = vertex.color.to_array();
                 // Colours are premultiplied, so the background is too.
@@ -705,20 +804,99 @@ impl Canvas {
             }
         }
         let Some(world) = &self.world else { return Arc::new(mesh) };
+        let reach = lit.reach();
+        let (fx, fy) = lit.focus;
+        let cells: Box<dyn Iterator<Item = usize>> = if lit.effects.reaches_every_cell() {
+            Box::new(0..self.centres.len())
+        } else {
+            Box::new(self.in_reach(lit))
+        };
         let mut corners = vec![];
-        for index in self.in_reach(lit) {
+        for index in cells {
             let (start, count) = world.cells[index];
+            if count == 0 {
+                continue;
+            }
+            let centre = self.centres[index];
+            let near = (centre.0 - fx).hypot(centre.1 - fy) <= reach;
+            let (along, scale) = self.run_look(index, lit);
+            if !near && along.is_none() && scale == 1.0 {
+                continue;
+            }
             corners.clone_from(self.thin.as_ref().map_or(&self.shapes[index], |thin| &thin.outlines[index]));
             if corners.len() != count as usize {
                 continue;
             }
-            let fill = lit.light_cell(self.centres[index], self.fill_of(index), &mut corners);
+            if scale != 1.0 {
+                for point in &mut corners {
+                    *point = (centre.0 + (point.0 - centre.0) * scale, centre.1 + (point.1 - centre.1) * scale);
+                }
+            }
+            let fill = along.unwrap_or_else(|| self.fill_of(index));
+            let fill = if near {
+                lit.light_cell(centre, fill, &mut corners)
+            } else {
+                let kept =
+                    |channel: u8, background: u8| fade(channel as f32, background, ambient).clamp(0.0, 255.0) as u8;
+                let [r, g, b, a] = fill.to_array();
+                Color32::from_rgba_premultiplied(
+                    kept(r, background.r()),
+                    kept(g, background.g()),
+                    kept(b, background.b()),
+                    a,
+                )
+            };
             for (vertex, &point) in mesh.vertices[start as usize..(start + count) as usize].iter_mut().zip(&corners) {
                 vertex.pos = self.to_screen(origin, point);
                 vertex.color = fill;
             }
         }
         Arc::new(mesh)
+    }
+
+    /// How the effects along the run show a cell: its colour, when they change it, and how large
+    /// it is drawn.
+    fn run_look(&self, index: usize, lit: &Lit) -> (Option<Color32>, f32) {
+        let along = lit.effects.along();
+        let sizes = &lit.sizes;
+        let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
+        let (background, accent) = (rgb(lit.light.background), rgb(lit.light.glow));
+        let mark = self.marks[index];
+        let mut fill: Option<[u8; 4]> = None;
+        let own = |fill: Option<[u8; 4]>| fill.unwrap_or_else(|| self.fill_of(index).to_array());
+        if along.reveal && mark.is_none() {
+            fill = Some(effects::unreached(own(fill), background, sizes));
+        }
+        if along.backtrack && matches!(mark, Some(Mark::Open | Mark::Traversed)) {
+            fill = Some(effects::left_behind(own(fill), background, sizes));
+        }
+        if along.frontier && self.frontier.as_ref().is_some_and(|frontier| frontier[index]) {
+            fill = Some(effects::mix(own(fill), accent, effects::frontier(sizes)));
+        }
+        let mut scale = 1.0;
+        let age = lit.light.time - self.reached[index];
+        if effects::recent(age) {
+            let trail = if along.trail { effects::trail(age, sizes) } else { 0.0 };
+            if trail > 0.0 {
+                fill = Some(effects::mix(own(fill), accent, trail));
+            }
+            if along.pop {
+                scale = effects::pop(age, sizes);
+            }
+        }
+        if along.flow
+            && let Some(&at) = self.flow_at.get(index).filter(|at| !at.is_nan())
+        {
+            let length = self.flow.last().map_or(0.0, |&(_, along)| along) * lit.scale;
+            let behind = effects::flow_head(lit.light.time, length, sizes) - at * lit.scale;
+            let amount = effects::flow(behind, sizes);
+            if amount > 0.0 {
+                // Halfway from the accent to white, so the band stands out on the route.
+                let bright = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
+                fill = Some(effects::mix(own(fill), [bright[0], bright[1], bright[2]], amount));
+            }
+        }
+        (fill.map(|[r, g, b, a]| Color32::from_rgba_premultiplied(r, g, b, a)), scale)
     }
 
     /// The maze on screen: the mesh in maze coordinates, moved to where the view puts it.
@@ -1440,5 +1618,119 @@ mod tests {
         let lit = canvas.lit(&effects, light_at(&canvas, 400), vec2(600.0, 600.0));
         assert!(canvas.in_reach(&lit).count() > MOST_BENT_CELLS);
         assert!(!lit.bends, "only colours change");
+    }
+
+    /// A plain 20×20 canvas and the light far from its top-left corner, for the effects along the run.
+    fn along_canvas() -> (Canvas, Light) {
+        let mut canvas = lit_square(20);
+        canvas.mesh(Pos2::ZERO);
+        let light = light_at(&canvas, 36);
+        (canvas, light)
+    }
+
+    /// The cells whose drawing differs between two meshes of the same canvas.
+    fn changed(canvas: &Canvas, plain: &Mesh, drawn: &Mesh) -> std::collections::BTreeSet<usize> {
+        let world = canvas.world.as_ref().unwrap();
+        (0..world.cells.len())
+            .filter(|&index| {
+                let (start, count) = world.cells[index];
+                let range = start as usize..(start + count) as usize;
+                drawn.vertices[range.clone()] != plain.vertices[range]
+            })
+            .collect()
+    }
+
+    fn visiting(canvas: &Canvas, cells: &[(usize, usize)]) -> Vec<(Node, Mark)> {
+        cells
+            .iter()
+            .map(|&(row, col)| (canvas.node(row, col).unwrap(), Mark::Visiting(Rank::MAX)))
+            .collect()
+    }
+
+    #[test]
+    fn trail_and_pop_fade_out_after_a_cell_is_reached() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Trail, ArgEffect::Pop], 1.0);
+        let (mut canvas, light) = along_canvas();
+        canvas.set_clock(10.0);
+        canvas.apply_recorded(&visiting(&canvas, &[(0, 0)]));
+        let plain = canvas.mesh(Pos2::ZERO);
+        let soon = Light { time: 10.05, ..light };
+        let lit = canvas.lit(&effects, soon, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        assert!(changed(&canvas, &plain, &drawn).contains(&0), "glowing and growing at first");
+        let later = Light { time: 11.0, ..light };
+        let lit = canvas.lit(&effects, later, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        assert!(!changed(&canvas, &plain, &drawn).contains(&0), "full size and its own colour after");
+        // A new rank for a cell already visited does not start it again.
+        canvas.set_clock(11.0);
+        canvas.apply_recorded(&[(canvas.node(0, 0).unwrap(), Mark::Visiting(Rank::MAX - 1))]);
+        let lit = canvas.lit(&effects, later, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        let plain = canvas.mesh(Pos2::ZERO);
+        assert!(!changed(&canvas, &plain, &drawn).contains(&0));
+    }
+
+    #[test]
+    fn reveal_and_backtrack_change_only_the_cells_they_name() {
+        let (mut canvas, light) = along_canvas();
+        canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1)]));
+        canvas.apply(&[(canvas.node(0, 2).unwrap(), Mark::Traversed), (canvas.node(0, 3).unwrap(), Mark::Open)]);
+        let plain = canvas.mesh(Pos2::ZERO);
+
+        let effects = EffectOptions::from_args(&[ArgEffect::Reveal], 1.0);
+        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        let dimmed = changed(&canvas, &plain, &drawn);
+        assert_eq!(dimmed.len(), 400 - 4, "every cell not reached");
+        assert!((0..4).all(|index| !dimmed.contains(&index)));
+
+        let effects = EffectOptions::from_args(&[ArgEffect::Backtrack], 1.0);
+        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        assert_eq!(changed(&canvas, &plain, &drawn), [2, 3].into(), "only the cells stepped back past");
+    }
+
+    #[test]
+    fn frontier_lights_reached_cells_with_open_ground_beside_them() {
+        let (mut canvas, light) = along_canvas();
+        let block: Vec<(usize, usize)> = (0..3).flat_map(|row| (0..3).map(move |col| (row, col))).collect();
+        canvas.apply(&visiting(&canvas, &block));
+        let plain = canvas.mesh(Pos2::ZERO);
+        let effects = EffectOptions::from_args(&[ArgEffect::Frontier], 1.0);
+        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        let rim: std::collections::BTreeSet<usize> = block
+            .iter()
+            .filter(|&&(row, col)| row == 2 || col == 2)
+            .map(|&(row, col)| row * 20 + col)
+            .collect();
+        assert_eq!(changed(&canvas, &plain, &drawn), rim);
+    }
+
+    #[test]
+    fn flow_stays_on_the_route() {
+        let (mut canvas, light) = along_canvas();
+        let route: Vec<Node> = (0..20).map(|col| canvas.node(0, col).unwrap()).collect();
+        canvas.set_flow(&route);
+        let plain = canvas.mesh(Pos2::ZERO);
+        let effects = EffectOptions::from_args(&[ArgEffect::Flow], 1.0);
+        let mut lit_any = false;
+        for tenth in 0..20 {
+            let at = Light {
+                time: tenth as f32 * 0.1,
+                ..light
+            };
+            let lit = canvas.lit(&effects, at, vec2(600.0, 600.0));
+            let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+            let lit = changed(&canvas, &plain, &drawn);
+            assert!(lit.iter().all(|&index| index < 20), "{lit:?}");
+            lit_any |= !lit.is_empty();
+        }
+        assert!(lit_any);
+        canvas.set_flow(&[]);
+        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        assert!(changed(&canvas, &plain, &drawn).is_empty(), "no route, no band");
     }
 }

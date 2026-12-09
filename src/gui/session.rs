@@ -60,6 +60,8 @@ pub(super) struct RunView {
     pub(super) heat: Heat,
     /// Reports of the solvers being compared; cleared with the route.
     pub(super) compared: Vec<(super::forms::Contender, SolveReport)>,
+    /// The route the last watched solve found; cleared with the route.
+    solved: Vec<Node>,
 }
 
 impl Default for RunView {
@@ -75,6 +77,7 @@ impl Default for RunView {
             report: None,
             heat: vec![],
             compared: vec![],
+            solved: vec![],
         }
     }
 }
@@ -189,6 +192,20 @@ impl Session {
     #[cfg(test)]
     pub(super) fn path_len(&self) -> usize {
         self.view.live.path_len()
+    }
+
+    /// The route the flow band travels along: the one shown without animation, or else the one
+    /// the last watched solve found; empty when there is none.
+    pub(super) fn flow_route(&self) -> &[Node] {
+        let live = self.view.live.path();
+        if live.is_empty() { &self.view.solved } else { live }
+    }
+
+    /// Hands the canvas the route the flow band travels along.
+    pub(super) fn follow_route(&mut self) {
+        let live = self.view.live.path();
+        let route = if live.is_empty() { &self.view.solved } else { live };
+        self.canvas.set_flow(route);
     }
 
     /// The route currently shown without animation; empty when there is none.
@@ -375,6 +392,7 @@ impl Session {
         self.view.history.clear();
         self.view.report = None;
         self.view.compared.clear();
+        self.view.solved.clear();
         self.view.heat.clear();
         self.message = None;
         self.redraw();
@@ -603,6 +621,7 @@ impl Session {
                             } else {
                                 format!("Path of {} cells.", path.len())
                             });
+                            self.view.solved = path;
                             break;
                         }
                         Progress::Failed => {

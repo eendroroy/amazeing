@@ -11,6 +11,9 @@
 - A view panel on the right with the theme, effects, walls and heatmap, in place of the **View** menu. **View** in the
   menu bar or `V` opens and closes it, and the app remembers which. Themes show as preview cards and the heatmap as a
   three-way switch. On a narrow window the settings are a third tab of the bottom sheet.
+- Effects along the run, under **Effects ▸ Along the run**: **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier**
+  and **Backtrack**, saved in presets under those names. Flow keeps travelling along the route after a watched or
+  instant solve; Frontier shows only while solving.
 
 ### Removed
 

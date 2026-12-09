@@ -40,12 +40,30 @@ pub(super) enum Ripple {
     Shape,
 }
 
-/// The three effect controls.
+/// The effects that follow the run rather than its newest cell, each on or off.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Along {
+    /// Newly reached cells keep a fading glow in the accent.
+    pub(super) trail: bool,
+    /// Newly reached cells grow to full size.
+    pub(super) pop: bool,
+    /// Cells not reached yet sit sunk toward the background.
+    pub(super) reveal: bool,
+    /// A bright band travels along the found route.
+    pub(super) flow: bool,
+    /// The cells a solve may grow from next glow softly.
+    pub(super) frontier: bool,
+    /// Cells the run stepped back past turn a muted grey.
+    pub(super) backtrack: bool,
+}
+
+/// The three controls around the newest cell, and the effects along the run.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Effects {
     pub(super) light: Lamp,
     pub(super) lens: Lens,
     pub(super) ripple: Ripple,
+    pub(super) along: Along,
 }
 
 impl Effects {
@@ -59,6 +77,12 @@ impl Effects {
                 ArgEffect::Magnify => effects.lens = Lens::Magnify,
                 ArgEffect::RippleColour => effects.ripple = Ripple::Colour,
                 ArgEffect::RippleShape => effects.ripple = Ripple::Shape,
+                ArgEffect::Trail => effects.along.trail = true,
+                ArgEffect::Pop => effects.along.pop = true,
+                ArgEffect::Reveal => effects.along.reveal = true,
+                ArgEffect::Flow => effects.along.flow = true,
+                ArgEffect::Frontier => effects.along.frontier = true,
+                ArgEffect::Backtrack => effects.along.backtrack = true,
                 ArgEffect::GravityWell => {}
             }
             effects
@@ -78,7 +102,41 @@ impl Effects {
             Ripple::Colour => Some(ArgEffect::RippleColour),
             Ripple::Shape => Some(ArgEffect::RippleShape),
         };
-        [light, lens, ripple].into_iter().flatten().collect()
+        let Along {
+            trail,
+            pop,
+            reveal,
+            flow,
+            frontier,
+            backtrack,
+        } = self.along;
+        let along = [
+            (trail, ArgEffect::Trail),
+            (pop, ArgEffect::Pop),
+            (reveal, ArgEffect::Reveal),
+            (flow, ArgEffect::Flow),
+            (frontier, ArgEffect::Frontier),
+            (backtrack, ArgEffect::Backtrack),
+        ];
+        let along = along.into_iter().filter(|(on, _)| *on).map(|(_, name)| Some(name));
+        [light, lens, ripple].into_iter().chain(along).flatten().collect()
+    }
+
+    /// Only the effects that still show once a run has ended: the band along the route.
+    pub(super) fn after_the_run(&self) -> Self {
+        Self {
+            along: Along {
+                flow: self.along.flow,
+                ..Along::default()
+            },
+            ..Self::default()
+        }
+    }
+
+    /// Without Frontier, which only a solve has.
+    pub(super) fn without_frontier(mut self) -> Self {
+        self.along.frontier = false;
+        self
     }
 
     /// Whether any effect is switched on.
@@ -110,6 +168,24 @@ impl EffectOptions {
     #[cfg(test)]
     pub(super) fn from_args(effects: &[ArgEffect], strength: f32) -> Self {
         Effects::from_names(effects).options(strength)
+    }
+
+    /// The effects along the run.
+    pub(super) fn along(&self) -> Along {
+        self.effects.along
+    }
+
+    /// Whether an effect along the run changes cells beyond the effects' reach.
+    pub(super) fn reaches_every_cell(&self) -> bool {
+        let Along {
+            trail,
+            pop,
+            reveal,
+            flow,
+            frontier,
+            backtrack,
+        } = self.effects.along;
+        trail || pop || reveal || flow || frontier || backtrack
     }
 
     fn torch(&self) -> bool {

@@ -381,6 +381,35 @@ impl App {
         }
     }
 
+    /// The effects to show this frame at `time` seconds, and where their light is. While a run is
+    /// watched every chosen effect follows its newest cell, Frontier only in a solve; once it has
+    /// ended only Flow goes on, along the route found.
+    fn lighting(&self, time: f32) -> (lighting::EffectOptions, Option<Light>) {
+        let strength = self.style.effect_strength;
+        let chosen = self.style.effects;
+        let light = |cell| Light {
+            cell,
+            time,
+            glow: look::accent(&self.style.scheme),
+            background: canvas::color(self.style.scheme.color_bg),
+        };
+        let Some(session) = &self.session else {
+            return (Effects::default().options(strength), None);
+        };
+        if session.is_running()
+            && chosen.any()
+            && let Some(cell) = session.focus()
+        {
+            let effects = if session.is_solving() { chosen } else { chosen.without_frontier() };
+            return (effects.options(strength), Some(light(cell)));
+        }
+        let after = chosen.after_the_run();
+        match session.flow_route().last() {
+            Some(&end) if after.any() => (after.options(strength), Some(light(end))),
+            _ => (Effects::default().options(strength), None),
+        }
+    }
+
     fn current_settings(&self) -> settings::Settings {
         let mut settings = self.settings.clone();
         settings.folder = Some(self.library.folder.clone());
@@ -1001,7 +1030,11 @@ impl App {
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
+            session.canvas.set_clock(ui.input(|i| i.time) as f32);
             session.tick(self.forms.speed * elapsed, options);
+            if self.style.effects.along.flow {
+                session.follow_route();
+            }
             if let Some(race) = &mut self.race {
                 race.tick(self.forms.speed * elapsed, &session.selection);
             }
@@ -1059,23 +1092,14 @@ impl App {
             status = Some(ui.allocate_space(size).1);
         });
 
+        let (effects, light) = self.lighting(ui.input(|i| i.time) as f32);
         let view = canvas::View {
             perimeter: self.style.show_perimeter,
             thin_walls: self.style.thin_walls,
             wall_width: self.style.wall_width,
             painting: self.drags_cells(),
-            effects: self.style.effects.options(self.style.effect_strength),
-            light: self
-                .session
-                .as_ref()
-                .and_then(Session::focus)
-                .filter(|_| self.style.effects.any())
-                .map(|cell| Light {
-                    cell,
-                    time: ui.input(|i| i.time) as f32,
-                    glow: look::accent(&self.style.scheme),
-                    background: canvas::color(self.style.scheme.color_bg),
-                }),
+            effects,
+            light,
             pins: self.session.as_ref().map(Session::pins).unwrap_or_default(),
         };
         let mut pointed = canvas::Pointed::default();
@@ -1254,6 +1278,43 @@ mod tests {
         let raced = image::image_dimensions(folder.join("r.gif")).unwrap();
         assert!(raced.0 > single.0 && raced.1 <= single.1, "{raced:?} {single:?}");
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn effects_along_the_run_end_with_it_and_flow_goes_on() {
+        let mut app = app();
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+        app.new_grid();
+        app.pick_end((0, 0), false);
+        app.pick_end((8, 8), true);
+        app.generate_maze(false);
+        app.style.effects.along = lighting::Along {
+            reveal: true,
+            flow: true,
+            frontier: true,
+            ..Default::default()
+        };
+        let options = app.forms.solve.options();
+        let session = app.session.as_mut().unwrap();
+        session.animate_solve(options);
+        session.tick(3.0, options);
+        let (effects, light) = app.lighting(1.0);
+        assert!(light.is_some() && effects.along().reveal && effects.along().frontier);
+
+        let session = app.session.as_mut().unwrap();
+        while session.is_busy() {
+            session.tick(1000.0, options);
+            std::thread::yield_now();
+        }
+        let (effects, light) = app.lighting(2.0);
+        let along = effects.along();
+        assert!(!along.reveal && !along.frontier, "nothing stays dimmed once the run ends");
+        assert!(along.flow);
+        let end = light.expect("the band goes on along the route").cell;
+        assert_eq!(Some(&end), app.session.as_ref().unwrap().flow_route().last());
+
+        app.style.effects.along.flow = false;
+        assert!(app.lighting(3.0).1.is_none());
     }
 
     #[test]

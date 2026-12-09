@@ -208,11 +208,21 @@ The view panel holds these, in four sections:
   exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
   (3 by default).
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
-- **Effects:** shown around the newest cell while an animation runs, from three controls that combine:
+- **Effects:** shown while an animation runs. **Around the newest cell** has three controls that combine:
   - **Light:** **Torch** fades the cells away from it toward the background; **Glow** tints the cells near it in the
     theme's accent.
   - **Lens:** **Magnify** draws the cells near it a little larger.
   - **Ripple:** rings travel out from it, as light and shade with **Colour** or pushing cells aside with **Shape**.
+
+  **Along the run** has six checkboxes, for effects that follow the whole run:
+  - **Trail:** newly reached cells keep a glow in the accent that fades within about 0.6 seconds.
+  - **Pop:** newly carved or visited cells grow from smaller to full size.
+  - **Reveal:** cells the run has not reached yet sit dimmed toward the background, until the run ends.
+  - **Flow:** a bright band travels along the found route from start to goal, again and again, and keeps going after
+    the solve while the route is shown.
+  - **Frontier:** the visited cells beside open ground not yet reached, where a solve may grow next, glow softly. A
+    generation has no frontier to show, so it is left out while generating.
+  - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
 
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
   **Strength** (0.5 to 2.0) makes them weaker or stronger and is kept in presets. When more than 20,000 cells are in

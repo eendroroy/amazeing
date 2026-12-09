@@ -272,7 +272,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
 mod tests {
     use super::*;
     use crate::engine::{GeneratorKind, HeatKind, SolverKind};
-    use crate::gui::lighting::{Lamp, Lens, Ripple};
+    use crate::gui::lighting::{Along, Lamp, Lens, Ripple};
 
     #[test]
     fn presets_round_trip_and_reject_bad_input() {
@@ -303,6 +303,11 @@ mod tests {
                 light: Lamp::Torch,
                 lens: Lens::Magnify,
                 ripple: Ripple::Off,
+                along: Along {
+                    trail: true,
+                    flow: true,
+                    ..Along::default()
+                },
             },
             effect_strength: 1.5,
             speed: 50.0,
@@ -338,7 +343,7 @@ mod tests {
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment-night", 50.0, true));
         assert_eq!(look_read.effects, look.effects);
-        assert!(saved.contains("effects = [\"torch\", \"magnify\"]"), "{saved}");
+        assert!(saved.contains("effects = [\"torch\", \"magnify\", \"trail\", \"flow\"]"), "{saved}");
         let renamed = [
             (r#"["fish-eye", "chromatic-wave"]"#, (Lamp::Off, Lens::Magnify, Ripple::Colour)),
             (r#"["gravity-well"]"#, (Lamp::Off, Lens::Off, Ripple::Off)),
@@ -358,7 +363,8 @@ mod tests {
                 .collect();
             fs::write(folder.join("renamed.toml"), old).unwrap();
             let effects = load(&folder, "renamed").unwrap().2.effects;
-            assert_eq!(effects, Effects { light, lens, ripple }, "{names}");
+            let along = Along::default();
+            assert_eq!(effects, Effects { light, lens, ripple, along }, "{names}");
         }
         assert_eq!(look_read.effect_strength, look.effect_strength);
 

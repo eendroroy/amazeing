@@ -127,6 +127,8 @@ impl App {
         );
         let scheme = self.style.scheme.clone();
         let effects = &mut self.style.effects;
+        ui.add_space(4.0);
+        subheading(ui, "Around the newest cell");
         const LAMPS: [Lamp; 3] = [Lamp::Off, Lamp::Torch, Lamp::Glow];
         choice(ui, &scheme, "Light", &["Off", "Torch", "Glow"], &LAMPS, &mut effects.light)
             .on_hover_text("Torch fades cells toward the background away from the newest cell; glow tints the cells near it in the accent");
@@ -136,7 +138,34 @@ impl App {
         const RIPPLES: [Ripple; 3] = [Ripple::Off, Ripple::Colour, Ripple::Shape];
         choice(ui, &scheme, "Ripple", &["Off", "Colour", "Shape"], &RIPPLES, &mut effects.ripple)
             .on_hover_text("Rings travel out from the newest cell, as light and shade or pushing cells aside");
+        ui.add_space(6.0);
+        subheading(ui, "Along the run");
+        let along = &mut effects.along;
+        let toggles = [
+            (&mut along.trail, "Trail", "Newly reached cells keep a fading glow in the accent, like a comet's tail"),
+            (&mut along.pop, "Pop", "Newly carved or visited cells grow to full size"),
+            (&mut along.reveal, "Reveal", "Cells the run has not reached yet sit dimmed, as under fog, until it ends"),
+            (&mut along.flow, "Flow", "A bright band travels along the found route, again and again"),
+            (
+                &mut along.frontier,
+                "Frontier",
+                "The cells a solve may grow from next glow softly. Only while solving: a generation has no frontier to show",
+            ),
+            (
+                &mut along.backtrack,
+                "Backtrack",
+                "Cells the run steps back past turn a muted grey, so dead ends stand out",
+            ),
+        ];
+        for (on, name, hint) in toggles {
+            ui.checkbox(on, name).on_hover_text(hint);
+        }
     }
+}
+
+/// A group's name within a section: smaller and quieter than the section's.
+fn subheading(ui: &mut egui::Ui, text: &str) {
+    ui.label(egui::RichText::new(text).small().weak());
 }
 
 /// A segmented control picking one of `values`, under its name `label`. The name sits above
