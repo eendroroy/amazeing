@@ -7,4 +7,5 @@ room.
 
 - On first launch, the view panel is closed. **View** opens it and stays pressed while it is open. The app remembers my
   choice.
-- Requirements: FR-VIS-1, FR-VIS-8.
+- On launch, the blank grid fills the canvas.
+- Requirements: FR-VIS-1, FR-VIS-8, FR-GEN-1.

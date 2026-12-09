@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes the product as of the Unreleased section of the [changelog](../../CHANGELOG.md). The
+requirements). It describes the product as of version 0.14.0 in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -29,7 +29,7 @@ line tool and a Rust library.
 
 **Out of scope**
 
-- Playing a maze by hand, share codes, and chasers (removed in 0.12.2).
+- Playing a maze by hand, and chasers (removed in 0.12.2).
 - Accounts, cloud storage, or any network use.
 
 ## 2. Terms
@@ -64,7 +64,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-GEN-1 | The user picks a shape and a size of 1 to 500 rows and columns in the app (1 to 1000 on the command line). A blank grid shows at once. | Must | T |
+| FR-GEN-1 | The user picks a shape and a size of 1 to 500 rows and columns in the app (1 to 1000 on the command line). A blank grid shows at once. The grid shown at start fills the canvas. | Must | T |
 | FR-GEN-2 | The user picks a generator from a grouped list. Generators that cannot work on the grid are greyed out, with the reason. | Must | M |
 | FR-GEN-3 | The same shape, size, mask, starts, settings and seed always give the same maze. | Must | T |
 | FR-GEN-4 | **Seed** shows the number behind the last maze. **Keep** reuses it. | Must | T |
@@ -76,6 +76,7 @@ line tool and a Rust library.
 | FR-GEN-10 | A generator that takes a heuristic shows the heuristic picker directly under **Method**. Only heuristics that keep seeds repeatable are offered. | Should | M |
 | FR-GEN-11 | **Generate** shows the result at once; **Watch** shows it being built. | Must | M |
 | FR-GEN-12 | An outline image (PNG) can shape the maze: dark pixels are inside. | May | T |
+| FR-GEN-13 | A maze made from a plain grid has a **maze code**: shape, size and method, then the seed, the starts, a picked goal and the options that differ from their defaults, split by `;`. Making a maze from its code gives the same maze. A typed code that cannot be read says why and changes nothing. | Should | T |
 
 ### 3.3 Drawing and editing
 
@@ -152,7 +153,8 @@ line tool and a Rust library.
 | FR-FIL-5 | GIFs draw the colour effects and are the same every time for the same maze and settings. | Should | T |
 | FR-FIL-6 | Presets save and load all settings, including the mask image; they export and import as one file. | Should | T |
 | FR-FIL-7 | Window size, library folder, theme and panel state are kept in `settings.toml` (local storage in a browser). | Should | T |
-| FR-FIL-8 | With **Record** on, **Watch** records the run as an MP4 for YouTube: from a lead-in pause before it to an end pause after it, then offers to save it under a name made from the run. **Stop** saves early, **Abort** discards; pan, zoom, Fit and the View panel are locked while recording. | Should | M |
+| FR-FIL-8 | With **Record** on, **Watch** records the run as an MP4 for YouTube: from a lead-in pause before it to an end pause after it, then offers to save it under a name made from the run. **Stop** saves early, **Abort** discards; pan, zoom, Fit, the View panel and the video settings are locked while recording. | Should | M |
+| FR-FIL-9 | The video settings show while the recorder is on: size (720p to 4K, or the canvas), quality, frame rate, frame shape, area (maze or canvas), margin and both pauses. With the recorder on, **Fit** keeps the margin around the maze; with it off, the maze fills the canvas. | Should | T |
 
 ### 3.9 Command line
 

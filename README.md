@@ -40,7 +40,9 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Race up to nine solvers** side by side, or overlay two searches to see where they differ.
 - **Watch every step**: pause, step forward or back, change speed, and add effects such as trails, glows and ripples.
 - **Draw your own**: paint walls, passages, mud and water by hand, with undo and redo.
-- **Export** SVG and PNG pictures and animated GIFs, including races.
+- **Export** SVG and PNG pictures and animated GIFs of solves, races and generations.
+- **Record videos**: turn on **Record** and every watched run is saved as an MP4, ready for YouTube, in HD or 4K.
+- **Share a maze as one line**: its maze code makes the same maze again anywhere.
 - **Thirteen dark themes**, all checked for contrast, including one safe for red-green colour blindness.
 - **Script it**: generate, solve and draw mazes from the command line, without a window.
 - **Runs anywhere**: macOS, Windows, Linux, any modern browser, and phones.

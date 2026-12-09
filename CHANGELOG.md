@@ -1,16 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 ### Added
 
 - **Record** saves watched runs as MP4 videos ready for YouTube. Turn it on, press **Watch**, and the run is recorded
-  from a short pause before it to a short pause after it; then a save dialog offers a name made from the run. Choose
-  720p to 4K, low, standard or high quality, 30 or 60 frames a second, 16:9 or 9:16, the maze or the whole canvas, and both pauses in
-  **Video settings…**.
-- **Maze code** at the right of the tool row shows one line of text that makes the shown maze again: shape, size,
-  method, seed, ends and changed options, split by `;`. Edit it and press **Update** to make another.
-- The grid shown at start fills the canvas.
+  from a short pause before it to a short pause after it; then a save dialog offers a name made from the run. While
+  the recorder is on, its settings show above the main button: 720p to 4K, low, standard or high quality, 30 or 60
+  frames a second, 16:9, 9:16 or the area's own shape, the maze or the whole canvas, the margin and both pauses. A
+  border marks what is recorded; pan, zoom and the view panel wait until the recording ends. In a browser the video
+  downloads.
+- **Maze code** at the right of the tool row (or **Edit ▸ Maze code…**) shows one line of text that makes the shown
+  maze again: shape, size, method, seed, ends and changed options, split by `;`. Edit it and press **Update** to make
+  another.
 - **File ▸ Export ▸ GIF of the generation** saves an animated GIF of how the maze was made.
 - A **Colours…** button under the themes shows every colour of the current theme and what it is used for.
 
@@ -27,6 +29,8 @@
 - On **Build**, the heuristic choice now sits right under **Method**, as on **Solve**.
 - **Back** and **Step** use plain `<` and `>`, which every font can show.
 - After a watched run, effects fade out gently instead of stopping at once or running forever.
+- The grid shown at start fills the canvas, as **Fill** would.
+- Runs play at 100 steps a second at first, down from 200.
 
 ## 0.13.0
 

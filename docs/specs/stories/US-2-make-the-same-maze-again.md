@@ -6,4 +6,7 @@ As Priya, I want to rebuild a maze from its seed, so that I can share or reprint
 
 - Given a maze I made, when I tick **Keep** and press **Generate**, then the same maze appears.
 - Given the same seed and settings on the command line, then `generate` writes the same maze.
-- Requirements: FR-GEN-3, FR-GEN-4, NFR-1.
+- Given a maze I made, when I copy its **Maze code** and a friend pastes it and presses **Update**, then the friend
+  sees the same maze.
+- Given a code with a mistake, when I press **Update**, then the app says what is wrong and keeps the maze shown.
+- Requirements: FR-GEN-3, FR-GEN-4, FR-GEN-13, NFR-1.

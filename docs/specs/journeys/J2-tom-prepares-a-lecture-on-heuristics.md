@@ -11,3 +11,4 @@
 | 5 | Uses **Overlay** to compare two solvers on one maze. | Colours cells by who reached them, with counts. |
 | 6 | Picks a high-contrast theme and checks **Colours…** to explain the legend. | Lists each colour and what it means. |
 | 7 | Exports **GIF of the race** and an SVG. | Writes files he can put on slides. |
+| 8 | Turns on **Record**, picks 1080p, and presses **Watch** again. | Records the race with a pause before and after, then offers to save the MP4. |
