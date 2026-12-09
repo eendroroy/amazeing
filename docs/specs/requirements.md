@@ -1,0 +1,196 @@
+# Requirements specification
+
+[Specs index](README.md) · [User journeys and stories](user-stories.md)
+
+This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
+requirements). It describes the product as of the Unreleased section of the [changelog](../../CHANGELOG.md). The
+[app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
+this document names the rules they must keep.
+
+Each requirement has an ID, a priority and a way to check it.
+
+- **Must**: the product is broken without it.
+- **Should**: expected, but the product still works without it.
+- **May**: a nice extra.
+
+Check: **T** automated test, **M** manual check in the app, **D** checked against the docs.
+
+## 1. Scope
+
+amazeing makes, edits, solves and draws mazes. It is a desktop app (macOS, Windows, Linux), a browser app, a command
+line tool and a Rust library.
+
+**Users**
+
+- **Learner**: wants to see how maze and search algorithms behave.
+- **Teacher or presenter**: shows algorithms to others, often on a projector or in exported pictures and GIFs.
+- **Puzzle maker**: makes mazes to print or share.
+- **Developer or researcher**: compares algorithms, scripts the command line or uses the library.
+
+**Out of scope**
+
+- Playing a maze by hand, share codes, and chasers (removed in 0.12.2).
+- Accounts, cloud storage, or any network use.
+
+## 2. Terms
+
+| Term | Meaning |
+|---|---|
+| Cell | One tile of the grid. It is open (a passage) or blocked (a wall). |
+| Shape | The tiling of the grid, such as `square`, `hexagon` or `circular`. |
+| Generator | An algorithm that opens cells to make a maze. |
+| Solver | An algorithm that finds a route from the start to the goal. |
+| Heuristic | An estimate of the distance left, used by some solvers and generators. |
+| Terrain | Mud (cost 5) and water (cost 10) on open cells. Plain cells cost 1. |
+| Run | A generation or solve shown step by step. |
+| Race | Several solvers run side by side on the same maze. |
+| Preset | Saved settings, with the mask image, that can be shared as one file. |
+
+## 3. Functional requirements
+
+### 3.1 Maze model and files
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-MOD-1 | A maze is a grid of cells. Walls are blocked cells, not edges between cells. | Must | T |
+| FR-MOD-2 | The app supports every shape listed in the [command line guide](../cli.md#maze-files), including irregular `voronoi` and never-repeating `penrose` shapes. | Must | T |
+| FR-MOD-3 | Each cell's neighbours depend on the grid's shape. | Must | T |
+| FR-MOD-4 | A maze is saved as a plain text file. Its first line names the shape; `name=value` settings may follow. | Must | T |
+| FR-MOD-5 | Files without terrain load and save exactly as before terrain existed. | Must | T |
+| FR-MOD-6 | Terrain is stored as `2` (mud) and `3` (water). Blocking a cell removes its terrain. | Must | T |
+| FR-MOD-7 | Built-in sample mazes are part of the program and listed in **File ▸ Library…**, however the app is started. | Should | M |
+
+### 3.2 Building mazes
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-GEN-1 | The user picks a shape and a size of 1 to 500 rows and columns in the app (1 to 1000 on the command line). A blank grid shows at once. | Must | T |
+| FR-GEN-2 | The user picks a generator from a grouped list. Generators that cannot work on the grid are greyed out, with the reason. | Must | M |
+| FR-GEN-3 | The same shape, size, mask, starts, settings and seed always give the same maze. | Must | T |
+| FR-GEN-4 | **Seed** shows the number behind the last maze. **Keep** reuses it. | Must | T |
+| FR-GEN-5 | Without a start, the maze grows from the cell nearest the middle. Without a goal, the goal is the cell farthest from the start. | Must | T |
+| FR-GEN-6 | Generators that head for a goal (`a-star`) ask for one first. | Must | T |
+| FR-GEN-7 | Several starts may be picked; the maze grows from all of them. | Should | T |
+| FR-GEN-8 | **Alternate routes** (0 to 10) limits the routes between the ends besides the first. 0 leaves exactly one. | Should | T |
+| FR-GEN-9 | **More options** offers extra loops, braid, sparse, terrain share, outline image and per-generator settings. Its title counts the options changed. | Should | M |
+| FR-GEN-10 | A generator that takes a heuristic shows the heuristic picker directly under **Method**. Only heuristics that keep seeds repeatable are offered. | Should | M |
+| FR-GEN-11 | **Generate** shows the result at once; **Watch** shows it being built. | Must | M |
+| FR-GEN-12 | An outline image (PNG) can shape the maze: dark pixels are inside. | May | T |
+
+### 3.3 Drawing and editing
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-EDT-1 | On Build, the tools **Open**, **Wall**, **Mud**, **Water** and **Erase** paint cells by click or drag. | Must | T |
+| FR-EDT-2 | **Start** and **Goal** pick the ends on every tab. `Shift`+click with **Start** sets the goal. | Must | T |
+| FR-EDT-3 | Each tool has a key: `S`, `G`, `O`, `W`, `M`, `A`, `E`. | Should | T |
+| FR-EDT-4 | **Undo** and **Redo** go through strokes one at a time. | Must | T |
+| FR-EDT-5 | A start or goal that is walled over is removed. | Must | T |
+| FR-EDT-6 | Changing the shape or size while unsaved drawing is shown asks before replacing it. | Must | T |
+| FR-EDT-7 | The tools show as two groups: ends (**Start**, **Goal**), then drawing tools. Only the chosen tool is lit, and each shows a dot in the colour it paints. | Should | M |
+
+### 3.4 Solving
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-SOL-1 | The user picks a solver from a grouped list of every solver in [Algorithms](../algorithms.md#solvers). | Must | T |
+| FR-SOL-2 | The route shows as soon as both ends are set, and follows later changes to the settings. | Must | T |
+| FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. | Must | T |
+| FR-SOL-4 | The default heuristic is `auto`, the strongest safe estimate for the shape. | Should | T |
+| FR-SOL-5 | Solvers that weigh terrain (`a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`, `jump-search`) find the cheapest route over mud and water. | Must | T |
+| FR-SOL-6 | Ends can be dragged with `F` (start) and `Shift`+`F` (goal). | May | T |
+| FR-SOL-7 | The results show route length, cells visited and solve time. **More statistics** adds cost, shares, turns, branches and maze measures. | Must | T |
+| FR-SOL-8 | **Show every path** draws all routes that do not repeat a cell, up to **Path limit**, and says when it stopped early. | May | T |
+| FR-SOL-9 | **Heatmap** colours cells by the order they were reached or by their distance from the start. | Should | T |
+| FR-SOL-10 | `ida-star` gives up after 100,000 steps instead of running on. | Should | T |
+
+### 3.5 Comparing solvers
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-CMP-1 | Up to nine solvers can be compared on the same maze. | Must | T |
+| FR-CMP-2 | Compared solvers show in lanes laid out to make each maze as large as possible. | Should | T |
+| FR-CMP-3 | **Watch** races them, each taking the same number of steps. The table shows the finishing place. | Must | T |
+| FR-CMP-4 | Each solver has its own heuristic, so one solver can race itself. Lanes are named with the heuristic, as in `a-star (landmarks)`. | Should | T |
+| FR-CMP-5 | **Overlay** lays one solver's visited cells over another's on one maze, with a legend and counts. | May | T |
+
+### 3.6 Playback and effects
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-PLY-1 | **Pause/Resume** (`Space`), **< Back** (`,`), **Step >** (`.`), **Reset** (`R`) and a speed slider control a run. | Must | T |
+| FR-PLY-2 | Effects follow the run's time: pausing freezes them, stepping moves them one step. | Must | T |
+| FR-PLY-3 | Effects around the newest cell: **Light** (Torch, Glow), **Lens** (Magnify), **Ripple** (Colour, Shape). | Should | T |
+| FR-PLY-4 | Effects along the run: **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier**, **Backtrack**. | Should | T |
+| FR-PLY-5 | **Calm** keeps only effects that change colours and drops those that move. | Should | T |
+| FR-PLY-6 | **Strength** (0.5 to 2.0) scales the effects. Effects look the same at any shape, size and zoom. | Should | T |
+| FR-PLY-7 | After a run, effects around the newest cell fade out over one second. **Flow** goes on for two seconds, then fades out over one. | Should | T |
+| FR-PLY-8 | Effects are off at each launch. | Should | T |
+
+### 3.7 Display and themes
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-VIS-1 | The view panel holds theme, effects, walls and heatmap. **View** or `V` opens and closes it. It starts closed and the app remembers the choice. | Must | T |
+| FR-VIS-2 | The theme grid shows four rows of named colour strips; the rest scroll. | Should | M |
+| FR-VIS-3 | **Colours…** lists every colour of the chosen theme with a swatch, a name and what it paints. | Should | T |
+| FR-VIS-4 | The whole window takes its colours from the theme. | Should | M |
+| FR-VIS-5 | `--colors` loads a custom scheme file, offered as the theme `custom`. | Should | T |
+| FR-VIS-6 | **Perimeter** draws the border; **Thin walls** draws walls as lines, 0.5 to 10 pixels thick. | Should | T |
+| FR-VIS-7 | **Fit** or `0` fits the maze to the window. Drag pans; scroll or pinch zooms. | Must | M |
+| FR-VIS-8 | The menu bar shows **File** and **Edit** on the left, **View**, **Fit** and **?** on the right, all as raised buttons. **View** stays pressed while the panel is open. | Should | M |
+| FR-VIS-9 | The status row shows maze facts, run facts and the cell under the pointer. The least useful pieces give way when space is short. | Should | T |
+
+### 3.8 Files, export and presets
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-FIL-1 | **Open…**, **Library…** and dropping a file open a maze, on the **Solve** tab. | Must | M |
+| FR-FIL-2 | **Save** and **Save as…** write the maze. Overwriting another existing file needs a second press. | Must | T |
+| FR-FIL-3 | Opening another maze or closing the window asks before discarding unsaved changes. | Must | T |
+| FR-FIL-4 | Export SVG (with route and heatmap), GIF of the solve, GIF of a race, and PNG of the view. | Must | T |
+| FR-FIL-5 | GIFs draw the colour effects and are the same every time for the same maze and settings. | Should | T |
+| FR-FIL-6 | Presets save and load all settings, including the mask image; they export and import as one file. | Should | T |
+| FR-FIL-7 | Window size, library folder, theme and panel state are kept in `settings.toml` (local storage in a browser). | Should | T |
+
+### 3.9 Command line
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-CLI-1 | `amazeing [MAZE]` opens the app, optionally on a maze. | Must | T |
+| FR-CLI-2 | `build` and `solve` open the app with their form filled in. | Must | T |
+| FR-CLI-3 | `generate` writes a maze file and prints its seed. | Must | T |
+| FR-CLI-4 | `report` solves a maze and prints its statistics. | Must | T |
+| FR-CLI-5 | `export` draws SVG, PNG or GIF, chosen by the output's extension, with optional thin walls and effects. | Must | T |
+| FR-CLI-6 | Every command exits non-zero with a message for an invalid argument, an unreadable file, a closed cell, no route, or an output that is the maze itself. | Must | T |
+| FR-CLI-7 | Shell completions can be generated. | May | D |
+
+### 3.10 Browser version
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-WEB-1 | The app builds for the browser and runs without a server beyond static files. | Must | M |
+| FR-WEB-2 | Saving and exporting download the file. | Must | M |
+| FR-WEB-3 | **Library…** lists the built-in samples; dropping a file opens it. | Should | M |
+| FR-WEB-4 | Presets, system file dialogs and mask paths are not offered. | Should | M |
+
+## 4. Non-functional requirements
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| NFR-1 | **Repeatable**: a seed with the same settings always gives the same maze; the same inputs always give the same GIF. | Must | T |
+| NFR-2 | **Responsive**: watching a run stays smooth on large mazes. Each step costs only what changed, and the picture is kept between frames. | Must | M |
+| NFR-3 | **Bounded**: PNG and GIF pictures are limited to 40 million pixels. When more than 20,000 cells are in reach of an effect, cells stay still and only colours change. | Must | T |
+| NFR-4 | **Readable**: every built-in theme passes the [contrast rules](../themes.md#contrast-rules), such as passages against walls at least 4.5:1. A test checks them. | Must | T |
+| NFR-5 | **Inclusive**: at least one theme (`safe-night`) keeps the route and ends apart for red-green colour blindness. | Should | D |
+| NFR-6 | **Fonts**: labels use only characters the bundled fonts can draw on every platform (for example `<` and `>`, not arrow symbols). | Must | M |
+| NFR-7 | **Touch**: on a window narrower than 700 points the maze takes the full width, settings move to a bottom sheet, and controls are larger. | Should | T |
+| NFR-8 | **Safe**: no action discards unsaved work without asking. | Must | T |
+| NFR-9 | **Offline**: the app needs no network. | Must | D |
+| NFR-10 | **Portable**: it runs on macOS, Windows, Linux and current browsers. | Must | M |
+| NFR-11 | **Quality**: code passes `cargo clippy -- -D warnings` and the test suite. | Must | T |
+| NFR-12 | **Documented**: user-facing changes are reflected in the guides and the changelog. | Should | D |
+
+## 5. Traceability
+
+Each user story in [user-stories.md](user-stories.md) lists the requirements it depends on.

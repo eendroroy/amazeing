@@ -1,0 +1,10 @@
+# US-19. Keep the maze big
+
+[User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Display
+
+As any user, I want the view panel closed until I need it, so that the maze has the most
+room.
+
+- On first launch, the view panel is closed. **View** opens it and stays pressed while it is open. The app remembers my
+  choice.
+- Requirements: FR-VIS-1, FR-VIS-8.
