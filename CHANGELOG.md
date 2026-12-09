@@ -8,7 +8,7 @@
   `parchment-night` and `sage-night`, dark versions of `parchment` and `sage-day`.
 - `docs/themes.md`, a guide to the themes, the scheme file format and the contrast rules.
 - **Fill** beside **Size** on Build: about as many cells, in rows and columns that fill the canvas.
-- A view panel on the right with the theme, walls, heatmap and effects, in place of the **View** menu. **View** in the
+- A view panel on the right with the theme, effects, walls and heatmap, in place of the **View** menu. **View** in the
   menu bar or `V` opens and closes it, and the app remembers which. Themes show as preview cards and the heatmap as a
   three-way switch. On a narrow window the settings are a third tab of the bottom sheet.
 
@@ -30,6 +30,8 @@
 - Buttons are softer and rounder, raised on shadows instead of outlined. The chosen tool and each tab's main button
   are filled with the theme's accent, halfway between its start and goal colours, and each tool shows a dot in the
   colour it picks or paints. Build and Solve are a segmented control, and the menu bar's menus open just below it.
+- Effects take their size from the canvas instead of the cell count, so they look the same on every shape, size and
+  zoom, with a **Strength** slider in the view panel; only cells in their reach are redrawn.
 - Cells have slightly rounded corners, in the window and in exported SVG and PNG pictures, except with thin walls.
 - Panels, fields, buttons and menus take their colours from the theme's background instead of egui's grey, with
   slightly larger text, more room between widgets, faint outlines and menus on soft shadows.

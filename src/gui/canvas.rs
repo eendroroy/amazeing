@@ -2,8 +2,9 @@ use crate::cli::{self, ColorScheme, apart};
 use crate::engine::{Mark, Share};
 use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset, soften};
+use crate::gui::effects::Sizes;
 use crate::gui::hit_grid::{HitGrid, distance_to};
-use crate::gui::lighting::{EffectOptions, Light, deform, light_cell};
+use crate::gui::lighting::{EffectOptions, Light, Lit, MOST_BENT_CELLS};
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::svg::{blend, open_color};
@@ -84,6 +85,10 @@ pub(super) struct Canvas {
     polygons: Vec<Vec<Point>>,
     /// Each cell as drawn: its polygon with softened corners.
     shapes: Vec<Vec<Point>>,
+    /// The middle of each cell, in maze coordinates.
+    centres: Vec<Point>,
+    /// How wide a typical cell is, in maze units.
+    cell_size: f32,
     /// What is highlighted on every cell, row by row.
     marks: Vec<Option<Mark>>,
     /// Where the current paint stroke was last seen.
@@ -140,6 +145,11 @@ impl Canvas {
         let hit_grid = HitGrid::new(polygons.iter().map(Vec::as_slice), BORDER);
         let marks = vec![None; polygons.len()];
         let shapes = soften(&polygons, 1.0);
+        let centres = polygons
+            .iter()
+            .map(|polygon| if polygon.is_empty() { (0.0, 0.0) } else { centre(polygon) })
+            .collect();
+        let cell_size = typical_size(&polygons);
         Self {
             maze,
             marks,
@@ -148,6 +158,8 @@ impl Canvas {
             size: vec2(width as f32, height as f32),
             polygons,
             shapes,
+            centres,
+            cell_size,
             hit_grid,
             view: Viewport { scale: 1.0, offset: Vec2::ZERO },
             follow_fit: true,
@@ -364,7 +376,7 @@ impl Canvas {
 
     /// The middle of a cell, in maze coordinates.
     pub(super) fn centre_of(&self, node: Node) -> Point {
-        centre(&self.polygons[node.row * self.maze.cols() + node.col])
+        self.centres[node.row * self.maze.cols() + node.col]
     }
 
     pub(super) fn node(&self, row: usize, col: usize) -> Option<Node> {
@@ -448,14 +460,12 @@ impl Canvas {
 
         let painter = ui.painter_at(area);
         painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
-        painter.add(Shape::Mesh(match options.light {
-            Some(light) => Arc::new(
-                self.build_mesh(|point| self.to_screen(area.min, point), Some((&options.effects, light)))
-                    .mesh,
-            ),
+        let lit = options.light.map(|light| self.lit(&options.effects, light, area.size()));
+        painter.add(Shape::Mesh(match &lit {
+            Some(lit) => self.lit_mesh(area.min, lit),
             None => self.mesh(area.min),
         }));
-        if let Some(walls) = self.walls_shape(area.min, options) {
+        if let Some(walls) = self.walls_shape(area.min, options, lit.as_ref()) {
             painter.add(Shape::Mesh(walls));
         }
         if options.perimeter {
@@ -621,8 +631,7 @@ impl Canvas {
     }
 
     /// A triangle fan per cell; void cells are left to the background.
-    fn build_mesh(&self, place: impl Fn(Point) -> Pos2, light: Option<(&EffectOptions, Light)>) -> Painted {
-        let focus = light.map(|(_, light)| centre(&self.polygons[light.cell.row * self.maze.cols() + light.cell.col]));
+    fn build_mesh(&self, place: impl Fn(Point) -> Pos2) -> Painted {
         let mut mesh = Mesh::default();
         let mut cells = vec![(0, 0); self.polygons.len()];
         let mut corners = vec![];
@@ -630,12 +639,8 @@ impl Canvas {
             if !matches!(*cell, OPEN | BLOCK) {
                 continue;
             }
-            let mut fill = self.fill_of(index);
+            let fill = self.fill_of(index);
             corners.clone_from(self.thin.as_ref().map_or(polygon, |thin| &thin.outlines[index]));
-            if let (Some((effects, light)), Some(focus)) = (light, focus) {
-                let position = (index / self.maze.cols(), index % self.maze.cols());
-                fill = light_cell(effects, light, focus, position, fill, &mut corners);
-            }
             let base = mesh.vertices.len() as u32;
             mesh.vertices.extend(corners.iter().map(|&point| epaint::Vertex {
                 pos: place(point),
@@ -649,6 +654,63 @@ impl Canvas {
         Painted { mesh, cells }
     }
 
+    /// The light for this frame on a canvas of `area` points, with sizes from its shorter side.
+    fn lit<'a>(&self, effects: &'a EffectOptions, light: Light, area: Vec2) -> Lit<'a> {
+        let index = light.cell.row * self.maze.cols() + light.cell.col;
+        let sizes = Sizes::new(area.min_elem(), self.cell_size * self.view.scale, effects.strength);
+        let mut lit = Lit {
+            effects,
+            light,
+            sizes,
+            focus: self.centres.get(index).copied().unwrap_or_default(),
+            scale: self.view.scale,
+            bends: true,
+        };
+        lit.bends = self.in_reach(&lit).count() <= MOST_BENT_CELLS;
+        lit
+    }
+
+    /// The drawn cells any effect reaches.
+    fn in_reach<'a>(&'a self, lit: &'a Lit) -> impl Iterator<Item = usize> + 'a {
+        let reach = lit.reach();
+        let (fx, fy) = lit.focus;
+        let cells = self.world.as_ref().map(|world| world.cells.as_slice());
+        self.centres.iter().enumerate().filter_map(move |(index, &(x, y))| {
+            let drawn = cells.is_none_or(|cells| cells.get(index).is_some_and(|&(_, count)| count > 0));
+            (drawn && (x - fx).hypot(y - fy) <= reach).then_some(index)
+        })
+    }
+
+    /// The maze on screen with the light on: the cached drawing, dimmed by the torch, with only
+    /// the cells in the effects' reach drawn again.
+    fn lit_mesh(&mut self, origin: Pos2, lit: &Lit) -> Arc<Mesh> {
+        let base = self.mesh(origin);
+        let mut mesh = (*base).clone();
+        let ambient = lit.ambient();
+        if ambient < 1.0 {
+            for vertex in &mut mesh.vertices {
+                let [r, g, b, a] = vertex.color.to_array();
+                let dim = |channel: u8| (channel as f32 * ambient) as u8;
+                vertex.color = Color32::from_rgba_premultiplied(dim(r), dim(g), dim(b), a);
+            }
+        }
+        let Some(world) = &self.world else { return Arc::new(mesh) };
+        let mut corners = vec![];
+        for index in self.in_reach(lit) {
+            let (start, count) = world.cells[index];
+            corners.clone_from(self.thin.as_ref().map_or(&self.shapes[index], |thin| &thin.outlines[index]));
+            if corners.len() != count as usize {
+                continue;
+            }
+            let fill = lit.light_cell(self.centres[index], self.fill_of(index), &mut corners);
+            for (vertex, &point) in mesh.vertices[start as usize..(start + count) as usize].iter_mut().zip(&corners) {
+                vertex.pos = self.to_screen(origin, point);
+                vertex.color = fill;
+            }
+        }
+        Arc::new(mesh)
+    }
+
     /// The maze on screen: the mesh in maze coordinates, moved to where the view puts it.
     fn mesh(&mut self, origin: Pos2) -> Arc<Mesh> {
         if let Some((view, at, mesh)) = &self.mesh
@@ -659,7 +721,7 @@ impl Canvas {
         }
         let world = match self.world.take() {
             Some(world) => world,
-            None => self.build_mesh(|(x, y)| Pos2::new(x, y), None),
+            None => self.build_mesh(|(x, y)| Pos2::new(x, y)),
         };
         let mut mesh = world.mesh.clone();
         for vertex in &mut mesh.vertices {
@@ -672,11 +734,11 @@ impl Canvas {
     }
 
     /// The thin walls on screen, if walls are thin, kept while nothing moves and no light is on.
-    fn walls_shape(&mut self, origin: Pos2, options: &View) -> Option<Arc<Mesh>> {
+    fn walls_shape(&mut self, origin: Pos2, options: &View, lit: Option<&Lit>) -> Option<Arc<Mesh>> {
         self.thin.as_ref()?;
         let width = options.wall_width;
-        if let Some(light) = options.light {
-            return Some(Arc::new(self.build_walls(origin, width, Some((&options.effects, light)))));
+        if let Some(lit) = lit {
+            return Some(Arc::new(self.build_walls(origin, width, Some(lit))));
         }
         if let Some((view, at, drawn, mesh)) = &self.walls_mesh
             && *view == self.view
@@ -692,18 +754,20 @@ impl Canvas {
 
     /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved as
     /// the light moves its cell.
-    fn build_walls(&self, origin: Pos2, width: f32, light: Option<(&EffectOptions, Light)>) -> Mesh {
+    fn build_walls(&self, origin: Pos2, width: f32, lit: Option<&Lit>) -> Mesh {
         let mut mesh = Mesh::default();
         let Some(thin) = &self.thin else { return mesh };
-        let cols = self.maze.cols();
-        let focus = light.map(|(_, light)| self.centre_of(light.cell));
+        let reach = lit.map_or(0.0, Lit::reach);
         let width = (width * self.view.scale).max(1.0);
         let fill = color(self.scheme.color_block);
         for (index, segments) in thin.walls.iter().enumerate() {
             for &(a, b) in segments {
                 let mut ends = [a, b];
-                if let (Some((effects, light)), Some(focus)) = (light, focus) {
-                    deform(effects, light, focus, (index / cols, index % cols), &mut ends);
+                if let Some(lit) = lit {
+                    let centre = self.centres[index];
+                    if lit.distance(centre) <= reach * lit.scale {
+                        lit.deform(centre, &mut ends);
+                    }
                 }
                 bar(&mut mesh, self.to_screen(origin, ends[0]), self.to_screen(origin, ends[1]), width, fill);
             }
@@ -819,6 +883,28 @@ fn clip_ears(base: u32, corners: &[Point], indices: &mut Vec<u32>) {
     }
     if let [a, b, c] = left[..] {
         indices.extend([base + a as u32, base + b as u32, base + c as u32]);
+    }
+}
+
+/// How wide a typical cell is: the square root of the cells' mean area.
+fn typical_size(polygons: &[Vec<Point>]) -> f32 {
+    let areas: Vec<f32> = polygons
+        .iter()
+        .filter(|polygon| polygon.len() >= 3)
+        .map(|polygon| {
+            let twice: f32 = (0..polygon.len())
+                .map(|i| {
+                    let (a, b) = (polygon[i], polygon[(i + 1) % polygon.len()]);
+                    a.0 * b.1 - b.0 * a.1
+                })
+                .sum();
+            twice.abs() / 2.0
+        })
+        .collect();
+    if areas.is_empty() {
+        1.0
+    } else {
+        (areas.iter().sum::<f32>() / areas.len() as f32).sqrt()
     }
 }
 
@@ -956,16 +1042,16 @@ mod tests {
 
     /// The mesh on screen must be the one a fresh build would give, and so must the walls.
     fn assert_fresh(canvas: &mut Canvas, origin: Pos2, after: &str) {
-        let fresh = canvas.build_mesh(|point| canvas.to_screen(origin, point), None).mesh;
+        let fresh = canvas.build_mesh(|point| canvas.to_screen(origin, point)).mesh;
         let shown = canvas.mesh(origin);
         assert_eq!((&shown.vertices, &shown.indices), (&fresh.vertices, &fresh.indices), "after {after}");
         let Some(kept) = canvas.thin.as_ref().map(|thin| thin.walls.clone()) else {
             return;
         };
-        let shown = canvas.walls_shape(origin, &view()).unwrap();
+        let shown = canvas.walls_shape(origin, &view(), None).unwrap();
         canvas.refresh_walls(0..canvas.polygons.len());
         assert_eq!(kept, canvas.thin.as_ref().unwrap().walls, "walls after {after}");
-        let fresh = canvas.walls_shape(origin, &view()).unwrap();
+        let fresh = canvas.walls_shape(origin, &view(), None).unwrap();
         assert_eq!((&shown.vertices, &shown.indices), (&fresh.vertices, &fresh.indices), "wall bars after {after}");
     }
 
@@ -1069,7 +1155,7 @@ mod tests {
             assert!(!walls.is_empty(), "{shape}");
 
             // The canvas draws passages as their grown outlines and wall cells as the background.
-            let painted = canvas.build_mesh(|(x, y)| Pos2::new(x, y), None);
+            let painted = canvas.build_mesh(|(x, y)| Pos2::new(x, y));
             for (index, &(start, count)) in painted.cells.iter().enumerate().filter(|(_, cell)| cell.1 > 0) {
                 let vertices = &painted.mesh.vertices[start as usize..(start + count) as usize];
                 let corners: Vec<Point> = vertices.iter().map(|v| (v.pos.x, v.pos.y)).collect();
@@ -1180,18 +1266,18 @@ mod tests {
 
         // A new thickness draws the bars again, that thick.
         let thick = View { wall_width: 7.0, ..view() };
-        let before = canvas.walls_shape(Pos2::ZERO, &view()).unwrap();
-        let after = canvas.walls_shape(Pos2::ZERO, &thick).unwrap();
+        let before = canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap();
+        let after = canvas.walls_shape(Pos2::ZERO, &thick, None).unwrap();
         assert!(!Arc::ptr_eq(&before, &after));
         let across = |mesh: &Mesh| mesh.vertices[0].pos.distance(mesh.vertices[3].pos);
         assert!((across(&before) - walls::WALL_WIDTH).abs() < 0.01 && (across(&after) - 7.0).abs() < 0.01);
 
         // A solver's marks change no wall, so the bars on screen are kept.
-        let bars = canvas.walls_shape(Pos2::ZERO, &view()).unwrap();
+        let bars = canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap();
         canvas.apply(&[(canvas.node(0, 0).unwrap(), Mark::Path)]);
-        assert!(Arc::ptr_eq(&bars, &canvas.walls_shape(Pos2::ZERO, &view()).unwrap()));
+        assert!(Arc::ptr_eq(&bars, &canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap()));
         canvas.set_cell((0, 1), BLOCK);
-        assert!(!Arc::ptr_eq(&bars, &canvas.walls_shape(Pos2::ZERO, &view()).unwrap()));
+        assert!(!Arc::ptr_eq(&bars, &canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap()));
     }
 
     #[test]
@@ -1225,7 +1311,7 @@ mod tests {
                 / 2.0
         };
         let circle = Canvas::new(Maze::new(UnitShape::Circular, 4, 8, OPEN), &ColorScheme::default());
-        let mesh = circle.build_mesh(|(x, y)| Pos2::new(x, y), None).mesh;
+        let mesh = circle.build_mesh(|(x, y)| Pos2::new(x, y)).mesh;
         let covered = mesh
             .indices
             .chunks(3)
@@ -1249,7 +1335,7 @@ mod tests {
             let mut maze = Maze::new(shape, 3, 4, OPEN);
             maze.data[0][0] = VOID;
             let canvas = Canvas::new(maze, &ColorScheme::default());
-            let mesh = canvas.build_mesh(|(x, y)| Pos2::new(x, y), None).mesh;
+            let mesh = canvas.build_mesh(|(x, y)| Pos2::new(x, y)).mesh;
             let visible: usize = canvas.shapes[1..].iter().map(Vec::len).sum();
             assert_eq!(mesh.vertices.len(), visible, "{shape}");
             assert!(mesh.is_valid(), "{shape}");
@@ -1263,11 +1349,84 @@ mod tests {
                 time: 1.0,
                 glow: Color32::WHITE,
             };
-            let effects = EffectOptions::from_args(ArgEffect::value_variants());
-            let lit = canvas.build_mesh(|(x, y)| Pos2::new(x, y), Some((&effects, light))).mesh;
+            let effects = EffectOptions::from_args(ArgEffect::value_variants(), 1.0);
+            let mut canvas = canvas;
+            let lit = canvas.lit(&effects, light, vec2(200.0, 150.0));
+            let lit = canvas.lit_mesh(Pos2::ZERO, &lit);
             assert!(lit.is_valid(), "{shape}");
             assert_eq!(lit.vertices.len(), mesh.vertices.len(), "{shape}");
             assert_ne!(lit.vertices, mesh.vertices, "{shape}");
         }
+    }
+
+    /// A canvas of `side`² cells, fitted to a 600-point square, with the light on its middle cell.
+    fn lit_square(side: usize) -> Canvas {
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, side, side, OPEN), &ColorScheme::default());
+        canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
+        canvas
+    }
+
+    fn light_at(canvas: &Canvas, side: usize) -> Light {
+        Light {
+            cell: canvas.node(side / 2, side / 2).unwrap(),
+            time: 0.7,
+            glow: Color32::WHITE,
+        }
+    }
+
+    #[test]
+    fn effects_cover_the_same_share_of_the_canvas_at_any_cell_count() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Glow, ArgEffect::ChromaticWave], 1.0);
+        let shares: Vec<f32> = [10, 60]
+            .into_iter()
+            .map(|side| {
+                let canvas = lit_square(side);
+                let lit = canvas.lit(&effects, light_at(&canvas, side), vec2(600.0, 600.0));
+                canvas.in_reach(&lit).count() as f32 / (side * side) as f32
+            })
+            .collect();
+        assert!((shares[0] - shares[1]).abs() < 0.08, "share of cells in reach: {shares:?}");
+        assert!(shares[1] > 0.1 && shares[1] < 0.4, "{shares:?}");
+    }
+
+    #[test]
+    fn zooming_keeps_the_effects_size_on_screen() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch], 1.0);
+        let mut canvas = lit_square(30);
+        let light = light_at(&canvas, 30);
+        let before = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let (screen, cells) = (before.reach() * before.scale, canvas.in_reach(&before).count());
+        canvas.view.scale *= 2.0;
+        let after = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        assert!((after.reach() * after.scale - screen).abs() < 1e-3, "the same size on screen");
+        assert!(canvas.in_reach(&after).count() < cells / 2, "fewer, larger cells inside it");
+    }
+
+    #[test]
+    fn only_cells_in_reach_are_drawn_again() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Glow, ArgEffect::FishEye], 1.0);
+        let mut canvas = lit_square(40);
+        let plain = canvas.mesh(Pos2::ZERO);
+        let lit = canvas.lit(&effects, light_at(&canvas, 40), vec2(600.0, 600.0));
+        assert!(lit.bends);
+        let reached: std::collections::HashSet<usize> = canvas.in_reach(&lit).collect();
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        let world = canvas.world.as_ref().unwrap();
+        for (index, &(start, count)) in world.cells.iter().enumerate() {
+            let range = start as usize..(start + count) as usize;
+            if !reached.contains(&index) {
+                assert_eq!(drawn.vertices[range.clone()], plain.vertices[range], "cell {index} is out of reach");
+            }
+        }
+        assert!(reached.len() < world.cells.len() / 2);
+    }
+
+    #[test]
+    fn too_many_cells_in_reach_keep_cells_still() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::ShockwavePulse], 2.0);
+        let canvas = lit_square(400);
+        let lit = canvas.lit(&effects, light_at(&canvas, 400), vec2(600.0, 600.0));
+        assert!(canvas.in_reach(&lit).count() > MOST_BENT_CELLS);
+        assert!(!lit.bends, "only colours change");
     }
 }

@@ -6,6 +6,7 @@ use super::{App, look, themes};
 use crate::cli::{ArgEffect, ColorScheme};
 use crate::engine::HeatKind;
 use crate::geometry::walls::WALL_WIDTHS;
+use crate::gui::effects::STRENGTHS;
 use clap::ValueEnum;
 use eframe::egui::{self, Color32, CornerRadius, Sense, Stroke, StrokeKind, vec2};
 
@@ -45,17 +46,23 @@ impl App {
     pub(super) fn view_sections(&mut self, ui: &mut egui::Ui) {
         // Room for the first card's hover outline, which the scroll area would otherwise clip.
         ui.add_space(3.0);
-        heading(ui, "Theme");
-        self.theme_section(ui);
+        egui::CollapsingHeader::new(egui::RichText::new("Theme").strong())
+            .id_salt("view-theme")
+            .default_open(true)
+            .show_unindented(ui, |ui| self.theme_section(ui));
+        ui.add_space(6.0);
+        egui::CollapsingHeader::new(egui::RichText::new("Effects").strong())
+            .id_salt("view-effects")
+            .default_open(true)
+            .show_unindented(ui, |ui| self.effects_section(ui))
+            .header_response
+            .on_hover_text("Shown while a run is watched, and not while comparing solvers");
         ui.add_space(6.0);
         heading(ui, "Walls");
         self.walls_section(ui);
         ui.add_space(6.0);
         heading(ui, "Heatmap");
         self.heatmap_section(ui);
-        ui.add_space(6.0);
-        heading(ui, "Effects").on_hover_text("Shown while a run is watched, and not while comparing solvers");
-        self.effects_section(ui);
     }
 
     /// A card per theme, `custom` first when there is one.
@@ -109,6 +116,15 @@ impl App {
     }
 
     fn effects_section(&mut self, ui: &mut egui::Ui) {
+        ui.add(
+            egui::Slider::new(&mut self.style.effect_strength, STRENGTHS)
+                .step_by(0.1)
+                .text("Strength"),
+        )
+        .on_hover_text(
+            "How far the effects reach and how strong they are. Their size follows the canvas, not the cells; \
+                 with very many cells in reach, the ones that move cells pause",
+        );
         for effect in ArgEffect::value_variants() {
             let mut on = self.style.effects.0.contains(effect);
             if ui.checkbox(&mut on, effect.to_string()).changed() {

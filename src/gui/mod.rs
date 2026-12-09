@@ -211,6 +211,8 @@ struct Style {
     theme: String,
     scheme: ColorScheme,
     effects: Effects,
+    /// How large and strong the effects are; 1 is as designed.
+    effect_strength: f32,
     show_perimeter: bool,
     /// Passages drawn as cells and walls as lines between them.
     thin_walls: bool,
@@ -305,6 +307,7 @@ impl App {
                 theme: theme.to_owned(),
                 scheme,
                 effects: Effects::default(),
+                effect_strength: 1.0,
                 show_perimeter: false,
                 thin_walls: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
@@ -697,6 +700,7 @@ impl App {
         Look {
             theme: self.style.theme.clone(),
             effects: self.style.effects.clone(),
+            effect_strength: self.style.effect_strength,
             speed: self.forms.speed,
             perimeter: self.style.show_perimeter,
             thin_walls: self.style.thin_walls,
@@ -718,6 +722,7 @@ impl App {
                 self.forms.solve = solve;
                 self.set_theme(&look.theme);
                 self.style.effects = look.effects;
+                self.style.effect_strength = look.effect_strength;
                 self.forms.speed = look.speed;
                 self.style.show_perimeter = look.perimeter;
                 self.style.thin_walls = look.thin_walls;
@@ -1059,7 +1064,7 @@ impl App {
             thin_walls: self.style.thin_walls,
             wall_width: self.style.wall_width,
             painting: self.drags_cells(),
-            effects: self.style.effects.options(),
+            effects: self.style.effects.options(self.style.effect_strength),
             light: self
                 .session
                 .as_ref()
@@ -1296,7 +1301,7 @@ mod tests {
             thin_walls: true,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             painting: false,
-            effects: app.style.effects.options(),
+            effects: app.style.effects.options(app.style.effect_strength),
             light: None,
             pins: app.session.as_ref().map(Session::pins).unwrap_or_default(),
         };
@@ -1340,7 +1345,7 @@ mod tests {
             thin_walls: false,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             painting: false,
-            effects: app.style.effects.options(),
+            effects: app.style.effects.options(app.style.effect_strength),
             light: None,
             pins: app.session.as_ref().map(Session::pins).unwrap_or_default(),
         };

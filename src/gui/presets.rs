@@ -3,6 +3,7 @@
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::file::write_bytes;
 use crate::geometry::walls::{WALL_WIDTH, WALL_WIDTHS};
+use crate::gui::effects::STRENGTHS;
 use crate::gui::forms::{CreateForm, MAX_SIDE, SolveForm};
 use crate::gui::lighting::Effects;
 use crate::maze::UnitShape;
@@ -17,6 +18,8 @@ use std::str::FromStr;
 pub(super) struct Look {
     pub(super) theme: String,
     pub(super) effects: Effects,
+    /// How large and strong the effects are; 1 is as designed.
+    pub(super) effect_strength: f32,
     pub(super) speed: f32,
     pub(super) perimeter: bool,
     pub(super) thin_walls: bool,
@@ -54,6 +57,9 @@ struct Preset {
     max_paths: usize,
     theme: String,
     effects: Vec<String>,
+    // Missing from presets saved before effects had a strength.
+    #[serde(default)]
+    effect_strength: Option<f32>,
     speed: f32,
     perimeter: bool,
     // Missing from presets saved before thin walls.
@@ -182,6 +188,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         max_paths: solve.max_paths,
         theme: look.theme.clone(),
         effects: look.effects.0.iter().map(name_of).collect(),
+        effect_strength: Some(look.effect_strength),
         speed: look.speed,
         perimeter: look.perimeter,
         thin_walls: look.thin_walls,
@@ -244,6 +251,10 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
     let look = Look {
         theme: preset.theme,
         effects: Effects(effects),
+        effect_strength: preset
+            .effect_strength
+            .filter(|strength| STRENGTHS.contains(strength))
+            .unwrap_or(1.0),
         speed: if preset.speed.is_finite() { preset.speed } else { 200.0 },
         perimeter: preset.perimeter,
         thin_walls: preset.thin_walls,
@@ -288,6 +299,7 @@ mod tests {
         let look = Look {
             theme: "parchment-night".to_owned(),
             effects: Effects(vec![ArgEffect::FishEye, ArgEffect::Torch]),
+            effect_strength: 1.5,
             speed: 50.0,
             perimeter: true,
             thin_walls: true,
@@ -321,6 +333,7 @@ mod tests {
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment-night", 50.0, true));
         assert_eq!(look_read.effects.0, look.effects.0);
+        assert_eq!(look_read.effect_strength, look.effect_strength);
 
         let mask = folder.join("mask.png");
         image::RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 0, 255]))

@@ -17,7 +17,7 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
 - **Side panel** (left): the **Build** and **Solve** tabs, each with its main button at the bottom.
 - **Tools** (beside the panel): what a click or drag on the maze does.
 - **Canvas** (centre): the maze.
-- **View panel** (right): theme, walls, heatmap and effects. **View** or `V` opens and closes it, and dragging its
+- **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
   edge resizes or closes it; the app remembers whether it was open.
 - **Hint, playback and status** (bottom): what the current tool will do, pause, reset, speed, step count and messages,
   then the shape, size, zoom and the cell under the pointer (as `row,column`, counted from 0). On a narrow window the
@@ -209,7 +209,9 @@ The view panel holds these, in four sections:
   (3 by default).
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
 - **Effects:** `torch`, `fish-eye`, `glow`, `shockwave-pulse`, `gravity-well`, `chromatic-wave`. They can be
-  combined and apply while an animation runs.
+  combined and apply while an animation runs. Their size follows the canvas, not the cell count, so they look the same
+  on every shape, maze size and zoom. **Strength** (0.5 to 2.0) makes them weaker or stronger and is kept in presets.
+  When more than 20,000 cells are in reach, cells stay still and only their colours change.
 - **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and view settings; click a name to
   load it. Saving under the same name replaces it. Names may use letters, digits, spaces, `-` and `_`.
 
