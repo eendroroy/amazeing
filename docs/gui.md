@@ -12,14 +12,16 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
 
 ## The window
 
-- **Menu bar** (top): the **File** and **Edit** menus, the **View** button, the maze's file name (`Untitled` until it
-  is saved, marked `(unsaved)` while it has changes), **Fit** and **?** (shortcuts).
+- **Menu bar** (top): the **File** and **Edit** menus and the maze's file name (`Untitled` until it is saved, marked
+  `(unsaved)` while it has changes) on the left; **View**, **Fit** and **?** (shortcuts) on the right. **View** stays
+  pressed while the view panel is open.
 - **Side panel** (left): the **Build** and **Solve** tabs, each with its main button at the bottom.
-- **Tools** (a row along the top of the canvas): what a click or drag on the maze does.
+- **Tools** (a row along the top of the canvas): what a click or drag on the maze does, in two groups: **Start** and
+  **Goal**, then the drawing tools on Build. The chosen tool is lit.
 - **Canvas** (centre): the maze.
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
-  edge resizes or closes it; the app remembers whether it was open.
-- **Playback and status** (bottom): pause, back, step, reset, speed, how long the run has been watched and messages
+  edge resizes or closes it. It starts closed; the app remembers whether you left it open.
+- **Playback and status** (bottom): pause, **< Back**, **Step >**, reset, speed, how long the run has been watched and messages
   (each button's key is in its tooltip), ending with the hint, what the current tool will do; when the row is short
   the hint is cut, and hovering it shows it whole. The status row below gives the shape and size, the seed behind a
   generated maze, its dead ends and loops, then the step of a watched run or the solve's route, visited cells, cost
@@ -69,7 +71,7 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
    gets a little over twice the columns, to cover the same area.
 2. Choose a **Method**. The list is grouped, and those that cannot work on the grid are greyed, with the reason:
 
-   | Generator | Extra settings, under **More options** |
+   | Generator | Extra settings (Heuristic under **Method**, the rest under **More options**) |
    |---|---|
    | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`, `cellular`, `mazectric`, `spiral`, `unicursal` | none |
    | `growing-tree`, `growing-forest` | Newest (the mix) |
@@ -214,9 +216,9 @@ Opening another maze or closing the window asks before discarding unsaved change
 The view panel holds these, in four sections:
 
 - **Theme:** a strip per theme, two to a row, showing on its background its open, wall, start, goal, route and
-  visited colours; click one to use it. Three rows show at a time and the rest scroll. The line below names the theme
-  under the pointer (or keyboard focus), otherwise the chosen one. Closed, the section's title shows the chosen
-  theme's strip and name. Thirteen built-in dark themes, plus `custom` first when you start with `--colors`. With a light custom scheme the
+  visited colours, with its name above; click one to use it. Four rows show at a time and the rest scroll.
+  **Colours…** below opens a window listing every colour of the chosen theme, what it paints and, on hover, its hex
+  value. Closed, the section's title shows the chosen theme's strip and name. Thirteen built-in dark themes, plus `custom` first when you start with `--colors`. With a light custom scheme the
   panels and menus turn light too. [Themes](themes.md) shows each one.
 - **Walls ▸ Perimeter** draws the maze's border.
 - **Walls ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
@@ -240,14 +242,14 @@ The view panel holds these, in four sections:
     seconds.
   - **Pop:** newly carved or visited cells grow from smaller to full size.
   - **Reveal:** cells the run has not reached yet sit dimmed toward the background, until the run ends.
-  - **Flow:** a bright band travels along the found route from start to goal, again and again, and keeps going after
-    the solve while the route is shown.
+  - **Flow:** a bright band travels along the found route from start to goal, again and again. After the solve it goes
+    on for two seconds, then fades out over one.
   - **Frontier:** the visited cells beside open ground not yet reached, where a solve may grow next, glow softly. A
     generation has no frontier to show, so it is left out while generating.
   - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
 
   Effects follow the run's time: pausing freezes them, and **Step** moves them on by one step. The effects that end
-  with a run come in over 0.2 seconds as it starts and go over 0.2 seconds as it ends; **Flow**, the ripples and the
+  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends; **Flow**, the ripples and the
   burst or sweep keep their own time. With **Thin walls**, the walls take the light and the colour ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
