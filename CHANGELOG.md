@@ -22,6 +22,7 @@
 - Share codes, with **Share code** and **Code…**.
 - The **New blank grid** button on Build; changing the shape or size still shows a blank grid to draw on.
 - The **Pan** tool; with **Start** or **Goal**, a drag already pans.
+- The `gravity-well` effect, which shrank the cells being watched; a preset that has it loads with no lens.
 
 ### Changed
 
@@ -32,6 +33,13 @@
   colour it picks or paints. Build and Solve are a segmented control, and the menu bar's menus open just below it.
 - Effects take their size from the canvas instead of the cell count, so they look the same on every shape, size and
   zoom, with a **Strength** slider in the view panel; only cells in their reach are redrawn.
+- Three effect controls replace the six effect checkboxes: **Light** (Off, Torch, Glow), **Lens** (Off, Magnify) and
+  **Ripple** (Off, Colour, Shape). Presets save them as `torch`, `glow`, `magnify`, `ripple-colour` and
+  `ripple-shape`; the old names `fish-eye`, `chromatic-wave` and `shockwave-pulse` still load as `magnify`,
+  `ripple-colour` and `ripple-shape`. An old preset with both torch and glow, or both ripples, keeps the one listed
+  last.
+- The torch fades distant cells toward the theme's background instead of darkening them, so dark themes keep their
+  contrast, and the glow tints toward the theme's accent instead of the visiting colour.
 - Cells have slightly rounded corners, in the window and in exported SVG and PNG pictures, except with thin walls.
 - Panels, fields, buttons and menus take their colours from the theme's background instead of egui's grey, with
   slightly larger text, more room between widgets, faint outlines and menus on soft shadows.

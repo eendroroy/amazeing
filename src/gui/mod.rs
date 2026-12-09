@@ -699,7 +699,7 @@ impl App {
     fn look(&self) -> Look {
         Look {
             theme: self.style.theme.clone(),
-            effects: self.style.effects.clone(),
+            effects: self.style.effects,
             effect_strength: self.style.effect_strength,
             speed: self.forms.speed,
             perimeter: self.style.show_perimeter,
@@ -1069,11 +1069,12 @@ impl App {
                 .session
                 .as_ref()
                 .and_then(Session::focus)
-                .filter(|_| !self.style.effects.0.is_empty())
+                .filter(|_| self.style.effects.any())
                 .map(|cell| Light {
                     cell,
                     time: ui.input(|i| i.time) as f32,
-                    glow: canvas::color(self.style.scheme.color_visiting_peak),
+                    glow: look::accent(&self.style.scheme),
+                    background: canvas::color(self.style.scheme.color_bg),
                 }),
             pins: self.session.as_ref().map(Session::pins).unwrap_or_default(),
         };

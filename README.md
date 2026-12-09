@@ -99,12 +99,10 @@ Every theme passes the same rules ([listed in full](docs/themes.md#contrast-rule
 - the visiting trail, its peak, the path and the ends each stand apart from passages, visited cells and one another;
 - mud and water differ from passages and from each other, and the heatmap's ends differ from walls and from each other.
 
-Effects modify displayed colour and geometry while an animation runs. The effects compose:
-torch and glow shape the frontier's light and tint, chromatic wave adds soft moving brightness rings, and the
-fish-eye, gravity-well, and shockwave combine into one bounded deformation instead of overwriting one another.
-For a restrained animated look, try chromatic wave with fish-eye.
-Glow and luminance effects are deliberately softened to preserve cell and path contrast; color schemes remain
-unchanged when effects are disabled.
+Effects change the displayed colour and shape of the cells around the newest cell while an animation runs. Three
+controls combine: **Light** (a torch that fades distant cells toward the background, or a glow in the theme's accent),
+**Lens** (magnify) and **Ripple** (rings of colour, or rings that push cells aside). For a restrained animated look,
+try a colour ripple with magnify. Color schemes are unchanged when effects are off.
 Custom TOML schemes need the ten base fields; mud, water and the heatmap's ends are optional.
 
 The offline [color scheme generator](assets/scheme-generator.html) previews all palette colors in an animated

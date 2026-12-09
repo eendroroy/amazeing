@@ -1,5 +1,6 @@
 //! Named sets of settings, kept as TOML files in the user's configuration folder.
 
+use crate::cli::ArgEffect;
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::file::write_bytes;
 use crate::geometry::walls::{WALL_WIDTH, WALL_WIDTHS};
@@ -187,7 +188,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         all_paths: solve.all_paths,
         max_paths: solve.max_paths,
         theme: look.theme.clone(),
-        effects: look.effects.0.iter().map(name_of).collect(),
+        effects: look.effects.names().iter().map(name_of).collect(),
         effect_strength: Some(look.effect_strength),
         speed: look.speed,
         perimeter: look.perimeter,
@@ -242,7 +243,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         max_paths: preset.max_paths.max(1),
         heatmap: preset.heatmap.as_deref().map(parse).transpose().map_err(invalid)?,
     };
-    let effects = preset
+    let effects: Vec<ArgEffect> = preset
         .effects
         .iter()
         .map(|e| parse(e))
@@ -250,7 +251,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         .map_err(invalid)?;
     let look = Look {
         theme: preset.theme,
-        effects: Effects(effects),
+        effects: Effects::from_names(&effects),
         effect_strength: preset
             .effect_strength
             .filter(|strength| STRENGTHS.contains(strength))
@@ -270,8 +271,8 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::ArgEffect;
     use crate::engine::{GeneratorKind, HeatKind, SolverKind};
+    use crate::gui::lighting::{Lamp, Lens, Ripple};
 
     #[test]
     fn presets_round_trip_and_reject_bad_input() {
@@ -298,7 +299,11 @@ mod tests {
         };
         let look = Look {
             theme: "parchment-night".to_owned(),
-            effects: Effects(vec![ArgEffect::FishEye, ArgEffect::Torch]),
+            effects: Effects {
+                light: Lamp::Torch,
+                lens: Lens::Magnify,
+                ripple: Ripple::Off,
+            },
             effect_strength: 1.5,
             speed: 50.0,
             perimeter: true,
@@ -332,7 +337,29 @@ mod tests {
         assert_eq!((create_old.seed, create_old.keep_seed), (0, false));
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment-night", 50.0, true));
-        assert_eq!(look_read.effects.0, look.effects.0);
+        assert_eq!(look_read.effects, look.effects);
+        assert!(saved.contains("effects = [\"torch\", \"magnify\"]"), "{saved}");
+        let renamed = [
+            (r#"["fish-eye", "chromatic-wave"]"#, (Lamp::Off, Lens::Magnify, Ripple::Colour)),
+            (r#"["gravity-well"]"#, (Lamp::Off, Lens::Off, Ripple::Off)),
+            (r#"["fe", "gw"]"#, (Lamp::Off, Lens::Magnify, Ripple::Off)),
+            (r#"["torch", "glow", "chromatic-wave", "shockwave-pulse"]"#, (Lamp::Glow, Lens::Off, Ripple::Shape)),
+        ];
+        for (names, (light, lens, ripple)) in renamed {
+            let old: String = saved
+                .lines()
+                .map(|l| {
+                    if l.starts_with("effects =") {
+                        format!("effects = {names}\n")
+                    } else {
+                        format!("{l}\n")
+                    }
+                })
+                .collect();
+            fs::write(folder.join("renamed.toml"), old).unwrap();
+            let effects = load(&folder, "renamed").unwrap().2.effects;
+            assert_eq!(effects, Effects { light, lens, ripple }, "{names}");
+        }
         assert_eq!(look_read.effect_strength, look.effect_strength);
 
         let mask = folder.join("mask.png");

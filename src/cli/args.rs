@@ -285,43 +285,41 @@ impl Display for ArgHeuristic {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, ValueEnum)]
+/// The effect names kept in presets. Each picks one of the three effect controls: Light (torch,
+/// glow), Lens (magnify) and Ripple (colour, shape). The names before the three controls still
+/// load: `fish-eye`, `chromatic-wave` and `shockwave-pulse` as their new names, and `gravity-well`
+/// as no lens.
+#[derive(Debug, Clone, Copy, PartialEq, ValueEnum)]
 pub enum ArgEffect {
-    /// Torch-light effect: the visiting frontier illuminates nearby cells,
-    /// with brightness falling off as distance grows.
+    /// Light ▸ torch: cells fade toward the background away from the newest cell.
     #[clap(alias = "t")]
     Torch,
-    /// Fish-eye zoom effect: the visiting frontier is gently magnified; the
-    /// bounded deformation composes with the other geometry effects.
-    #[clap(alias = "fe")]
-    FishEye,
-    /// Glow effect: the visiting-peak color bleeds / glows onto nearby
-    /// cells, with the tint intensity falling off smoothly with distance.
+    /// Light ▸ glow: cells near the newest cell take on the theme accent.
     #[clap(alias = "g")]
     Glow,
-    /// Shockwave-pulse effect: a restrained animated radial ripple emanates
-    /// from the visiting frontier and fades with distance.
-    #[clap(alias = "sp")]
-    ShockwavePulse,
-    /// Gravity-well effect: vertices near the visiting frontier are gently
-    /// pulled inward; the bounded deformation composes with other geometry effects.
-    #[clap(alias = "gw")]
+    /// Lens ▸ magnify: cells near the newest cell are drawn a little larger.
+    #[clap(aliases = ["fish-eye", "fe"])]
+    Magnify,
+    /// Ripple ▸ colour: soft rings of light and shade travel out from the newest cell.
+    #[clap(aliases = ["chromatic-wave", "cw"])]
+    RippleColour,
+    /// Ripple ▸ shape: rings travel out from the newest cell, pushing cells gently aside.
+    #[clap(aliases = ["shockwave-pulse", "sp"])]
+    RippleShape,
+    /// Removed: it shrank the cells being watched. Still loads, as no lens.
+    #[clap(alias = "gw", hide = true)]
     GravityWell,
-    /// Chromatic-wave effect: soft animated brightness rings radiate outward
-    /// from the visiting frontier and fade with distance — no vertex displacement.
-    #[clap(alias = "cw")]
-    ChromaticWave,
 }
 
 impl Display for ArgEffect {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ArgEffect::Torch => write!(f, "torch"),
-            ArgEffect::FishEye => write!(f, "fish-eye"),
             ArgEffect::Glow => write!(f, "glow"),
-            ArgEffect::ShockwavePulse => write!(f, "shockwave-pulse"),
+            ArgEffect::Magnify => write!(f, "magnify"),
+            ArgEffect::RippleColour => write!(f, "ripple-colour"),
+            ArgEffect::RippleShape => write!(f, "ripple-shape"),
             ArgEffect::GravityWell => write!(f, "gravity-well"),
-            ArgEffect::ChromaticWave => write!(f, "chromatic-wave"),
         }
     }
 }

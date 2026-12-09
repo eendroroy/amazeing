@@ -8,9 +8,10 @@ use std::ops::RangeInclusive;
 
 /// How far the torch reaches, as a share of the canvas's shorter side.
 const TORCH_REACH: f32 = 0.30;
-/// How bright cells beyond the torch stay (0 = black, 1 = untouched), at strength 1.
+/// How much of their own colour cells beyond the torch keep, the rest being the background
+/// (0 = background, 1 = untouched), at strength 1.
 const TORCH_AMBIENT: f32 = 0.62;
-/// The darkest the torch may leave distant cells, however strong.
+/// The least of their own colour the torch may leave distant cells, however strong.
 const DARKEST_AMBIENT: f32 = 0.2;
 
 /// How far the glow reaches, as a share of the canvas's shorter side.
@@ -24,10 +25,8 @@ const GLOW_MOST: f32 = 0.8;
 
 /// How far the lens reaches, as a share of the canvas's shorter side.
 const LENS_REACH: f32 = 0.12;
-/// How much larger the fish-eye draws the lit cell, at strength 1.
+/// How much larger the lens draws the lit cell, at strength 1.
 const ZOOM_STRENGTH: f32 = 0.12;
-/// How much smaller the gravity well draws the lit cell, at strength 1.
-const GRAVITY_WELL_STRENGTH: f32 = 0.10;
 /// Cells grow or shrink by at most this factor, so the gaps between them survive.
 const SCALE_LIMITS: RangeInclusive<f32> = 0.88..=1.12;
 
@@ -37,12 +36,12 @@ const RIPPLE_REACH: f32 = 0.25;
 const WAVELENGTH: f32 = 0.06;
 /// How fast ripples travel, in shares of the canvas's shorter side per second.
 const RIPPLE_SPEED: f32 = 0.4;
-/// How far the shockwave pushes cells at its crest, as a share of the canvas's shorter side.
+/// How far the shape ripple pushes cells at its crest, as a share of the canvas's shorter side.
 const RIPPLE_PUSH: f32 = 0.01;
-/// The shockwave never pushes a cell further than this share of a cell.
+/// The shape ripple never pushes a cell further than this share of a cell.
 const PUSH_CELLS: f32 = 0.35;
-/// How much the chromatic wave brightens or darkens at its crest, at strength 1.
-const CHROMATIC_WAVE_AMPLITUDE: f32 = 0.18;
+/// How much the colour ripple brightens or darkens at its crest, at strength 1.
+const COLOUR_RIPPLE_AMPLITUDE: f32 = 0.18;
 
 /// The strengths offered: half as large and strong as usual, up to twice.
 pub(crate) const STRENGTHS: RangeInclusive<f32> = 0.5..=2.0;
@@ -99,19 +98,16 @@ pub(crate) fn geometry_deformation(
     distance: f32,
     seconds: f32,
     sizes: &Sizes,
-    fisheye: bool,
-    gravity_well: bool,
-    shockwave: bool,
+    magnify: bool,
+    shape_ripple: bool,
 ) -> (f32, f32) {
-    let mut scale = 1.0;
-    if fisheye {
-        scale += ZOOM_STRENGTH * sizes.strength * smooth_falloff(distance, sizes.lens);
-    }
-    if gravity_well {
-        scale -= GRAVITY_WELL_STRENGTH * sizes.strength * smooth_falloff(distance, sizes.lens);
-    }
+    let scale = if magnify {
+        1.0 + ZOOM_STRENGTH * sizes.strength * smooth_falloff(distance, sizes.lens)
+    } else {
+        1.0
+    };
     let scale = scale.clamp(*SCALE_LIMITS.start(), *SCALE_LIMITS.end());
-    let push = if shockwave {
+    let push = if shape_ripple {
         sizes.phase(distance, seconds).sin() * sizes.push * smooth_falloff(distance, sizes.ripple)
     } else {
         0.0
@@ -124,46 +120,53 @@ pub(crate) fn geometry_deformation(
 pub(crate) struct Tints {
     pub(crate) torch: bool,
     pub(crate) glow: bool,
-    pub(crate) chromatic_wave: bool,
+    pub(crate) colour_ripple: bool,
 }
 
-/// The colour of a cell `distance` points from the lit cell, from its own colour `base` and the
-/// glow colour `source`.
+/// The colour of a cell `distance` points from the lit cell, from its own colour `base`, the glow
+/// colour `source` and the `background` the torch fades toward.
 pub(crate) fn color_effect(
     base: [u8; 4],
     source: [u8; 3],
+    background: [u8; 3],
     distance: f32,
     seconds: f32,
     sizes: &Sizes,
-    Tints { torch, glow, chromatic_wave }: Tints,
+    Tints { torch, glow, colour_ripple }: Tints,
 ) -> [u8; 4] {
     let tint = if glow {
         (GLOW_PEAK * sizes.strength).min(GLOW_MOST) * smooth_falloff(distance, sizes.glow)
     } else {
         0.0
     };
-    let brightness = if torch {
+    let lit = if torch {
         let ambient = ambient(sizes);
         ambient + (1.0 - ambient) * smooth_falloff(distance, sizes.torch)
     } else {
         1.0
     };
-    let wave = if chromatic_wave {
-        let amplitude = CHROMATIC_WAVE_AMPLITUDE * sizes.strength;
+    let wave = if colour_ripple {
+        let amplitude = COLOUR_RIPPLE_AMPLITUDE * sizes.strength;
         1.0 + amplitude * sizes.phase(distance, seconds).sin() * smooth_falloff(distance, sizes.ripple)
     } else {
         1.0
     };
-    let factor = brightness * wave;
     let mix = |channel: usize| {
-        ((base[channel] as f32 * (1.0 - tint) + source[channel] as f32 * tint) * factor).clamp(0.0, 255.0) as u8
+        let tinted = base[channel] as f32 * (1.0 - tint) + source[channel] as f32 * tint;
+        let faded = fade(tinted, background[channel], lit);
+        (faded * wave).clamp(0.0, 255.0) as u8
     };
     [mix(0), mix(1), mix(2), base[3]]
 }
 
-/// How bright the torch leaves cells beyond its reach.
+/// How much of their own colour the torch leaves cells beyond its reach.
 pub(crate) fn ambient(sizes: &Sizes) -> f32 {
     (1.0 - (1.0 - TORCH_AMBIENT) * sizes.strength).max(DARKEST_AMBIENT)
+}
+
+/// A colour channel moved toward the background's, keeping `kept` of its own (1 = untouched).
+pub(crate) fn fade(channel: f32, background: u8, kept: f32) -> f32 {
+    background as f32 + (channel - background as f32) * kept
 }
 
 #[cfg(test)]
@@ -204,13 +207,13 @@ mod tests {
 
     #[test]
     fn geometry_effects_compose_and_stay_bounded() {
-        let (scale, _) = geometry_deformation(0.0, 0.5, &sizes(), true, true, false);
-        assert!((scale - (1.0 + ZOOM_STRENGTH - GRAVITY_WELL_STRENGTH)).abs() < 1e-6);
+        let (scale, _) = geometry_deformation(0.0, 0.5, &sizes(), true, false);
+        assert!((scale - (1.0 + ZOOM_STRENGTH)).abs() < 1e-6);
         for strength in [0.5, 1.0, 2.0] {
             let sizes = Sizes::new(SIDE, 20.0, strength);
             for distance in [0.0, 10.0, 50.0, 150.0, 1000.0] {
                 for seconds in [0.0, 1.0, 10.0] {
-                    let (scale, push) = geometry_deformation(distance, seconds, &sizes, true, true, true);
+                    let (scale, push) = geometry_deformation(distance, seconds, &sizes, true, true);
                     assert!(SCALE_LIMITS.contains(&scale));
                     assert!(push.abs() <= sizes.push + 1e-6);
                 }
@@ -222,18 +225,19 @@ mod tests {
     fn effects_end_at_their_reach() {
         let sizes = sizes();
         let beyond = sizes.torch.max(sizes.ripple).max(sizes.lens) + 1.0;
-        assert_eq!(geometry_deformation(beyond, 0.3, &sizes, true, true, true), (1.0, 0.0));
+        assert_eq!(geometry_deformation(beyond, 0.3, &sizes, true, true), (1.0, 0.0));
         let base = [80, 120, 200, 255];
         assert_eq!(
             color_effect(
                 base,
                 [255, 0, 0],
+                [0, 0, 0],
                 beyond,
                 0.3,
                 &sizes,
                 Tints {
                     glow: true,
-                    chromatic_wave: true,
+                    colour_ripple: true,
                     ..Tints::default()
                 }
             ),
@@ -253,9 +257,31 @@ mod tests {
     fn color_effects_preserve_base_when_disabled_and_alpha_when_enabled() {
         let base = [80, 120, 200, 255];
         let source = [255, 220, 160];
-        assert_eq!(color_effect(base, source, 2.0, 0.0, &sizes(), Tints::default()), base);
-        let tinted = color_effect(base, source, 0.0, 0.5, &sizes(), Tints { glow: true, ..Tints::default() });
+        assert_eq!(color_effect(base, source, [0; 3], 2.0, 0.0, &sizes(), Tints::default()), base);
+        let tinted = color_effect(base, source, [0; 3], 0.0, 0.5, &sizes(), Tints { glow: true, ..Tints::default() });
         assert_eq!(tinted[0], (base[0] as f32 * (1.0 - GLOW_PEAK) + source[0] as f32 * GLOW_PEAK) as u8);
         assert_eq!(tinted[3], base[3]);
+    }
+
+    #[test]
+    fn torch_fades_toward_the_background() {
+        let sizes = sizes();
+        let (base, background) = ([200, 100, 50, 255], [20, 30, 40]);
+        let torch = Tints {
+            torch: true,
+            ..Tints::default()
+        };
+        assert_eq!(
+            color_effect(base, [0; 3], background, 0.0, 0.0, &sizes, torch),
+            base,
+            "the lit cell keeps its colour"
+        );
+        let far = color_effect(base, [0; 3], background, sizes.torch + 1.0, 0.0, &sizes, torch);
+        let kept = ambient(&sizes);
+        for channel in 0..3 {
+            let expected = fade(base[channel] as f32, background[channel], kept) as u8;
+            assert_eq!(far[channel], expected, "channel {channel}");
+            assert!(far[channel] > (base[channel] as f32 * kept) as u8 || base[channel] <= background[channel]);
+        }
     }
 }

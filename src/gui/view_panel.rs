@@ -3,11 +3,11 @@
 
 use super::canvas::color;
 use super::{App, look, themes};
-use crate::cli::{ArgEffect, ColorScheme};
+use crate::cli::ColorScheme;
 use crate::engine::HeatKind;
 use crate::geometry::walls::WALL_WIDTHS;
 use crate::gui::effects::STRENGTHS;
-use clap::ValueEnum;
+use crate::gui::lighting::{Lamp, Lens, Ripple};
 use eframe::egui::{self, Color32, CornerRadius, Sense, Stroke, StrokeKind, vec2};
 
 /// How wide the view panel starts, in points.
@@ -125,17 +125,39 @@ impl App {
             "How far the effects reach and how strong they are. Their size follows the canvas, not the cells; \
                  with very many cells in reach, the ones that move cells pause",
         );
-        for effect in ArgEffect::value_variants() {
-            let mut on = self.style.effects.0.contains(effect);
-            if ui.checkbox(&mut on, effect.to_string()).changed() {
-                if on {
-                    self.style.effects.0.push(effect.clone());
-                } else {
-                    self.style.effects.0.retain(|e| e != effect);
-                }
-            }
-        }
+        let scheme = self.style.scheme.clone();
+        let effects = &mut self.style.effects;
+        const LAMPS: [Lamp; 3] = [Lamp::Off, Lamp::Torch, Lamp::Glow];
+        choice(ui, &scheme, "Light", &["Off", "Torch", "Glow"], &LAMPS, &mut effects.light)
+            .on_hover_text("Torch fades cells toward the background away from the newest cell; glow tints the cells near it in the accent");
+        const LENSES: [Lens; 2] = [Lens::Off, Lens::Magnify];
+        choice(ui, &scheme, "Lens", &["Off", "Magnify"], &LENSES, &mut effects.lens)
+            .on_hover_text("Draws the cells near the newest cell a little larger");
+        const RIPPLES: [Ripple; 3] = [Ripple::Off, Ripple::Colour, Ripple::Shape];
+        choice(ui, &scheme, "Ripple", &["Off", "Colour", "Shape"], &RIPPLES, &mut effects.ripple)
+            .on_hover_text("Rings travel out from the newest cell, as light and shade or pushing cells aside");
     }
+}
+
+/// A segmented control picking one of `values`, under its name `label`. The name sits above
+/// rather than beside it, since three choices need the panel's whole width.
+fn choice<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    scheme: &ColorScheme,
+    label: &str,
+    names: &[&str],
+    values: &[T],
+    value: &mut T,
+) -> egui::Response {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        ui.label(label);
+        let chosen = values.iter().position(|v| v == value).unwrap_or(0);
+        if let Some(index) = look::segmented(ui, scheme, names, chosen) {
+            *value = values[index];
+        }
+    })
+    .response
 }
 
 fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {

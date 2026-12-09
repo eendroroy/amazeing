@@ -2,7 +2,7 @@ use crate::cli::{self, ColorScheme, apart};
 use crate::engine::{Mark, Share};
 use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset, soften};
-use crate::gui::effects::Sizes;
+use crate::gui::effects::{Sizes, fade};
 use crate::gui::hit_grid::{HitGrid, distance_to};
 use crate::gui::lighting::{EffectOptions, Light, Lit, MOST_BENT_CELLS};
 use crate::gui::viewport::Viewport;
@@ -681,17 +681,27 @@ impl Canvas {
         })
     }
 
-    /// The maze on screen with the light on: the cached drawing, dimmed by the torch, with only
+    /// The maze on screen with the light on: the cached drawing, faded by the torch, with only
     /// the cells in the effects' reach drawn again.
     fn lit_mesh(&mut self, origin: Pos2, lit: &Lit) -> Arc<Mesh> {
         let base = self.mesh(origin);
         let mut mesh = (*base).clone();
         let ambient = lit.ambient();
         if ambient < 1.0 {
+            let background = lit.light.background;
             for vertex in &mut mesh.vertices {
                 let [r, g, b, a] = vertex.color.to_array();
-                let dim = |channel: u8| (channel as f32 * ambient) as u8;
-                vertex.color = Color32::from_rgba_premultiplied(dim(r), dim(g), dim(b), a);
+                // Colours are premultiplied, so the background is too.
+                let fade = |channel: u8, background: u8| {
+                    let background = (background as u16 * a as u16 / 255) as u8;
+                    fade(channel as f32, background, ambient).clamp(0.0, 255.0) as u8
+                };
+                vertex.color = Color32::from_rgba_premultiplied(
+                    fade(r, background.r()),
+                    fade(g, background.g()),
+                    fade(b, background.b()),
+                    a,
+                );
             }
         }
         let Some(world) = &self.world else { return Arc::new(mesh) };
@@ -953,7 +963,6 @@ mod tests {
     use super::*;
     use crate::cli::ArgEffect;
     use crate::maze::{UnitShape, VOID};
-    use clap::ValueEnum;
 
     /// Run with `cargo test --release -- --ignored --nocapture race_frame`.
 
@@ -1348,8 +1357,10 @@ mod tests {
                 cell: canvas.node(1, 1).unwrap(),
                 time: 1.0,
                 glow: Color32::WHITE,
+                background: Color32::BLACK,
             };
-            let effects = EffectOptions::from_args(ArgEffect::value_variants(), 1.0);
+            let effects =
+                EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::RippleShape], 1.0);
             let mut canvas = canvas;
             let lit = canvas.lit(&effects, light, vec2(200.0, 150.0));
             let lit = canvas.lit_mesh(Pos2::ZERO, &lit);
@@ -1371,12 +1382,13 @@ mod tests {
             cell: canvas.node(side / 2, side / 2).unwrap(),
             time: 0.7,
             glow: Color32::WHITE,
+            background: Color32::BLACK,
         }
     }
 
     #[test]
     fn effects_cover_the_same_share_of_the_canvas_at_any_cell_count() {
-        let effects = EffectOptions::from_args(&[ArgEffect::Glow, ArgEffect::ChromaticWave], 1.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Glow, ArgEffect::RippleColour], 1.0);
         let shares: Vec<f32> = [10, 60]
             .into_iter()
             .map(|side| {
@@ -1404,7 +1416,7 @@ mod tests {
 
     #[test]
     fn only_cells_in_reach_are_drawn_again() {
-        let effects = EffectOptions::from_args(&[ArgEffect::Glow, ArgEffect::FishEye], 1.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Glow, ArgEffect::Magnify], 1.0);
         let mut canvas = lit_square(40);
         let plain = canvas.mesh(Pos2::ZERO);
         let lit = canvas.lit(&effects, light_at(&canvas, 40), vec2(600.0, 600.0));
@@ -1423,7 +1435,7 @@ mod tests {
 
     #[test]
     fn too_many_cells_in_reach_keep_cells_still() {
-        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::ShockwavePulse], 2.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::RippleShape], 2.0);
         let canvas = lit_square(400);
         let lit = canvas.lit(&effects, light_at(&canvas, 400), vec2(600.0, 600.0));
         assert!(canvas.in_reach(&lit).count() > MOST_BENT_CELLS);

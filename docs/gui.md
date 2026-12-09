@@ -208,10 +208,15 @@ The view panel holds these, in four sections:
   exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
   (3 by default).
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
-- **Effects:** `torch`, `fish-eye`, `glow`, `shockwave-pulse`, `gravity-well`, `chromatic-wave`. They can be
-  combined and apply while an animation runs. Their size follows the canvas, not the cell count, so they look the same
-  on every shape, maze size and zoom. **Strength** (0.5 to 2.0) makes them weaker or stronger and is kept in presets.
-  When more than 20,000 cells are in reach, cells stay still and only their colours change.
+- **Effects:** shown around the newest cell while an animation runs, from three controls that combine:
+  - **Light:** **Torch** fades the cells away from it toward the background; **Glow** tints the cells near it in the
+    theme's accent.
+  - **Lens:** **Magnify** draws the cells near it a little larger.
+  - **Ripple:** rings travel out from it, as light and shade with **Colour** or pushing cells aside with **Shape**.
+
+  Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
+  **Strength** (0.5 to 2.0) makes them weaker or stronger and is kept in presets. When more than 20,000 cells are in
+  reach, cells stay still and only their colours change.
 - **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and view settings; click a name to
   load it. Saving under the same name replaces it. Names may use letters, digits, spaces, `-` and `_`.
 
