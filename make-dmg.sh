@@ -53,4 +53,11 @@ PLIST
 
 codesign --force --sign - "$app"
 ln -s /Applications "$out/root/Applications"
-hdiutil create -volname Amazeing -srcfolder "$out/root" -ov -format UDZO "$out/Amazeing-$version.dmg"
+dmg="$out/Amazeing-$version.dmg"
+rm -f "$dmg"
+# `diskutil image` replaces `hdiutil create` from macOS 26; older systems only have the latter.
+if diskutil image create from -h >/dev/null 2>&1; then
+  diskutil image create from --format UDZO --volumeName Amazeing "$out/root" "$dmg"
+else
+  hdiutil create -volname Amazeing -srcfolder "$out/root" -format UDZO "$dmg"
+fi
