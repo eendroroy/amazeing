@@ -1027,3 +1027,23 @@ fn each_race_lane_has_its_own_light_which_stands_still_while_paused() {
     let after: Vec<f32> = app.race.as_ref().unwrap().lanes.iter().map(|lane| lane.fade.level).collect();
     assert_eq!(after, levels);
 }
+
+#[test]
+fn a_wide_window_shows_the_hint_at_the_end_of_the_status_row() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    window.settle(&mut app, 2);
+    let hint = app.hint(false);
+    let texts = window.texts(&mut app);
+    let status = texts
+        .iter()
+        .find(|(text, ..)| text.starts_with("square  |"))
+        .expect("the status shows");
+    // The hint may be cut short, but its start shows, whole, on the status's line and to its right.
+    let start: String = hint.chars().take(12).collect();
+    let shown = texts.iter().find(|(text, ..)| text.starts_with(&start));
+    let &(_, rect, whole) = shown.unwrap_or_else(|| panic!("no hint in {texts:?}"));
+    assert!(whole, "the hint is clipped");
+    assert!((rect.center().y - status.1.center().y).abs() < 4.0, "{rect:?} and {:?}", status.1);
+    assert!(rect.min.x > status.1.max.x);
+}

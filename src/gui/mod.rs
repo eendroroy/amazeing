@@ -140,6 +140,12 @@ fn gif_zoom(maze: &Maze) -> f32 {
     (800.0 / side).clamp(0.1, 1.0)
 }
 
+/// The playback buttons' keys, which their tooltips give.
+const KEY_PAUSE: &str = "Pause or resume (Space)";
+const KEY_BACK: &str = "Take back the latest step (,)";
+const KEY_STEP: &str = "Advance a paused run by one step (.)";
+const KEY_RESET: &str = "Stop and remove the run's traces (R)";
+
 /// About how much wider the speed slider is than its track, with its value and name.
 const SPEED_LABELS_WIDTH: f32 = 210.0;
 
@@ -971,10 +977,15 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             if let Some(race) = &mut self.race {
                 let pause = if race.paused { "Resume" } else { "Pause" };
-                if ui.add_enabled(race.is_running(), egui::Button::new(pause)).clicked() {
+                if ui
+                    .add_enabled(race.is_running(), egui::Button::new(pause))
+                    .on_hover_text(KEY_PAUSE)
+                    .on_disabled_hover_text(KEY_PAUSE)
+                    .clicked()
+                {
                     race.paused = !race.paused;
                 }
-                let reset = ui.button("Reset (R)").clicked();
+                let reset = ui.button("Reset").on_hover_text(KEY_RESET).clicked();
                 speed_slider(ui, &mut self.forms.speed);
                 if reset {
                     self.resolve();
@@ -984,18 +995,25 @@ impl App {
             let Some(session) = &mut self.session else { return };
             let running = session.is_running();
             let pause = if session.is_paused() { "Resume" } else { "Pause" };
-            if ui.add_enabled(running, egui::Button::new(pause)).clicked() {
+            if ui
+                .add_enabled(running, egui::Button::new(pause))
+                .on_hover_text(KEY_PAUSE)
+                .on_disabled_hover_text(KEY_PAUSE)
+                .clicked()
+            {
                 session.toggle_pause();
             }
             let stepping = running && session.is_paused();
-            if ui.add_enabled(session.can_step_back(), egui::Button::new("Back (,)")).clicked() {
+            let back = ui.add_enabled(session.can_step_back(), egui::Button::new("◀ Back"));
+            if back.on_hover_text(KEY_BACK).on_disabled_hover_text(KEY_BACK).clicked() {
                 session.step_back();
             }
-            if ui.add_enabled(stepping, egui::Button::new("Step (.)")).clicked() {
+            let step = ui.add_enabled(stepping, egui::Button::new("Step ▶"));
+            if step.on_hover_text(KEY_STEP).on_disabled_hover_text(KEY_STEP).clicked() {
                 session.step();
                 ui.ctx().request_repaint();
             }
-            if ui.button("Reset (R)").clicked() {
+            if ui.button("Reset").on_hover_text(KEY_RESET).clicked() {
                 session.stop();
             }
             speed_slider(ui, &mut self.forms.speed);
@@ -1008,15 +1026,31 @@ impl App {
         });
     }
 
+    /// The status, then on a wide window the hint at the row's far end. The status keeps the room it
+    /// needs; the hint takes what is left, cut short if need be, and shows whole on hover.
+    fn status_row(&self, ui: &mut egui::Ui, cell: Option<(usize, usize)>, narrow: bool) {
+        ui.horizontal(|ui| {
+            self.status(ui, cell);
+            if !narrow {
+                let hint = self.hint(false);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add(egui::Label::new(egui::RichText::new(hint).weak()).truncate())
+                        .on_hover_text(hint);
+                });
+            }
+        });
+    }
+
     fn status(&self, ui: &mut egui::Ui, cell: Option<(usize, usize)>) {
         if let Some(error) = &self.prompts.error {
-            ui.colored_label(ui.visuals().error_fg_color, error);
+            let text = egui::RichText::new(error).color(ui.visuals().error_fg_color);
+            ui.add(egui::Label::new(text).truncate()).on_hover_text(error);
             return;
         }
         if let Some(notice) = &self.prompts.notice
             && cell.is_none()
         {
-            ui.label(notice);
+            ui.add(egui::Label::new(notice).truncate()).on_hover_text(notice);
             return;
         }
         // The file and whether it is saved show in the menu bar.
@@ -1151,11 +1185,9 @@ impl App {
         // The status row is filled after the canvas has reported the hovered cell.
         let mut status = None;
         egui::Panel::bottom("bottom").show(ui, |ui| {
-            let hint = self.hint(narrow);
+            // A wide window gives the hint the end of the status row instead of a row of its own.
             if narrow {
-                ui.add(egui::Label::new(hint).wrap_mode(egui::TextWrapMode::Truncate));
-            } else {
-                ui.vertical_centered(|ui| ui.label(hint));
+                ui.add(egui::Label::new(self.hint(narrow)).wrap_mode(egui::TextWrapMode::Truncate));
             }
             self.playback(ui);
             let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
@@ -1241,7 +1273,7 @@ impl App {
         self.confirm_dialog(ui.ctx());
 
         if let Some(rect) = status {
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.status(ui, pointed.hovered));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.status_row(ui, pointed.hovered, narrow));
         }
         if self.race.as_ref().is_some_and(|race| race.is_running() && !race.paused) {
             ui.ctx().request_repaint();
@@ -1332,7 +1364,7 @@ mod tests {
                 app.windows(ui.ctx());
                 app.side_panel(ui);
                 app.playback(ui);
-                app.status(ui, Some((0, 0)));
+                app.status_row(ui, Some((0, 0)), false);
                 app.shortcuts(ui);
             });
         }
