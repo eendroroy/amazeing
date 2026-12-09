@@ -12,7 +12,7 @@ repository = "https://github.com/eendroroy/amazeing"
 license = "AGPL-3.0"
 keywords = ["maze"]
 categories = ["algorithms", "visualization"]
-exclude = ["target", "tests", "make-dmg.sh", "assets/*", "!assets/scheme", "!assets/maze", "assets/maze/*.maze"]
+exclude = ["target", "make-dmg.sh", "assets/*", "!assets/scheme", "!assets/maze", "assets/maze/*.maze"]
 
 [dependencies]
 toml = "1"
