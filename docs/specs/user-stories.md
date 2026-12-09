@@ -8,20 +8,20 @@ is in [journeys/](journeys/) and each story in [stories/](stories/).
 
 ## Users
 
-| Persona | Who they are | What they want |
+| User | Who they are | What they want |
 |---|---|---|
-| **Lena, the learner** | A student meeting graph search for the first time. | To see how algorithms think, slowly and step by step. |
-| **Tom, the teacher** | Teaches algorithms or gives talks. | Clear visuals on a projector, and GIFs and pictures for slides. |
-| **Priya, the puzzle maker** | Makes mazes for fun, print or friends. | Good-looking mazes in many shapes, saved and printed. |
-| **Dev, the developer** | Researches or benchmarks algorithms. | Repeatable results, numbers and scripting from the command line. |
+| **Learner** | A student meeting graph search for the first time. | To see how algorithms think, slowly and step by step. |
+| **Teacher** | Teaches algorithms or gives talks. | Clear visuals on a projector, and GIFs and pictures for slides. |
+| **Puzzle maker** | Makes mazes for fun, print or friends. | Good-looking mazes in many shapes, saved and printed. |
+| **Developer** | Researches or benchmarks algorithms. | Repeatable results, numbers and scripting from the command line. |
 
 ## Journeys
 
-- [J1. Lena watches her first solve](journeys/J1-lena-watches-her-first-solve.md)
-- [J2. Tom prepares a lecture on heuristics](journeys/J2-tom-prepares-a-lecture-on-heuristics.md)
-- [J3. Priya makes a maze to print](journeys/J3-priya-makes-a-maze-to-print.md)
-- [J4. Dev benchmarks solvers from a script](journeys/J4-dev-benchmarks-solvers-from-a-script.md)
-- [J5. Someone tries it in a browser or on a phone](journeys/J5-someone-tries-it-in-a-browser-or-on-a-phone.md)
+- [J1. User watches a first solve](journeys/J1-user-watches-a-first-solve.md)
+- [J2. User prepares a lecture on heuristics](journeys/J2-user-prepares-a-lecture-on-heuristics.md)
+- [J3. User makes a maze to print](journeys/J3-user-makes-a-maze-to-print.md)
+- [J4. User benchmarks solvers from a script](journeys/J4-user-benchmarks-solvers-from-a-script.md)
+- [J5. User tries it in a browser or on a phone](journeys/J5-user-tries-it-in-a-browser-or-on-a-phone.md)
 
 ## Stories
 

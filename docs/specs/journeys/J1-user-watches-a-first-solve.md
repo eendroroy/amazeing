@@ -1,8 +1,8 @@
-# J1. Lena watches her first solve
+# J1. User watches a first solve
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md)
 
-| Step | Lena does | The app does | Lena feels |
+| Step | User does | The app does | User feels |
 |---|---|---|---|
 | 1 | Opens the app. | Shows Build with a blank grid. The view panel stays closed, so the maze has room. | Curious |
 | 2 | Clicks **Generate**. | Makes a maze at once, growing from the middle, and picks a far goal. | Pleased |

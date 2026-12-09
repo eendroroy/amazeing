@@ -1,4 +1,4 @@
-# J5. Someone tries it in a browser or on a phone
+# J5. User tries it in a browser or on a phone
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md)
 

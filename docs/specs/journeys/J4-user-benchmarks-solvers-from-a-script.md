@@ -1,8 +1,8 @@
-# J4. Dev benchmarks solvers from a script
+# J4. User benchmarks solvers from a script
 
 [User journeys and stories](../user-stories.md) · [Requirements](../requirements.md)
 
-| Step | Dev does | The tool does |
+| Step | User does | The tool does |
 |---|---|---|
 | 1 | Runs `amazeing generate --rows 101 --cols 101 --seed 7 -o m.maze`. | Writes the maze and prints the seed. |
 | 2 | Runs `amazeing report m.maze --start 0,0 --goal 100,100 --solver a-star --heuristic landmarks`. | Prints route, visited cells, time and maze measures. |
