@@ -193,8 +193,27 @@ pub struct ExportArgs {
     #[clap(long, value_name = "PIXELS", default_value_t = 3.0, value_parser = wall_width, requires = "thin_walls")]
     pub wall_width: f32,
 
+    /// Effects to draw into a GIF, comma-separated: torch, glow, ripple-colour, ripple-shape, trail, reveal,
+    /// flow, calm
+    #[clap(long, value_enum, value_delimiter = ',', value_name = "EFFECTS")]
+    pub effects: Vec<ArgEffect>,
+
+    /// How far the effects reach and how strong they are: 0.5 to 2.0
+    #[clap(long, default_value_t = 1.0, value_parser = strength, requires = "effects")]
+    pub strength: f32,
+
     #[clap(flatten)]
     pub ends: Ends,
+}
+
+fn strength(value: &str) -> Result<f32, String> {
+    let strength: f32 = value.trim().parse().map_err(|_| "expected a number".to_owned())?;
+    let range = crate::gui::effects::STRENGTHS;
+    if range.contains(&strength) {
+        Ok(strength)
+    } else {
+        Err(format!("must be from {} to {}", range.start(), range.end()))
+    }
 }
 
 fn wall_width(value: &str) -> Result<f32, String> {
@@ -414,5 +433,21 @@ mod tests {
         for name in ["gui", "compare", "play"] {
             assert!(parse(&[name]).unwrap().command.is_none(), "{name}");
         }
+    }
+
+    #[test]
+    fn export_takes_effects_and_their_strength() {
+        let base = ["export", "a.maze", "-o", "a.gif", "--start", "0,0", "--goal", "1,2"];
+        let with = |extra: &[&'static str]| parse(&base.iter().chain(extra).copied().collect::<Vec<_>>());
+        let Some(ArgCommand::Export(args)) =
+            with(&["--effects", "torch,fe,flow,calm", "--strength", "1.5"]).unwrap().command
+        else {
+            panic!("an export");
+        };
+        assert_eq!(args.effects, [ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::Flow, ArgEffect::Calm]);
+        assert_eq!(args.strength, 1.5);
+        assert_eq!(with(&["--strength", "1.5"]).unwrap_err().kind(), ErrorKind::MissingRequiredArgument);
+        assert!(with(&["--effects", "torch", "--strength", "3"]).is_err());
+        assert!(with(&["--effects", "sparkle"]).is_err());
     }
 }

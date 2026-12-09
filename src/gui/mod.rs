@@ -664,21 +664,10 @@ impl App {
         });
     }
 
-    /// The effects a GIF draws, from those that show: the light, the ripples as colour, the
-    /// trail, reveal and the band along the route.
+    /// The effects a GIF draws, from those chosen.
     fn gif_effects(&self) -> animation::GifEffects {
-        let shown = self.style.effects.shown();
-        let [r, g, b, _] = look::accent(&self.style.scheme).to_array();
-        animation::GifEffects {
-            torch: shown.light == lighting::Lamp::Torch,
-            glow: shown.light == lighting::Lamp::Glow,
-            ripple: shown.ripple != lighting::Ripple::Off,
-            trail: shown.along.trail,
-            reveal: shown.along.reveal,
-            flow: shown.along.flow,
-            strength: self.style.effect_strength,
-            accent: u32::from_be_bytes([0, r, g, b]),
-        }
+        let names = self.style.effects.names();
+        animation::GifEffects::from_names(&names, self.style.effect_strength, &self.style.scheme)
     }
 
     fn save_image(&self, ctx: &egui::Context) {

@@ -93,13 +93,15 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, '.svg, .png or .gif file to write')
             [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, '.svg, .png or .gif file to write')
             [CompletionResult]::new('--wall-width', '--wall-width', [CompletionResultType]::ParameterName, 'How thick thin walls are, in pixels: 0.5 to 10')
+            [CompletionResult]::new('--effects', '--effects', [CompletionResultType]::ParameterName, 'Effects to draw into a GIF, comma-separated: torch, glow, ripple-colour, ripple-shape, trail, reveal, flow, calm')
+            [CompletionResult]::new('--strength', '--strength', [CompletionResultType]::ParameterName, 'How far the effects reach and how strong they are: 0.5 to 2.0')
             [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to start from')
             [CompletionResult]::new('--goal', '--goal', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to reach')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--thin-walls', '--thin-walls', [CompletionResultType]::ParameterName, 'Draw passages as cells and walls as lines between them')
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
         }
         'amazeing;help' {

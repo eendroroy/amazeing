@@ -85,13 +85,15 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -o '.svg, .png or .gif file to write'
             cand --output '.svg, .png or .gif file to write'
             cand --wall-width 'How thick thin walls are, in pixels: 0.5 to 10'
+            cand --effects 'Effects to draw into a GIF, comma-separated: torch, glow, ripple-colour, ripple-shape, trail, reveal, flow, calm'
+            cand --strength 'How far the effects reach and how strong they are: 0.5 to 2.0'
             cand --start 'Zero-based ROW,COL cell to start from'
             cand --goal 'Zero-based ROW,COL cell to reach'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --thin-walls 'Draw passages as cells and walls as lines between them'
-            cand -h 'Print help'
-            cand --help 'Print help'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
         }
         &'amazeing;help'= {
             cand build 'Open the window on Build'

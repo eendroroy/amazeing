@@ -1,6 +1,6 @@
 //! Animated GIFs of a solve, drawn without a window.
 
-use crate::cli::ColorScheme;
+use crate::cli::{ArgEffect, ColorScheme};
 use crate::engine::{SolveOptions, step_heads, visit_order};
 use crate::file::write_bytes;
 use crate::geometry::Point;
@@ -66,6 +66,31 @@ impl Default for GifEffects {
 }
 
 impl GifEffects {
+    /// From effect names, as presets and `--effects` give them. A GIF draws the light, the ripples
+    /// as colour, Trail, Reveal and Flow; Calm leaves out the ripples and Flow. Where two names
+    /// pick the light, the later one wins.
+    pub(crate) fn from_names(names: &[ArgEffect], strength: f32, scheme: &ColorScheme) -> Self {
+        let has = |name| names.contains(&name);
+        let calm = has(ArgEffect::Calm);
+        let light = names
+            .iter()
+            .rev()
+            .find(|name| matches!(name, ArgEffect::Torch | ArgEffect::Glow));
+        let ripple = names
+            .iter()
+            .any(|name| matches!(name, ArgEffect::RippleColour | ArgEffect::RippleShape));
+        Self {
+            torch: light == Some(&ArgEffect::Torch),
+            glow: light == Some(&ArgEffect::Glow),
+            ripple: ripple && !calm,
+            trail: has(ArgEffect::Trail),
+            reveal: has(ArgEffect::Reveal),
+            flow: has(ArgEffect::Flow) && !calm,
+            strength,
+            accent: accent(scheme),
+        }
+    }
+
     fn any(&self) -> bool {
         self.torch || self.glow || self.ripple || self.trail || self.reveal || self.flow
     }
@@ -126,6 +151,13 @@ struct Scene {
     centres: Vec<Point>,
     sizes: Sizes,
     background: u32,
+}
+
+/// The accent, halfway between the start and goal colours, as the app's window takes it.
+fn accent(scheme: &ColorScheme) -> u32 {
+    let (start, goal) = (channels(scheme.color_source), channels(scheme.color_destination));
+    let half = |i: usize| (start[i] as u16 + goal[i] as u16).div_ceil(2) as u8;
+    u32::from_be_bytes([0, half(0), half(1), half(2)])
 }
 
 /// A colour's red, green and blue.
@@ -246,28 +278,40 @@ impl Lane<'_> {
     }
 
     /// The lane's colours on frame `frame` with `chosen` effects on.
-    fn lit(&self, frame: usize, chosen: &GifEffects, scene: &Scene) -> Vec<Vec<u32>> {
-        let sizes = &scene.sizes;
-        let (background, accent) = (channels(scene.background), channels(chosen.accent));
-        let [r, g, b, _] = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
-        let bright = [r, g, b];
+    /// The lane's light and ripples on frame `frame`.
+    fn light(&self, frame: usize, chosen: &GifEffects, scene: &Scene) -> Light {
         let seconds = |since: usize| frame.saturating_sub(since) as f32 * FRAME_SECONDS;
-        let running = !self.routed;
-        let focus = self.head.filter(|_| running).map(|index| scene.centres[index]);
-        let tints = Tints {
-            torch: chosen.torch && focus.is_some(),
-            glow: chosen.glow && focus.is_some(),
-        };
-        let head = self
-            .routed_at
-            .filter(|_| chosen.flow && !self.route.is_empty())
-            .map(|at| flow_head(seconds(at), self.route_length(), sizes));
-        let pulses: Vec<(Point, f32)> = if chosen.ripple {
+        let focus = self.head.filter(|_| !self.routed).map(|index| scene.centres[index]);
+        let pulses = if chosen.ripple {
             let pulses = self.pulses.iter().map(|&(index, born)| (scene.centres[index], seconds(born)));
             pulses.filter(|&(_, age)| age < PULSE_SECONDS).collect()
         } else {
             vec![]
         };
+        Light {
+            focus,
+            tints: Tints {
+                torch: chosen.torch && focus.is_some(),
+                glow: chosen.glow && focus.is_some(),
+            },
+            pulses,
+            accent: channels(chosen.accent),
+            background: channels(scene.background),
+        }
+    }
+
+    /// The lane's colours on frame `frame`, with `chosen` effects and its `light`.
+    fn lit(&self, frame: usize, chosen: &GifEffects, scene: &Scene, light: &Light) -> Vec<Vec<u32>> {
+        let sizes = &scene.sizes;
+        let (background, accent) = (light.background, light.accent);
+        let [r, g, b, _] = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
+        let bright = [r, g, b];
+        let seconds = |since: usize| frame.saturating_sub(since) as f32 * FRAME_SECONDS;
+        let running = !self.routed;
+        let head = self
+            .routed_at
+            .filter(|_| chosen.flow && !self.route.is_empty())
+            .map(|at| flow_head(seconds(at), self.route_length(), sizes));
         let mut colors = self.colors.clone();
         for (index, &centre) in scene.centres.iter().enumerate() {
             let (row, col) = (index / self.cols, index % self.cols);
@@ -292,14 +336,38 @@ impl Lane<'_> {
             {
                 fill = effects::mix(fill, bright, flow(head - at, sizes));
             }
-            let ripple: f32 = pulses.iter().map(|&(at, age)| ring(distance(centre, at), age, sizes)).sum();
-            if tints.torch || tints.glow || ripple > 0.0 {
-                let distance = focus.map_or(f32::MAX, |focus| distance(centre, focus));
-                fill = color_effect(fill, accent, background, distance, ripple, sizes, tints);
-            }
-            colors[row][col] = u32::from_be_bytes([0, fill[0], fill[1], fill[2]]);
+            colors[row][col] = light.colour(centre, fill, sizes);
         }
         colors
+    }
+}
+
+/// One lane's light and ripples on one frame.
+struct Light {
+    /// Where the newest cell's centre is, while the run goes on.
+    focus: Option<Point>,
+    tints: Tints,
+    /// The ripples running: where each started, and how long ago.
+    pulses: Vec<(Point, f32)>,
+    accent: [u8; 3],
+    background: [u8; 3],
+}
+
+impl Light {
+    /// The colour the light and the ripples give something of colour `fill` at `at`.
+    fn colour(&self, at: Point, fill: [u8; 4], sizes: &Sizes) -> u32 {
+        let ripple: f32 = self
+            .pulses
+            .iter()
+            .map(|&(from, age)| ring(distance(at, from), age, sizes))
+            .sum();
+        let [r, g, b, _] = if self.tints.torch || self.tints.glow || ripple > 0.0 {
+            let distance = self.focus.map_or(f32::MAX, |focus| distance(at, focus));
+            color_effect(fill, self.accent, self.background, distance, ripple, sizes, self.tints)
+        } else {
+            fill
+        };
+        u32::from_be_bytes([0, r, g, b])
     }
 }
 
@@ -361,7 +429,14 @@ fn lanes_gif(
             lane.show(range.clone(), index);
             // The last frame, held, shows the routes plainly.
             if chosen.any() && index < count {
-                painter.draw(&lane.lit(index, &chosen, &scene), scheme.color_bg, perimeter)
+                let light = lane.light(index, &chosen, &scene);
+                let colors = lane.lit(index, &chosen, &scene, &light);
+                // Thin walls take the light and the ripples, as the app draws them.
+                let wall = |at, plain| {
+                    let [r, g, b] = channels(plain);
+                    light.colour(at, [r, g, b, 255], &scene.sizes)
+                };
+                painter.draw_lit(&colors, scheme.color_bg, perimeter, wall)
             } else {
                 painter.draw(&lane.colors, scheme.color_bg, perimeter)
             }
@@ -604,6 +679,61 @@ mod tests {
         assert_eq!(Some(held), plain.last());
         let after_the_run = flowing[..flowing.len() - 1].iter().rev().take(4);
         assert!(after_the_run.into_iter().any(|frame| frame != held), "the band crosses the route after the run");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn gif_effects_come_from_the_same_names_as_presets() {
+        let scheme = ColorScheme::default();
+        let names = [
+            ArgEffect::Torch,
+            ArgEffect::Glow,
+            ArgEffect::RippleShape,
+            ArgEffect::Trail,
+            ArgEffect::Flow,
+            ArgEffect::Magnify,
+        ];
+        let effects = GifEffects::from_names(&names, 1.5, &scheme);
+        assert!(effects.glow && !effects.torch && effects.ripple && effects.trail && effects.flow && !effects.reveal);
+        assert_eq!(effects.strength, 1.5);
+        let calm = GifEffects::from_names(&[names.as_slice(), &[ArgEffect::Calm]].concat(), 1.0, &scheme);
+        assert!(calm.glow && calm.trail && !calm.ripple && !calm.flow);
+        assert!(!GifEffects::from_names(&[ArgEffect::Magnify, ArgEffect::Pop], 1.0, &scheme).any());
+    }
+
+    #[test]
+    fn thin_walls_in_a_gif_take_the_light() {
+        let folder = std::env::temp_dir().join(format!("amazeing-gif-walls-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let scheme = ColorScheme::default();
+        let (maze, source, destination, solve) = sample();
+        let write = |name: &str, effects: GifEffects| {
+            let style = Style {
+                scheme: &scheme,
+                zoom: 0.5,
+                perimeter: false,
+                thin_walls: true,
+                wall_width: crate::geometry::walls::WALL_WIDTH,
+                frames: 20,
+                effects,
+            };
+            let path = folder.join(name);
+            solve_gif(&path, &maze, source, destination, &solve, &style).unwrap();
+            frames(&path).into_iter().map(|frame| frame.into_buffer()).collect::<Vec<_>>()
+        };
+        let plain = write("plain.gif", GifEffects::default());
+        let torch = write(
+            "torch.gif",
+            GifEffects {
+                torch: true,
+                ..GifEffects::default()
+            },
+        );
+        let wall = rgb(scheme.color_block);
+        let walls = |frame: &image::RgbaImage| frame.pixels().filter(|pixel| pixel.0[..3] == wall.0).count();
+        let middle = plain.len() / 2;
+        assert!(walls(&plain[middle]) > 0);
+        assert!(walls(&torch[middle]) < walls(&plain[middle]) / 2, "the torch dims the walls");
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

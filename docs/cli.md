@@ -125,8 +125,7 @@ amazeing report hex.maze --start 0,0 --goal 40,60 --solver a-star --heuristic la
 ## `export`
 
 Draws a maze as a picture. The extension of `--output` picks the format: `.svg` (also a name without one), `.png` or
-`.gif`. A GIF animates the solve between the ends, so it needs both. It is drawn without effects; the app's
-**File ▸ Export** draws them.
+`.gif`. A GIF animates the solve between the ends, so it needs both, and can draw effects with `--effects`.
 
 | Option | Meaning |
 |---|---|
@@ -135,6 +134,8 @@ Draws a maze as a picture. The extension of `--output` picks the format: `.svg` 
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | Ends of a shortest route to draw; they go together |
 | `--thin-walls` | Draw passages as cells grown until they meet, leave wall cells out, and draw walls as lines |
 | `--wall-width <PIXELS>` | How thick thin walls are, from 0.5 to 10 (default 3); needs `--thin-walls` |
+| `--effects <EFFECTS>` | Effects to draw into a GIF, comma-separated (see below); only with a `.gif` output |
+| `--strength <AMOUNT>` | How far the effects reach and how strong they are, from 0.5 to 2.0 (default 1); needs `--effects` |
 
 ```sh
 amazeing export hex.maze -o hex.svg
@@ -142,7 +143,15 @@ amazeing export hex.maze -o thin.svg --thin-walls
 amazeing export hex.maze -o bold.png --thin-walls --wall-width 6
 amazeing export hex.maze -o hex.png --start 0,0 --goal 40,60
 amazeing export hex.maze -o solve.gif --start 0,0 --goal 40,60
+amazeing export hex.maze -o lit.gif --start 0,0 --goal 40,60 --effects glow,trail,reveal,flow --strength 1.5
 ```
+
+`--effects` takes the names presets keep. A GIF draws `torch` or `glow` (the later wins) around the newest cell,
+`ripple-colour` and `ripple-shape` as rings of light and shade from newly reached cells, `trail`, `reveal`, and
+`flow`, a band crossing the route once after the solve; `calm` leaves out the ripples and `flow`. `magnify`, `pop`,
+`frontier` and `backtrack` are accepted but not drawn into GIFs. The old names `fish-eye` (`fe`), `chromatic-wave`
+(`cw`) and `shockwave-pulse` (`sp`) still work, and `gravity-well` (`gw`) is accepted and draws nothing. Sizes come
+from the picture's shorter side, and time follows the frames, so the same maze always gives the same GIF.
 
 Export every maze in a folder (POSIX shell):
 

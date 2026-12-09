@@ -190,11 +190,24 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s C -l colors
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s o -l output -d '.svg, .png or .gif file to write' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l wall-width -d 'How thick thin walls are, in pixels: 0.5 to 10' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l effects -d 'Effects to draw into a GIF, comma-separated: torch, glow, ripple-colour, ripple-shape, trail, reveal, flow, calm' -r -f -a "torch\t'Light ▸ torch: cells fade toward the background away from the newest cell'
+glow\t'Light ▸ glow: cells near the newest cell take on the theme accent'
+magnify\t'Lens ▸ magnify: cells near the newest cell are drawn a little larger'
+ripple-colour\t'Ripple ▸ colour: soft rings of light and shade travel out from the newest cell'
+ripple-shape\t'Ripple ▸ shape: rings travel out from the newest cell, pushing cells gently aside'
+trail\t'Along the run: newly reached cells keep a fading glow in the accent'
+pop\t'Along the run: newly reached cells grow to full size'
+reveal\t'Along the run: cells not reached yet sit sunk toward the background'
+flow\t'Along the run: a bright band travels along the found route'
+frontier\t'Along the run: the cells a solve may grow from next glow softly'
+backtrack\t'Along the run: cells the run stepped back past turn a muted grey'
+calm\t'Calm: keeps the light and leaves out the lens, ripples, pop and flow, which move'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l strength -d 'How far the effects reach and how strong they are: 0.5 to 2.0' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l start -d 'Zero-based ROW,COL cell to start from' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l goal -d 'Zero-based ROW,COL cell to reach' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l thin-walls -d 'Draw passages as cells and walls as lines between them'
-complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help'
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export help" -f -a "build" -d 'Open the window on Build'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export help" -f -a "solve" -d 'Open the window on Solve'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export help" -f -a "generate" -d 'Write a new maze file, without opening a window'

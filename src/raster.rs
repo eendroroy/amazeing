@@ -175,6 +175,18 @@ impl Painter {
 
     /// Draws every cell in its colour; cells coloured as the background are left out.
     pub(crate) fn draw(&self, colors: &[Vec<u32>], background: u32, perimeter: Option<u32>) -> RgbImage {
+        self.draw_lit(colors, background, perimeter, |_, plain| plain)
+    }
+
+    /// As [`Painter::draw`], with each thin wall in `wall(middle, plain)`: the colour for a wall
+    /// whose middle is at `middle`, in pixels, and whose own colour is `plain`.
+    pub(crate) fn draw_lit(
+        &self,
+        colors: &[Vec<u32>],
+        background: u32,
+        perimeter: Option<u32>,
+        wall: impl Fn(Point, u32) -> u32,
+    ) -> RgbImage {
         let mut large = RgbImage::from_pixel(self.width * SAMPLES, self.height * SAMPLES, rgb(background));
         for (index, polygon) in self.polygons.iter().enumerate() {
             let color = colors[index / self.cols][index % self.cols];
@@ -184,8 +196,10 @@ impl Painter {
             }
         }
         if let Some(thin) = &self.thin {
+            let samples = SAMPLES as f32;
             for &(a, b) in &thin.walls {
-                fill(&mut large, &bar(a, b, thin.width), rgb(thin.color));
+                let middle = ((a.0 + b.0) / 2.0 / samples, (a.1 + b.1) / 2.0 / samples);
+                fill(&mut large, &bar(a, b, thin.width), rgb(wall(middle, thin.color)));
             }
         }
         if let Some(color) = perimeter {
@@ -300,5 +314,26 @@ mod tests {
         assert!(Painter::new(UnitShape::Square, 500, 500, 1.0).is_err());
         assert!(Painter::new(UnitShape::Square, 3, 3, 0.001).is_err());
         assert!(Painter::new(UnitShape::Square, 3, 3, 1e9).is_err());
+    }
+
+    #[test]
+    fn thin_walls_can_each_take_their_own_colour() {
+        let mut maze = Maze::new(UnitShape::Square, 6, 6, OPEN);
+        (0..6).for_each(|row| maze.data[row][3] = crate::maze::BLOCK);
+        let painter = Painter::new(UnitShape::Square, 6, 6, 4.0)
+            .unwrap()
+            .with_thin_walls(&maze, 0x0011_2233, 3.0);
+        let colors = vec![vec![0x0044_5566; 6]; 6];
+        let red = rgb(0x00ff_0000);
+        let (width, _) = painter.size();
+        let left = |at: Point, plain| if at.0 < width as f32 / 2.0 { 0x00ff_0000 } else { plain };
+        let picture = painter.draw_lit(&colors, 0, None, left);
+        let reds: Vec<u32> = picture
+            .enumerate_pixels()
+            .filter(|(_, _, pixel)| **pixel == red)
+            .map(|(x, _, _)| x)
+            .collect();
+        assert!(!reds.is_empty() && reds.iter().all(|&x| x < width / 2 + 4), "only walls on the left are red");
+        assert!(painter.draw(&colors, 0, None).pixels().all(|pixel| *pixel != red));
     }
 }

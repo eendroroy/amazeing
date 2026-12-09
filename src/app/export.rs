@@ -1,4 +1,4 @@
-use crate::animation::{Style, solve_gif};
+use crate::animation::{GifEffects, Style, solve_gif};
 use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
 use crate::cli::SolveCoordinate;
 use crate::cli::{AmazeingArgs, ExportArgs};
@@ -22,6 +22,9 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     let start = resolve_node(&maze, start, "--start").unwrap_or_else(|error| error.exit());
     let end = resolve_node(&maze, goal, "--goal").unwrap_or_else(|error| error.exit());
     let format = Format::of(&args.output).unwrap_or_else(|error| exit_with(&error));
+    if !args.effects.is_empty() && format != Format::Gif {
+        exit_with("--effects are drawn into a GIF; give a .gif --output");
+    }
     if format == Format::Gif {
         let (Some(start), Some(end)) = (start, end) else {
             exit_with("a GIF animates a solve; give --start and --goal");
@@ -33,7 +36,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
             thin_walls: args.thin_walls,
             wall_width: args.wall_width,
             frames: FRAMES,
-            effects: Default::default(),
+            effects: GifEffects::from_names(&args.effects, args.strength, &scheme),
         };
         if solve_maze(&maze, start, end, &options(SolverKind::Bfs)).last() != Some(&end) {
             exit_with("there is no path from --start to --goal");

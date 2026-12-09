@@ -1927,4 +1927,44 @@ mod tests {
         let tinted = glow.iter().zip(&plain).filter(|(lit, plain)| lit != plain).count();
         assert!(tinted > 0 && tinted < plain.len(), "the glow tints only the walls near it: {tinted}");
     }
+
+    #[test]
+    fn effects_cover_the_same_share_of_the_canvas_on_every_shape() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify], 1.0);
+        for shape in UnitShape::ALL {
+            let shares: Vec<f32> = [20, 50]
+                .into_iter()
+                .map(|side| {
+                    let mut canvas = Canvas::new(Maze::new(shape, side, side, OPEN), &ColorScheme::default());
+                    canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
+                    canvas.mesh(Pos2::ZERO);
+                    let drawn = canvas
+                        .world
+                        .as_ref()
+                        .unwrap()
+                        .cells
+                        .iter()
+                        .filter(|&&(_, count)| count > 0)
+                        .count();
+                    // The drawn cell nearest the middle of the maze.
+                    let middle = (canvas.size.x / 2.0, canvas.size.y / 2.0);
+                    let (index, _) = canvas
+                        .centres
+                        .iter()
+                        .enumerate()
+                        .filter(|&(index, _)| canvas.world.as_ref().unwrap().cells[index].1 > 0)
+                        .map(|(index, c)| (index, (c.0 - middle.0).hypot(c.1 - middle.1)))
+                        .fold((0, f32::MAX), |best, next| if next.1 < best.1 { next } else { best });
+                    let cell = canvas.node(index / side, index % side).unwrap();
+                    let light = Light { cell, ..light_at(&canvas, 0) };
+                    let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+                    // Cells in reach as a share of the canvas: each covers the maze's area on
+                    // screen over the cells drawn.
+                    let on_screen = canvas.size.x * canvas.size.y * canvas.view.scale.powi(2);
+                    canvas.in_reach(&lit).count() as f32 / drawn as f32 * on_screen / (600.0 * 600.0)
+                })
+                .collect();
+            assert!((shares[0] - shares[1]).abs() < 0.1, "{shape:?}: {shares:?}");
+        }
+    }
 }
