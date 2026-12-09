@@ -308,6 +308,7 @@ mod tests {
                     flow: true,
                     ..Along::default()
                 },
+                calm: true,
             },
             effect_strength: 1.5,
             speed: 50.0,
@@ -343,7 +344,7 @@ mod tests {
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment-night", 50.0, true));
         assert_eq!(look_read.effects, look.effects);
-        assert!(saved.contains("effects = [\"torch\", \"magnify\", \"trail\", \"flow\"]"), "{saved}");
+        assert!(saved.contains("effects = [\"torch\", \"magnify\", \"trail\", \"flow\", \"calm\"]"), "{saved}");
         let renamed = [
             (r#"["fish-eye", "chromatic-wave"]"#, (Lamp::Off, Lens::Magnify, Ripple::Colour)),
             (r#"["gravity-well"]"#, (Lamp::Off, Lens::Off, Ripple::Off)),
@@ -364,7 +365,17 @@ mod tests {
             fs::write(folder.join("renamed.toml"), old).unwrap();
             let effects = load(&folder, "renamed").unwrap().2.effects;
             let along = Along::default();
-            assert_eq!(effects, Effects { light, lens, ripple, along }, "{names}");
+            assert_eq!(
+                effects,
+                Effects {
+                    light,
+                    lens,
+                    ripple,
+                    along,
+                    calm: false
+                },
+                "{names}"
+            );
         }
         assert_eq!(look_read.effect_strength, look.effect_strength);
 

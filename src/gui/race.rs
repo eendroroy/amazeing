@@ -4,6 +4,7 @@ use crate::cli::ColorScheme;
 use crate::engine::{LiveSolve, Mark, Progress, Selection, Share, SolveOptions, Solving, visit_order};
 use crate::gui::canvas::Canvas;
 use crate::gui::forms::Contender;
+use crate::gui::lighting::Fade;
 use crate::gui::session::FRAME_BUDGET;
 use crate::maze::Maze;
 use std::collections::HashSet;
@@ -19,6 +20,8 @@ pub(super) struct Lane {
     pub(super) steps: usize,
     /// Finishing position, starting at 1; lanes ending on the same step share it.
     pub(super) place: Option<usize>,
+    /// The lane's own light, which comes as its solver starts and goes as it finishes.
+    pub(super) fade: Fade,
     run: Solving,
 }
 
@@ -82,6 +85,7 @@ impl Race {
                     canvas,
                     steps: 0,
                     place: None,
+                    fade: Fade::default(),
                     run: Solving::default(),
                 };
                 let options = lane.options(options);
@@ -163,6 +167,26 @@ impl Race {
         canvas.apply(&shown);
         canvas.apply(&selection.marks());
         Some(Overlay { with, canvas, counts })
+    }
+
+    /// Sets the effects' clock on every lane, so that cells reached this frame are stamped with it.
+    pub(super) fn set_clock(&mut self, time: f32) {
+        self.lanes.iter_mut().for_each(|lane| lane.canvas.set_clock(time));
+    }
+
+    /// Brings each running lane's light in, and lets a finished lane's go, by `advance` seconds of
+    /// the effects' clock; a race drawn at once, or with `on` false, has none.
+    pub(super) fn follow_lights(&mut self, on: bool, advance: f32) {
+        let on = on && !self.instant;
+        for lane in &mut self.lanes {
+            let focus = lane.run.focus().filter(|_| on && lane.run.is_running());
+            lane.fade.follow(focus, true, advance);
+        }
+    }
+
+    /// Whether any lane's light shows.
+    pub(super) fn is_lit(&self) -> bool {
+        self.lanes.iter().any(|lane| lane.fade.fading().is_some())
     }
 
     /// Lets every unfinished lane take the same number of steps.

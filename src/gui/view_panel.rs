@@ -127,38 +127,58 @@ impl App {
         );
         let scheme = self.style.scheme.clone();
         let effects = &mut self.style.effects;
+        ui.checkbox(&mut effects.calm, "Calm").on_hover_text(
+            "Keeps the light, and the effects that only change colours where cells stand. Leaves out the lens, \
+                 ripples, pop and flow, which move",
+        );
+        let calm = effects.calm;
         ui.add_space(4.0);
         subheading(ui, "Around the newest cell");
         const LAMPS: [Lamp; 3] = [Lamp::Off, Lamp::Torch, Lamp::Glow];
         choice(ui, &scheme, "Light", &["Off", "Torch", "Glow"], &LAMPS, &mut effects.light)
             .on_hover_text("Torch fades cells toward the background away from the newest cell; glow tints the cells near it in the accent");
-        const LENSES: [Lens; 2] = [Lens::Off, Lens::Magnify];
-        choice(ui, &scheme, "Lens", &["Off", "Magnify"], &LENSES, &mut effects.lens)
-            .on_hover_text("Draws the cells near the newest cell a little larger");
-        const RIPPLES: [Ripple; 3] = [Ripple::Off, Ripple::Colour, Ripple::Shape];
-        choice(ui, &scheme, "Ripple", &["Off", "Colour", "Shape"], &RIPPLES, &mut effects.ripple)
-            .on_hover_text("Each newly reached cell starts a ring, as light and shade or pushing cells aside. When a watched solve finds the goal a burst runs back along the route; when a watched generation ends a sweep crosses the maze");
+        ui.add_enabled_ui(!calm, |ui| {
+            const LENSES: [Lens; 2] = [Lens::Off, Lens::Magnify];
+            choice(ui, &scheme, "Lens", &["Off", "Magnify"], &LENSES, &mut effects.lens)
+                .on_hover_text("Draws the cells near the newest cell a little larger");
+            const RIPPLES: [Ripple; 3] = [Ripple::Off, Ripple::Colour, Ripple::Shape];
+            choice(ui, &scheme, "Ripple", &["Off", "Colour", "Shape"], &RIPPLES, &mut effects.ripple)
+                .on_hover_text("Each newly reached cell starts a ring, as light and shade or pushing cells aside. When a watched solve finds the goal a burst runs back along the route; when a watched generation ends a sweep crosses the maze");
+        });
         ui.add_space(6.0);
         subheading(ui, "Along the run");
         let along = &mut effects.along;
+        // Calm leaves out the effects that move.
         let toggles = [
-            (&mut along.trail, "Trail", "Newly reached cells keep a fading glow in the accent, like a comet's tail"),
-            (&mut along.pop, "Pop", "Newly carved or visited cells grow to full size"),
-            (&mut along.reveal, "Reveal", "Cells the run has not reached yet sit dimmed, as under fog, until it ends"),
-            (&mut along.flow, "Flow", "A bright band travels along the found route, again and again"),
+            (
+                &mut along.trail,
+                "Trail",
+                "Newly reached cells keep a fading glow in the accent, like a comet's tail",
+                true,
+            ),
+            (&mut along.pop, "Pop", "Newly carved or visited cells grow to full size", !calm),
+            (
+                &mut along.reveal,
+                "Reveal",
+                "Cells the run has not reached yet sit dimmed, as under fog, until it ends",
+                true,
+            ),
+            (&mut along.flow, "Flow", "A bright band travels along the found route, again and again", !calm),
             (
                 &mut along.frontier,
                 "Frontier",
                 "The cells a solve may grow from next glow softly. Only while solving: a generation has no frontier to show",
+                true,
             ),
             (
                 &mut along.backtrack,
                 "Backtrack",
                 "Cells the run steps back past turn a muted grey, so dead ends stand out",
+                true,
             ),
         ];
-        for (on, name, hint) in toggles {
-            ui.checkbox(on, name).on_hover_text(hint);
+        for (on, name, hint, enabled) in toggles {
+            ui.add_enabled(enabled, egui::Checkbox::new(on, name)).on_hover_text(hint);
         }
     }
 }

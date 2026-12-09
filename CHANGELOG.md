@@ -14,6 +14,9 @@
 - Effects along the run, under **Effects ▸ Along the run**: **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier**
   and **Backtrack**, saved in presets under those names. Flow keeps travelling along the route after a watched or
   instant solve; Frontier shows only while solving.
+- **Calm** under **Effects**: keeps the light and the effects that only change colours, and leaves out the lens,
+  ripples, Pop and Flow. Presets keep it as `calm`.
+- Each lane of a race of compared solvers has its own light, with the chosen effects except Frontier.
 - Ripples start at each newly carved or visited cell, and with Ripple on a watched solve ends with a burst from the
   goal back along the route and a watched generation with a sweep across the maze.
 
@@ -44,6 +47,8 @@
   `ripple-colour` and `ripple-shape`. An old preset with both torch and glow, or both ripples, keeps the one listed
   last.
 - Effects follow the run's time: pausing freezes them, and stepping moves them one step.
+- The effects that end with a run fade in and out over 0.2 seconds as it starts and ends.
+- Thin walls take the light and the colour ripples, as the cells do.
 - The torch fades distant cells toward the theme's background instead of darkening them, so dark themes keep their
   contrast, and the glow tints toward the theme's accent instead of the visiting colour.
 - Cells have slightly rounded corners, in the window and in exported SVG and PNG pictures, except with thin walls.

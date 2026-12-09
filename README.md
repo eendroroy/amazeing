@@ -104,7 +104,8 @@ controls combine: **Light** (a torch that fades distant cells toward the backgro
 **Lens** (magnify) and **Ripple** (rings of colour, or rings that push cells aside). For a restrained animated look,
 try a colour ripple with magnify. Effects along the run follow the whole run instead: a fading **Trail**, cells that
 **Pop** into place, **Reveal** of cells not reached yet, a **Flow** band along the found route, the solve's
-**Frontier** and muted **Backtrack** cells. Color schemes are unchanged when effects are off.
+**Frontier** and muted **Backtrack** cells. **Calm** keeps the light and leaves out everything that moves. When
+comparing solvers, each lane has its own light. Color schemes are unchanged when effects are off.
 Custom TOML schemes need the ten base fields; mud, water and the heatmap's ends are optional.
 
 The offline [color scheme generator](assets/scheme-generator.html) previews all palette colors in an animated

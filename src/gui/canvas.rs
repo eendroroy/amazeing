@@ -41,6 +41,7 @@ pub(super) struct Pointed {
 }
 
 /// How the canvas should treat this frame.
+#[derive(Clone)]
 pub(super) struct View {
     pub(super) perimeter: bool,
     /// Passages drawn grown until they meet, and walls as lines.
@@ -360,6 +361,11 @@ impl Canvas {
         self.scheme = scheme.clone();
         self.repaint_all();
         self.walls_mesh = None;
+    }
+
+    /// Whether a run has marked any cell.
+    pub(super) fn is_marked(&self) -> bool {
+        self.marks.iter().any(Option::is_some)
     }
 
     #[cfg(test)]
@@ -812,18 +818,7 @@ impl Canvas {
         let background = lit.light.background;
         if ambient < 1.0 {
             for vertex in &mut mesh.vertices {
-                let [r, g, b, a] = vertex.color.to_array();
-                // Colours are premultiplied, so the background is too.
-                let fade = |channel: u8, background: u8| {
-                    let background = (background as u16 * a as u16 / 255) as u8;
-                    fade(channel as f32, background, ambient).clamp(0.0, 255.0) as u8
-                };
-                vertex.color = Color32::from_rgba_premultiplied(
-                    fade(r, background.r()),
-                    fade(g, background.g()),
-                    fade(b, background.b()),
-                    a,
-                );
+                vertex.color = toward(vertex.color, background, ambient);
             }
         }
         let Some(world) = &self.world else { return Arc::new(mesh) };
@@ -857,15 +852,7 @@ impl Canvas {
             let fill = if near {
                 lit.light_cell(centre, fill, &mut corners)
             } else {
-                let kept =
-                    |channel: u8, background: u8| fade(channel as f32, background, ambient).clamp(0.0, 255.0) as u8;
-                let [r, g, b, a] = fill.to_array();
-                Color32::from_rgba_premultiplied(
-                    kept(r, background.r()),
-                    kept(g, background.g()),
-                    kept(b, background.b()),
-                    a,
-                )
+                toward(fill, background, ambient)
             };
             for (vertex, &point) in mesh.vertices[start as usize..(start + count) as usize].iter_mut().zip(&corners) {
                 vertex.pos = self.to_screen(origin, point);
@@ -904,6 +891,12 @@ impl Canvas {
             if along.pop {
                 scale = effects::pop(age, sizes);
             }
+        }
+        // These come and go with the run.
+        let fade = lit.light.fade;
+        if fade < 1.0 {
+            fill = fill.map(|[r, g, b, _]| effects::mix(own(None), [r, g, b], fade));
+            scale = 1.0 + (scale - 1.0) * fade;
         }
         // Halfway from the accent to white, so a band stands out on what it crosses.
         let [r, g, b, _] = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
@@ -981,27 +974,54 @@ impl Canvas {
         Some(mesh)
     }
 
-    /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved as
-    /// the light moves its cell.
+    /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved and
+    /// lit as the light moves and lights its cell.
     fn build_walls(&self, origin: Pos2, width: f32, lit: Option<&Lit>) -> Mesh {
         let mut mesh = Mesh::default();
         let Some(thin) = &self.thin else { return mesh };
         let width = (width * self.view.scale).max(1.0);
-        let fill = color(self.scheme.color_block);
+        let plain = color(self.scheme.color_block);
+        let ambient = lit.map_or(1.0, Lit::ambient);
         for (index, segments) in thin.walls.iter().enumerate() {
+            if segments.is_empty() {
+                continue;
+            }
+            let centre = self.centres[index];
+            let near = lit.filter(|lit| lit.touches(centre));
+            let fill = match (near, lit) {
+                (Some(lit), _) => lit.colour(centre, plain),
+                (None, Some(lit)) => toward(plain, lit.light.background, ambient),
+                (None, None) => plain,
+            };
             for &(a, b) in segments {
                 let mut ends = [a, b];
-                if let Some(lit) = lit {
-                    let centre = self.centres[index];
-                    if lit.touches(centre) {
-                        lit.deform(centre, &mut ends);
-                    }
+                if let Some(lit) = near {
+                    lit.deform(centre, &mut ends);
                 }
                 bar(&mut mesh, self.to_screen(origin, ends[0]), self.to_screen(origin, ends[1]), width, fill);
             }
         }
         mesh
     }
+}
+
+/// `fill` moved toward `background`, keeping `kept` of the way from it; colours are premultiplied,
+/// so the background is taken at the fill's alpha.
+fn toward(fill: Color32, background: Color32, kept: f32) -> Color32 {
+    if kept >= 1.0 {
+        return fill;
+    }
+    let [r, g, b, a] = fill.to_array();
+    let channel = |channel: u8, background: u8| {
+        let background = (background as u16 * a as u16 / 255) as u8;
+        fade(channel as f32, background, kept).clamp(0.0, 255.0) as u8
+    };
+    Color32::from_rgba_premultiplied(
+        channel(r, background.r()),
+        channel(g, background.g()),
+        channel(b, background.b()),
+        a,
+    )
 }
 
 /// Adds a bar `width` thick from `a` to `b`, reaching half its width past each end so that bars
@@ -1181,7 +1201,7 @@ mod tests {
     use super::*;
     use crate::cli::ArgEffect;
     use crate::gui::effects::{MOST_PULSES, PULSE_GAP};
-    use crate::maze::{UnitShape, VOID};
+    use crate::maze::{BLOCK, UnitShape, VOID};
 
     /// Run with `cargo test --release -- --ignored --nocapture race_frame`.
 
@@ -1578,6 +1598,7 @@ mod tests {
                 glow: Color32::WHITE,
                 background: Color32::BLACK,
                 finale: None,
+                fade: 1.0,
             };
             let effects =
                 EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::RippleShape], 1.0);
@@ -1604,6 +1625,7 @@ mod tests {
             glow: Color32::WHITE,
             background: Color32::BLACK,
             finale: None,
+            fade: 1.0,
         }
     }
 
@@ -1847,5 +1869,62 @@ mod tests {
             lit_any.extend(changed(&canvas, &plain, &drawn));
         }
         assert!(!lit_any.is_empty() && lit_any.iter().all(|&index| index < 20), "{lit_any:?}");
+    }
+
+    #[test]
+    fn the_effects_of_a_run_come_and_go_with_its_fade() {
+        let effects = EffectOptions::from_args(
+            &[ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::Trail, ArgEffect::Pop, ArgEffect::Reveal],
+            1.0,
+        );
+        let (mut canvas, light) = along_canvas();
+        canvas.set_clock(10.0);
+        canvas.apply_recorded(&visiting(&canvas, &[(9, 9), (9, 10)]));
+        let plain = canvas.mesh(Pos2::ZERO);
+        let mut drawn = |fade| {
+            let lit = canvas.lit(&effects, Light { time: 10.05, fade, ..light }, vec2(600.0, 600.0));
+            let mesh = canvas.lit_mesh(Pos2::ZERO, &lit);
+            changed(&canvas, &plain, &mesh).len()
+        };
+        assert_eq!(drawn(0.0), 0, "nothing shows before the run's effects come in");
+        let (half, full) = (drawn(0.5), drawn(1.0));
+        assert!(half > 0 && full >= half, "{half} {full}");
+    }
+
+    #[test]
+    fn thin_walls_take_the_light() {
+        let mut maze = Maze::new(UnitShape::Square, 20, 20, OPEN);
+        (0..20).for_each(|row| maze.data[row][10] = BLOCK);
+        let mut canvas = Canvas::new(maze, &ColorScheme::default());
+        canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
+        canvas.set_thin(true);
+        let (near, far) = (canvas.node(10, 9).unwrap(), canvas.node(0, 0).unwrap());
+        let walls = |canvas: &Canvas, effects: &EffectOptions, cell| {
+            let light = Light {
+                cell,
+                time: 1.0,
+                glow: Color32::WHITE,
+                background: Color32::BLACK,
+                finale: None,
+                fade: 1.0,
+            };
+            let lit = canvas.lit(effects, light, vec2(600.0, 600.0));
+            let mesh = canvas.build_walls(Pos2::ZERO, 0.1, Some(&lit));
+            mesh.vertices.iter().map(|vertex| vertex.color).collect::<Vec<_>>()
+        };
+        let plain: Vec<Color32> = canvas
+            .build_walls(Pos2::ZERO, 0.1, None)
+            .vertices
+            .iter()
+            .map(|vertex| vertex.color)
+            .collect();
+        assert!(!plain.is_empty());
+        let torch = walls(&canvas, &EffectOptions::from_args(&[ArgEffect::Torch], 1.0), far);
+        let sum = |colour: &Color32| colour.r() as u16 + colour.g() as u16 + colour.b() as u16;
+        let dimmed = torch.iter().zip(&plain).filter(|(lit, plain)| sum(lit) < sum(plain)).count();
+        assert!(dimmed > plain.len() / 2, "the torch dims walls out of its reach: {dimmed} of {}", plain.len());
+        let glow = walls(&canvas, &EffectOptions::from_args(&[ArgEffect::Glow], 1.0), near);
+        let tinted = glow.iter().zip(&plain).filter(|(lit, plain)| lit != plain).count();
+        assert!(tinted > 0 && tinted < plain.len(), "the glow tints only the walls near it: {tinted}");
     }
 }

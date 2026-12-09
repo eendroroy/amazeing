@@ -271,6 +271,8 @@ struct App {
     /// The effects' clock, in seconds: it runs with the run, stands still while it is paused, and
     /// moves on by a step's time with each step.
     effect_time: f32,
+    /// How far the effects that end with the session's run show, as it starts and ends.
+    fade: lighting::Fade,
     library: Library,
     prompts: Prompts,
     snapshot: Snapshot,
@@ -320,6 +322,7 @@ impl App {
                 narrow: false,
             },
             effect_time: 0.0,
+            fade: lighting::Fade::default(),
             library: Library {
                 folder: folder.display().to_string(),
                 files: vec![],
@@ -390,7 +393,7 @@ impl App {
     /// ended only Flow goes on, along the route found.
     fn lighting(&self, time: f32) -> (lighting::EffectOptions, Option<Light>) {
         let strength = self.style.effect_strength;
-        let chosen = self.style.effects;
+        let chosen = self.style.effects.shown();
         let Some(session) = &self.session else {
             return (Effects::default().options(strength), None);
         };
@@ -398,26 +401,38 @@ impl App {
             .view
             .finale
             .filter(|finale| chosen.ripple != lighting::Ripple::Off && finale.running(time));
-        let light = |cell| Light {
+        let light = |cell, fade| Light {
             cell,
             time,
             glow: look::accent(&self.style.scheme),
             background: canvas::color(self.style.scheme.color_bg),
             finale,
+            fade,
         };
         if session.is_running()
             && chosen.any()
             && let Some(cell) = session.focus()
         {
             let effects = if session.is_solving() { chosen } else { chosen.without_frontier() };
-            return (effects.options(strength), Some(light(cell)));
+            return (effects.options(strength), Some(light(cell, self.fade.level)));
+        }
+        // A run just ended: its effects go around its last newest cell, while the band along the
+        // route and the ripples go on in their own time.
+        if chosen.any()
+            && let Some(cell) = self.fade.fading()
+        {
+            let mut effects = if self.fade.solving { chosen } else { chosen.without_frontier() };
+            if !session.canvas.is_marked() {
+                effects = effects.without_reveal();
+            }
+            return (effects.options(strength), Some(light(cell, self.fade.level)));
         }
         let after = chosen.after_the_run();
         let route_end = session.flow_route().last().copied();
         let flowing = after.along.flow && route_end.is_some();
         let cell = route_end.or_else(|| session.canvas.node(0, 0));
         match cell {
-            Some(cell) if flowing || finale.is_some() => (after.options(strength), Some(light(cell))),
+            Some(cell) if flowing || finale.is_some() => (after.options(strength), Some(light(cell, 1.0))),
             _ => (Effects::default().options(strength), None),
         }
     }
@@ -875,6 +890,25 @@ impl App {
         );
     }
 
+    /// A race lane's own light, around its solver's newest cell, as the session's view gives it.
+    fn lane_view(&self, lane: &race::Lane, view: &canvas::View) -> canvas::View {
+        // Frontier would cost each lane its own search for open ground every frame.
+        let effects = self.style.effects.shown().without_frontier();
+        let light = lane.fade.fading().map(|cell| Light {
+            cell,
+            time: self.effect_time,
+            glow: look::accent(&self.style.scheme),
+            background: canvas::color(self.style.scheme.color_bg),
+            finale: None,
+            fade: lane.fade.level,
+        });
+        canvas::View {
+            effects: effects.options(self.style.effect_strength),
+            light,
+            ..view.clone()
+        }
+    }
+
     /// The lanes of a race side by side, two to a row, or three above four lanes; or the overlay
     /// of two of them.
     fn show_race(&mut self, ui: &mut egui::Ui, view: &canvas::View) -> canvas::Pointed {
@@ -900,7 +934,8 @@ impl App {
             ui.scope_builder(builder, |ui| {
                 self.lane_title(ui, cell.width(), &lane.contender.to_string());
                 // The lanes share one maze, so a cell picked in any of them counts.
-                let here = lane.canvas.show(ui, view);
+                let view = self.lane_view(lane, view);
+                let here = lane.canvas.show(ui, &view);
                 pointed.clicked = pointed.clicked.or(here.clicked);
                 pointed.hovered = pointed.hovered.or(here.hovered);
             });
@@ -1039,20 +1074,27 @@ impl App {
         }
 
         let options = self.forms.solve.options();
+        let frozen = self.frozen();
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
-            let frozen = session.is_running() && session.is_paused();
             let before = session.view.steps;
             session.canvas.set_clock(self.effect_time);
             session.tick(self.forms.speed * elapsed, options);
-            self.effect_time +=
-                effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
-            if self.style.effects.along.flow || self.style.effects.ripple != lighting::Ripple::Off {
+            if let Some(race) = &mut self.race {
+                race.set_clock(self.effect_time);
+                race.tick(self.forms.speed * elapsed, &session.selection);
+            }
+            let advance = effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
+            self.effect_time += advance;
+            let shown = self.style.effects.shown();
+            if shown.along.flow || shown.ripple != lighting::Ripple::Off {
                 session.follow_route();
             }
+            let focus = session.focus().filter(|_| session.is_running() && shown.any());
+            self.fade.follow(focus, session.is_solving(), advance);
             if let Some(race) = &mut self.race {
-                race.tick(self.forms.speed * elapsed, &session.selection);
+                race.follow_lights(shown.any(), advance);
             }
         }
 
@@ -1193,13 +1235,21 @@ impl App {
             ui.ctx().request_repaint();
         }
         // Effects stand still while a run is paused, so they need no new frames then.
-        let frozen = self
+        let lit = view.light.is_some() || self.race.as_ref().is_some_and(Race::is_lit);
+        if (lit && !self.frozen()) || self.session.as_ref().is_some_and(Session::is_busy) {
+            ui.ctx().request_repaint();
+        }
+    }
+}
+
+impl App {
+    /// Whether the run or the race on screen is paused, which stops the effects' clock.
+    fn frozen(&self) -> bool {
+        let session = self
             .session
             .as_ref()
             .is_some_and(|session| session.is_running() && session.is_paused());
-        if (view.light.is_some() && !frozen) || self.session.as_ref().is_some_and(Session::is_busy) {
-            ui.ctx().request_repaint();
-        }
+        session || self.race.as_ref().is_some_and(|race| race.is_running() && race.paused)
     }
 }
 

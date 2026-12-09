@@ -319,6 +319,8 @@ pub enum ArgEffect {
     Frontier,
     /// Along the run: cells the run stepped back past turn a muted grey.
     Backtrack,
+    /// Calm: keeps the light and leaves out the lens, ripples, pop and flow, which move.
+    Calm,
     /// Removed: it shrank the cells being watched. Still loads, as no lens.
     #[clap(alias = "gw", hide = true)]
     GravityWell,
@@ -338,6 +340,7 @@ impl Display for ArgEffect {
             ArgEffect::Flow => write!(f, "flow"),
             ArgEffect::Frontier => write!(f, "frontier"),
             ArgEffect::Backtrack => write!(f, "backtrack"),
+            ArgEffect::Calm => write!(f, "calm"),
             ArgEffect::GravityWell => write!(f, "gravity-well"),
         }
     }

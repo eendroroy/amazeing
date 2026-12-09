@@ -2,13 +2,17 @@
 
 use crate::cli::ArgEffect;
 use crate::geometry::Point;
-use crate::gui::effects::{FINALE_SECONDS, Sizes, Tints, ambient, color_effect, lens_scale, ring, ring_reach};
+use crate::gui::effects::{FINALE_SECONDS, Sizes, Tints, ambient, color_effect, lens_scale, mix, ring, ring_reach};
 use crate::maze::Node;
 use eframe::egui::Color32;
 
 /// With more cells than this in reach, the effects that move cells are left out and only the
 /// colours change, so a fine maze stays smooth.
 pub(super) const MOST_BENT_CELLS: usize = 20_000;
+
+/// How long the effects that end with a run take to come in as it starts and to go as it ends,
+/// in seconds of the run.
+pub(super) const FADE_SECONDS: f32 = 0.2;
 
 /// The Light control: a light around the newest cell.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -64,6 +68,9 @@ pub(super) struct Effects {
     pub(super) lens: Lens,
     pub(super) ripple: Ripple,
     pub(super) along: Along,
+    /// Keeps the light and the effects that only change colours where cells stand, and leaves out
+    /// whatever moves: the lens, ripples, pop and flow.
+    pub(super) calm: bool,
 }
 
 impl Effects {
@@ -83,6 +90,7 @@ impl Effects {
                 ArgEffect::Flow => effects.along.flow = true,
                 ArgEffect::Frontier => effects.along.frontier = true,
                 ArgEffect::Backtrack => effects.along.backtrack = true,
+                ArgEffect::Calm => effects.calm = true,
                 ArgEffect::GravityWell => {}
             }
             effects
@@ -119,7 +127,33 @@ impl Effects {
             (backtrack, ArgEffect::Backtrack),
         ];
         let along = along.into_iter().filter(|(on, _)| *on).map(|(_, name)| Some(name));
-        [light, lens, ripple].into_iter().chain(along).flatten().collect()
+        let calm = self.calm.then_some(ArgEffect::Calm);
+        [light, lens, ripple].into_iter().chain(along).chain([calm]).flatten().collect()
+    }
+
+    /// The effects that show: all those chosen, or with Calm only those that move nothing.
+    pub(super) fn shown(&self) -> Self {
+        if !self.calm {
+            return *self;
+        }
+        let Along {
+            trail,
+            reveal,
+            frontier,
+            backtrack,
+            ..
+        } = self.along;
+        Self {
+            light: self.light,
+            along: Along {
+                trail,
+                reveal,
+                frontier,
+                backtrack,
+                ..Along::default()
+            },
+            ..Self::default()
+        }
     }
 
     /// Only the effects that still show once a run has ended: the band along the route, and the
@@ -141,9 +175,15 @@ impl Effects {
         self
     }
 
-    /// Whether any effect is switched on.
+    /// Whether any effect shows.
     pub(super) fn any(&self) -> bool {
-        *self != Self::default()
+        self.shown() != Self::default()
+    }
+
+    /// Without Reveal, which has nothing to show once a run's marks are gone.
+    pub(super) fn without_reveal(mut self) -> Self {
+        self.along.reveal = false;
+        self
     }
 
     pub(super) fn options(&self, strength: f32) -> EffectOptions {
@@ -269,6 +309,43 @@ pub(super) struct Light {
     pub(super) background: Color32,
     /// The band crossing the maze because a watched run just ended.
     pub(super) finale: Option<Finale>,
+    /// How much the effects that end with the run show, from 0 to 1, as it starts and ends. The
+    /// band along the route, the ripples and the band at the end keep their own time.
+    pub(super) fade: f32,
+}
+
+/// How far the effects that end with a run show as it starts and ends, and where their light
+/// stays while they go.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(super) struct Fade {
+    /// From 0, hidden, to 1, fully shown.
+    pub(super) level: f32,
+    /// The newest cell when the run was last seen.
+    pub(super) cell: Option<Node>,
+    /// Whether that run was a solve.
+    pub(super) solving: bool,
+}
+
+impl Fade {
+    /// Comes in while a run shows its newest cell `focus`, and goes once it shows none, by
+    /// `advance` seconds of the run.
+    pub(super) fn follow(&mut self, focus: Option<Node>, solving: bool, advance: f32) {
+        let step = advance / FADE_SECONDS;
+        if let Some(cell) = focus {
+            (self.cell, self.solving) = (Some(cell), solving);
+            self.level = (self.level + step).min(1.0);
+        } else {
+            self.level = (self.level - step).max(0.0);
+            if self.level == 0.0 {
+                self.cell = None;
+            }
+        }
+    }
+
+    /// Where the light stays while the effects go, once the run shows no newest cell.
+    pub(super) fn fading(&self) -> Option<Node> {
+        self.cell.filter(|_| self.level > 0.0)
+    }
 }
 
 /// One lit frame: the effects, their sizes on this canvas, and where the light is.
@@ -319,7 +396,11 @@ impl Lit<'_> {
     /// How much of their own colour the torch leaves cells beyond its reach, the rest being the
     /// background; 1 without the torch.
     pub(super) fn ambient(&self) -> f32 {
-        if self.effects.torch() { ambient(&self.sizes) } else { 1.0 }
+        if self.effects.torch() {
+            1.0 - self.light.fade * (1.0 - ambient(&self.sizes))
+        } else {
+            1.0
+        }
     }
 
     /// How strongly the ripples' rings show on the cell centred at `centre`, and how far they push
@@ -348,7 +429,7 @@ impl Lit<'_> {
             return;
         }
         if self.effects.magnify() {
-            let scale = lens_scale(self.distance(centre), &self.sizes);
+            let scale = 1.0 + (lens_scale(self.distance(centre), &self.sizes) - 1.0) * self.light.fade;
             for point in points.iter_mut() {
                 *point =
                     (self.focus.0 + (point.0 - self.focus.0) * scale, self.focus.1 + (point.1 - self.focus.1) * scale);
@@ -365,24 +446,82 @@ impl Lit<'_> {
     /// Applies the effects to the cell centred at `centre`: its corners and its colour.
     pub(super) fn light_cell(&self, centre: Point, fill: Color32, corners: &mut [Point]) -> Color32 {
         self.deform(centre, corners);
+        self.colour(centre, fill)
+    }
+
+    /// The colour the light and the ripples give something of colour `fill` at `centre`.
+    pub(super) fn colour(&self, centre: Point, fill: Color32) -> Color32 {
         let effects = self.effects;
         if !(effects.torch() || effects.glow() || effects.colour_ripple()) {
             return fill;
         }
         let ripple = if effects.colour_ripple() { self.ripples(centre).0 } else { 0.0 };
         let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
-        let [r, g, b, _] = color_effect(
-            fill.to_array(),
-            rgb(self.light.glow),
-            rgb(self.light.background),
-            self.distance(centre),
-            ripple,
-            &self.sizes,
-            Tints {
-                torch: effects.torch(),
-                glow: effects.glow(),
-            },
-        );
+        let lit = |tints| {
+            color_effect(
+                fill.to_array(),
+                rgb(self.light.glow),
+                rgb(self.light.background),
+                self.distance(centre),
+                ripple,
+                &self.sizes,
+                tints,
+            )
+        };
+        let tints = Tints {
+            torch: effects.torch(),
+            glow: effects.glow(),
+        };
+        let mut drawn = lit(tints);
+        let fade = self.light.fade;
+        if fade < 1.0 {
+            // The light comes and goes with the run; the ripples keep their own time.
+            let plain = if ripple > 0.0 { lit(Tints::default()) } else { fill.to_array() };
+            drawn = mix(plain, [drawn[0], drawn[1], drawn[2]], fade);
+        }
+        let [r, g, b, _] = drawn;
         Color32::from_rgb(r, g, b)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn calm_keeps_the_light_and_leaves_out_what_moves() {
+        let names = [
+            ArgEffect::Glow,
+            ArgEffect::Magnify,
+            ArgEffect::RippleShape,
+            ArgEffect::Trail,
+            ArgEffect::Pop,
+            ArgEffect::Flow,
+            ArgEffect::Reveal,
+            ArgEffect::Calm,
+        ];
+        let effects = Effects::from_names(&names);
+        assert_eq!(Effects::from_names(&effects.names()), effects);
+        let shown = effects.shown();
+        assert_eq!((shown.light, shown.lens, shown.ripple), (Lamp::Glow, Lens::Off, Ripple::Off));
+        assert!(shown.along.trail && shown.along.reveal && !shown.along.pop && !shown.along.flow);
+        assert!(!shown.options(1.0).bends());
+        assert!(!Effects::from_names(&[ArgEffect::Calm, ArgEffect::Magnify]).any(), "nothing left to show");
+    }
+
+    #[test]
+    fn a_fade_comes_in_and_goes_in_a_fifth_of_a_second() {
+        let cell = crate::maze::NodeFactory::new(3, 3).at(1, 2).unwrap();
+        let mut fade = Fade::default();
+        fade.follow(Some(cell), true, FADE_SECONDS / 2.0);
+        assert!((fade.level - 0.5).abs() < 1e-6);
+        fade.follow(Some(cell), true, FADE_SECONDS);
+        assert_eq!(fade.level, 1.0);
+        fade.follow(None, true, 0.0);
+        assert_eq!(fade.fading(), Some(cell), "paused, it holds");
+        fade.follow(None, true, FADE_SECONDS * 0.75);
+        assert_eq!(fade.fading(), Some(cell), "the light stays where the run ended while it goes");
+        fade.follow(None, true, FADE_SECONDS * 0.75);
+        assert_eq!((fade.level, fade.fading()), (0.0, None));
     }
 }

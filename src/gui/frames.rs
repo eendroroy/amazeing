@@ -5,7 +5,7 @@ use super::menus::{Tool, Window};
 use super::{App, Launch, Options, Tab, settings};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind, farthest_from};
 use crate::geometry::walls;
-use crate::gui::lighting::{Finale, Ripple};
+use crate::gui::lighting::{self, Finale, Ripple};
 use crate::maze::{BLOCK, Maze, OPEN, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
@@ -997,4 +997,32 @@ fn a_watched_generation_ends_with_a_sweep_and_then_the_light_goes_out() {
     assert!(app.lighting(app.effect_time).1.is_some());
     window.settle(&mut app, 150);
     assert!(app.lighting(app.effect_time).1.is_none(), "the light goes out once the sweep has crossed");
+}
+
+#[test]
+fn each_race_lane_has_its_own_light_which_stands_still_while_paused() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    app.style.effects.light = lighting::Lamp::Glow;
+    app.style.effects.along.trail = true;
+    go(&mut app, Tab::Solve);
+    app.forms.speed = 20.0;
+    app.forms.compare = vec![SolverKind::Bfs.into(), SolverKind::Dfs.into()];
+    app.start_race();
+    window.settle(&mut app, 8);
+    let race = app.race.as_ref().unwrap();
+    assert!(race.is_running() && !race.instant);
+    assert!(
+        race.lanes
+            .iter()
+            .all(|lane| lane.fade.fading().is_some() && lane.fade.level > 0.0)
+    );
+    app.race.as_mut().unwrap().paused = true;
+    window.settle(&mut app, 1);
+    let (time, levels): (f32, Vec<f32>) =
+        (app.effect_time, app.race.as_ref().unwrap().lanes.iter().map(|lane| lane.fade.level).collect());
+    window.settle(&mut app, 4);
+    assert_eq!(app.effect_time, time);
+    let after: Vec<f32> = app.race.as_ref().unwrap().lanes.iter().map(|lane| lane.fade.level).collect();
+    assert_eq!(after, levels);
 }

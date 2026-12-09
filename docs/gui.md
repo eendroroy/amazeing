@@ -165,7 +165,8 @@ Press **+ Compare another** to add up to eight more solvers, nine in all. Their 
 each in the results table; removing them all returns to the single maze. **Watch** races them, each taking the same
 number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. Each solver that uses a heuristic has its own picker, so one solver can race itself: add
 `a-star` twice and give one `dijkstra` and the other `landmarks`. Such solvers are named with their heuristic, as in
-`a-star (landmarks)`. They share the weight; effects are not shown while comparing.
+`a-star (landmarks)`. They share the weight. Each lane has its own light around its solver's newest cell, with the
+chosen effects except **Frontier**, which would cost every lane its own search each frame.
 
 **Overlay**, under the results table, lays one compared solver's visited cells over the chosen solver's on a single
 maze, in place of the lanes: cells only the chosen solver reached take the theme's trail colour, cells only the other
@@ -208,7 +209,10 @@ The view panel holds these, in four sections:
   exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
   (3 by default).
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
-- **Effects:** shown while an animation runs. **Around the newest cell** has three controls that combine:
+- **Effects:** shown while an animation runs. **Calm** keeps the light and the effects that only change colours where
+  cells stand, and leaves out the lens, the ripples, **Pop** and **Flow**, which move; their controls are greyed out
+  while it is on, and come back as they were when it is off. **Around the newest cell** has three controls that
+  combine:
   - **Light:** **Torch** fades the cells away from it toward the background; **Glow** tints the cells near it in the
     theme's accent.
   - **Lens:** **Magnify** draws the cells near it a little larger.
@@ -226,7 +230,10 @@ The view panel holds these, in four sections:
     generation has no frontier to show, so it is left out while generating.
   - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
 
-  Effects follow the run's time: pausing freezes them, and **Step** moves them on by one step.
+  Effects follow the run's time: pausing freezes them, and **Step** moves them on by one step. The effects that end
+  with a run come in over 0.2 seconds as it starts and go over 0.2 seconds as it ends; **Flow**, the ripples and the
+  burst or sweep keep their own time. With **Thin walls**, the walls take the light and the colour ripples too, and
+  move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
   **Strength** (0.5 to 2.0) makes them weaker or stronger and is kept in presets. When more than 20,000 cells are in
   reach, cells stay still and only their colours change.
