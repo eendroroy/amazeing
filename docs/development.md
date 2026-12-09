@@ -8,7 +8,6 @@ How the code is laid out, how to build and check it, and how to add algorithms, 
 
 - Rust 1.95 or newer (`rust-version` in `Cargo.toml`), edition 2024.
 - For the browser build: `rustup target add wasm32-unknown-unknown` and `Trunk`.
-- For the scheme generator test: Node 22.
 - For coverage: `cargo install cargo-llvm-cov` and `rustup component add llvm-tools-preview`.
 
 ```sh
@@ -37,10 +36,9 @@ everything else is internal.
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
 | `assets/scheme/` | The bundled themes, one TOML file each |
-| `assets/scheme-generator.html` | The palette generator page |
 | `assets/maze/` | Sample mazes; see [their README](../assets/maze/README.md) |
 | `contrib/completions/` | Committed shell completions |
-| `tests/` | CLI and integration tests, and the scheme generator's Node test |
+| `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
 | `web/` | The Trunk page; `trunk build --release` writes `web/dist` |
 
@@ -55,7 +53,6 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy --target wasm32-unknown-unknown -- -D warnings
 cargo test
 cargo bench --bench benchmarks -- --test
-node --test tests/scheme_generator.test.cjs
 cargo cov                      # lines must stay at 90% or more
 ```
 
@@ -118,10 +115,9 @@ and check that both give the same result, so a new row is covered at once.
 ## Adding a theme
 
 1. Add `assets/scheme/NAME.toml` with every field, including `color_mud`, `color_water`, `color_heat_low` and
-   `color_heat_high`. The generator page (`assets/scheme-generator.html`) makes palettes that pass the rules.
+   `color_heat_high`.
 2. Add the name to `BUNDLED` in `src/gui/themes.rs`. Built-in themes are all dark; a test checks it.
-3. Run `cargo test --lib themes` and the Node test. Both check every bundled theme against the same contrast and
-   colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
+3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
 
 ## Adding a sample maze

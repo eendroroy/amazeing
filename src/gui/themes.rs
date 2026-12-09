@@ -12,7 +12,7 @@ macro_rules! bundled {
     };
 }
 
-/// All dark, in the order the theme menu lists them. `tests/scheme_generator.test.cjs` reads this list too.
+/// All dark, in the order the theme menu lists them.
 const BUNDLED: [(&str, &str); 13] = bundled!(
     "twilight-aurora",
     "ocean-night",
@@ -95,8 +95,7 @@ mod tests {
         }
     }
 
-    /// The rules of `paletteError` in `assets/scheme-generator.html`, kept apart from it so that
-    /// each checks the other.
+    /// The contrast rules that `docs/themes.md` lists.
     #[test]
     fn bundled_schemes_pass_the_contrast_rules() {
         for name in names() {

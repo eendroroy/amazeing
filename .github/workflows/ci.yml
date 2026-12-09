@@ -53,15 +53,3 @@ jobs:
           rustup default stable
       - name: Clippy for the browser
         run: cargo clippy --target wasm32-unknown-unknown -- -D warnings
-
-  scheme-generator:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Test
-        run: node --test tests/scheme_generator.test.cjs

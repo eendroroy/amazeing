@@ -6,6 +6,10 @@
 
 - A **Colours…** button under the themes shows every colour of the current theme and what it is used for.
 
+### Removed
+
+- The colour scheme generator page. To make a theme, copy one from `assets/scheme/` and change its colours.
+
 ### Changed
 
 - Tool buttons are grouped like the **Build** / **Solve** tabs; only the chosen one lights up.

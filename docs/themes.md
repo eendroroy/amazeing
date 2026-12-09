@@ -6,7 +6,8 @@ be light.
 
 ## Choosing a theme
 
-- **In the app:** the view panel's **Theme** section shows a strip of colours per theme. The choice is saved in `settings.toml`
+- **In the app:** the view panel's **Theme** section shows each theme as a named strip of colours; **Colours…** below
+  it lists every colour of the chosen theme and what it paints. The choice is saved in `settings.toml`
   (in a browser, in local storage) and used next time. A saved theme that is no longer built in is ignored, and the default is used.
 - **From the command line:** `--colors <FILE>` (`-C`) loads a scheme file. In the app it shows as the theme
   `custom`, and `export` draws with it:
@@ -110,7 +111,7 @@ headings 18 pt and small text 11 pt.
 ## Contrast rules
 
 Every built-in theme passes these rules. `bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs` checks
-them, and `tests/scheme_generator.test.cjs` checks them again through the generator page. Ratios are WCAG contrast
+them. Ratios are WCAG contrast
 ratios; distances are in OKLab colour space, where 0.1 is a plainly visible difference.
 
 | Pair | Minimum |
@@ -142,10 +143,8 @@ schemes, which only custom files can be, need passages of at least 0.75 and wall
 
 ## Making a theme
 
-The offline [colour scheme generator](../assets/scheme-generator.html) previews a palette in an animated hexagonal
-maze, with terrain and thin walls, and produces TOML to copy into a scheme file. Pick **Dark** or **Light**, and
-optionally a colour family for the maze, then randomize: the palettes it makes follow the rules above. Colours picked
-by hand are allowed, with a warning when they break a rule.
+Copy a scheme from `assets/scheme/` and change its colours. **Colours…** in the view panel shows what each colour
+paints, and [Colour keys](#colour-keys) lists every field.
 
 Custom schemes loaded with `--colors` are not checked against the rules. To add a built-in theme, see
 [Adding a theme](development.md#adding-a-theme).
