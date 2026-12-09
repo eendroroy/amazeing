@@ -664,6 +664,24 @@ fn results_wait_for_each_watched_run_to_end() {
 }
 
 #[test]
+fn the_grid_shown_at_start_fills_the_canvas_but_a_chosen_one_keeps_its_size() {
+    let mut window = Window_::new();
+    let mut app = app();
+    let cells = app.forms.create.rows * app.forms.create.cols;
+    window.settle(&mut app, 3);
+    let create = &app.forms.create;
+    let maze = &app.session.as_ref().unwrap().canvas.maze;
+    assert_eq!((maze.rows(), maze.cols()), (create.rows, create.cols));
+    assert!(create.cols > create.rows, "a wide canvas gets more columns: {}×{}", create.rows, create.cols);
+    let kept = create.rows * create.cols;
+    assert!(kept.abs_diff(cells) * 5 < cells, "about as many cells: {kept} for {cells}");
+
+    let mut app = solved(UnitShape::Square);
+    window.settle(&mut app, 3);
+    assert_eq!((app.forms.create.rows, app.forms.create.cols), (11, 11));
+}
+
+#[test]
 fn a_close_request_asks_before_discarding() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);

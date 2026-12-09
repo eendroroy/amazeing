@@ -3,11 +3,12 @@
 use super::canvas;
 use super::forms::{Contender, heuristic_ui};
 use super::look;
+use super::maze_code;
 use super::menus::Window;
 use super::pickers;
 use super::race::{MAX_LANES, Race};
 use super::{App, Discard, Tab};
-use crate::engine::{SolveReport, SolverKind, ratio, solve_report, start_cell};
+use crate::engine::{SolveReport, SolverKind, blank_maze, ratio, solve_report, start_cell};
 use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
@@ -27,6 +28,7 @@ impl App {
         ui.separator();
         egui::Panel::bottom("action").show(ui, |ui| {
             ui.add_space(4.0);
+            self.video_section(ui);
             self.tab_actions(ui);
         });
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.tab_form(ui));
@@ -59,6 +61,7 @@ impl App {
                 });
         }
         ui.separator();
+        self.video_section(ui);
         self.tab_actions(ui);
     }
 
@@ -130,7 +133,7 @@ impl App {
     }
 
     /// Shows the compared solvers' routes side by side, without waiting for Watch.
-    fn show_comparison(&mut self) {
+    pub(super) fn show_comparison(&mut self) {
         if self.tab != Tab::Solve || self.forms.compare.is_empty() {
             return;
         }
@@ -256,12 +259,22 @@ impl App {
             return;
         }
         let options = self.forms.create.next_options();
+        // A code only for a plain grid: an outline or drawn walls are not in it.
+        let create = &self.forms.create;
+        let plain = create.mask.trim().is_empty()
+            && create.mask_data.is_none()
+            && session.canvas.maze.data == blank_maze(create.shape, create.rows, create.cols, 1.0).data;
+        let code = plain.then(|| {
+            let starts: Vec<_> = session.selection.sources.iter().map(|node| (node.row, node.col)).collect();
+            let goal = session.selection.destination.map(|node| (node.row, node.col));
+            maze_code::encode(create, &starts, goal)
+        });
         if let Some(reason) = options.generator.refusal(&session.canvas.maze, session.selection.sources.len()) {
             self.prompts.error = Some(format!("{} {reason}.", options.generator));
         } else if animate {
-            session.animate_generate(options);
+            session.animate_generate(options, code);
         } else {
-            session.generate(options);
+            session.generate(options, code);
         }
     }
 

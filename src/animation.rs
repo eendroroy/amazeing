@@ -1,13 +1,16 @@
-//! Animated GIFs of a solve, drawn without a window.
+//! Animated GIFs of a solve or a generation, drawn without a window.
 
 use crate::cli::{ArgEffect, ColorScheme};
-use crate::engine::{SolveOptions, step_heads, visit_order};
+use crate::engine::{
+    GenerateOptions, Generation, Mark, Marks, Progress, Selection, SolveOptions, step_heads, visit_order,
+};
 use crate::file::write_bytes;
 use crate::geometry::Point;
 use crate::gui::effects::{
     self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, flow_head, recent, ring, trail,
     unreached,
 };
+use crate::maze::steps::SHOWN_DEPTH;
 use crate::maze::{Maze, Node};
 use crate::raster::{Painter, rgb};
 use crate::svg::cell_colors;
@@ -481,6 +484,81 @@ pub(crate) fn solve_gif(
     lanes_gif(path, maze, (source, destination), vec![run], style)
 }
 
+/// A maze being made from `blank`, as a watched generation shows it: walkers carving from the
+/// selection's starts, then the finished maze with its `ends` held. Thin walls and effects are left
+/// out, since the walls change as the maze is made.
+pub(crate) fn generation_gif(
+    path: &Path,
+    blank: &Maze,
+    selection: &Selection,
+    options: GenerateOptions,
+    ends: (&[Node], Option<Node>),
+    style: &Style,
+) -> Result<(), String> {
+    let scheme = style.scheme;
+    let mut run = Generation::default();
+    if !run.start(blank.clone(), selection, options) {
+        return Err("this maze cannot be made again".to_owned());
+    }
+    let mut steps: Vec<Marks> = vec![];
+    let made = loop {
+        let (marks, progress) = run.poll(1, selection);
+        if !marks.is_empty() {
+            steps.push(marks);
+        }
+        match progress {
+            Progress::Running => {}
+            Progress::Finished(made) => break made,
+            Progress::Failed => return Err("the generation stopped without a maze".to_owned()),
+        }
+    };
+    let painter = Painter::new(blank.unit_shape, blank.rows(), blank.cols(), style.zoom)?;
+    let perimeter = style.perimeter.then_some(scheme.color_perimeter);
+    let pin = |colors: &mut Vec<Vec<u32>>, sources: &[Node], destination: Option<Node>| {
+        for node in sources {
+            colors[node.row][node.col] = scheme.color_source;
+        }
+        if let Some(node) = destination {
+            colors[node.row][node.col] = scheme.color_destination;
+        }
+    };
+    let mut colors = cell_colors(blank, scheme, &[], &vec![]);
+    pin(&mut colors, &selection.sources, selection.destination);
+    let mut finished = cell_colors(&made.maze, scheme, &[], &vec![]);
+    pin(&mut finished, ends.0, ends.1);
+    let total = steps.len();
+    let count = total.min(style.frames).max(1);
+    encode(path, count, |index| {
+        if index == count {
+            return painter.draw(&finished, scheme.color_bg, perimeter);
+        }
+        for marks in &steps[group(total, count, index)] {
+            for &(node, mark) in marks {
+                colors[node.row][node.col] = mark_colour(scheme, mark);
+            }
+        }
+        painter.draw(&colors, scheme.color_bg, perimeter)
+    })
+}
+
+/// The colour a generation's mark gives a cell: open behind the walkers, and the visiting colour on
+/// their routes, brightening toward the peak colour at each walker's head.
+fn mark_colour(scheme: &ColorScheme, mark: Mark) -> u32 {
+    match mark {
+        Mark::Visiting(rank) => {
+            let age = (crate::maze::Rank::MAX.saturating_sub(rank) as f32 / SHOWN_DEPTH as f32).clamp(0.0, 1.0);
+            let [r, g, b] = channels(scheme.color_visiting);
+            let peak = channels(scheme.color_visiting_peak);
+            let [r, g, b, _] = effects::mix([peak[0], peak[1], peak[2], 255], [r, g, b], age);
+            u32::from_be_bytes([0, r, g, b])
+        }
+        Mark::Block => scheme.color_block,
+        Mark::Source => scheme.color_source,
+        Mark::Destination => scheme.color_destination,
+        _ => scheme.color_open,
+    }
+}
+
 /// Solvers raced from `source`, side by side in the order given, each taking one step at a time.
 pub(crate) fn race_gif(
     path: &Path,
@@ -520,6 +598,62 @@ mod tests {
             let all: Vec<usize> = (0..count).flat_map(|i| group(total, count, i)).collect();
             assert_eq!(all, (0..total).collect::<Vec<_>>());
         }
+    }
+
+    #[test]
+    fn a_generation_gif_carves_from_the_blank_grid_and_ends_on_the_maze_the_seed_makes() {
+        let folder = std::env::temp_dir().join(format!("amazeing-gen-gif-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let scheme = ColorScheme::default();
+        let style = Style {
+            scheme: &scheme,
+            zoom: 0.25,
+            perimeter: false,
+            thin_walls: false,
+            wall_width: crate::geometry::walls::WALL_WIDTH,
+            frames: 8,
+            effects: GifEffects::default(),
+        };
+        let blank = blank_maze(UnitShape::Square, 9, 9, 1.0);
+        let node = |r, c| NodeFactory::new(9, 9).at(r, c).unwrap();
+        let options = GenerateOptions {
+            generator: GeneratorKind::Dfs,
+            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
+            jumble_factor: 0,
+            weight_direction: WeightDirection::Forward,
+            max_extra_cycles: 0,
+            braid: 0,
+            sparse: 0,
+            terrain: 0,
+            mix: 50,
+            seed: 7,
+            routes: Default::default(),
+        };
+        let selection = Selection {
+            sources: vec![node(4, 4)],
+            destination: None,
+        };
+        let mut made = blank.clone();
+        crate::engine::generate_maze(&mut made, &selection.sources, None, &options);
+        let goal = crate::engine::farthest_from(&made, node(4, 4));
+
+        let path = folder.join("made.gif");
+        generation_gif(&path, &blank, &selection, options, (&selection.sources, goal), &style).unwrap();
+        let drawn = frames(&path);
+        assert!((3..=9).contains(&drawn.len()), "{} frames", drawn.len());
+        assert_ne!(drawn[0].buffer(), drawn[drawn.len() - 1].buffer(), "the maze is carved");
+
+        // The last frame is the maze the seed makes, with its ends.
+        let painter = Painter::new(UnitShape::Square, 9, 9, 0.25).unwrap();
+        let mut colors = cell_colors(&made, &scheme, &[], &vec![]);
+        colors[4][4] = scheme.color_source;
+        let goal = goal.unwrap();
+        colors[goal.row][goal.col] = scheme.color_destination;
+        let expected: image::RgbaImage = painter.draw(&colors, scheme.color_bg, None).convert();
+        assert_eq!(drawn[drawn.len() - 1].buffer(), &expected);
+
+        let nothing = Selection::default();
+        assert!(generation_gif(&path, &blank, &nothing, options, (&[], None), &style).is_err());
     }
 
     #[test]

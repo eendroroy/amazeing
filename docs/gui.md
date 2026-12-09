@@ -65,7 +65,7 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
 1. On **Build**, choose a **Shape** and a **Size** (rows × columns, 1 to 500). A blank grid shows at once. Triangle and
    octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area.
    **Fill** keeps about as many cells but changes the rows and columns so the grid fills the canvas; a circle keeps
-   its outline, so Fill is off for it. A
+   its outline, so Fill is off for it. The grid shown at start is already filled this way. A
    `circular` grid is rings around a centre cell, about as many cells across as the smaller of the
    rows and columns; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
    seed**, which moves its cells. A `penrose` grid is a ragged patch of rhombi; it
@@ -107,6 +107,27 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
    you like; the app asks first only if unsaved drawing would be lost.
 
 See [Algorithms](algorithms.md) for how the generators differ.
+
+### Maze code
+
+**Maze code** at the right end of the tool row (or **Edit ▸ Maze code…**) opens the code of a made maze: one line
+that makes the same maze again, in parts split by `;`, such as `hexagon;49x50;dfs;seed=1392627385;start=24,25;braid=10`.
+It starts with the shape, the size (rows x columns) and the method, then lists the seed and the picked ends, and only
+those options that differ from their defaults and that the method uses:
+
+| Setting | Value |
+|---|---|
+| `seed=` | The seed; left out, a new one is drawn |
+| `start=` | Starts as `row,col`, several split by `/` |
+| `goal=` | The goal as `row,col`; left out, the maze picks its own |
+| `heuristic=`, `jumble=` | For methods that take a heuristic |
+| `weighting=` | `forward` or `backward`, for methods that weigh cells |
+| `mix=` | For growing-tree and growing-forest, 0 to 100 |
+| `loops=`, `braid=`, `routes=`, `sparse=`, `terrain=` | Extra loops, braid, alternate routes, sparse, terrain |
+
+**Copy** puts it on the clipboard to share. Edit it and **Update** appears; it or `Enter` makes the maze the code
+describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline, drawn walls, or edits since it
+was made has no code, but a typed code still makes a maze. On narrow screens the code is only under **Edit**.
 
 ## Draw or edit a maze
 
@@ -198,6 +219,7 @@ generation brings back the blank grid.
 | Maze | **File ▸ Save** (`Ctrl`/`Cmd`+`S`), **Save as…** | The maze's file, or the path you give |
 | SVG drawing, with the shown route | **File ▸ Export ▸ SVG drawing** | The maze's path with a `.svg` extension |
 | Animated GIF of the picked solve | **File ▸ Export ▸ GIF of the solve** | The maze's path with a `.gif` extension |
+| Animated GIF of how the maze was made | **File ▸ Export ▸ GIF of the generation** | The maze's path with a `.gif` extension |
 | Animated GIF of a race of compared solvers | **File ▸ Export ▸ GIF of the race**, while the lanes are shown | The maze's path with a `.gif` extension; lanes side by side in the order of the Solve list, unlabelled |
 | Picture of the canvas | **File ▸ Export ▸ PNG of the view** (`Ctrl`/`Cmd`+`I`) | `maze_<time>_<rows>_<cols>.png` in the current directory |
 
@@ -207,10 +229,60 @@ so the same maze and settings always give the same GIF. With **Flow**, a few fra
 each route once; the last frame, held, shows the routes plainly. Thin walls take the light and the ripples, as on the
 canvas. The `export` command draws the same effects with `--effects`.
 
+**GIF of the generation** makes the maze again from the same blank grid, picks and seed, and ends on the finished
+maze. It draws no effects or thin walls, since the walls change as the maze is made. It is offered for a maze
+generated in this session and not changed by hand since.
+
 **Save** asks for a path the first time; a new grid is named `maze_<rows>_<cols>_<shape>.maze` in the library folder.
 To overwrite a different existing file, press the button a second time.
 
 Opening another maze or closing the window asks before discarding unsaved changes.
+
+## Record videos
+
+The recorder saves watched runs as MP4 videos ready for YouTube. It records the canvas as you see it, effects and
+races included.
+
+1. Press **Record** at the start of the playback row (or **File ▸ Export ▸ Record watched runs**). Its dot turns red,
+   and a dim border marks what will be recorded. The recorder stays on until you press **Record** again, and its
+   settings show at the bottom of the side panel while it is on.
+2. Press **Watch** on **Build** or **Solve**. Recording starts at once; the run waits through the **lead-in pause**
+   ("Starting in 2"), then plays. The dot pulses and the border turns solid while recording.
+3. When the run ends, recording goes on through the **end pause**, then stops by itself.
+4. A save dialog opens with a name made from the run, for example `solve-astar-manhattan-square-21x21.mp4` or
+   `generate-dfs-square-31x31-seed-42.mp4`. **Cancel** throws the video away. A browser downloads it instead.
+
+While recording:
+
+- **Stop** (`Ctrl`/`Cmd`+`R` in the desktop app) ends the recording now and saves it; **Abort** (`Esc`, after asking) throws it away. Both
+  show only while recording and leave the run playing. **Reset**, opening another maze or closing the window acts as
+  **Stop**.
+- **Pause** pauses the recording too, so the video has no frozen stretch.
+- Pan, zoom and **Fit** are locked, and the **View** panel stays shown or hidden as it was, so the picture holds still.
+
+While the recorder is on, its settings show at the bottom of the side panel, above the main button, each name above
+its choices. They are kept between launches, and wait while a recording is made:
+
+| Setting | Choices | Default |
+|---|---|---|
+| Resolution | 720p, 1080p, 1440p, 4K, or the canvas's own size | 1080p |
+| Quality | Low (half YouTube's bit rate, smaller file), Standard (YouTube's), High (twice, larger file) | Standard |
+| Frame rate | 30 or 60 frames a second | 60 |
+| Frame | 16:9, 9:16 (Shorts), or Area (the recorded area's own shape) | Area |
+| Area | **Maze** (with a margin) or **Canvas** | Maze |
+| Margin | 0 to 20% of the maze's shorter side; at 0% the canvas keeps 2 points for the border | 2% |
+| Lead-in pause | 0 to 10 seconds | 2 s |
+| End pause | 0 to 10 seconds | 2 s |
+
+While the recorder is on, **Fit** leaves the same margin around the maze on the canvas (with it off, the maze fits edge to edge), so the recorded maze and its margin sit inside the
+canvas. The picture is fitted into the frame, centred on the theme's background, never stretched or cut. A race always records
+the whole canvas. The window warns when the recorded area is much smaller than the video, which then looks soft:
+enlarge the window or pick a lower resolution. YouTube gives uploads of 1440p and 4K a better quality, which keeps thin
+walls sharp. 4K at 60 frames a second may repeat frames on a slower computer; 30 is safer.
+
+The desktop app writes H.264 at a constant frame rate, with BT.709 colours, a key frame every half second, the index
+at the front of the file and no sound, at YouTube's recommended bit rates. In a browser, the browser's own recorder
+makes the video: MP4 where it can (Chrome, Safari, Edge), otherwise WebM (Firefox), which YouTube also takes.
 
 ## Display and presets
 
@@ -284,7 +356,9 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | `Space` | Watch (Build, Solve); pause or resume |
 | `.` | Take one step while paused |
 | `,` | Go back one step while paused |
-| `R` | Reset |
+| `R` | Reset (also stops a recording) |
+| `Ctrl`/`Cmd`+`R` | Stop recording and save the video (desktop app) |
+| `Esc` | Abort the recording, after asking |
 | `Ctrl`/`Cmd`+`S` | Save the maze |
 | `Ctrl`/`Cmd`+`I` | Save a PNG of the canvas |
 | `Ctrl`/`Cmd`+`Z`, with `Shift` | Undo, redo |

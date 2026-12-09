@@ -28,6 +28,10 @@ const CHOICE_LABEL_WIDTH: f32 = 48.0;
 impl App {
     /// Opens or closes the view settings: the panel on a wide screen, the sheet's View tab on a narrow one.
     pub(super) fn toggle_view(&mut self) {
+        // The canvas keeps its size while a video is recorded.
+        if self.view_locked() {
+            return;
+        }
         if self.style.narrow {
             self.style.sheet_view = !self.style.sheet_view;
             self.style.folded = false;

@@ -29,11 +29,18 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "Blob",
+    "BlobEvent",
+    "BlobPropertyBag",
+    "CanvasRenderingContext2d",
     "Document",
     "Element",
     "HtmlAnchorElement",
     "HtmlCanvasElement",
     "HtmlElement",
+    "ImageData",
+    "MediaRecorder",
+    "MediaRecorderOptions",
+    "MediaStream",
     "Storage",
     "Url",
     "Window",
@@ -41,6 +48,7 @@ web-sys = { version = "0.3", features = [
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rfd = "0.18.0"
+openh264 = "0.9"
 
 [dev-dependencies]
 clap_complete = "4"

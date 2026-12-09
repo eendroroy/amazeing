@@ -106,7 +106,19 @@ pub(super) struct Session {
     stats: Option<MazeStats>,
     /// The seed that made the maze; none for a maze opened, drawn or changed by hand.
     pub(super) seed: Option<u32>,
+    /// How the maze was made, to make it again for a GIF; none once it is changed by hand.
+    pub(super) recipe: Option<Recipe>,
     pub(super) message: Option<String>,
+}
+
+/// What a generation started from: the blank grid, the picks and the settings, seed included.
+#[derive(Clone)]
+pub(super) struct Recipe {
+    pub(super) blank: Maze,
+    pub(super) selection: Selection,
+    pub(super) options: GenerateOptions,
+    /// The maze code that makes it again; none for a grid with an outline or drawn walls.
+    pub(super) code: Option<String>,
 }
 
 impl Session {
@@ -122,6 +134,7 @@ impl Session {
             view: RunView::default(),
             stats: None,
             seed: None,
+            recipe: None,
             message: None,
         }
     }
@@ -324,6 +337,7 @@ impl Session {
         self.canvas.set_terrain((row, col), terrain);
         self.stats = None;
         self.seed = None;
+        self.recipe = None;
         self.unsaved = true;
         self.editor.edited = true;
     }
@@ -378,6 +392,7 @@ impl Session {
         }
         self.stop();
         self.stats = None;
+        self.recipe = None;
         self.unsaved = true;
         self.editor.edited = true;
         back
@@ -474,7 +489,7 @@ impl Session {
         }
     }
 
-    pub(super) fn generate(&mut self, options: GenerateOptions) {
+    pub(super) fn generate(&mut self, options: GenerateOptions, code: Option<String>) {
         let sources = self.selection.sources.len();
         if !self.draft
             || self.is_running()
@@ -483,19 +498,31 @@ impl Session {
         {
             return;
         }
+        self.recipe = Some(Recipe {
+            blank: self.canvas.maze.clone(),
+            selection: self.selection.clone(),
+            options,
+            code,
+        });
         let mut maze = self.canvas.maze.clone();
         let outcome = generate_maze(&mut maze, &self.selection.sources, self.selection.destination, &options);
         self.finish_generation(maze, outcome);
         self.seed = Some(options.seed);
     }
 
-    pub(super) fn animate_generate(&mut self, options: GenerateOptions) {
+    pub(super) fn animate_generate(&mut self, options: GenerateOptions, code: Option<String>) {
         if !self.draft || self.is_running() {
             return;
         }
         let seed = options.seed;
         let mut run = Generation::default();
         if run.start(self.canvas.maze.clone(), &self.selection, options) {
+            self.recipe = Some(Recipe {
+                blank: self.canvas.maze.clone(),
+                selection: self.selection.clone(),
+                options,
+                code,
+            });
             self.view.before_run = Some(self.canvas.maze.clone());
             self.view.steps = 0;
             self.view.watched = 0.0;
@@ -730,7 +757,7 @@ mod tests {
     fn animated_solve_cost() {
         let mut session = Session::blank(UnitShape::Square, 201, 201, &ColorScheme::default());
         session.pick_for_generation((100, 100), false);
-        session.generate(generate_options());
+        session.generate(generate_options(), None);
         for solver in [SolverKind::Dfs, SolverKind::Bfs] {
             let options = SolveOptions { solver, ..SOLVE };
             session.animate_solve(options);
@@ -750,12 +777,12 @@ mod tests {
             ..generate_options()
         };
         let mut session = draft();
-        session.generate(options);
+        session.generate(options, None);
         let message = session.message.clone().unwrap_or_default();
         assert!(message.starts_with("Added ") && message.contains("of 10000 extra loops"), "{message}");
 
         let mut session = draft();
-        session.animate_generate(options);
+        session.animate_generate(options, None);
         finish(&mut session);
         assert_eq!(session.message.as_deref(), Some(message.as_str()));
     }
@@ -764,7 +791,7 @@ mod tests {
     fn generate_then_solve_and_save() {
         let mut session = draft();
         session.pick_for_solving((4, 4), false, SOLVE);
-        session.generate(generate_options());
+        session.generate(generate_options(), None);
         assert!(!session.draft && session.unsaved);
 
         let open = open_cells(&session.canvas.maze);
@@ -790,9 +817,9 @@ mod tests {
     #[test]
     fn instant_and_animated_generation_agree_for_a_seed() {
         let mut instant = draft();
-        instant.generate(generate_options());
+        instant.generate(generate_options(), None);
         let mut animated = draft();
-        animated.animate_generate(generate_options());
+        animated.animate_generate(generate_options(), None);
         finish(&mut animated);
         assert_eq!(instant.canvas.maze.data, animated.canvas.maze.data);
     }
@@ -803,14 +830,14 @@ mod tests {
             let mut session = draft();
             if solving {
                 session.pick_for_solving((4, 4), false, SOLVE);
-                session.generate(generate_options());
+                session.generate(generate_options(), None);
                 let open = open_cells(&session.canvas.maze);
                 session.clear_selection();
                 session.pick_for_solving(open[0], false, SOLVE);
                 session.pick_for_solving(*open.last().unwrap(), true, SOLVE);
                 session.animate_solve(SOLVE);
             } else {
-                session.animate_generate(generate_options());
+                session.animate_generate(generate_options(), None);
             }
             session.toggle_pause();
             assert!(!session.can_step_back());
@@ -852,7 +879,7 @@ mod tests {
     fn a_paused_run_advances_one_step_at_a_time() {
         let mut session = draft();
         session.step();
-        session.animate_generate(generate_options());
+        session.animate_generate(generate_options(), None);
         session.toggle_pause();
         assert!(!session.is_busy());
         for expected in 1..=3 {
@@ -960,7 +987,7 @@ mod tests {
     fn animated_generation_can_pause_stop_and_finish() {
         let mut session = draft();
         let blank = session.canvas.maze.data.clone();
-        session.animate_generate(generate_options());
+        session.animate_generate(generate_options(), None);
         session.toggle_pause();
         session.tick(1000.0, SOLVE);
         assert!(session.is_paused() && session.view.steps == 0 && !session.is_busy());
@@ -969,7 +996,7 @@ mod tests {
         assert!(!session.is_running() && session.draft);
         assert_eq!(session.canvas.maze.data, blank);
 
-        session.animate_generate(generate_options());
+        session.animate_generate(generate_options(), None);
         session.tick(0.5, SOLVE);
         assert_eq!(session.view.steps, 0, "half a step is carried over");
         finish(&mut session);

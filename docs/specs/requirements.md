@@ -148,10 +148,11 @@ line tool and a Rust library.
 | FR-FIL-1 | **Open…**, **Library…** and dropping a file open a maze, on the **Solve** tab. | Must | M |
 | FR-FIL-2 | **Save** and **Save as…** write the maze. Overwriting another existing file needs a second press. | Must | T |
 | FR-FIL-3 | Opening another maze or closing the window asks before discarding unsaved changes. | Must | T |
-| FR-FIL-4 | Export SVG (with route and heatmap), GIF of the solve, GIF of a race, and PNG of the view. | Must | T |
+| FR-FIL-4 | Export SVG (with route and heatmap), GIF of the solve, GIF of a race, GIF of the generation, and PNG of the view. | Must | T |
 | FR-FIL-5 | GIFs draw the colour effects and are the same every time for the same maze and settings. | Should | T |
 | FR-FIL-6 | Presets save and load all settings, including the mask image; they export and import as one file. | Should | T |
 | FR-FIL-7 | Window size, library folder, theme and panel state are kept in `settings.toml` (local storage in a browser). | Should | T |
+| FR-FIL-8 | With **Record** on, **Watch** records the run as an MP4 for YouTube: from a lead-in pause before it to an end pause after it, then offers to save it under a name made from the run. **Stop** saves early, **Abort** discards; pan, zoom, Fit and the View panel are locked while recording. | Should | M |
 
 ### 3.9 Command line
 

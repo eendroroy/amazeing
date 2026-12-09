@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Record** saves watched runs as MP4 videos ready for YouTube. Turn it on, press **Watch**, and the run is recorded
+  from a short pause before it to a short pause after it; then a save dialog offers a name made from the run. Choose
+  720p to 4K, low, standard or high quality, 30 or 60 frames a second, 16:9 or 9:16, the maze or the whole canvas, and both pauses in
+  **Video settings…**.
+- **Maze code** at the right of the tool row shows one line of text that makes the shown maze again: shape, size,
+  method, seed, ends and changed options, split by `;`. Edit it and press **Update** to make another.
+- The grid shown at start fills the canvas.
+- **File ▸ Export ▸ GIF of the generation** saves an animated GIF of how the maze was made.
 - A **Colours…** button under the themes shows every colour of the current theme and what it is used for.
 
 ### Removed

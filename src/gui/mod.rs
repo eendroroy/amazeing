@@ -12,11 +12,14 @@ mod hit_grid;
 mod launch;
 mod lighting;
 mod look;
+mod maze_code;
 mod menus;
 mod panels;
 mod pickers;
 mod presets;
 mod race;
+mod recorder;
+mod recording;
 mod session;
 mod settings;
 mod status;
@@ -228,6 +231,8 @@ enum Discard {
     Resize,
     /// Makes a maze, watched if true.
     Generate(bool),
+    /// Makes the maze a maze code describes.
+    Code(maze_code::MazeCode),
     Close,
 }
 
@@ -303,6 +308,8 @@ struct Prompts {
 struct Snapshot {
     /// Where the maze is drawn.
     area: egui::Rect,
+    /// Screen pixels per point at the last frame.
+    pixels_per_point: f32,
     saved: (Sender<capture::Saved>, Receiver<capture::Saved>),
 }
 
@@ -325,10 +332,17 @@ struct App {
     library: Library,
     prompts: Prompts,
     snapshot: Snapshot,
+    recorder: recorder::Recorder,
+    /// The blank grid shown at start, waiting for the canvas's size to be laid out to fill it.
+    fill_at_start: Option<panels::GridKey>,
+    /// The canvas in the frame before, while the start grid waits for it to settle.
+    start_area: Option<egui::Rect>,
+    code_box: maze_code::CodeBox,
 }
 
 impl App {
     fn new(options: Options, settings: settings::Settings) -> Self {
+        let recorder = recorder::Recorder::new(settings.video);
         let mut folder = starting_folder(options.maze.as_ref().map(|(path, _)| path.as_path()));
         // A maze or colours named on the command line take precedence over what was remembered.
         if options.maze.is_none()
@@ -354,7 +368,7 @@ impl App {
                 solve: SolveForm::default(),
                 compare: vec![],
                 overlay: None,
-                speed: 200.0,
+                speed: 100.0,
                 shown_grid: None,
             },
             style: Style {
@@ -393,8 +407,13 @@ impl App {
             },
             snapshot: Snapshot {
                 area: egui::Rect::NOTHING,
+                pixels_per_point: 1.0,
                 saved: channel(),
             },
+            recorder,
+            fill_at_start: None,
+            start_area: None,
+            code_box: Default::default(),
         };
         app.list_files();
         if let Some(theme) = theme_wanted {
@@ -404,6 +423,9 @@ impl App {
             app.show(path, maze);
         } else {
             app.new_grid();
+            if matches!(options.launch, Launch::Open) {
+                app.fill_at_start = app.forms.shown_grid.clone();
+            }
         }
         app.launch(options.launch);
         app
@@ -498,6 +520,7 @@ impl App {
         settings.folder = Some(self.library.folder.clone());
         settings.view_panel = Some(self.style.view_open);
         settings.themes_open = Some(self.style.themes_open);
+        settings.video = self.recorder.settings;
         if self.style.theme != themes::CUSTOM {
             settings.theme = Some(self.style.theme.clone());
         }
@@ -569,6 +592,7 @@ impl App {
     }
 
     fn show(&mut self, path: PathBuf, maze: Maze) {
+        self.stop_recording();
         self.library.save_as = path.display().to_string();
         self.session = Some(Session::open(path, maze, &self.style.scheme));
         self.forms.shown_grid = None;
@@ -618,6 +642,7 @@ impl App {
                 self.new_grid();
             }
             Discard::Generate(animate) => self.generate_maze(animate),
+            Discard::Code(code) => self.make_from_code(&code),
             Discard::Close => {
                 self.prompts.close_confirmed = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -721,6 +746,40 @@ impl App {
         });
     }
 
+    /// Writes how the maze on screen was made as an animated GIF next to the maze, on a background
+    /// thread, by making it again from the same grid, picks and seed.
+    pub(super) fn export_generation_gif(&mut self) {
+        let path = PathBuf::from(self.library.save_as.trim()).with_extension("gif");
+        let Some((recipe, maze, selection)) = self
+            .session
+            .as_ref()
+            .and_then(|s| Some((s.recipe.clone()?, s.canvas.maze.clone(), s.selection.clone())))
+        else {
+            return;
+        };
+        if !self.may_write(&path, false) {
+            return;
+        }
+        let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
+        let done = self.snapshot.saved.0.clone();
+        self.prompts.notice = Some("Writing the GIF…".to_owned());
+        in_background(move || {
+            let style = animation::Style {
+                scheme: &scheme,
+                zoom: gif_zoom(&maze),
+                perimeter,
+                thin_walls: false,
+                wall_width: 0.0,
+                frames: 200,
+                effects: animation::GifEffects::default(),
+            };
+            let ends = (selection.sources.as_slice(), selection.destination);
+            let written =
+                animation::generation_gif(&path, &recipe.blank, &recipe.selection, recipe.options, ends, &style);
+            let _ = done.send(written.map(|()| path));
+        });
+    }
+
     /// The effects a GIF draws, from those chosen.
     fn gif_effects(&self) -> animation::GifEffects {
         let names = self.style.effects.names();
@@ -733,6 +792,31 @@ impl App {
         let maze = &session.canvas.maze;
         let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());
         capture::save_png(ctx, self.snapshot.area, PathBuf::from(name), self.snapshot.saved.0.clone());
+    }
+
+    /// Lays the blank grid shown at start out to fill the canvas, as **Fill** does, once the
+    /// canvas's size is known, unless something else is shown by then.
+    fn fill_start_grid(&mut self) {
+        let area = self.snapshot.area;
+        if self.fill_at_start.is_none() || !area.is_positive() {
+            return;
+        }
+        // The first frames may still be laying the panels out; wait for the canvas to settle.
+        if self.start_area.replace(area) != Some(area) {
+            return;
+        }
+        let start = self.fill_at_start.take();
+        // Still the untouched grid from the start.
+        if self.forms.shown_grid != start || start != Some(self.grid_key()) || self.race.is_some() {
+            return;
+        }
+        let create = &self.forms.create;
+        if let Some((rows, cols)) = forms::filling(create.shape, create.rows, create.cols, area.size())
+            && (rows, cols) != (create.rows, create.cols)
+        {
+            (self.forms.create.rows, self.forms.create.cols) = (rows, cols);
+            self.new_grid();
+        }
     }
 
     /// Shows a blank grid from the Build settings. Returns whether it could.
@@ -890,8 +974,9 @@ impl App {
             }
             if pressed(egui::Key::R) {
                 self.resolve();
+                self.stop_recording();
             }
-            if pressed(egui::Key::Num0) {
+            if pressed(egui::Key::Num0) && !self.view_locked() {
                 race_fit(self.race.as_mut());
             }
             return;
@@ -908,6 +993,12 @@ impl App {
             return;
         }
         let redo = ui.input(|i| i.modifiers.shift);
+        let locked = self.view_locked();
+        // The lead-in holds the run; stepping would start it early.
+        let held = matches!(self.recorder.phase(), recorder::Phase::LeadIn(_));
+        if pressed(egui::Key::R) {
+            self.stop_recording();
+        }
         let Some(session) = &mut self.session else { return };
         if command(egui::Key::Z) {
             if redo {
@@ -916,16 +1007,16 @@ impl App {
                 session.undo();
             }
         }
-        if pressed(egui::Key::Num0) {
+        if pressed(egui::Key::Num0) && !locked {
             session.canvas.fit();
         }
         if pressed(egui::Key::R) {
             session.stop();
         }
-        if pressed(egui::Key::Period) {
+        if pressed(egui::Key::Period) && !held {
             session.step();
         }
-        if pressed(egui::Key::Comma) {
+        if pressed(egui::Key::Comma) && !held {
             session.step_back();
         }
         if pressed(egui::Key::Space) {
@@ -1022,20 +1113,25 @@ impl App {
     fn playback(&mut self, ui: &mut egui::Ui) {
         // The row ends with the hint, the short one for taps on a narrow window.
         let hint = Some(self.hint(self.style.narrow));
+        // The lead-in holds the run, so its playback waits too.
+        let held = matches!(self.recorder.phase(), recorder::Phase::LeadIn(_));
+        let mut reset = false;
         ui.horizontal_wrapped(|ui| {
+            self.recorder_controls(ui);
             if let Some(race) = &mut self.race {
                 let pause = if race.paused { "Resume" } else { "Pause" };
                 if ui
-                    .add_enabled(race.is_running(), egui::Button::new(pause))
+                    .add_enabled(race.is_running() && !held, egui::Button::new(pause))
                     .on_hover_text(KEY_PAUSE)
                     .on_disabled_hover_text(KEY_PAUSE)
                     .clicked()
                 {
                     race.paused = !race.paused;
                 }
-                let reset = ui.button("Reset").on_hover_text(KEY_RESET).clicked();
+                let pressed = ui.button("Reset").on_hover_text(KEY_RESET).clicked();
                 speed_slider(ui, &mut self.forms.speed);
-                if reset {
+                if pressed {
+                    reset = true;
                     self.resolve();
                 }
                 hint_ui(ui, hint);
@@ -1048,15 +1144,15 @@ impl App {
             let running = session.is_running();
             let pause = if session.is_paused() { "Resume" } else { "Pause" };
             if ui
-                .add_enabled(running, egui::Button::new(pause))
+                .add_enabled(running && !held, egui::Button::new(pause))
                 .on_hover_text(KEY_PAUSE)
                 .on_disabled_hover_text(KEY_PAUSE)
                 .clicked()
             {
                 session.toggle_pause();
             }
-            let stepping = running && session.is_paused();
-            let back = ui.add_enabled(session.can_step_back(), egui::Button::new("< Back"));
+            let stepping = running && session.is_paused() && !held;
+            let back = ui.add_enabled(session.can_step_back() && !held, egui::Button::new("< Back"));
             if back.on_hover_text(KEY_BACK).on_disabled_hover_text(KEY_BACK).clicked() {
                 session.step_back();
             }
@@ -1067,6 +1163,7 @@ impl App {
             }
             if ui.button("Reset").on_hover_text(KEY_RESET).clicked() {
                 session.stop();
+                reset = true;
             }
             speed_slider(ui, &mut self.forms.speed);
             if session.view.steps > 0 {
@@ -1078,6 +1175,10 @@ impl App {
             }
             hint_ui(ui, hint);
         });
+        // Reset ends a recording as Stop does.
+        if reset {
+            self.stop_recording();
+        }
     }
 }
 
@@ -1099,6 +1200,7 @@ impl eframe::App for App {
 impl App {
     /// One frame of the whole window.
     fn frame(&mut self, ui: &mut egui::Ui) {
+        self.fill_start_grid();
         // Panels follow the maze: light ones around a light scheme, dark ones otherwise.
         let theme = if self.style.scheme.is_light() {
             egui::Theme::Light
@@ -1114,6 +1216,12 @@ impl App {
         self.take_dropped_file(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);
+        }
+        self.snapshot.pixels_per_point = ui.ctx().pixels_per_point();
+        // Closing while recording stops the recording first, so it can be saved.
+        if ui.input(|i| i.viewport().close_requested()) && self.recorder.is_busy() {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.stop_recording();
         }
         if ui.input(|i| i.viewport().close_requested())
             && !self.prompts.close_confirmed
@@ -1132,9 +1240,12 @@ impl App {
                 Err(error) => self.prompts.error = Some(error),
             }
         }
-        if self.prompts.confirm.is_none() {
+        if self.prompts.confirm.is_none() && !self.recorder.asking_abort {
+            self.recording_keys(ui);
             self.shortcuts(ui);
         }
+        // Before the run moves, so a run that has just started waits through the lead-in.
+        self.record(ui.ctx());
 
         let options = self.forms.solve.options();
         let frozen = self.frozen();
@@ -1174,27 +1285,41 @@ impl App {
         } else {
             egui::Panel::left("side")
                 .default_size(SIDE_WIDTH)
+                .resizable(!self.view_locked())
                 .show(ui, |ui| self.side_panel(ui));
 
             let mut open = self.style.view_open;
             egui::Panel::right("view")
                 .default_size(view_panel::VIEW_WIDTH)
                 .size_range(200.0..=360.0)
+                .resizable(!self.view_locked())
                 .show_collapsible(ui, &mut open, |ui| {
                     egui::ScrollArea::vertical()
                         .auto_shrink(false)
                         .show(ui, |ui| self.view_sections(ui));
                 });
             // Dragging the panel's edge can close it, or open it again.
-            if open != self.style.view_open {
+            if open != self.style.view_open && !self.view_locked() {
                 self.toggle_view();
             }
         }
         // Added after the side panels, the tools take only the canvas's width, in a row just above it.
         // Build's seven tools may take two lines; the other tabs' two take one.
-        egui::Panel::top("tool row")
-            .resizable(false)
-            .show(ui, |ui| ui.horizontal_wrapped(|ui| self.tool_strip(ui)));
+        egui::Panel::top("tool row").resizable(false).show(ui, |ui| {
+            // The maze code's button at the right end of the row; a narrow screen keeps the row for
+            // the tools, which may wrap, and has the code under Edit.
+            if self.style.narrow {
+                ui.horizontal_wrapped(|ui| self.tool_strip(ui));
+            } else {
+                ui.horizontal(|ui| {
+                    self.tool_strip(ui);
+                    // Only as tall as the row: a centred layout would take all the height it is offered.
+                    let room = egui::vec2(ui.available_width(), ui.min_rect().height());
+                    let layout = egui::Layout::right_to_left(egui::Align::Center);
+                    ui.allocate_ui_with_layout(room, layout, |ui| self.code_button(ui));
+                });
+            }
+        });
 
         // The status row is filled after the canvas has reported the hovered cell.
         let mut status = None;
@@ -1210,6 +1335,9 @@ impl App {
             thin_walls: self.style.thin_walls,
             wall_width: self.style.wall_width,
             painting: self.drags_cells(),
+            locked: self.view_locked(),
+            // The canvas keeps the video's margin only while the recorder is on.
+            margin: self.recorder.on.then_some(self.recorder.settings.margin),
             effects,
             light,
             pins: self.session.as_ref().map(Session::pins).unwrap_or_default(),
@@ -1279,8 +1407,11 @@ impl App {
             }
         }
 
+        self.recording_border(ui.ctx(), ui.visuals().panel_fill);
         self.windows(ui.ctx());
         self.confirm_dialog(ui.ctx());
+        self.abort_dialog(ui.ctx());
+        self.code_dialog(ui.ctx());
 
         if let Some(rect) = status {
             let stats = self.session.as_mut().and_then(Session::maze_stats);
@@ -1379,6 +1510,139 @@ mod tests {
                 app.shortcuts(ui);
             });
         }
+    }
+
+    /// Makes a maze from Build's settings and returns its code and cells.
+    fn made(app: &mut App) -> (String, Vec<Vec<i8>>) {
+        app.generate_maze(false);
+        let code = app.maze_code().expect("a plain grid has a code").to_owned();
+        (code, app.session.as_ref().unwrap().canvas.maze.data.clone())
+    }
+
+    #[test]
+    fn a_maze_code_makes_the_same_maze_again_in_another_app() {
+        let cases: [fn(&mut forms::CreateForm); 4] = [
+            |form| (form.shape, form.rows, form.cols) = (crate::maze::UnitShape::Square, 15, 21),
+            |form| {
+                (form.shape, form.rows, form.cols) = (crate::maze::UnitShape::Voronoi(42), 12, 16);
+                form.generator = crate::engine::GeneratorKind::AStar;
+                form.heuristic = crate::cli::ArgHeuristic::Manhattan;
+                form.jumble = 7;
+            },
+            |form| {
+                (form.shape, form.rows, form.cols) = (crate::maze::UnitShape::Hexagon, 13, 17);
+                (form.braid, form.terrain) = (30, 20);
+            },
+            |form| {
+                (form.shape, form.rows, form.cols) = (crate::maze::UnitShape::Square, 11, 11);
+                form.generator = crate::engine::GeneratorKind::Prim;
+                form.alternates = 2;
+            },
+        ];
+        for (index, set) in cases.into_iter().enumerate() {
+            let mut first = app();
+            set(&mut first.forms.create);
+            first.new_grid();
+            let session = first.session.as_mut().unwrap();
+            if index == 1 {
+                // A* heads for a goal: the first and last cells of the layout.
+                let canvas = &session.canvas;
+                let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
+                let cells: Vec<_> = (0..rows)
+                    .flat_map(|row| (0..cols).map(move |col| (row, col)))
+                    .filter(|&(row, col)| canvas.node(row, col).is_some())
+                    .collect();
+                session.pick_for_generation(cells[0], false);
+                session.pick_for_generation(cells[cells.len() - 1], true);
+            }
+            if index == 3 {
+                // Picked ends, two starts and a goal, go into the code.
+                session.pick_for_generation((1, 1), false);
+                session.pick_for_generation((9, 1), false);
+                session.pick_for_generation((5, 9), true);
+            }
+            let (code, cells) = made(&mut first);
+            let mut second = app();
+            second.forms.create.keep_seed = true;
+            second.make_from_code(&maze_code::decode(&code).unwrap());
+            assert_eq!(second.maze_code(), Some(code.as_str()), "case {index}");
+            assert_eq!(second.session.as_ref().unwrap().canvas.maze.data, cells, "case {index}: {code}");
+            assert!(second.forms.create.keep_seed, "the user's Keep stays");
+        }
+    }
+
+    #[test]
+    fn a_maze_with_an_outline_or_hand_drawn_walls_has_no_code() {
+        let mut app = app();
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+        app.new_grid();
+        let session = app.session.as_mut().unwrap();
+        let cell = session.canvas.maze.data[4][4];
+        session.canvas.maze.data[4][4] = if cell == OPEN { crate::maze::BLOCK } else { OPEN };
+        app.generate_maze(false);
+        assert_eq!(app.maze_code(), None);
+        assert!(maze_code::decode("square 9x9 nope").is_err());
+    }
+
+    #[test]
+    fn the_recorder_starts_only_with_a_watched_run_and_holds_it_through_the_lead_in() {
+        let ctx = egui::Context::default();
+        let mut app = app();
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+        app.generate_maze(false);
+        app.recorder.on = true;
+        app.record(&ctx);
+        // Picking ends and showing comparisons are not runs.
+        let options = app.forms.solve.options();
+        let session = app.session.as_mut().unwrap();
+        let open: Vec<(usize, usize)> = (0..9)
+            .flat_map(|r| (0..9).map(move |c| (r, c)))
+            .filter(|&(r, c)| session.canvas.maze.data[r][c] == OPEN)
+            .collect();
+        session.pick_for_solving(open[0], false, options);
+        session.pick_for_solving(open[open.len() - 1], true, options);
+        app.forms.compare = vec![crate::engine::SolverKind::Dfs.into()];
+        app.show_comparison();
+        for _ in 0..3 {
+            app.record(&ctx);
+        }
+        assert_eq!(app.recorder.phase(), recorder::Phase::Idle);
+
+        // Watching a solve records it, and the run waits.
+        app.forms.compare.clear();
+        app.race = None;
+        app.watch_solve();
+        app.record(&ctx);
+        assert!(matches!(app.recorder.phase(), recorder::Phase::LeadIn(_)));
+        let options = app.forms.solve.options();
+        let session = app.session.as_mut().unwrap();
+        for _ in 0..5 {
+            session.tick(1000.0, options);
+        }
+        assert_eq!(session.view.steps, 0, "the lead-in holds the run");
+        app.abort_recording();
+        assert_eq!(app.recorder.phase(), recorder::Phase::Idle);
+        assert!(!app.session.as_ref().unwrap().is_paused(), "the run plays on");
+    }
+
+    #[test]
+    fn a_generated_maze_can_be_exported_as_a_gif_until_it_is_changed_by_hand() {
+        let folder = std::env::temp_dir().join(format!("amazeing-app-gen-gif-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut app = app();
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+        app.generate_maze(false);
+        app.library.save_as = folder.join("made.maze").display().to_string();
+        app.export_generation_gif();
+        let written = app.snapshot.saved.1.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
+        assert_eq!(written, Ok(folder.join("made.gif")));
+
+        let session = app.session.as_mut().unwrap();
+        let open = (0..9)
+            .flat_map(|r| (0..9).map(move |c| (r, c)))
+            .find(|&(r, c)| session.canvas.maze.data[r][c] == OPEN);
+        session.paint(open.unwrap(), crate::maze::BLOCK, crate::maze::Terrain::Plain);
+        assert!(session.recipe.is_none(), "a maze changed by hand cannot be made again");
     }
 
     #[test]
@@ -1505,6 +1769,8 @@ mod tests {
             thin_walls: true,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             painting: false,
+            locked: false,
+            margin: None,
             effects: app.style.effects.options(app.style.effect_strength),
             light: None,
             pins: app.session.as_ref().map(Session::pins).unwrap_or_default(),
@@ -1549,6 +1815,8 @@ mod tests {
             thin_walls: false,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             painting: false,
+            locked: false,
+            margin: None,
             effects: app.style.effects.options(app.style.effect_strength),
             light: None,
             pins: app.session.as_ref().map(Session::pins).unwrap_or_default(),
@@ -1800,7 +2068,7 @@ mod tests {
 
         let session = app.session.as_mut().unwrap();
         session.pick_for_generation((4, 4), false);
-        session.animate_generate(app.forms.create.next_options());
+        session.animate_generate(app.forms.create.next_options(), None);
         session.toggle_pause();
         draw(&mut app);
 

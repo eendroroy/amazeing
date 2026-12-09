@@ -6,6 +6,7 @@ pub mod app;
 pub mod geometry;
 pub mod maze;
 mod raster;
+mod video;
 
 pub(crate) mod cli;
 pub(crate) mod engine;

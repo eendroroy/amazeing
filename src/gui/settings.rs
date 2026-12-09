@@ -16,6 +16,8 @@ pub(super) struct Settings {
     pub(super) view_panel: Option<bool>,
     /// Whether the view panel's Theme section was open; open when never set.
     pub(super) themes_open: Option<bool>,
+    /// How videos are recorded.
+    pub(super) video: super::recorder::VideoSettings,
 }
 
 impl Settings {
@@ -80,6 +82,7 @@ mod tests {
             window: None,
             view_panel: Some(false),
             themes_open: Some(false),
+            video: Default::default(),
         };
         settings.set_window([900.0, 700.0]);
         save(&file, &settings).unwrap();

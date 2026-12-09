@@ -3,6 +3,9 @@ use eframe::egui::{Vec2, vec2};
 const MAX_SCALE: f32 = 20.0;
 /// How far below the fitted size zooming out may go.
 const MIN_FRACTION_OF_FIT: f32 = 0.25;
+/// The least room Fit leaves around the maze while the recorder is on, in points: just enough for
+/// the border that marks what is recorded.
+const MIN_ROOM: f32 = 2.0;
 /// Largest scale used when fitting, so tiny mazes are not blown up to fill the window.
 const MAX_FIT_SCALE: f32 = 4.0;
 
@@ -17,6 +20,18 @@ impl Viewport {
     /// Centres the whole of `world` in `area`.
     pub(super) fn fit(world: Vec2, area: Vec2) -> Self {
         let scale = (area.x / world.x).min(area.y / world.y).clamp(f32::MIN_POSITIVE, MAX_FIT_SCALE);
+        Self {
+            scale,
+            offset: (area - world * scale) * 0.5,
+        }
+    }
+
+    /// Centres `world` in `area` with room around it on every side: `margin` times the maze's
+    /// shorter side, and at least `MIN_ROOM` points for the recording border.
+    pub(super) fn fit_with_margin(world: Vec2, area: Vec2, margin: f32) -> Self {
+        let room = Vec2::splat(2.0 * margin.max(0.0) * world.x.min(world.y));
+        let inside = (area - Vec2::splat(2.0 * MIN_ROOM)).max(Vec2::splat(1.0));
+        let scale = Self::fit(world + room, inside).scale;
         Self {
             scale,
             offset: (area - world * scale) * 0.5,
@@ -47,6 +62,15 @@ mod tests {
         assert_eq!(view.scale, 2.0);
         assert_eq!(view.offset, vec2(0.0, 100.0));
         assert_eq!(Viewport::fit(vec2(10.0, 10.0), vec2(400.0, 400.0)).scale, MAX_FIT_SCALE);
+    }
+
+    #[test]
+    fn a_margin_leaves_room_around_the_maze() {
+        let view = Viewport::fit_with_margin(vec2(200.0, 100.0), vec2(244.0, 400.0), 0.2);
+        assert_eq!(view.scale, 1.0, "200 wide plus 20 and 2 each side fills 244");
+        assert_eq!(view.offset, vec2(22.0, 150.0));
+        let tight = Viewport::fit_with_margin(vec2(200.0, 100.0), vec2(204.0, 400.0), 0.0);
+        assert_eq!(tight.scale, 1.0, "no margin leaves 2 points for the border");
     }
 
     #[test]

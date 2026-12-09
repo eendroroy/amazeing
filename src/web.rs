@@ -6,10 +6,16 @@ use wasm_bindgen::{JsCast, JsValue};
 /// Offers `bytes` to the user as a download named after `path`.
 pub(crate) fn download(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("amazeing");
+    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+    let blob = web_sys::Blob::new_with_u8_array_sequence(&parts)
+        .map_err(|error| format!("the browser refused the download: {error:?}"))?;
+    download_blob(name, &blob)
+}
+
+/// Offers `blob` to the user as a download named `name`.
+pub(crate) fn download_blob(name: &str, blob: &web_sys::Blob) -> Result<(), String> {
     let offer = || -> Result<(), JsValue> {
-        let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
-        let blob = web_sys::Blob::new_with_u8_array_sequence(&parts)?;
-        let url = web_sys::Url::create_object_url_with_blob(&blob)?;
+        let url = web_sys::Url::create_object_url_with_blob(blob)?;
         let document = web_sys::window().and_then(|w| w.document()).ok_or(JsValue::NULL)?;
         let link = document.create_element("a")?.dyn_into::<web_sys::HtmlAnchorElement>()?;
         link.set_href(&url);

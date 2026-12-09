@@ -145,11 +145,14 @@ impl App {
                 if bar_button(ui, &scheme, "?", false, true).on_hover_text("Shortcuts").clicked() {
                     self.window = Some(Window::Help);
                 }
-                let fit = bar_button(ui, &scheme, "Fit", false, self.session.is_some());
+                let locked = self.view_locked();
+                let fit = bar_button(ui, &scheme, "Fit", false, self.session.is_some() && !locked);
+                let fit = fit.on_disabled_hover_text(if locked { "Locked while recording" } else { "No maze yet" });
                 if fit.on_hover_text("Fit the maze to the window (0)").clicked() {
                     self.fit();
                 }
-                let view = bar_button(ui, &scheme, "View", self.view_shown(), true);
+                let view = bar_button(ui, &scheme, "View", self.view_shown(), !locked);
+                let view = view.on_disabled_hover_text("Locked while recording");
                 if view.on_hover_text("Show or hide the view settings (V)").clicked() {
                     self.toggle_view();
                 }
@@ -167,6 +170,9 @@ impl App {
     }
 
     pub(super) fn fit(&mut self) {
+        if self.view_locked() {
+            return;
+        }
         if let Some(session) = &mut self.session {
             session.canvas.fit();
         }
@@ -204,6 +210,23 @@ impl App {
                 if gif.on_disabled_hover_text("Set a start and a goal first").clicked() {
                     self.export_gif();
                 }
+                let made = savable && self.session.as_ref().is_some_and(|s| s.recipe.is_some());
+                let generation = ui.add_enabled(made, egui::Button::new("GIF of the generation"));
+                if generation
+                    .on_disabled_hover_text(
+                        "Generate a maze first; a maze opened or changed by hand cannot be made again",
+                    )
+                    .clicked()
+                {
+                    self.export_generation_gif();
+                }
+                ui.separator();
+                let mut on = self.recorder.on;
+                let record =
+                    ui.add_enabled(!self.recorder.is_busy(), egui::Checkbox::new(&mut on, "Record watched runs"));
+                if record.on_disabled_hover_text("Stop or abort the recording first").changed() {
+                    self.recorder.on = on;
+                }
             });
         });
         ui.separator();
@@ -226,6 +249,9 @@ impl App {
         {
             session.redo();
             self.refresh_comparison();
+        }
+        if ui.button("Maze code…").clicked() {
+            self.open_code();
         }
         let picked = self
             .session

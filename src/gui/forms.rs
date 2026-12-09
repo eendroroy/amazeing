@@ -47,7 +47,7 @@ pub(super) fn filling(shape: UnitShape, rows: usize, cols: usize, area: egui::Ve
     Some((rows, cols))
 }
 
-const MAX_ALTERNATES: u8 = 10;
+pub(super) const MAX_ALTERNATES: u8 = 10;
 const LIST_HEIGHT: f32 = 400.0;
 
 /// A drop-down over `values`. Returns whether the choice changed.

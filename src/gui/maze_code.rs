@@ -1,0 +1,395 @@
+//! The maze code: a line of text that makes a generated maze again, in parts split by `;`. Shape,
+//! size and method come first, then `key=value` settings: the seed and the ends, and the options
+//! that differ from their defaults and that the method uses.
+//!
+//! `hexagon;49x50;dfs;seed=1392627385;start=24,25;goal=3,7;braid=10`
+
+use super::forms::{CreateForm, MAX_ALTERNATES, MAX_SIDE};
+use super::{App, Discard};
+use crate::cli::{ArgHeuristic, ArgWeightDirection};
+use crate::engine::GeneratorKind;
+use crate::maze::UnitShape;
+use clap::ValueEnum;
+use eframe::egui;
+
+/// A cell, as row and column.
+type Cell = (usize, usize);
+
+/// The box that shows and edits the maze code.
+#[derive(Default)]
+pub(super) struct CodeBox {
+    pub(super) open: bool,
+    /// The code as typed, while it differs from the shown maze's.
+    draft: Option<String>,
+    /// Why the typed code could not be read.
+    error: Option<String>,
+}
+
+/// Everything a code sets; what it leaves out takes its default.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct MazeCode {
+    shape: UnitShape,
+    rows: usize,
+    cols: usize,
+    generator: GeneratorKind,
+    heuristic: ArgHeuristic,
+    direction: ArgWeightDirection,
+    jumble: u32,
+    mix: u8,
+    extra_cycles: usize,
+    braid: u8,
+    alternates: u8,
+    sparse: u8,
+    terrain: u8,
+    /// None draws a new seed.
+    seed: Option<u32>,
+    pub(super) starts: Vec<Cell>,
+    pub(super) goal: Option<Cell>,
+}
+
+impl MazeCode {
+    /// Puts the code's settings on Build, with no outline; the seed is kept for the next
+    /// generation if the code has one.
+    pub(super) fn apply(&self, form: &mut CreateForm) {
+        form.shape = self.shape;
+        (form.rows, form.cols) = (self.rows, self.cols);
+        form.generator = self.generator;
+        form.heuristic = self.heuristic.clone();
+        form.direction = self.direction.clone();
+        form.jumble = self.jumble;
+        form.mix = self.mix;
+        form.extra_cycles = self.extra_cycles;
+        form.braid = self.braid;
+        form.alternates = self.alternates;
+        form.sparse = self.sparse;
+        form.terrain = self.terrain;
+        form.mask.clear();
+        form.mask_data = None;
+        form.keep_seed = self.seed.is_some();
+        if let Some(seed) = self.seed {
+            form.seed = seed;
+        }
+    }
+}
+
+impl App {
+    /// The code of the maze shown, if it was made from a plain grid and not changed since.
+    pub(super) fn maze_code(&self) -> Option<&str> {
+        let session = self.session.as_ref().filter(|session| !session.draft)?;
+        session.recipe.as_ref()?.code.as_deref()
+    }
+
+    /// The button that opens the maze code.
+    pub(super) fn code_button(&mut self, ui: &mut egui::Ui) {
+        let tip = if self.maze_code().is_some() {
+            "Show the code that makes this maze again, or type another"
+        } else {
+            "Type a maze code to make a maze"
+        };
+        if ui.button("Maze code").on_hover_text(tip).clicked() {
+            self.open_code();
+        }
+    }
+
+    /// Opens the maze code's box, showing the shown maze's code.
+    pub(super) fn open_code(&mut self) {
+        self.code_box = CodeBox {
+            open: true,
+            ..CodeBox::default()
+        };
+    }
+
+    /// The maze code in a box of its own: editable, with **Update** once it is changed. Enter makes
+    /// the maze, Esc closes the box.
+    pub(super) fn code_dialog(&mut self, ctx: &egui::Context) {
+        if !self.code_box.open {
+            return;
+        }
+        let current = self.maze_code().unwrap_or_default().to_owned();
+        let mut text = self.code_box.draft.clone().unwrap_or_else(|| current.clone());
+        let running = self.session.as_ref().is_some_and(|session| session.is_running());
+        let free = !running && !self.recorder.is_busy();
+        let mut update = false;
+        let mut close = false;
+        let modal = egui::Modal::new(egui::Id::unique("maze code")).show(ctx, |ui| {
+            ui.set_width(440.0);
+            ui.strong("Maze code");
+            ui.weak(
+                "shape; rows x columns; method; then any of seed= start=row,col goal=row,col heuristic= \
+                 jumble= weighting= mix= loops= braid= routes= sparse= terrain=",
+            );
+            if current.is_empty() {
+                ui.weak("This maze has no code: it was opened, drawn or changed by hand. Type one to make a maze.");
+            }
+            let field = egui::TextEdit::multiline(&mut text)
+                .hint_text("hexagon; 41x61; dfs; seed=42")
+                .font(egui::TextStyle::Monospace)
+                .desired_rows(3)
+                .desired_width(f32::INFINITY)
+                .return_key(None);
+            let response = ui.add_enabled(free, field);
+            if response.changed() {
+                text.retain(|c| c != '\n');
+                self.code_box.draft = (text != current).then(|| text.clone());
+                self.code_box.error = None;
+            }
+            update |= response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if let Some(error) = &self.code_box.error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+            if !free {
+                ui.weak("Wait for the run or the recording to end.");
+            }
+            ui.horizontal(|ui| {
+                if self.code_box.draft.is_some() {
+                    let button = ui.add_enabled(free, egui::Button::new("Update"));
+                    update |= button.on_hover_text("Make the maze this code describes").clicked();
+                }
+                if ui.button("Copy").clicked() {
+                    ui.ctx().copy_text(text.clone());
+                }
+                close |= ui.button("Close").clicked();
+            });
+        });
+        if update
+            && free
+            && let Some(draft) = self.code_box.draft.clone()
+        {
+            match decode(&draft) {
+                Ok(code) => {
+                    self.code_box = CodeBox::default();
+                    self.request_unless_replaceable(ctx, Discard::Code(code));
+                    return;
+                }
+                Err(error) => self.code_box.error = Some(error),
+            }
+        }
+        if close || modal.should_close() {
+            self.code_box = CodeBox::default();
+        }
+    }
+
+    /// Shows the grid a code describes, picks its ends and makes the maze at once.
+    pub(super) fn make_from_code(&mut self, code: &MazeCode) {
+        let keep = self.forms.create.keep_seed;
+        code.apply(&mut self.forms.create);
+        if self.new_grid() {
+            if let Some(session) = &mut self.session {
+                for &start in &code.starts {
+                    session.pick_for_generation(start, false);
+                }
+                if let Some(goal) = code.goal {
+                    session.pick_for_generation(goal, true);
+                }
+            }
+            self.generate_maze(false);
+        }
+        // The code's seed was for this maze only.
+        self.forms.create.keep_seed = keep;
+    }
+}
+
+/// The code of a maze made from `form`'s settings, as they are, from `starts` to `goal` (none for
+/// a goal the maze picks itself).
+pub(super) fn encode(form: &CreateForm, starts: &[Cell], goal: Option<Cell>) -> String {
+    let usual = CreateForm::default();
+    let row = form.generator.row();
+    let mut parts = vec![
+        form.shape.to_string(),
+        format!("{}x{}", form.rows, form.cols),
+        form.generator.to_string(),
+        format!("seed={}", form.seed),
+    ];
+    if !starts.is_empty() {
+        parts.push(format!("start={}", cells(starts)));
+    }
+    if let Some(goal) = goal {
+        parts.push(format!("goal={}", cells(&[goal])));
+    }
+    let mut add = |key: &str, value: String, differs: bool| {
+        if differs {
+            parts.push(format!("{key}={value}"));
+        }
+    };
+    if row.heuristic {
+        add("heuristic", name(&form.heuristic), form.heuristic != usual.heuristic);
+        add("jumble", form.jumble.to_string(), form.jumble != usual.jumble);
+    }
+    if row.direction {
+        add("weighting", name(&form.direction), form.direction != usual.direction);
+    }
+    if row.mix.is_some() {
+        add("mix", form.mix.to_string(), form.mix != usual.mix);
+    }
+    add("loops", form.extra_cycles.to_string(), form.extra_cycles != usual.extra_cycles);
+    add("braid", form.braid.to_string(), form.braid != usual.braid);
+    add("routes", form.alternates.to_string(), form.limits_routes() && form.alternates != usual.alternates);
+    add("sparse", form.sparse.to_string(), form.sparse != usual.sparse);
+    add("terrain", form.terrain.to_string(), form.terrain != usual.terrain);
+    parts.join(";")
+}
+
+/// Reads a code, or says what is wrong with it.
+pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
+    let usual = CreateForm::default();
+    let mut words = text.split(';').map(str::trim).filter(|word| !word.is_empty());
+    let word = words.next().ok_or("The maze code is empty.")?;
+    let shape: UnitShape = word.parse().map_err(|_| format!("“{word}” is not a shape."))?;
+    let word = words
+        .next()
+        .ok_or("The maze code needs a size, such as 41x61, after the shape.")?;
+    let (rows, cols) = word
+        .split_once(['x', 'X', '×'])
+        .and_then(|(rows, cols)| Some((rows.parse().ok()?, cols.parse().ok()?)))
+        .filter(|&(rows, cols)| (1..=MAX_SIDE).contains(&rows) && (1..=MAX_SIDE).contains(&cols))
+        .ok_or_else(|| format!("“{word}” is not a size: rows x columns, each 1 to {MAX_SIDE}."))?;
+    let word = words
+        .next()
+        .ok_or("The maze code needs a method, such as dfs, after the size.")?;
+    let generator = GeneratorKind::from_str(word, true).map_err(|_| format!("“{word}” is not a method."))?;
+    let mut code = MazeCode {
+        shape,
+        rows,
+        cols,
+        generator,
+        heuristic: usual.heuristic,
+        direction: usual.direction,
+        jumble: usual.jumble,
+        mix: usual.mix,
+        extra_cycles: usual.extra_cycles,
+        braid: usual.braid,
+        alternates: usual.alternates,
+        sparse: usual.sparse,
+        terrain: usual.terrain,
+        seed: None,
+        starts: vec![],
+        goal: None,
+    };
+    for word in words {
+        let (key, value) = word
+            .split_once('=')
+            .map(|(key, value)| (key.trim(), value.trim()))
+            .ok_or_else(|| format!("“{word}” should be a setting, such as seed=42."))?;
+        let bad = || format!("“{value}” is not a value for {key}.");
+        let number = |most: usize| value.parse::<usize>().ok().filter(|&n| n <= most).ok_or_else(bad);
+        match key {
+            "seed" => code.seed = Some(value.parse().map_err(|_| bad())?),
+            "start" => code.starts = parse_cells(value, rows, cols).ok_or_else(bad)?,
+            "goal" => {
+                let goal = parse_cells(value, rows, cols)
+                    .filter(|cells| cells.len() == 1)
+                    .ok_or_else(bad)?;
+                code.goal = goal.first().copied();
+            }
+            "heuristic" => code.heuristic = ArgHeuristic::from_str(value, true).map_err(|_| bad())?,
+            "weighting" => code.direction = ArgWeightDirection::from_str(value, true).map_err(|_| bad())?,
+            "jumble" => code.jumble = number(20)? as u32,
+            "mix" => code.mix = number(100)? as u8,
+            "loops" => code.extra_cycles = number(10_000)?,
+            "braid" => code.braid = number(100)? as u8,
+            "routes" => code.alternates = number(MAX_ALTERNATES.into())? as u8,
+            "sparse" => code.sparse = number(100)? as u8,
+            "terrain" => code.terrain = number(50)? as u8,
+            _ => return Err(format!("“{key}” is not a setting of a maze code.")),
+        }
+    }
+    Ok(code)
+}
+
+fn name(value: &impl ValueEnum) -> String {
+    value
+        .to_possible_value()
+        .map(|value| value.get_name().to_owned())
+        .unwrap_or_default()
+}
+
+/// Cells as `row,col`, several split by `/`.
+fn cells(cells: &[Cell]) -> String {
+    cells
+        .iter()
+        .map(|(row, col)| format!("{row},{col}"))
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Cells inside a grid of `rows` × `cols`; none if any is not.
+fn parse_cells(text: &str, rows: usize, cols: usize) -> Option<Vec<Cell>> {
+    text.split('/')
+        .map(|cell| {
+            let (row, col) = cell.split_once(',')?;
+            let (row, col) = (row.trim().parse().ok()?, col.trim().parse().ok()?);
+            (row < rows && col < cols).then_some((row, col))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_code_lists_only_what_differs_and_what_the_method_uses() {
+        let form = CreateForm {
+            seed: 7,
+            braid: 10,
+            jumble: 5,
+            ..CreateForm::default()
+        };
+        assert_eq!(encode(&form, &[(20, 30)], None), "hexagon;41x61;dfs;seed=7;start=20,30;braid=10");
+        let form = CreateForm {
+            shape: UnitShape::Voronoi(42),
+            generator: GeneratorKind::GrowingTree,
+            mix: 30,
+            alternates: 2,
+            ..form
+        };
+        assert_eq!(
+            encode(&form, &[(1, 2), (3, 4)], Some((5, 6))),
+            "voronoi-42;41x61;growing-tree;seed=7;start=1,2/3,4;goal=5,6;mix=30;braid=10"
+        );
+    }
+
+    #[test]
+    fn a_code_reads_back_as_it_was_written() {
+        let form = CreateForm {
+            shape: UnitShape::Voronoi(42),
+            rows: 12,
+            cols: 30,
+            generator: GeneratorKind::AStar,
+            heuristic: ArgHeuristic::Manhattan,
+            jumble: 5,
+            alternates: 3,
+            terrain: 20,
+            seed: 99,
+            ..CreateForm::default()
+        };
+        let text = encode(&form, &[(1, 2)], Some((10, 20)));
+        let code = decode(&text).unwrap();
+        let mut back = CreateForm::default();
+        code.apply(&mut back);
+        assert_eq!(encode(&back, &code.starts, code.goal), text);
+        assert!(back.keep_seed);
+    }
+
+    #[test]
+    fn a_bad_code_says_what_is_wrong() {
+        for (text, says) in [
+            ("", "empty"),
+            ("blob;4x4;dfs", "not a shape"),
+            ("square;4", "not a size"),
+            ("square;0x4;dfs", "not a size"),
+            ("square;4x4", "needs a method"),
+            ("square;4x4;nope", "not a method"),
+            ("square;4x4;dfs;seed", "should be a setting"),
+            ("square;4x4;dfs;colour=red", "not a setting"),
+            ("square;4x4;dfs;braid=101", "not a value for braid"),
+            ("square;4x4;dfs;start=4,0", "not a value for start"),
+            ("square;4x4;dfs;goal=1,1/2,2", "not a value for goal"),
+        ] {
+            let error = decode(text).unwrap_err();
+            assert!(error.contains(says), "{text}: {error}");
+        }
+        let code = decode(" square ; 4x4 ;d; ").unwrap();
+        assert_eq!((code.generator, code.seed), (GeneratorKind::Dfs, None), "aliases, and no seed draws one");
+    }
+}

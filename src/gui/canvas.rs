@@ -50,6 +50,11 @@ pub(super) struct View {
     pub(super) wall_width: f32,
     /// The primary button paints cells instead of panning.
     pub(super) painting: bool,
+    /// Pan and zoom are locked, while a video is recorded.
+    pub(super) locked: bool,
+    /// Room Fit leaves around the maze while the recorder is on, as a share of its shorter side,
+    /// so a video of the maze keeps the same room. None fits the maze edge to edge.
+    pub(super) margin: Option<f32>,
     pub(super) effects: EffectOptions,
     pub(super) light: Option<Light>,
     /// Drawn over the maze in this order, the last on top.
@@ -514,6 +519,11 @@ impl Canvas {
         self.view.scale
     }
 
+    /// Where the whole maze is drawn, in a canvas covering `area`.
+    pub(super) fn maze_rect(&self, area: Rect) -> Rect {
+        Rect::from_min_size(area.min + self.view.offset, self.size * self.view.scale)
+    }
+
     /// Where a cell's middle is drawn, in a canvas whose corner is at `origin`.
     #[cfg(test)]
     pub(super) fn screen_of(&self, origin: Pos2, node: Node) -> Pos2 {
@@ -558,7 +568,11 @@ impl Canvas {
     pub(super) fn show(&mut self, ui: &mut egui::Ui, options: &View) -> Pointed {
         self.set_thin(options.thin_walls);
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        let fitted = Viewport::fit(self.size, area.size());
+        // No room at all unless a video is being framed.
+        let fitted = match options.margin {
+            Some(margin) => Viewport::fit_with_margin(self.size, area.size(), margin),
+            None => Viewport::fit(self.size, area.size()),
+        };
         if self.follow_fit {
             self.view = fitted;
         }
@@ -568,12 +582,12 @@ impl Canvas {
         } else {
             response.dragged()
         };
-        if pans {
+        if pans && !options.locked {
             self.view.offset += response.drag_delta();
             self.follow_fit = false;
         }
         let pointer = response.hover_pos();
-        if let Some(pointer) = pointer {
+        if let Some(pointer) = pointer.filter(|_| !options.locked) {
             let factor = ui.input(|i| i.zoom_delta() * (i.smooth_scroll_delta().y * SCROLL_ZOOM).exp());
             if factor != 1.0 {
                 self.view.zoom_at(factor, pointer - area.min, fitted.scale);
@@ -1310,6 +1324,8 @@ mod tests {
 
     fn view() -> View {
         View {
+            locked: false,
+            margin: None,
             perimeter: false,
             thin_walls: true,
             wall_width: walls::WALL_WIDTH,
