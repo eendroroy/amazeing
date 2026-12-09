@@ -49,6 +49,7 @@ Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the win
 
 `Shift`+click with **Start** sets the goal. With **Start** or **Goal**, a drag pans; with a drawing tool, pan with the right or middle button. The start and goal
 stay when you change tab.
+A click in a gap between cells picks the nearest cell.
 
 ## Open a maze
 
@@ -249,8 +250,8 @@ The view panel holds these, in four sections:
   - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
 
   Effects follow the run's time: pausing freezes them, and **Step** moves them on by one step. The effects that end
-  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends; **Flow**, the ripples and the
-  burst or sweep keep their own time. With **Thin walls**, the walls take the light and the colour ripples too, and
+  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends. The ripples and the burst or sweep
+  keep their own time, and **Flow** fades out a few seconds after the run, as described above. With **Thin walls**, the walls take the light and the colour ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
   **Strength** (0.5 to 2.0) makes them weaker or stronger. Presets keep the chosen effects, **Calm** and the

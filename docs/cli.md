@@ -172,6 +172,11 @@ A maze is a text file. The first line names the shape: `triangle`, `square`, `rh
 centre out, and a column is a place in it, clockwise from the top; places past the end of a ring are `-1`. In a `penrose` file
 each row is a band of the picture, and places without a cell are `-1`.
 
+Some shapes have quirks. `herringbone` counts columns in tile groups of two cells. On the repeating tilings, one block
+of rows and columns holds one repeat of the pattern, so the outline need not be as wide as it is high. `pythagorean`
+and `basketweave` cells that share part of an edge are neighbours. `circular`, `voronoi` and `penrose` do not offer the
+room-based generators, `cellular` or `mazectric`. The `voronoi` layout seed is separate from the generator's seed.
+
 The first line may carry settings after the name, as `name=value` words; they are kept when the maze is saved, and no
 release so far gives any of them a meaning. Each further line is a row of cells separated by spaces:
 `1` open, `0` blocked, `-1` outside the maze. `2` (mud) and `3` (water) are open cells that cost 5 and 10 to

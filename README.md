@@ -1,144 +1,219 @@
+<div align="center">
+
 # amazeing
 
-Amazeing is a maze generator, solver and editor with animated visualization.
+**Build, solve and watch mazes come alive.**
 
-![title_animation_1.gif](assets/image/title_animation_1.gif)
-![title_animation_2.gif](assets/image/title_animation_2.gif)
-![title_animation_3.gif](assets/image/title_animation_3.gif)
+A maze generator, solver and editor with animated visualization, for the desktop, the browser and the command line.
 
-Try it in the browser: <https://eendroroy.github.io/amazeing/app/>
+[![Crates.io](https://img.shields.io/crates/v/amazeing.svg)](https://crates.io/crates/amazeing)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](https://www.rust-lang.org)
+[![Try it online](https://img.shields.io/badge/try%20it-in%20your%20browser-brightgreen.svg)](https://eendroroy.github.io/amazeing/app/)
 
-## Installation
+![A maze being generated](assets/image/title_animation_1.gif)
+![A maze being solved](assets/image/title_animation_2.gif)
+![Effects during a solve](assets/image/title_animation_3.gif)
 
-Clone the repository and build the project:
+**[Try it in your browser](https://eendroroy.github.io/amazeing/app/)**: nothing to install.
+
+</div>
+
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Shapes](#shapes)
+- [Algorithms](#algorithms)
+- [Themes and effects](#themes-and-effects)
+- [Demo videos](#demo-videos)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Features
+
+- **Make mazes** with 28 generators on 25 cell shapes, from squares and hexagons to circles, Voronoi cells and
+  never-repeating Penrose tiles. The same seed always makes the same maze.
+- **Solve them** with 27 solvers, from simple wall followers to A* with smart heuristics, and see the route at once.
+- **Race up to nine solvers** side by side, or overlay two searches to see where they differ.
+- **Watch every step**: pause, step forward or back, change speed, and add effects such as trails, glows and ripples.
+- **Draw your own**: paint walls, passages, mud and water by hand, with undo and redo.
+- **Export** SVG and PNG pictures and animated GIFs, including races.
+- **Thirteen dark themes**, all checked for contrast, including one safe for red-green colour blindness.
+- **Script it**: generate, solve and draw mazes from the command line, without a window.
+- **Runs anywhere**: macOS, Windows, Linux, any modern browser, and phones.
+
+## Quick start
+
+### In the browser
+
+Open **<https://eendroroy.github.io/amazeing/app/>**.
+
+### On your computer
+
+You need [Rust](https://www.rust-lang.org/tools/install) 1.95 or newer.
 
 ```sh
 git clone https://github.com/eendroroy/amazeing.git
 cd amazeing
 cargo install --path .
-amazeing            # opens the app
+amazeing
 ```
 
-## Usage guides
+> [!NOTE]
+> The version on crates.io is older. Install from the repository for the latest features.
 
-- [App guide](docs/gui.md): building, solving, effects, exporting and shortcuts.
-- [Algorithms](docs/algorithms.md): every generator, solver and heuristic.
-- [Command line guide](docs/cli.md): opening the app on a view, and generating, reporting and exporting without a window, file formats and completions.
-- [Browser version](docs/web.md): building it and how it differs.
-- [Themes](docs/themes.md): every built-in theme, the scheme file format, how the window follows the theme, and the contrast rules.
-- [Sample mazes](assets/maze/README.md): the mazes built into the app, by size and shape, with a start and goal for each.
-- [Developer guide](docs/development.md): code layout, checks, coverage, benchmarks, shell completions, and adding
-  algorithms, themes and sample mazes.
-- [Changelog](CHANGELOG.md)
+### Your first maze
+
+1. Click **Generate** on the **Build** tab.
+2. Switch to **Solve**: the route appears.
+3. Click **Watch** to see the search, step by step.
+
+## Usage
+
+### The app
 
 ```sh
-amazeing                                                   # open the app
-amazeing FILE.maze                                         # open the app on a maze
-amazeing build --rows 41 --cols 61 --start 0,0 --goal 40,60  # open Build and make a maze
-amazeing solve FILE.maze --start 0,0 --goal 40,60          # open Solve on a route
-amazeing generate --rows 41 --cols 61 -o FILE.maze         # write a maze without a window
-amazeing report FILE.maze --start 0,0 --goal 40,60         # route and statistics
-amazeing export FILE.maze -o FILE.svg                      # draw a maze without a window
+amazeing                     # open the app
+amazeing FILE.maze           # open the app on a maze
+```
+
+The [app guide](docs/gui.md) covers building, drawing, solving, comparing, effects, exporting and every shortcut.
+
+### The command line
+
+| Command | Opens a window | What it does |
+|---|:---:|---|
+| `amazeing build` | yes | Open **Build** with the form filled in |
+| `amazeing solve` | yes | Open **Solve** on a maze, with compared solvers |
+| `amazeing generate` | no | Write a new maze file |
+| `amazeing report` | no | Solve a maze and print statistics |
+| `amazeing export` | no | Draw a maze as SVG, PNG or GIF |
+
+```sh
+amazeing build --rows 41 --cols 61 --start 0,0 --goal 40,60          # make a maze in the app
+amazeing solve FILE.maze --start 0,0 --goal 40,60 --solver a-star,bfs  # race two solvers
+amazeing generate --rows 41 --cols 61 --seed 42 -o FILE.maze         # write a maze
+amazeing report FILE.maze --start 0,0 --goal 40,60                   # route and statistics
+amazeing export FILE.maze -o FILE.svg                                # draw it
 amazeing export FILE.maze -o FILE.gif --start 0,0 --goal 40,60 --effects glow,trail  # animate a solve
 ```
 
+The [command line guide](docs/cli.md) lists every option and the maze file format.
+
+## Shapes
+
+| Kind | Shapes |
+|---|---|
+| Common | `square`, `hexagon`, `triangle`, `rhombus`, `octagon`, `octagon-square` |
+| Bricks and pentagons | `brick` (offset rectangles, joined like hexagons), `cairo` (pentagons), `herringbone` (interlocking bricks) |
+| Repeating tilings | `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal` |
+| Duals | `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal`, `kisrhombille` |
+| Mixed sizes | `pythagorean` (squares of two sizes), `basketweave` (pairs of bricks) |
+| Special | `circular` (rings around a centre), `voronoi` (irregular cells; add a layout seed, as in `voronoi-42`), `penrose` (never repeats) |
+
+Some generators need a square or octagon grid; the app greys out the ones that cannot work on the chosen shape.
+[Algorithms](docs/algorithms.md) and the [command line guide](docs/cli.md#maze-files) give the details.
+
 ## Algorithms
 
-- **Generators (28):** `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`,
-  `loop-erased-walk`, `beam-search`, `a-star`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`.
-- **Solvers (27):** `dfs`, `bfs`, `bidirectional-bfs`, `dead-end-filling`, `a-star`, `bidirectional-a-star`, `ida-star`,
-  `weighted-a-star`, `greedy-best-first`, `beam-search`, `tremaux`, `flood-fill`, `wall-follower`,
-  `left-wall-follower`, `random-mouse`, `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search`, `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm`, `ant-colony`.
+<details>
+<summary><b>Generators (28)</b></summary>
 
-[Algorithms](docs/algorithms.md) describes how each one works, what it guarantees, its limits and the heuristics.
+`dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `beam-search`,
+`a-star`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`,
+`cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`,
+`drunkards-walk`
 
-Besides the common shapes there are `brick` (offset rectangles, joined like hexagons), `cairo` (pentagons with five
-neighbours each) and `herringbone` (interlocking bricks with six neighbours; its column count is in tile groups of two
-cells).
+</details>
 
-Repeating tilings are also offered: `elongated-triangular`, `trihexagonal` (kagome), `snub-square`,
-`rhombitrihexagonal`, `snub-hexagonal` and `truncated-trihexagonal` (cells of 4, 6 and 12 sides), and the duals
-`floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal` and `kisrhombille` (30-60-90 triangles).
-Two more repeat without meeting edge to edge: `pythagorean` (squares of two sizes) and `basketweave` (pairs of bricks);
-cells that share part of an edge are neighbours. One grid block of rows and columns holds one repeat of the
-pattern, so their outline need not be as wide as it is high for equal rows and columns. On `trihexagonal` the `bfs`,
-`prim`, `kruskal` and `beam-search` generators stop early and leave much of the grid unused.
+<details>
+<summary><b>Solvers (27)</b></summary>
 
-`circular` is a centre cell inside rings of wedge-shaped cells, which split in two as the rings widen. The smaller of
-rows and columns sets about how many cells it is across. The room-based generators and `cellular` and `mazectric` are
-not offered on it.
+`dfs`, `bfs`, `bidirectional-bfs`, `dead-end-filling`, `a-star`, `bidirectional-a-star`, `ida-star`, `weighted-a-star`,
+`greedy-best-first`, `beam-search`, `tremaux`, `flood-fill`, `wall-follower`, `left-wall-follower`, `random-mouse`,
+`pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search`, `dijkstra`,
+`lee`, `iterative-deepening`, `jump-search`, `swarm`, `ant-colony`
 
-`voronoi` gives irregular cells around scattered points. A **layout seed** moves the points: choose it under the shape
-in the app, or write it after the name, as in `voronoi-42`; plain `voronoi` is seed 0. The layout seed is separate from
-the generator's seed. The room-based generators and `cellular` and `mazectric` are not offered on it.
+</details>
 
-`penrose` is a pattern of thick and thin rhombi that never repeats. It needs no layout seed, and its outline is ragged.
-A row is a band of the picture and a column a place in it. The room-based generators and `cellular` and `mazectric` are
-not offered on it.
+Mud (cost 5) and water (cost 10) make some routes dearer; cost-aware solvers such as `dijkstra` and `a-star` go
+around them. [Algorithms](docs/algorithms.md) explains how each one works, what it guarantees and the heuristics.
 
-In the app, a click in a gap between cells selects the nearest cell.
+## Themes and effects
 
-## Color schemes
-
-The default palette is **Twilight Aurora**, with blue passages, a pink visiting trail, a pale yellow visiting peak
-and an amber path. Choose another in the view panel's **Theme** section, or start with `--colors` (`-C`):
+The default theme is **Twilight Aurora**. Pick another in the **View** panel, or load your own colours:
 
 ```sh
-amazeing --colors assets/scheme/parchment-night.toml assets/maze/included/demo-square-ring-5x5.maze
+amazeing --colors assets/scheme/parchment-night.toml
 ```
 
-There are thirteen themes, all dark, each a `.toml` file in `assets/scheme/`: `twilight-aurora`, `ocean-night`,
-`ember-night`, `parchment-night`, `sage-night`, `mocha-pastel`, `rose-dusk`, `wave-ink`, `city-night`,
-`evergreen-night`, `fjord`, `safe-night` and `high-contrast`.
-All of them use soft colours, easy on the eyes, chosen so the trail, path and ends are still easy to tell apart.
-`safe-night` keeps them apart with red-green colour blindness too.
-`high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision. A custom scheme
-with a light background turns the app's panels and menus light too.
+All thirteen built-in themes are dark and pass the same [contrast rules](docs/themes.md#contrast-rules), checked by
+the tests. `safe-night` suits red-green colour blindness and `high-contrast` suits bright sunlight or low vision.
+**Colours…** in the **View** panel shows what each colour of a theme means.
 
-Every theme passes the same rules ([listed in full](docs/themes.md#contrast-rules)), checked by the tests (WCAG contrast ratios, and distances in OKLab colour space):
-- passages and walls at least 4.5:1, which also holds for thin walls, drawn in the wall colour;
-- the visiting trail, its peak, the path and the ends each stand apart from passages, visited cells and one another;
-- mud and water differ from passages and from each other, and the heatmap's ends differ from walls and from each other.
+While a run plays, effects make the search easier to follow: a **Torch** or **Glow** around the newest cell,
+**Magnify**, colour or shape **Ripples**, and **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier** and
+**Backtrack** along the run. **Calm** keeps only the gentle ones. GIF exports draw them too.
 
-Effects change the displayed colour and shape of the cells around the newest cell while an animation runs. Three
-controls combine: **Light** (a torch that fades distant cells toward the background, or a glow in the theme's accent),
-**Lens** (magnify) and **Ripple** (rings of colour, or rings that push cells aside). For a restrained animated look,
-try a colour ripple with magnify. Effects along the run follow the whole run instead: a fading **Trail**, cells that
-**Pop** into place, **Reveal** of cells not reached yet, a **Flow** band along the found route, the solve's
-**Frontier** and muted **Backtrack** cells. **Calm** keeps the light and leaves out everything that moves. When
-comparing solvers, each lane has its own light. Exported GIFs draw the light, ripples, trail, reveal and flow too,
-from the app or with `export --effects`. Color schemes are unchanged when effects are off.
-Custom TOML schemes need the ten base fields; mud, water and the heatmap's ends are optional.
+See [Themes](docs/themes.md) for every theme and the scheme file format.
 
-The offline [color scheme generator](assets/scheme-generator.html) previews all palette colors in an animated
-hexagonal maze, with terrain and thin walls, and produces TOML that can be copied into a scheme file. Choose
-**Dark** or **Light**, and optionally a color affinity to guide the maze's base hue, then randomize: palettes use
-soft, tinted maze colors with accents spread around the color wheel, and follow the same rules as the bundled themes.
-The generator suggests a name for each palette, ending in "Night" or "Day", and marks it as modified after manual
-edits. Manual color choices remain unrestricted, with a warning when they break a rule. These checks do not
-restrict custom schemes loaded by the application.
+## Demo videos
 
-## Generate Maze
+<details>
+<summary><b>Generating mazes</b></summary>
 
-| Algorithm          | Maze Shape | Unit Shape |                                                                                                  |
-|--------------------|------------|------------|--------------------------------------------------------------------------------------------------|
-| Dfs                | Rectangle  | Hexagon    | [![](https://img.youtube.com/vi/twafvSeVQOs/0.jpg)](https://www.youtube.com/watch?v=twafvSeVQOs) |
-| Dfs (Multi Source) | Rectangle  | Square     | [![](https://img.youtube.com/vi/fL93bHyf6-M/0.jpg)](https://www.youtube.com/watch?v=fL93bHyf6-M) |
-| Dfs                | Rectangle  | Square     | [![](https://img.youtube.com/vi/iyxUARc2T2g/0.jpg)](https://www.youtube.com/watch?v=iyxUARc2T2g) |
-| Bfs                | Rectangle  | Square     | [![](https://img.youtube.com/vi/st8RLTgAuuE/0.jpg)](https://www.youtube.com/watch?v=st8RLTgAuuE) |
-| Dfs                | Triangle   | Hexagon    | [![](https://img.youtube.com/vi/0c4s49G1RAk/0.jpg)](https://www.youtube.com/watch?v=0c4s49G1RAk) |
-| A* (Manhattan)     | Circle     | Hexagon    | [![](https://img.youtube.com/vi/CZanPMEyYZE/0.jpg)](https://www.youtube.com/shorts/CZanPMEyYZE)  |
+| Algorithm | Maze shape | Cell shape | Video |
+|---|---|---|---|
+| DFS | Rectangle | Hexagon | [![DFS on hexagons](https://img.youtube.com/vi/twafvSeVQOs/0.jpg)](https://www.youtube.com/watch?v=twafvSeVQOs) |
+| DFS (several starts) | Rectangle | Square | [![DFS from several starts](https://img.youtube.com/vi/fL93bHyf6-M/0.jpg)](https://www.youtube.com/watch?v=fL93bHyf6-M) |
+| DFS | Rectangle | Square | [![DFS on squares](https://img.youtube.com/vi/iyxUARc2T2g/0.jpg)](https://www.youtube.com/watch?v=iyxUARc2T2g) |
+| BFS | Rectangle | Square | [![BFS on squares](https://img.youtube.com/vi/st8RLTgAuuE/0.jpg)](https://www.youtube.com/watch?v=st8RLTgAuuE) |
+| DFS | Triangle | Hexagon | [![DFS in a triangle](https://img.youtube.com/vi/0c4s49G1RAk/0.jpg)](https://www.youtube.com/watch?v=0c4s49G1RAk) |
+| A* (Manhattan) | Circle | Hexagon | [![A* in a circle](https://img.youtube.com/vi/CZanPMEyYZE/0.jpg)](https://www.youtube.com/shorts/CZanPMEyYZE) |
 
-## Solve Maze
+</details>
 
-| Algorithm      | Maze Shape | Unit Shape |                                                                                                  |
-|----------------|------------|------------|--------------------------------------------------------------------------------------------------|
-| A* (Octile)    | Rectangle  | Hexagon    | [![](https://img.youtube.com/vi/MRt7X6JGDuo/0.jpg)](https://www.youtube.com/watch?v=MRt7X6JGDuo) |
-| A* (Manhattan) | Rectangle  | Square     | [![](https://img.youtube.com/vi/LkxyikxTX6Y/0.jpg)](https://www.youtube.com/watch?v=LkxyikxTX6Y) |
-| DFS            | Rectangle  | Square     | [![](https://img.youtube.com/vi/9F8XRL7lnIU/0.jpg)](https://www.youtube.com/shorts/9F8XRL7lnIU)  |
-| BFS            | Rectangle  | Square     | [![](https://img.youtube.com/vi/h8q5vi68fz0/0.jpg)](https://www.youtube.com/shorts/h8q5vi68fz0)  |
+<details>
+<summary><b>Solving mazes</b></summary>
+
+| Algorithm | Maze shape | Cell shape | Video |
+|---|---|---|---|
+| A* (Octile) | Rectangle | Hexagon | [![A* on hexagons](https://img.youtube.com/vi/MRt7X6JGDuo/0.jpg)](https://www.youtube.com/watch?v=MRt7X6JGDuo) |
+| A* (Manhattan) | Rectangle | Square | [![A* on squares](https://img.youtube.com/vi/LkxyikxTX6Y/0.jpg)](https://www.youtube.com/watch?v=LkxyikxTX6Y) |
+| DFS | Rectangle | Square | [![DFS solve](https://img.youtube.com/vi/9F8XRL7lnIU/0.jpg)](https://www.youtube.com/shorts/9F8XRL7lnIU) |
+| BFS | Rectangle | Square | [![BFS solve](https://img.youtube.com/vi/h8q5vi68fz0/0.jpg)](https://www.youtube.com/shorts/h8q5vi68fz0) |
+
+</details>
+
+## Documentation
+
+| Guide | What it covers |
+|---|---|
+| [App guide](docs/gui.md) | Building, drawing, solving, comparing, effects, exporting and shortcuts |
+| [Command line guide](docs/cli.md) | Every command and option, maze and colour scheme files, shell completions |
+| [Algorithms](docs/algorithms.md) | Every generator, solver and heuristic |
+| [Themes](docs/themes.md) | The built-in themes, the scheme format and the contrast rules |
+| [Browser version](docs/web.md) | Building it and how it differs from the desktop |
+| [Weighted terrain](docs/terrain.md) | How mud and water work |
+| [Sample mazes](assets/maze/README.md) | The mazes built into the app |
+| [Specifications](docs/specs/README.md) | Requirements, user journeys and user stories |
+| [Developer guide](docs/development.md) | Code layout, checks, benchmarks, and adding algorithms, themes and samples |
+| [Changelog](CHANGELOG.md) | What changed in each release |
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome on [GitHub](https://github.com/eendroroy/amazeing/issues).
+Before sending a change, read the [developer guide](docs/development.md) and run:
+
+```sh
+cargo fmt
+cargo clippy -- -D warnings
+cargo test
+```
 
 ## License
 
-This project is licensed under the [GNU AGPL-3.0 License](https://www.gnu.org/licenses/agpl-3.0.html).
-See the [LICENSE](./LICENSE) file for more details.
+amazeing is licensed under the [GNU AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). See [LICENSE](LICENSE).
