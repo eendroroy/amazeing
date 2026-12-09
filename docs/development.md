@@ -28,11 +28,11 @@ everything else is internal.
 |---|---|
 | `src/maze/` | The library: `Maze`, nodes and neighbours, every generator and solver, layouts (circular, Voronoi, Penrose, tilings), loops and braiding (`cycles.rs`), terrain, and the project's own `Random` |
 | `src/maze/generator/`, `src/maze/solver/` | Algorithms by family; each public `foo` / `foo_stream` pair comes from the `forms!` macro |
-| `src/engine/` | Run logic shared by every front end: the algorithm catalog, dispatch, stepped runs, playback, stats, heatmaps, play |
+| `src/engine/` | Run logic shared by every front end: the algorithm catalog, dispatch, stepped runs, playback, stats, heatmaps |
 | `src/geometry/` | Where each cell is drawn, as plain points, for every shape; thin walls |
-| `src/gui/` | The `eframe` app: panels, menus, canvas, races, themes, presets, settings |
+| `src/gui/` | The `eframe` app: panels, menus, canvas, races, themes, presets, settings; effects in `lighting.rs` (the controls and how a frame is lit) and `effects.rs` (sizes and formulas, shared with GIFs) |
 | `src/app/`, `src/cli/` | The command line: arguments, colour files, completions, and the `generate`, `report` and `export` commands |
-| `src/svg.rs`, `src/raster.rs`, `src/animation.rs` | SVG, PNG and GIF output without a window |
+| `src/svg.rs`, `src/raster.rs`, `src/animation.rs` | SVG, PNG and GIF output without a window; GIFs draw effects frame by frame |
 | `src/file.rs` | Reading and writing `.maze` files |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
 | `src/web.rs` | What the browser build uses in place of files and the command line |

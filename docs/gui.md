@@ -227,7 +227,8 @@ The view panel holds these, in four sections:
     runs from the goal back along the route; when a watched generation finishes, a sweep crosses the maze.
 
   **Along the run** has six checkboxes, for effects that follow the whole run:
-  - **Trail:** newly reached cells keep a glow in the accent that fades within about 0.6 seconds.
+  - **Trail:** newly reached cells keep a bright glow, the accent halfway to white, that fades within about 1.2
+    seconds.
   - **Pop:** newly carved or visited cells grow from smaller to full size.
   - **Reveal:** cells the run has not reached yet sit dimmed toward the background, until the run ends.
   - **Flow:** a bright band travels along the found route from start to goal, again and again, and keeps going after
@@ -241,7 +242,8 @@ The view panel holds these, in four sections:
   burst or sweep keep their own time. With **Thin walls**, the walls take the light and the colour ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
-  **Strength** (0.5 to 2.0) makes them weaker or stronger and is kept in presets. When more than 20,000 cells are in
+  **Strength** (0.5 to 2.0) makes them weaker or stronger. Presets keep the chosen effects, **Calm** and the
+  strength, by the names `export --effects` takes; effects are off at each launch. When more than 20,000 cells are in
   reach, cells stay still and only their colours change.
 - **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and view settings; click a name to
   load it. Saving under the same name replaces it. Names may use letters, digits, spaces, `-` and `_`.

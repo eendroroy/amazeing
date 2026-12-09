@@ -199,7 +199,7 @@ pub struct ExportArgs {
     pub effects: Vec<ArgEffect>,
 
     /// How far the effects reach and how strong they are: 0.5 to 2.0
-    #[clap(long, default_value_t = 1.0, value_parser = strength, requires = "effects")]
+    #[clap(long, value_name = "AMOUNT", default_value_t = 1.0, value_parser = strength, requires = "effects")]
     pub strength: f32,
 
     #[clap(flatten)]
@@ -320,10 +320,10 @@ pub enum ArgEffect {
     /// Lens ▸ magnify: cells near the newest cell are drawn a little larger.
     #[clap(aliases = ["fish-eye", "fe"])]
     Magnify,
-    /// Ripple ▸ colour: soft rings of light and shade travel out from the newest cell.
+    /// Ripple ▸ colour: soft rings of light and shade travel out from each newly reached cell.
     #[clap(aliases = ["chromatic-wave", "cw"])]
     RippleColour,
-    /// Ripple ▸ shape: rings travel out from the newest cell, pushing cells gently aside.
+    /// Ripple ▸ shape: rings travel out from each newly reached cell, pushing cells gently aside.
     #[clap(aliases = ["shockwave-pulse", "sp"])]
     RippleShape,
     /// Along the run: newly reached cells keep a fading glow in the accent.

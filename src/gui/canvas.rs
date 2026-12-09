@@ -868,7 +868,9 @@ impl Canvas {
         let along = lit.effects.along();
         let sizes = &lit.sizes;
         let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
-        let (background, accent) = (rgb(lit.light.background), rgb(lit.light.glow));
+        let background = rgb(lit.light.background);
+        // Halfway from the accent to white, so the effects stand out on what they cross.
+        let bright = effects::bright(rgb(lit.light.glow));
         let mark = self.marks[index];
         let mut fill: Option<[u8; 4]> = None;
         let own = |fill: Option<[u8; 4]>| fill.unwrap_or_else(|| self.fill_of(index).to_array());
@@ -879,14 +881,14 @@ impl Canvas {
             fill = Some(effects::left_behind(own(fill), background, sizes));
         }
         if along.frontier && self.frontier.as_ref().is_some_and(|frontier| frontier[index]) {
-            fill = Some(effects::mix(own(fill), accent, effects::frontier(sizes)));
+            fill = Some(effects::mix(own(fill), bright, effects::frontier(sizes)));
         }
         let mut scale = 1.0;
         let age = lit.light.time - self.reached[index];
         if effects::recent(age) {
             let trail = if along.trail { effects::trail(age, sizes) } else { 0.0 };
             if trail > 0.0 {
-                fill = Some(effects::mix(own(fill), accent, trail));
+                fill = Some(effects::mix(own(fill), bright, trail));
             }
             if along.pop {
                 scale = effects::pop(age, sizes);
@@ -898,9 +900,6 @@ impl Canvas {
             fill = fill.map(|[r, g, b, _]| effects::mix(own(None), [r, g, b], fade));
             scale = 1.0 + (scale - 1.0) * fade;
         }
-        // Halfway from the accent to white, so a band stands out on what it crosses.
-        let [r, g, b, _] = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
-        let bright = [r, g, b];
         let route_at = self.flow_at.get(index).copied().filter(|at| !at.is_nan());
         let route_length = self.flow.last().map_or(0.0, |&(_, along)| along) * lit.scale;
         if along.flow
@@ -1723,7 +1722,7 @@ mod tests {
         let lit = canvas.lit(&effects, soon, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
         assert!(changed(&canvas, &plain, &drawn).contains(&0), "glowing and growing at first");
-        let later = Light { time: 11.0, ..light };
+        let later = Light { time: 11.5, ..light };
         let lit = canvas.lit(&effects, later, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
         assert!(!changed(&canvas, &plain, &drawn).contains(&0), "full size and its own colour after");

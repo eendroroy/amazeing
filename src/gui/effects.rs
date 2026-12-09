@@ -57,29 +57,29 @@ const PUSH_CELLS: f32 = 0.35;
 const COLOUR_RIPPLE_AMPLITUDE: f32 = 0.18;
 
 /// How long a newly reached cell keeps its trail, in seconds.
-const TRAIL_SECONDS: f32 = 0.6;
+const TRAIL_SECONDS: f32 = 1.2;
 /// How much of the accent a cell takes the moment it is reached, at strength 1.
-const TRAIL_PEAK: f32 = 0.5;
+const TRAIL_PEAK: f32 = 0.8;
 /// How long a newly reached cell takes to grow to full size, in seconds.
-const POP_SECONDS: f32 = 0.15;
+const POP_SECONDS: f32 = 0.3;
 /// How large a newly reached cell starts, at strength 1.
-const POP_FROM: f32 = 0.6;
+const POP_FROM: f32 = 0.35;
 /// The smallest a newly reached cell may start, however strong.
-const POP_SMALLEST: f32 = 0.3;
+const POP_SMALLEST: f32 = 0.2;
 /// How much of its own colour a cell the run has not reached keeps under Reveal, at strength 1.
-const REVEAL_KEPT: f32 = 0.35;
+const REVEAL_KEPT: f32 = 0.2;
 /// How much of its own colour a cell the run stepped back past keeps under Backtrack, at strength 1.
-const BACKTRACK_KEPT: f32 = 0.7;
+const BACKTRACK_KEPT: f32 = 0.45;
 /// How grey a cell the run stepped back past turns (0 = its colour, 1 = grey), at strength 1.
-const BACKTRACK_GREY: f32 = 0.6;
+const BACKTRACK_GREY: f32 = 0.9;
 /// How much of the accent a frontier cell takes, at strength 1.
-const FRONTIER_PEAK: f32 = 0.45;
+const FRONTIER_PEAK: f32 = 0.75;
 /// How long the band travelling along the route is, as a share of the canvas's shorter side.
-const FLOW_BAND: f32 = 0.10;
+const FLOW_BAND: f32 = 0.16;
 /// How fast the band travels, in shares of the canvas's shorter side per second.
 const FLOW_SPEED: f32 = 0.5;
 /// How much of the bright colour the middle of the band takes, at strength 1.
-const FLOW_PEAK: f32 = 0.6;
+const FLOW_PEAK: f32 = 0.9;
 /// The least of its own colour a faded cell keeps, however strong.
 const LEAST_KEPT: f32 = 0.1;
 
@@ -233,6 +233,13 @@ fn kept(kept: f32, sizes: &Sizes) -> f32 {
     (1.0 - (1.0 - kept) * sizes.strength).clamp(LEAST_KEPT, 1.0)
 }
 
+/// The colour the effects along the run tint toward: the accent halfway to white, so that it
+/// stands out on any cell, however close the accent is to the cells' own colours.
+pub(crate) fn bright(accent: [u8; 3]) -> [u8; 3] {
+    let [r, g, b, _] = mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
+    [r, g, b]
+}
+
 /// `base` moved `amount` of the way toward `toward` (0 = untouched, 1 = all the way).
 pub(crate) fn mix(base: [u8; 4], toward: [u8; 3], amount: f32) -> [u8; 4] {
     let amount = amount.clamp(0.0, 1.0);
@@ -247,7 +254,7 @@ pub(crate) fn trail(age: f32, sizes: &Sizes) -> f32 {
         return 0.0;
     }
     let left = 1.0 - age / TRAIL_SECONDS;
-    (TRAIL_PEAK * sizes.strength).min(GLOW_MOST) * left * left
+    (TRAIL_PEAK * sizes.strength).min(GLOW_MOST) * left
 }
 
 /// Whether a cell reached `age` seconds ago still shows its trail or is still growing.

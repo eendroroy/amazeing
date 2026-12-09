@@ -30,4 +30,6 @@ Some open cells cost more to cross, which shows where Dijkstra and A* differ fro
 
 ## Not covered
 
-Generators do not place terrain; paint it in the editor. The distance heatmap counts steps, not cost.
+Generators themselves do not place terrain. **Terrain** under Build's **More options** turns a share of the open
+cells into mud or water once the maze is made, and the editor's **Mud** and **Water** tools paint it by hand. The
+distance heatmap counts steps, not cost.

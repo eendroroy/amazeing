@@ -304,8 +304,7 @@ impl Lane<'_> {
     fn lit(&self, frame: usize, chosen: &GifEffects, scene: &Scene, light: &Light) -> Vec<Vec<u32>> {
         let sizes = &scene.sizes;
         let (background, accent) = (light.background, light.accent);
-        let [r, g, b, _] = effects::mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
-        let bright = [r, g, b];
+        let bright = effects::bright(accent);
         let seconds = |since: usize| frame.saturating_sub(since) as f32 * FRAME_SECONDS;
         let running = !self.routed;
         let head = self
@@ -329,7 +328,7 @@ impl Lane<'_> {
                 && let Some(at) = self.reached[index]
                 && recent(seconds(at))
             {
-                fill = effects::mix(fill, accent, trail(seconds(at), sizes));
+                fill = effects::mix(fill, bright, trail(seconds(at), sizes));
             }
             if let Some(head) = head
                 && let Some(&at) = self.route_at.get(index).filter(|at| !at.is_nan())

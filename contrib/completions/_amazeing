@@ -115,8 +115,8 @@ _arguments "${_arguments_options[@]}" : \
 '*--effects=[Effects to draw into a GIF, comma-separated\: torch, glow, ripple-colour, ripple-shape, trail, reveal, flow, calm]:EFFECTS:((torch\:"Light ▸ torch\: cells fade toward the background away from the newest cell"
 glow\:"Light ▸ glow\: cells near the newest cell take on the theme accent"
 magnify\:"Lens ▸ magnify\: cells near the newest cell are drawn a little larger"
-ripple-colour\:"Ripple ▸ colour\: soft rings of light and shade travel out from the newest cell"
-ripple-shape\:"Ripple ▸ shape\: rings travel out from the newest cell, pushing cells gently aside"
+ripple-colour\:"Ripple ▸ colour\: soft rings of light and shade travel out from each newly reached cell"
+ripple-shape\:"Ripple ▸ shape\: rings travel out from each newly reached cell, pushing cells gently aside"
 trail\:"Along the run\: newly reached cells keep a fading glow in the accent"
 pop\:"Along the run\: newly reached cells grow to full size"
 reveal\:"Along the run\: cells not reached yet sit sunk toward the background"
@@ -124,7 +124,7 @@ flow\:"Along the run\: a bright band travels along the found route"
 frontier\:"Along the run\: the cells a solve may grow from next glow softly"
 backtrack\:"Along the run\: cells the run stepped back past turn a muted grey"
 calm\:"Calm\: keeps the light and leaves out the lens, ripples, pop and flow, which move"))' \
-'--strength=[How far the effects reach and how strong they are\: 0.5 to 2.0]:STRENGTH:_default' \
+'--strength=[How far the effects reach and how strong they are\: 0.5 to 2.0]:AMOUNT:_default' \
 '--start=[Zero-based ROW,COL cell to start from]:ROW,COL:_default' \
 '--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
