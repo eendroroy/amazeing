@@ -122,6 +122,28 @@ fn icon() -> egui::IconData {
 /// Height of the strip naming the solver above each race lane.
 const LANE_TITLE_HEIGHT: f32 = 24.0;
 
+/// How many columns of race lanes show each lane's maze largest in `area`, given the maze's size
+/// `world`. Each lane loses a title strip and a margin. The usual grid (two to a row, three above four
+/// lanes) is kept unless another is clearly better, so the lanes do not jump about on small changes.
+fn lane_columns(lanes: usize, area: egui::Vec2, world: egui::Vec2) -> usize {
+    let lanes = lanes.max(1);
+    let usual = if lanes > 4 { 3 } else { 2 }.min(lanes);
+    let scale = |columns: usize| {
+        let rows = lanes.div_ceil(columns);
+        let cell = egui::vec2(area.x / columns as f32 - 4.0, area.y / rows as f32 - 4.0 - LANE_TITLE_HEIGHT);
+        (cell.x / world.x.max(1e-3)).min(cell.y / world.y.max(1e-3)).max(0.0)
+    };
+    let best = (1..=lanes).max_by(|a, b| scale(*a).total_cmp(&scale(*b))).unwrap_or(usual);
+    if scale(usual) >= scale(best) * LANE_GRID_STICKINESS {
+        usual
+    } else {
+        best
+    }
+}
+
+/// How close to the best grid the usual one must come to be kept.
+const LANE_GRID_STICKINESS: f32 = 0.9;
+
 /// Starting width of the side panel; it can be dragged wider.
 const SIDE_WIDTH: f32 = 220.0;
 /// Below this width, in points, the side panel becomes a sheet along the bottom, as on a phone.
@@ -142,13 +164,21 @@ fn gif_zoom(maze: &Maze) -> f32 {
 }
 
 /// The hint at the end of the playback row: quiet, cut short when the row is, and whole on hover.
+/// Too little room left on the row would leave only a few letters, so it goes on a line of its own.
 fn hint_ui(ui: &mut egui::Ui, hint: Option<&str>) {
     let Some(hint) = hint else { return };
+    if ui.available_size_before_wrap().x < HINT_LEAST_WIDTH {
+        ui.end_row();
+    }
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.add(egui::Label::new(egui::RichText::new(hint).weak()).truncate())
             .on_hover_text(hint);
     });
 }
+
+/// The least room, in points, the hint takes at the end of the playback row before it moves to a line
+/// of its own.
+const HINT_LEAST_WIDTH: f32 = 160.0;
 
 /// The playback buttons' keys, which their tooltips give.
 const KEY_PAUSE: &str = "Pause or resume (Space)";
@@ -941,8 +971,8 @@ impl App {
         }
     }
 
-    /// The lanes of a race side by side, two to a row, or three above four lanes; or the overlay
-    /// of two of them.
+    /// The lanes of a race in a grid whose shape shows each lane's maze largest, so they stack on a
+    /// tall canvas and sit side by side on a wide one; or the overlay of two of them.
     fn show_race(&mut self, ui: &mut egui::Ui, view: &canvas::View) -> canvas::Pointed {
         self.sync_overlay();
         let mut pointed = canvas::Pointed::default();
@@ -956,7 +986,8 @@ impl App {
             return pointed;
         }
         let area = ui.available_rect_before_wrap();
-        let columns = if race.lanes.len() > 4 { 3 } else { 2 };
+        let world = race.lanes.first().map_or(egui::Vec2::splat(1.0), |lane| lane.canvas.extent());
+        let columns = lane_columns(race.lanes.len(), area.size(), world);
         let rows = race.lanes.len().div_ceil(columns);
         let size = egui::vec2(area.width() / columns as f32, area.height() / rows as f32);
         for (index, lane) in race.lanes.iter_mut().enumerate() {
@@ -984,8 +1015,8 @@ impl App {
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
     /// when the window is narrow.
     fn playback(&mut self, ui: &mut egui::Ui) {
-        // A wide window ends this row with the hint; a narrow one gives it a line of its own.
-        let hint = (!self.style.narrow).then(|| self.hint(false));
+        // The row ends with the hint, the short one for taps on a narrow window.
+        let hint = Some(self.hint(self.style.narrow));
         ui.horizontal_wrapped(|ui| {
             if let Some(race) = &mut self.race {
                 let pause = if race.paused { "Resume" } else { "Pause" };
@@ -1163,10 +1194,6 @@ impl App {
         // The status row is filled after the canvas has reported the hovered cell.
         let mut status = None;
         egui::Panel::bottom("bottom").show(ui, |ui| {
-            // A wide window gives the hint the end of the status row instead of a row of its own.
-            if narrow {
-                ui.add(egui::Label::new(self.hint(narrow)).wrap_mode(egui::TextWrapMode::Truncate));
-            }
             self.playback(ui);
             let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
             status = Some(ui.allocate_space(size).1);
@@ -1609,6 +1636,21 @@ mod tests {
             });
         });
         assert!(width <= ROW + 0.5, "the row is {width} wide");
+    }
+
+    #[test]
+    fn race_lanes_stack_on_a_tall_canvas_and_sit_side_by_side_on_a_wide_one() {
+        let square = egui::vec2(100.0, 100.0);
+        // A phone held upright stacks two lanes, and a wide window keeps them side by side.
+        assert_eq!(lane_columns(2, egui::vec2(375.0, 500.0), square), 1);
+        assert_eq!(lane_columns(2, egui::vec2(900.0, 700.0), square), 2);
+        // A wide maze stacks even on a wide window, where side by side would shrink it.
+        assert_eq!(lane_columns(2, egui::vec2(900.0, 700.0), egui::vec2(300.0, 100.0)), 1);
+        // Nine lanes on a wide window keep the usual three columns.
+        assert_eq!(lane_columns(9, egui::vec2(1000.0, 700.0), square), 3);
+        // Nine on a phone take fewer columns than three only if that clearly helps; never more than lanes.
+        assert!((1..=9).contains(&lane_columns(9, egui::vec2(375.0, 500.0), square)));
+        assert_eq!(lane_columns(1, egui::vec2(375.0, 500.0), square), 1);
     }
 
     #[test]

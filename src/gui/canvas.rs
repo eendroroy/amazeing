@@ -500,6 +500,11 @@ impl Canvas {
         NodeFactory::new(self.maze.rows(), self.maze.cols()).at(row, col)
     }
 
+    /// The maze's size in maze units, before zooming.
+    pub(super) fn extent(&self) -> Vec2 {
+        self.size
+    }
+
     pub(super) fn fit(&mut self) {
         self.follow_fit = true;
     }

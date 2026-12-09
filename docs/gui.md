@@ -26,8 +26,8 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
   and time (or, after a race, the finishing order). At its right end are the cell under the pointer (as
   `row,column`, counted from 0), what it is (open, wall, mud or water and its cost), whether it is the start or goal,
   how far along the route it is, and the zoom. When the row is short the least useful pieces give way first; hover
-  any piece to see what it means. On a narrow window the hint has a line of its own above, and the playback row wraps
-  onto more lines.
+  any piece to see what it means. When the playback row has too little room left, the hint goes on a line of its own below it; on a narrow window
+  the playback row also wraps onto more lines.
 
 On a narrow window, such as a phone, the tools take the whole width and the tabs sit in a sheet along the bottom.
 The sheet has a third tab, **View**, in place of the view panel; **View** or `V` switches to it.
@@ -167,7 +167,8 @@ See [Algorithms](algorithms.md#solvers) for what each solver guarantees.
 
 ### Compare solvers
 
-Press **+ Compare another** to add up to eight more solvers, nine in all. Their routes show side by side at once, with a column for
+Press **+ Compare another** to add up to eight more solvers, nine in all. Their routes show at once, in lanes laid out to show each maze largest (side by side on a wide canvas, stacked on a
+tall one, such as a phone held upright), with a column for
 each in the results table; removing them all returns to the single maze. **Watch** races them, each taking the same
 number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. Each solver that uses a heuristic has its own picker, so one solver can race itself: add
 `a-star` twice and give one `dijkstra` and the other `landmarks`. Such solvers are named with their heuristic, as in
