@@ -7,7 +7,7 @@ use crate::gui::hit_grid::{HitGrid, distance_to};
 use crate::gui::lighting::{EffectOptions, Finale, Light, Lit, MOST_BENT_CELLS, Pulse, Ripple};
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
-use crate::svg::{blend, open_color};
+use crate::svg::{GROUND_SHOWS, blend, open_color};
 use eframe::egui::{
     self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
 };
@@ -122,6 +122,8 @@ pub(super) struct Canvas {
     frontier: Option<Vec<bool>>,
     /// The ripples newly reached cells started: where, and when on the effects' clock.
     pulses: Vec<(Point, f32)>,
+    /// The cells a build had shown when it finished, which Reveal leaves alone while its effects fade.
+    revealed: Option<Vec<bool>>,
     /// The route the flow band travels: each cell on it and how far along it lies, in maze units.
     flow: Vec<(usize, f32)>,
     /// How far along that route each cell lies, or NaN off it; empty without a route.
@@ -191,6 +193,7 @@ impl Canvas {
             reached: vec![f32::NEG_INFINITY; marks_len],
             frontier: None,
             pulses: vec![],
+            revealed: None,
             flow: vec![],
             flow_at: vec![],
         }
@@ -301,6 +304,17 @@ impl Canvas {
         self.reached.fill(f32::NEG_INFINITY);
         self.frontier = None;
         self.pulses.clear();
+        self.revealed = None;
+    }
+
+    /// Puts in the maze a build has just made, keeping what its effects need to fade out as a
+    /// solve's do: when each cell was reached, the ripples, and which cells it had shown.
+    pub(super) fn finish_maze(&mut self, maze: Maze) {
+        let shown = self.marks.iter().map(Option::is_some).collect();
+        let reached = std::mem::take(&mut self.reached);
+        let pulses = std::mem::take(&mut self.pulses);
+        self.set_maze(maze);
+        (self.reached, self.pulses, self.revealed) = (reached, pulses, Some(shown));
     }
 
     /// The effects' clock, in seconds.
@@ -369,9 +383,9 @@ impl Canvas {
         self.walls_mesh = None;
     }
 
-    /// Whether a run has marked any cell.
+    /// Whether a run has marked any cell, or a build just finished.
     pub(super) fn is_marked(&self) -> bool {
-        self.marks.iter().any(Option::is_some)
+        self.revealed.is_some() || self.marks.iter().any(Option::is_some)
     }
 
     #[cfg(test)]
@@ -455,6 +469,18 @@ impl Canvas {
             _ if self.thin.is_some() && !self.passage(index) => color(self.scheme.color_bg),
             // Unmarked open ground shows its terrain.
             None | Some(Mark::Open) if cell == OPEN => color(open_color(&self.scheme, self.maze.terrain(row, col))),
+            // A run's mark on mud or water lets the ground show through.
+            Some(
+                mark @ (Mark::Visiting(_)
+                | Mark::Traversed
+                | Mark::Path
+                | Mark::BestPath
+                | Mark::Heat(_)
+                | Mark::Reached(_)),
+            ) if cell == OPEN && self.maze.terrain(row, col) != Terrain::Plain => {
+                let ground = color(open_color(&self.scheme, self.maze.terrain(row, col)));
+                mix(fill(&self.scheme, cell, Some(mark)), ground, f32::from(GROUND_SHOWS) / 255.0)
+            }
             mark => fill(&self.scheme, cell, mark),
         }
     }
@@ -894,7 +920,8 @@ impl Canvas {
         let mark = self.marks[index];
         let mut fill: Option<[u8; 4]> = None;
         let own = |fill: Option<[u8; 4]>| fill.unwrap_or_else(|| self.fill_of(index).to_array());
-        if along.reveal && mark.is_none() {
+        let shown = self.revealed.as_ref().is_some_and(|shown| shown[index]);
+        if along.reveal && mark.is_none() && !shown {
             fill = Some(effects::unreached(own(fill), background, sizes));
         }
         if along.backtrack && matches!(mark, Some(Mark::Open | Mark::Traversed)) {
@@ -934,16 +961,11 @@ impl Canvas {
         if let Some(finale) = lit.finale() {
             let age = finale.age(lit.light.time);
             // How far the band has gone past this cell, from where it started.
-            let behind = match finale {
-                Finale::Burst(_) => route_at.and_then(|at| {
-                    let from_goal = route_length - at * lit.scale;
-                    effects::finale_front(age, route_length, sizes).map(|front| front - from_goal)
-                }),
-                Finale::Sweep(_) => {
-                    let width = self.size.x * lit.scale;
-                    effects::finale_front(age, width, sizes).map(|front| front - self.centres[index].0 * lit.scale)
-                }
-            };
+            let Finale::Burst(_) = finale;
+            let behind = route_at.and_then(|at| {
+                let from_goal = route_length - at * lit.scale;
+                effects::finale_front(age, route_length, sizes).map(|front| front - from_goal)
+            });
             let amount = behind.map_or(0.0, |behind| effects::finale(behind, sizes));
             if amount > 0.0 {
                 fill = Some(effects::mix(own(fill), bright, amount));
@@ -1550,13 +1572,21 @@ mod tests {
     }
 
     #[test]
-    fn open_terrain_has_its_own_colour_until_marked() {
+    fn open_terrain_has_its_own_colour_and_shows_through_marks() {
         let scheme = ColorScheme::default();
-        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 2, OPEN), &scheme);
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
         canvas.set_terrain((0, 1), Terrain::Mud);
-        assert_eq!(canvas.fills(), [color(scheme.color_open), color(scheme.color_mud)]);
-        canvas.apply(&[(canvas.node(0, 1).unwrap(), Mark::Path)]);
-        assert_eq!(canvas.fills()[1], color(scheme.color_path));
+        canvas.set_terrain((0, 2), Terrain::Water);
+        let fills = canvas.fills();
+        assert_eq!(fills, [color(scheme.color_open), color(scheme.color_mud), color(scheme.color_water)]);
+        let path = [0, 1, 2].map(|col| (canvas.node(0, col).unwrap(), Mark::Path));
+        canvas.apply(&path);
+        let [plain, mud, water] = canvas.fills()[..] else { unreachable!() };
+        // Plain ground takes the mark; mud and water mix theirs in, and stay apart.
+        assert_eq!(plain, color(scheme.color_path));
+        assert!(mud != plain && water != plain && mud != water);
+        let amount = f32::from(GROUND_SHOWS) / 255.0;
+        assert_eq!(mud, mix(color(scheme.color_path), color(scheme.color_mud), amount));
     }
 
     #[test]
@@ -1780,6 +1810,25 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_build_keeps_its_trail_and_what_it_had_shown() {
+        let (mut canvas, light) = along_canvas();
+        canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1)]));
+        let reached = canvas.reached.clone();
+        canvas.finish_maze(canvas.maze.clone());
+        assert_eq!(canvas.reached, reached, "the trail fades in its own time");
+        assert!(canvas.is_marked());
+        let plain = canvas.mesh(Pos2::ZERO);
+        let effects = EffectOptions::from_args(&[ArgEffect::Reveal], 1.0);
+        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        let dimmed = changed(&canvas, &plain, &drawn);
+        assert_eq!(dimmed.len(), 400 - 2, "the cells the build showed stay lit");
+
+        canvas.reset_colors();
+        assert!(!canvas.is_marked(), "a new run starts clean");
+    }
+
+    #[test]
     fn frontier_lights_reached_cells_with_open_ground_beside_them() {
         let (mut canvas, light) = along_canvas();
         let block: Vec<(usize, usize)> = (0..3).flat_map(|row| (0..3).map(move |col| (row, col))).collect();
@@ -1855,26 +1904,10 @@ mod tests {
     }
 
     #[test]
-    fn the_sweep_and_the_burst_cross_once() {
+    fn the_burst_runs_along_the_route_only() {
         let effects = EffectOptions::from_args(&[ArgEffect::RippleColour], 1.0);
         let (mut canvas, light) = along_canvas();
         let plain = canvas.mesh(Pos2::ZERO);
-        let mut at = |finale, time| {
-            let lit = canvas.lit(
-                &effects,
-                Light {
-                    time,
-                    finale: Some(finale),
-                    ..light
-                },
-                vec2(600.0, 600.0),
-            );
-            let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
-            changed(&canvas, &plain, &drawn)
-        };
-        assert!(!at(Finale::Sweep(10.0), 10.5).is_empty(), "crossing");
-        assert!(at(Finale::Sweep(10.0), 11.2).is_empty(), "gone once it has crossed");
-
         let route: Vec<Node> = (0..20).map(|col| canvas.node(0, col).unwrap()).collect();
         canvas.set_flow(&route);
         let mut lit_any = std::collections::BTreeSet::new();

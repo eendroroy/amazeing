@@ -553,7 +553,7 @@ impl Session {
     /// Shows a made maze, with the goal the engine kept its routes to and anything it could not do.
     fn finish_generation(&mut self, maze: Maze, outcome: Outcome) {
         let made_for = outcome.goal;
-        self.canvas.set_maze(maze);
+        self.canvas.finish_maze(maze);
         self.stats = None;
         self.view.owed = 0;
         self.view.history.clear();
@@ -645,7 +645,6 @@ impl Session {
                         Progress::Running => {}
                         Progress::Finished(made) => {
                             self.finish_generation(made.maze, made.outcome);
-                            self.view.finale = Some(Finale::Sweep(self.canvas.clock()));
                             break;
                         }
                         Progress::Failed => {

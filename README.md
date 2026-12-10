@@ -39,7 +39,8 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Export** SVG and PNG pictures and animated GIFs of solves, races and generations.
 - **Record videos**: turn on **Record** and every watched run is saved as an MP4, ready for YouTube, in HD or 4K.
 - **Share a maze as one line**: its maze code makes the same maze again anywhere.
-- **Thirteen dark themes**, all checked for contrast, including one safe for red-green colour blindness.
+- **21 themes**, 19 dark and 2 light, listed apart and all checked for contrast, including high-contrast, e-ink and
+  one safe for red-green colour blindness.
 - **Script it**: generate, solve and draw mazes from the command line, without a window.
 - **Runs anywhere**: macOS, Windows, Linux, any modern browser, and phones.
 
@@ -142,8 +143,9 @@ The default theme is **Twilight Aurora**. Pick another in the **View** panel, or
 amazeing --colors assets/scheme/parchment-night.toml
 ```
 
-All thirteen built-in themes are dark and pass the same [contrast rules](docs/themes.md#contrast-rules), checked by
-the tests. `safe-night` suits red-green colour blindness and `high-contrast` suits bright sunlight or low vision.
+The 21 built-in themes, dark, high contrast, e-ink and light, all pass the same
+[contrast rules](docs/themes.md#contrast-rules), checked by the tests. `safe-night` suits red-green colour blindness,
+the high-contrast themes bright sunlight or low vision, and `paper-day` and `linen-day` daylight and print.
 **Colours…** in the **View** panel shows what each colour of a theme means.
 
 While a run plays, effects make the search easier to follow: a **Torch** or **Glow** around the newest cell,

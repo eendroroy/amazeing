@@ -135,26 +135,33 @@ impl App {
                     ui.spacing_mut().interact_size.y = STRIP_HEIGHT;
                     let width =
                         ((ui.available_width() - gap.x * (STRIP_COLUMNS - 1) as f32) / STRIP_COLUMNS as f32).floor();
-                    for row in cards.chunks(STRIP_COLUMNS) {
-                        ui.horizontal(|ui| {
-                            for &(name, scheme) in row {
-                                let chosen = name == self.style.theme;
-                                let layout = egui::Layout::top_down(egui::Align::Min);
-                                ui.allocate_ui_with_layout(vec2(width, card), layout, |ui| {
-                                    ui.set_width(width);
-                                    let mut text = egui::RichText::new(name).small();
-                                    text = if chosen { text.color(accent) } else { text.weak() };
-                                    let label = ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
-                                    let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, STRIP_HEIGHT));
-                                    if chosen && scroll {
-                                        strip.scroll_to_me(Some(egui::Align::Center));
-                                    }
-                                    if label.clicked() || strip.on_hover_text(name).clicked() {
-                                        picked = Some(name.to_owned());
-                                    }
-                                });
-                            }
-                        });
+                    let (light, dark): (Vec<_>, Vec<_>) = cards.iter().partition(|(_, scheme)| scheme.is_light());
+                    for (heading, group) in [("Dark", dark), ("Light", light)] {
+                        if group.is_empty() {
+                            continue;
+                        }
+                        subheading(ui, heading);
+                        for row in group.chunks(STRIP_COLUMNS) {
+                            ui.horizontal(|ui| {
+                                for &&(name, scheme) in row {
+                                    let chosen = name == self.style.theme;
+                                    let layout = egui::Layout::top_down(egui::Align::Min);
+                                    ui.allocate_ui_with_layout(vec2(width, card), layout, |ui| {
+                                        ui.set_width(width);
+                                        let mut text = egui::RichText::new(name).small();
+                                        text = if chosen { text.color(accent) } else { text.weak() };
+                                        let label = ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
+                                        let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, STRIP_HEIGHT));
+                                        if chosen && scroll {
+                                            strip.scroll_to_me(Some(egui::Align::Center));
+                                        }
+                                        if label.clicked() || strip.on_hover_text(name).clicked() {
+                                            picked = Some(name.to_owned());
+                                        }
+                                    });
+                                }
+                            });
+                        }
                     }
                 });
             });
@@ -225,7 +232,7 @@ impl App {
                 .on_hover_text("Draws the cells near the newest cell a little larger");
             const RIPPLES: [Ripple; 3] = [Ripple::Off, Ripple::Colour, Ripple::Shape];
             choice(ui, &scheme, "Ripple", &["Off", "Colour", "Shape"], &RIPPLES, &mut effects.ripple)
-                .on_hover_text("Each newly reached cell starts a ring, as light and shade or pushing cells aside. When a watched solve finds the goal a burst runs back along the route; when a watched generation ends a sweep crosses the maze");
+                .on_hover_text("Each newly reached cell starts a ring, as light and shade or pushing cells aside. When a watched solve finds the goal a burst runs back along the route");
         });
         ui.add_space(6.0);
         subheading(ui, "Along the run");

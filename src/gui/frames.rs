@@ -5,7 +5,7 @@ use super::menus::{Tool, Window};
 use super::{App, Launch, Options, Tab, settings};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind, farthest_from};
 use crate::geometry::walls;
-use crate::gui::lighting::{self, Finale, Ripple};
+use crate::gui::lighting::{self, Ripple};
 use crate::maze::{BLOCK, Maze, OPEN, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
@@ -1002,7 +1002,7 @@ fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
 }
 
 #[test]
-fn a_watched_generation_ends_with_a_sweep_and_then_the_light_goes_out() {
+fn a_watched_generation_ends_without_a_band_and_then_the_light_goes_out() {
     let mut window = Window_::new();
     let mut app = app();
     app.style.effects.ripple = Ripple::Colour;
@@ -1011,19 +1011,16 @@ fn a_watched_generation_ends_with_a_sweep_and_then_the_light_goes_out() {
     app.pick_end((0, 0), false);
     app.forms.speed = 100_000.0;
     app.generate_maze(true);
-    let finale = |app: &App| app.session.as_ref().unwrap().view.finale;
     for _ in 0..200 {
-        if finale(&app).is_some() {
+        if !app.session.as_ref().unwrap().is_running() {
             break;
         }
         window.settle(&mut app, 1);
     }
-    assert!(matches!(finale(&app), Some(Finale::Sweep(_))), "{:?}", finale(&app));
-    window.settle(&mut app, 2);
-    assert!(finale(&app).is_some(), "the frames after a generation keep the sweep");
-    assert!(app.lighting(app.effect_time).1.is_some());
+    assert!(!app.session.as_ref().unwrap().is_running());
+    assert_eq!(app.session.as_ref().unwrap().view.finale, None, "no band crosses a new maze");
     window.settle(&mut app, 150);
-    assert!(app.lighting(app.effect_time).1.is_none(), "the light goes out once the sweep has crossed");
+    assert!(app.lighting(app.effect_time).1.is_none(), "the light goes out once the effects have faded");
 }
 
 #[test]

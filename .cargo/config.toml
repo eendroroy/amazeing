@@ -3,3 +3,5 @@
 cov = "llvm-cov --summary-only"
 cov-html = "llvm-cov --html"
 cov-lcov = "llvm-cov --lcov --output-path lcov.info"
+# Draws docs/images/themes/NAME.svg for every theme, or only those named after it.
+themes = "run --quiet --release --example theme_previews --"

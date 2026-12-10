@@ -12,8 +12,8 @@ macro_rules! bundled {
     };
 }
 
-/// All dark, in the order the theme menu lists them.
-const BUNDLED: [(&str, &str); 13] = bundled!(
+/// In the order the theme menu lists them: the dark themes, then high contrast, e-ink and light.
+const BUNDLED: [(&str, &str); 21] = bundled!(
     "twilight-aurora",
     "ocean-night",
     "ember-night",
@@ -26,8 +26,20 @@ const BUNDLED: [(&str, &str); 13] = bundled!(
     "evergreen-night",
     "fjord",
     "safe-night",
-    "high-contrast"
+    "high-contrast",
+    "contrast-ember",
+    "contrast-aurora",
+    "contrast-neon",
+    "ink-night",
+    "slate-ink",
+    "kaleido-night",
+    "paper-day",
+    "linen-day"
 );
+
+/// The built-in themes drawn on a light background.
+#[cfg(test)]
+const LIGHT: [&str; 2] = ["paper-day", "linen-day"];
 
 pub(super) fn names() -> impl Iterator<Item = &'static str> {
     BUNDLED.iter().map(|(name, _)| *name)
@@ -89,9 +101,9 @@ mod tests {
     }
 
     #[test]
-    fn every_bundled_theme_is_dark() {
+    fn only_the_light_themes_are_light() {
         for name in names() {
-            assert!(!bundled(name).unwrap().is_light(), "{name}");
+            assert_eq!(bundled(name).unwrap().is_light(), LIGHT.contains(&name), "{name}");
         }
     }
 

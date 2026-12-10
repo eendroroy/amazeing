@@ -1,0 +1,14 @@
+color_bg = 0x0e0e0e
+color_block = 0x222222
+color_open = 0x8a8a8a
+color_visiting = 0xa9c1d5
+color_visiting_peak = 0xf4f2ea
+color_path = 0xf3c078
+color_source = 0x85b76f
+color_destination = 0xdf9797
+color_traversed = 0x444441
+color_perimeter = 0x9a9a94
+color_mud = 0x956a3a
+color_water = 0x48779d
+color_heat_low = 0x6b6b80
+color_heat_high = 0xe0dccb

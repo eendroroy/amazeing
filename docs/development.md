@@ -38,6 +38,7 @@ everything else is internal.
 | `assets/scheme/` | The bundled themes, one TOML file each |
 | `assets/maze/` | Sample mazes; see [their README](../assets/maze/README.md) |
 | `contrib/completions/` | Committed shell completions |
+| `examples/` | `theme_previews`, which draws the theme previews in `docs/images/themes/` |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
 | `web/` | The Trunk page; `trunk build --release` writes `web/dist` |
@@ -116,9 +117,12 @@ and check that both give the same result, so a new row is covered at once.
 
 1. Add `assets/scheme/NAME.toml` with every field, including `color_mud`, `color_water`, `color_heat_low` and
    `color_heat_high`.
-2. Add the name to `BUNDLED` in `src/gui/themes.rs`. Built-in themes are all dark; a test checks it.
+2. Add the name to `BUNDLED` in `src/gui/themes.rs`. A light theme (background luminance at least 0.4) also goes in `LIGHT`; a
+   test checks that exactly those are light.
 3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
+4. Draw its preview with `cargo themes NAME`, which writes `docs/images/themes/NAME.svg`, and
+   add the picture and a row for the theme to [Themes](themes.md#built-in-themes).
 
 ## Adding a sample maze
 

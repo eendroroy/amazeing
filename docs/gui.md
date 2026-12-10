@@ -294,8 +294,9 @@ The view panel holds these, in four sections:
 - **Theme:** a strip per theme, two to a row, showing on its background its open, wall, start, goal, route and
   visited colours, with its name above; click one to use it. Four rows show at a time and the rest scroll.
   **Colours…** below opens a window listing every colour of the chosen theme, what it paints and, on hover, its hex
-  value. Closed, the section's title shows the chosen theme's strip and name. Thirteen built-in dark themes, plus `custom` first when you start with `--colors`. With a light custom scheme the
-  panels and menus turn light too. [Themes](themes.md) shows each one.
+  value. Closed, the section's title shows the chosen theme's strip and name. The 19 dark built-in themes come first under **Dark**, then the 2 light ones under
+  **Light**; `custom`, when you start with `--colors`, leads its group. With a light theme the panels and menus turn
+  light too. [Themes](themes.md) shows each one.
 - **Walls ▸ Perimeter** draws the maze's border.
 - **Walls ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
   theme's wall colour; wall cells are left out. Clicks still pick cells, wall cells included. The SVG, GIF and PNG
@@ -311,7 +312,7 @@ The view panel holds these, in four sections:
   - **Lens:** **Magnify** draws the cells near it a little larger.
   - **Ripple:** each newly carved or visited cell starts a ring, as light and shade with **Colour** or pushing cells
     aside with **Shape**; at most one ring starts every 0.08 seconds. When a watched solve reaches the goal, a burst
-    runs from the goal back along the route; when a watched generation finishes, a sweep crosses the maze.
+    runs from the goal back along the route.
 
   **Along the run** has six checkboxes, for effects that follow the whole run:
   - **Trail:** newly reached cells keep a bright glow, the accent halfway to white, that fades within about 1.2
@@ -325,7 +326,7 @@ The view panel holds these, in four sections:
   - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
 
   Effects follow the run's time: pausing freezes them, and **Step** moves them on by one step. The effects that end
-  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends. The ripples and the burst or sweep
+  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends. The ripples and the burst
   keep their own time, and **Flow** fades out a few seconds after the run, as described above. With **Thin walls**, the walls take the light and the colour ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.

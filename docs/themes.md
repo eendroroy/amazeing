@@ -1,12 +1,12 @@
 # Themes
 
-A theme colours the maze and the window around it. Amazeing has 13 built-in themes, all dark. The default is
-`twilight-aurora`. Each theme is a TOML file in `assets/scheme/`; the same file format loads custom themes, which may
-be light.
+A theme colours the maze and the window around it. Amazeing has 21 built-in themes: 12 dark ones, 4 high
+contrast, 3 e-ink and 2 light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/scheme/`; the
+same file format loads custom themes.
 
 ## Choosing a theme
 
-- **In the app:** the view panel's **Theme** section shows each theme as a named strip of colours; **Colours…** below
+- **In the app:** the view panel's **Theme** section shows each theme as a named strip of colours, dark and light under their own headings; **Colours…** below
   it lists every colour of the chosen theme and what it paints. The choice is saved in `settings.toml`
   (in a browser, in local storage) and used next time. A saved theme that is no longer built in is ignored, and the default is used.
 - **From the command line:** `--colors <FILE>` (`-C`) loads a scheme file. In the app it shows as the theme
@@ -18,7 +18,28 @@ be light.
 
 ## Built-in themes
 
-![The thirteen built-in themes, each with a solved 41 × 29 square maze](images/themes/dark.jpg)
+Each picture is a mock that shows every colour a theme sets, on the library maze `small-square-loops-31x31`:
+the route found (**Solved**), a search stopped part way, with visited cells, the frontier and its newest cells
+(**Searching**), and the heatmap's gradient, here by distance from the start (**Heatmap**). Mud and water are
+scattered over the maze, the route too; where a mark lies on them, their colour shows through it, as in the app.
+Below them every colour key is named with its value. The pictures come from `cargo themes`.
+
+### Dark themes
+
+Dark backgrounds with light marks: 19 themes, among them four high contrast and three e-ink.
+
+| | |
+| --- | --- |
+| ![twilight-aurora](images/themes/twilight-aurora.svg) | ![ocean-night](images/themes/ocean-night.svg) |
+| ![ember-night](images/themes/ember-night.svg) | ![parchment-night](images/themes/parchment-night.svg) |
+| ![sage-night](images/themes/sage-night.svg) | ![mocha-pastel](images/themes/mocha-pastel.svg) |
+| ![rose-dusk](images/themes/rose-dusk.svg) | ![wave-ink](images/themes/wave-ink.svg) |
+| ![city-night](images/themes/city-night.svg) | ![evergreen-night](images/themes/evergreen-night.svg) |
+| ![fjord](images/themes/fjord.svg) | ![safe-night](images/themes/safe-night.svg) |
+| ![high-contrast](images/themes/high-contrast.svg) | ![contrast-ember](images/themes/contrast-ember.svg) |
+| ![contrast-aurora](images/themes/contrast-aurora.svg) | ![contrast-neon](images/themes/contrast-neon.svg) |
+| ![ink-night](images/themes/ink-night.svg) | ![slate-ink](images/themes/slate-ink.svg) |
+| ![kaleido-night](images/themes/kaleido-night.svg) |  |
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -35,10 +56,38 @@ be light.
 | `fjord` | `#0f1115` | `#21242d` | `#7f8ca4` | `#e6bfb3` | `#be9db8` → `#ebcb8b` |
 | `safe-night` | `#0f1217` | `#1d262e` | `#7c8e9b` | `#7ddeb5` | `#17bab3` → `#c6b654` |
 | `high-contrast` | `#0b0b0d` | `#222226` | `#efeee6` | `#3667b9` | `#8bc26b` → `#f8be6c` |
+| `contrast-ember` | `#000000` | `#1c1c1c` | `#f2f2f2` | `#c2410c` | `#16a34a` → `#eab308` |
+| `contrast-aurora` | `#000000` | `#1c1c1c` | `#e8f0f8` | `#7e22ce` | `#15803d` → `#d97706` |
+| `contrast-neon` | `#000000` | `#1c1c1c` | `#8f8f8f` | `#ffd60a` | `#39ff14` → `#ff7af5` |
+| `ink-night` | `#0e0e0e` | `#222222` | `#8a8a8a` | `#f3c078` | `#85b76f` → `#df9797` |
+| `slate-ink` | `#0c0e10` | `#1f2226` | `#868c95` | `#77dec7` | `#7db788` → `#e3987c` |
+| `kaleido-night` | `#121110` | `#25231f` | `#8d8981` | `#ecc865` | `#83b77e` → `#e19699` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
 - `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
 - `parchment-night` is warm brown with a green path; `sage-night` is soft green with a blue path.
+- **High contrast**: `contrast-ember` (orange route, teal search) and `contrast-aurora` (purple route, sky-blue
+  search) draw near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
+  marks: a yellow route, a cyan search and white newest cells.
+- **E-ink**: `ink-night` (neutral, sepia route), `slate-ink` (cool, aqua route) and `kaleido-night` (warm, with the
+  muted colours of colour e-paper) are mostly grey with a few soft accents, calm for long sessions and e-paper
+  monitors.
+
+### Light themes
+
+Near-white passages with dark walls and marks.
+
+| | |
+| --- | --- |
+| ![paper-day](images/themes/paper-day.svg) | ![linen-day](images/themes/linen-day.svg) |
+
+| Theme | Background | Walls | Passages | Path | Start → goal |
+| --- | --- | --- | --- | --- | --- |
+| `paper-day` | `#cecdc3` | `#1c1b1a` | `#fffcf0` | `#bc5215` | `#66800b` → `#205ea6` |
+| `linen-day` | `#c9d1db` | `#1b2230` | `#f7f9fc` | `#1d4ed8` | `#15803d` → `#7c3aed` |
+
+- `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
+  dark walls and marks on near-white passages, for daylight and print.
 
 ## Colour keys
 
@@ -57,8 +106,8 @@ are optional.
 | `color_destination` | The goal cell | yes |
 | `color_traversed` | Cells the search has already visited | yes |
 | `color_perimeter` | The outline around the maze | yes |
-| `color_mud` | Mud cells | no (`0x8a6a3f`) |
-| `color_water` | Water cells | no (`0x2f6fb0`) |
+| `color_mud` | Mud cells, and a little of every mark on them | no (`0x8a6a3f`) |
+| `color_water` | Water cells, and a little of every mark on them | no (`0x2f6fb0`) |
 | `color_heat_low` | Low end of the heatmap gradient | no (`0x4b2e83`) |
 | `color_heat_high` | High end of the heatmap gradient | no (`0x4fd1a5`) |
 
@@ -83,7 +132,7 @@ color_heat_high = 0xe0cb7e
 
 ## How the window follows the theme
 
-A scheme is light when its background's relative luminance is at least 0.4, which only custom schemes can be;
+A scheme is light when its background's relative luminance is at least 0.4, as `paper-day` and `linen-day` are;
 otherwise it is dark. The window switches
 to egui's light or dark style with it, and every panel, field and menu colour is a fixed blend of `color_bg`
 toward white or black (`src/gui/look.rs`).
@@ -139,7 +188,7 @@ ratios; distances are in OKLab colour space, where 0.1 is a plainly visible diff
 | Heatmap high end / low end | 3:1 |
 
 Dark themes also need a background with a relative luminance of at most 0.006 and walls of at most 0.02. Light
-schemes, which only custom files can be, need passages of at least 0.75 and walls of at most 0.15.
+themes need passages of at least 0.75 and walls of at most 0.15.
 
 ## Making a theme
 

@@ -40,10 +40,10 @@ pub(crate) const PULSE_SECONDS: f32 = 0.6;
 pub(crate) const PULSE_GAP: f32 = 0.08;
 /// The most ripples running at once.
 pub(crate) const MOST_PULSES: usize = 12;
-/// How long the burst along the route, or the sweep across the maze, takes when a run ends, in
+/// How long the burst along the route takes when a solve ends, in
 /// seconds.
 pub(crate) const FINALE_SECONDS: f32 = 1.0;
-/// How long that burst or sweep's band is, as a share of the canvas's shorter side.
+/// How long that burst's band is, as a share of the canvas's shorter side.
 const FINALE_BAND: f32 = 0.15;
 /// How much of the bright colour the middle of that band takes, at strength 1.
 const FINALE_PEAK: f32 = 0.7;
@@ -98,7 +98,7 @@ pub(crate) struct Sizes {
     pub(crate) speed: f32,
     pub(crate) push: f32,
     strength: f32,
-    /// How long the band of the burst or sweep at a run's end is, in points.
+    /// How long the band of the burst at a solve's end is, in points.
     finale_band: f32,
     /// How long the band travelling along the route is, in points.
     pub(crate) band: f32,
@@ -161,7 +161,7 @@ pub(crate) fn ring_reach(sizes: &Sizes) -> f32 {
     (PULSE_SECONDS * sizes.speed + sizes.wavelength / 2.0).min(sizes.ripple)
 }
 
-/// Where the band of the burst or sweep that started `age` seconds ago has come to, in points
+/// Where the band of the burst that started `age` seconds ago has come to, in points
 /// from where it started, on a way `length` points long; none before it starts or once it has
 /// passed the end.
 pub(crate) fn finale_front(age: f32, length: f32, sizes: &Sizes) -> Option<f32> {
@@ -170,7 +170,7 @@ pub(crate) fn finale_front(age: f32, length: f32, sizes: &Sizes) -> Option<f32> 
         .then(|| age / FINALE_SECONDS * (length + sizes.finale_band))
 }
 
-/// How much of the bright colour a cell `behind` points behind the burst or sweep's front takes.
+/// How much of the bright colour a cell `behind` points behind the burst's front takes.
 pub(crate) fn finale(behind: f32, sizes: &Sizes) -> f32 {
     if !(0.0..=sizes.finale_band).contains(&behind) {
         return 0.0;

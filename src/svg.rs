@@ -15,6 +15,18 @@ pub(crate) fn open_color(scheme: &ColorScheme, terrain: Terrain) -> u32 {
     }
 }
 
+/// How much of mud's or water's own colour shows through a run's mark on it, out of 255.
+pub(crate) const GROUND_SHOWS: u8 = 90;
+
+/// A run's mark on a cell of `terrain`: plain ground takes the mark as it is, while mud and water mix
+/// their own colour in, so they stay told apart under a trail, a route or a heatmap.
+pub(crate) fn on_ground(scheme: &ColorScheme, mark: u32, terrain: Terrain) -> u32 {
+    match terrain {
+        Terrain::Plain => mark,
+        _ => blend(mark, open_color(scheme, terrain), GROUND_SHOWS),
+    }
+}
+
 /// The colour of every cell, row by row, with `heat` and then `path` drawn over the maze.
 pub(crate) fn cell_colors(maze: &Maze, scheme: &ColorScheme, path: &[Node], heat: &Heat) -> Vec<Vec<u32>> {
     let color = |r: usize, c: usize| match maze.data[r][c] {
@@ -26,10 +38,11 @@ pub(crate) fn cell_colors(maze: &Maze, scheme: &ColorScheme, path: &[Node], heat
         .map(|r| (0..maze.cols()).map(|c| color(r, c)).collect())
         .collect();
     for &(node, level) in heat {
-        fills[node.row][node.col] = blend(scheme.color_heat_low, scheme.color_heat_high, level);
+        let heat = blend(scheme.color_heat_low, scheme.color_heat_high, level);
+        fills[node.row][node.col] = on_ground(scheme, heat, maze.terrain(node.row, node.col));
     }
     for node in path {
-        fills[node.row][node.col] = scheme.color_path;
+        fills[node.row][node.col] = on_ground(scheme, scheme.color_path, maze.terrain(node.row, node.col));
     }
     if let (Some(source), Some(destination)) = (path.first(), path.last()) {
         fills[source.row][source.col] = scheme.color_source;
@@ -143,6 +156,21 @@ pub(crate) fn blend(low: u32, high: u32, level: u8) -> u32 {
 mod tests {
     use super::*;
     use crate::maze::{NodeFactory, UnitShape, VOID};
+
+    #[test]
+    fn a_route_over_mud_and_water_lets_the_ground_show() {
+        let scheme = ColorScheme::default();
+        let mut maze = Maze::new(UnitShape::Square, 1, 4, OPEN);
+        maze.set_terrain(0, 1, Terrain::Mud);
+        maze.set_terrain(0, 2, Terrain::Water);
+        let path: Vec<Node> = (0..4).map(|col| NodeFactory::new(1, 4).at(0, col).unwrap()).collect();
+        let fills = &cell_colors(&maze, &scheme, &path, &vec![])[0];
+        assert_eq!(fills[0], scheme.color_source);
+        assert_eq!(fills[1], blend(scheme.color_path, scheme.color_mud, GROUND_SHOWS));
+        assert_eq!(fills[2], blend(scheme.color_path, scheme.color_water, GROUND_SHOWS));
+        assert_eq!(fills[3], scheme.color_destination);
+        assert_eq!(on_ground(&scheme, scheme.color_path, Terrain::Plain), scheme.color_path);
+    }
 
     #[test]
     fn svg_has_one_polygon_per_visible_cell_for_every_shape() {

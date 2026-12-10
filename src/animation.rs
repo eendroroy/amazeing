@@ -10,10 +10,11 @@ use crate::gui::effects::{
     self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, flow_head, recent, ring, trail,
     unreached,
 };
+use crate::maze::Terrain;
 use crate::maze::steps::SHOWN_DEPTH;
 use crate::maze::{Maze, Node};
 use crate::raster::{Painter, rgb};
-use crate::svg::cell_colors;
+use crate::svg::{cell_colors, on_ground};
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, RgbImage, buffer::ConvertBuffer};
 use std::io;
@@ -137,6 +138,8 @@ struct Lane<'a> {
     ends: (Node, Node),
     routed: bool,
     cols: usize,
+    /// Each cell's terrain, row by row, which shows through the marks on mud and water.
+    ground: Vec<Terrain>,
     /// The frame each cell was first reached on.
     reached: Vec<Option<usize>>,
     /// The cell reached last, while the run goes on.
@@ -193,6 +196,10 @@ impl<'a> Lane<'a> {
             ends: (source, destination),
             routed: false,
             cols: maze.cols(),
+            ground: (0..maze.rows())
+                .flat_map(|row| (0..maze.cols()).map(move |col| (row, col)))
+                .map(|(row, col)| maze.terrain(row, col))
+                .collect(),
             reached: vec![None; maze.rows() * maze.cols()],
             head: None,
             pulses: vec![],
@@ -230,15 +237,15 @@ impl<'a> Lane<'a> {
     /// out, the route.
     fn show(&mut self, range: std::ops::Range<usize>, frame: usize) {
         let scheme = self.scheme;
-        for node in self.recent.drain(..) {
-            self.colors[node.row][node.col] = scheme.color_traversed;
+        for node in std::mem::take(&mut self.recent) {
+            self.mark(node, scheme.color_traversed);
         }
         let len = self.steps.len();
         if range.start < len {
             let reached = self.steps[range.start..range.end.min(len)].iter().copied();
             let reached: Vec<Node> = reached.filter(|&node| !self.pinned(node)).collect();
-            for node in &reached {
-                self.colors[node.row][node.col] = scheme.color_visiting;
+            for &node in &reached {
+                self.mark(node, scheme.color_visiting);
             }
             self.note_reached(range.start..range.end.min(len), frame);
             self.recent = reached;
@@ -246,9 +253,10 @@ impl<'a> Lane<'a> {
             self.routed = true;
             self.routed_at = Some(frame);
             self.head = None;
-            for &node in &self.route {
+            for index in 0..self.route.len() {
+                let node = self.route[index];
                 if !self.pinned(node) {
-                    self.colors[node.row][node.col] = scheme.color_path;
+                    self.mark(node, scheme.color_path);
                 }
             }
         }
@@ -256,6 +264,12 @@ impl<'a> Lane<'a> {
 }
 
 impl Lane<'_> {
+    /// Colours a cell with a run's mark, the ground showing through on mud and water.
+    fn mark(&mut self, node: Node, colour: u32) {
+        let ground = self.ground[node.row * self.cols + node.col];
+        self.colors[node.row][node.col] = on_ground(self.scheme, colour, ground);
+    }
+
     /// Stamps the cells first reached by the steps in `range` with `frame`, moves the light to the
     /// last, and starts a ripple at the first, as the app does: one at a time, a few at once.
     fn note_reached(&mut self, range: std::ops::Range<usize>, frame: usize) {

@@ -19,6 +19,12 @@ Some open cells cost more to cross, which shows where Dijkstra and A* differ fro
 - The sample `assets/maze/included/medium-square-terrain-71x71.maze` has loops and terrain: from `1,1` to `69,69`,
   `bfs` takes a route costing 367 and `dijkstra` one costing 327.
 
+## Drawing
+
+Mud and water take the theme's `color_mud` and `color_water`. A visited cell, the frontier, the route or the heatmap
+drawn on them mixes in about a third of the ground's colour, so the terrain stays visible under a run, in the app,
+in videos and in exported pictures and GIFs. The start and goal keep their own colours.
+
 ## Solvers
 
 - `a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search` and `jump-search` add the cost of each cell they enter. With the

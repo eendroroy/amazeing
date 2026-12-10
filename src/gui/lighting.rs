@@ -281,19 +281,17 @@ pub(super) struct Pulse {
     pub(super) age: f32,
 }
 
-/// The band that crosses the maze once when a watched run ends.
+/// The band that runs once along the route when a watched solve ends.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Finale {
     /// From the goal back along the route, when a solve reaches the goal; started at this time.
     Burst(f32),
-    /// Across the maze from left to right, when a generation finishes; started at this time.
-    Sweep(f32),
 }
 
 impl Finale {
     /// How long ago it started, at `time`.
     pub(super) fn age(&self, time: f32) -> f32 {
-        let (Finale::Burst(born) | Finale::Sweep(born)) = *self;
+        let Finale::Burst(born) = *self;
         time - born
     }
 

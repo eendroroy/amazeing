@@ -133,7 +133,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-VIS-1 | The view panel holds theme, effects, walls and heatmap. **View** or `V` opens and closes it. It starts closed and the app remembers the choice. | Must | T |
-| FR-VIS-2 | The theme grid shows four rows of named colour strips; the rest scroll. | Should | M |
+| FR-VIS-2 | The theme grid shows four rows of named colour strips, dark and light themes under their own headings; the rest scroll. | Should | M |
 | FR-VIS-3 | **Colours…** lists every colour of the chosen theme with a swatch, a name and what it paints. | Should | T |
 | FR-VIS-4 | The whole window takes its colours from the theme. | Should | M |
 | FR-VIS-5 | `--colors` loads a custom scheme file, offered as the theme `custom`. | Should | T |
@@ -141,6 +141,8 @@ line tool and a Rust library.
 | FR-VIS-7 | **Fit** or `0` fits the maze to the window. Drag pans; scroll or pinch zooms. | Must | M |
 | FR-VIS-8 | The menu bar shows **File** and **Edit** on the left, **View**, **Fit** and **?** on the right, all as raised buttons. **View** stays pressed while the panel is open. | Should | M |
 | FR-VIS-9 | The status row shows maze facts, run facts and the cell under the pointer. The least useful pieces give way when space is short. | Should | T |
+| FR-VIS-10 | Mud and water stay visible under a run's marks (visited cells, frontier, route, heatmap), which mix in part of the ground's colour, in the app and in exported pictures, GIFs and videos. | Should | T |
+| FR-VIS-11 | The built-in themes include dark, high-contrast, e-ink and light families; the window follows a light theme with light panels. | Should | T |
 
 ### 3.8 Files, export and presets
 

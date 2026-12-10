@@ -180,6 +180,8 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
         visuals.handle_shape = egui::style::HandleShape::Circle;
         visuals.collapsing_header_frame = false;
         visuals.indent_has_left_vline = false;
+        // Hints and small names take the muted colour, which keeps 3:1 on the panel in light themes too.
+        visuals.weak_text_color = Some(palette.muted);
 
         let widgets = &mut visuals.widgets;
         widgets.noninteractive.bg_fill = palette.panel;
