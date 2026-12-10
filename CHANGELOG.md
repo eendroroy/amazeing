@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.14.3
+
+### Added
+
+- A UI specification in `docs/specs/ui.md`: layouts for desktop, tablet and phone, design tokens, components,
+  states and interaction rules.
 
 ### Changed
 

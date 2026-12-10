@@ -1,0 +1,358 @@
+# UI specification
+
+[Specs index](README.md) · [Requirements](requirements.md) · [User journeys and stories](user-stories.md)
+
+This document says how the app's window is laid out, how each part looks and behaves, and how that changes between a
+desktop, a tablet and a phone. It describes the app as of version 0.14.3 in the
+[changelog](../../CHANGELOG.md). The [app guide](../gui.md) tells a user what each setting does; this document
+gives the rules a change to the interface must keep. Rules have IDs (`UI-…`) so tests, reviews and requirements can
+point at them.
+
+Sizes are in points (logical pixels). "Accent", "panel" and the other colour names are the tokens in
+[section 3](#3-design-tokens).
+
+## 1. Principles
+
+| ID | Rule |
+|---|---|
+| UI-P1 | **The maze comes first.** Every layout gives the canvas the most room it can; settings fold, float or scroll before the canvas shrinks. |
+| UI-P2 | **One look from the maze.** Every surface colour is drawn from the theme's background, and the one highlight colour (the accent) from its start and goal colours, so the chrome always matches the maze. |
+| UI-P3 | **Nothing moves under a recording.** While a video records, no panel changes size and nothing is drawn over the recorded area. |
+| UI-P4 | **Same features everywhere.** A phone reaches every feature a desktop has; only the way in changes (a menu, a sheet, a drawer). |
+| UI-P5 | **Draw what the fonts lack.** Labels use only characters the bundled fonts draw; symbols (play, pause, step, menu arrows) are painted as shapes ([NFR-6](requirements.md)). |
+| UI-P6 | **Quiet until chosen.** Resting widgets are flat and faint; the chosen tool, tab, mode and main button are raised and filled with the accent. |
+
+## 2. Layouts
+
+### 2.1 Choosing a layout
+
+The layout is chosen every frame from the window's size in points (`Layout::of`).
+
+| Layout | When | Used by | Density |
+|---|---|---|---|
+| **Desktop** | width ≥ 700 and not Landscape | desktop windows, tablets in either orientation, laptops | Compact |
+| **Portrait** | width < 700 | phones held upright, narrow desktop windows | Comfortable |
+| **Landscape** | width ≥ 700, height < 500 and width < 1000 | phones on their side, short desktop windows | Comfortable |
+
+| ID | Rule |
+|---|---|
+| UI-L1 | A window of 1200 × 800 (the test size) is Desktop; 375 × 812 is Portrait; 812 × 375 is Landscape. |
+| UI-L2 | Changing layout keeps every setting, the maze, the view and any run; only placement changes. |
+| UI-L3 | A tablet (768 × 1024, 1024 × 768) uses Desktop. Its touch rules are those of [section 7.3](#73-touch). |
+
+### 2.2 Desktop
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ File  Edit │ maze.maze (unsaved)                Maze code  View  Fit  ?      │  menu bar
+├──────────────────────────────────────────────────────────────────────────────┤
+│ [Build|Solve]                        [●Start ●Goal] [●Open ●Wall ●Mud …]     │  tool row
+├──────────────┬────────────────────────────────────────────────┬──────────────┤
+│ side panel   │                                                │ view panel   │
+│ (tab form,   │                  canvas                        │ (theme,      │
+│  scrolls)    │                                                │  effects,    │
+│              │                                                │  walls,      │
+│ video (when  │                                                │  heatmap)    │
+│ recorder on) │                                                │              │
+├──────────────┴────────────────────────────────────────────────┴──────────────┤
+│ [Generate][Watch] │ ● Record  Pause  < Back  Step >  Reset  ──●── 100 …  hint │  playback row
+│                   │ hexagon 43 × 59 · seed … · steps …          12,4 · 31%   │  status row
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+| ID | Rule |
+|---|---|
+| UI-D1 | Menu bar across the top. Left: **File**, **Edit**, a separator, the title (`Untitled` or the file name, with `(unsaved)`), hovering it shows the full path. Right, from the edge inward: **?**, **Fit**, **View** (pressed while the view panel shows), **Maze code**. |
+| UI-D2 | Tool row under it, from the window's left edge: the Build/Solve tabs as a segmented control, then, pushed to the right end, the tool groups (ends, then drawing tools on Build). |
+| UI-D3 | Side panel at the left, 220 wide to start, resizable by dragging its edge except while recording. It scrolls; the video settings, when the recorder is on, sit at its foot outside the scroll. |
+| UI-D4 | View panel at the right, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |
+| UI-D5 | Bottom bar from the window's left edge: the tab's main buttons in a column at the left, a separator, then the playback row over the status row. |
+| UI-D6 | The canvas takes everything left. |
+
+### 2.3 Portrait (phone upright)
+
+```
+┌─────────────────────────────┐
+│ Menu        Untitled Fit  ? │  top bar
+├─────────────────────────────┤
+│ [●Start ●Goal] [●Wall  ▼]   │  tool row
+├─────────────────────────────┤
+│                             │
+│                             │
+│           canvas            │  ≥ 60% of the screen
+│ ┌─────────────────────────┐ │
+│ │ settings (overlay,      │ │  open: lower 60% of the canvas
+│ │ scrolls)                │ │
+│ └─────────────────────────┘ │
+├─────────────────────────────┤
+│ ●  ⏸  ⏮  ⏭  ⟲  ───●── 100   │  playback row (drawn icons), 36 tall
+│ hexagon 53 × 29        31%  │  status row
+├─────────────────────────────┤
+│ [Build|Solve|View] Settings │  sheet: tabs and the settings toggle
+│ [   Generate    ] [ Watch ] │  main buttons, under the thumb
+└─────────────────────────────┘
+```
+
+| ID | Rule |
+|---|---|
+| UI-M1 | Top bar: **Menu** (File, Edit and View settings as submenus and items), then the title truncated to fit, **Fit** and **?** at the right. No Maze code or View button; both are in Menu. |
+| UI-M2 | Tool row: Start and Goal, then one drawing tool (the one in hand, or the last used) with a painted ▼ button listing the others in a pop-up. The row never wraps. |
+| UI-M3 | Playback row is one line, exactly 36 tall whatever it holds ([UI-R4](#9-recording)). Icons are painted; the speed slider takes the rest of the width, showing its value only when at least 124 points are left. |
+| UI-M4 | Status row shows a new hint for 4 seconds, or a run's message, before the usual pieces return. |
+| UI-M5 | Sheet at the bottom: Build / Solve / View tabs and a **Settings** toggle, then the tab's main buttons. |
+| UI-M6 | Settings start folded. Open, they float over the lower 60% of the canvas with a 60-alpha black veil over the rest; the canvas does not shrink. A tap or drag on the veil folds them. Starting a run folds them. |
+| UI-M7 | With the canvas folded open, it fills at least 60% of the screen's height at 375 × 812. |
+| UI-M8 | The View tab shows the view panel's sections in the overlay; `V` and Menu ▸ View settings switch to it. |
+
+### 2.4 Landscape (phone on its side)
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Menu [●Start ●Goal][●Wall ▼]                        Fit  ?   │  one top row
+├────────────────┬─────────────────────────────────────────────┤
+│ [Build|Solve|  │                                             │
+│  View]         │                                             │
+│ settings       │                 canvas                      │
+│ (scroll)       │                                             │
+│                ├─────────────────────────────────────────────┤
+│ [Generate]     │ ● ⏸ ⏮ ⏭ ⟲ ──●── 100                         │
+│ [Watch]        │ hexagon 23 × 47                         31% │
+└────────────────┴─────────────────────────────────────────────┘
+```
+
+| ID | Rule |
+|---|---|
+| UI-S1 | Menu and tools share one top row; there is no separate tool row. |
+| UI-S2 | A drawer at the left, 220 wide, not resizable: tabs at the top, the settings scrolling, the main buttons at its foot. |
+| UI-S3 | The drawer stays while recording; hiding it would resize the recorded frame. |
+| UI-S4 | Playback and status rows sit under the canvas, as in Portrait. |
+
+## 3. Design tokens
+
+### 3.1 Colour
+
+All colours come from the theme (`ColorScheme`). `bg` is the maze background.
+
+| Token | Dark theme | Light theme | Used for |
+|---|---|---|---|
+| accent | start and goal colours mixed half and half | same | chosen widgets, selection, links, cursor, hover outline |
+| ink | black or white, whichever reads on the accent | same | text on accent fills |
+| panel | bg 3.5% toward white | bg 35% toward white | panels, bars |
+| sunken | bg 30% toward black | bg 90% toward white | text fields, segment frames |
+| surface | bg 8.5% toward white | bg 72% toward white | buttons, pickers at rest |
+| hover | bg 13% toward white | surface 5% toward black | widget under the pointer |
+| pressed | bg 17% toward white | surface 10% toward black | widget being pressed |
+| elevated | bg 7% toward white | bg 85% toward white | menus, pop-ups, windows |
+| border | bg 11% toward white | bg 12% toward black | panel edges, separators, resting outlines |
+| border strong | bg 20% toward white | bg 24% toward black | windows, open widgets |
+| text | bg 90% toward white | bg 88% toward black | widget text |
+| muted | bg 55% toward white | bg 55% toward black | hints, small names, disabled icons |
+| label | text 40% toward muted | same | plain labels |
+
+| ID | Rule |
+|---|---|
+| UI-C1 | A light theme (`is_light`) switches egui to its light visuals and the light column above. |
+| UI-C2 | Muted text keeps at least 3:1 contrast on the panel in every bundled theme. |
+| UI-C3 | Hovered widgets get a 1-point outline in accent at 70%; pressed ones 1.5 points of accent. |
+| UI-C4 | The recording border is drawn from the theme so it shows on the panel; dim while armed, solid while recording. |
+
+### 3.2 Type
+
+| Style | Size | Use |
+|---|---|---|
+| Small | 11 | sub-headings (`Around the newest cell`), mode summaries |
+| Body, Button | 13.5 | everything else |
+| Monospace | 12.5 | maze code, numbers in tables |
+| Heading | 18 | window titles |
+
+### 3.3 Spacing and size
+
+| Token | Compact (Desktop) | Comfortable (Portrait, Landscape) |
+|---|---|---|
+| item spacing | 6 × 4 | 8 × 7 |
+| button padding | 8 × 3 | 12 × 5 |
+| interact height | 22 | 24 |
+| window margin | 8 | 12 |
+
+| Token | Value |
+|---|---|
+| rounding: widgets / raised buttons / pop-ups and windows | 8 / 11 / 12 |
+| menu margin | 6 |
+| slider rail | 6, circular handle |
+| window shadow | offset 0,10, blur 28, black at 140 (dark) or 40 (light) alpha |
+| pop-up shadow | offset 0,6, blur 18, same colour |
+| tool buttons | 24 tall on Desktop, 32 on phones; colour dot radius 4.5 |
+| segmented control | 24 tall; choices up to 76 wide, 2 apart, 2 padding |
+| small segmented control | 19 tall (Light, Lens, Ripple) |
+| main (action) buttons | 32 tall |
+| bar buttons | at least 24 wide |
+| phone playback row | 36 tall |
+| icon buttons | 1.25 × interact height wide, interact height tall; icon in a square 0.64 × height across |
+| phone start-grid cell | at least 12 |
+
+## 4. Components
+
+| ID | Component | Look and behaviour |
+|---|---|---|
+| UI-K1 | **Bar button** | Text button in the menu bar at global style, at least 24 wide; pressed state for toggles (View). |
+| UI-K2 | **Bar menu** | A bar button that opens a pop-up menu 4 below it; hovering another bar menu while one is open switches to it. |
+| UI-K3 | **Raised button** | Soft shadow below, faint light above; chosen ones filled with accent and ink text. Used for tools, tabs' chosen choice and the main buttons. Disabled ones rest like the others, never as a faded chosen one. |
+| UI-K4 | **Segmented control** | Choices in a sunken frame; the chosen one raised. Equal widths up to 76 when all names fit, otherwise each as wide as its name, sharing what is left, never wider than the space. Used for tabs, effect modes, heatmap, area. |
+| UI-K5 | **Small segmented control** | The same at 19 tall, beside a 48-wide label: Light, Lens, Ripple. |
+| UI-K6 | **Tool button** | Colour dot (theme colour of what it picks or paints; an empty ring for Erase) then the name. Chosen: raised, accent. Tooltip gives the key. Tools group in segment frames: ends, drawing. |
+| UI-K7 | **Paint tools** (phones) | One tool button plus a ▼ button painted as a triangle; the pop-up lists every drawing tool; picking one makes it the shown tool. |
+| UI-K8 | **Icon button** | Painted icon (Play, Pause, Back, Step, Reset, More) in the widget's text colour, muted when disabled. |
+| UI-K9 | **Record button** | A red dot in a toggle: grey when off, red when on, pulsing (radius 3.5–5, every 0.6 s) while recording. Desktop: dot then `Record`; phones: the dot centred in a square icon button. |
+| UI-K10 | **Video chip** (phones) | Selectable button naming size and frame (`1080p · Area`); chosen while the video page shows; hidden while recording. |
+| UI-K11 | **Checkbox** | Standard; a tri-state **All** shows a dash when some but not all it controls are on. |
+| UI-K12 | **Slider** | Trailing fill in accent, value box beside, name after it (Desktop). |
+| UI-K13 | **Picker** | Combo box filling its column; long lists grouped under small headings, impossible choices greyed with the reason as tooltip; shape lists show a 28-point picture per choice; lists scroll at 400 tall. |
+| UI-K14 | **Collapsing section** | Header without a frame and no indent line; **More options** counts changed settings in its title. |
+| UI-K15 | **Theme strip** | Per theme: its name above, then on its background its open, wall, start, goal, route and visited colours; 16 tall, two per row, four rows visible, the rest scroll. The chosen strip is outlined. Closed, the section title shows the chosen strip (64 wide) and name. |
+| UI-K16 | **Settings overlay** (Portrait) | Area over the canvas's lower 60%, panel fill, border outline, 8 margin, scroll inside; veil over the rest. Never shows while the view is locked. |
+| UI-K17 | **Window** | Floating, titled, closable, not collapsible; 340 wide (Colours 480); resizable unless it fits its content. Library, Save, Presets, Statistics, Shortcuts, Colours. |
+| UI-K18 | **Modal** | Dims the window; used for discard changes, maze code and abort recording. `Esc` or a click outside answers the safe way. |
+| UI-K19 | **Status piece** | `name value`, weak name; pieces separated by ` · `, the maze zone from the run zone by a wider separator, the pointer zone at the right end. Each has a hover text saying what it is. |
+
+## 5. Regions
+
+### 5.1 Build tab
+
+Order, top to bottom: Shape (picker with pictures) · Size (rows × columns, then **Fill**) · Method (grouped picker;
+Heuristic under it when the method takes one) · Seed with **Keep** · Alternate routes · **More options** (Extra loops,
+Braid, Sparse, Terrain, Outline, and the method's own settings) · a note on where the maze will start and end.
+Main buttons: **Generate**, **Watch**.
+
+### 5.2 Solve tab
+
+Solver (grouped picker), Heuristic and Weight when the solver takes them · **+ Compare another** (up to nine solvers)
+· **More options** (Show every path, Path limit) · results table (Path, Visited, time, a column per compared solver,
+`…` while a watched run has not ended) · **More statistics** · Overlay picker when comparing. Main buttons:
+**Solve**, **Watch**.
+
+### 5.3 View panel or View tab
+
+Theme · Effects · Walls (Perimeter, Thin walls, Thickness) · Heatmap (Off, Order, Distance).
+
+Effects, top to bottom:
+
+1. Mode: **None · Calm · All · Custom** (segmented).
+2. The mode's one-line summary, small and muted.
+3. **Strength** slider (0.5–2.0), disabled in None.
+4. `Around the newest cell`: Light (Off, Torch, Glow), Lens (Off, Magnify), Ripple (Off, Colour, Shape), small strips.
+5. `Along the run` with a tri-state **All**, then Trail, Pop, Reveal, Flow, Frontier, Backtrack, two per row.
+
+| ID | Rule |
+|---|---|
+| UI-E1 | Every effect control always shows; the mode only enables or disables it. A disabled control is off. |
+| UI-E2 | None disables all. Calm enables Light, Trail, Reveal, Frontier and Backtrack and turns them on (Light: Torch). All enables every control and turns each on (Ripple: Colour). Custom enables every control and keeps it as it was. |
+| UI-E3 | Changing any effect control by hand in None, Calm or All switches to Custom, keeping the controls as they are. Strength does not. |
+| UI-E4 | **All** beside Along the run switches only the enabled ones; its tick and dash count only those; it is disabled when none are. |
+| UI-E5 | A preset opens in Calm if saved in Calm, None with nothing on, All when it matches All, Custom otherwise. Effects are off at each launch. |
+
+### 5.4 Canvas
+
+| ID | Rule |
+|---|---|
+| UI-V1 | With no maze, the canvas is the theme's background with `No maze yet.` centred. |
+| UI-V2 | Start and goal show as pins; a newly placed one rings out once. |
+| UI-V3 | A race shows lanes in a grid shaped to make each maze largest, each titled 24 tall; an overlay shows one maze with a legend. |
+| UI-V4 | While the recorder is on, Fit leaves the video's margin, and a border marks the recorded area. |
+| UI-V5 | Effects run as in [FR-PLY-2 to FR-PLY-9](requirements.md); they come in over 0.2 s and fade out over 1 s. |
+
+### 5.5 Playback and status
+
+| ID | Rule |
+|---|---|
+| UI-B1 | Desktop playback row: record toggle, separator, Pause/Resume, `< Back`, `Step >`, Reset, speed slider (1–20,000 steps per second, logarithmic), watched time, message, hint right-aligned and truncated. It wraps; the hint takes its own line when under 160 points are left. |
+| UI-B2 | Phone playback row: record dot, video chip (recorder on), Pause/Resume, Back, Step, Reset as icons, speed slider. No watched time, message or hint; those go to the status row. |
+| UI-B3 | Every playback button's tooltip names its key. Disabled ones say why. |
+| UI-B4 | Status row: an error in the error colour, or a notice, takes the whole row; otherwise pieces by rank, the least useful giving way first when short. |
+
+## 6. Windows, menus and pop-ups
+
+| ID | Rule |
+|---|---|
+| UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. |
+| UI-W2 | Disabled menu items say why on hover. |
+| UI-W3 | Shortcuts lists the keys of [the guide](../gui.md#shortcuts). |
+| UI-W4 | Only one window shows at a time; a modal blocks the rest of the window. |
+| UI-W5 | Pop-ups (pickers, menus) draw above every panel and the settings overlay. |
+
+Planned for phones (not built): windows as bottom sheets with **Done**, the menu as one list, pickers as sheets of
+44-point rows, long-press tooltips, and a gestures page in place of Shortcuts. See the plan kept outside the repository.
+
+## 7. Interaction
+
+### 7.1 Pointer
+
+| ID | Rule |
+|---|---|
+| UI-I1 | Click picks or paints a cell; a click in a gap picks the nearest cell. |
+| UI-I2 | With Start or Goal, a drag pans; with a drawing tool, a drag paints and the right or middle button pans. Strokes sample every 3 points so fast drags leave no gaps. |
+| UI-I3 | Scroll or pinch zooms about the pointer; Fit or `0` fits again and the view follows the window until moved. |
+
+### 7.2 Keyboard
+
+Keys as in [the guide](../gui.md#shortcuts). Shortcuts are ignored while a text box has focus. In a browser
+`Ctrl`/`Cmd`+`R` reloads the page, so `R` stops a recording there.
+
+### 7.3 Touch
+
+| ID | Rule |
+|---|---|
+| UI-T1 | One finger acts as the pointer: tap picks, drag paints or pans as the tool says. |
+| UI-T2 | Two fingers pan and pinch about their centre, whatever the tool, and never paint or pick. |
+| UI-T3 | A stroke that becomes a pinch when the second finger lands is taken back, leaving nothing to undo. |
+| UI-T4 | On phones, buttons are at least 32 tall (tools, main buttons) and the start grid's cells at least 12. |
+
+## 8. States
+
+| State | What changes |
+|---|---|
+| Running | Pause enabled; Step disabled; settings overlay folds on start (phones). |
+| Paused | Step and Back enabled; effects freeze. |
+| Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow holds 2 s then fades. |
+| Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
+| Lead-in | `Starting in N`; Pause and Step disabled; run held. |
+| Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, panel resize, the settings overlay and the video page locked. Phone row keeps 36 tall and drops Back, Step, Reset and speed. |
+| Finishing | `Finishing the video…`; recorder settings and toggle disabled. |
+| Race | Lanes; Pause and Reset; speed. |
+
+## 9. Recording
+
+| ID | Rule |
+|---|---|
+| UI-R1 | Turning the recorder on never shrinks the canvas on a phone; on Desktop the video settings take the side panel's foot. |
+| UI-R2 | The canvas rectangle while recording equals the one just before Watch. |
+| UI-R3 | Nothing opens over the canvas while recording: the settings overlay, the video page and the view panel are locked. |
+| UI-R4 | The phone playback row is a fixed 36 tall, so swapping its controls never moves the canvas. |
+| UI-R5 | On phones the video page opens from the chip, over the canvas (Portrait) or in the drawer (Landscape), with **Done** at the top right. |
+
+## 10. Accessibility
+
+| ID | Rule |
+|---|---|
+| UI-A1 | Text and muted text keep their contrast on every bundled theme, light and dark. |
+| UI-A2 | `safe-night` keeps route and ends apart for red-green colour blindness ([NFR-5](requirements.md)). |
+| UI-A3 | Every control has a tooltip; disabled ones say why. |
+| UI-A4 | Labels use only glyphs the bundled fonts draw; a test checks the phone labels. |
+
+## 11. Persistence
+
+Kept between launches: window size, library folder, theme, whether the view panel and its Theme section are open,
+and the video settings. Not kept: effects (off at launch), the folded state of phone settings (folded at launch), the
+tool in hand.
+
+## 12. Checks
+
+| Rule | Check |
+|---|---|
+| UI-L1, UI-M7, UI-S1–S2 | `frames.rs`: a phone gives the maze most of the screen; a phone on its side has a drawer |
+| UI-M6, UI-R1, UI-R5 | `frames.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
+| UI-T2, UI-T3 | `frames.rs`: two fingers pinch without painting; a stroke that becomes a pinch is taken back |
+| UI-E1–E4 | `lighting.rs` and `frames.rs`: each mode opens as itself; a change by hand makes Custom |
+| UI-A4 | `frames.rs`: a phone's labels are in the bundled fonts |
+| UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
+| Density | `look.rs`: a wide window is packed tighter and a narrow one keeps room for touch |
+| UI-R2 | Manual: record a run on a phone-size window and compare the frame |
