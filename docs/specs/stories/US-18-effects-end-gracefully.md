@@ -5,6 +5,9 @@
 As a user, I want effects to fade out after a run, so that the finished maze is calm
 and readable.
 
-- When a watched run ends, then the light fades out over one second, and **Flow** stops two seconds later with a
-  one-second fade.
+- When a watched build or solve ends, then its effects fade out over one second, even after a short run, and **Flow**
+  stops two seconds later with a one-second fade.
+- When a watched build ends, then its cells turn from the build's colours to the finished maze's over that second,
+  **Reveal** and **Backtrack** fade with the other effects instead of switching off, and no band sweeps across the
+  maze.
 - Requirements: FR-PLY-7.

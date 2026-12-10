@@ -331,6 +331,9 @@ pub(super) struct Fade {
     pub(super) solving: bool,
     /// Seconds since the run last showed a newest cell, or since a new route appeared.
     pub(super) ended: f32,
+    /// How far the effects showed when the run ended, and seconds since: they go from there
+    /// over [`FADE_OUT_SECONDS`], however far they had come in.
+    out: (f32, f32),
 }
 
 impl Fade {
@@ -340,9 +343,12 @@ impl Fade {
         if let Some(cell) = focus {
             (self.cell, self.solving, self.ended) = (Some(cell), solving, 0.0);
             self.level = (self.level + advance / FADE_SECONDS).min(1.0);
+            self.out = (self.level, 0.0);
         } else {
             self.ended += advance;
-            self.level = (self.level - advance / FADE_OUT_SECONDS).max(0.0);
+            let (from, gone) = &mut self.out;
+            *gone += advance;
+            self.level = (*from * (1.0 - *gone / FADE_OUT_SECONDS)).clamp(0.0, self.level);
             if self.level == 0.0 {
                 self.cell = None;
             }
@@ -539,6 +545,21 @@ mod tests {
         fade.follow(None, true, FADE_OUT_SECONDS * 0.75);
         assert_eq!(fade.fading(), Some(cell), "the light stays where the run ended while it goes");
         fade.follow(None, true, FADE_OUT_SECONDS * 0.75);
+        assert_eq!((fade.level, fade.fading()), (0.0, None));
+    }
+
+    #[test]
+    fn a_short_run_still_fades_out_over_the_whole_second() {
+        let cell = crate::maze::NodeFactory::new(3, 3).at(1, 2).unwrap();
+        let mut fade = Fade::default();
+        fade.follow(Some(cell), true, FADE_SECONDS / 4.0);
+        let from = fade.level;
+        assert!(from < 0.5);
+        fade.follow(None, true, FADE_OUT_SECONDS / 2.0);
+        assert!((fade.level - from / 2.0).abs() < 1e-6, "halfway down at half the time");
+        fade.follow(None, true, FADE_OUT_SECONDS * 0.4);
+        assert!(fade.fading().is_some(), "still going just before the second is up");
+        fade.follow(None, true, FADE_OUT_SECONDS * 0.1);
         assert_eq!((fade.level, fade.fading()), (0.0, None));
     }
 

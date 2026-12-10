@@ -122,8 +122,9 @@ pub(super) struct Canvas {
     frontier: Option<Vec<bool>>,
     /// The ripples newly reached cells started: where, and when on the effects' clock.
     pulses: Vec<(Point, f32)>,
-    /// The cells a build had shown when it finished, which Reveal leaves alone while its effects fade.
-    revealed: Option<Vec<bool>>,
+    /// The marks a build left when it finished, which the effects along the run go on reading
+    /// while they fade, so Reveal and Backtrack go out as gently as the rest.
+    left: Option<Vec<Option<Mark>>>,
     /// Each cell's colour as a watched build finished, and when on the effects' clock: the cells
     /// turn from it to their own over a second.
     settling: Option<(Vec<Color32>, f32)>,
@@ -196,7 +197,7 @@ impl Canvas {
             reached: vec![f32::NEG_INFINITY; marks_len],
             frontier: None,
             pulses: vec![],
-            revealed: None,
+            left: None,
             settling: None,
             flow: vec![],
             flow_at: vec![],
@@ -314,7 +315,7 @@ impl Canvas {
         self.reached.fill(f32::NEG_INFINITY);
         self.frontier = None;
         self.pulses.clear();
-        self.revealed = None;
+        self.left = None;
         self.settling = None;
     }
 
@@ -337,13 +338,13 @@ impl Canvas {
     }
 
     /// Puts in the maze a build has just made, keeping what its effects need to fade out as a
-    /// solve's do: when each cell was reached, the ripples, and which cells it had shown.
+    /// solve's do: when each cell was reached, the ripples, and the marks it left.
     pub(super) fn finish_maze(&mut self, maze: Maze) {
-        let shown = self.marks.iter().map(Option::is_some).collect();
+        let left = self.marks.clone();
         let reached = std::mem::take(&mut self.reached);
         let pulses = std::mem::take(&mut self.pulses);
         self.set_maze(maze);
-        (self.reached, self.pulses, self.revealed) = (reached, pulses, Some(shown));
+        (self.reached, self.pulses, self.left) = (reached, pulses, Some(left));
     }
 
     /// The effects' clock, in seconds.
@@ -414,7 +415,7 @@ impl Canvas {
 
     /// Whether a run has marked any cell, or a build just finished.
     pub(super) fn is_marked(&self) -> bool {
-        self.revealed.is_some() || self.marks.iter().any(Option::is_some)
+        self.left.is_some() || self.marks.iter().any(Option::is_some)
     }
 
     #[cfg(test)]
@@ -955,11 +956,11 @@ impl Canvas {
         let background = rgb(lit.light.background);
         // Halfway from the accent to white, so the effects stand out on what they cross.
         let bright = effects::bright(rgb(lit.light.glow));
-        let mark = self.marks[index];
+        // After a build, the marks it left, until a new run marks the cell.
+        let mark = self.marks[index].or_else(|| self.left.as_ref().and_then(|left| left[index]));
         let mut fill: Option<[u8; 4]> = None;
         let own = |fill: Option<[u8; 4]>| fill.unwrap_or_else(|| self.fill_of(index).to_array());
-        let shown = self.revealed.as_ref().is_some_and(|shown| shown[index]);
-        if along.reveal && mark.is_none() && !shown {
+        if along.reveal && mark.is_none() {
             fill = Some(effects::unreached(own(fill), background, sizes));
         }
         if along.backtrack && matches!(mark, Some(Mark::Open | Mark::Traversed)) {
@@ -1848,9 +1849,10 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_build_keeps_its_trail_and_what_it_had_shown() {
+    fn a_finished_build_keeps_its_trail_and_the_marks_its_effects_read() {
         let (mut canvas, light) = along_canvas();
         canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1)]));
+        canvas.apply(&[(canvas.node(0, 2).unwrap(), Mark::Open)]);
         let reached = canvas.reached.clone();
         canvas.finish_maze(canvas.maze.clone());
         assert_eq!(canvas.reached, reached, "the trail fades in its own time");
@@ -1860,7 +1862,11 @@ mod tests {
         let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
         let dimmed = changed(&canvas, &plain, &drawn);
-        assert_eq!(dimmed.len(), 400 - 2, "the cells the build showed stay lit");
+        assert_eq!(dimmed.len(), 400 - 3, "the cells the build showed stay lit");
+        let effects = EffectOptions::from_args(&[ArgEffect::Backtrack], 1.0);
+        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        assert_eq!(changed(&canvas, &plain, &drawn), [2].into(), "the cell it stepped back past stays muted");
 
         canvas.reset_colors();
         assert!(!canvas.is_marked(), "a new run starts clean");

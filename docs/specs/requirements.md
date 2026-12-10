@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes the product as of version 0.14.1 in the [changelog](../../CHANGELOG.md). The
+requirements). It describes the product as of version 0.14.2 in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -125,7 +125,7 @@ line tool and a Rust library.
 | FR-PLY-4 | Effects along the run: **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier**, **Backtrack**. | Should | T |
 | FR-PLY-5 | **Calm** keeps only effects that change colours and drops those that move. | Should | T |
 | FR-PLY-6 | **Strength** (0.5 to 2.0) scales the effects. Effects look the same at any shape, size and zoom. | Should | T |
-| FR-PLY-7 | After a run, effects around the newest cell fade out over one second. **Flow** goes on for two seconds, then fades out over one. | Should | T |
+| FR-PLY-7 | After a watched build or solve, its effects fade out over one second, however short the run. After a watched build the cells also turn from the build's colours to the finished maze's over that second, effects that follow the build's cells (**Reveal**, **Backtrack**) fade with the rest instead of switching off, and no band crosses the maze. **Flow** goes on for two seconds, then fades out over one. | Should | T |
 | FR-PLY-8 | Effects are off at each launch. | Should | T |
 
 ### 3.7 Display and themes
