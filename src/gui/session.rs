@@ -644,7 +644,10 @@ impl Session {
                         Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
                         Progress::Running => {}
                         Progress::Finished(made) => {
+                            // The watched build's last colours turn into the new maze's.
+                            let before = self.canvas.colours();
                             self.finish_generation(made.maze, made.outcome);
+                            self.canvas.settle_from(before);
                             break;
                         }
                         Progress::Failed => {

@@ -11,7 +11,8 @@
 
 - A watched build ends as a watched solve does: its trail, pop, ripples and Reveal fade out instead of stopping
   at once.
-- A watched build no longer ends with a bright band sweeping across the maze.
+- A watched build no longer ends with a bright band sweeping across the maze; its cells turn from the build's
+  colours to the finished maze's over a second instead of switching at once.
 - Mud and water stay visible under a run: visited cells, the frontier, the route and the heatmap mix in part of the
   ground's colour, in the app, in videos and in exported pictures and GIFs.
 - The theme guide shows a preview of each theme with every colour it sets, drawn by `cargo themes`.

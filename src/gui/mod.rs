@@ -1454,7 +1454,8 @@ impl App {
         }
         // Effects stand still while a run is paused, so they need no new frames then.
         let lit = view.light.is_some() || self.race.as_ref().is_some_and(Race::is_lit);
-        if (lit && !self.frozen()) || self.session.as_ref().is_some_and(Session::is_busy) {
+        let settling = self.session.as_ref().is_some_and(|session| session.canvas.is_settling());
+        if (lit && !self.frozen()) || settling || self.session.as_ref().is_some_and(Session::is_busy) {
             ui.ctx().request_repaint();
         }
     }

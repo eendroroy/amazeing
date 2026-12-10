@@ -326,7 +326,7 @@ The view panel holds these, in four sections:
   - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
 
   Effects follow the run's time: pausing freezes them, and **Step** moves them on by one step. The effects that end
-  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends. The ripples and the burst
+  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends; when a watched generation ends, the cells also turn from the build's colours to the new maze's over that second. The ripples and the burst
   keep their own time, and **Flow** fades out a few seconds after the run, as described above. With **Thin walls**, the walls take the light and the colour ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.

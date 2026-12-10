@@ -4,7 +4,7 @@ use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset, soften};
 use crate::gui::effects::{self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, fade};
 use crate::gui::hit_grid::{HitGrid, distance_to};
-use crate::gui::lighting::{EffectOptions, Finale, Light, Lit, MOST_BENT_CELLS, Pulse, Ripple};
+use crate::gui::lighting::{EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse, Ripple};
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::svg::{GROUND_SHOWS, blend, open_color};
@@ -124,6 +124,9 @@ pub(super) struct Canvas {
     pulses: Vec<(Point, f32)>,
     /// The cells a build had shown when it finished, which Reveal leaves alone while its effects fade.
     revealed: Option<Vec<bool>>,
+    /// Each cell's colour as a watched build finished, and when on the effects' clock: the cells
+    /// turn from it to their own over a second.
+    settling: Option<(Vec<Color32>, f32)>,
     /// The route the flow band travels: each cell on it and how far along it lies, in maze units.
     flow: Vec<(usize, f32)>,
     /// How far along that route each cell lies, or NaN off it; empty without a route.
@@ -194,6 +197,7 @@ impl Canvas {
             frontier: None,
             pulses: vec![],
             revealed: None,
+            settling: None,
             flow: vec![],
             flow_at: vec![],
         }
@@ -282,6 +286,12 @@ impl Canvas {
     /// Sets the effects' clock, in seconds; marks applied from now on arrive at this time.
     pub(super) fn set_clock(&mut self, seconds: f32) {
         self.clock = seconds;
+        if let Some((_, start)) = self.settling {
+            if seconds - start >= FADE_OUT_SECONDS {
+                self.settling = None;
+            }
+            self.repaint_all();
+        }
     }
 
     /// Notes a cell's mark changing from `old` to `new`, for the effects along the run.
@@ -305,6 +315,25 @@ impl Canvas {
         self.frontier = None;
         self.pulses.clear();
         self.revealed = None;
+        self.settling = None;
+    }
+
+    /// Every cell's colour as drawn now, before the effects.
+    pub(super) fn colours(&self) -> Vec<Color32> {
+        (0..self.marks.len()).map(|index| self.fill_of(index)).collect()
+    }
+
+    /// Turns the cells from the colours `before` to their own over a second, as a watched build ends.
+    pub(super) fn settle_from(&mut self, before: Vec<Color32>) {
+        if before.len() == self.marks.len() {
+            self.settling = Some((before, self.clock));
+            self.repaint_all();
+        }
+    }
+
+    /// Whether the cells are still turning to their own colours.
+    pub(super) fn is_settling(&self) -> bool {
+        self.settling.is_some()
     }
 
     /// Puts in the maze a build has just made, keeping what its effects need to fade out as a
@@ -461,6 +490,15 @@ impl Canvas {
 
     /// The colour of a cell, by its index.
     fn fill_of(&self, index: usize) -> Color32 {
+        let own = self.own_fill(index);
+        match &self.settling {
+            Some((before, start)) => mix(before[index], own, (self.clock - start) / FADE_OUT_SECONDS),
+            None => own,
+        }
+    }
+
+    /// A cell's colour from its kind, terrain and mark.
+    fn own_fill(&self, index: usize) -> Color32 {
         let cols = self.maze.cols();
         let (row, col) = (index / cols, index % cols);
         let cell = self.maze.data[row][col];
@@ -1826,6 +1864,26 @@ mod tests {
 
         canvas.reset_colors();
         assert!(!canvas.is_marked(), "a new run starts clean");
+    }
+
+    #[test]
+    fn a_finished_build_turns_from_its_last_colours_to_the_maze_over_a_second() {
+        let (mut canvas, _) = along_canvas();
+        canvas.set_clock(5.0);
+        canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1)]));
+        let before = canvas.colours();
+        canvas.finish_maze(canvas.maze.clone());
+        let own = canvas.colours();
+        assert_ne!(before[0], own[0]);
+        canvas.settle_from(before.clone());
+        assert!(canvas.is_settling());
+        assert_eq!(canvas.colours()[0], before[0], "it starts where the build left off");
+        canvas.set_clock(5.0 + FADE_OUT_SECONDS / 2.0);
+        let halfway = canvas.colours()[0];
+        assert!(halfway != before[0] && halfway != own[0], "{halfway:?}");
+        canvas.set_clock(5.0 + FADE_OUT_SECONDS);
+        assert!(!canvas.is_settling());
+        assert_eq!(canvas.colours(), own, "and ends on the maze's own colours");
     }
 
     #[test]
