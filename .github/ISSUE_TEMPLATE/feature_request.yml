@@ -1,0 +1,37 @@
+name: Feature request
+description: An idea for something new or better in amazeing.
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Building (shapes, generators, drawing)
+        - Solving (solvers, heuristics, comparing)
+        - Playback and effects
+        - View panel and themes
+        - Saving, opening, presets and maze codes
+        - Exporting (pictures, GIFs, videos)
+        - Command line
+        - Browser app
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like amazeing to do.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What it would help with
+      description: Learning, teaching, making mazes to print, benchmarking, or something else.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Sketches, examples, links or other tools that do it.

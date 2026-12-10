@@ -539,25 +539,16 @@ mod tests {
         format!("`{}`", aliases.join("`, `"))
     }
 
-    /// The names the README lists under a heading such as `Generators (28)`, in a bullet or in a
-    /// folded `<details>` block, with the count the heading gives.
+    /// The names the README lists in the paragraph under a heading such as `### Generators (28)`,
+    /// with the count the heading gives.
     fn readme_list(heading: &str) -> (usize, Vec<&'static str>) {
         let label = format!("{heading} (");
         let start = README.find(&label).unwrap_or_else(|| panic!("README lists no {heading}"));
         let rest = &README[start..];
         let count = rest[label.len()..].split(')').next().unwrap().parse().unwrap();
-        let folded = rest
-            .find("</summary>")
-            .is_some_and(|at| at < rest.find("\n\n").unwrap_or(rest.len()));
-        let end = if folded {
-            rest.find("</details>").unwrap_or(rest.len())
-        } else {
-            ["\n- ", "\n\n"]
-                .iter()
-                .filter_map(|stop| rest.find(stop))
-                .min()
-                .unwrap_or(rest.len())
-        };
+        // The list is the first paragraph after the heading's line.
+        let rest = rest[rest.find('\n').unwrap_or(rest.len())..].trim_start();
+        let end = rest.find("\n\n").unwrap_or(rest.len());
         let names = rest[..end].split('`').skip(1).step_by(2).collect();
         (count, names)
     }

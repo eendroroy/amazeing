@@ -1,0 +1,71 @@
+name: Bug report
+description: Something in the app, the browser app or the command line does not work as it should.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Desktop app
+        - Browser app
+        - Command line
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Building (shapes, generators, drawing)
+        - Solving (solvers, heuristics, comparing)
+        - Playback and effects
+        - View panel and themes
+        - Saving, opening, presets and maze codes
+        - Exporting (pictures, GIFs, videos)
+        - Command line commands
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What went wrong, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. On Build, pick hexagon, 40 × 40, dfs
+        2. Press Generate, then go to Solve
+        3. Pick a-star with landmarks and press Watch
+    validations:
+      required: true
+  - type: input
+    id: code
+    attributes:
+      label: Maze code
+      description: From Edit ▸ Maze code…, so the same maze can be made again. Or attach the `.maze` file below.
+      placeholder: hexagon;40x40;dfs;seed=7;start=20,20
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `amazeing --version`, or "browser app" for the one online.
+      placeholder: "0.14.1"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system, or browser and device.
+      placeholder: macOS 15, Windows 11, Firefox on Android ...
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, a recording, the `.maze` file, or command output.

@@ -191,14 +191,10 @@ See [Themes](docs/themes.md) for every theme and the scheme file format.
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome on [GitHub](https://github.com/eendroroy/amazeing/issues).
-Before sending a change, read the [developer guide](docs/development.md) and run:
-
-```sh
-cargo fmt
-cargo clippy -- -D warnings
-cargo test
-```
+Bug reports, ideas and pull requests are welcome. [Contributing](CONTRIBUTING.md) explains how to report a problem,
+the checks to run and what a change brings with it; the [developer guide](docs/development.md) covers the code.
+Please follow the [code of conduct](CODE_OF_CONDUCT.md), and report security problems as the
+[security policy](SECURITY.md) says.
 
 ## License
 

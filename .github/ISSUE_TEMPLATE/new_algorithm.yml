@@ -1,0 +1,41 @@
+name: New algorithm, shape or theme
+description: Suggest a generator, solver, heuristic, unit shape or theme to add.
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Generator
+        - Solver
+        - Heuristic
+        - Unit shape
+        - Theme
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: As it would appear in the pickers and on the command line.
+      placeholder: growing-binary-tree
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How it works
+      description: A short description, as it would show on hover, and what it guarantees (a perfect maze, a shortest route, ...).
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: A paper, article or implementation, if it is a known algorithm.
+  - type: textarea
+    id: limits
+    attributes:
+      label: Shapes and limits
+      description: The shapes it works on, and whether it needs a goal, a heuristic, a square grid or anything else.

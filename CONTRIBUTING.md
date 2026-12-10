@@ -1,0 +1,67 @@
+# Contributing
+
+[Back to the README](README.md)
+
+Bug reports, ideas, sample mazes, themes, documentation and code are all welcome. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## Issues
+
+[Open an issue](https://github.com/eendroroy/amazeing/issues/new/choose) with one of the templates:
+
+- **Bug report**: give the version (`amazeing --version`, or "browser app" for the latest one online), where it
+  happened (app, browser app or command line), and the steps. A **maze code** (Edit ▸ Maze code…) or the `.maze`
+  file lets anyone make the same maze again, which is usually the quickest way to show a problem.
+- **Feature request**: what you would like and what it would help with.
+- **New algorithm, shape or theme**: what it is, a source if it is a known algorithm, and the shapes it works on.
+
+Security problems go through the [security policy](SECURITY.md), not a public issue.
+
+## Changes
+
+1. Fork the repository and branch from `development`; `master` only takes releases.
+2. Set up as the [developer guide](docs/development.md#setup) says: Rust 1.95 or newer, and for the browser app the
+   `wasm32-unknown-unknown` target and Trunk.
+3. Keep a pull request to one change. The developer guide shows the code layout and how to add a
+   [generator or solver](docs/development.md#adding-a-generator-or-solver),
+   a [theme](docs/development.md#adding-a-theme) or a [sample maze](docs/development.md#adding-a-sample-maze).
+4. Run the checks. CI only runs when started by hand, so run them locally:
+
+   ```sh
+   cargo fmt --check
+   cargo clippy --all-targets -- -D warnings
+   cargo clippy --target wasm32-unknown-unknown -- -D warnings
+   cargo test
+   cargo bench --bench benchmarks -- --test
+   cargo cov                      # lines must stay at 90% or more
+   ```
+
+5. Open a pull request against `development` and fill in the template.
+
+### What a change brings with it
+
+- **Tests** for new behaviour. Panels, menus and the canvas can be tested without a window through
+  `src/gui/frames.rs`.
+- **Docs** that match: the [app guide](docs/gui.md), the [command line guide](docs/cli.md) or
+  [Algorithms](docs/algorithms.md). The algorithm tables and the README's lists and counts are checked against the
+  catalog, so a test fails while they disagree.
+- **Specs**: a change that adds, removes or alters behaviour updates the matching requirement in
+  [docs/specs/requirements.md](docs/specs/requirements.md) and its user story under
+  [docs/specs/stories](docs/specs/stories).
+- **Shell completions**, after a command-line change:
+  `UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`.
+- **A changelog entry** at the top of [CHANGELOG.md](CHANGELOG.md), under **Added**, **Changed**, **Fixed** or
+  **Removed**, written for users.
+
+### Easy to break
+
+The developer guide lists [rules that are easy to break](docs/development.md#rules-that-are-easy-to-break). The two
+that matter most:
+
+- **Seeds**: a generator change that reorders its random draws changes the maze behind every seed and maze code
+  already shared. Compare mazes for fixed seeds before and after.
+- **Public API**: a change to `pub mod maze` that breaks callers needs a **Breaking** changelog entry.
+
+## Licence
+
+By contributing, you agree that your work is released under the project's [AGPL-3.0 licence](LICENSE).
