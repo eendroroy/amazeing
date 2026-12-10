@@ -61,7 +61,7 @@ amazeing
 ```
 
 > [!NOTE]
-> The version on crates.io is older. Install from the repository for the latest features.
+> crates.io may not have the latest version. Check before installing.
 
 ### Your first maze
 
