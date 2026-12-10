@@ -1,5 +1,3 @@
-<div align="center">
-
 # amazeing
 
 **Build, solve and watch mazes come alive.**
@@ -16,8 +14,6 @@ A maze generator, solver and editor with animated visualization, for the desktop
 ![Effects during a solve](assets/image/title_animation_3.gif)
 
 **[Try it in your browser](https://eendroroy.github.io/amazeing/app/)**: nothing to install.
-
-</div>
 
 ## Contents
 
@@ -121,25 +117,19 @@ Some generators need a square or octagon grid; the app greys out the ones that c
 
 ## Algorithms
 
-<details>
-<summary><b>Generators (28)</b></summary>
+### Generators (28)
 
 `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `beam-search`,
 `a-star`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`,
 `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`,
 `drunkards-walk`
 
-</details>
-
-<details>
-<summary><b>Solvers (27)</b></summary>
+### Solvers (27)
 
 `dfs`, `bfs`, `bidirectional-bfs`, `dead-end-filling`, `a-star`, `bidirectional-a-star`, `ida-star`, `weighted-a-star`,
 `greedy-best-first`, `beam-search`, `tremaux`, `flood-fill`, `wall-follower`, `left-wall-follower`, `random-mouse`,
 `pledge`, `chain`, `cul-de-sac-filling`, `blind-alley-filling`, `flood-all-shortest`, `fringe-search`, `dijkstra`,
 `lee`, `iterative-deepening`, `jump-search`, `swarm`, `ant-colony`
-
-</details>
 
 Mud (cost 5) and water (cost 10) make some routes dearer; cost-aware solvers such as `dijkstra` and `a-star` go
 around them. [Algorithms](docs/algorithms.md) explains how each one works, what it guarantees and the heuristics.
@@ -164,8 +154,7 @@ See [Themes](docs/themes.md) for every theme and the scheme file format.
 
 ## Demo videos
 
-<details>
-<summary><b>Generating mazes</b></summary>
+### Generating mazes
 
 | Algorithm | Maze shape | Cell shape | Video |
 |---|---|---|---|
@@ -176,10 +165,7 @@ See [Themes](docs/themes.md) for every theme and the scheme file format.
 | DFS | Triangle | Hexagon | [![DFS in a triangle](https://img.youtube.com/vi/0c4s49G1RAk/0.jpg)](https://www.youtube.com/watch?v=0c4s49G1RAk) |
 | A* (Manhattan) | Circle | Hexagon | [![A* in a circle](https://img.youtube.com/vi/CZanPMEyYZE/0.jpg)](https://www.youtube.com/shorts/CZanPMEyYZE) |
 
-</details>
-
-<details>
-<summary><b>Solving mazes</b></summary>
+### Solving mazes
 
 | Algorithm | Maze shape | Cell shape | Video |
 |---|---|---|---|
@@ -187,8 +173,6 @@ See [Themes](docs/themes.md) for every theme and the scheme file format.
 | A* (Manhattan) | Rectangle | Square | [![A* on squares](https://img.youtube.com/vi/LkxyikxTX6Y/0.jpg)](https://www.youtube.com/watch?v=LkxyikxTX6Y) |
 | DFS | Rectangle | Square | [![DFS solve](https://img.youtube.com/vi/9F8XRL7lnIU/0.jpg)](https://www.youtube.com/shorts/9F8XRL7lnIU) |
 | BFS | Rectangle | Square | [![BFS solve](https://img.youtube.com/vi/h8q5vi68fz0/0.jpg)](https://www.youtube.com/shorts/h8q5vi68fz0) |
-
-</details>
 
 ## Documentation
 

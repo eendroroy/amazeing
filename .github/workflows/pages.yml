@@ -2,6 +2,11 @@ name: GitHub Pages
 
 on:
   workflow_dispatch:
+    inputs:
+      build_app:
+        description: "Build the browser app (off: keep the app already live and deploy only the pages)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -19,6 +24,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Setup Pages
+        id: pages
         uses: actions/configure-pages@v5
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@v1
@@ -26,6 +32,7 @@ jobs:
           source: ./
           destination: ./_site
       - name: Build the browser app
+        if: ${{ inputs.build_app }}
         run: |
           rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
           rustup default stable
@@ -34,6 +41,25 @@ jobs:
           # The Jekyll step leaves the site owned by root.
           sudo mkdir -p _site/app
           sudo cp -r web/dist/. _site/app/
+      - name: Keep the live browser app
+        if: ${{ !inputs.build_app }}
+        env:
+          APP_URL: ${{ steps.pages.outputs.base_url }}/app/
+        run: |
+          # A deployment replaces the whole site, so the live app is copied over unchanged.
+          mkdir -p live-app
+          curl -fsSL "$APP_URL" -o live-app/index.html
+          files=$(grep -oE 'amazeing-[0-9a-f]+(_bg\.wasm|\.js)' live-app/index.html | sort -u)
+          if [ -z "$files" ]; then
+            echo "::error::No app files found at $APP_URL; run with build_app on."
+            exit 1
+          fi
+          for file in $files; do
+            curl -fsSL "$APP_URL$file" -o "live-app/$file"
+          done
+          # The Jekyll step leaves the site owned by root.
+          sudo mkdir -p _site/app
+          sudo cp -r live-app/. _site/app/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 
