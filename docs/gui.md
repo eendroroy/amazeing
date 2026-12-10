@@ -30,11 +30,23 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
   and time (or, after a race, the finishing order). At its right end are the cell under the pointer (as
   `row,column`, counted from 0), what it is (open, wall, mud or water and its cost), whether it is the start or goal,
   how far along the route it is, and the zoom. When the row is short the least useful pieces give way first; hover
-  any piece to see what it means. When the playback row has too little room left, the hint goes on a line of its own below it; on a narrow window
-  the playback row also wraps onto more lines.
+  any piece to see what it means. When the playback row has too little room left, the hint goes on a line of its own below it. On a phone the
+  playback row is one line of drawn icons and the hint shows in the status row for a few seconds instead.
 
-On a narrow window, such as a phone, the tools take the whole width and the tabs sit in a sheet along the bottom.
-The sheet has a third tab, **View**, in place of the view panel; **View** or `V` switches to it.
+On a phone held upright (a window narrower than 700 points) the maze takes the screen. The top bar has one **Menu**
+holding File, Edit and View settings, then the maze's name, **Fit** and **?**. Under it are **Start**, **Goal** and
+one drawing tool, with an arrow listing the others. Playback is a row of symbols (pause, back, step, reset) and the speed;
+the status row shows a new hint for a few seconds. At the bottom are the tabs, with a third, **View**, in place of
+the view panel, **Settings**, and the main buttons. **Settings** opens the tab's settings over the lower part of
+the maze; a tap on the maze above them, or starting a run, folds them away. The start grid has cells large enough
+to tap. Two fingers pan and pinch the maze; one finger picks or draws.
+
+On a phone on its side (a window under 500 points tall and under 1000 wide) the menu and tools share the top row,
+and a drawer at the left holds the tabs, the settings and the main buttons.
+
+With the recorder on, a phone shows a chip beside the record button naming the video's size and frame, such as `1080p · 9:16`. It
+opens the video settings over the maze, with **Done** to close them. While recording the playback row holds Stop,
+Abort and the time, and nothing changes size, so the video's frame stays as it was.
 
 Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again.
 
@@ -129,7 +141,7 @@ those options that differ from their defaults and that the method uses:
 
 **Copy** puts it on the clipboard to share. Edit it and **Update** appears; it or `Enter` makes the maze the code
 describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline, drawn walls, or edits since it
-was made has no code, but a typed code still makes a maze. On narrow screens the code is only under **Edit**.
+was made has no code, but a typed code still makes a maze. On a phone the code is under **Menu** > **Edit**.
 
 ## Draw or edit a maze
 
@@ -263,8 +275,8 @@ While recording:
 - **Pause** pauses the recording too, so the video has no frozen stretch.
 - Pan, zoom and **Fit** are locked, and the **View** panel stays shown or hidden as it was, so the picture holds still.
 
-While the recorder is on, its settings show at the foot of the side panel, each name above
-its choices. They are kept between launches, and wait while a recording is made:
+While the recorder is on, its settings show at the foot of the side panel (on a phone, behind the chip beside the
+record button), each name above its choices. They are kept between launches, and wait while a recording is made:
 
 | Setting | Choices | Default |
 |---|---|---|
@@ -303,9 +315,15 @@ The view panel holds these, in four sections:
   exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
   (3 by default).
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
-- **Effects:** shown while an animation runs. **Calm** keeps the light and the effects that only change colours where
-  cells stand, and leaves out the lens, the ripples, **Pop** and **Flow**, which move; their controls are greyed out
-  while it is on, and come back as they were when it is off. **Around the newest cell** has three controls that
+- **Effects:** shown while an animation runs. Every control always shows; four modes decide which are enabled, and
+  a control a mode disables is turned off. **None** disables them all. **Calm** enables the light and the effects
+  along the run that only change colours, and switches them on (Torch, Trail, Reveal, Frontier, Backtrack); the
+  lens, ripples, **Pop** and **Flow**, which move, are disabled. **All** enables every control and switches each
+  on (Torch, Magnify, colour ripples, all six along the run). **Custom** enables every control and keeps them as
+  they were. Changing any effect control by hand in another mode switches to **Custom**, keeping the
+  controls as they are. The **All** box beside **Along the run** turns the enabled ones on or off at once, with a dash while
+  only some are on. A preset opens in Calm if it was saved in Calm, None with nothing on, All with everything on,
+  and Custom otherwise. **Around the newest cell** has three controls that
   combine:
   - **Light:** **Torch** fades the cells away from it toward the background; **Glow** tints the cells near it in the
     theme's accent.
@@ -330,7 +348,8 @@ The view panel holds these, in four sections:
   keep their own time, and **Flow** fades out a few seconds after the run, as described above. With **Thin walls**, the walls take the light and the colour ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
-  **Strength** (0.5 to 2.0) makes them weaker or stronger. Presets keep the chosen effects, **Calm** and the
+  **Strength** (0.5 to 2.0) makes them weaker or stronger. The Light, Lens and Ripple choices sit in low strips so the
+  section stays short. Presets keep the chosen effects, **Calm** and the
   strength, by the names `export --effects` takes; effects are off at each launch. When more than 20,000 cells are in
   reach, cells stay still and only their colours change.
 - **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and view settings; click a name to

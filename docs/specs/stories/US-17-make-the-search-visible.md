@@ -6,5 +6,6 @@ As a user, I want effects such as Trail, Frontier and Glow, so that the projecto
 what is happening.
 
 - Effects pause with the run and step with it; **Strength** makes them bigger or smaller.
-- **Calm** keeps only gentle colour effects.
-- Requirements: FR-PLY-2 to FR-PLY-6.
+- Four modes, **None**, **Calm**, **All** and **Custom**, enable and switch the effects at once; **Calm** keeps only
+  gentle colour effects, and changing a control by hand makes the mode **Custom**.
+- Requirements: FR-PLY-2 to FR-PLY-6, FR-PLY-9.

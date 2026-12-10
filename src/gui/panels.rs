@@ -13,6 +13,9 @@ use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
 
+/// How much of the maze's height a phone's settings cover while open.
+const SHEET_SHARE: f32 = 0.6;
+
 /// Shown instead of a number while the run that it describes is still being watched.
 const WATCHED: &str = "…";
 const WATCHED_HINT: &str = "Shown when this solver's run ends";
@@ -35,35 +38,132 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.tab_form(ui));
     }
 
-    /// The side panel as a sheet along the bottom of a narrow screen. The tabs, with the view
-    /// settings as a third, and the main buttons always show; the settings between them scroll,
-    /// and can be folded away to give the maze more room.
-    pub(super) fn sheet(&mut self, ui: &mut egui::Ui, height: f32) {
+    /// The side panel as a sheet along the bottom of a phone held upright: the tabs, with the view
+    /// settings as a third, a toggle for the settings, which open over the maze, and the main
+    /// buttons under the thumb.
+    pub(super) fn sheet(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             self.tab_row(ui, true);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let shown = ui.selectable_label(!self.style.folded, "Settings");
-                if shown.on_hover_text("Show or hide the settings").clicked() {
-                    self.style.folded = !self.style.folded;
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| self.settings_toggle(ui));
+        });
+        self.actions_folding(ui);
+    }
+
+    /// The side panel as a drawer at the side of a phone on its side: the tabs, the settings, which
+    /// scroll, and the main buttons at its foot.
+    pub(super) fn drawer(&mut self, ui: &mut egui::Ui) {
+        ui.spacing_mut().slider_width = 80.0;
+        self.tab_row(ui, true);
+        egui::Panel::bottom("drawer actions").show_separator_line(false).show(ui, |ui| {
+            ui.add_space(4.0);
+            self.tab_actions(ui);
+        });
+        egui::ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(ui, |ui| self.phone_settings(ui));
+    }
+
+    /// A phone's settings: the video's, which the Video chip opens, or the tab's or the view's.
+    fn phone_settings(&mut self, ui: &mut egui::Ui) {
+        if self.style.sheet_video && self.recorder.on {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                if ui.button("Done").clicked() {
+                    self.close_video_page();
                 }
             });
-        });
-        if !self.style.folded {
-            ui.separator();
-            egui::ScrollArea::vertical()
-                .max_height(height)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    if self.style.sheet_view {
-                        self.view_sections(ui);
-                    } else {
-                        self.tab_form(ui);
-                    }
-                });
+            self.video_section(ui);
+            return;
         }
-        ui.separator();
-        self.video_section(ui);
+        if self.style.sheet_view {
+            self.view_sections(ui);
+        } else {
+            self.tab_form(ui);
+        }
+    }
+
+    /// Shows or hides the settings over the maze. Locked while recording, so nothing covers it.
+    fn settings_toggle(&mut self, ui: &mut egui::Ui) {
+        let locked = self.view_locked();
+        let shown = ui.add_enabled(!locked, egui::Button::selectable(!self.style.folded, "Settings"));
+        let shown = shown.on_disabled_hover_text("Locked while recording");
+        if shown.on_hover_text("Show or hide the settings").clicked() {
+            self.style.folded = !self.style.folded;
+            self.style.sheet_video = false;
+        }
+    }
+
+    /// Opens or closes a phone's video settings, from the Video chip.
+    pub(super) fn toggle_video_page(&mut self) {
+        if self.video_page_shown() {
+            self.close_video_page();
+        } else if !self.view_locked() {
+            self.style.sheet_video = true;
+            self.style.folded = false;
+        }
+    }
+
+    /// Whether a phone shows its video settings.
+    pub(super) fn video_page_shown(&self) -> bool {
+        let open = !self.style.folded || self.style.layout == super::Layout::Landscape;
+        self.style.sheet_video && self.recorder.on && open
+    }
+
+    /// Leaves the video settings: a phone held upright folds them away, one on its side goes back to
+    /// the tab's.
+    fn close_video_page(&mut self) {
+        self.style.sheet_video = false;
+        if self.style.layout == super::Layout::Portrait {
+            self.style.folded = true;
+        }
+    }
+
+    /// The main buttons; starting a run folds the settings away, so the run has the screen.
+    fn actions_folding(&mut self, ui: &mut egui::Ui) {
+        let running = |app: &Self| app.session.as_ref().is_some_and(|s| s.is_running()) || app.race.is_some();
+        let before = running(self);
         self.tab_actions(ui);
+        if running(self) && !before {
+            self.style.folded = true;
+        }
+    }
+
+    /// A phone's settings, over the lower part of the maze in `over` while they are open. A tap on
+    /// the maze above them folds them away.
+    pub(super) fn sheet_settings(&mut self, ctx: &egui::Context, over: egui::Rect) {
+        if self.style.folded || self.view_locked() || !over.is_positive() {
+            return;
+        }
+        let height = (over.height() * SHEET_SHARE).round();
+        let rect = egui::Rect::from_min_max(egui::pos2(over.left(), over.bottom() - height), over.max);
+        // A veil over the rest of the maze, which takes the tap that folds the settings.
+        let veil = egui::Area::new(egui::Id::unique("sheet veil"))
+            .order(egui::Order::Middle)
+            .fixed_pos(over.min)
+            .show(ctx, |ui| {
+                let (_, response) = ui.allocate_exact_size(over.size(), egui::Sense::click_and_drag());
+                ui.painter().rect_filled(over, 0.0, egui::Color32::from_black_alpha(60));
+                response
+            })
+            .inner;
+        if veil.clicked() || veil.drag_started() {
+            self.style.folded = true;
+            self.style.sheet_video = false;
+        }
+        egui::Area::new(egui::Id::unique("sheet settings"))
+            .order(egui::Order::Middle)
+            .fixed_pos(rect.min)
+            .show(ctx, |ui| {
+                let fill = ctx.global_style().visuals.panel_fill;
+                let stroke = ctx.global_style().visuals.widgets.noninteractive.bg_stroke;
+                egui::Frame::NONE.fill(fill).stroke(stroke).inner_margin(8).show(ui, |ui| {
+                    let inner = rect.size() - egui::vec2(16.0, 16.0);
+                    ui.set_min_size(inner);
+                    ui.set_max_size(inner);
+                    egui::ScrollArea::vertical()
+                        .auto_shrink(false)
+                        .show(ui, |ui| self.phone_settings(ui));
+                });
+            });
     }
 
     /// The Build and Solve tabs, and with `view` a third for the view settings.
@@ -77,9 +177,11 @@ impl App {
         let Some(index) = look::segmented(ui, &self.style.scheme, names, chosen) else {
             return;
         };
+        self.style.sheet_video = false;
         if index == 2 {
             self.style.sheet_view = true;
-            self.style.folded = false;
+            // Nothing opens over the maze while it is recorded.
+            self.style.folded = self.style.folded && self.view_locked();
             return;
         }
         self.style.sheet_view = false;

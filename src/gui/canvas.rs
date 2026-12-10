@@ -38,6 +38,8 @@ pub(super) struct Pointed {
     /// Cells the pointer was dragged over while painting.
     pub(super) painted: Vec<(usize, usize)>,
     pub(super) stroke_ended: bool,
+    /// A second finger came down during a stroke, which was the start of a pinch: undo the stroke.
+    pub(super) stroke_cancelled: bool,
 }
 
 /// How the canvas should treat this frame.
@@ -642,7 +644,23 @@ impl Canvas {
             self.view = fitted;
         }
 
-        let pans = if options.painting {
+        // Two fingers pan and pinch the view, and never paint or pick a cell.
+        let touch = ui
+            .input(|i| i.multi_touch())
+            .filter(|touch| area.contains(touch.center_pos) || response.dragged());
+        if let Some(touch) = touch
+            && !options.locked
+        {
+            self.view.offset += touch.translation_delta;
+            if touch.zoom_delta != 1.0 {
+                self.view.zoom_at(touch.zoom_delta, touch.center_pos - area.min, fitted.scale);
+            }
+            self.follow_fit = false;
+        }
+        let touching = touch.is_some();
+        let pans = if touching {
+            false
+        } else if options.painting {
             response.dragged_by(PointerButton::Secondary) || response.dragged_by(PointerButton::Middle)
         } else {
             response.dragged()
@@ -652,7 +670,7 @@ impl Canvas {
             self.follow_fit = false;
         }
         let pointer = response.hover_pos();
-        if let Some(pointer) = pointer.filter(|_| !options.locked) {
+        if let Some(pointer) = pointer.filter(|_| !options.locked && !touching) {
             let factor = ui.input(|i| i.zoom_delta() * (i.smooth_scroll_delta().y * SCROLL_ZOOM).exp());
             if factor != 1.0 {
                 self.view.zoom_at(factor, pointer - area.min, fitted.scale);
@@ -687,12 +705,14 @@ impl Canvas {
         }
 
         let hovered = pointer.and_then(|p| self.cell_under(area, p));
-        let (painted, stroke_ended) = self.paint_stroke(ui, &response, area, options.painting);
+        let stroke_cancelled = touching && self.stroke.is_some();
+        let (painted, stroke_ended) = self.paint_stroke(ui, &response, area, options.painting && !touching);
         Pointed {
             hovered,
-            clicked: hovered.filter(|_| response.clicked()),
+            clicked: hovered.filter(|_| response.clicked() && !touching),
             painted,
             stroke_ended,
+            stroke_cancelled,
         }
     }
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A phone layout: one **Menu**, Start, Goal and one drawing tool with the others behind an arrow, playback as drawn icons, and
+  settings that open over the maze and fold when a run starts, so the maze takes most of the screen. A phone on its
+  side gets a drawer at the left. The start grid's cells are large enough to tap.
+- Two fingers pan and pinch the maze without drawing; a stroke that turns into a pinch is taken back.
+- Effects have four modes, None, Calm, All and Custom, which enable and disable the controls in place of the Calm
+  box; an All box beside Along the run switches the enabled ones, and changing a control by hand switches to
+  Custom. The Light, Lens and Ripple choices sit in lower strips.
+- On a phone the video settings open from a chip beside the record button, and while recording Stop and Abort stay on screen.
+
 ## 0.14.2
 
 ### Added

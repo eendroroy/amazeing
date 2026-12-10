@@ -583,10 +583,20 @@ pub(super) fn record_button(
     enabled: bool,
     compact: bool,
 ) -> egui::Response {
-    let label = if compact { "    " } else { "    Record" };
-    let response = ui.add_enabled(enabled, egui::Button::new(label).selected(on));
+    let response = if compact {
+        // A square button as wide as the other icons, the dot in its middle.
+        let side = ui.spacing().interact_size.y;
+        let button = egui::Button::new("").selected(on).min_size(egui::vec2(side * 1.25, side));
+        ui.add_enabled(enabled, button)
+    } else {
+        ui.add_enabled(enabled, egui::Button::new("    Record").selected(on))
+    };
     let red = Color32::from_rgb(0xe0, 0x30, 0x30);
-    let centre = response.rect.left_center() + egui::vec2(12.0, 0.0);
+    let centre = if compact {
+        response.rect.center()
+    } else {
+        response.rect.left_center() + egui::vec2(12.0, 0.0)
+    };
     let (radius, colour) = if recording {
         let time = ui.input(|i| i.time);
         let beat = ((time % PULSE_SECONDS) / PULSE_SECONDS) as f32;

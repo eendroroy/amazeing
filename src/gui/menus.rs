@@ -139,6 +139,10 @@ impl App {
     }
 
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
+        if self.style.layout.compact() {
+            self.compact_menu_bar(ui);
+            return;
+        }
         egui::MenuBar::new().ui(ui, |ui| {
             let scheme = self.style.scheme.clone();
             bar_menu(ui, &scheme, "File", |ui| self.file_menu(ui));
@@ -166,6 +170,40 @@ impl App {
                     self.toggle_view();
                 }
                 self.code_button(ui);
+            });
+        });
+    }
+
+    /// A phone's top bar: one menu for File, Edit and View, then the title, or on a phone on its
+    /// side the tools, and Fit and help at the right end.
+    fn compact_menu_bar(&mut self, ui: &mut egui::Ui) {
+        let landscape = self.style.layout == super::Layout::Landscape;
+        egui::MenuBar::new().ui(ui, |ui| {
+            let scheme = self.style.scheme.clone();
+            bar_menu(ui, &scheme, "Menu", |ui| {
+                ui.menu_button("File", |ui| self.file_menu(ui));
+                ui.menu_button("Edit", |ui| self.edit_menu(ui));
+                let locked = self.view_locked();
+                let view = ui.add_enabled(!locked, egui::Button::selectable(self.view_shown(), "View settings"));
+                if view.on_disabled_hover_text("Locked while recording").clicked() {
+                    self.toggle_view();
+                }
+            });
+            if landscape {
+                self.tool_strip(ui);
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if bar_button(ui, &scheme, "?", false, true).on_hover_text("Shortcuts").clicked() {
+                    self.window = Some(Window::Help);
+                }
+                let locked = self.view_locked();
+                let fit = bar_button(ui, &scheme, "Fit", false, self.session.is_some() && !locked);
+                if fit.on_hover_text("Fit the maze to the screen").clicked() {
+                    self.fit();
+                }
+                if !landscape && let Some(title) = self.title() {
+                    ui.add(egui::Label::new(title).truncate());
+                }
             });
         });
     }
@@ -289,13 +327,16 @@ impl App {
             self.tool = Tool::Start;
         }
         // A thin strip for a mouse; fingers on a narrow screen get taller buttons.
-        let height = if self.style.narrow { 32.0 } else { 24.0 };
+        let height = if self.style.layout.compact() { 32.0 } else { 24.0 };
         // Picking the ends and drawing are two groups, each drawn like the Build and Solve tabs.
         let (ends, drawing): (Vec<_>, Vec<_>) = self.tools().partition(|(tool, ..)| !tool.edits());
         // Rows as tall as the groups, which a wrapping row would otherwise line up off centre:
         // the buttons, the frame's margin and its stroke.
         ui.spacing_mut().interact_size.y = height + 6.0;
-        for group in [ends, drawing] {
+        // A phone keeps the drawing tools behind one button showing the one in hand.
+        let fold = self.style.layout.compact() && !drawing.is_empty();
+        let groups = if fold { vec![ends] } else { vec![ends, drawing.clone()] };
+        for group in groups {
             if group.is_empty() {
                 continue;
             }
@@ -309,6 +350,43 @@ impl App {
                     }
                 });
             });
+        }
+        if fold {
+            self.paint_tools(ui, &drawing, height);
+        }
+    }
+
+    /// A phone's drawing tools: the one last used, and a button listing them all.
+    fn paint_tools(&mut self, ui: &mut egui::Ui, drawing: &[(Tool, &'static str, egui::Key)], height: f32) {
+        let shown = drawing
+            .iter()
+            .find(|(tool, ..)| *tool == self.tool)
+            .or_else(|| drawing.iter().find(|(tool, ..)| *tool == self.style.paint))
+            .unwrap_or(&drawing[0]);
+        look::segment_frame(&self.style.scheme).show(ui, |ui| {
+            ui.spacing_mut().interact_size.y = height;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let (tool, name, key) = *shown;
+                self.tool_button(ui, tool, name, key, height);
+                let more = ui
+                    .add(
+                        egui::Button::new("")
+                            .frame_when_inactive(false)
+                            .min_size(egui::vec2(height, height)),
+                    )
+                    .on_hover_text("Other drawing tools");
+                let colour = ui.style().interact(&more).fg_stroke.color;
+                look::draw_icon(ui.painter(), more.rect.center(), height * 0.3, look::Icon::More, colour);
+                egui::Popup::menu(&more).gap(MENU_GAP).show(|ui| {
+                    for &(tool, name, key) in drawing {
+                        self.tool_button(ui, tool, name, key, height);
+                    }
+                });
+            });
+        });
+        if self.tool.edits() {
+            self.style.paint = self.tool;
         }
     }
 

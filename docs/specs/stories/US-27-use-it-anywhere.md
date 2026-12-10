@@ -4,6 +4,9 @@
 
 As any user, I want the app in a browser and on a phone, so that I need not install it.
 
-- On a narrow screen the maze takes the full width and settings sit in a sheet.
+- On a phone held upright the maze takes most of the screen: one **Menu**, the tabs and main buttons at the bottom,
+  and settings that open over the maze and fold when a run starts. On its side a drawer holds the settings.
+- Two fingers pan and pinch; a stroke that turns into a pinch is taken back.
+- With the recorder on, a chip opens the video settings, and Stop and Abort stay on screen while recording.
 - Saving downloads the file; the theme is remembered.
 - Requirements: FR-WEB-1 to FR-WEB-4, NFR-7, NFR-10.

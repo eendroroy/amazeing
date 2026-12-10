@@ -151,6 +151,43 @@ const LANE_GRID_STICKINESS: f32 = 0.9;
 const SIDE_WIDTH: f32 = 220.0;
 /// Below this width, in points, the side panel becomes a sheet along the bottom, as on a phone.
 const NARROW: f32 = 700.0;
+/// How tall a phone's playback row is, in points.
+const PHONE_ROW: f32 = 36.0;
+/// The smallest cell a phone's start grid has, in points, so a finger can pick one.
+const PHONE_CELL: f32 = 12.0;
+/// Below this height, a window up to [`LANDSCAPE_WIDTH`] wide is laid out as a phone on its side.
+const SHORT: f32 = 500.0;
+/// The widest window laid out as a phone on its side.
+const LANDSCAPE_WIDTH: f32 = 1000.0;
+
+/// How the window is laid out, from its size.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Layout {
+    /// Side panels beside the maze.
+    #[default]
+    Desktop,
+    /// A phone held upright: the maze across the width, the settings in a sheet along the bottom.
+    Portrait,
+    /// A phone on its side: one row along the top, the settings in a drawer at the side.
+    Landscape,
+}
+
+impl Layout {
+    pub(super) fn of(size: egui::Vec2) -> Self {
+        if size.x < NARROW {
+            Self::Portrait
+        } else if size.y < SHORT && size.x < LANDSCAPE_WIDTH {
+            Self::Landscape
+        } else {
+            Self::Desktop
+        }
+    }
+
+    /// Whether this is a phone's layout, with bigger buttons and folded menus.
+    pub(super) fn compact(self) -> bool {
+        self != Self::Desktop
+    }
+}
 
 /// A drawing size that keeps a GIF of `maze` around 800 pixels on its longer side.
 fn gif_zoom(maze: &Maze) -> f32 {
@@ -194,17 +231,29 @@ const SPEED_LABELS_WIDTH: f32 = 210.0;
 
 /// The animation speed. In a wrapping row it starts a new line when the rest of this one is too
 /// short, since a row only wraps a widget that does not fit as a whole.
-fn speed_slider(ui: &mut egui::Ui, speed: &mut f32) {
+fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool) {
     let needed = ui.spacing().slider_width + SPEED_LABELS_WIDTH;
     if ui.layout().main_wrap && ui.available_size_before_wrap().x < needed {
         ui.end_row();
     }
-    let slider = egui::Slider::new(speed, 1.0..=20_000.0)
-        .logarithmic(true)
-        .integer()
-        .text("steps per second");
-    ui.add(slider);
+    let slider = egui::Slider::new(speed, 1.0..=20_000.0).logarithmic(true).integer();
+    if compact {
+        // The track takes what the buttons leave, beside its value while there is room for both.
+        let room = ui.available_width();
+        let valued = room >= SPEED_VALUE_WIDTH + 60.0;
+        let track = if valued { room - SPEED_VALUE_WIDTH } else { room - 8.0 };
+        ui.spacing_mut().slider_width = track.max(24.0);
+        ui.add(slider.show_value(valued)).on_hover_text("Steps per second");
+    } else {
+        ui.add(slider.text("steps per second"));
+    }
 }
+
+/// About how wide the speed slider's value is, beside its track on a phone.
+const SPEED_VALUE_WIDTH: f32 = 64.0;
+
+/// How long a phone's status row shows a new hint, in seconds.
+const HINT_SECONDS: f64 = 4.0;
 
 fn race_fit(race: Option<&mut Race>) {
     if let Some(race) = race {
@@ -261,6 +310,8 @@ struct Style {
     theme: String,
     scheme: ColorScheme,
     effects: Effects,
+    /// Which effect controls are enabled, and what they start as.
+    effects_mode: lighting::EffectMode,
     /// How large and strong the effects are; 1 is as designed.
     effect_strength: f32,
     show_perimeter: bool,
@@ -274,10 +325,18 @@ struct Style {
     view_open: bool,
     /// On a narrow screen, whether the sheet shows the view settings instead of a tab.
     sheet_view: bool,
+    /// On a phone, whether the settings show the video's, which the Video chip opens.
+    sheet_video: bool,
     /// Whether the view settings' Theme section is open.
     themes_open: bool,
     /// Whether the Theme section should scroll the chosen theme into view at its next frame.
     scroll_to_theme: bool,
+    /// How the window was laid out at the last frame.
+    layout: Layout,
+    /// The drawing tool a phone's tool row shows while an end is picked instead.
+    paint: menus::Tool,
+    /// The hint a phone's status row shows, and when it last changed.
+    hint: (String, f64),
     /// Whether the window was too narrow for side panels at the last frame.
     narrow: bool,
 }
@@ -378,15 +437,21 @@ impl App {
                 theme: theme.to_owned(),
                 scheme,
                 effects: Effects::default(),
+                effects_mode: lighting::EffectMode::None,
                 effect_strength: 1.0,
                 show_perimeter: false,
                 thin_walls: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
-                folded: false,
+                // A phone's settings start folded, so the maze gets the screen.
+                folded: true,
                 view_open,
                 sheet_view: false,
+                sheet_video: false,
                 themes_open,
                 scroll_to_theme: true,
+                layout: Layout::Desktop,
+                paint: menus::Tool::Wall,
+                hint: (String::new(), f64::NEG_INFINITY),
                 narrow: false,
             },
             effect_time: 0.0,
@@ -816,7 +881,15 @@ impl App {
             return;
         }
         let create = &self.forms.create;
-        if let Some((rows, cols)) = forms::filling(create.shape, create.rows, create.cols, area.size())
+        let (mut rows, mut cols) = (create.rows, create.cols);
+        // A phone starts with fewer, larger cells, big enough to tap.
+        if self.style.layout.compact() {
+            let most = (area.width() / PHONE_CELL) * (area.height() / PHONE_CELL);
+            let shrink = (most / (rows * cols) as f32).sqrt().min(1.0);
+            rows = ((rows as f32 * shrink).round() as usize).max(2);
+            cols = ((cols as f32 * shrink).round() as usize).max(2);
+        }
+        if let Some((rows, cols)) = forms::filling(create.shape, rows, cols, area.size())
             && (rows, cols) != (create.rows, create.cols)
         {
             (self.forms.create.rows, self.forms.create.cols) = (rows, cols);
@@ -933,6 +1006,7 @@ impl App {
                 self.forms.solve = solve;
                 self.set_theme(&look.theme);
                 self.style.effects = look.effects;
+                self.style.effects_mode = lighting::EffectMode::of(&look.effects);
                 self.style.effect_strength = look.effect_strength;
                 self.forms.speed = look.speed;
                 self.style.show_perimeter = look.perimeter;
@@ -1123,25 +1197,62 @@ impl App {
     }
 
     fn playback(&mut self, ui: &mut egui::Ui) {
-        // The row ends with the hint, the short one for taps on a narrow window.
-        let hint = Some(self.hint(self.style.narrow));
+        let compact = self.style.layout.compact();
+        // The row ends with the hint, the short one for taps on a phone, where the status row shows
+        // it for a while instead.
+        let hint = self.hint(compact);
+        if compact {
+            let now = ui.input(|i| i.time);
+            if self.style.hint.0 != hint {
+                self.style.hint = (hint.to_owned(), now);
+            }
+            let left = HINT_SECONDS - (now - self.style.hint.1);
+            if left > 0.0 {
+                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
+            }
+        }
+        let hint = (!compact).then_some(hint);
+        // A phone's buttons are symbols, so the row fits one line.
+        let press = |ui: &mut egui::Ui, wide: &str, icon: look::Icon, enabled: bool| {
+            if compact {
+                look::icon_button(ui, icon, enabled)
+            } else {
+                ui.add_enabled(enabled, egui::Button::new(wide))
+            }
+        };
         // The lead-in holds the run, so its playback waits too.
         let held = matches!(self.recorder.phase(), recorder::Phase::LeadIn(_));
         let mut reset = false;
-        ui.horizontal_wrapped(|ui| {
+        let row = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
+            if compact {
+                // One height whatever the row holds, so the maze, and a video's frame, never move.
+                let size = egui::vec2(ui.available_width(), PHONE_ROW);
+                let layout = egui::Layout::left_to_right(egui::Align::Center);
+                ui.allocate_ui_with_layout(size, layout, |ui| {
+                    ui.set_min_height(PHONE_ROW);
+                    add(ui);
+                });
+            } else {
+                ui.horizontal_wrapped(|ui| add(ui));
+            }
+        };
+        row(ui, &mut |ui| {
             self.recorder_controls(ui);
             if let Some(race) = &mut self.race {
-                let pause = if race.paused { "Resume" } else { "Pause" };
-                if ui
-                    .add_enabled(race.is_running() && !held, egui::Button::new(pause))
+                let pause = if race.paused {
+                    ("Resume", look::Icon::Play)
+                } else {
+                    ("Pause", look::Icon::Pause)
+                };
+                if press(ui, pause.0, pause.1, race.is_running() && !held)
                     .on_hover_text(KEY_PAUSE)
                     .on_disabled_hover_text(KEY_PAUSE)
                     .clicked()
                 {
                     race.paused = !race.paused;
                 }
-                let pressed = ui.button("Reset").on_hover_text(KEY_RESET).clicked();
-                speed_slider(ui, &mut self.forms.speed);
+                let pressed = press(ui, "Reset", look::Icon::Reset, true).on_hover_text(KEY_RESET).clicked();
+                speed_slider(ui, &mut self.forms.speed, compact);
                 if pressed {
                     reset = true;
                     self.resolve();
@@ -1154,30 +1265,41 @@ impl App {
                 return;
             };
             let running = session.is_running();
-            let pause = if session.is_paused() { "Resume" } else { "Pause" };
-            if ui
-                .add_enabled(running && !held, egui::Button::new(pause))
+            let pause = if session.is_paused() {
+                ("Resume", look::Icon::Play)
+            } else {
+                ("Pause", look::Icon::Pause)
+            };
+            if press(ui, pause.0, pause.1, running && !held)
                 .on_hover_text(KEY_PAUSE)
                 .on_disabled_hover_text(KEY_PAUSE)
                 .clicked()
             {
                 session.toggle_pause();
             }
+            // A phone recording needs the room for Stop, Abort and the time.
+            let recording = compact && self.recorder.is_recording();
             let stepping = running && session.is_paused() && !held;
-            let back = ui.add_enabled(session.can_step_back() && !held, egui::Button::new("< Back"));
+            if recording {
+                return;
+            }
+            let back = press(ui, "< Back", look::Icon::Back, session.can_step_back() && !held);
             if back.on_hover_text(KEY_BACK).on_disabled_hover_text(KEY_BACK).clicked() {
                 session.step_back();
             }
-            let step = ui.add_enabled(stepping, egui::Button::new("Step >"));
+            let step = press(ui, "Step >", look::Icon::Step, stepping);
             if step.on_hover_text(KEY_STEP).on_disabled_hover_text(KEY_STEP).clicked() {
                 session.step();
                 ui.ctx().request_repaint();
             }
-            if ui.button("Reset").on_hover_text(KEY_RESET).clicked() {
+            if press(ui, "Reset", look::Icon::Reset, true).on_hover_text(KEY_RESET).clicked() {
                 session.stop();
                 reset = true;
             }
-            speed_slider(ui, &mut self.forms.speed);
+            speed_slider(ui, &mut self.forms.speed, compact);
+            if compact {
+                return;
+            }
             if session.view.steps > 0 {
                 ui.weak(status::clock(session.view.watched))
                     .on_hover_text("How long the run has been watched, pauses left out");
@@ -1223,8 +1345,9 @@ impl App {
             ui.ctx().set_theme(theme);
         }
         let screen = ui.max_rect();
-        let narrow = screen.width() < NARROW;
-        look::dress(ui.ctx(), &self.style.scheme, narrow);
+        let layout = Layout::of(screen.size());
+        let narrow = layout == Layout::Portrait;
+        look::dress(ui.ctx(), &self.style.scheme, layout.compact());
         self.take_dropped_file(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);
@@ -1288,12 +1411,18 @@ impl App {
         }
 
         self.style.narrow = narrow;
+        self.style.layout = layout;
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         if narrow {
-            // The main buttons sit at the very bottom, under the thumb.
-            egui::Panel::bottom("sheet")
+            // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
+            // open over the maze.
+            egui::Panel::bottom("sheet").resizable(false).show(ui, |ui| self.sheet(ui));
+        } else if layout == Layout::Landscape {
+            // A drawer at the side holds the tabs, the settings and the main buttons.
+            egui::Panel::left("drawer")
+                .default_size(SIDE_WIDTH)
                 .resizable(false)
-                .show(ui, |ui| self.sheet(ui, screen.height() * 0.25));
+                .show(ui, |ui| self.drawer(ui));
         } else {
             let mut open = self.style.view_open;
             egui::Panel::right("view")
@@ -1312,33 +1441,35 @@ impl App {
         }
         // Added after the view panel and before the side panel, the tool row and the bottom bar
         // reach the window's left edge, with the side panel between them.
-        egui::Panel::top("tool row").resizable(false).show(ui, |ui| {
-            // A narrow screen keeps the row for the tools, which may wrap, and has the tabs in its
-            // sheet.
-            if self.style.narrow {
-                ui.horizontal_wrapped(|ui| self.tool_strip(ui));
-            } else {
-                ui.horizontal(|ui| {
-                    self.tab_row(ui, false);
-                    // The tool groups at the right end, pushed over by their width in the frame before.
-                    let id = egui::Id::unique("tool groups width");
-                    let width: f32 = ui.ctx().data(|data| data.get_temp(id)).unwrap_or(0.0);
-                    ui.add_space((ui.available_width() - width).max(0.0));
-                    let left = ui.cursor().min.x;
-                    self.tool_strip(ui);
-                    let used = ui.min_rect().right() - left;
-                    if (used - width).abs() > 0.5 {
-                        ui.ctx().data_mut(|data| data.insert_temp(id, used));
-                        ui.ctx().request_repaint();
-                    }
-                });
-            }
-        });
+        // On a phone on its side the tools share the top row with the menu.
+        if layout != Layout::Landscape {
+            egui::Panel::top("tool row").resizable(false).show(ui, |ui| {
+                // A narrow screen keeps the row for the tools and has the tabs in its sheet.
+                if self.style.narrow {
+                    ui.horizontal(|ui| self.tool_strip(ui));
+                } else {
+                    ui.horizontal(|ui| {
+                        self.tab_row(ui, false);
+                        // The tool groups at the right end, pushed over by their width in the frame before.
+                        let id = egui::Id::unique("tool groups width");
+                        let width: f32 = ui.ctx().data(|data| data.get_temp(id)).unwrap_or(0.0);
+                        ui.add_space((ui.available_width() - width).max(0.0));
+                        let left = ui.cursor().min.x;
+                        self.tool_strip(ui);
+                        let used = ui.min_rect().right() - left;
+                        if (used - width).abs() > 0.5 {
+                            ui.ctx().data_mut(|data| data.insert_temp(id, used));
+                            ui.ctx().request_repaint();
+                        }
+                    });
+                }
+            });
+        }
 
         // The status row is filled after the canvas has reported the hovered cell.
         let mut status = None;
         egui::Panel::bottom("bottom").show(ui, |ui| {
-            if narrow {
+            if layout.compact() {
                 status = Some(self.bottom_rows(ui));
                 return;
             }
@@ -1354,7 +1485,7 @@ impl App {
                 status = Some(ui.vertical(|ui| self.bottom_rows(ui)).inner);
             });
         });
-        if !narrow {
+        if layout == Layout::Desktop {
             egui::Panel::left("side")
                 .default_size(SIDE_WIDTH)
                 .resizable(!self.view_locked())
@@ -1375,6 +1506,7 @@ impl App {
             pins: self.session.as_ref().map(Session::pins).unwrap_or_default(),
         };
         let mut pointed = canvas::Pointed::default();
+        let over = ui.available_rect_before_wrap();
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| match &mut self.session {
@@ -1392,6 +1524,9 @@ impl App {
                     ui.centered_and_justified(|ui| ui.label("No maze yet."));
                 }
             });
+        if narrow {
+            self.sheet_settings(ui.ctx(), over);
+        }
 
         if let Some(cell) = pointed.clicked
             && !view.painting
@@ -1431,7 +1566,9 @@ impl App {
                     session.paint((row, col), value, terrain);
                 }
             }
-            if pointed.stroke_ended {
+            if pointed.stroke_cancelled {
+                session.cancel_stroke();
+            } else if pointed.stroke_ended {
                 session.end_stroke();
             }
             if !pointed.painted.is_empty() {
@@ -1535,7 +1672,7 @@ mod tests {
             egui::__run_test_ui(|ui| {
                 app.menu_bar(ui);
                 app.tool_strip(ui);
-                app.sheet(ui, 200.0);
+                app.sheet(ui);
                 app.windows(ui.ctx());
                 app.side_panel(ui);
                 app.playback(ui);

@@ -7,7 +7,7 @@ use crate::cli::ColorScheme;
 use crate::engine::HeatKind;
 use crate::geometry::walls::WALL_WIDTHS;
 use crate::gui::effects::STRENGTHS;
-use crate::gui::lighting::{Lamp, Lens, Ripple};
+use crate::gui::lighting::{Along, EffectMode, Effects, Lamp, Lens, Ripple};
 use eframe::egui::{self, Color32, CornerRadius, Sense, Stroke, StrokeKind, vec2};
 
 /// How wide the view panel starts, in points.
@@ -32,7 +32,7 @@ impl App {
         if self.view_locked() {
             return;
         }
-        if self.style.narrow {
+        if self.style.layout.compact() {
             self.style.sheet_view = !self.style.sheet_view;
             self.style.folded = false;
         } else {
@@ -47,7 +47,7 @@ impl App {
 
     /// Whether the view settings are showing.
     pub(super) fn view_shown(&self) -> bool {
-        if self.style.narrow {
+        if self.style.layout.compact() {
             self.style.sheet_view
         } else {
             self.style.view_open
@@ -204,8 +204,38 @@ impl App {
         }
     }
 
+    /// The effects' mode.
+    #[cfg(test)]
+    pub(super) fn effect_mode(&self) -> EffectMode {
+        self.style.effects_mode
+    }
+
+    /// Picks a mode: it switches on what it allows, or for Custom keeps the effects as they are.
+    pub(super) fn set_effect_mode(&mut self, mode: EffectMode) {
+        self.style.effects_mode = mode;
+        self.style.effects = match Effects::of_mode(mode) {
+            Some(effects) => effects,
+            None => Effects {
+                calm: false,
+                ..self.style.effects
+            },
+        };
+    }
+
+    /// The four modes, then every control, each enabled as the mode allows. A control the mode
+    /// disables is off.
     fn effects_section(&mut self, ui: &mut egui::Ui) {
-        ui.add(
+        let names = EffectMode::ALL.map(EffectMode::name);
+        let chosen = EffectMode::ALL.iter().position(|m| *m == self.style.effects_mode).unwrap_or(0);
+        if let Some(index) = look::segmented(ui, &self.style.scheme, &names, chosen) {
+            self.set_effect_mode(EffectMode::ALL[index]);
+        }
+        let mode = self.style.effects_mode;
+        let allowed = mode.allows();
+        // What the mode does, under it.
+        ui.add(egui::Label::new(egui::RichText::new(mode.summary()).small().weak()).wrap());
+        ui.add_enabled(
+            mode != EffectMode::None,
             egui::Slider::new(&mut self.style.effect_strength, STRENGTHS)
                 .step_by(0.1)
                 .text("Strength"),
@@ -215,18 +245,16 @@ impl App {
                  with very many cells in reach, the ones that move cells pause",
         );
         let scheme = self.style.scheme.clone();
+        let before = self.style.effects;
         let effects = &mut self.style.effects;
-        ui.checkbox(&mut effects.calm, "Calm").on_hover_text(
-            "Keeps the light, and the effects that only change colours where cells stand. Leaves out the lens, \
-                 ripples, pop and flow, which move",
-        );
-        let calm = effects.calm;
         ui.add_space(4.0);
         subheading(ui, "Around the newest cell");
-        const LAMPS: [Lamp; 3] = [Lamp::Off, Lamp::Torch, Lamp::Glow];
-        choice(ui, &scheme, "Light", &["Off", "Torch", "Glow"], &LAMPS, &mut effects.light)
-            .on_hover_text("Torch fades cells toward the background away from the newest cell; glow tints the cells near it in the accent");
-        ui.add_enabled_ui(!calm, |ui| {
+        ui.add_enabled_ui(allowed.light, |ui| {
+            const LAMPS: [Lamp; 3] = [Lamp::Off, Lamp::Torch, Lamp::Glow];
+            choice(ui, &scheme, "Light", &["Off", "Torch", "Glow"], &LAMPS, &mut effects.light)
+                .on_hover_text("Torch fades cells toward the background away from the newest cell; glow tints the cells near it in the accent");
+        });
+        ui.add_enabled_ui(allowed.moving, |ui| {
             const LENSES: [Lens; 2] = [Lens::Off, Lens::Magnify];
             choice(ui, &scheme, "Lens", &["Off", "Magnify"], &LENSES, &mut effects.lens)
                 .on_hover_text("Draws the cells near the newest cell a little larger");
@@ -235,35 +263,54 @@ impl App {
                 .on_hover_text("Each newly reached cell starts a ring, as light and shade or pushing cells aside. When a watched solve finds the goal a burst runs back along the route");
         });
         ui.add_space(6.0);
-        subheading(ui, "Along the run");
+        let open = Along::every(allowed.colours);
+        let open = Along {
+            pop: allowed.moving,
+            flow: allowed.moving,
+            ..open
+        };
+        ui.horizontal(|ui| {
+            subheading(ui, "Along the run");
+            // The enabled ones all on, or all off; a dash while only some are.
+            let on = effects.along.and(open).count();
+            let total = open.count();
+            let mut every = total > 0 && on == total;
+            let all = egui::Checkbox::new(&mut every, "All").indeterminate(on > 0 && on < total);
+            let all = ui.add_enabled(total > 0, all);
+            if all
+                .on_hover_text("Switch every enabled effect along the run on, or off")
+                .changed()
+            {
+                effects.along = effects.along.with(open, every);
+            }
+        });
         let along = &mut effects.along;
-        // Calm leaves out the effects that move.
         let toggles = [
             (
                 &mut along.trail,
                 "Trail",
                 "Newly reached cells keep a fading glow in the accent, like a comet's tail",
-                true,
+                open.trail,
             ),
-            (&mut along.pop, "Pop", "Newly carved or visited cells grow to full size", !calm),
+            (&mut along.pop, "Pop", "Newly carved or visited cells grow to full size", open.pop),
             (
                 &mut along.reveal,
                 "Reveal",
                 "Cells the run has not reached yet sit dimmed, as under fog, until it ends",
-                true,
+                open.reveal,
             ),
-            (&mut along.flow, "Flow", "A bright band travels along the found route, again and again", !calm),
+            (&mut along.flow, "Flow", "A bright band travels along the found route, again and again", open.flow),
             (
                 &mut along.frontier,
                 "Frontier",
                 "The cells a solve may grow from next glow softly. Only while solving: a generation has no frontier to show",
-                true,
+                open.frontier,
             ),
             (
                 &mut along.backtrack,
                 "Backtrack",
                 "Cells the run steps back past turn a muted grey, so dead ends stand out",
-                true,
+                open.backtrack,
             ),
         ];
         // Two to a row, in columns.
@@ -275,6 +322,15 @@ impl App {
                 }
             }
         });
+        self.effects_set_by_hand(before);
+    }
+
+    /// A change by hand from `before` makes the mode Custom, keeping the controls as they now are.
+    pub(super) fn effects_set_by_hand(&mut self, before: Effects) {
+        if self.style.effects != before {
+            self.style.effects_mode = EffectMode::Custom;
+            self.style.effects.calm = false;
+        }
     }
 }
 
@@ -296,7 +352,7 @@ fn choice<T: Copy + PartialEq>(
         let height = ui.spacing().interact_size.y;
         ui.add_sized([CHOICE_LABEL_WIDTH, height], egui::Label::new(label).truncate());
         let chosen = values.iter().position(|v| v == value).unwrap_or(0);
-        if let Some(index) = look::segmented(ui, scheme, names, chosen) {
+        if let Some(index) = look::segmented_small(ui, scheme, names, chosen) {
             *value = values[index];
         }
     })

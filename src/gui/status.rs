@@ -102,6 +102,20 @@ impl App {
             ui.add(egui::Label::new(notice).truncate()).on_hover_text(notice);
             return;
         }
+        // A phone has no room for these in the playback row: a run's message, or a new hint for a while.
+        if self.style.layout.compact() && cell.is_none() {
+            let message = self.session.as_ref().and_then(|session| session.message.as_deref());
+            let (hint, since) = &self.style.hint;
+            let fresh = ui.input(|i| i.time) - since < super::HINT_SECONDS;
+            if let Some(text) = message
+                .or_else(|| fresh.then_some(hint.as_str()))
+                .filter(|text| !text.is_empty())
+            {
+                ui.add(egui::Label::new(egui::RichText::new(text).weak()).truncate())
+                    .on_hover_text(text);
+                return;
+            }
+        }
         let pieces = self.status_pieces(cell, stats);
         let font = egui::TextStyle::Body.resolve(ui.style());
         let measure = |text: &str| {

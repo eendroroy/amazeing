@@ -263,6 +263,57 @@ pub(super) fn raised(
     response
 }
 
+/// A symbol drawn with lines, for a phone's small buttons: the bundled fonts have no such glyphs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Icon {
+    Play,
+    Pause,
+    Back,
+    Step,
+    Reset,
+    More,
+}
+
+/// A square button showing `icon`, as tall as the row's buttons.
+pub(super) fn icon_button(ui: &mut Ui, icon: Icon, enabled: bool) -> Response {
+    let side = ui.spacing().interact_size.y;
+    let response = ui.add_enabled(enabled, egui::Button::new("").min_size(vec2(side * 1.25, side)));
+    let colour = ui.style().interact(&response).fg_stroke.color;
+    let colour = if enabled { colour } else { ui.visuals().weak_text_color() };
+    draw_icon(ui.painter(), response.rect.center(), side * 0.32, icon, colour);
+    response
+}
+
+/// Draws `icon` in a square `2 * r` across around `at`.
+pub(super) fn draw_icon(painter: &egui::Painter, at: egui::Pos2, r: f32, icon: Icon, colour: Color32) {
+    let stroke = Stroke::new((r * 0.28).max(1.5), colour);
+    let p = |x: f32, y: f32| at + vec2(x * r, y * r);
+    let triangle = |points: Vec<egui::Pos2>| Shape::convex_polygon(points, colour, Stroke::NONE);
+    let bar = |x: f32| Shape::line_segment([p(x, -0.8), p(x, 0.8)], stroke);
+    let shapes = match icon {
+        Icon::Play => vec![triangle(vec![p(-0.6, -0.85), p(0.8, 0.0), p(-0.6, 0.85)])],
+        Icon::Pause => vec![bar(-0.4), bar(0.4)],
+        Icon::Back => vec![bar(-0.75), triangle(vec![p(0.75, -0.8), p(0.75, 0.8), p(-0.45, 0.0)])],
+        Icon::Step => vec![triangle(vec![p(-0.75, -0.8), p(0.45, 0.0), p(-0.75, 0.8)]), bar(0.75)],
+        Icon::More => vec![triangle(vec![p(-0.7, -0.35), p(0.7, -0.35), p(0.0, 0.45)])],
+        Icon::Reset => {
+            // Most of a circle, with an arrowhead at its open end.
+            let arc: Vec<_> = (0..=20)
+                .map(|i| {
+                    let a = std::f32::consts::PI * (0.35 + 1.6 * i as f32 / 20.0);
+                    p(0.75 * a.cos(), -0.75 * a.sin())
+                })
+                .collect();
+            let end = *arc.last().unwrap_or(&at);
+            vec![
+                Shape::line(arc, stroke),
+                triangle(vec![end + vec2(-0.45, -0.1) * r, end + vec2(0.45, -0.1) * r, end + vec2(0.0, 0.5) * r]),
+            ]
+        }
+    };
+    painter.extend(shapes);
+}
+
 /// A raised button of the side panel, its text centred in `size`. A `chosen` button is filled with
 /// the accent; a disabled one rests like the others, so it does not pass for a faded choice.
 pub(super) fn button(
@@ -302,10 +353,22 @@ pub(super) fn segment_frame(scheme: &ColorScheme) -> egui::Frame {
 /// Side-by-side choices in a sunken track, the chosen one raised and filled with the accent.
 /// Returns the one clicked.
 pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
+    segmented_sized(ui, scheme, names, chosen, SEGMENT_HEIGHT)
+}
+
+/// A [`segmented`] control a little lower, for rows of settings that stack.
+pub(super) fn segmented_small(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
+    segmented_sized(ui, scheme, names, chosen, SMALL_SEGMENT_HEIGHT)
+}
+
+fn segmented_sized(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize, height: f32) -> Option<usize> {
     let mut clicked = None;
-    let sizes = segment_widths(ui, names).map(|width| vec2(width, SEGMENT_HEIGHT));
+    let sizes = segment_widths(ui, names).map(|width| vec2(width, height));
     segment_frame(scheme).show(ui, |ui| {
         ui.horizontal(|ui| {
+            // Buttons no taller than the choices.
+            ui.spacing_mut().interact_size.y = height;
+            ui.spacing_mut().button_padding.y = ui.spacing().button_padding.y.min((height - 14.0).max(0.0) / 2.0);
             ui.spacing_mut().item_spacing.x = 2.0;
             // The choices are centred in their width, so they need little padding of their own.
             ui.spacing_mut().button_padding.x = SEGMENT_PADDING;
@@ -356,6 +419,8 @@ fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> +
 }
 /// How tall each choice of a segmented control is, in points.
 const SEGMENT_HEIGHT: f32 = 24.0;
+/// How tall the choices of a small segmented control are, in points.
+const SMALL_SEGMENT_HEIGHT: f32 = 19.0;
 
 #[cfg(test)]
 mod tests {

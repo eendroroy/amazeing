@@ -355,6 +355,16 @@ impl Session {
         self.editor.stroke_open = false;
     }
 
+    /// Takes back the open stroke, leaving nothing to redo.
+    pub(super) fn cancel_stroke(&mut self) {
+        if self.editor.stroke_open
+            && let Some(stroke) = self.editor.undo.pop()
+        {
+            self.restore(stroke);
+        }
+        self.editor.stroke_open = false;
+    }
+
     pub(super) fn can_redo(&self) -> bool {
         !self.editor.redo.is_empty() && !self.is_running()
     }

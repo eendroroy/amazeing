@@ -209,9 +209,11 @@ impl App {
         let phase = self.recorder.phase();
         let recording = self.recorder.is_recording();
         let enabled = self.session.is_some() && !self.recorder.is_busy();
-        let compact = self.style.narrow;
+        let compact = self.style.layout.compact();
         let button = recorder::record_button(ui, self.recorder.on, recording, enabled, compact);
-        let tip = if self.recorder.on {
+        let tip = if self.recorder.on && compact {
+            "Recorder on: Watch records the run; the chip beside opens its settings"
+        } else if self.recorder.on {
             "Recorder on: Watch records the run; its settings are in the side panel"
         } else {
             "Record watched runs as videos"
@@ -223,6 +225,19 @@ impl App {
         });
         if button.clicked() {
             self.recorder.on = !self.recorder.on;
+        }
+        if !self.recorder.on {
+            self.style.sheet_video = false;
+        }
+        // A phone's video settings open from a chip naming the size and frame.
+        if compact && self.recorder.on && !recording && phase != Phase::Finishing {
+            let settings = &self.recorder.settings;
+            let name = format!("{} · {}", settings.resolution.label(), settings.shape.label());
+            let chip = egui::Button::selectable(self.video_page_shown(), name);
+            let chip = ui.add_enabled(!self.recorder.is_busy(), chip);
+            if chip.on_hover_text("Video settings").clicked() {
+                self.toggle_video_page();
+            }
         }
         if recording {
             if recorder::icon_button(ui, "Stop", false)

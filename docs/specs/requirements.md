@@ -123,10 +123,11 @@ line tool and a Rust library.
 | FR-PLY-2 | Effects follow the run's time: pausing freezes them, stepping moves them one step. | Must | T |
 | FR-PLY-3 | Effects around the newest cell: **Light** (Torch, Glow), **Lens** (Magnify), **Ripple** (Colour, Shape). | Should | T |
 | FR-PLY-4 | Effects along the run: **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier**, **Backtrack**. | Should | T |
-| FR-PLY-5 | **Calm** keeps only effects that change colours and drops those that move. | Should | T |
+| FR-PLY-5 | The **Calm** mode keeps only effects that change colours and turns off those that move. | Should | T |
 | FR-PLY-6 | **Strength** (0.5 to 2.0) scales the effects. Effects look the same at any shape, size and zoom. | Should | T |
 | FR-PLY-7 | After a watched build or solve, its effects fade out over one second, however short the run. After a watched build the cells also turn from the build's colours to the finished maze's over that second, effects that follow the build's cells (**Reveal**, **Backtrack**) fade with the rest instead of switching off, and no band crosses the maze. **Flow** goes on for two seconds, then fades out over one. | Should | T |
 | FR-PLY-8 | Effects are off at each launch. | Should | T |
+| FR-PLY-9 | Effect modes enable controls: **None** (none), **Calm** (the light and colour-only effects, switched on), **All** (all, switched on) and **Custom** (all, as set); a disabled control is off, changing a control by hand switches to **Custom**, and an **All** box switches the enabled effects along the run. | Should | T |
 
 ### 3.7 Display and themes
 
@@ -189,7 +190,7 @@ line tool and a Rust library.
 | NFR-4 | **Readable**: every built-in theme passes the [contrast rules](../themes.md#contrast-rules), such as passages against walls at least 4.5:1. A test checks them. | Must | T |
 | NFR-5 | **Inclusive**: at least one theme (`safe-night`) keeps the route and ends apart for red-green colour blindness. | Should | D |
 | NFR-6 | **Fonts**: labels use only characters the bundled fonts can draw on every platform (for example `<` and `>`, not arrow symbols). | Must | M |
-| NFR-7 | **Touch**: on a window narrower than 700 points the maze takes the full width, settings move to a bottom sheet, and controls are larger. | Should | T |
+| NFR-7 | **Touch**: on a window narrower than 700 points, or under 500 tall and 1000 wide, the maze takes most of the screen, menus fold into one, settings open over the maze or in a drawer, controls are larger, and two fingers pan and pinch. | Should | T |
 | NFR-8 | **Safe**: no action discards unsaved work without asking. | Must | T |
 | NFR-9 | **Offline**: the app needs no network. | Must | D |
 | NFR-10 | **Portable**: it runs on macOS, Windows, Linux and current browsers. | Must | M |

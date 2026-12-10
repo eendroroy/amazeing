@@ -150,7 +150,9 @@ the high-contrast themes bright sunlight or low vision, and `paper-day` and `lin
 
 While a run plays, effects make the search easier to follow: a **Torch** or **Glow** around the newest cell,
 **Magnify**, colour or shape **Ripples**, and **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier** and
-**Backtrack** along the run. **Calm** keeps only the gentle ones. GIF exports draw them too.
+**Backtrack** along the run. Four modes pick them at once: **None**, **Calm** (only the gentle ones), **All** and
+**Custom**. GIF exports draw them too. On a phone the maze takes the screen, settings open over it, and two fingers
+pan and pinch.
 
 See [Themes](docs/themes.md) for every theme and the scheme file format.
 

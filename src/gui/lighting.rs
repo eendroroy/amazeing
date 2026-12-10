@@ -78,7 +78,157 @@ pub(super) struct Effects {
     pub(super) calm: bool,
 }
 
+/// A quick pick of the effects, or the controls one by one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum EffectMode {
+    /// Every effect off.
+    None,
+    /// Calm, with every effect it keeps switched on.
+    Calm,
+    /// Every effect on.
+    All,
+    /// Each control as it is set.
+    Custom,
+}
+
+impl EffectMode {
+    pub(super) const ALL: [Self; 4] = [Self::None, Self::Calm, Self::All, Self::Custom];
+
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Calm => "Calm",
+            Self::All => "All",
+            Self::Custom => "Custom",
+        }
+    }
+
+    /// What the mode does, in a few words.
+    pub(super) fn summary(self) -> &'static str {
+        match self {
+            Self::None => "Every effect off.",
+            Self::Calm => "Only effects that change colours; the lens, ripples, pop and flow, which move, are off.",
+            Self::All => "Every effect on; any can be turned off.",
+            Self::Custom => "Each effect as you set it.",
+        }
+    }
+
+    /// Which controls the mode leaves enabled.
+    pub(super) fn allows(self) -> Allowed {
+        match self {
+            Self::None => Allowed::default(),
+            Self::Calm => Allowed {
+                light: true,
+                colours: true,
+                moving: false,
+            },
+            Self::All | Self::Custom => Allowed {
+                light: true,
+                colours: true,
+                moving: true,
+            },
+        }
+    }
+
+    /// The mode a preset's effects open in: Calm if they say so, None if nothing is on, All if
+    /// everything is, Custom otherwise.
+    pub(super) fn of(effects: &Effects) -> Self {
+        if effects.calm {
+            Self::Calm
+        } else if effects.names().is_empty() {
+            Self::None
+        } else if Effects::of_mode(Self::All) == Some(*effects) {
+            Self::All
+        } else {
+            Self::Custom
+        }
+    }
+}
+
+/// The controls an effect mode leaves enabled.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Allowed {
+    /// The Light control.
+    pub(super) light: bool,
+    /// The effects along the run that only change colours.
+    pub(super) colours: bool,
+    /// The lens, ripples, pop and flow, which move cells.
+    pub(super) moving: bool,
+}
+
+impl Along {
+    /// Every effect along the run on, or every one off.
+    pub(super) fn every(on: bool) -> Self {
+        Self {
+            trail: on,
+            pop: on,
+            reveal: on,
+            flow: on,
+            frontier: on,
+            backtrack: on,
+        }
+    }
+
+    /// Those on in both.
+    pub(super) fn and(self, other: Self) -> Self {
+        Self {
+            trail: self.trail && other.trail,
+            pop: self.pop && other.pop,
+            reveal: self.reveal && other.reveal,
+            flow: self.flow && other.flow,
+            frontier: self.frontier && other.frontier,
+            backtrack: self.backtrack && other.backtrack,
+        }
+    }
+
+    /// These, with those in `which` set to `on`.
+    pub(super) fn with(self, which: Self, on: bool) -> Self {
+        let set = |was: bool, picked: bool| if picked { on } else { was };
+        Self {
+            trail: set(self.trail, which.trail),
+            pop: set(self.pop, which.pop),
+            reveal: set(self.reveal, which.reveal),
+            flow: set(self.flow, which.flow),
+            frontier: set(self.frontier, which.frontier),
+            backtrack: set(self.backtrack, which.backtrack),
+        }
+    }
+
+    /// How many of the six are on.
+    pub(super) fn count(&self) -> usize {
+        [self.trail, self.pop, self.reveal, self.flow, self.frontier, self.backtrack]
+            .into_iter()
+            .filter(|on| *on)
+            .count()
+    }
+}
+
 impl Effects {
+    /// The effects a quick pick sets; none for Custom, which keeps them as they are.
+    pub(super) fn of_mode(mode: EffectMode) -> Option<Self> {
+        match mode {
+            EffectMode::None => Some(Self::default()),
+            EffectMode::Calm => Some(Self {
+                light: Lamp::Torch,
+                along: Along {
+                    pop: false,
+                    flow: false,
+                    ..Along::every(true)
+                },
+                calm: true,
+                ..Self::default()
+            }),
+            EffectMode::All => Some(Self {
+                light: Lamp::Torch,
+                lens: Lens::Magnify,
+                ripple: Ripple::Colour,
+                along: Along::every(true),
+                calm: false,
+            }),
+            EffectMode::Custom => None,
+        }
+    }
+
     /// From effect names, as presets keep them. Where two names pick the same control, the later
     /// one wins; `gravity-well` leaves the lens off.
     pub(super) fn from_names(names: &[ArgEffect]) -> Self {
@@ -510,6 +660,47 @@ impl Lit<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_mode_opens_again_as_itself_and_enables_only_what_it_switches_on() {
+        for mode in [EffectMode::None, EffectMode::Calm, EffectMode::All] {
+            let effects = Effects::of_mode(mode).unwrap();
+            assert_eq!(EffectMode::of(&effects), mode);
+            // A preset's names give the same effects back.
+            assert_eq!(Effects::from_names(&effects.names()), effects);
+        }
+        let calm = Effects::of_mode(EffectMode::Calm).unwrap();
+        assert_eq!(calm.shown(), Effects { calm: false, ..calm }, "Calm switches on only what it keeps");
+        let allowed = EffectMode::Calm.allows();
+        assert!(allowed.light && allowed.colours && !allowed.moving);
+        assert_eq!(EffectMode::None.allows(), Allowed::default());
+        let all = Effects::of_mode(EffectMode::All).unwrap();
+        assert!(all.along.count() == 6 && all.lens == Lens::Magnify && all.ripple != Ripple::Off);
+        assert_eq!(EffectMode::of(&Effects { light: Lamp::Glow, ..all }), EffectMode::Custom);
+        // All along the run touches only the enabled ones.
+        let open = Along {
+            pop: false,
+            flow: false,
+            ..Along::every(true)
+        };
+        let some = Along { pop: true, ..Along::default() };
+        assert_eq!(
+            some.with(open, true),
+            Along {
+                pop: true,
+                flow: false,
+                ..Along::every(true)
+            }
+        );
+        assert_eq!(
+            Along::every(true).with(open, false),
+            Along {
+                pop: true,
+                flow: true,
+                ..Along::default()
+            }
+        );
+    }
 
     #[test]
     fn calm_keeps_the_light_and_leaves_out_what_moves() {
