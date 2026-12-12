@@ -37,7 +37,7 @@ line tool and a Rust library.
 | Term | Meaning |
 |---|---|
 | Cell | One tile of the grid. It is open (a passage) or blocked (a wall). |
-| Shape | The tiling of the grid, such as `square`, `hexagon` or `circular`. |
+| Shape | The tiling of the grid. Supported shapes are `triangle`, `square`, `rhombus`, `hexagon`, `octagon`, `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi` and `penrose`. |
 | Generator | An algorithm that opens cells to make a maze. |
 | Solver | An algorithm that finds a route from the start to the goal. |
 | Heuristic | An estimate of the distance left, used by some solvers and generators. |
@@ -53,7 +53,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-MOD-1 | A maze is a grid of cells. Walls are blocked cells, not edges between cells. | Must | T |
-| FR-MOD-2 | The app supports every shape listed in the [command line guide](../cli.md#maze-files), including irregular `voronoi` and never-repeating `penrose` shapes. | Must | T |
+| FR-MOD-2 | The app supports every shape listed in the [command line guide](../cli.md#maze-files): `triangle`, `square`, `rhombus`, `hexagon`, `octagon`, `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi` and `penrose`. | Must | T |
 | FR-MOD-3 | Each cell's neighbours depend on the grid's shape. | Must | T |
 | FR-MOD-4 | A maze is saved as a plain text file. Its first line names the shape; `name=value` settings may follow. | Must | T |
 | FR-MOD-5 | Files without terrain load and save exactly as before terrain existed. | Must | T |
