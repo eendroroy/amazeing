@@ -31,6 +31,6 @@ pub use structure::Maze;
 pub use terrain::Terrain;
 pub use topology::{Grid, Topology};
 pub use types::{MazeData, NodeHeuFn, Rank, Trace, Tracer};
-pub use unit_shape::UnitShape;
+pub use unit_shape::{ShapeFamily, UnitShape, UnitShapeKind};
 
 pub(crate) use types::{Pop, Push};

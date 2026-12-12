@@ -1,7 +1,7 @@
 //! Drop-downs that group the many shapes, generators and solvers, with a picture of each shape.
 
 use crate::engine::{GeneratorKind, SolverKind, generator_groups, solver_groups};
-use crate::maze::{Maze, UnitShape, VOID};
+use crate::maze::{Maze, ShapeFamily, UnitShape, VOID};
 use eframe::egui;
 use std::fmt::Display;
 
@@ -11,31 +11,17 @@ const LIST_HEIGHT: f32 = 400.0;
 /// Side of a shape's picture.
 const PICTURE: f32 = 28.0;
 
-type Groups<T> = [(&'static str, &'static [T])];
-
-const SHAPES: &Groups<UnitShape> = {
-    use UnitShape::*;
-    &[
-        ("Regular", &[Triangle, Square, Rhombus, Hexagon, Octagon, OctagonSquare]),
-        ("Bricks and weaves", &[Brick, Herringbone, Pythagorean, Basketweave]),
-        (
-            "Tilings",
-            &[
-                ElongatedTriangular,
-                Trihexagonal,
-                SnubSquare,
-                Rhombitrihexagonal,
-                SnubHexagonal,
-                TruncatedTrihexagonal,
-            ],
-        ),
-        (
-            "Pentagons and duals",
-            &[Cairo, FloretPentagonal, Deltoidal, TetrakisSquare, PrismaticPentagonal, Kisrhombille],
-        ),
-        ("Irregular", &[Circular, Voronoi(0), Penrose]),
-    ]
-};
+fn shapes() -> Vec<(&'static str, Vec<UnitShape>)> {
+    let mut groups: Vec<(&'static str, Vec<UnitShape>)> =
+        ShapeFamily::ALL.into_iter().map(|family| (family.heading(), vec![])).collect();
+    for shape in UnitShape::ALL {
+        let family = shape.spec().family;
+        if let Some((_, listed)) = groups.iter_mut().find(|(heading, _)| *heading == family.heading()) {
+            listed.push(shape);
+        }
+    }
+    groups
+}
 
 /// A drop-down of headed groups. `item` draws one choice and says whether it was clicked.
 fn grouped<T: Copy + PartialEq + Display>(
@@ -61,12 +47,8 @@ fn grouped<T: Copy + PartialEq + Display>(
 
 /// A few cells of `shape`, drawn as the maze draws them.
 fn picture(ui: &mut egui::Ui, shape: UnitShape) {
-    let (side, color) = match shape {
-        // These need a few more cells before any are whole.
-        UnitShape::Circular => (7, ui.visuals().text_color()),
-        UnitShape::Penrose => (6, ui.visuals().text_color()),
-        _ => (3, ui.visuals().text_color()),
-    };
+    let side = shape.spec().preview_side;
+    let color = ui.visuals().text_color();
     let maze = crate::engine::blank_maze(shape, side, side, 1.0);
     let (_, polygons) = crate::geometry::cell_layout(shape, maze.rows(), maze.cols(), 1.0);
     let cells: Vec<&Vec<(f32, f32)>> = maze
@@ -103,9 +85,9 @@ pub(super) fn shape(ui: &mut egui::Ui, value: &mut UnitShape) {
         .selected_text(value.to_string())
         .height(LIST_HEIGHT)
         .show_ui(ui, |ui| {
-            for (heading, choices) in SHAPES {
-                ui.weak(*heading);
-                for &choice in *choices {
+            for (heading, choices) in shapes() {
+                ui.weak(heading);
+                for choice in choices {
                     ui.horizontal(|ui| {
                         picture(ui, choice);
                         let chosen = same(*value, choice);
@@ -171,15 +153,11 @@ mod tests {
 
     #[test]
     fn every_choice_is_listed_once_and_every_shape_has_a_picture() {
-        assert_eq!(listed(SHAPES), sorted(&UnitShape::ALL));
+        assert_eq!(listed(&shapes()), sorted(&UnitShape::ALL));
         assert_eq!(listed(&generators()), sorted(GeneratorKind::value_variants()));
         assert_eq!(listed(&solvers()), sorted(SolverKind::value_variants()));
         for shape in UnitShape::ALL {
-            let side = match shape {
-                UnitShape::Circular => 7,
-                UnitShape::Penrose => 6,
-                _ => 3,
-            };
+            let side = shape.spec().preview_side;
             let maze = crate::engine::blank_maze(shape, side, side, 1.0);
             assert!(maze.data.iter().flatten().any(|&cell| cell != VOID), "{shape}");
             egui::__run_test_ui(|ui| picture(ui, shape));

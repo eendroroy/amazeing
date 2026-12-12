@@ -37,6 +37,146 @@ pub enum UnitShape {
     Penrose,
 }
 
+/// A stable identifier for each shape family shown in pickers and docs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ShapeFamily {
+    Regular,
+    BricksAndWeaves,
+    Tilings,
+    PentagonsAndDuals,
+    Irregular,
+}
+
+impl ShapeFamily {
+    pub const ALL: [ShapeFamily; 5] = [
+        ShapeFamily::Regular,
+        ShapeFamily::BricksAndWeaves,
+        ShapeFamily::Tilings,
+        ShapeFamily::PentagonsAndDuals,
+        ShapeFamily::Irregular,
+    ];
+
+    pub const fn heading(self) -> &'static str {
+        match self {
+            ShapeFamily::Regular => "Regular",
+            ShapeFamily::BricksAndWeaves => "Bricks and weaves",
+            ShapeFamily::Tilings => "Tilings",
+            ShapeFamily::PentagonsAndDuals => "Pentagons and duals",
+            ShapeFamily::Irregular => "Irregular",
+        }
+    }
+}
+
+/// A stable, seedless shape identity. `UnitShape::Voronoi(seed)` maps to `Voronoi` here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum UnitShapeKind {
+    Triangle,
+    Square,
+    Rhombus,
+    Hexagon,
+    Octagon,
+    OctagonSquare,
+    Brick,
+    Cairo,
+    Herringbone,
+    ElongatedTriangular,
+    Trihexagonal,
+    SnubSquare,
+    Rhombitrihexagonal,
+    SnubHexagonal,
+    TruncatedTrihexagonal,
+    FloretPentagonal,
+    Deltoidal,
+    TetrakisSquare,
+    Circular,
+    PrismaticPentagonal,
+    Kisrhombille,
+    Pythagorean,
+    Basketweave,
+    Voronoi,
+    Penrose,
+}
+
+impl UnitShapeKind {
+    pub const ALL: [UnitShapeKind; 25] = [
+        UnitShapeKind::Triangle,
+        UnitShapeKind::Square,
+        UnitShapeKind::Rhombus,
+        UnitShapeKind::Hexagon,
+        UnitShapeKind::Octagon,
+        UnitShapeKind::OctagonSquare,
+        UnitShapeKind::Brick,
+        UnitShapeKind::Cairo,
+        UnitShapeKind::Herringbone,
+        UnitShapeKind::ElongatedTriangular,
+        UnitShapeKind::Trihexagonal,
+        UnitShapeKind::SnubSquare,
+        UnitShapeKind::Rhombitrihexagonal,
+        UnitShapeKind::SnubHexagonal,
+        UnitShapeKind::TruncatedTrihexagonal,
+        UnitShapeKind::FloretPentagonal,
+        UnitShapeKind::Deltoidal,
+        UnitShapeKind::TetrakisSquare,
+        UnitShapeKind::Circular,
+        UnitShapeKind::PrismaticPentagonal,
+        UnitShapeKind::Kisrhombille,
+        UnitShapeKind::Pythagorean,
+        UnitShapeKind::Basketweave,
+        UnitShapeKind::Voronoi,
+        UnitShapeKind::Penrose,
+    ];
+
+    pub const fn as_shape(self) -> UnitShape {
+        match self {
+            UnitShapeKind::Triangle => UnitShape::Triangle,
+            UnitShapeKind::Square => UnitShape::Square,
+            UnitShapeKind::Rhombus => UnitShape::Rhombus,
+            UnitShapeKind::Hexagon => UnitShape::Hexagon,
+            UnitShapeKind::Octagon => UnitShape::Octagon,
+            UnitShapeKind::OctagonSquare => UnitShape::OctagonSquare,
+            UnitShapeKind::Brick => UnitShape::Brick,
+            UnitShapeKind::Cairo => UnitShape::Cairo,
+            UnitShapeKind::Herringbone => UnitShape::Herringbone,
+            UnitShapeKind::ElongatedTriangular => UnitShape::ElongatedTriangular,
+            UnitShapeKind::Trihexagonal => UnitShape::Trihexagonal,
+            UnitShapeKind::SnubSquare => UnitShape::SnubSquare,
+            UnitShapeKind::Rhombitrihexagonal => UnitShape::Rhombitrihexagonal,
+            UnitShapeKind::SnubHexagonal => UnitShape::SnubHexagonal,
+            UnitShapeKind::TruncatedTrihexagonal => UnitShape::TruncatedTrihexagonal,
+            UnitShapeKind::FloretPentagonal => UnitShape::FloretPentagonal,
+            UnitShapeKind::Deltoidal => UnitShape::Deltoidal,
+            UnitShapeKind::TetrakisSquare => UnitShape::TetrakisSquare,
+            UnitShapeKind::Circular => UnitShape::Circular,
+            UnitShapeKind::PrismaticPentagonal => UnitShape::PrismaticPentagonal,
+            UnitShapeKind::Kisrhombille => UnitShape::Kisrhombille,
+            UnitShapeKind::Pythagorean => UnitShape::Pythagorean,
+            UnitShapeKind::Basketweave => UnitShape::Basketweave,
+            UnitShapeKind::Voronoi => UnitShape::Voronoi(0),
+            UnitShapeKind::Penrose => UnitShape::Penrose,
+        }
+    }
+}
+
+/// Canonical metadata for one shape kind. This is the single source for taxonomy and UI hints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ShapeSpec {
+    pub kind: UnitShapeKind,
+    pub slug: &'static str,
+    pub family: ShapeFamily,
+    pub preview_side: usize,
+}
+
+impl ShapeSpec {
+    pub const fn of(kind: UnitShapeKind, slug: &'static str, family: ShapeFamily, preview_side: usize) -> Self {
+        Self {
+            kind,
+            slug,
+            family,
+            preview_side,
+        }
+    }
+}
+
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
     pub const ALL: [UnitShape; 25] = [
@@ -67,34 +207,42 @@ impl UnitShape {
         UnitShape::Penrose,
     ];
 
-    pub fn as_str(&self) -> &'static str {
+    pub const fn kind(self) -> UnitShapeKind {
         match self {
-            UnitShape::Triangle => "triangle",
-            UnitShape::Square => "square",
-            UnitShape::Rhombus => "rhombus",
-            UnitShape::Hexagon => "hexagon",
-            UnitShape::Octagon => "octagon",
-            UnitShape::OctagonSquare => "octagon-square",
-            UnitShape::Brick => "brick",
-            UnitShape::Cairo => "cairo",
-            UnitShape::Herringbone => "herringbone",
-            UnitShape::ElongatedTriangular => "elongated-triangular",
-            UnitShape::Trihexagonal => "trihexagonal",
-            UnitShape::SnubSquare => "snub-square",
-            UnitShape::Rhombitrihexagonal => "rhombitrihexagonal",
-            UnitShape::SnubHexagonal => "snub-hexagonal",
-            UnitShape::TruncatedTrihexagonal => "truncated-trihexagonal",
-            UnitShape::FloretPentagonal => "floret-pentagonal",
-            UnitShape::Deltoidal => "deltoidal",
-            UnitShape::TetrakisSquare => "tetrakis-square",
-            UnitShape::Circular => "circular",
-            UnitShape::PrismaticPentagonal => "prismatic-pentagonal",
-            UnitShape::Kisrhombille => "kisrhombille",
-            UnitShape::Pythagorean => "pythagorean",
-            UnitShape::Basketweave => "basketweave",
-            UnitShape::Voronoi(_) => "voronoi",
-            UnitShape::Penrose => "penrose",
+            UnitShape::Triangle => UnitShapeKind::Triangle,
+            UnitShape::Square => UnitShapeKind::Square,
+            UnitShape::Rhombus => UnitShapeKind::Rhombus,
+            UnitShape::Hexagon => UnitShapeKind::Hexagon,
+            UnitShape::Octagon => UnitShapeKind::Octagon,
+            UnitShape::OctagonSquare => UnitShapeKind::OctagonSquare,
+            UnitShape::Brick => UnitShapeKind::Brick,
+            UnitShape::Cairo => UnitShapeKind::Cairo,
+            UnitShape::Herringbone => UnitShapeKind::Herringbone,
+            UnitShape::ElongatedTriangular => UnitShapeKind::ElongatedTriangular,
+            UnitShape::Trihexagonal => UnitShapeKind::Trihexagonal,
+            UnitShape::SnubSquare => UnitShapeKind::SnubSquare,
+            UnitShape::Rhombitrihexagonal => UnitShapeKind::Rhombitrihexagonal,
+            UnitShape::SnubHexagonal => UnitShapeKind::SnubHexagonal,
+            UnitShape::TruncatedTrihexagonal => UnitShapeKind::TruncatedTrihexagonal,
+            UnitShape::FloretPentagonal => UnitShapeKind::FloretPentagonal,
+            UnitShape::Deltoidal => UnitShapeKind::Deltoidal,
+            UnitShape::TetrakisSquare => UnitShapeKind::TetrakisSquare,
+            UnitShape::Circular => UnitShapeKind::Circular,
+            UnitShape::PrismaticPentagonal => UnitShapeKind::PrismaticPentagonal,
+            UnitShape::Kisrhombille => UnitShapeKind::Kisrhombille,
+            UnitShape::Pythagorean => UnitShapeKind::Pythagorean,
+            UnitShape::Basketweave => UnitShapeKind::Basketweave,
+            UnitShape::Voronoi(_) => UnitShapeKind::Voronoi,
+            UnitShape::Penrose => UnitShapeKind::Penrose,
         }
+    }
+
+    pub const fn spec(self) -> ShapeSpec {
+        shape_spec(self.kind())
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        self.spec().slug
     }
 
     /// The description of a shape drawn from its polygons; `None` for the older shapes.
@@ -142,6 +290,38 @@ impl UnitShape {
             }
             _ => unreachable!("tilings are handled above"),
         }
+    }
+}
+
+pub const fn shape_spec(kind: UnitShapeKind) -> ShapeSpec {
+    use ShapeFamily::*;
+    use UnitShapeKind::*;
+    match kind {
+        Triangle => ShapeSpec::of(Triangle, "triangle", Regular, 3),
+        Square => ShapeSpec::of(Square, "square", Regular, 3),
+        Rhombus => ShapeSpec::of(Rhombus, "rhombus", Regular, 3),
+        Hexagon => ShapeSpec::of(Hexagon, "hexagon", Regular, 3),
+        Octagon => ShapeSpec::of(Octagon, "octagon", Regular, 3),
+        OctagonSquare => ShapeSpec::of(OctagonSquare, "octagon-square", Regular, 3),
+        Brick => ShapeSpec::of(Brick, "brick", BricksAndWeaves, 3),
+        Cairo => ShapeSpec::of(Cairo, "cairo", PentagonsAndDuals, 3),
+        Herringbone => ShapeSpec::of(Herringbone, "herringbone", BricksAndWeaves, 3),
+        ElongatedTriangular => ShapeSpec::of(ElongatedTriangular, "elongated-triangular", Tilings, 3),
+        Trihexagonal => ShapeSpec::of(Trihexagonal, "trihexagonal", Tilings, 3),
+        SnubSquare => ShapeSpec::of(SnubSquare, "snub-square", Tilings, 3),
+        Rhombitrihexagonal => ShapeSpec::of(Rhombitrihexagonal, "rhombitrihexagonal", Tilings, 3),
+        SnubHexagonal => ShapeSpec::of(SnubHexagonal, "snub-hexagonal", Tilings, 3),
+        TruncatedTrihexagonal => ShapeSpec::of(TruncatedTrihexagonal, "truncated-trihexagonal", Tilings, 3),
+        FloretPentagonal => ShapeSpec::of(FloretPentagonal, "floret-pentagonal", PentagonsAndDuals, 3),
+        Deltoidal => ShapeSpec::of(Deltoidal, "deltoidal", PentagonsAndDuals, 3),
+        TetrakisSquare => ShapeSpec::of(TetrakisSquare, "tetrakis-square", PentagonsAndDuals, 3),
+        Circular => ShapeSpec::of(Circular, "circular", Irregular, 7),
+        PrismaticPentagonal => ShapeSpec::of(PrismaticPentagonal, "prismatic-pentagonal", PentagonsAndDuals, 3),
+        Kisrhombille => ShapeSpec::of(Kisrhombille, "kisrhombille", PentagonsAndDuals, 3),
+        Pythagorean => ShapeSpec::of(Pythagorean, "pythagorean", BricksAndWeaves, 3),
+        Basketweave => ShapeSpec::of(Basketweave, "basketweave", BricksAndWeaves, 3),
+        Voronoi => ShapeSpec::of(Voronoi, "voronoi", Irregular, 3),
+        Penrose => ShapeSpec::of(Penrose, "penrose", Irregular, 6),
     }
 }
 
