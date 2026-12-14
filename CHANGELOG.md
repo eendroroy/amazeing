@@ -4,6 +4,12 @@
 
 ### Changed
 
+- Stronger effects: **Trail** lasts two seconds and stays bright longer before it fades; **Pop** takes 0.6 seconds
+  and overshoots a little before settling; **Frontier** draws a breathing door, lighter or darker than the visited
+  cells, inside each frontier cell (colour only in GIFs), over the trail; **Beacon** is brighter, dims less between
+  breaths, and adds a fainter second ring.
+- The Build tab lists only the effects a build shows: **Reveal**, **Frontier** and **Beacon** are hidden there, keep
+  their state, and are never drawn while building.
 - The outline mask is picked with a file dialog (**Choose…**) instead of a typed path, and **Remove** clears it.
 - The Build and Solve tabs fold nothing: **More options** is gone. Build shows headed groups (**Maze**, **Method**,
   **Routes and loops**, **Ground**), with the generator's own settings (Heuristic, Jumble, Weighting, its mix)

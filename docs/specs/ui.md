@@ -243,15 +243,16 @@ Effects, top to bottom:
 1. Mode: **None · Calm · All · Custom** (segmented).
 2. The mode's one-line summary, small and muted.
 3. **Strength** slider (0.5–2.0), disabled in None.
-4. One grid, two per row: a tri-state **All**, then Torch, Ripple, Trail, Pop, Reveal, Flow, Frontier, Backtrack,
-   Beacon (five rows). A disabled toggle's tooltip says why.
+4. One grid, two per row: a tri-state **All**, then the effects the tab lists. Solve: Torch, Ripple, Trail, Pop,
+   Reveal, Flow, Frontier, Backtrack, Beacon (five rows). Build: Torch, Ripple, Trail, Pop, Flow, Backtrack (four
+   rows). A disabled toggle's tooltip says why.
 
 | ID | Rule |
 |---|---|
-| UI-E1 | Every effect control always shows; the mode only enables or disables it. A disabled control is off. |
+| UI-E1 | Every effect control the tab lists shows; the mode only enables or disables it. A disabled control is off. The Build tab omits Reveal, Frontier and Beacon, which keep their state. |
 | UI-E2 | None disables all. Calm enables Torch, Trail, Reveal, Frontier, Backtrack and Beacon (held still) and turns them on. All enables every control and turns each on. Custom enables every control and keeps it as it was. |
 | UI-E3 | Changing any effect control by hand in None, Calm or All switches to Custom, keeping the controls as they are. Strength does not. |
-| UI-E4 | **All**, first in the grid, switches only the enabled ones; its tick and dash count only those; it is disabled when none are. |
+| UI-E4 | **All**, first in the grid, switches only the enabled ones the tab lists; its tick and dash count only those; it is disabled when none are. |
 | UI-E5 | A preset opens in Calm if saved in Calm, None with nothing on, All when it matches All, Custom otherwise. Effects are off at each launch; the mode starts at Calm, still all off, where the browser asks for reduced motion. |
 
 ### 5.4 Canvas

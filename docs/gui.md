@@ -325,13 +325,14 @@ The view panel holds these, in four sections:
   exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 in the
   shape's own units, as the exports draw them (3 by default).
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
-- **Effects:** shown while an animation runs. Every control always shows; four modes decide which are enabled, and
+- **Effects:** shown while an animation runs. On the Solve tab every control shows; four modes decide which are enabled, and
   a control a mode disables is turned off. **None** disables them all. **Calm** enables the torch and the effects
   along the run that only change colours, and switches them on (Torch, Trail, Reveal, Frontier, Backtrack, Beacon, which holds still); **Ripple**, **Pop**
   and **Flow**, which move, are disabled. **All** enables every control and switches each on. **Custom** enables every control and keeps them as
   they were. Changing any effect control by hand in another mode switches to **Custom**, keeping the
   controls as they are. The nine effects sit in one grid, two to a row, after an **All** box that turns the enabled ones on or off at
-  once, with a dash while only some are on; a disabled one says why when pointed at. A preset opens in Calm if it was
+  once, with a dash while only some are on. The Build tab lists only the six a build shows, leaving out **Reveal**,
+  **Frontier** and **Beacon**, which keep their state for the Solve tab and are never drawn while building; a disabled one says why when pointed at. A preset opens in Calm if it was
   saved in Calm, None with nothing on, All with everything on, and Custom otherwise. Around the newest cell:
   - **Torch:** fades the cells away from it toward the background.
   - **Ripple:** each newly carved or visited cell starts a soft ring of light and shade that spreads slowly for 1.2
@@ -341,28 +342,33 @@ The view panel holds these, in four sections:
     runs from the goal back along the route.
 
   Along the whole run:
-  - **Trail:** newly reached cells keep a bright glow, the accent halfway to white, that fades within about 1.2
-    seconds.
-  - **Pop:** newly carved or visited cells grow from smaller to full size.
+  - **Trail:** newly reached cells keep a bright glow, the accent halfway to white, that stays strong for a while and
+    then fades within two seconds.
+  - **Pop:** newly carved or visited cells grow from smaller to full size over 0.6 seconds, overshooting a little
+    before they settle.
   - **Reveal:** cells the run has not reached yet sit dimmed toward the background, until the run ends.
   - **Flow:** a bright band, six cells long, travels along the found route from start to goal at the run's speed
     (steps per second, so moving the speed slider changes its pace smoothly), and starts again at the start after a
     band-long gap. It runs for as long as the route shows, and a pass always takes at least a third of a second, so
     no cell lights more than three times a second. After a watched build, one wave floods the new maze outward from the
     start, by distance through its passages, while the cells settle.
-  - **Frontier:** the open doors a solve left behind glow softly: cells it is done with, not those it is visiting
-    now, that still have open ground beside them it has not reached. A breadth-first search leaves few; a depth-first
-    one lights every side branch it passed. A generation has no frontier to show, so it is left out while generating.
+  - **Frontier:** the open doors a solve left behind: cells it is done with, not those it is visiting now, that still
+    have open ground beside them it has not reached. Each shows a door, a smaller copy of the cell drawn lighter (on
+    a dark cell) or darker (on a light one), framed by a ring of the cell's own colour, so it stands out from the
+    visited cells around it on any theme. Doors breathe slowly (twice every four seconds), hold still in Calm, and
+    show over the trail. A breadth-first search leaves few; a depth-first one lights every side branch it passed. A
+    generation has no frontier to show, so it is left out while generating.
   - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
-  - **Beacon:** a soft halo in the accent on the open cells around the start and the goal, never over them, so the
-    ends are found at a glance. It breathes slowly (twice every four seconds), and holds still in Calm.
+  - **Beacon:** a halo in the accent on the open cells around the start and the goal, never over them, so the ends
+    are found at a glance: full on the cells beside an end, half on the ring beyond. It breathes slowly (twice every
+    four seconds) without dimming below three quarters of its brightest, and holds still in Calm.
 
   Pausing holds the run: the maze, the torch and the trail stand still, and **Step** moves the trail on by one step.
   What moves keeps going: ripples finish spreading, popped cells finish growing, fades complete, the band along the
-  route travels on and the beacon breathes. For 12 seconds after pausing, the paused newest cell keeps pulsing: it
+  route travels on and the beacon and the frontier doors breathe. For 12 seconds after pausing, the paused newest cell keeps pulsing: it
   starts a ripple every third of a second, pops again every second, and the torch around it breathes gently. Then it
   settles, and with nothing left moving a paused app draws no new frames. The effects that end
-  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends, however far they had come in; when a watched generation ends, the cells also turn from the build's colours to the new maze's over that second, and **Reveal** and **Backtrack** go on marking the cells the build left until they have faded. The ripples and the burst
+  with a run come in over 0.2 seconds as it starts and fade out over a second as it ends, however far they had come in; when a watched generation ends, the cells also turn from the build's colours to the new maze's over that second, and **Backtrack** goes on marking the cells the build left until it has faded. The ripples and the burst
   keep their own time, and **Flow** goes on along the route, as described above. With **Thin walls**, the walls take the light and the ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
