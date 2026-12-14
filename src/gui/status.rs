@@ -175,7 +175,7 @@ impl App {
             Maze,
             0,
             "",
-            format!("{} {} x {}", maze.unit_shape, maze.rows(), maze.cols()),
+            format!("{} {} x {}", super::pickers::shape_title(maze.unit_shape), maze.rows(), maze.cols()),
             "The grid's shape, rows and columns",
         )];
         if let Some(seed) = session.seed {

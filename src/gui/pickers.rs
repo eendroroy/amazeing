@@ -21,6 +21,12 @@ impl Titled for SolverKind {
     }
 }
 
+/// A shape as people read it: `octagon-square` → `Octagon Square`, `voronoi-42` → `Voronoi 42`.
+/// Files, maze codes and presets keep the id.
+pub(super) fn shape_title(shape: UnitShape) -> String {
+    crate::engine::title_case(&shape.to_string())
+}
+
 /// Tall enough to show most of a list without scrolling.
 const LIST_HEIGHT: f32 = 400.0;
 
@@ -98,7 +104,7 @@ pub(super) fn shape(ui: &mut egui::Ui, value: &mut UnitShape) {
     // A layout seed does not make another kind of shape.
     let same = |a: UnitShape, b: UnitShape| std::mem::discriminant(&a) == std::mem::discriminant(&b);
     egui::ComboBox::from_label("Shape")
-        .selected_text(value.to_string())
+        .selected_text(shape_title(*value))
         .height(LIST_HEIGHT)
         .show_ui(ui, |ui| {
             for (heading, choices) in shapes() {
@@ -107,7 +113,7 @@ pub(super) fn shape(ui: &mut egui::Ui, value: &mut UnitShape) {
                     ui.horizontal(|ui| {
                         picture(ui, choice);
                         let chosen = same(*value, choice);
-                        if ui.selectable_label(chosen, choice.to_string()).clicked() && !chosen {
+                        if ui.selectable_label(chosen, shape_title(choice)).clicked() && !chosen {
                             *value = choice;
                         }
                     });
@@ -165,6 +171,13 @@ mod tests {
         let mut names: Vec<String> = values.iter().map(T::to_string).collect();
         names.sort();
         names
+    }
+
+    #[test]
+    fn shapes_are_named_in_words() {
+        let titles =
+            [UnitShape::OctagonSquare, UnitShape::TruncatedTrihexagonal, UnitShape::Voronoi(42)].map(shape_title);
+        assert_eq!(titles, ["Octagon Square", "Truncated Trihexagonal", "Voronoi 42"]);
     }
 
     #[test]

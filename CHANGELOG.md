@@ -28,8 +28,8 @@
   indented under it; Solve shows **Paths**. A changed group shows a **Defaults** link that sets it back.
 - A watched build locks its settings, playing or paused, until it ends or **Reset**: the Build form, **Generate**,
   presets, opening a maze or a code, and the drawing tools are disabled, and say why.
-- The app names generators, solvers and heuristics in words: **A Star**, **BFS**, **IDA Star**, **Greedy Best
-  First**, **A Star (Manhattan)**. The command line, maze codes, presets and file names keep the ids.
+- The app names shapes, generators, solvers and heuristics in words: **Octagon Square**, **A Star**, **BFS**, **IDA
+  Star**, **Greedy Best First**, **A Star (Manhattan)**. The command line, maze codes, presets and file names keep the ids.
 - 100% zoom draws a cell about 15 points across on every shape, so a 45 × 56 hexagon maze fits a typical window at
   about 100% rather than 46%. What is drawn is unchanged; only the zoom shown is.
 - **Alternate routes** works together with **Extra loops** and **Braid**: the routes are set first, then loops and

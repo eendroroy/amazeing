@@ -1409,7 +1409,7 @@ fn a_wide_window_shows_the_hint_at_the_end_of_the_playback_row_and_the_maze_in_t
     assert!(rect.min.x > reset.1.max.x);
     // The status names the maze and gives the solve's result and the zoom.
     let maze = &app.session.as_ref().unwrap().canvas.maze;
-    let grid = format!("square {} x {}", maze.rows(), maze.cols());
+    let grid = format!("Square {} x {}", maze.rows(), maze.cols());
     for wanted in [grid.as_str(), "route", "visited"] {
         assert!(texts.iter().any(|(text, ..)| text == wanted), "no {wanted} in the status");
     }
@@ -1512,7 +1512,7 @@ fn a_watched_build_locks_the_maze_settings_until_it_ends_or_is_reset() {
     let texts = window.texts(&mut app);
     assert!(texts.iter().any(|(text, ..)| text == panels::LOCKED), "the hint row says why");
     // A click on the shape picker opens nothing.
-    let shape = texts.iter().find(|(text, ..)| text == "square").unwrap().1.center();
+    let shape = texts.iter().find(|(text, ..)| text == "Square").unwrap().1.center();
     window.click(&mut app, shape, egui::Modifiers::NONE);
     window.settle(&mut app, 1);
     assert!(!egui::Popup::is_any_open(&window.ctx), "the shape picker is locked");

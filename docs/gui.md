@@ -77,8 +77,8 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
 
 ## Build a maze
 
-The app names generators, solvers and heuristics in words, as in **A Star**, **BFS**, **IDA Star** and **Greedy Best
-First**. This guide and the [command line](cli.md) use their ids (`a-star`, `bfs`, `ida-star`), which maze codes,
+The app names shapes, generators, solvers and heuristics in words, as in **Octagon Square**, **A Star**, **BFS** and
+**Greedy Best First**. This guide and the [command line](cli.md) use their ids (`octagon-square`, `a-star`, `bfs`), which maze codes,
 presets and recording file names keep too.
 
 1. On **Build**, choose a **Shape** and a **Size** (rows × columns, 1 to 500). A blank grid shows at once. Triangle and
