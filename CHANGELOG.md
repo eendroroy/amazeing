@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Nine single-hue example schemes in `assets/scheme/` for `--colors`: `grayscale` and `red-biased`, `green-biased`,
+  `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and `pink-biased`. Each uses shades
+  of one hue and passes the built-in themes' contrast rules; [Themes](docs/themes.md) shows them.
+
 ## 0.14.3
 
 ### Added

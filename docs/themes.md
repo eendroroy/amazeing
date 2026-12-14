@@ -89,6 +89,35 @@ Near-white passages with dark walls and marks.
 - `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
   dark walls and marks on near-white passages, for daylight and print.
 
+### Single-hue custom examples
+
+These are not built-in themes; they are custom scheme files in `assets/scheme/` that can be loaded with `--colors`.
+
+| | |
+| --- | --- |
+| ![grayscale](images/themes/grayscale.svg) | ![red-biased](images/themes/red-biased.svg) |
+| ![green-biased](images/themes/green-biased.svg) | ![blue-biased](images/themes/blue-biased.svg) |
+| ![yellow-biased](images/themes/yellow-biased.svg) | ![orange-biased](images/themes/orange-biased.svg) |
+| ![cyan-biased](images/themes/cyan-biased.svg) | ![purple-biased](images/themes/purple-biased.svg) |
+| ![pink-biased](images/themes/pink-biased.svg) |  |
+
+| Theme | Background | Walls | Passages | Path | Start → goal |
+| --- | --- | --- | --- | --- | --- |
+| `grayscale` | `#0b0b0b` | `#212121` | `#f0f0f0` | `#2f2f2f` | `#b3b3b3` → `#2a2a2a` |
+| `red-biased` | `#000000` | `#450000` | `#f2dada` | `#2a0a0a` | `#b06161` → `#3a0f0f` |
+| `green-biased` | `#030603` | `#0c250c` | `#d8f2d8` | `#0f8808` | `#7ac47a` → `#0f3a0f` |
+| `blue-biased` | `#020203` | `#0c1d37` | `#d8e4f2` | `#222c4c` | `#8795c4` → `#0f1f3a` |
+| `yellow-biased` | `#121005` | `#2a2408` | `#f2ebd8` | `#322a15` | `#c4ad7a` → `#3a300f` |
+| `orange-biased` | `#060403` | `#2a1d12` | `#f2e4d8` | `#ae460a` | `#c49b7a` → `#3a220f` |
+| `cyan-biased` | `#030606` | `#0c2525` | `#d8f2f2` | `#094943` | `#8ecbd3` → `#0f3a3a` |
+| `purple-biased` | `#040306` | `#241a31` | `#e5d8f2` | `#480888` | `#9d68df` → `#240f3a` |
+| `pink-biased` | `#030102` | `#360d20` | `#f2d8e5` | `#510727` | `#c47a9f` → `#3a0f24` |
+
+- `grayscale` uses only greys.
+- `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and
+  `pink-biased` each use only shades of one hue.
+- All nine pass the [contrast rules](#contrast-rules) the built-in themes follow.
+
 ## Colour keys
 
 Values are RGB numbers written as hex, for example `0xc3bbaa`. A scheme file needs the first ten keys; the last four
@@ -194,6 +223,16 @@ themes need passages of at least 0.75 and walls of at most 0.15.
 
 Copy a scheme from `assets/scheme/` and change its colours. **Colours…** in the view panel shows what each colour
 paints, and [Colour keys](#colour-keys) lists every field.
+
+`assets/scheme/` also includes nine single-hue custom examples, listed in
+[Single-hue custom examples](#single-hue-custom-examples).
+
+Load one with `--colors`, as with any custom scheme:
+
+```sh
+amazeing --colors assets/scheme/grayscale.toml
+amazeing --colors assets/scheme/yellow-biased.toml assets/maze/included/demo-square-ring-5x5.maze
+```
 
 Custom schemes loaded with `--colors` are not checked against the rules. To add a built-in theme, see
 [Adding a theme](development.md#adding-a-theme).
