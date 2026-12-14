@@ -29,7 +29,7 @@ pub(crate) use mark::{Mark, Marks, Share};
 pub(crate) use mask::{apply_mask, load_mask};
 pub(crate) use order::{step_heads, visit_order};
 pub(crate) use playback::Progress;
-pub(crate) use procedure::{GeneratorKind, SolverKind};
+pub(crate) use procedure::{GeneratorKind, SolverKind, title_case};
 pub(crate) use reach::farthest_from;
 pub(crate) use selection::Selection;
 pub(crate) use solving::{LiveSolve, Solving};

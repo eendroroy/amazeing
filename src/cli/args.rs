@@ -288,6 +288,13 @@ pub enum ArgHeuristic {
     Landmarks,
 }
 
+impl ArgHeuristic {
+    /// The name shown in the app; `Display` gives the id the CLI reads.
+    pub fn title(&self) -> String {
+        crate::engine::title_case(&self.to_string())
+    }
+}
+
 impl Display for ArgHeuristic {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

@@ -209,7 +209,7 @@ impl App {
             let order = placed
                 .iter()
                 .take(3)
-                .map(|(place, solver)| format!("{place}. {solver}"))
+                .map(|(place, solver)| format!("{place}. {}", solver.title()))
                 .collect::<Vec<_>>();
             pieces.push(Piece::new(Run, 2, "", order.join("  "), "Where the solvers finished"));
         } else if session.view.steps > 0 {

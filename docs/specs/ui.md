@@ -217,6 +217,10 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 
 ### 5.1 Build tab
 
+Generators, solvers and heuristics show as titles: the id's words capitalised and spaced, acronyms upper case
+(`a-star` → **A Star**, `bidirectional-bfs` → **Bidirectional BFS**); a solver with a heuristic reads
+**A Star (Manhattan)**. Maze codes, presets and file names keep the ids. Shapes keep their ids.
+
 Headed groups, top to bottom: **Maze** (Shape picker with pictures · Size, rows × columns, then **Fill**) ·
 **Method** (grouped picker; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
 Seed with **Keep**) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse) · **Ground** (Terrain,

@@ -76,6 +76,10 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
 
 ## Build a maze
 
+The app names generators, solvers and heuristics in words, as in **A Star**, **BFS**, **IDA Star** and **Greedy Best
+First**. This guide and the [command line](cli.md) use their ids (`a-star`, `bfs`, `ida-star`), which maze codes,
+presets and recording file names keep too.
+
 1. On **Build**, choose a **Shape** and a **Size** (rows × columns, 1 to 500). A blank grid shows at once. Triangle and
    octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area.
    **Fill**, beside **Size**, keeps about as many cells but changes the rows and columns so the grid, as it is drawn, fills the
@@ -216,7 +220,7 @@ tall one, such as a phone held upright), with a column for
 each in the results table; removing them all returns to the single maze. **Watch** races them, each taking the same
 number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. Each solver that uses a heuristic has its own picker, so one solver can race itself: add
 `a-star` twice and give one `dijkstra` and the other `landmarks`. Such solvers are named with their heuristic, as in
-`a-star (landmarks)`. They share the weight. Each lane has its own light around its solver's newest cell, with the
+**A Star (Landmarks)**. They share the weight. Each lane has its own light around its solver's newest cell, with the
 chosen effects except **Frontier**, which would cost every lane its own search each frame.
 
 **Overlay**, under the results table, lays one compared solver's visited cells over the chosen solver's on a single

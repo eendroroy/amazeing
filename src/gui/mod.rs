@@ -1188,7 +1188,8 @@ impl App {
         let mut pointed = canvas::Pointed::default();
         let Some(mut race) = self.race.take() else { return pointed };
         if let Some(overlay) = &mut race.overlay {
-            let title = format!("{} and {}", race.lanes[0].contender, race.lanes[overlay.with].contender);
+            let title =
+                format!("{} and {}", race.lanes[0].contender.title(), race.lanes[overlay.with].contender.title());
             let width = ui.available_width();
             self.lane_title(ui, width, &title);
             pointed = overlay.canvas.show(ui, view);
@@ -1205,7 +1206,7 @@ impl App {
             let cell = egui::Rect::from_min_size(corner, size).shrink(2.0);
             let builder = egui::UiBuilder::new().max_rect(cell).id_salt(("lane", index));
             ui.scope_builder(builder, |ui| {
-                self.lane_title(ui, cell.width(), &lane.contender.to_string());
+                self.lane_title(ui, cell.width(), &lane.contender.title());
                 // The lanes share one maze, so a cell picked in any of them counts.
                 let view = self.lane_view(lane, view);
                 let here = lane.canvas.show(ui, &view);

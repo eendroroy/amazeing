@@ -3,7 +3,23 @@
 use crate::engine::{GeneratorKind, SolverKind, generator_groups, solver_groups};
 use crate::maze::{Maze, ShapeFamily, UnitShape, VOID};
 use eframe::egui;
-use std::fmt::Display;
+
+/// A choice named for people, not by its id.
+trait Titled {
+    fn title(&self) -> String;
+}
+
+impl Titled for GeneratorKind {
+    fn title(&self) -> String {
+        GeneratorKind::title(self)
+    }
+}
+
+impl Titled for SolverKind {
+    fn title(&self) -> String {
+        SolverKind::title(self)
+    }
+}
 
 /// Tall enough to show most of a list without scrolling.
 const LIST_HEIGHT: f32 = 400.0;
@@ -24,7 +40,7 @@ fn shapes() -> Vec<(&'static str, Vec<UnitShape>)> {
 }
 
 /// A drop-down of headed groups. `item` draws one choice and says whether it was clicked.
-fn grouped<T: Copy + PartialEq + Display>(
+fn grouped<T: Copy + PartialEq + Titled>(
     ui: &mut egui::Ui,
     combo: egui::ComboBox,
     value: &mut T,
@@ -32,7 +48,7 @@ fn grouped<T: Copy + PartialEq + Display>(
     mut item: impl FnMut(&mut egui::Ui, T, bool) -> bool,
 ) -> bool {
     let before = *value;
-    combo.selected_text(value.to_string()).height(LIST_HEIGHT).show_ui(ui, |ui| {
+    combo.selected_text(value.title()).height(LIST_HEIGHT).show_ui(ui, |ui| {
         for (heading, choices) in groups {
             ui.weak(*heading);
             for &choice in choices {
@@ -105,7 +121,7 @@ pub(super) fn generator(ui: &mut egui::Ui, value: &mut GeneratorKind, maze: Opti
     let combo = egui::ComboBox::from_label("Method");
     grouped(ui, combo, value, &generators(), |ui, kind, chosen| {
         let refusal = maze.and_then(|(maze, sources)| kind.refusal(maze, sources));
-        let button = egui::Button::selectable(chosen, kind.to_string());
+        let button = egui::Button::selectable(chosen, kind.title());
         let response = ui.add_enabled(refusal.is_none(), button).on_hover_text(plain(kind.row().about));
         response.on_disabled_hover_text(refusal.unwrap_or_default()).clicked()
     });
@@ -114,7 +130,7 @@ pub(super) fn generator(ui: &mut egui::Ui, value: &mut GeneratorKind, maze: Opti
 /// Returns whether the choice changed.
 pub(super) fn solver(ui: &mut egui::Ui, combo: egui::ComboBox, value: &mut SolverKind) -> bool {
     grouped(ui, combo, value, &solvers(), |ui, kind, chosen| {
-        let label = ui.selectable_label(chosen, kind.to_string());
+        let label = ui.selectable_label(chosen, kind.title());
         label.on_hover_text(plain(kind.row().about)).clicked()
     })
 }
@@ -139,13 +155,13 @@ mod tests {
     use super::*;
     use clap::ValueEnum;
 
-    fn listed<T: Copy + Display>(groups: &[(&str, impl AsRef<[T]>)]) -> Vec<String> {
+    fn listed<T: Copy + std::fmt::Display>(groups: &[(&str, impl AsRef<[T]>)]) -> Vec<String> {
         let mut names: Vec<String> = groups.iter().flat_map(|(_, g)| g.as_ref().iter()).map(T::to_string).collect();
         names.sort();
         names
     }
 
-    fn sorted<T: Display>(values: &[T]) -> Vec<String> {
+    fn sorted<T: std::fmt::Display>(values: &[T]) -> Vec<String> {
         let mut names: Vec<String> = values.iter().map(T::to_string).collect();
         names.sort();
         names

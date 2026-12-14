@@ -164,6 +164,41 @@ fn write_name(value: &impl ValueEnum, f: &mut Formatter<'_>) -> Result {
     f.write_str(value.get_name())
 }
 
+/// Words kept upper case in a title.
+const ACRONYMS: [&str; 4] = ["bfs", "dfs", "ida", "bsp"];
+
+/// A name as people read it, from its id: each word capitalised, `-` turned into spaces, and
+/// acronyms upper case. `a-star` → `A Star`, `bidirectional-bfs` → `Bidirectional BFS`.
+pub(crate) fn title_case(id: &str) -> String {
+    id.split('-')
+        .map(|word| {
+            if ACRONYMS.contains(&word) {
+                return word.to_uppercase();
+            }
+            let mut chars = word.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().chain(chars).collect())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<String>>()
+        .join(" ")
+}
+
+impl GeneratorKind {
+    /// The name shown in the app; `Display` gives the id the CLI reads.
+    pub(crate) fn title(&self) -> String {
+        title_case(&self.to_string())
+    }
+}
+
+impl SolverKind {
+    /// The name shown in the app; `Display` gives the id the CLI reads.
+    pub(crate) fn title(&self) -> String {
+        title_case(&self.to_string())
+    }
+}
+
 impl Display for GeneratorKind {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         write_name(self, f)
@@ -173,5 +208,36 @@ impl Display for GeneratorKind {
 impl Display for SolverKind {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         write_name(self, f)
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+    use crate::cli::ArgHeuristic;
+
+    #[test]
+    fn every_procedure_and_heuristic_has_a_title_in_words() {
+        let check = |titles: Vec<String>| {
+            for title in &titles {
+                assert!(!title.is_empty() && !title.contains('-'), "{title}");
+                assert!(title.split(' ').all(|word| word.starts_with(|c: char| c.is_uppercase())), "{title}");
+            }
+            let mut unique = titles.clone();
+            unique.sort();
+            unique.dedup();
+            assert_eq!(unique.len(), titles.len(), "{titles:?}");
+        };
+        check(GeneratorKind::value_variants().iter().map(GeneratorKind::title).collect());
+        check(SolverKind::value_variants().iter().map(SolverKind::title).collect());
+        check(ArgHeuristic::value_variants().iter().map(ArgHeuristic::title).collect());
+        assert_eq!(SolverKind::AStar.title(), "A Star");
+        assert_eq!(SolverKind::IdaStar.title(), "IDA Star");
+        assert_eq!(SolverKind::Bfs.title(), "BFS");
+        assert_eq!(SolverKind::BidirectionalBfs.title(), "Bidirectional BFS");
+        assert_eq!(SolverKind::GreedyBestFirst.title(), "Greedy Best First");
+        assert_eq!(SolverKind::WeightedAStar.title(), "Weighted A Star");
+        assert_eq!(ArgHeuristic::Hex.title(), "Hex");
+        assert_eq!(GeneratorKind::Bsp.title(), "BSP");
     }
 }

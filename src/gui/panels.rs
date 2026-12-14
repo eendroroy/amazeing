@@ -295,7 +295,7 @@ impl App {
     /// generator that heads for the goal needs one picked.
     pub(super) fn build_refusal(&self) -> Option<String> {
         let options = self.forms.create.options();
-        let generator = options.generator;
+        let generator = options.generator.title();
         let session = self
             .session
             .as_ref()
@@ -305,19 +305,19 @@ impl App {
                 return Some("A run is in progress; Reset stops it.".to_owned());
             }
             let sources = session.selection.sources.len().max(1);
-            if let Some(reason) = generator.refusal(&session.canvas.maze, sources) {
+            if let Some(reason) = options.generator.refusal(&session.canvas.maze, sources) {
                 return Some(format!("{generator} {reason}."));
             }
         }
         // The picks belong to the grid made from these settings.
         let Some(session) = session else {
-            let needs = generator.needs_destination();
+            let needs = options.generator.needs_destination();
             return needs.then(|| {
                 format!("{generator} heads for a goal: change the shape or size for a blank grid, then pick one.")
             });
         };
         let Some(goal) = session.selection.destination else {
-            let needs = generator.needs_destination();
+            let needs = options.generator.needs_destination();
             return needs.then(|| format!("{generator} heads for a goal: pick one with the Goal tool."));
         };
         session
@@ -390,7 +390,7 @@ impl App {
             maze_code::encode(create, &starts, goal)
         });
         if let Some(reason) = options.generator.refusal(&session.canvas.maze, session.selection.sources.len()) {
-            self.prompts.error = Some(format!("{} {reason}.", options.generator));
+            self.prompts.error = Some(format!("{} {reason}.", options.generator.title()));
         } else if animate {
             session.animate_generate(options, code);
         } else {
@@ -612,7 +612,8 @@ impl App {
                 ui.end_row();
                 for (index, (solver, report)) in session.view.compared.iter().enumerate() {
                     let place = race.and_then(|race| race.lanes.get(index)?.place);
-                    let name = place.map_or(solver.to_string(), |place| format!("{place}. {solver}"));
+                    let title = solver.title();
+                    let name = place.map_or(title.clone(), |place| format!("{place}. {title}"));
                     // Long solver names must not widen the panel.
                     ui.add_sized([80.0, 18.0], egui::Label::new(&name).truncate())
                         .on_hover_text(name);
@@ -650,13 +651,13 @@ impl App {
         let first = &solvers[0];
         ui.horizontal(|ui| {
             ui.label("Overlay");
-            let shown = choice.map_or("Off".to_owned(), |with| solvers[with].to_string());
+            let shown = choice.map_or("Off".to_owned(), |with| solvers[with].title());
             egui::ComboBox::from_id_salt("overlay")
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
                     ui.selectable_value(&mut choice, None, "Off");
                     for (with, solver) in solvers.iter().enumerate().skip(1) {
-                        ui.selectable_value(&mut choice, Some(with), solver.to_string());
+                        ui.selectable_value(&mut choice, Some(with), solver.title());
                     }
                 })
                 .response
@@ -709,7 +710,7 @@ impl App {
                     let table = egui::Grid::new("statistics table").striped(true).show(ui, |ui| {
                         ui.strong("");
                         for (solver, _) in &session.view.compared {
-                            ui.strong(solver.to_string());
+                            ui.strong(solver.title());
                         }
                         ui.end_row();
                         // What a run found is held back while it is watched; what the maze holds is not.

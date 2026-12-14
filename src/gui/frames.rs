@@ -873,7 +873,7 @@ fn the_statistics_window_is_wide_enough_for_every_solver() {
         .position(|(text, ..)| text == "Statistics")
         .expect("the window is open");
     for (solver, _) in &app.session.as_ref().unwrap().view.compared {
-        let name = solver.to_string();
+        let name = solver.title();
         let shown = texts[title..].iter().find(|(text, ..)| *text == name);
         assert!(shown.is_some_and(|&(_, _, whole)| whole), "{name} is cut off: {shown:?}");
     }
@@ -918,12 +918,16 @@ fn each_compared_solver_runs_with_its_own_heuristic() {
     // A picker for each solver that takes a heuristic, and none for bfs.
     assert_eq!(shown("Heuristic"), 2);
     let compared = &app.session.as_ref().unwrap().view.compared;
-    let names: Vec<String> = compared.iter().map(|(contender, _)| contender.to_string()).collect();
-    assert_eq!(names, ["a-star (landmarks)", "a-star (dijkstra)", "bfs"]);
+    let names: Vec<String> = compared.iter().map(|(contender, _)| contender.title()).collect();
+    assert_eq!(names, ["A Star (Landmarks)", "A Star (Dijkstra)", "BFS"]);
     // Both find a shortest route; landmarks looks at fewer cells to do it.
     let (guided, blind) = (&compared[0].1, &compared[1].1);
     assert_eq!(guided.path.len(), blind.path.len());
     assert!(guided.visited < blind.visited, "{} against {}", guided.visited, blind.visited);
+    // The statistics table names them so.
+    app.window = Some(Window::Statistics);
+    let texts = window.texts(&mut app);
+    assert!(texts.iter().any(|(text, ..)| text == "A Star (Landmarks)"));
 
     // Changing a compared solver's heuristic runs it again.
     app.forms.compare[0].heuristic = ArgHeuristic::Auto;

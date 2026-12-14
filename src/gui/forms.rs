@@ -388,7 +388,7 @@ impl SolveForm {
         let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT).text("Weight");
         let changed = ui.add(slider).changed();
         if unguided {
-            ui.weak("No effect with the dijkstra heuristic.");
+            ui.weak("No effect with the Dijkstra heuristic.");
         }
         changed
     }
@@ -461,6 +461,17 @@ impl Contender {
     }
 }
 
+impl Contender {
+    /// The name shown in the app, such as `A Star (Manhattan)`; `Display` gives the ids, for file names.
+    pub(super) fn title(&self) -> String {
+        if self.solver.row().heuristic {
+            format!("{} ({})", self.solver.title(), self.heuristic.title())
+        } else {
+            self.solver.title()
+        }
+    }
+}
+
 impl From<SolverKind> for Contender {
     fn from(solver: SolverKind) -> Self {
         Self {
@@ -505,17 +516,17 @@ fn heuristic_picker(
         .iter()
         .partition(|option| shape.is_none_or(|shape| option.safe_on(&shape)));
     egui::ComboBox::new(id, "Heuristic")
-        .selected_text(heuristic.to_string())
+        .selected_text(heuristic.title())
         .height(LIST_HEIGHT)
         .show_ui(ui, |ui| {
             for option in safe {
-                ui.selectable_value(heuristic, option.clone(), option.to_string());
+                ui.selectable_value(heuristic, option.clone(), option.title());
             }
             if let (Some(shape), false) = (shape, unsafe_here.is_empty()) {
                 ui.separator();
                 ui.weak(format!("May overestimate on {shape}"));
                 for option in unsafe_here {
-                    ui.selectable_value(heuristic, option.clone(), option.to_string());
+                    ui.selectable_value(heuristic, option.clone(), option.title());
                 }
             }
         });
@@ -528,7 +539,8 @@ fn heuristic_picker(
 /// Says when `heuristic` may overestimate on `shape`, so routes it guides may not be the cheapest.
 fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: &UnitShape) {
     if !heuristic.safe_on(shape) {
-        ui.weak(format!("{heuristic} may overestimate on {shape}: routes may not be the cheapest."));
+        let name = heuristic.title();
+        ui.weak(format!("{name} may overestimate on {shape}: routes may not be the cheapest."));
     }
 }
 
