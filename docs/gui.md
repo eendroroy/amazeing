@@ -100,8 +100,8 @@ presets and recording file names keep too.
    | `a-star` | Heuristic, Jumble, Weighting |
 
    `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `spiral` and `unicursal` work only on
-   square and octagon grids without a mask, from a single source, which decides which rows and columns hold the rooms.
-   `cellular` and `mazectric` need a square or octagon grid.
+   square grids without a mask, from a single source, which decides which rows and columns hold the rooms.
+   `cellular` and `mazectric` need a square grid.
 
 3. Optionally set the **Routes and loops** and **Ground** groups. Each heading shows a **Defaults** link when
    something in it differs, which sets that group back. **Extra loops** opens some alternative routes (the

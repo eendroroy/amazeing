@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+### Removed
+
+- The `octagon` shape: its diagonal sides never touched another cell, so it made the same mazes as `square`. Files,
+  maze codes and presets that name it open as `square`.
+
 ### Changed
 
+- Shape families are **Regular**, **Bricks and weaves**, **Tilings**, **Pentagons and duals** and **Round and
+  irregular**, the same in the app and the README.
+- `octagon-square` and `cairo` are drawn from their polygon tilings. Every maze file opens as before, and `cairo`
+  draws as before; `octagon-square` has slightly smaller squares and a narrower margin, and the same seed builds a
+  different maze on it.
 - **Ripple** pulses slower: a ring starts at most once a second (was every third of a second) and spreads more
   slowly over 3 seconds.
 - Stronger effects: **Trail** lasts two seconds and stays bright longer before it fades; **Pop** takes 0.6 seconds

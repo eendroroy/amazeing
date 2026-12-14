@@ -34,27 +34,27 @@ Starting from the same shape, size, mask, sources, settings and seed gives the s
 | [`loop-erased-walk`](#loop-erased-walk) | `lew` | Walks that drop their own loops | |
 | [`beam-search`](#beam-search) | `bs` | Growth pulled towards a destination | |
 | [`a-star`](#a-star) | `a` | Growth guided by cost and heuristic | Needs a destination |
-| [`recursive-division`](#recursive-division) | `rd` | Straight walls and rooms | Square and octagon grids, no mask, one source |
-| [`sidewinder`](#sidewinder) | `sw` | Runs joined upwards | Square and octagon grids, no mask, one source |
-| [`binary-tree`](#binary-tree) | `bt` | Each room leads up or left | Square and octagon grids, no mask, one source |
-| [`eller`](#eller) | `el` | Row by row, with sets | Square and octagon grids, no mask, one source |
-| [`aldous-broder`](#aldous-broder) | `ab` | Unbiased, by a random walk | Square and octagon grids, no mask, one source |
-| [`wilson`](#wilson) | `wi` | Unbiased, by loop-erased walks | Square and octagon grids, no mask, one source |
+| [`recursive-division`](#recursive-division) | `rd` | Straight walls and rooms | Square grids, no mask, one source |
+| [`sidewinder`](#sidewinder) | `sw` | Runs joined upwards | Square grids, no mask, one source |
+| [`binary-tree`](#binary-tree) | `bt` | Each room leads up or left | Square grids, no mask, one source |
+| [`eller`](#eller) | `el` | Row by row, with sets | Square grids, no mask, one source |
+| [`aldous-broder`](#aldous-broder) | `ab` | Unbiased, by a random walk | Square grids, no mask, one source |
+| [`wilson`](#wilson) | `wi` | Unbiased, by loop-erased walks | Square grids, no mask, one source |
 | [`growing-forest`](#growing-forest) | `gf` | Many trees that merge | |
-| [`cellular`](#cellular-and-mazectric) | `ca` | Automaton, with loops | Square and octagon grids |
-| [`mazectric`](#cellular-and-mazectric) | `mz` | Automaton, longer corridors | Square and octagon grids |
-| [`spiral`](#spiral) | `sp` | One winding corridor | Square and octagon grids, no mask, one source |
-| [`unicursal`](#unicursal) | `uc` | One path with no junctions | Square and octagon grids, no mask, one source, at least 4 by 4 |
-| [`houston`](#houston) | `ho` | Unbiased, quicker than `aldous-broder` | Square and octagon grids, no mask, one source |
-| [`gradient`](#gradient) | `gr` | Corridors leaning to one corner | Square and octagon grids, no mask, one source |
-| [`edge-kruskal`](#edge-kruskal) | `ek` | Kruskal's method on the rooms | Square and octagon grids, no mask, one source |
-| [`fractal`](#fractal) | `fr` | Mazes made of smaller mazes | Square and octagon grids, no mask, one source |
-| [`bsp`](#bsp) | `bp` | Open chambers joined by passages | Square and octagon grids, no mask, one source |
+| [`cellular`](#cellular-and-mazectric) | `ca` | Automaton, with loops | Square grids |
+| [`mazectric`](#cellular-and-mazectric) | `mz` | Automaton, longer corridors | Square grids |
+| [`spiral`](#spiral) | `sp` | One winding corridor | Square grids, no mask, one source |
+| [`unicursal`](#unicursal) | `uc` | One path with no junctions | Square grids, no mask, one source, at least 4 by 4 |
+| [`houston`](#houston) | `ho` | Unbiased, quicker than `aldous-broder` | Square grids, no mask, one source |
+| [`gradient`](#gradient) | `gr` | Corridors leaning to one corner | Square grids, no mask, one source |
+| [`edge-kruskal`](#edge-kruskal) | `ek` | Kruskal's method on the rooms | Square grids, no mask, one source |
+| [`fractal`](#fractal) | `fr` | Mazes made of smaller mazes | Square grids, no mask, one source |
+| [`bsp`](#bsp) | `bp` | Open chambers joined by passages | Square grids, no mask, one source |
 | [`ant`](#ant) | `an` | Several corridors growing at once | |
 | [`drunkards-walk`](#drunkards-walk) | `dw` | A cave dug by a wanderer | |
 
 `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`,
-`edge-kruskal`, `fractal`, `bsp`, `spiral` and `unicursal` link **rooms** on every other row and column of a square or octagon grid. `cellular` and `mazectric` need such a grid too,
+`edge-kruskal`, `fractal`, `bsp`, `spiral` and `unicursal` link **rooms** on every other row and column of a square grid. `cellular` and `mazectric` need such a grid too,
 but accept masks and several sources. The others work on every shape and accept several **sources**. These may grow separate areas
 that do not connect, and choosing a destination does not guarantee that it can be reached.
 
@@ -399,11 +399,11 @@ A heuristic estimates the distance left to the destination. It is **safe** when 
 | `landmarks` | `l` | The cheapest costs from up to 8 far-apart cells, walls and terrain included, or `auto` where larger | Every shape |
 | `geometric` | `g` | Straight line between cell centres, over the longest step between two neighbours' centres | Every shape |
 | `dijkstra` (default for generators) | `d` | Always zero | Every shape |
-| `manhattan` | `m` | Row difference plus column difference | `square`, `octagon` |
-| `euclidean` | `e` | Straight line | `square`, `octagon` |
-| `chebyshev` | `c` | The larger of the two differences | `triangle`, `square`, `rhombus`, `hexagon`, `octagon`, `brick`, `cairo`, `elongated-triangular`, `trihexagonal`, `snub-square`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal`, `kisrhombille` |
-| `octile` | `o` | Diagonal-move distance | `square`, `octagon` |
-| `hex` | `x` | Steps on a hexagon grid | `square`, `rhombus`, `hexagon`, `octagon`, `brick`, `cairo`, `elongated-triangular`, `tetrakis-square` |
+| `manhattan` | `m` | Row difference plus column difference | `square` |
+| `euclidean` | `e` | Straight line | `square` |
+| `chebyshev` | `c` | The larger of the two differences | `triangle`, `square`, `rhombus`, `hexagon`, `brick`, `cairo`, `elongated-triangular`, `trihexagonal`, `snub-square`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal`, `kisrhombille` |
+| `octile` | `o` | Diagonal-move distance | `square` |
+| `hex` | `x` | Steps on a hexagon grid | `square`, `rhombus`, `hexagon`, `brick`, `cairo`, `elongated-triangular`, `tetrakis-square` |
 
 The safe shapes are checked by a test on open grids of several sizes: walls only lengthen routes and terrain costs at
 least one step, so a heuristic safe on the open grid is safe in every maze of that shape. On a shape the heuristic is
@@ -416,7 +416,7 @@ longer promised. On `octagon-square`, `herringbone`, `rhombitrihexagonal`, `snub
 heuristics that do not look at the walls, `auto` is at least as close to the true distance as any that is safe on the
 shape, so it does least work:
 
-- On square and octagon grids it is `manhattan`, and on hexagon and brick grids `hex`, both exact on an open grid.
+- On square grids it is `manhattan`, and on hexagon and brick grids `hex`, both exact on an open grid.
 - On the other repeating shapes it counts the steps between the two cells on a larger open grid of the same shape,
   worked out once per shape and size (a few milliseconds) and reused. The maze's grid sits inside that grid with the
   same neighbours, so no route in the maze is shorter; on an open grid it is exact.
@@ -440,7 +440,7 @@ How close each heuristic comes to the true distance, on average, on an open grid
 
 | Shape | Strongest safe heuristic | Strength |
 |---|---|---|
-| `square`, `octagon` | `manhattan` (= `auto`) | 1.00 |
+| `square` | `manhattan` (= `auto`) | 1.00 |
 | `hexagon`, `brick` | `hex` (= `auto`) | 1.00 |
 | Every other repeating shape | `auto` | 1.00 (`chebyshev` 0.56–0.83, `hex` 0.68–0.95 where safe) |
 | `circular` | `auto` | 0.71 |

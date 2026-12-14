@@ -221,7 +221,8 @@ Generators, solvers and heuristics show as titles: the id's words capitalised an
 (`a-star` → **A Star**, `bidirectional-bfs` → **Bidirectional BFS**); a solver with a heuristic reads
 **A Star (Manhattan)**. Maze codes, presets and file names keep the ids. Shapes keep their ids.
 
-Headed groups, top to bottom: **Maze** (Shape picker with pictures · Size, rows × columns, then **Fill**) ·
+Headed groups, top to bottom: **Maze** (Shape picker with pictures, grouped as Regular, Bricks and weaves, Tilings, Pentagons and duals, Round and
+irregular · Size, rows × columns, then **Fill**) ·
 **Method** (grouped picker; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
 Seed with **Keep**) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse) · **Ground** (Terrain,
 Outline: **Choose…** opens a PNG file dialog, then the file name and **Remove**) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.
