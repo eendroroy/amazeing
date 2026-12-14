@@ -21,11 +21,11 @@ const RIPPLE_REACH: f32 = 0.25;
 /// How wide a ripple's ring is, as a share of the canvas's shorter side.
 const WAVELENGTH: f32 = 0.08;
 /// How long the ripple a newly reached cell starts lasts, in seconds of the run.
-pub(crate) const PULSE_SECONDS: f32 = 1.2;
-/// The least time between two ripples starting, in seconds of the run: a third of a second, so no
-/// cell brightens more than three times a second (WCAG 2.3.1), and a fast run does not set off a
-/// ripple on every cell.
-pub(crate) const PULSE_GAP: f32 = 1.0 / 3.0 + 0.001;
+pub(crate) const PULSE_SECONDS: f32 = 2.0;
+/// The least time between two ripples starting, in seconds of the run: 0.6 seconds, a slow pulse,
+/// well under three brightenings a second (WCAG 2.3.1), and a fast run does not set off a ripple on
+/// every cell.
+pub(crate) const PULSE_GAP: f32 = 0.6;
 /// The most ripples running at once: as many as can start within a ripple's life.
 pub(crate) const MOST_PULSES: usize = 4;
 /// How long the burst along the route takes when a solve ends, in
@@ -36,7 +36,7 @@ const FINALE_BAND: f32 = 0.15;
 /// How much of the bright colour the middle of that band takes, at strength 1.
 const FINALE_PEAK: f32 = 0.7;
 /// How fast ripples travel, in shares of the canvas's shorter side per second.
-const RIPPLE_SPEED: f32 = 0.2;
+const RIPPLE_SPEED: f32 = 0.12;
 /// How far the shape ripple pushes cells at its crest, as a share of the canvas's shorter side.
 const RIPPLE_PUSH: f32 = 0.006;
 /// The shape ripple never pushes a cell further than this share of a cell.
@@ -498,7 +498,7 @@ mod tests {
         let crest = |age: f32| age * sizes.speed;
         assert!(ring(crest(0.1), 0.1, &sizes) > ring(crest(0.1) + 20.0, 0.1, &sizes));
         assert!(ring(crest(0.3), 0.3, &sizes) < ring(crest(0.1), 0.1, &sizes), "older rings are fainter");
-        assert_eq!(ring(0.0, 0.3, &sizes), 0.0, "the ring has left its middle");
+        assert_eq!(ring(0.0, 0.5, &sizes), 0.0, "the ring has left its middle");
         assert_eq!(ring(crest(0.7), PULSE_SECONDS + 0.1, &sizes), 0.0);
         assert!(ring_reach(&sizes) <= sizes.ripple);
     }
