@@ -188,7 +188,7 @@ impl App {
                 .step_by(0.5)
                 .text("Thickness"),
         )
-        .on_hover_text("How thick thin walls are, in pixels at 100% zoom")
+        .on_hover_text("How thick thin walls are, as exports draw them")
         .on_disabled_hover_text("Needs thin walls");
     }
 

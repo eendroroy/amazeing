@@ -12,8 +12,7 @@
 - The app names generators, solvers and heuristics in words: **A Star**, **BFS**, **IDA Star**, **Greedy Best
   First**, **A Star (Manhattan)**. The command line, maze codes, presets and file names keep the ids.
 - 100% zoom draws a cell about 15 points across on every shape, so a 45 × 56 hexagon maze fits a typical window at
-  about 100% rather than 46%. Wall **Thickness** is in points at that zoom, so thin walls on shapes with large cells
-  are drawn thicker than before.
+  about 100% rather than 46%. What is drawn is unchanged; only the zoom shown is.
 - **Alternate routes** works together with **Extra loops** and **Braid**: the routes are set first, then loops and
   braiding go only where they add no route between the ends. With either set, 0 alternate routes still means no
   limit. The message row says when the routes left fewer loops or braided dead ends than asked for.

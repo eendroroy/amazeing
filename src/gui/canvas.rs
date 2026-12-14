@@ -1222,12 +1222,12 @@ impl Canvas {
         Some(mesh)
     }
 
-    /// A bar `width` points thick at 100% zoom along every thin wall, and at least a point thick,
-    /// moved and lit as the light moves and lights its cell.
+    /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved and
+    /// lit as the light moves and lights its cell. Exports use the same units, so they match.
     fn build_walls(&self, origin: Pos2, width: f32, lit: Option<&Lit>) -> Mesh {
         let mut mesh = Mesh::default();
         let Some(thin) = &self.thin else { return mesh };
-        let width = (width * self.zoom()).max(1.0);
+        let width = (width * self.view.scale).max(1.0);
         let plain = color(self.scheme.color_block);
         let ambient = lit.map_or(1.0, Lit::ambient);
         for (index, segments) in thin.walls.iter().enumerate() {
@@ -1792,11 +1792,7 @@ mod tests {
         let after = canvas.walls_shape(Pos2::ZERO, &thick, None).unwrap();
         assert!(!Arc::ptr_eq(&before, &after));
         let across = |mesh: &Mesh| mesh.vertices[0].pos.distance(mesh.vertices[3].pos);
-        // Thicknesses are in points at 100% zoom.
-        let zoom = canvas.zoom();
-        assert!(
-            (across(&before) - walls::WALL_WIDTH * zoom).abs() < 0.01 && (across(&after) - 7.0 * zoom).abs() < 0.01
-        );
+        assert!((across(&before) - walls::WALL_WIDTH).abs() < 0.01 && (across(&after) - 7.0).abs() < 0.01);
 
         // A solver's marks change no wall, so the bars on screen are kept.
         let bars = canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap();

@@ -322,8 +322,8 @@ The view panel holds these, in four sections:
 - **Walls ▸ Perimeter** draws the maze's border.
 - **Walls ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
   theme's wall colour; wall cells are left out. Clicks still pick cells, wall cells included. The SVG, GIF and PNG
-  exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 pixels at 100% zoom
-  (3 by default).
+  exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 in the
+  shape's own units, as the exports draw them (3 by default).
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
 - **Effects:** shown while an animation runs. Every control always shows; four modes decide which are enabled, and
   a control a mode disables is turned off. **None** disables them all. **Calm** enables the torch and the effects
