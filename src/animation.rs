@@ -172,6 +172,8 @@ struct Lane<'a> {
     route_place: Vec<f32>,
     /// Each cell's open neighbours, for the frontier.
     neighbours: Vec<Vec<usize>>,
+    /// How strongly Beacon's halo shows on each cell.
+    halo: Vec<f32>,
 }
 
 /// What the effects of every lane are drawn on: the cells' centres and the effects' sizes.
@@ -207,6 +209,13 @@ impl<'a> Lane<'a> {
         scheme: &'a ColorScheme,
     ) -> Self {
         let mut colors = cell_colors(maze, scheme, &[], &vec![]);
+        let (grid, cols) = (maze.grid(), maze.cols());
+        let open = |cell: usize| maze.data[cell / cols][cell % cols] == OPEN;
+        let neighbours: Vec<Vec<usize>> = (0..maze.rows() * cols)
+            .map(|cell| grid.neighbours(cell).into_iter().filter(|&next| open(next)).collect())
+            .collect();
+        let ends = [source.row * cols + source.col, destination.row * cols + destination.col];
+        let halo = effects::halo(neighbours.len(), &ends, |cell| neighbours[cell].clone());
         colors[source.row][source.col] = scheme.color_source;
         colors[destination.row][destination.col] = scheme.color_destination;
         Self {
@@ -228,26 +237,14 @@ impl<'a> Lane<'a> {
             routed_at: None,
             route_at: vec![],
             route_place: vec![],
-            neighbours: {
-                let (grid, cols) = (maze.grid(), maze.cols());
-                let open = |cell: usize| maze.data[cell / cols][cell % cols] == OPEN;
-                (0..maze.rows() * cols)
-                    .map(|cell| grid.neighbours(cell).into_iter().filter(|&next| open(next)).collect())
-                    .collect()
-            },
+            neighbours,
+            halo,
         }
     }
 
     /// Whether the cell at `index` is among those reached by the latest frame.
     fn is_recent(&self, index: usize) -> bool {
         self.recent.iter().any(|node| node.row * self.cols + node.col == index)
-    }
-
-    /// Whether the cell at `index` is an open cell beside the start or the goal.
-    fn beside_an_end(&self, index: usize) -> bool {
-        [self.ends.0, self.ends.1]
-            .iter()
-            .any(|end| self.neighbours[end.row * self.cols + end.col].contains(&index))
     }
 
     /// Whether the cell at `index` has an open cell beside it that the run has not reached.
@@ -394,9 +391,10 @@ impl Lane<'_> {
             if let Some(breath) = chosen.beacon
                 && running
                 && !pinned
-                && self.beside_an_end(index)
+                && self.halo[index] > 0.0
             {
-                let amount = effects::beacon(frame as f32 * FRAME_SECONDS, breath == Breath::Still, sizes);
+                let amount =
+                    self.halo[index] * effects::beacon(frame as f32 * FRAME_SECONDS, breath == Breath::Still, sizes);
                 fill = effects::mix(fill, bright, amount);
             }
             if chosen.trail

@@ -296,11 +296,36 @@ fn breathe(peak: f32, hertz: f32, dip: f32, time: f32, still: bool) -> f32 {
 }
 
 /// How much of the bright colour Beacon's halo takes at its brightest, at strength 1.
-const BEACON_PEAK: f32 = 0.55;
+const BEACON_PEAK: f32 = 0.8;
 /// How often the halo breathes, in times a second: slow, far below three flashes a second.
 const BEACON_HERTZ: f32 = 0.5;
 /// How far the halo dims between breaths, as a share of its brightest.
-const BEACON_DIP: f32 = 0.4;
+const BEACON_DIP: f32 = 0.25;
+/// How strongly the halo's outer ring shows, as a share of its inner ring.
+const BEACON_OUTER: f32 = 0.5;
+
+/// How strongly Beacon's halo shows on each of `cells` cells around the `ends`, given each cell's
+/// open `neighbours`: fully on the open cells beside an end, at half on those beside them, and
+/// never on the ends themselves.
+pub(crate) fn halo(cells: usize, ends: &[usize], neighbours: impl Fn(usize) -> Vec<usize>) -> Vec<f32> {
+    let mut halo = vec![0.0; cells];
+    let inner: Vec<usize> = ends
+        .iter()
+        .flat_map(|&end| neighbours(end))
+        .filter(|next| !ends.contains(next))
+        .collect();
+    for &cell in &inner {
+        for next in neighbours(cell) {
+            if !ends.contains(&next) && halo[next] == 0.0 {
+                halo[next] = BEACON_OUTER;
+            }
+        }
+    }
+    for &cell in &inner {
+        halo[cell] = 1.0;
+    }
+    halo
+}
 
 /// How much of the bright colour Beacon's halo gives a cell at `time` seconds: steady when `still`,
 /// otherwise breathing slowly.
@@ -434,6 +459,27 @@ mod tests {
         const { assert!(FRONTIER_HERTZ <= 3.0) };
         assert_eq!(frontier(0.3, true, &sizes), frontier(1.7, true, &sizes));
         const { assert!(FRONTIER_INSET < 1.0) };
+    }
+
+    #[test]
+    fn the_beacon_stays_strong_between_breaths() {
+        let sizes = sizes();
+        let (bright, dim) = (beacon(0.0, false, &sizes), beacon(1.0 / BEACON_HERTZ / 2.0, false, &sizes));
+        assert!(dim >= 0.6 * bright - 1e-6, "{dim} of {bright}");
+        assert!(bright > trail(0.5, &sizes) * 0.8);
+    }
+
+    #[test]
+    fn the_halo_has_two_rings_and_spares_the_ends() {
+        // A row of seven cells, the ends at 0 and 6.
+        let row = |cell: usize| {
+            [cell.checked_sub(1), (cell < 6).then_some(cell + 1)]
+                .into_iter()
+                .flatten()
+                .collect()
+        };
+        let halo = halo(7, &[0, 6], row);
+        assert_eq!(halo, [0.0, 1.0, BEACON_OUTER, 0.0, BEACON_OUTER, 1.0, 0.0]);
     }
 
     #[test]

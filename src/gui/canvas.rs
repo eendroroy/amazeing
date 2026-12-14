@@ -118,7 +118,7 @@ pub(super) struct Canvas {
     ends: Vec<(Node, Pin, f64)>,
     /// The open cells beside the start or the goal, where Beacon's halo shows, and the cells of
     /// the ends it was worked out for.
-    halo: (Vec<bool>, Vec<usize>),
+    halo: (Vec<f32>, Vec<usize>),
     /// The run's clock, in seconds: it stands still while the run is paused. Marks applied now
     /// arrive at this time.
     clock: f32,
@@ -848,14 +848,13 @@ impl Canvas {
     fn refresh_halo(&mut self, ends: Vec<usize>) {
         let cols = self.maze.cols();
         let grid = self.maze.grid();
-        let mut halo = vec![false; self.marks.len()];
-        for &end in &ends {
-            for next in grid.neighbours(end) {
-                if !ends.contains(&next) && self.maze.data[next / cols][next % cols] != BLOCK {
-                    halo[next] = true;
-                }
-            }
-        }
+        let open = |cell: usize| {
+            grid.neighbours(cell)
+                .into_iter()
+                .filter(|&next| self.maze.data[next / cols][next % cols] != BLOCK)
+                .collect()
+        };
+        let halo = effects::halo(self.marks.len(), &ends, open);
         self.halo = (halo, ends);
     }
 
@@ -1159,9 +1158,12 @@ impl Canvas {
         if along.pop {
             scale = effects::pop(lit.light.motion - self.born[index], sizes);
         }
-        if along.beacon && self.halo.0.get(index) == Some(&true) {
+        if along.beacon
+            && let Some(&ring) = self.halo.0.get(index).filter(|&&ring| ring > 0.0)
+        {
             let still = lit.effects.effects.calm;
-            fill = Some(effects::mix(own(fill), bright, effects::beacon(lit.light.motion, still, sizes)));
+            let amount = ring * effects::beacon(lit.light.motion, still, sizes);
+            fill = Some(effects::mix(own(fill), bright, amount));
         }
         // These come and go with the run.
         let fade = lit.light.fade;
@@ -2120,7 +2122,7 @@ mod tests {
     }
 
     #[test]
-    fn the_beacon_lights_the_open_cells_around_the_ends_only() {
+    fn the_beacon_lights_two_rings_of_open_cells_around_the_ends_only() {
         let effects = EffectOptions::from_args(&[ArgEffect::Beacon], 1.0);
         let (mut canvas, light) = along_canvas();
         let (start, goal) = (canvas.node(0, 0).unwrap(), canvas.node(10, 10).unwrap());
@@ -2128,8 +2130,17 @@ mod tests {
         let plain = canvas.mesh(Pos2::ZERO);
         let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
-        let around: std::collections::BTreeSet<usize> = [1, 20, 190, 209, 211, 230].into();
+        let inner = [1, 20, 190, 209, 211, 230];
+        let outer = [2, 21, 40, 170, 189, 191, 208, 212, 229, 231, 250];
+        let around: std::collections::BTreeSet<usize> = inner.into_iter().chain(outer).collect();
         assert_eq!(changed(&canvas, &plain, &drawn), around, "never the ends themselves");
+        let tint = |index: usize| {
+            let world = canvas.world.as_ref().unwrap();
+            let start = world.cells[index].0 as usize;
+            let (a, b) = (plain.vertices[start].color, drawn.vertices[start].color);
+            (a.r().abs_diff(b.r()) as u32) + (a.g().abs_diff(b.g()) as u32) + (a.b().abs_diff(b.b()) as u32)
+        };
+        assert!(tint(1) > tint(2), "the outer ring is fainter");
     }
 
     #[test]
