@@ -75,6 +75,7 @@ line tool and a Rust library.
 | FR-GEN-9 | Build shows extra loops, braid, sparse, terrain share, outline image and per-generator settings in headed groups, none folded; a changed group offers **Defaults** to reset it. | Should | M |
 | FR-GEN-10 | A generator that takes a heuristic shows the heuristic picker directly under **Method**. Only heuristics that keep seeds repeatable are offered. | Should | M |
 | FR-GEN-11 | **Generate** shows the result at once; **Watch** shows it being built. | Must | M |
+| FR-GEN-14 | While a build is watched, playing or paused, its settings lock: the Build form, **Generate**, presets, opening a maze or code, and the drawing tools are disabled, with the reason, until the build ends or **Reset**. A build drawn with **Generate** never locks them. | Should | T |
 | FR-GEN-12 | An outline image (PNG) can shape the maze: dark pixels are inside. | May | T |
 | FR-GEN-13 | A maze made from a plain grid has a **maze code**: shape, size and method, then the seed, the starts, a picked goal and the options that differ from their defaults, split by `;`. Making a maze from its code gives the same maze. A typed code that cannot be read says why and changes nothing. | Should | T |
 

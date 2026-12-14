@@ -2,7 +2,7 @@
 
 use super::canvas::{self, PIN_RADIUS};
 use super::menus::{Tool, Window};
-use super::{App, Launch, Options, Tab, settings};
+use super::{App, Launch, Options, Tab, panels, settings};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind, farthest_from};
 use crate::geometry::walls;
 use crate::gui::lighting::{self, EffectMode};
@@ -1486,4 +1486,75 @@ fn jumble_shows_only_for_a_generator_that_takes_a_heuristic() {
     };
     assert!(jumble(GeneratorKind::AStar));
     assert!(!jumble(GeneratorKind::Dfs));
+}
+
+/// An app watching a 9 × 9 square maze being built, slowly enough that it is still going.
+fn watching() -> (Window_, App) {
+    let mut window = Window_::sized(1200.0, 1600.0);
+    let mut app = app();
+    (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 9, 9);
+    app.new_grid();
+    app.pick_end((0, 0), false);
+    app.forms.speed = 1.0;
+    app.generate_maze(true);
+    window.settle(&mut app, 2);
+    assert!(app.build_watched());
+    (window, app)
+}
+
+#[test]
+fn a_watched_build_locks_the_maze_settings_until_it_ends_or_is_reset() {
+    let (mut window, mut app) = watching();
+    let texts = window.texts(&mut app);
+    assert!(texts.iter().any(|(text, ..)| text == panels::LOCKED), "the hint row says why");
+    // A click on the shape picker opens nothing.
+    let shape = texts.iter().find(|(text, ..)| text == "square").unwrap().1.center();
+    window.click(&mut app, shape, egui::Modifiers::NONE);
+    window.settle(&mut app, 1);
+    assert!(!egui::Popup::is_any_open(&window.ctx), "the shape picker is locked");
+    assert!(app.build_refusal().is_some(), "Generate waits");
+
+    // Pausing keeps the lock.
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 2);
+    assert!(app.build_watched());
+
+    // Neither a preset nor another maze replaces the one being built, nor do clicks draw on it.
+    let preset = Ok((Default::default(), Default::default(), app.look()));
+    assert!(!app.apply_preset(preset));
+    let before = app.session.as_ref().unwrap().canvas.maze.data.clone();
+    app.request(&window.ctx.clone(), super::Discard::Sample("demo-square-ring-5x5.maze"));
+    assert_eq!(app.session.as_ref().unwrap().canvas.maze.data, before);
+    app.tool = Tool::Wall;
+    assert!(!app.drags_cells());
+
+    // Reset ends it.
+    app.session.as_mut().unwrap().stop();
+    assert!(!app.build_watched());
+    // The refused sample left its reason in the message row.
+    assert_eq!(app.prompts.error.take().as_deref(), Some(panels::LOCKED));
+    window.settle(&mut app, 1);
+    assert!(!window.texts(&mut app).iter().any(|(text, ..)| text == panels::LOCKED));
+}
+
+#[test]
+fn a_watched_build_unlocks_when_it_finishes() {
+    let (mut window, mut app) = watching();
+    app.forms.speed = 100_000.0;
+    for _ in 0..200 {
+        if !app.build_watched() {
+            break;
+        }
+        window.settle(&mut app, 1);
+    }
+    assert!(!app.build_watched());
+}
+
+#[test]
+fn a_build_drawn_at_once_never_locks_the_form() {
+    let mut app = solved(UnitShape::Square);
+    assert!(!app.build_watched());
+    let mut window = Window_::new();
+    window.settle(&mut app, 1);
+    assert!(!app.build_watched());
 }

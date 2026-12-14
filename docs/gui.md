@@ -121,7 +121,9 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
    and braiding go only where they add no route between the ends: off the routes, in parts that touch them at a
    single cell. The message row says when that leaves fewer loops or braided dead ends than asked for.
 6. Click **Generate** for the result at once, or **Watch** (`Space`) to see it being built. Generate again as often as
-   you like; the app asks first only if unsaved drawing would be lost.
+   you like; the app asks first only if unsaved drawing would be lost. While a build is watched, playing or paused,
+   its settings lock: the form, **Generate**, presets, opening a maze or a code, and the drawing tools wait until it
+   ends or you press **Reset**, so the panel always shows what is being built.
 
 See [Algorithms](algorithms.md) for how the generators differ.
 

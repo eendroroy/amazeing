@@ -336,6 +336,8 @@ impl App {
         // A phone keeps the drawing tools behind one button showing the one in hand.
         let fold = self.style.layout.compact() && !drawing.is_empty();
         let groups = if fold { vec![ends] } else { vec![ends, drawing.clone()] };
+        // The cells belong to a build being watched.
+        let locked = self.build_watched();
         for group in groups {
             if group.is_empty() {
                 continue;
@@ -345,14 +347,18 @@ impl App {
                 ui.spacing_mut().interact_size.y = height;
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    for (tool, name, key) in group {
-                        self.tool_button(ui, tool, name, key, height);
-                    }
+                    ui.add_enabled_ui(!locked, |ui| {
+                        ui.horizontal(|ui| {
+                            for (tool, name, key) in group {
+                                self.tool_button(ui, tool, name, key, height);
+                            }
+                        });
+                    });
                 });
             });
         }
         if fold {
-            self.paint_tools(ui, &drawing, height);
+            ui.add_enabled_ui(!locked, |ui| self.paint_tools(ui, &drawing, height));
         }
     }
 
@@ -601,10 +607,16 @@ impl App {
 
     fn presets_ui(&mut self, ui: &mut egui::Ui) {
         let mut chosen = None;
-        for name in &self.library.presets {
-            if ui.selectable_label(*name == self.library.preset_name, name).clicked() {
-                chosen = Some(name.clone());
+        let locked = self.build_watched();
+        ui.add_enabled_ui(!locked, |ui| {
+            for name in &self.library.presets {
+                if ui.selectable_label(*name == self.library.preset_name, name).clicked() {
+                    chosen = Some(name.clone());
+                }
             }
+        });
+        if locked {
+            ui.weak(super::panels::LOCKED);
         }
         if let Some(name) = chosen {
             self.load_preset(&name);

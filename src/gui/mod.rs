@@ -709,6 +709,9 @@ impl App {
 
     /// Carries out `action`, first asking if it would lose unsaved changes.
     fn request(&mut self, ctx: &egui::Context, action: Discard) {
+        if self.refused_while_watched(&action) {
+            return;
+        }
         if self.session.as_ref().is_some_and(|session| session.unsaved) {
             self.prompts.confirm = Some(action);
         } else {
@@ -716,7 +719,19 @@ impl App {
         }
     }
 
+    /// Whether `action` would change the maze or its settings while a build is watched, saying so if it would.
+    fn refused_while_watched(&mut self, action: &Discard) -> bool {
+        let refused = self.build_watched() && !matches!(action, Discard::Close);
+        if refused {
+            self.prompts.error = Some(panels::LOCKED.to_owned());
+        }
+        refused
+    }
+
     fn perform(&mut self, ctx: &egui::Context, action: Discard) {
+        if self.refused_while_watched(&action) {
+            return;
+        }
         self.prompts.notice = None;
         match action {
             Discard::Load(path) => self.load(path),
@@ -1015,6 +1030,10 @@ impl App {
     }
 
     fn apply_preset(&mut self, read: Result<(CreateForm, SolveForm, Look), String>) -> bool {
+        if self.build_watched() {
+            self.prompts.error = Some(panels::LOCKED.to_owned());
+            return false;
+        }
         match read {
             Ok((create, solve, look)) => {
                 self.forms.create = create;
@@ -1200,7 +1219,7 @@ impl App {
 
     /// Whether the primary button acts on cells instead of panning.
     fn drags_cells(&self) -> bool {
-        self.tool.edits()
+        self.tool.edits() && !self.build_watched()
     }
 
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines

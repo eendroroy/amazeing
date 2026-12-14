@@ -194,6 +194,11 @@ impl Session {
         matches!(&self.view.run, Run::Solving(run) if run.is_running())
     }
 
+    /// Whether a watched build is going, playing or paused. A build drawn at once ends in the frame it starts.
+    pub(super) fn build_watched(&self) -> bool {
+        matches!(&self.view.run, Run::Generating(run) if run.is_running())
+    }
+
     pub(super) fn is_paused(&self) -> bool {
         match &self.view.run {
             Run::Idle => false,

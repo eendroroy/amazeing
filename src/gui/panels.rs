@@ -398,7 +398,13 @@ impl App {
         }
     }
 
+    /// Whether the maze settings are locked, because a build is being watched.
+    pub(super) fn build_watched(&self) -> bool {
+        self.session.as_ref().is_some_and(|session| session.build_watched())
+    }
+
     fn build_tab(&mut self, ui: &mut egui::Ui) {
+        let locked = self.build_watched();
         let before = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
         let session = self
             .session
@@ -407,32 +413,41 @@ impl App {
         let maze = session.map(|s| (&s.canvas.maze, s.selection.sources.len()));
         let area = self.snapshot.area.size();
         let create = &mut self.forms.create;
-        look::heading(ui, "Maze");
-        create.shape_ui(ui, area);
-        ui.add_space(GROUP_GAP);
-        look::heading(ui, "Method");
-        pickers::generator(ui, &mut create.generator, maze);
-        // The generator's own settings sit under it, as Solve shows the solver's heuristic.
-        let row = create.generator.row();
-        if row.heuristic || row.direction || row.mix.is_some() {
-            ui.indent("build method", |ui| {
-                create.heuristic_ui(ui);
-                create.method_extras_ui(ui);
-            });
+        let form = ui.add_enabled_ui(!locked, |ui| {
+            look::heading(ui, "Maze");
+            create.shape_ui(ui, area);
+            ui.add_space(GROUP_GAP);
+            look::heading(ui, "Method");
+            pickers::generator(ui, &mut create.generator, maze);
+            // The generator's own settings sit under it, as Solve shows the solver's heuristic.
+            let row = create.generator.row();
+            if row.heuristic || row.direction || row.mix.is_some() {
+                ui.indent("build method", |ui| {
+                    create.heuristic_ui(ui);
+                    create.method_extras_ui(ui);
+                });
+            }
+            create.seed_ui(ui);
+            ui.add_space(GROUP_GAP);
+            if group_heading(ui, "Routes and loops", create.routes_loops_changed()) {
+                create.reset_routes_loops();
+            }
+            create.routes_loops_ui(ui);
+            ui.add_space(GROUP_GAP);
+            if group_heading(ui, "Ground", create.ground_changed()) {
+                create.reset_ground();
+            }
+            create.ground_ui(ui);
+        });
+        if locked {
+            // A disabled block does not sense the pointer, so the reason hovers over its whole area.
+            ui.interact(form.response.rect, egui::Id::unique("build locked"), egui::Sense::hover())
+                .on_hover_text(LOCKED);
         }
-        create.seed_ui(ui);
         ui.add_space(GROUP_GAP);
-        if group_heading(ui, "Routes and loops", create.routes_loops_changed()) {
-            create.reset_routes_loops();
-        }
-        create.routes_loops_ui(ui);
-        ui.add_space(GROUP_GAP);
-        if group_heading(ui, "Ground", create.ground_changed()) {
-            create.reset_ground();
-        }
-        create.ground_ui(ui);
-        ui.add_space(GROUP_GAP);
-        if let Some(reason) = self.build_refusal() {
+        if locked {
+            ui.weak(LOCKED);
+        } else if let Some(reason) = self.build_refusal() {
             ui.label(reason);
         } else if let Some(hint) = self.build_hint() {
             ui.weak(hint);
@@ -446,12 +461,14 @@ impl App {
 
     fn build_actions(&mut self, ui: &mut egui::Ui) {
         let ready = self.build_refusal().is_none();
+        let locked = self.build_watched();
         let mut animate = None;
         ui.horizontal(|ui| {
             let scheme = &self.style.scheme;
             let watch_width = 88.0;
             let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
             let generate = look::button(ui, scheme, strong("Generate"), true, ready, egui::vec2(wide, ACTION_HEIGHT));
+            let generate = if locked { generate.on_disabled_hover_text(LOCKED) } else { generate };
             if generate.clicked() {
                 animate = Some(false);
             }
@@ -806,6 +823,10 @@ impl App {
 
     /// The cell under a click, for the Start and Goal tools.
     pub(super) fn pick_end(&mut self, cell: (usize, usize), goal: bool) {
+        // The cells belong to the build being watched.
+        if self.build_watched() {
+            return;
+        }
         let options = self.forms.solve.options();
         let Some(session) = &mut self.session else { return };
         let ends = session.selection.endpoints();
@@ -857,6 +878,9 @@ fn group_heading(ui: &mut egui::Ui, title: &str, changed: bool) -> bool {
     })
     .inner
 }
+
+/// Why the maze settings cannot change while a build is watched.
+pub(super) const LOCKED: &str = "Locked while the build is watched: press Reset or let it finish";
 
 /// Space between headed groups, as in the View panel.
 const GROUP_GAP: f32 = 6.0;
