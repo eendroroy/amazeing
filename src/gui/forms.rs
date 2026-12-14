@@ -337,9 +337,8 @@ impl CreateForm {
         ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"))
             .on_hover_text("Turns this share of open cells into mud or water");
         // A browser cannot open a path.
-        if cfg!(not(target_arch = "wasm32")) {
-            ui.add(egui::TextEdit::singleline(&mut self.mask).hint_text("Outline: mask PNG path"));
-        }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.mask_ui(ui);
         if self.mask.trim().is_empty() && self.mask_data.is_some() {
             ui.horizontal(|ui| {
                 ui.label("Using the preset's mask.");
@@ -348,6 +347,36 @@ impl CreateForm {
                 }
             });
         }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl CreateForm {
+    /// The outline picture, picked with the system's file dialog.
+    fn mask_ui(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let path = self.mask.trim().to_owned();
+            let name = Path::new(&path).file_name().map(|name| name.to_string_lossy().into_owned());
+            if ui
+                .button("Choose…")
+                .on_hover_text("Pick a PNG: dark pixels are inside the maze")
+                .clicked()
+                && let Some(picked) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file()
+            {
+                self.mask = picked.display().to_string();
+            }
+            match name {
+                Some(name) => {
+                    ui.label(format!("Outline: {name}")).on_hover_text(&path);
+                    if ui.button("Remove").clicked() {
+                        self.mask.clear();
+                    }
+                }
+                None => {
+                    ui.weak("Outline");
+                }
+            }
+        });
     }
 }
 

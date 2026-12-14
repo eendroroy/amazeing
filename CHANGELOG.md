@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The outline mask is picked with a file dialog (**Choose…**) instead of a typed path, and **Remove** clears it.
 - The Build and Solve tabs fold nothing: **More options** is gone. Build shows headed groups (**Maze**, **Method**,
   **Routes and loops**, **Ground**), with the generator's own settings (Heuristic, Jumble, Weighting, its mix)
   indented under it; Solve shows **Paths**. A changed group shows a **Defaults** link that sets it back.

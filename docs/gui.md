@@ -109,8 +109,8 @@ presets and recording file names keep too.
    also adds loops. A few dead ends have no cell that can be opened and stay. **Sparse** takes back about that share of
    the open cells from the ends of dead ends, leaving more wall. **Terrain** turns about that share of the open cells
    into [mud or water](terrain.md) once the maze is made, the same way each time for a seed. During an animation it
-   appears at the end. **Outline** takes the path of a PNG: dark pixels are inside the maze, light or transparent ones
-   outside. The picture is stretched over the grid, only the largest connected part is kept, and strokes thinner than
+   appears at the end. **Outline** ▸ **Choose…** picks a PNG (not in the browser app): dark pixels are inside the
+   maze, light or transparent ones outside. The picture is stretched over the grid, only the largest connected part is kept, and strokes thinner than
    about three cells may stay closed. It applies at the next **Generate**.
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from

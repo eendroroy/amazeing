@@ -224,7 +224,7 @@ Generators, solvers and heuristics show as titles: the id's words capitalised an
 Headed groups, top to bottom: **Maze** (Shape picker with pictures · Size, rows × columns, then **Fill**) ·
 **Method** (grouped picker; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
 Seed with **Keep**) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse) · **Ground** (Terrain,
-Outline) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.
+Outline: **Choose…** opens a PNG file dialog, then the file name and **Remove**) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.
 Main buttons: **Generate**, **Watch**.
 
 ### 5.2 Solve tab
