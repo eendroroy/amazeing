@@ -535,6 +535,10 @@ impl App {
             });
         }
         if let Ok((path, bytes)) = self.library.dropped.1.try_recv() {
+            if self.build_watched() {
+                self.prompts.error = Some(panels::LOCKED.to_owned());
+                return;
+            }
             if self.session.as_ref().is_some_and(|session| session.unsaved) {
                 self.prompts.error = Some("Save the current maze before dropping another.".to_owned());
                 return;
@@ -1371,6 +1375,10 @@ impl App {
     /// One frame of the whole window.
     fn frame(&mut self, ui: &mut egui::Ui) {
         self.fill_start_grid(ui.ctx());
+        // A refusal made while a build was watched is stale once it ends.
+        if self.prompts.error.as_deref() == Some(panels::LOCKED) && !self.build_watched() {
+            self.prompts.error = None;
+        }
         // Panels follow the maze: light ones around a light scheme, dark ones otherwise.
         let theme = if self.style.scheme.is_light() {
             egui::Theme::Light

@@ -600,9 +600,9 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     window.settle(&mut app, 2);
     let (count, thick) = bars(&mut window, &mut app);
     // The view panel may still be settling on its width, so the scale is read from the frame just drawn.
-    let zoom = app.session.as_ref().unwrap().canvas.zoom();
+    let scale = app.session.as_ref().unwrap().canvas.scale();
     assert_eq!(count, expected);
-    assert!((thick - (8.0 * zoom).max(1.0)).abs() < 0.01 && thick > thin, "{thin} then {thick} at {zoom}");
+    assert!((thick - (8.0 * scale).max(1.0)).abs() < 0.01 && thick > thin, "{thin} then {thick} at {scale}");
 
     // A wall cell is drawn as nothing, yet a click on it still edits it.
     go(&mut app, Tab::Build);
@@ -1535,9 +1535,9 @@ fn a_watched_build_locks_the_maze_settings_until_it_ends_or_is_reset() {
     // Reset ends it.
     app.session.as_mut().unwrap().stop();
     assert!(!app.build_watched());
-    // The refused sample left its reason in the message row.
-    assert_eq!(app.prompts.error.take().as_deref(), Some(panels::LOCKED));
+    // The refused sample's reason goes with the lock.
     window.settle(&mut app, 1);
+    assert_eq!(app.prompts.error, None);
     assert!(!window.texts(&mut app).iter().any(|(text, ..)| text == panels::LOCKED));
 }
 
