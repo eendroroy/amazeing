@@ -1,6 +1,6 @@
 color_bg = 0x030102
 color_block = 0x360d20
-color_open = 0xf2d8e5
+color_open = 0xefd5e2
 color_visiting = 0xb64d7c
 color_visiting_peak = 0x654653
 color_path = 0x510727
@@ -8,7 +8,7 @@ color_source = 0xc47a9f
 color_destination = 0x3a0f24
 color_traversed = 0xc17a9d
 color_perimeter = 0xc08ca6
-color_mud = 0xc42284
+color_mud = 0xc22d84
 color_water = 0xa67a8e
 color_heat_low = 0x914266
 color_heat_high = 0xe0a0c0

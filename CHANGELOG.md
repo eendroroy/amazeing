@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- More contrast without glare. The window's panels, buttons, borders and text are found from contrast targets in
+  OKLab lightness instead of fixed blends, so buttons and outlines stand out in the darkest themes too; the accent is
+  made light enough to stand 3:1 on the panel. The maze rules are raised (passages / walls 5.5:1, route 2.5:1, start
+  and goal 2:1, each with an OKLab-distance alternative) and capped (passages / walls at most 15:1, large areas no
+  lighter than L 0.90 in dark themes, limits on chroma), and the themes are retuned to pass them, keeping their hues.
+
 ### Added
 
 - Nine single-hue example schemes in `assets/scheme/` for `--colors`: `grayscale` and `red-biased`, `green-biased`,

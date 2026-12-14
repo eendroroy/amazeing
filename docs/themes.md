@@ -43,25 +43,25 @@ Dark backgrounds with light marks: 19 themes, among them four high contrast and 
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `twilight-aurora` | `#0b0e12` | `#1b222c` | `#728ba6` | `#ffbf80` | `#6eb470` → `#64c9e1` |
-| `ocean-night` | `#0c1112` | `#182526` | `#649193` | `#ffbcaa` | `#46b79d` → `#c5bf67` |
-| `ember-night` | `#11100c` | `#252419` | `#898d67` | `#e2cb74` | `#7cb370` → `#c8b0f6` |
-| `parchment-night` | `#14110d` | `#2b241b` | `#938b7d` | `#9ee493` | `#a5a3e9` → `#efa464` |
-| `sage-night` | `#0d110d` | `#1d261e` | `#848e7b` | `#9ecbf4` | `#4ababa` → `#d8af53` |
-| `mocha-pastel` | `#11111b` | `#252534` | `#888da3` | `#fbbd97` | `#95cc91` → `#f38ba8` |
-| `rose-dusk` | `#12101a` | `#26233a` | `#8e8ba1` | `#f6c177` | `#31748f` → `#ef8ca8` |
-| `wave-ink` | `#111117` | `#23232c` | `#8b8b84` | `#ffb689` | `#98bb6c` → `#ea8b96` |
-| `city-night` | `#111118` | `#1f2335` | `#8289ac` | `#ffb68b` | `#9ece6a` → `#7dcfff` |
-| `evergreen-night` | `#0c0f10` | `#1e2427` | `#859289` | `#acd3ce` | `#83c092` → `#ea9394` |
-| `fjord` | `#0f1115` | `#21242d` | `#7f8ca4` | `#e6bfb3` | `#be9db8` → `#ebcb8b` |
-| `safe-night` | `#0f1217` | `#1d262e` | `#7c8e9b` | `#7ddeb5` | `#17bab3` → `#c6b654` |
-| `high-contrast` | `#0b0b0d` | `#222226` | `#efeee6` | `#3667b9` | `#8bc26b` → `#f8be6c` |
-| `contrast-ember` | `#000000` | `#1c1c1c` | `#f2f2f2` | `#c2410c` | `#16a34a` → `#eab308` |
-| `contrast-aurora` | `#000000` | `#1c1c1c` | `#e8f0f8` | `#7e22ce` | `#15803d` → `#d97706` |
-| `contrast-neon` | `#000000` | `#1c1c1c` | `#8f8f8f` | `#ffd60a` | `#39ff14` → `#ff7af5` |
-| `ink-night` | `#0e0e0e` | `#222222` | `#8a8a8a` | `#f3c078` | `#85b76f` → `#df9797` |
-| `slate-ink` | `#0c0e10` | `#1f2226` | `#868c95` | `#77dec7` | `#7db788` → `#e3987c` |
-| `kaleido-night` | `#121110` | `#25231f` | `#8d8981` | `#ecc865` | `#83b77e` → `#e19699` |
+| `twilight-aurora` | `#040508` | `#171d27` | `#7a96b4` | `#ffbf80` | `#81d083` → `#7adff7` |
+| `ocean-night` | `#040606` | `#171e1e` | `#6d9b9d` | `#ffbcaa` | `#65e5c7` → `#cac258` |
+| `ember-night` | `#060504` | `#1e1d12` | `#929670` | `#e5ce77` | `#a5e098` → `#c8b0f6` |
+| `parchment-night` | `#070504` | `#201c16` | `#9a9284` | `#9ee493` | `#c2c0ff` → `#ffba72` |
+| `sage-night` | `#040504` | `#181e18` | `#8c9684` | `#a2d0f9` | `#72dfdf` → `#ecc163` |
+| `mocha-pastel` | `#05050d` | `#1c1c25` | `#8a92b2` | `#fbbd97` | `#9ad296` → `#ff699c` |
+| `rose-dusk` | `#04030a` | `#1c192e` | `#929293` | `#f6c177` | `#236882` → `#ff6ba8` |
+| `wave-ink` | `#010102` | `#191a1e` | `#929280` | `#ffb689` | `#b3d787` → `#ffa8b8` |
+| `city-night` | `#08080c` | `#1a1d2f` | `#8c93b3` | `#ffb68b` | `#9ece6a` → `#78deff` |
+| `evergreen-night` | `#020202` | `#191b1c` | `#86958b` | `#b2d8d3` | `#9dddad` → `#ffa4ac` |
+| `fjord` | `#07080c` | `#1b1e27` | `#8595b2` | `#eac3b7` | `#eac1e3` → `#ddb96f` |
+| `safe-night` | `#050609` | `#171e24` | `#8396a4` | `#7edfb6` | `#216c68` → `#d0c05e` |
+| `high-contrast` | `#0b0b0d` | `#222226` | `#dddddd` | `#3667b9` | `#75ac55` → `#e1a03b` |
+| `contrast-ember` | `#000000` | `#1c1c1c` | `#dddddd` | `#c2410c` | `#16a34a` → `#e3ac00` |
+| `contrast-aurora` | `#000000` | `#1c1c1c` | `#d7dfe7` | `#783bb9` | `#15803d` → `#d97706` |
+| `contrast-neon` | `#000000` | `#1c1c1c` | `#939393` | `#ffd60a` | `#80f472` → `#f982ef` |
+| `ink-night` | `#040404` | `#1c1c1c` | `#939393` | `#f3c078` | `#a3d88d` → `#ffb6b5` |
+| `slate-ink` | `#040405` | `#1a1c20` | `#8d939c` | `#78dfc8` | `#9fdbaa` → `#ffb091` |
+| `kaleido-night` | `#080807` | `#1e1e1d` | `#959491` | `#ecc865` | `#a1dc9b` → `#ffb8bb` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
 - `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
@@ -83,8 +83,8 @@ Near-white passages with dark walls and marks.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `paper-day` | `#cecdc3` | `#1c1b1a` | `#fffcf0` | `#bc5215` | `#66800b` → `#205ea6` |
-| `linen-day` | `#c9d1db` | `#1b2230` | `#f7f9fc` | `#1d4ed8` | `#15803d` → `#7c3aed` |
+| `paper-day` | `#cecdc3` | `#1c1b1a` | `#f2efe5` | `#bc5215` | `#66800b` → `#205ea6` |
+| `linen-day` | `#c9d1db` | `#1c2330` | `#f7f9fc` | `#2452cc` | `#15803d` → `#784dd5` |
 
 - `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
   dark walls and marks on near-white passages, for daylight and print.
@@ -103,15 +103,15 @@ These are not built-in themes; they are custom scheme files in `assets/scheme/` 
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `grayscale` | `#0b0b0b` | `#212121` | `#f0f0f0` | `#2f2f2f` | `#b3b3b3` → `#2a2a2a` |
-| `red-biased` | `#000000` | `#450000` | `#f2dada` | `#2a0a0a` | `#b06161` → `#3a0f0f` |
-| `green-biased` | `#030603` | `#0c250c` | `#d8f2d8` | `#0f8808` | `#7ac47a` → `#0f3a0f` |
-| `blue-biased` | `#020203` | `#0c1d37` | `#d8e4f2` | `#222c4c` | `#8795c4` → `#0f1f3a` |
-| `yellow-biased` | `#121005` | `#2a2408` | `#f2ebd8` | `#322a15` | `#c4ad7a` → `#3a300f` |
-| `orange-biased` | `#060403` | `#2a1d12` | `#f2e4d8` | `#ae460a` | `#c49b7a` → `#3a220f` |
-| `cyan-biased` | `#030606` | `#0c2525` | `#d8f2f2` | `#094943` | `#8ecbd3` → `#0f3a3a` |
-| `purple-biased` | `#040306` | `#241a31` | `#e5d8f2` | `#480888` | `#9d68df` → `#240f3a` |
-| `pink-biased` | `#030102` | `#360d20` | `#f2d8e5` | `#510727` | `#c47a9f` → `#3a0f24` |
+| `grayscale` | `#0b0b0b` | `#212121` | `#dddddd` | `#2b2b2b` | `#9d9d9d` → `#2a2a2a` |
+| `red-biased` | `#000000` | `#450000` | `#edd8d8` | `#2a0a0a` | `#b06161` → `#3a0f0f` |
+| `green-biased` | `#030603` | `#0c250c` | `#cfe5cf` | `#0f8808` | `#6fb970` → `#0f3a0f` |
+| `blue-biased` | `#020203` | `#0c1d37` | `#d4dfed` | `#222c4c` | `#8795c4` → `#0f1f3a` |
+| `yellow-biased` | `#121005` | `#2a2408` | `#e3ddce` | `#322a15` | `#b49d6b` → `#3a300f` |
+| `orange-biased` | `#060403` | `#2a1d12` | `#e9dbd0` | `#ae460a` | `#bf9676` → `#3a220f` |
+| `cyan-biased` | `#030606` | `#0c2525` | `#c9e2e2` | `#00372f` | `#6baab2` → `#0f3a3a` |
+| `purple-biased` | `#040306` | `#241a31` | `#e4d8f1` | `#480888` | `#9d68df` → `#240f3a` |
+| `pink-biased` | `#030102` | `#360d20` | `#efd5e2` | `#510727` | `#c47a9f` → `#3a0f24` |
 
 - `grayscale` uses only greys.
 - `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and
@@ -162,24 +162,29 @@ color_heat_high = 0xe0cb7e
 ## How the window follows the theme
 
 A scheme is light when its background's relative luminance is at least 0.4, as `paper-day` and `linen-day` are;
-otherwise it is dark. The window switches
-to egui's light or dark style with it, and every panel, field and menu colour is a fixed blend of `color_bg`
-toward white or black (`src/gui/look.rs`).
+otherwise it is dark. The window switches to egui's light or dark style with it. Every panel, field and menu colour
+takes the hue of `color_bg` at a chroma of at most 0.02, so the window is tinted by the theme but not coloured, and
+its lightness is searched in OKLab until it stands a set contrast from the panel (`src/gui/look.rs`). The same
+targets hold in every theme: a fixed blend toward white would barely change the contrast near black.
 
-| Surface | Used for | Dark schemes | Light schemes |
-| --- | --- | --- | --- |
-| Sunken | Text fields | 30% toward black | 90% toward white |
-| Panel | Side panel, menu bar, status bar | 3.5% toward white | 35% toward white |
-| Surface | Buttons, pickers | 8.5% toward white | 72% toward white |
-| Hover | A widget under the pointer | 13% toward white | Surface + 5% black |
-| Pressed | A widget being pressed | 17% toward white | Surface + 10% black |
-| Elevated | Menus, pop-ups, windows | 7% toward white | 85% toward white |
-| Border | Panel edges, resting outlines | 11% toward white | 12% toward black |
-| Text | Body text | 90% toward white | 88% toward black |
-| Muted | Hints | 55% toward white | 55% toward black |
+| Surface | Used for | Dark schemes | Light schemes | Contrast |
+| --- | --- | --- | --- | --- |
+| Panel | Side panel, menu bar, status bar | background L + 0.03, held to 0.19–0.25 | background L + 0.02, held to 0.84–0.88 | |
+| Sunken | Text fields | darker than panel | lighter than panel | 1.1:1 to panel |
+| Surface | Buttons, pickers | lighter than panel | lighter than panel | 1.3:1 to panel |
+| Hover | A widget under the pointer | lighter than surface | darker than surface | 1.1:1 to surface |
+| Pressed | A widget being pressed | lighter than surface | darker than surface | 1.2:1 to surface |
+| Elevated | Menus, pop-ups, windows | lighter than panel | lighter than panel | 1.15:1 to panel |
+| Border | Panel edges, resting outlines | lighter than panel | darker than panel | 1.8:1 to panel |
+| Border strong | Windows, open widgets | lighter than panel | darker than panel | 3:1 to panel |
+| Text | Body text | L 0.88 | L 0.22 | 9:1 on panel, fields, buttons, menus; 7:1 on hover and pressed |
+| Muted | Hints | L 0.66 | L 0.42 | 4.5:1 to panel |
 
-The accent is the colour halfway between `color_source` and `color_destination`. It marks selections, the text
-cursor, links, slider fills and the outline of a hovered or pressed widget. The tools and the side panel's buttons
+The accent takes the hue halfway between `color_source` and `color_destination`, at a chroma of at most 0.17, made
+lighter (in a light theme, darker) until it stands 3:1 against the panel and the buttons. Text on it is black or
+white, whichever stands further, at least 4.5:1. It marks selections, the text cursor, links, slider fills and the
+outline of a hovered or pressed widget; the hover outline is the accent at 70%, or at full strength where 70% would
+fall under 3:1 on the panel. The tools and the side panel's buttons
 are raised on a soft shadow; the chosen tool, the chosen tab and each tab's main button are filled with the accent.
 A disabled main button rests like the others.
 
@@ -188,13 +193,15 @@ headings 18 pt and small text 11 pt.
 
 ## Contrast rules
 
-Every built-in theme passes these rules. `bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs` checks
-them. Ratios are WCAG contrast
-ratios; distances are in OKLab colour space, where 0.1 is a plainly visible difference.
+Every shipped scheme, the built-in themes and the single-hue examples, passes these rules.
+`bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs` checks them, and
+`cargo test -q theme_report -- --ignored --nocapture` prints every measurement, failures marked, while you make a
+theme. Ratios are WCAG contrast ratios; distances are in OKLab colour space, where 0.1 is a plainly visible
+difference.
 
 | Pair | Minimum |
 | --- | --- |
-| Passages / walls | 4.5:1 |
+| Passages / walls | 5.5:1, and at most 15:1 |
 | Passages / background, walls / background (dark themes) | 1.2:1 |
 | Perimeter / background | 3:1 |
 | Visited cells / walls, visited cells / passages | 1.5:1 |
@@ -207,8 +214,9 @@ ratios; distances are in OKLab colour space, where 0.1 is a plainly visible diff
 | Newest frontier / path | 0.15 apart |
 | Newest frontier / walls | 2:1 or 0.25 apart |
 | Newest frontier / start, goal | 1.5:1 or 0.2 apart |
-| Path / passages, path / visited cells | 2:1 |
-| Start / passages, goal / passages | 1.4:1 |
+| Path / passages | 2.5:1 or 0.2 apart |
+| Path / visited cells | 2:1 |
+| Start / passages, goal / passages | 2:1 or 0.2 apart |
 | Start / goal | 0.15 apart |
 | Mud / passages, water / passages | 1.25:1 and 0.1 apart |
 | Mud / walls, water / walls | 3:1 |
@@ -218,6 +226,18 @@ ratios; distances are in OKLab colour space, where 0.1 is a plainly visible diff
 
 Dark themes also need a background with a relative luminance of at most 0.006 and walls of at most 0.02. Light
 themes need passages of at least 0.75 and walls of at most 0.15.
+
+Comfort limits bound contrast from above, so themes stay readable without glare. They hold for the high-contrast
+themes too, which sit near the 15:1 ceiling while the others sit nearer the floor.
+
+| Limit | Value |
+| --- | --- |
+| Lightest large area (background, passages, walls, visited cells, perimeter) in a dark theme | OKLab L ≤ 0.90 |
+| Darkest large area in a light theme | OKLab L ≥ 0.20 |
+| Chroma of large areas | ≤ 0.12 |
+| Chroma of marks (path, start, goal, frontier, mud, water, heatmap) | ≤ 0.20 |
+
+Small marks may be lighter than 0.90: a search stays bright against the passages.
 
 ## Making a theme
 

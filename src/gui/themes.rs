@@ -76,10 +76,164 @@ pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str);
     ]
 }
 
+/// The contrast rules `docs/themes.md` lists, as measurements that tests assert and the theme report prints.
+#[cfg(test)]
+pub(super) mod rules {
+    use crate::cli::{ColorScheme, apart, chroma, contrast, luminance, oklab};
+    use std::fmt;
+
+    /// One measured rule: what was measured, its value, the bound, and whether it passes.
+    pub(in crate::gui) struct Check {
+        pub(in crate::gui) what: String,
+        pub(in crate::gui) value: f64,
+        pub(in crate::gui) bound: String,
+        pub(in crate::gui) pass: bool,
+    }
+
+    impl Check {
+        pub(in crate::gui) fn min(what: &str, value: f64, min: f64) -> Self {
+            Self {
+                what: what.into(),
+                value,
+                bound: format!(">= {min}"),
+                pass: value >= min,
+            }
+        }
+        pub(in crate::gui) fn max(what: &str, value: f64, max: f64) -> Self {
+            Self {
+                what: what.into(),
+                value,
+                bound: format!("<= {max}"),
+                pass: value <= max,
+            }
+        }
+        /// A ratio of at least `min`, or failing that, colours at least `distance` apart in OKLab.
+        fn either(what: &str, a: u32, b: u32, min: f64, distance: f64) -> Self {
+            let (ratio, apart) = (contrast(a, b), apart(a, b));
+            Self {
+                what: what.into(),
+                value: ratio,
+                bound: format!(">= {min} or {distance} apart (is {apart:.3})"),
+                pass: ratio >= min || apart >= distance,
+            }
+        }
+    }
+
+    impl fmt::Display for Check {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "{} is {:.3}, wants {}", self.what, self.value, self.bound)
+        }
+    }
+
+    /// Every scheme file shipped: the built-in themes and the single-hue examples.
+    pub(in crate::gui) fn every_scheme_file() -> Vec<(String, ColorScheme)> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/scheme");
+        let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|entry| entry.unwrap().path()).collect();
+        files.retain(|path| path.extension().is_some_and(|ext| ext == "toml"));
+        files.sort();
+        files
+            .into_iter()
+            .map(|path| (path.file_stem().unwrap().to_string_lossy().into_owned(), ColorScheme::load(&path).unwrap()))
+            .collect()
+    }
+
+    /// Every maze colour rule, measured on `s`.
+    pub(in crate::gui) fn maze_checks(s: &ColorScheme) -> Vec<Check> {
+        let mut checks = Vec::new();
+        let bg = luminance(s.color_bg);
+        if s.is_light() {
+            checks.push(Check::min("open luminance (light)", luminance(s.color_open), 0.75));
+            checks.push(Check::max("block luminance (light)", luminance(s.color_block), 0.15));
+        } else {
+            checks.push(Check::max("background luminance (dark)", bg, 0.006));
+            checks.push(Check::max("block luminance (dark)", luminance(s.color_block), 0.02));
+            checks.push(Check::min("block/background", contrast(s.color_block, s.color_bg), 1.2));
+        }
+        for (a, b, min, what) in [
+            (s.color_open, s.color_block, 5.5, "open/block"),
+            (s.color_open, s.color_bg, 1.2, "open/background"),
+            (s.color_perimeter, s.color_bg, 3.0, "perimeter/background"),
+            (s.color_traversed, s.color_block, 1.5, "traversed/block"),
+            (s.color_traversed, s.color_open, 1.5, "traversed/open"),
+            (s.color_visiting, s.color_open, 1.8, "visiting/open"),
+            (s.color_visiting, s.color_block, 3.0, "visiting/block"),
+            (s.color_visiting_peak, s.color_open, 3.0, "peak/open"),
+            (s.color_visiting_peak, s.color_traversed, 2.0, "peak/traversed"),
+            (s.color_visiting_peak, s.color_visiting, 1.6, "peak/visiting"),
+            (s.color_path, s.color_traversed, 2.0, "path/traversed"),
+            (s.color_mud, s.color_open, 1.25, "mud/open"),
+            (s.color_water, s.color_open, 1.25, "water/open"),
+            (s.color_mud, s.color_block, 3.0, "mud/block"),
+            (s.color_water, s.color_block, 3.0, "water/block"),
+            (s.color_heat_low, s.color_block, 2.5, "heat low/block"),
+            (s.color_heat_high, s.color_heat_low, 3.0, "heat high/heat low"),
+        ] {
+            checks.push(Check::min(what, contrast(a, b), min));
+        }
+        checks.push(Check::max("open/block ceiling", contrast(s.color_open, s.color_block), 15.0));
+        for (a, b, min, what) in [
+            (s.color_visiting_peak, s.color_visiting, 0.15, "peak~visiting"),
+            (s.color_visiting, s.color_open, 0.1, "visiting~open"),
+            (s.color_visiting, s.color_path, 0.1, "visiting~path"),
+            (s.color_visiting, s.color_source, 0.1, "visiting~source"),
+            (s.color_visiting, s.color_destination, 0.1, "visiting~destination"),
+            (s.color_visiting_peak, s.color_path, 0.15, "peak~path"),
+            (s.color_source, s.color_destination, 0.15, "source~destination"),
+            (s.color_mud, s.color_open, 0.1, "mud~open"),
+            (s.color_water, s.color_open, 0.1, "water~open"),
+            (s.color_mud, s.color_water, 0.15, "mud~water"),
+        ] {
+            checks.push(Check::min(what, apart(a, b), min));
+        }
+        for (a, b, min, distance, what) in [
+            (s.color_path, s.color_open, 2.5, 0.2, "path/open"),
+            (s.color_source, s.color_open, 2.0, 0.2, "source/open"),
+            (s.color_destination, s.color_open, 2.0, 0.2, "destination/open"),
+            (s.color_visiting_peak, s.color_block, 2.0, 0.25, "peak/block"),
+            (s.color_visiting_peak, s.color_source, 1.5, 0.2, "peak/source"),
+            (s.color_visiting_peak, s.color_destination, 1.5, 0.2, "peak/destination"),
+        ] {
+            checks.push(Check::either(what, a, b, min, distance));
+        }
+        // Large areas only: small marks may be brighter, which keeps a search bright against the passages.
+        let large = [
+            (s.color_bg, "background"),
+            (s.color_open, "open"),
+            (s.color_block, "block"),
+            (s.color_traversed, "traversed"),
+            (s.color_perimeter, "perimeter"),
+        ];
+        let lightness = large.iter().map(|(c, what)| (oklab(*c)[0], *what));
+        if s.is_light() {
+            let (darkest, what) = lightness.fold((f64::MAX, ""), |m, x| if x.0 < m.0 { x } else { m });
+            checks.push(Check::min(&format!("{what} lightness (darkest large area)"), darkest, 0.20));
+        } else {
+            let (lightest, what) = lightness.fold((f64::MIN, ""), |m, x| if x.0 > m.0 { x } else { m });
+            checks.push(Check::max(&format!("{what} lightness (lightest large area)"), lightest, 0.90));
+        }
+        for (c, what) in large {
+            checks.push(Check::max(&format!("{what} chroma"), chroma(c), 0.12));
+        }
+        for (c, what) in [
+            (s.color_path, "path"),
+            (s.color_source, "source"),
+            (s.color_destination, "destination"),
+            (s.color_visiting, "visiting"),
+            (s.color_visiting_peak, "peak"),
+            (s.color_mud, "mud"),
+            (s.color_water, "water"),
+            (s.color_heat_low, "heat low"),
+            (s.color_heat_high, "heat high"),
+        ] {
+            checks.push(Check::max(&format!("{what} chroma"), chroma(c), 0.20));
+        }
+        checks
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::{apart, contrast, luminance};
 
     #[test]
     fn the_colours_window_names_and_describes_each_colour_once() {
@@ -107,67 +261,30 @@ mod tests {
         }
     }
 
-    /// The contrast rules that `docs/themes.md` lists.
+    /// The contrast rules that `docs/themes.md` lists, over every shipped scheme file.
     #[test]
     fn bundled_schemes_pass_the_contrast_rules() {
-        for name in names() {
-            let s = bundled(name).unwrap();
-            let fail = |what: &str| format!("{name}: {what}");
-            let bg = luminance(s.color_bg);
-            if s.is_light() {
-                assert!(luminance(s.color_open) >= 0.75, "{}", fail("open is too dark for a light scheme"));
-                assert!(luminance(s.color_block) <= 0.15, "{}", fail("block is too light for a light scheme"));
-            } else {
-                assert!(bg <= 0.006, "{}", fail("background is neither dark nor light"));
-                assert!(luminance(s.color_block) <= 0.02, "{}", fail("block is too light for a dark scheme"));
-                assert!(contrast(s.color_block, s.color_bg) >= 1.2, "{}", fail("block/background"));
+        for (name, scheme) in rules::every_scheme_file() {
+            for check in rules::maze_checks(&scheme) {
+                assert!(check.pass, "{name}: {check}");
             }
-            for (a, b, min, what) in [
-                (s.color_open, s.color_block, 4.5, "open/block"),
-                (s.color_open, s.color_bg, 1.2, "open/background"),
-                (s.color_perimeter, s.color_bg, 3.0, "perimeter/background"),
-                (s.color_traversed, s.color_block, 1.5, "traversed/block"),
-                (s.color_traversed, s.color_open, 1.5, "traversed/open"),
-                (s.color_visiting, s.color_open, 1.8, "visiting/open"),
-                (s.color_visiting, s.color_block, 3.0, "visiting/block"),
-                (s.color_visiting_peak, s.color_open, 3.0, "peak/open"),
-                (s.color_visiting_peak, s.color_traversed, 2.0, "peak/traversed"),
-                (s.color_visiting_peak, s.color_visiting, 1.6, "peak/visiting"),
-                (s.color_path, s.color_open, 2.0, "path/open"),
-                (s.color_path, s.color_traversed, 2.0, "path/traversed"),
-                (s.color_source, s.color_open, 1.4, "source/open"),
-                (s.color_destination, s.color_open, 1.4, "destination/open"),
-                (s.color_mud, s.color_open, 1.25, "mud/open"),
-                (s.color_water, s.color_open, 1.25, "water/open"),
-                (s.color_mud, s.color_block, 3.0, "mud/block"),
-                (s.color_water, s.color_block, 3.0, "water/block"),
-                (s.color_heat_low, s.color_block, 2.5, "heat low/block"),
-                (s.color_heat_high, s.color_heat_low, 3.0, "heat high/heat low"),
-            ] {
-                let ratio = contrast(a, b);
-                assert!(ratio >= min, "{}", fail(&format!("{what} is {ratio:.2}, below {min}")));
-            }
-            for (a, b, min, what) in [
-                (s.color_visiting_peak, s.color_visiting, 0.15, "peak~visiting"),
-                (s.color_visiting, s.color_open, 0.1, "visiting~open"),
-                (s.color_visiting, s.color_path, 0.1, "visiting~path"),
-                (s.color_visiting, s.color_source, 0.1, "visiting~source"),
-                (s.color_visiting, s.color_destination, 0.1, "visiting~destination"),
-                (s.color_visiting_peak, s.color_path, 0.15, "peak~path"),
-                (s.color_source, s.color_destination, 0.15, "source~destination"),
-                (s.color_mud, s.color_open, 0.1, "mud~open"),
-                (s.color_water, s.color_open, 0.1, "water~open"),
-                (s.color_mud, s.color_water, 0.15, "mud~water"),
-            ] {
-                let distance = apart(a, b);
-                assert!(distance >= min, "{}", fail(&format!("{what} is {distance:.3}, below {min}")));
-            }
-            for (a, b, min, distance, what) in [
-                (s.color_visiting_peak, s.color_block, 2.0, 0.25, "peak/block"),
-                (s.color_visiting_peak, s.color_source, 1.5, 0.2, "peak/source"),
-                (s.color_visiting_peak, s.color_destination, 1.5, 0.2, "peak/destination"),
-            ] {
-                assert!(contrast(a, b) >= min || apart(a, b) >= distance, "{}", fail(what));
+        }
+    }
+
+    /// Prints every measured rule for every scheme file, failures marked. Run it while making a theme:
+    /// `cargo test -q theme_report -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a report, not a check"]
+    fn theme_report() {
+        for (name, scheme) in rules::every_scheme_file() {
+            let checks: Vec<_> = rules::maze_checks(&scheme)
+                .into_iter()
+                .chain(super::super::look::palette_checks(&scheme))
+                .collect();
+            let failed = checks.iter().filter(|check| !check.pass).count();
+            println!("{name}: {failed} failing");
+            for check in &checks {
+                println!("  {} {check}", if check.pass { " " } else { "x" });
             }
         }
     }

@@ -188,7 +188,7 @@ line tool and a Rust library.
 | NFR-1 | **Repeatable**: a seed with the same settings always gives the same maze; the same inputs always give the same GIF. | Must | T |
 | NFR-2 | **Responsive**: watching a run stays smooth on large mazes. Each step costs only what changed, and the picture is kept between frames. | Must | M |
 | NFR-3 | **Bounded**: PNG and GIF pictures are limited to 40 million pixels. When more than 20,000 cells are in reach of an effect, cells stay still and only colours change. | Must | T |
-| NFR-4 | **Readable**: every built-in theme passes the [contrast rules](../themes.md#contrast-rules), such as passages against walls at least 4.5:1. A test checks them. | Must | T |
+| NFR-4 | **Readable**: every shipped theme passes the [contrast rules](../themes.md#contrast-rules), such as passages against walls at least 5.5:1 and at most 15:1, and the window's own colours keep their contrast targets. Tests check them. | Must | T |
 | NFR-5 | **Inclusive**: at least one theme (`safe-night`) keeps the route and ends apart for red-green colour blindness. | Should | D |
 | NFR-6 | **Fonts**: labels use only characters the bundled fonts can draw on every platform (for example `<` and `>`, not arrow symbols). | Must | M |
 | NFR-7 | **Touch**: on a window narrower than 700 points, or under 500 tall and 1000 wide, the maze takes most of the screen, menus fold into one, settings open over the maze or in a drawer, controls are larger, and two fingers pan and pinch. | Should | T |

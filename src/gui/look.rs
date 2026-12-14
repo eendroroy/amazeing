@@ -2,8 +2,9 @@
 //! with faint outlines, floating menus on shadows, and the chosen and main buttons raised and filled with
 //! the accent: the colour halfway between the maze theme's start and goal colours.
 
-use super::canvas::{color, contrast};
+use super::canvas::color;
 use crate::cli::ColorScheme;
+use crate::cli::{contrast, from_oklab, oklab};
 use eframe::egui::{self, Color32, CornerRadius, Response, Shape, Stroke, Ui, Vec2, epaint, vec2};
 
 /// How round ordinary widgets are, in points.
@@ -13,9 +14,68 @@ pub(super) const RAISED_ROUNDING: u8 = 11;
 /// How round menus, pop-ups and windows are.
 const POPUP_ROUNDING: u8 = 12;
 
-/// The colour that marks a chosen widget: halfway between the start and goal colours.
+/// The colour that marks a chosen widget: the hue halfway between the start and goal colours, held to a
+/// moderate chroma and made light (or, in a light theme, dark) enough to stand 3:1 against the panel and
+/// the buttons, as WCAG asks of the parts of a control.
 pub(super) fn accent(scheme: &ColorScheme) -> Color32 {
-    color(scheme.color_source).lerp_to_gamma(color(scheme.color_destination), 0.5)
+    look_of(scheme).1
+}
+
+/// Most chroma the accent may have: bright enough to find, not vibrating.
+const ACCENT_CHROMA: f64 = 0.17;
+/// Most chroma the window's own colours take from the background: tinted, not coloured.
+const TINT_CHROMA: f64 = 0.02;
+
+/// The palette and accent of `scheme`, worked out once per theme: both search for lightnesses.
+fn look_of(scheme: &ColorScheme) -> (Palette, Color32) {
+    type Look = ((u32, u32, u32, bool), Palette, Color32);
+    static LAST: std::sync::Mutex<Option<Look>> = std::sync::Mutex::new(None);
+    let key = (scheme.color_bg, scheme.color_source, scheme.color_destination, scheme.is_light());
+    let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((cached, palette, accent)) = *last
+        && cached == key
+    {
+        return (palette, accent);
+    }
+    let palette = Palette::of(scheme);
+    let accent = accent_of(scheme, &palette);
+    *last = Some((key, palette, accent));
+    (palette, accent)
+}
+
+fn accent_of(scheme: &ColorScheme, palette: &Palette) -> Color32 {
+    let middle = color(scheme.color_source).lerp_to_gamma(color(scheme.color_destination), 0.5);
+    let [lightness, a, b] = oklab(hex(middle));
+    let chroma = a.hypot(b);
+    let keep = if chroma > ACCENT_CHROMA { ACCENT_CHROMA / chroma } else { 1.0 };
+    let (a, b) = (a * keep, b * keep);
+    let backs = [hex(palette.panel), hex(palette.surface)];
+    let stands_out = |l: f64| backs.iter().all(|&back| contrast(from_oklab([l, a, b]), back) >= 3.0);
+    let light = scheme.is_light();
+    // Away from the panel: lighter in a dark theme, darker in a light one, only as far as needed.
+    let (mut near, mut far) = (lightness, if light { 0.0 } else { 1.0 });
+    if !stands_out(near) {
+        for _ in 0..30 {
+            let mid = (near + far) / 2.0;
+            if stands_out(mid) { far = mid } else { near = mid }
+        }
+        return color(from_oklab([far, a, b]));
+    }
+    color(from_oklab([lightness, a, b]))
+}
+
+/// Black or white, whichever stands further from `accent`: at least 4.5:1 whatever the accent.
+fn ink(accent: Color32) -> Color32 {
+    let back = hex(accent);
+    if contrast(0x000000, back) >= contrast(0xffffff, back) {
+        Color32::BLACK
+    } else {
+        Color32::WHITE
+    }
+}
+
+fn hex(c: Color32) -> u32 {
+    u32::from_be_bytes([0, c.r(), c.g(), c.b()])
 }
 
 /// The window's own colours, all drawn from the maze background so the panels feel of a piece with it:
@@ -44,38 +104,45 @@ struct Palette {
 }
 
 impl Palette {
+    /// Each colour is found from the contrast it must keep with the panel (or, for hover and pressed, with
+    /// a resting button), searched in OKLab lightness at the background's hue. A fixed blend toward white
+    /// would not do: near black the same blend barely changes the contrast, and the darkest themes lost
+    /// their buttons and outlines.
     fn of(scheme: &ColorScheme) -> Self {
-        let base = color(scheme.color_bg);
-        if scheme.is_light() {
-            let up = |amount| base.lerp_to_gamma(Color32::WHITE, amount);
-            let down = |amount| base.lerp_to_gamma(Color32::BLACK, amount);
-            let surface = up(0.72);
-            Self {
-                panel: up(0.35),
-                sunken: up(0.9),
-                surface,
-                hover: surface.lerp_to_gamma(Color32::BLACK, 0.05),
-                pressed: surface.lerp_to_gamma(Color32::BLACK, 0.1),
-                elevated: up(0.85),
-                border: down(0.12),
-                border_strong: down(0.24),
-                text: down(0.88),
-                muted: down(0.55),
+        let [lightness, a, b] = oklab(scheme.color_bg);
+        let chroma = a.hypot(b);
+        let keep = if chroma > TINT_CHROMA { TINT_CHROMA / chroma } else { 1.0 };
+        let (a, b) = (a * keep, b * keep);
+        let at = |l: f64| from_oklab([l, a, b]);
+        // The nearest lightness, lighter or darker than `from`, that stands `ratio` apart from it.
+        let apart = |from: u32, ratio: f64, lighter: bool| {
+            let start = oklab(from)[0];
+            let (mut near, mut far) = (start, if lighter { 1.0 } else { 0.0 });
+            for _ in 0..30 {
+                let mid = (near + far) / 2.0;
+                if contrast(at(mid), from) >= ratio { far = mid } else { near = mid }
             }
+            at(far)
+        };
+        let light = scheme.is_light();
+        let panel = if light {
+            at((lightness + 0.02).clamp(0.84, 0.88))
         } else {
-            let up = |amount| base.lerp_to_gamma(Color32::WHITE, amount);
-            Self {
-                panel: up(0.035),
-                sunken: base.lerp_to_gamma(Color32::BLACK, 0.3),
-                surface: up(0.085),
-                hover: up(0.13),
-                pressed: up(0.17),
-                elevated: up(0.07),
-                border: up(0.11),
-                border_strong: up(0.2),
-                text: up(0.9),
-                muted: up(0.55),
-            }
+            at((lightness + 0.03).clamp(0.19, 0.25))
+        };
+        let surface = apart(panel, 1.3, true);
+        let away = !light;
+        Self {
+            panel: color(panel),
+            sunken: color(apart(panel, 1.1, light)),
+            surface: color(surface),
+            hover: color(apart(surface, 1.1, away)),
+            pressed: color(apart(surface, 1.2, away)),
+            elevated: color(apart(panel, 1.15, true)),
+            border: color(apart(panel, 1.8, away)),
+            border_strong: color(apart(panel, 3.0, away)),
+            text: color(at(if light { 0.22 } else { 0.88 })),
+            muted: color(at(if light { 0.42 } else { 0.66 })),
         }
     }
 }
@@ -115,14 +182,20 @@ impl Density {
 
 /// Styles every widget after `scheme`, packed for a narrow or a wide window, unless that is already done.
 pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
-    let accent = accent(scheme);
-    let palette = Palette::of(scheme);
+    let (palette, accent) = look_of(scheme);
     let density = Density::of(narrow);
     let style = ctx.global_style();
     if style.visuals.selection.bg_fill == accent && style.visuals.panel_fill == palette.panel && density.is_on(&style) {
         return;
     }
-    let ink = contrast(accent);
+    let ink = ink(accent);
+    // The hover outline is the accent at 70%, or at full strength where 70% would fade under 3:1.
+    let faded = palette.panel.lerp_to_gamma(accent, 0.7);
+    let hover_outline = if contrast(hex(faded), hex(palette.panel)) >= 3.0 {
+        accent.gamma_multiply(0.7)
+    } else {
+        accent
+    };
     ctx.all_styles_mut(|style| {
         use egui::{FontFamily, FontId, TextStyle};
         for (text, size) in [
@@ -191,7 +264,7 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
         widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text.lerp_to_gamma(palette.muted, 0.4));
         for (state, fill, stroke) in [
             (&mut widgets.inactive, palette.surface, Stroke::new(1.0, palette.border)),
-            (&mut widgets.hovered, palette.hover, Stroke::new(1.0, accent.gamma_multiply(0.7))),
+            (&mut widgets.hovered, palette.hover, Stroke::new(1.0, hover_outline)),
             (&mut widgets.active, palette.pressed, Stroke::new(1.5, accent)),
             (&mut widgets.open, palette.hover, Stroke::new(1.0, palette.border_strong)),
         ] {
@@ -422,6 +495,41 @@ const SEGMENT_HEIGHT: f32 = 24.0;
 /// How tall the choices of a small segmented control are, in points.
 const SMALL_SEGMENT_HEIGHT: f32 = 19.0;
 
+/// The window palette's contrast targets for `scheme`, measured, as `docs/themes.md` lists them.
+#[cfg(test)]
+pub(super) fn palette_checks(scheme: &ColorScheme) -> Vec<crate::gui::themes::rules::Check> {
+    use crate::gui::themes::rules::Check;
+    let (p, accent) = look_of(scheme);
+    let ratio = |a: Color32, b: Color32| contrast(hex(a), hex(b));
+    let mut checks = vec![
+        Check::min("sunken/panel", ratio(p.sunken, p.panel), 1.1),
+        Check::min("surface/panel", ratio(p.surface, p.panel), 1.3),
+        Check::min("hover/surface", ratio(p.hover, p.surface), 1.1),
+        Check::min("pressed/surface", ratio(p.pressed, p.surface), 1.2),
+        Check::min("elevated/panel", ratio(p.elevated, p.panel), 1.15),
+        Check::min("border/panel", ratio(p.border, p.panel), 1.8),
+        Check::min("border strong/panel", ratio(p.border_strong, p.panel), 3.0),
+        Check::min("muted/panel", ratio(p.muted, p.panel), 4.5),
+        Check::min("accent/panel", ratio(accent, p.panel), 3.0),
+        Check::min("accent/surface", ratio(accent, p.surface), 3.0),
+        Check::min("ink/accent", ratio(ink(accent), accent), 4.5),
+        Check::max("accent chroma", crate::cli::chroma(hex(accent)), ACCENT_CHROMA + 0.005),
+    ];
+    for (back, what) in [(p.panel, "panel"), (p.sunken, "sunken"), (p.surface, "surface"), (p.elevated, "elevated")] {
+        checks.push(Check::min(&format!("text/{what}"), ratio(p.text, back), 9.0));
+    }
+    for (back, what) in [(p.hover, "hover"), (p.pressed, "pressed")] {
+        checks.push(Check::min(&format!("text/{what}"), ratio(p.text, back), 7.0));
+    }
+    let text = oklab(hex(p.text))[0];
+    checks.push(if scheme.is_light() {
+        Check::min("text lightness", text, 0.20)
+    } else {
+        Check::max("text lightness", text, 0.90)
+    });
+    checks
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -460,14 +568,10 @@ mod tests {
 
     #[test]
     fn panel_text_is_readable_and_widgets_stand_out_in_every_theme() {
-        let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
-        for name in crate::gui::themes::names() {
-            let p = Palette::of(&crate::gui::themes::bundled(name).unwrap());
-            for back in [p.panel, p.surface, p.sunken, p.elevated] {
-                assert!(crate::cli::contrast(hex(p.text), hex(back)) >= 7.0, "{name}");
+        for (name, scheme) in crate::gui::themes::rules::every_scheme_file() {
+            for check in palette_checks(&scheme) {
+                assert!(check.pass, "{name}: {}", check);
             }
-            assert!(crate::cli::contrast(hex(p.muted), hex(p.panel)) >= 3.0, "{name}");
-            assert_ne!(p.surface, p.panel, "{name}");
         }
     }
 }

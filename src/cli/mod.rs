@@ -12,6 +12,6 @@ pub(crate) use args::{
 };
 #[cfg(test)]
 pub(crate) use colors::light_example;
+pub(crate) use colors::{ColorScheme, apart, contrast, from_oklab, oklab};
 #[cfg(test)]
-pub(crate) use colors::luminance;
-pub(crate) use colors::{ColorScheme, apart, contrast};
+pub(crate) use colors::{chroma, luminance};

@@ -131,29 +131,30 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 
 ### 3.1 Colour
 
-All colours come from the theme (`ColorScheme`). `bg` is the maze background.
+All colours come from the theme (`ColorScheme`). `bg` is the maze background. Every token but accent and ink
+takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG contrast (`src/gui/look.rs`).
 
 | Token | Dark theme | Light theme | Used for |
 |---|---|---|---|
-| accent | start and goal colours mixed half and half | same | chosen widgets, selection, links, cursor, hover outline |
-| ink | black or white, whichever reads on the accent | same | text on accent fills |
-| panel | bg 3.5% toward white | bg 35% toward white | panels, bars |
-| sunken | bg 30% toward black | bg 90% toward white | text fields, segment frames |
-| surface | bg 8.5% toward white | bg 72% toward white | buttons, pickers at rest |
-| hover | bg 13% toward white | surface 5% toward black | widget under the pointer |
-| pressed | bg 17% toward white | surface 10% toward black | widget being pressed |
-| elevated | bg 7% toward white | bg 85% toward white | menus, pop-ups, windows |
-| border | bg 11% toward white | bg 12% toward black | panel edges, separators, resting outlines |
-| border strong | bg 20% toward white | bg 24% toward black | windows, open widgets |
-| text | bg 90% toward white | bg 88% toward black | widget text |
-| muted | bg 55% toward white | bg 55% toward black | hints, small names, disabled icons |
+| accent | hue of start and goal mixed, chroma ≤ 0.17, lightened until 3:1 on panel and surface | same, darkened | chosen widgets, selection, links, cursor, hover outline |
+| ink | black or white, whichever stands further from the accent (≥ 4.5:1) | same | text on accent fills |
+| panel | bg L + 0.03, held to L 0.19–0.25 | bg L + 0.02, held to L 0.84–0.88 | panels, bars |
+| sunken | 1.1:1 darker than panel | 1.1:1 lighter than panel | text fields, segment frames |
+| surface | 1.3:1 lighter than panel | 1.3:1 lighter than panel | buttons, pickers at rest |
+| hover | 1.1:1 lighter than surface | 1.1:1 darker than surface | widget under the pointer |
+| pressed | 1.2:1 lighter than surface | 1.2:1 darker than surface | widget being pressed |
+| elevated | 1.15:1 lighter than panel | 1.15:1 lighter than panel | menus, pop-ups, windows |
+| border | 1.8:1 lighter than panel | 1.8:1 darker than panel | panel edges, separators, resting outlines |
+| border strong | 3:1 lighter than panel | 3:1 darker than panel | windows, open widgets |
+| text | L 0.88 | L 0.22 | widget text |
+| muted | L 0.66 | L 0.42 | hints, small names, disabled icons |
 | label | text 40% toward muted | same | plain labels |
 
 | ID | Rule |
 |---|---|
 | UI-C1 | A light theme (`is_light`) switches egui to its light visuals and the light column above. |
-| UI-C2 | Muted text keeps at least 3:1 contrast on the panel in every bundled theme. |
-| UI-C3 | Hovered widgets get a 1-point outline in accent at 70%; pressed ones 1.5 points of accent. |
+| UI-C2 | In every shipped scheme, text keeps 9:1 on panel, sunken, surface and elevated and 7:1 on hover and pressed; muted text 4.5:1 on the panel; the accent 3:1 on panel and surface. |
+| UI-C3 | Hovered widgets get a 1-point outline in accent at 70%, or full accent where 70% falls under 3:1 on the panel; pressed ones 1.5 points of accent. |
 | UI-C4 | The recording border is drawn from the theme so it shows on the panel; dim while armed, solid while recording. |
 
 ### 3.2 Type

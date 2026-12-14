@@ -46,14 +46,14 @@ fn default_heat_high() -> u32 {
 impl Default for ColorScheme {
     fn default() -> Self {
         Self {
-            color_bg: 0x0b0e12,
-            color_block: 0x1b222c,
-            color_open: 0x728ba6,
-            color_visiting: 0xf4a5c3,
+            color_bg: 0x040508,
+            color_block: 0x171d27,
+            color_open: 0x7a96b4,
+            color_visiting: 0xfdb1cd,
             color_path: 0xffbf80,
-            color_visiting_peak: 0xfffcea,
-            color_source: 0x6eb470,
-            color_destination: 0x64c9e1,
+            color_visiting_peak: 0xfffef1,
+            color_source: 0x81d083,
+            color_destination: 0x7adff7,
             color_traversed: 0x3c4c5d,
             color_perimeter: 0x6a7e93,
             color_heat_low: 0x735f97,
@@ -85,30 +85,59 @@ pub(crate) fn contrast(a: u32, b: u32) -> f64 {
 
 /// Distance between two colours in OKLab, where 0.1 is a plainly visible difference.
 pub(crate) fn apart(a: u32, b: u32) -> f64 {
-    let lab = |rgb: u32| {
-        let channel = |shift: u32| {
-            let value = ((rgb >> shift) & 0xff) as f64 / 255.0;
-            if value <= 0.04045 {
-                value / 12.92
-            } else {
-                ((value + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        let (r, g, b) = (channel(16), channel(8), channel(0));
-        let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
-        let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
-        let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
-        [
-            0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-            1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-            0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-        ]
-    };
-    let (x, y) = (lab(a), lab(b));
+    let (x, y) = (oklab(a), oklab(b));
     x.iter().zip(y).map(|(x, y)| (x - y).powi(2)).sum::<f64>().sqrt()
 }
 
-/// A light scheme, for tests of how light custom schemes are drawn: no bundled theme is light.
+/// A `0xRRGGBB` colour in OKLab: perceived lightness from 0 to 1, then the green–red and blue–yellow axes.
+pub(crate) fn oklab(rgb: u32) -> [f64; 3] {
+    let channel = |shift: u32| {
+        let value = ((rgb >> shift) & 0xff) as f64 / 255.0;
+        if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let (r, g, b) = (channel(16), channel(8), channel(0));
+    let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
+    let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
+    let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
+    [
+        0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ]
+}
+
+/// The `0xRRGGBB` colour nearest an OKLab one, each channel clipped to what a screen shows.
+pub(crate) fn from_oklab([lightness, a, b]: [f64; 3]) -> u32 {
+    let l = (lightness + 0.3963377774 * a + 0.2158037573 * b).powi(3);
+    let m = (lightness - 0.1055613458 * a - 0.0638541728 * b).powi(3);
+    let s = (lightness - 0.0894841775 * a - 1.291485548 * b).powi(3);
+    let encode = |value: f64| {
+        let value = value.clamp(0.0, 1.0);
+        let gamma = if value <= 0.0031308 {
+            12.92 * value
+        } else {
+            1.055 * value.powf(1.0 / 2.4) - 0.055
+        };
+        (gamma * 255.0).round() as u32
+    };
+    let r = encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s);
+    let g = encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s);
+    let b = encode(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s);
+    (r << 16) | (g << 8) | b
+}
+
+#[cfg(test)]
+/// How colourful a colour is: its OKLCH chroma, 0 for grey, about 0.3 for the most vivid screen colours.
+pub(crate) fn chroma(rgb: u32) -> f64 {
+    let [_, a, b] = oklab(rgb);
+    a.hypot(b)
+}
+
+/// A light custom scheme, for tests of how light schemes are drawn apart from the bundled `paper-day` and `linen-day`.
 #[cfg(test)]
 pub(crate) fn light_example() -> ColorScheme {
     toml::from_str(
