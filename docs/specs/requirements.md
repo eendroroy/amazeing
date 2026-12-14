@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes the product as of version 0.14.4 in the [changelog](../../CHANGELOG.md). The
+requirements). It describes the product as of version 0.14.5 in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -80,6 +80,7 @@ line tool and a Rust library.
 | FR-GEN-13 | A maze made from a plain grid has a **maze code**: shape, size and method, then the seed, the starts, a picked goal and the options that differ from their defaults, split by `;`. Making a maze from its code gives the same maze. A typed code that cannot be read says why and changes nothing. | Should | T |
 | FR-GEN-14 | While a build is watched, playing or paused, its settings lock: the Build form, **Generate**, presets, opening a maze or code, and the drawing tools are disabled, with the reason, until the build ends or **Reset**. A build drawn with **Generate** never locks them. | Should | T |
 | FR-GEN-15 | The app shows shapes, generators, solvers and heuristics by title (`Octagon Square`, `A Star`, `BFS`, `IDA Star`); the CLI, maze codes, presets and file names keep the ids. | Should | T |
+| FR-GEN-16 | A **Labyrinths** group offers historic labyrinths, each one path with no junctions from the edge to the centre: `classical` (square and circular grids), `chartres` (circular grids, 26 rings or more) and `roman` (square grids). Each says which shape and least size it needs when greyed out. A start off the path is joined to it by a short spur. | Should | T |
 
 ### 3.3 Drawing and editing
 

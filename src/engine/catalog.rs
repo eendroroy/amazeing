@@ -7,6 +7,7 @@
 use crate::engine::dispatch::{GenerateOptions, SolveOptions};
 use crate::engine::{GeneratorKind, SolverKind};
 use crate::maze::automaton::{self, Rule};
+use crate::maze::generator::Labyrinth;
 use crate::maze::heuristics::{Estimate, dijkstra_heuristic};
 use crate::maze::node::WeightDirection;
 use crate::maze::random::Random;
@@ -57,10 +58,12 @@ pub(crate) enum GeneratorGroup {
     Walks,
     Rooms,
     Cellular,
+    Labyrinths,
 }
 
 impl GeneratorGroup {
-    pub(crate) const ALL: [Self; 5] = [Self::Carving, Self::Guided, Self::Walks, Self::Rooms, Self::Cellular];
+    pub(crate) const ALL: [Self; 6] =
+        [Self::Carving, Self::Guided, Self::Walks, Self::Rooms, Self::Cellular, Self::Labyrinths];
 
     pub(crate) fn heading(self) -> &'static str {
         match self {
@@ -69,6 +72,7 @@ impl GeneratorGroup {
             Self::Walks => "Walks",
             Self::Rooms => "Rooms: square",
             Self::Cellular => "Cellular: square",
+            Self::Labyrinths => "Labyrinths",
         }
     }
 }
@@ -106,6 +110,8 @@ pub(crate) enum Limits {
     Rooms,
     /// As [`Limits::Rooms`], on at least 4 rows and 4 columns.
     RoomsFourByFour,
+    /// Whole grids of the shapes and sizes the labyrinth names, from one source.
+    Labyrinth(Labyrinth),
 }
 
 /// A generator's setting of how often it takes one choice over another, as a percentage.
@@ -331,6 +337,18 @@ pub(crate) const GENERATORS: &[GeneratorRow] = {
         generator_row(K::DrunkardsWalk, Walks, 2, "A cave dug by a wanderer", |c| {
             Box::pin(generator::drunkards_walk_impl(c.maze, c.random, c.sources, c.steps))
         }),
+        generator_row(K::Classical, Labyrinths, 0, "The Cretan labyrinth, one path to the centre", |c| {
+            Box::pin(generator::classical_impl(c.maze, c.random, c.sources, c.steps))
+        })
+        .limits(Limits::Labyrinth(Labyrinth::Classical)),
+        generator_row(K::Chartres, Labyrinths, 1, "Four quarters, in the manner of Chartres", |c| {
+            Box::pin(generator::chartres_impl(c.maze, c.random, c.sources, c.steps))
+        })
+        .limits(Limits::Labyrinth(Labyrinth::Chartres)),
+        generator_row(K::Roman, Labyrinths, 2, "A mosaic labyrinth, a quarter at a time", |c| {
+            Box::pin(generator::roman_impl(c.maze, c.random, c.sources, c.steps))
+        })
+        .limits(Limits::RoomsFourByFour),
     ]
 };
 
@@ -575,8 +593,10 @@ mod tests {
             assert_eq!((cells[1], cells[2]), (alias(&row.kind).as_str(), row.about), "{name}");
             let limits = cells.get(3).copied().unwrap_or_default();
             assert_eq!(limits.contains("Needs a destination"), row.needs_goal, "{name}");
-            assert_eq!(limits.contains("Square grids"), row.limits != Limits::Any, "{name}");
-            let rooms = matches!(row.limits, Limits::Rooms | Limits::RoomsFourByFour);
+            assert_eq!(limits.contains("grids"), row.limits != Limits::Any, "{name}");
+            let circular = matches!(row.limits, Limits::Labyrinth(_));
+            assert_eq!(limits.contains("ircular grids"), circular, "{name}");
+            let rooms = matches!(row.limits, Limits::Rooms | Limits::RoomsFourByFour | Limits::Labyrinth(_));
             assert_eq!(limits.contains("one source"), rooms, "{name}");
             assert_eq!(limits.contains("at least 4 by 4"), row.limits == Limits::RoomsFourByFour, "{name}");
         }

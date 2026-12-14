@@ -87,7 +87,7 @@ fn square_only_generators_make_a_tree_through_every_room() {
             let factory = NodeFactory::new(rows, cols);
             let source = factory.at(row, col).unwrap();
             for &generator in GeneratorKind::value_variants().iter().filter(|kind| kind.works_on_rooms()) {
-                if matches!(generator, GeneratorKind::Unicursal | GeneratorKind::Bsp) {
+                if matches!(generator, GeneratorKind::Unicursal | GeneratorKind::Bsp | GeneratorKind::Roman) {
                     continue;
                 }
                 for seed in 0..20 {

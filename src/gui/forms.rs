@@ -367,10 +367,11 @@ impl CreateForm {
             }
             match name {
                 Some(name) => {
-                    ui.label(format!("Outline: {name}")).on_hover_text(&path);
                     if ui.button("Remove").clicked() {
                         self.mask.clear();
                     }
+                    // A long name is cut short to the room left, so it never widens the panel.
+                    ui.add(egui::Label::new(format!("Outline: {name}")).truncate()).on_hover_text(&path);
                 }
                 None => {
                     ui.weak("Outline");

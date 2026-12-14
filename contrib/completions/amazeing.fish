@@ -63,7 +63,10 @@ edge-kruskal\t''
 fractal\t''
 bsp\t''
 ant\t''
-drunkards-walk\t''"
+drunkards-walk\t''
+classical\t''
+chartres\t''
+roman\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l start -d 'Zero-based ROW,COL cell to start from; with --goal, the maze is made at once (needs --rows and --cols)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l goal -d 'Zero-based ROW,COL cell to reach' -r
@@ -144,7 +147,10 @@ edge-kruskal\t''
 fractal\t''
 bsp\t''
 ant\t''
-drunkards-walk\t''"
+drunkards-walk\t''
+classical\t''
+chartres\t''
+roman\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help'

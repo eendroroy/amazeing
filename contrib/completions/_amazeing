@@ -36,7 +36,7 @@ _arguments "${_arguments_options[@]}" : \
 '--shape=[A cell shape, such as square, hexagon or deltoidal]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk)' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
 '--start=[Zero-based ROW,COL cell to start from; with --goal, the maze is made at once (needs --rows and --cols)]:ROW,COL:_default' \
 '--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
@@ -78,7 +78,7 @@ _arguments "${_arguments_options[@]}" : \
 '--shape=[A cell shape, such as square, hexagon or deltoidal]:SHAPE:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk)' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \

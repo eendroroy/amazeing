@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [App guide](gui.md) · [Command line guide](cli.md)
 
-Every generator and solver in amazeing: 28 generators and 27 solvers. Names are the ones used in the app and on the
+Every generator and solver in amazeing: 31 generators and 27 solvers. Names are the ones used in the app and on the
 command line, where the short alias works too.
 
 - [How mazes are modelled](#how-mazes-are-modelled)
@@ -52,9 +52,12 @@ Starting from the same shape, size, mask, sources, settings and seed gives the s
 | [`bsp`](#bsp) | `bp` | Open chambers joined by passages | Square grids, no mask, one source |
 | [`ant`](#ant) | `an` | Several corridors growing at once | |
 | [`drunkards-walk`](#drunkards-walk) | `dw` | A cave dug by a wanderer | |
+| [`classical`](#classical) | `cl` | The Cretan labyrinth, one path to the centre | Square and circular grids, no mask, one source, at least 14 by 18 or 7 rings |
+| [`chartres`](#chartres) | `ch` | Four quarters, in the manner of Chartres | Circular grids, no mask, one source, at least 26 rings |
+| [`roman`](#roman) | `ro` | A mosaic labyrinth, a quarter at a time | Square grids, no mask, one source, at least 4 by 4 |
 
 `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`,
-`edge-kruskal`, `fractal`, `bsp`, `spiral` and `unicursal` link **rooms** on every other row and column of a square grid. `cellular` and `mazectric` need such a grid too,
+`edge-kruskal`, `fractal`, `bsp`, `spiral`, `unicursal` and `roman`, and `classical` on a square grid, link **rooms** on every other row and column of a square grid. `cellular` and `mazectric` need such a grid too,
 but accept masks and several sources. The others work on every shape and accept several **sources**. These may grow separate areas
 that do not connect, and choosing a destination does not guarantee that it can be reached.
 
@@ -201,6 +204,36 @@ random cell already carved. The maze has no loops.
 
 A wanderer from each source opens every blocked cell it steps on, until about two cells in five are open. The result is
 a cave: wide in places, with loops, and one piece for each source. Cells outside a mask are never opened.
+
+### Labyrinths
+
+`classical`, `chartres` and `roman` draw historic labyrinths: one path with no junctions from the edge to the centre.
+Solvers have no choice to make in them; they are for watching wall followers and the drawing itself. The circuits are
+rings around the centre, numbered from the outside, and the path turns from one to another at an **axis**, a line out
+from the centre. A turn crosses the circuits between the two it joins, so those stop short of it and turn inside it.
+On a circular grid the rings left over go to a solid centre, with the path running through it to the middle cell.
+A source off the path is joined to it by a short spur, and the labyrinth is turned to put the source on the path where
+it can be.
+
+### classical
+
+The classical, or Cretan, labyrinth of coins and rock carvings, drawn from its seed: 3, 7, 11 or more circuits (a
+number 4k+3), as many as the grid holds. The seven-circuit form walks its circuits in the order 3 2 1 4 7 6 5, then the
+centre. All turns are at one axis, at twelve o'clock. On a square grid the circuits are rings of rooms. The seed makes
+no difference.
+
+### chartres
+
+A labyrinth in the manner of the Chartres Cathedral floor: 11 circuits in four quarters, with turns at the four axes and
+the way in at the fifth circuit. Each quarter walks every circuit once and carries one circuit on into the next
+quarter. It is not the cathedral's own path. The seed makes no difference.
+
+### roman
+
+A Roman mosaic labyrinth: the square is cut into four quarters, walked one after another from the middle of the bottom
+edge (bottom left, top left, top right, bottom right), ending at the centre. The seed picks how each of the first three
+quarters is filled: rows, columns, or a meander of rows then columns, either way round. Rooms left over by the odd
+sizes the quarters need are not used.
 
 ### Texture
 

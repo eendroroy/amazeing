@@ -2334,6 +2334,9 @@ mod tests {
         check(&mut app, &[Tab::Build, Tab::Solve]);
         draft(&mut app);
         check(&mut app, &[Tab::Build]);
+        // However long the outline picture's name.
+        app.forms.create.mask = format!("/pictures/{}.png", "a-very-long-outline-name".repeat(8));
+        check(&mut app, &[Tab::Build]);
     }
 
     #[test]

@@ -16,7 +16,12 @@ forms!(spiral, spiral_stream, spiral_impl);
 forms!(unicursal, unicursal_stream, unicursal_impl);
 
 /// Opens a chain of neighbouring rooms, with the passages between them.
-async fn open_chain(maze: &mut Maze, rooms: &Rooms, chain: impl IntoIterator<Item = (usize, usize)>, steps: &Emitter) {
+pub(super) async fn open_chain(
+    maze: &mut Maze,
+    rooms: &Rooms,
+    chain: impl IntoIterator<Item = (usize, usize)>,
+    steps: &Emitter,
+) {
     let parent = HashMap::new();
     let open = async |maze: &mut Maze, node: Node| {
         maze[node] = OPEN;

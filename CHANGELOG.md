@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.14.5
+
+### Added
+
+- Three labyrinth generators, in a new **Labyrinths** group: one path with no junctions from the edge to the centre.
+  `classical` (`cl`) draws the Cretan labyrinth with 3, 7, 11 or more circuits, on square and circular grids;
+  `chartres` (`ch`) draws 11 circuits in four quarters in the manner of Chartres (not the cathedral's own path), on
+  circular grids of 26 rings or more; `roman` (`ro`) walks the four quarters of a square one after another, each
+  filled by a pattern the seed picks. A source off the path is joined to it by a short spur.
 
 ### Removed
 
@@ -39,6 +47,7 @@
 
 ### Fixed
 
+- A long outline picture name no longer widens the side panel: it is cut short, with the full path on hover.
 - **Trihexagonal** mazes no longer stop after a few cells with **bfs**, **prim**, **kruskal**, **growing-forest**,
   **a-star** and **beam-search**. A hexagon with all six triangles open sealed its tree; now a couple of dead ends
   give way so it grows on, and a watched build shows them closing. Mazes on other shapes are unchanged for a seed.

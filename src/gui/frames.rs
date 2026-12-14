@@ -736,6 +736,11 @@ fn generate_needs_no_picks_and_ends_at_the_farthest_cell() {
         app.forms.create.generator = generator;
         app.new_grid();
         window.settle(&mut app, 1);
+        if matches!(generator, GeneratorKind::Classical | GeneratorKind::Chartres) {
+            // Too small a grid for a labyrinth, or not its shape.
+            assert!(app.build_refusal().is_some(), "{generator}");
+            continue;
+        }
         if generator.needs_destination() {
             assert!(app.build_refusal().is_some(), "{generator}");
             app.generate_maze(false);

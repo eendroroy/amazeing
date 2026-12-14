@@ -6,4 +6,6 @@ As a user, I want many shapes and generators, so that my mazes look different.
 
 - When I pick a generator that cannot work on the grid, then it is greyed out with the reason.
 - When I pick `a-star` as a generator, then its heuristic picker shows under **Method** and it asks for a goal.
-- Requirements: FR-MOD-2, FR-GEN-2, FR-GEN-6, FR-GEN-10.
+- When I pick a labyrinth such as `classical` on a circular grid, then I get one path, without junctions, from the
+  edge to the centre.
+- Requirements: FR-MOD-2, FR-GEN-2, FR-GEN-6, FR-GEN-10, FR-GEN-16.

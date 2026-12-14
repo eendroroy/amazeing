@@ -3,7 +3,7 @@
 [Specs index](README.md) · [Requirements](requirements.md) · [User journeys and stories](user-stories.md)
 
 This document says how the app's window is laid out, how each part looks and behaves, and how that changes between a
-desktop, a tablet and a phone. It describes the app as of version 0.14.4 in the
+desktop, a tablet and a phone. It describes the app as of version 0.14.5 in the
 [changelog](../../CHANGELOG.md). The [app guide](../gui.md) tells a user what each setting does; this document
 gives the rules a change to the interface must keep. Rules have IDs (`UI-…`) so tests, reviews and requirements can
 point at them.
@@ -223,9 +223,9 @@ Shapes, generators, solvers and heuristics show as titles: the id's words capita
 
 Headed groups, top to bottom: **Maze** (Shape picker with pictures, grouped as Regular, Bricks and weaves, Tilings, Pentagons and duals, Round and
 irregular · Size, rows × columns, then **Fill**) ·
-**Method** (grouped picker; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
+**Method** (grouped picker: Carving, Guided, Walks, Rooms: square, Cellular: square, Labyrinths; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
 Seed with **Keep**) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse) · **Ground** (Terrain,
-Outline: **Choose…** opens a PNG file dialog, then the file name and **Remove**) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.
+Outline: **Choose…** opens a PNG file dialog, then **Remove** and the file name, cut short to fit) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.
 Main buttons: **Generate**, **Watch**.
 
 ### 5.2 Solve tab

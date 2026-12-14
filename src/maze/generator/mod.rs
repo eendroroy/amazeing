@@ -238,12 +238,14 @@ mod tests;
 
 mod division;
 mod forest;
+mod labyrinth;
 mod rooms;
 mod tree;
 mod walk;
 
 pub use division::*;
 pub use forest::*;
+pub use labyrinth::*;
 pub use rooms::*;
 pub use tree::*;
 pub use walk::*;

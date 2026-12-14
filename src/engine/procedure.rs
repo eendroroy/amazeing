@@ -63,6 +63,12 @@ pub(crate) enum GeneratorKind {
     Ant,
     #[clap(alias = "dw")]
     DrunkardsWalk,
+    #[clap(alias = "cl")]
+    Classical,
+    #[clap(alias = "ch")]
+    Chartres,
+    #[clap(alias = "ro")]
+    Roman,
 }
 
 impl GeneratorKind {
@@ -80,7 +86,9 @@ impl GeneratorKind {
     /// Why this generator cannot work on `maze` from this many sources, if it cannot.
     pub(crate) fn refusal(self, maze: &Maze, sources: usize) -> Option<&'static str> {
         let limits = self.row().limits;
-        if limits == Limits::Any {
+        if let Limits::Labyrinth(labyrinth) = limits {
+            labyrinth.refusal(maze, sources)
+        } else if limits == Limits::Any {
             None
         } else if maze.unit_shape != UnitShape::Square {
             Some("works on square grids only")
