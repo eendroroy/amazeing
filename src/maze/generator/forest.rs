@@ -1,6 +1,6 @@
 //! Mazes grown in separate pieces that are joined at the end.
 
-use super::{can_carve, factory_cells, take_candidate};
+use super::{Unsealer, can_carve, factory_cells, take_candidate};
 use crate::maze::helper::{emit_step, validate_node};
 use crate::maze::random::Random;
 use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
@@ -185,16 +185,24 @@ async fn keep_reached_and_regrow(
     // Pruning can leave the sources boxed in; extend from the open cells while staying acyclic.
     let mut frontier: Vec<Node> = factory_cells(rows, cols).into_iter().filter(|n| maze[*n] == OPEN).collect();
     random.shuffle(&mut frontier);
-    while let Some(node) = frontier.pop() {
-        let mut next: Vec<Node> = node.neighbours_block(maze, &maze.unit_shape);
-        random.shuffle(&mut next);
-        for candidate in next {
-            if can_carve(maze, candidate) {
-                maze[candidate] = OPEN;
-                parent.insert(candidate, node);
-                emit_step(candidate, parent, steps).await;
-                frontier.push(candidate);
+    let mut unsealer = Unsealer::new(maze);
+    loop {
+        while let Some(node) = frontier.pop() {
+            let mut next: Vec<Node> = node.neighbours_block(maze, &maze.unit_shape);
+            random.shuffle(&mut next);
+            for candidate in next {
+                if can_carve(maze, candidate) {
+                    maze[candidate] = OPEN;
+                    parent.insert(candidate, node);
+                    emit_step(candidate, parent, steps).await;
+                    frontier.push(candidate);
+                }
             }
         }
+        let Some(swap) = unsealer.swap(maze, sources, parent, steps).await else {
+            break;
+        };
+        frontier.push(swap.cell);
+        frontier.extend(swap.freed.into_iter().map(|(_, from)| from));
     }
 }

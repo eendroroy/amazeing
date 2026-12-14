@@ -118,6 +118,9 @@
 
 ### Fixed
 
+- **Trihexagonal** mazes no longer stop after a few cells with **bfs**, **prim**, **kruskal**, **growing-forest**,
+  **a-star** and **beam-search**. A hexagon with all six triangles open sealed its tree; now a couple of dead ends
+  give way so it grows on, and a watched build shows them closing. Mazes on other shapes are unchanged for a seed.
 - **Fill** now fills the canvas on every shape but the circle. Triangle, octagon-square, herringbone, Penrose and
   several Archimedean tilings used to come out far too narrow or too wide.
 - A maze code's start or goal near the edge of a triangle, herringbone or similar grid, which lay out more rows or

@@ -198,7 +198,13 @@ impl Shared {
             }
         };
         let (removed, shown) = self.routes.borrow_mut().entry(walker).or_default().advance(route);
-        let step = Trace { root, head, removed, shown };
+        let step = Trace {
+            root,
+            head,
+            removed,
+            shown,
+            ..Trace::default()
+        };
         #[cfg(all(test, debug_assertions))]
         self.check(walker, &step, route);
         step
@@ -258,6 +264,18 @@ impl Emitter {
             return;
         }
         let step = shared.step(route);
+        self.show(step).await;
+    }
+
+    /// Shows cells closed again, and waits. Shows nothing for none.
+    pub(crate) async fn emit_blocked(&self, cells: &[Node]) {
+        let (Some(_), Some(&head)) = (&self.0, cells.last()) else { return };
+        let step = Trace {
+            root: head,
+            head,
+            blocked: cells.to_vec(),
+            ..Trace::default()
+        };
         self.show(step).await;
     }
 

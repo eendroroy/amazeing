@@ -147,3 +147,71 @@ fn tree_style_stream_variants_emit_steps() {
         assert!(steps > 0);
     }
 }
+
+type Generator = fn(&mut Maze, &mut Random, &[Node], &mut Option<Tracer>);
+
+fn growing_forest_default(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
+    growing_forest(maze, random, sources, DEFAULT_MIX, tracer);
+}
+
+/// The generators that may stall on trihexagonal and unseal there.
+const UNSEALING: [(&str, Generator); 4] =
+    [("bfs", bfs), ("prim", prim), ("kruskal", kruskal), ("growing-forest", growing_forest_default)];
+
+fn open_share(maze: &Maze) -> f64 {
+    let cells = maze.data.iter().flatten().filter(|&&cell| cell != crate::maze::VOID).count();
+    let open = maze.data.iter().flatten().filter(|&&cell| cell == OPEN).count();
+    open as f64 / cells as f64
+}
+
+fn made(shape: UnitShape, size: usize, generate: Generator, seed: u32) -> (Maze, Node) {
+    let mut maze = Maze::new(shape, size, size, BLOCK);
+    let source = NodeFactory::new(size, size).at(size / 2, size / 2).unwrap();
+    generate(&mut maze, &mut Random::new(seed), &[source], &mut Some(vec![]));
+    (maze, source)
+}
+
+#[test]
+fn trihexagonal_mazes_do_not_seal_early() {
+    for seed in 1..=3 {
+        let (dfs_maze, _) = made(UnitShape::Trihexagonal, 30, dfs, seed);
+        let floor = open_share(&dfs_maze) * 0.5;
+        for (name, generate) in UNSEALING {
+            let (maze, _) = made(UnitShape::Trihexagonal, 30, generate, seed);
+            let share = open_share(&maze);
+            assert!(share >= floor, "{name} seed {seed}: {share:.2} open, dfs half is {floor:.2}");
+            let (vertices, edges, components) = stats(&maze);
+            assert_eq!((edges + 1, components), (vertices, 1), "{name} seed {seed}: not one tree");
+        }
+    }
+}
+
+/// FNV-1a over the cells, steady across Rust versions.
+fn fingerprint(hash: &mut u64, maze: &Maze) {
+    for &cell in maze.data.iter().flatten() {
+        *hash ^= cell as u8 as u64;
+        *hash = hash.wrapping_mul(0x100_0000_01b3);
+    }
+}
+
+#[test]
+fn unsealing_leaves_mazes_on_other_shapes_as_they_were() {
+    let mut hashes = vec![];
+    for (name, generate) in UNSEALING {
+        let mut hash = 0xcbf2_9ce4_8422_2325;
+        for shape in UnitShape::ALL.into_iter().filter(|&shape| shape != UnitShape::Trihexagonal) {
+            for seed in 1..=3 {
+                fingerprint(&mut hash, &made(shape, 20, generate, seed).0);
+            }
+        }
+        hashes.push((name, hash));
+    }
+    // Taken before unsealing was added.
+    let before = [
+        ("bfs", 0x9c65_fa3e_1da0_b883),
+        ("prim", 0x187c_fa71_2ff3_81c4),
+        ("kruskal", 0x0666_7777_5bff_02b9),
+        ("growing-forest", 0x60cc_f224_50b3_ecec),
+    ];
+    assert_eq!(hashes, before);
+}

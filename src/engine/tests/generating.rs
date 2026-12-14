@@ -551,3 +551,71 @@ fn guided_generators_make_the_same_mazes_with_every_heuristic() {
     }
     assert_eq!(hash, 9171637513556027237);
 }
+
+/// Open cells, how many of them the source reaches, and links between open cells.
+fn reach(maze: &Maze, source: Node) -> (usize, usize, usize) {
+    let factory = NodeFactory::new(maze.rows(), maze.cols());
+    let open: Vec<Node> = (0..maze.rows() * maze.cols())
+        .filter_map(|i| factory.at(i / maze.cols(), i % maze.cols()))
+        .filter(|&node| maze[node] == OPEN)
+        .collect();
+    let links = open
+        .iter()
+        .map(|node| node.neighbours_open_iter(maze, &maze.unit_shape).count())
+        .sum::<usize>()
+        / 2;
+    let mut seen = std::collections::HashSet::from([source]);
+    let mut queue = vec![source];
+    while let Some(node) = queue.pop() {
+        queue.extend(
+            node.neighbours_open_iter(maze, &maze.unit_shape)
+                .filter(|&next| seen.insert(next)),
+        );
+    }
+    (open.len(), seen.len(), links)
+}
+
+/// Generators whose mazes may hold loops.
+const LOOPED: [GeneratorKind; 4] =
+    [GeneratorKind::Bsp, GeneratorKind::Cellular, GeneratorKind::Mazectric, GeneratorKind::DrunkardsWalk];
+
+#[test]
+fn every_generator_opens_a_connected_maze_over_much_of_every_shape() {
+    let factory = NodeFactory::new(20, 20);
+    let (source, destination) = (factory.at(10, 10).unwrap(), factory.at(17, 17).unwrap());
+    for shape in UnitShape::ALL {
+        for &generator in GeneratorKind::value_variants() {
+            let blank = Maze::new(shape, 20, 20, BLOCK);
+            if generator.refusal(&blank, 1).is_some() {
+                continue;
+            }
+            for seed in 1..=3 {
+                let mut maze = blank.clone();
+                let options = GenerateOptions {
+                    seed,
+                    ..generate_options(generator)
+                };
+                generate_maze(&mut maze, &[source], Some(destination), &options);
+                let at = format!("{shape} {generator} seed {seed}");
+                let cells = maze.data.iter().flatten().filter(|&&cell| cell != crate::maze::VOID).count();
+                let (open, reached, links) = reach(&maze, source);
+                assert!(open * 100 > cells * 12, "{at}: {open} of {cells} open");
+                assert_eq!(reached, open, "{at}: open cells the source does not reach");
+                if LOOPED.contains(&generator) {
+                    continue;
+                }
+                assert_eq!(links + 1, open, "{at}: loops");
+                // A perfect maze grown cell by cell stops only when no blocked cell could still
+                // join it; those on rooms leave the cells between passages.
+                if generator.refusal(&Maze::new(UnitShape::Hexagon, 20, 20, BLOCK), 1).is_some() {
+                    continue;
+                }
+                let growable = (0..20 * 20)
+                    .filter_map(|i| factory.at(i / 20, i % 20))
+                    .filter(|&node| maze[node] == BLOCK)
+                    .find(|node| node.neighbours_open_iter(&maze, &shape).count() == 1);
+                assert_eq!(growable, None, "{at}: stopped with room to grow");
+            }
+        }
+    }
+}

@@ -80,6 +80,15 @@ impl Walkers {
 /// Moves one walker on without disturbing the others, returning the cell it reached.
 fn apply_step(step: Trace, walkers: &mut Walkers, selection: &Selection, marks: &mut Marks) -> Node {
     let Walkers { routes, shown } = walkers;
+    for node in step.blocked {
+        for route in routes.values_mut() {
+            route.remove(&node);
+        }
+        shown.remove(&node);
+        if !selection.is_pinned(node) {
+            marks.push((node, Mark::Block));
+        }
+    }
     let route = routes.entry(step.root).or_default();
     for node in step.removed {
         if route.remove(&node)

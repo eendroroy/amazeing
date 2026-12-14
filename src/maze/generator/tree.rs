@@ -1,6 +1,6 @@
 //! Trees grown by a search from the sources.
 
-use super::{DEFAULT_MIX, can_carve, has_room, randomized_priority, take_candidate};
+use super::{DEFAULT_MIX, Unsealer, can_carve, has_room, randomized_priority, take_candidate};
 use crate::maze::helper::{emit_step, validate_node};
 use crate::maze::heuristics::Estimate;
 use crate::maze::heuristics::SCALE as HEURISTIC_SCALE;
@@ -33,17 +33,28 @@ pub(crate) async fn bfs_impl(maze: &mut Maze, random: &mut Random, sources: &[No
         storage.push(*source);
     });
 
-    while !storage.is_empty() {
-        let idx = random.below(storage.len());
-        let current = storage.swap_remove(idx);
+    let mut unsealer = Unsealer::new(maze);
+    loop {
+        while !storage.is_empty() {
+            let idx = random.below(storage.len());
+            let current = storage.swap_remove(idx);
 
-        if has_room(maze, current) {
-            maze[current] = OPEN;
-            emit_step(current, &parent, steps).await;
-            for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
-                parent.insert(next, current);
-                storage.push(next);
+            if has_room(maze, current) {
+                maze[current] = OPEN;
+                emit_step(current, &parent, steps).await;
+                for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
+                    parent.insert(next, current);
+                    storage.push(next);
+                }
             }
+        }
+        let Some(swap) = unsealer.swap(maze, sources, &mut parent, steps).await else {
+            break;
+        };
+        let around = swap.cell.neighbours_block(maze, &maze.unit_shape);
+        for (next, from) in around.into_iter().map(|next| (next, swap.cell)).chain(swap.freed) {
+            parent.insert(next, from);
+            storage.push(next);
         }
     }
 }
@@ -91,32 +102,46 @@ pub(crate) async fn prim_impl(maze: &mut Maze, random: &mut Random, sources: &[N
         }
     }
 
-    while !frontier.is_empty() {
-        let idx = random.below(frontier.len());
-        let (current, _from) = frontier.swap_remove(idx);
+    let mut unsealer = Unsealer::new(maze);
+    loop {
+        while !frontier.is_empty() {
+            let idx = random.below(frontier.len());
+            let (current, _from) = frontier.swap_remove(idx);
 
-        if visited.contains(&current) {
-            continue;
-        }
+            if visited.contains(&current) {
+                continue;
+            }
 
-        let mut connectors = current.neighbours_open(maze, &maze.unit_shape);
-        if connectors.len() != 1 {
-            continue;
-        }
+            let mut connectors = current.neighbours_open(maze, &maze.unit_shape);
+            if connectors.len() != 1 {
+                continue;
+            }
 
-        let connector = connectors.swap_remove(0);
+            let connector = connectors.swap_remove(0);
 
-        parent.insert(current, connector);
-        visited.insert(current);
-        maze[current] = OPEN;
+            parent.insert(current, connector);
+            visited.insert(current);
+            maze[current] = OPEN;
 
-        emit_step(current, &parent, steps).await;
+            emit_step(current, &parent, steps).await;
 
-        for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
-            if !visited.contains(&next) {
-                frontier.push((next, current));
+            for next in current.neighbours_block_iter(maze, &maze.unit_shape) {
+                if !visited.contains(&next) {
+                    frontier.push((next, current));
+                }
             }
         }
+        let Some(swap) = unsealer.swap(maze, sources, &mut parent, steps).await else {
+            break;
+        };
+        visited.insert(swap.cell);
+        for leaf in &swap.leaves {
+            visited.remove(leaf);
+        }
+        for next in swap.cell.neighbours_block_iter(maze, &maze.unit_shape) {
+            frontier.push((next, swap.cell));
+        }
+        frontier.extend(swap.freed);
     }
 }
 
@@ -177,75 +202,88 @@ pub(crate) async fn beam_search_impl(
         }
     }
 
-    while !frontier.is_empty() {
-        let mut candidates: Vec<(Node, Node, u32)> = frontier
-            .iter()
-            .filter(|(node, _)| maze[*node] == BLOCK)
-            .map(|(node, from)| {
-                (*node, *from, randomized_priority(random, 0, heu.of(*node, destination), jumble_factor))
-            })
-            .collect();
+    let mut unsealer = Unsealer::new(maze);
+    loop {
+        while !frontier.is_empty() {
+            let mut candidates: Vec<(Node, Node, u32)> = frontier
+                .iter()
+                .filter(|(node, _)| maze[*node] == BLOCK)
+                .map(|(node, from)| {
+                    (*node, *from, randomized_priority(random, 0, heu.of(*node, destination), jumble_factor))
+                })
+                .collect();
 
-        if candidates.is_empty() {
-            break;
-        }
-
-        random.shuffle(&mut candidates);
-        if candidates.len() > BEAM_WIDTH {
-            candidates.select_nth_unstable_by_key(BEAM_WIDTH, |(_, _, score)| *score);
-            candidates.truncate(BEAM_WIDTH);
-        }
-        candidates.sort_by_key(|(_, _, score)| *score);
-
-        let mut carved_any = false;
-        for (node, from, _) in candidates {
-            if maze[node] != BLOCK {
-                continue;
+            if candidates.is_empty() {
+                break;
             }
 
-            let mut connectors = node.neighbours_open(maze, &maze.unit_shape);
-            if connectors.len() != 1 {
-                continue;
+            random.shuffle(&mut candidates);
+            if candidates.len() > BEAM_WIDTH {
+                candidates.select_nth_unstable_by_key(BEAM_WIDTH, |(_, _, score)| *score);
+                candidates.truncate(BEAM_WIDTH);
             }
+            candidates.sort_by_key(|(_, _, score)| *score);
 
-            let connector = if maze[from] == OPEN { from } else { connectors.swap_remove(0) };
+            let mut carved_any = false;
+            for (node, from, _) in candidates {
+                if maze[node] != BLOCK {
+                    continue;
+                }
 
-            discovered.insert(node);
-            parent.insert(node, connector);
-            maze[node] = OPEN;
-            carved_any = true;
-
-            emit_step(node, &parent, steps).await;
-
-            for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
-                frontier.push((next, node));
-            }
-        }
-
-        frontier.retain(|(node, _)| maze[*node] == BLOCK);
-        if !carved_any {
-            if let Some(pos) = frontier.iter().position(|(node, _)| {
-                maze[*node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1
-            }) {
-                let (node, from) = frontier.swap_remove(pos);
                 let mut connectors = node.neighbours_open(maze, &maze.unit_shape);
+                if connectors.len() != 1 {
+                    continue;
+                }
+
                 let connector = if maze[from] == OPEN { from } else { connectors.swap_remove(0) };
 
                 discovered.insert(node);
                 parent.insert(node, connector);
                 maze[node] = OPEN;
+                carved_any = true;
 
                 emit_step(node, &parent, steps).await;
 
                 for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
                     frontier.push((next, node));
                 }
-                frontier.retain(|(n, _)| maze[*n] == BLOCK);
-                continue;
             }
 
-            break;
+            frontier.retain(|(node, _)| maze[*node] == BLOCK);
+            if !carved_any {
+                if let Some(pos) = frontier.iter().position(|(node, _)| {
+                    maze[*node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1
+                }) {
+                    let (node, from) = frontier.swap_remove(pos);
+                    let mut connectors = node.neighbours_open(maze, &maze.unit_shape);
+                    let connector = if maze[from] == OPEN { from } else { connectors.swap_remove(0) };
+
+                    discovered.insert(node);
+                    parent.insert(node, connector);
+                    maze[node] = OPEN;
+
+                    emit_step(node, &parent, steps).await;
+
+                    for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
+                        frontier.push((next, node));
+                    }
+                    frontier.retain(|(n, _)| maze[*n] == BLOCK);
+                    continue;
+                }
+
+                break;
+            }
         }
+        let Some(swap) = unsealer.swap(maze, sources, &mut parent, steps).await else {
+            break;
+        };
+        discovered.insert(swap.cell);
+        // Cells touching two open ones stay closed; dropping them keeps each round short.
+        frontier.retain(|(node, _)| has_room(maze, *node));
+        for next in swap.cell.neighbours_block_iter(maze, &maze.unit_shape) {
+            frontier.push((next, swap.cell));
+        }
+        frontier.extend(swap.freed);
     }
 }
 
@@ -467,23 +505,34 @@ pub(crate) async fn a_star_impl<T: DNodeWeighted>(
         storage.push(T::new(*source, 0, randomized_priority(random, 0, heu.of(*source, destination), jumble_factor)));
     });
 
-    while let Some(node) = storage.pop() {
-        let (current, cost, _) = (node.node(), node.cost(), node.heu_cost());
+    let mut unsealer = Unsealer::new(maze);
+    loop {
+        while let Some(node) = storage.pop() {
+            let (current, cost, _) = (node.node(), node.cost(), node.heu_cost());
 
-        let neighbours = current.neighbours_block(maze, &maze.unit_shape);
+            let neighbours = current.neighbours_block(maze, &maze.unit_shape);
 
-        if has_room(maze, current) {
-            maze[current] = OPEN;
-            emit_step(current, &parent, steps).await;
-            for next in neighbours {
-                parent.insert(next, current);
-                let next_cost = cost.saturating_add(HEURISTIC_SCALE);
-                storage.push(T::new(
-                    next,
-                    next_cost,
-                    randomized_priority(random, next_cost, heu.of(next, destination), jumble_factor),
-                ));
+            if has_room(maze, current) {
+                maze[current] = OPEN;
+                emit_step(current, &parent, steps).await;
+                for next in neighbours {
+                    parent.insert(next, current);
+                    let next_cost = cost.saturating_add(HEURISTIC_SCALE);
+                    storage.push(T::new(
+                        next,
+                        next_cost,
+                        randomized_priority(random, next_cost, heu.of(next, destination), jumble_factor),
+                    ));
+                }
             }
+        }
+        let Some(swap) = unsealer.swap(maze, sources, &mut parent, steps).await else {
+            break;
+        };
+        let around = swap.cell.neighbours_block(maze, &maze.unit_shape);
+        for (next, from) in around.into_iter().map(|next| (next, swap.cell)).chain(swap.freed) {
+            parent.insert(next, from);
+            storage.push(T::new(next, 0, randomized_priority(random, 0, heu.of(next, destination), jumble_factor)));
         }
     }
 }

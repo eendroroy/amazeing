@@ -24,6 +24,119 @@ fn can_carve(maze: &Maze, node: Node) -> bool {
     maze[node] == BLOCK && has_room(maze, node)
 }
 
+/// Opens sealed trees up again. Some tilings (trihexagonal) let a tree close itself off: every
+/// blocked cell around it touches two of its cells, so none can open. Such a cell can still open
+/// if all but one of the open cells it touches are dead ends that give way to it, and it reaches a
+/// cell that touches nothing open yet. Other shapes have such cells too, at the end of a maze that
+/// did not seal, so only shapes that seal take swaps, and the rest keep the mazes their seeds gave.
+struct Unsealer {
+    /// Swaps left; each reaches new room, this only guards against going round forever.
+    left: usize,
+    /// The cells looked through, none on shapes that do not seal.
+    cells: Vec<Node>,
+    /// Where the next look starts: the search goes round from the last swap, so that a grid
+    /// with many swaps is not read whole for each.
+    next: usize,
+}
+
+impl Unsealer {
+    fn new(maze: &Maze) -> Self {
+        let seals = matches!(maze.unit_shape, crate::maze::UnitShape::Trihexagonal);
+        let cells = if seals { factory_cells(maze.rows(), maze.cols()) } else { vec![] };
+        Self {
+            left: cells.len(),
+            cells,
+            next: 0,
+        }
+    }
+
+    /// The next sealed cell, going once round the grid from where the last was found.
+    fn sealed(&mut self, maze: &Maze, sources: &[Node]) -> Option<(Node, Node, Vec<Node>)> {
+        let count = self.cells.len();
+        let (at, found) = (0..count).find_map(|offset| {
+            let at = (self.next + offset) % count;
+            sealed_cell(maze, sources, self.cells[at]).map(|found| (at, found))
+        })?;
+        self.next = at;
+        Some(found)
+    }
+
+    /// Blocks some dead ends and opens the cell they gave way to.
+    async fn swap(
+        &mut self,
+        maze: &mut Maze,
+        sources: &[Node],
+        parent: &mut HashMap<Node, Node>,
+        steps: &Emitter,
+    ) -> Option<Swap> {
+        if self.left == 0 {
+            return None;
+        }
+        let (cell, kept, leaves) = self.sealed(maze, sources)?;
+        self.left -= 1;
+        for &leaf in &leaves {
+            maze[leaf] = BLOCK;
+            parent.remove(&leaf);
+        }
+        steps.emit_blocked(&leaves).await;
+        maze[cell] = OPEN;
+        parent.insert(cell, kept);
+        emit_step(cell, parent, steps).await;
+        let shape = &maze.unit_shape;
+        let freed = leaves
+            .iter()
+            .flat_map(|leaf| leaf.neighbours_block_iter(maze, shape))
+            .filter_map(|next| {
+                let mut open = next.neighbours_open_iter(maze, shape);
+                match (open.next(), open.next()) {
+                    (Some(from), None) if from != cell => Some((next, from)),
+                    _ => None,
+                }
+            })
+            .collect();
+        Some(Swap { cell, leaves, freed })
+    }
+}
+
+/// What one swap of `Unsealer` changed.
+struct Swap {
+    /// The cell opened.
+    cell: Node,
+    /// The dead ends blocked for it.
+    leaves: Vec<Node>,
+    /// Blocked cells that touch one open cell again now the dead ends are gone, each with that
+    /// cell: a generator may have passed them over before.
+    freed: Vec<(Node, Node)>,
+}
+
+/// Whether `cell` is blocked, two or more open cells touch it, all dead ends but one, and it is
+/// beside a blocked cell that touches nothing open; with the open cell it keeps and the dead ends that give way.
+fn sealed_cell(maze: &Maze, sources: &[Node], cell: Node) -> Option<(Node, Node, Vec<Node>)> {
+    let shape = &maze.unit_shape;
+    if maze[cell] != BLOCK {
+        return None;
+    }
+    let around = cell.neighbours_open(maze, shape);
+    if around.len() < 2
+        || !cell
+            .neighbours_block_iter(maze, shape)
+            .any(|next| next.neighbours_open_iter(maze, shape).next().is_none())
+    {
+        return None;
+    }
+    let dead_end = |node: Node| {
+        let mut open = node.neighbours_open_iter(maze, shape);
+        !sources.contains(&node) && matches!((open.next(), open.next()), (Some(only), None) if !around.contains(&only))
+    };
+    let kept = match around.iter().filter(|&&node| !dead_end(node)).collect::<Vec<_>>()[..] {
+        [] => around[0],
+        [&one] => one,
+        _ => return None,
+    };
+    let leaves = around.into_iter().filter(|&node| node != kept).collect();
+    Some((cell, kept, leaves))
+}
+
 /// The usual share of the newest candidate in a growing tree or forest, in percent.
 pub const DEFAULT_MIX: u8 = 50;
 

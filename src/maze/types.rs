@@ -22,6 +22,8 @@ pub struct Trace {
     pub removed: Vec<Node>,
     /// Cells newly on the route, or ranked differently than before, with their ranks.
     pub shown: Vec<(Node, Rank)>,
+    /// Cells a generator closed again, so they are walls once more.
+    pub blocked: Vec<Node>,
 }
 pub type Tracer = Vec<Trace>;
 
