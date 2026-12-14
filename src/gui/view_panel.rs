@@ -3,7 +3,7 @@
 
 use super::canvas::color;
 use super::look::heading;
-use super::{App, look, themes};
+use super::{App, Tab, look, themes};
 use crate::cli::ColorScheme;
 use crate::engine::HeatKind;
 use crate::geometry::walls::WALL_WIDTHS;
@@ -247,11 +247,18 @@ impl App {
         let effects = &mut self.style.effects;
         ui.add_space(4.0);
         // Which toggles the mode leaves enabled, and why the others are not.
+        // The Build tab lists only the effects a build shows; the others keep their state.
+        let listed = if self.tab == Tab::Build {
+            Along::for_build()
+        } else {
+            Along::every(true)
+        };
         let open = Along {
             pop: allowed.moving,
             flow: allowed.moving,
             ..Along::every(allowed.colours)
-        };
+        }
+        .and(listed);
         let (torch_open, ripple_open) = (allowed.light, allowed.moving);
         let why = if mode == EffectMode::None {
             "None turns every effect off"
@@ -312,9 +319,24 @@ impl App {
                 open.beacon,
             ),
         ];
+        let listed = [
+            true,
+            true,
+            listed.trail,
+            listed.pop,
+            listed.reveal,
+            listed.flow,
+            listed.frontier,
+            listed.backtrack,
+            listed.beacon,
+        ];
+        let toggles = toggles
+            .into_iter()
+            .zip(listed)
+            .filter_map(|(toggle, listed)| listed.then_some(toggle));
         let mut every = total > 0 && on == total;
         let mut all_changed = false;
-        // All, then the nine, two to a row.
+        // All, then the effects listed, two to a row.
         egui::Grid::new("effects").num_columns(2).show(ui, |ui| {
             let all = egui::Checkbox::new(&mut every, "All").indeterminate(on > 0 && on < total);
             all_changed = ui
@@ -322,7 +344,7 @@ impl App {
                 .on_hover_text("Switch every enabled effect on, or off")
                 .on_disabled_hover_text(why)
                 .changed();
-            for (index, (on, name, hint, enabled)) in toggles.into_iter().enumerate() {
+            for (index, (on, name, hint, enabled)) in toggles.enumerate() {
                 if index % 2 == 1 {
                     ui.end_row();
                 }

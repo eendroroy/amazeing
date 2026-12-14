@@ -551,7 +551,7 @@ impl App {
     }
 
     /// The effects to show this frame, and where their light is. While a run is watched every
-    /// chosen effect follows its newest cell, Frontier only in a solve; once it has ended only Flow
+    /// chosen effect follows its newest cell, Reveal, Frontier and Beacon only in a solve; once it has ended only Flow
     /// goes on, along the route found, for as long as the route shows.
     fn lighting(&self) -> (lighting::EffectOptions, Option<Light>) {
         let (time, motion, breath) = (self.run_time, self.motion_time, self.breath());
@@ -575,7 +575,7 @@ impl App {
             && chosen.any()
             && let Some(cell) = session.focus()
         {
-            let effects = if session.is_solving() { chosen } else { chosen.without_frontier() };
+            let effects = if session.is_solving() { chosen } else { chosen.for_build() };
             return (effects.options(strength), Some(light(cell, self.fade.level)));
         }
         // A run just ended: its effects go around its last newest cell, while the band along the
@@ -583,7 +583,7 @@ impl App {
         if chosen.any()
             && let Some(cell) = self.fade.fading()
         {
-            let mut effects = if self.fade.solving { chosen } else { chosen.without_frontier() };
+            let mut effects = if self.fade.solving { chosen } else { chosen.for_build() };
             if !session.canvas.is_marked() {
                 effects = effects.without_reveal();
             }
@@ -2379,6 +2379,24 @@ mod tests {
             egui::__run_test_ui(|ui| app.tool_strip(ui));
             assert_eq!(app.tool == Tool::Wall, tab == Tab::Build);
         }
+    }
+
+    #[test]
+    fn a_watched_build_shows_only_the_effects_a_build_has() {
+        let mut app = app();
+        app.forms.create.rows = 9;
+        app.forms.create.cols = 9;
+        app.new_grid();
+        app.style.effects.along = lighting::Along::every(true);
+        let session = app.session.as_mut().unwrap();
+        session.pick_for_generation((4, 4), false);
+        session.animate_generate(app.forms.create.next_options(), None);
+        let options = app.forms.solve.options();
+        app.session.as_mut().unwrap().tick(0.2, options);
+        let (effects, light) = app.lighting();
+        let along = effects.along();
+        assert!(light.is_some() && along.trail && along.pop && along.backtrack && along.flow);
+        assert!(!along.reveal && !along.frontier && !along.beacon, "{along:?}");
     }
 
     #[test]

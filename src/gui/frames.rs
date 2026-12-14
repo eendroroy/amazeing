@@ -1562,3 +1562,24 @@ fn a_build_drawn_at_once_never_locks_the_form() {
     window.settle(&mut app, 1);
     assert!(!app.build_watched());
 }
+
+#[test]
+fn the_build_tab_lists_only_the_effects_a_build_shows() {
+    let mut window = Window_::sized(SCREEN.0, SCREEN.1);
+    let mut app = solved(UnitShape::Square);
+    app.style.view_open = true;
+    app.style.sheet_view = true;
+    app.style.folded = false;
+    app.set_effect_mode(EffectMode::Custom);
+    app.style.effects.along.beacon = true;
+    let listed = |window: &mut Window_, app: &mut App| {
+        window.settle(app, 2);
+        let texts = window.texts(app);
+        ["Trail", "Reveal", "Frontier", "Beacon"].map(|name| texts.iter().any(|(text, ..)| text == name))
+    };
+    go(&mut app, Tab::Build);
+    assert_eq!(listed(&mut window, &mut app), [true, false, false, false]);
+    assert!(app.style.effects.along.beacon, "a hidden effect keeps its state");
+    go(&mut app, Tab::Solve);
+    assert_eq!(listed(&mut window, &mut app), [true; 4]);
+}

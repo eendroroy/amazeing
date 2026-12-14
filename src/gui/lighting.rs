@@ -163,6 +163,17 @@ impl Along {
         }
     }
 
+    /// The effects along the run that have something to show in a build: not Reveal, whose fog
+    /// barely differs from uncarved ground, nor Frontier or Beacon, which need a solve's ends.
+    pub(super) fn for_build() -> Self {
+        Self {
+            reveal: false,
+            frontier: false,
+            beacon: false,
+            ..Self::every(true)
+        }
+    }
+
     /// Those on in both.
     pub(super) fn and(self, other: Self) -> Self {
         Self {
@@ -310,6 +321,12 @@ impl Effects {
             },
             ..Self::default()
         }
+    }
+
+    /// Only the effects that show in a build, as [`Along::for_build`] names them.
+    pub(super) fn for_build(mut self) -> Self {
+        self.along = self.along.and(Along::for_build());
+        self
     }
 
     /// Without Frontier, which only a solve has.
