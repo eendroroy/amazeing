@@ -123,7 +123,7 @@ line tool and a Rust library.
 |---|---|---|---|
 | FR-PLY-1 | **Pause/Resume** (`Space`), **< Back** (`,`), **Step >** (`.`), **Reset** (`R`) and a speed slider control a run. | Must | T |
 | FR-PLY-2 | Pausing holds the run and its trail; stepping moves them one step. Effects that move (ripples, Pop, fades, Flow, Beacon, Frontier's breathing) finish or go on while paused; for 12 seconds the paused newest cell keeps starting ripples, popping and breathing the torch; then a paused app with nothing moving draws no new frames. | Must | T |
-| FR-PLY-3 | Effects around the newest cell: **Torch** and **Ripple**, a soft ring that spreads slowly over 2 seconds, at most one every 0.6 seconds, shades and tints faintly, and nudges cells where motion is allowed. | Should | T |
+| FR-PLY-3 | Effects around the newest cell: **Torch** and **Ripple**, a soft ring that spreads slowly over 3 seconds, at most one a second, shades and tints faintly, and nudges cells where motion is allowed. | Should | T |
 | FR-PLY-4 | Effects along the run: **Trail** (2 s, easing out), **Pop** (0.6 s, overshooting at most 6 %), **Reveal**, **Flow**, **Frontier** (a breathing inset door lighter or darker than the visited cells), **Backtrack**, and **Beacon**, a two-ring halo around the start and goal. A build draws neither Reveal, Frontier nor Beacon, and the Build tab does not list them. | Should | T |
 | FR-PLY-5 | The **Calm** mode keeps only effects that change colours and turns off those that move; Beacon and Frontier hold still in it. No effect brightens a cell more than three times a second. | Should | T |
 | FR-PLY-6 | **Strength** (0.5 to 2.0) scales the effects. Effects look the same at any shape, size and zoom. | Should | T |

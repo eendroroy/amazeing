@@ -335,10 +335,10 @@ The view panel holds these, in four sections:
   **Frontier** and **Beacon**, which keep their state for the Solve tab and are never drawn while building; a disabled one says why when pointed at. A preset opens in Calm if it was
   saved in Calm, None with nothing on, All with everything on, and Custom otherwise. Around the newest cell:
   - **Torch:** fades the cells away from it toward the background.
-  - **Ripple:** each newly carved or visited cell starts a soft ring of light and shade that spreads slowly for 2
+  - **Ripple:** each newly carved or visited cell starts a soft ring of light and shade that spreads slowly for 3
     seconds and nudges cells slightly aside;
     with more than 20,000 cells in reach the ring only shades. The ring tints toward the accent halfway to white, and at
-    most one starts every 0.6 seconds, a slow pulse well under three brightenings a second. When a watched solve reaches the goal, a burst
+    most one starts every second, a slow pulse well under three brightenings a second. When a watched solve reaches the goal, a burst
     runs from the goal back along the route.
 
   Along the whole run:
@@ -366,7 +366,7 @@ The view panel holds these, in four sections:
   Pausing holds the run: the maze, the torch and the trail stand still, and **Step** moves the trail on by one step.
   What moves keeps going: ripples finish spreading, popped cells finish growing, fades complete, the band along the
   route travels on and the beacon and the frontier doors breathe. For 12 seconds after pausing, the paused newest cell keeps pulsing: it
-  starts a ripple every 0.6 seconds, pops again every second, and the torch around it breathes gently. Then it
+  starts a ripple and pops again every second, and the torch around it breathes gently. Then it
   settles, and with nothing left moving a paused app draws no new frames. The effects that end
   with a run come in over 0.2 seconds as it starts and fade out over a second as it ends, however far they had come in; when a watched generation ends, the cells also turn from the build's colours to the new maze's over that second, and **Backtrack** goes on marking the cells the build left until it has faded. The ripples and the burst
   keep their own time, and **Flow** goes on along the route, as described above. With **Thin walls**, the walls take the light and the ripples too, and

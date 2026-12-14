@@ -4,8 +4,8 @@
 
 ### Changed
 
-- **Ripple** pulses slower: a ring starts at most every 0.6 seconds (was a third of a second) and spreads more
-  slowly over 2 seconds.
+- **Ripple** pulses slower: a ring starts at most once a second (was every third of a second) and spreads more
+  slowly over 3 seconds.
 - Stronger effects: **Trail** lasts two seconds and stays bright longer before it fades; **Pop** takes 0.6 seconds
   and overshoots a little before settling; **Frontier** draws a breathing door, lighter or darker than the visited
   cells, inside each frontier cell (colour only in GIFs), over the trail; **Beacon** is brighter, dims less between

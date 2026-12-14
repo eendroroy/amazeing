@@ -2255,13 +2255,13 @@ mod tests {
         let (tinted, scale, _) = canvas.run_look(index, &fresh);
         assert!(tinted.is_some() && scale < 1.0 && !fresh.pulses.is_empty());
         assert!(canvas.is_moving(&effects, 1.05));
-        // Paused for two seconds: the run's clock holds, the motion clock does not.
-        let paused = canvas.lit(&effects, at(1.05, 3.05), vec2(600.0, 600.0));
+        // Paused for four seconds: the run's clock holds, the motion clock does not.
+        let paused = canvas.lit(&effects, at(1.05, 5.05), vec2(600.0, 600.0));
         let (held, scale, _) = canvas.run_look(index, &paused);
         assert_eq!(held, tinted, "the trail holds");
         assert_eq!(scale, 1.0, "the cell has finished growing");
         assert!(paused.pulses.is_empty(), "the ripple has finished");
-        assert!(!canvas.is_moving(&effects, 3.05), "nothing left to move");
+        assert!(!canvas.is_moving(&effects, 5.05), "nothing left to move");
     }
 
     #[test]

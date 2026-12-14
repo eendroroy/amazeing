@@ -316,7 +316,7 @@ Keys as in [the guide](../gui.md#shortcuts). Shortcuts are ignored while a text 
 | State | What changes |
 |---|---|
 | Running | Pause enabled; Step disabled; settings overlay folds on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the hint row reads "Locked while the build is watched: press Reset or let it finish". |
-| Paused | Build stays locked as when running. Step and Back enabled; the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple every 0.6 s, a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
+| Paused | Build stays locked as when running. Step and Back enabled; the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple and a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
 | Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows. |
 | Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
 | Lead-in | `Starting in N`; Pause and Step disabled; run held. |
