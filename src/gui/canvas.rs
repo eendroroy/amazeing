@@ -2013,15 +2013,15 @@ mod tests {
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
         assert!(changed(&canvas, &plain, &drawn).contains(&0), "glowing and growing at first");
         let later = Light {
-            time: 11.5,
-            motion: 11.5,
+            time: 12.5,
+            motion: 12.5,
             ..light
         };
         let lit = canvas.lit(&effects, later, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
         assert!(!changed(&canvas, &plain, &drawn).contains(&0), "full size and its own colour after");
         // A new rank for a cell already visited does not start it again.
-        canvas.set_clock(11.0);
+        canvas.set_clock(12.0);
         canvas.apply_recorded(&[(canvas.node(0, 0).unwrap(), Mark::Visiting(Rank::MAX - 1))]);
         let lit = canvas.lit(&effects, later, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);

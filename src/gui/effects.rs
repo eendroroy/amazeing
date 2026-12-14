@@ -14,7 +14,7 @@ const TORCH_AMBIENT: f32 = 0.62;
 const DARKEST_AMBIENT: f32 = 0.2;
 
 /// The most of the accent any cell takes from the effects along the run, however strong.
-const MOST_TINT: f32 = 0.8;
+const MOST_TINT: f32 = 0.9;
 
 /// How far ripples reach, as a share of the canvas's shorter side.
 const RIPPLE_REACH: f32 = 0.25;
@@ -45,9 +45,11 @@ const PUSH_CELLS: f32 = 0.35;
 const RIPPLE_PEAK: f32 = 0.25;
 
 /// How long a newly reached cell keeps its trail, in seconds.
-const TRAIL_SECONDS: f32 = 1.2;
+const TRAIL_SECONDS: f32 = 2.0;
 /// How much of the accent a cell takes the moment it is reached, at strength 1.
-const TRAIL_PEAK: f32 = 0.8;
+const TRAIL_PEAK: f32 = 0.9;
+/// How the trail eases out: under 1, a cell keeps most of its trail for longer, then lets it go.
+const TRAIL_EASE: f32 = 0.6;
 /// How long a newly reached cell takes to grow to full size, in seconds.
 pub(crate) const POP_SECONDS: f32 = 0.3;
 /// How large a newly reached cell starts, at strength 1.
@@ -215,13 +217,13 @@ pub(crate) fn mix(base: [u8; 4], toward: [u8; 3], amount: f32) -> [u8; 4] {
     [channel(0), channel(1), channel(2), base[3]]
 }
 
-/// How much of the accent a cell reached `age` seconds ago takes: the most at once, none after
-/// [`TRAIL_SECONDS`].
+/// How much of the accent a cell reached `age` seconds ago takes: the most at once, easing out to
+/// none after [`TRAIL_SECONDS`], so the tail stays bright for a while before it goes.
 pub(crate) fn trail(age: f32, sizes: &Sizes) -> f32 {
     if !(0.0..TRAIL_SECONDS).contains(&age) {
         return 0.0;
     }
-    let left = 1.0 - age / TRAIL_SECONDS;
+    let left = (1.0 - age / TRAIL_SECONDS).powf(TRAIL_EASE);
     (TRAIL_PEAK * sizes.strength).min(MOST_TINT) * left
 }
 
@@ -471,6 +473,15 @@ mod tests {
         assert_eq!(trail(TRAIL_SECONDS, &sizes), 0.0);
         assert_eq!(trail(-0.1, &sizes), 0.0, "not reached yet");
         assert!(!recent(TRAIL_SECONDS) && recent(0.0));
+    }
+
+    #[test]
+    fn the_trail_lasts_and_keeps_its_tail_bright() {
+        let sizes = sizes();
+        assert!(trail(1.5, &sizes) > 0.0, "still showing after a second and a half");
+        let half = trail(TRAIL_SECONDS / 2.0, &sizes) / trail(0.0, &sizes);
+        assert!(half > 0.6, "eases out rather than fading evenly: {half}");
+        assert!(trail(0.0, &sizes) <= MOST_TINT);
     }
 
     #[test]
