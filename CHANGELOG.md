@@ -22,6 +22,12 @@
 
 ### Changed
 
+- Pausing a watched build, solve or race holds the run and its trail, while what moves goes on: ripples finish,
+  popped cells finish growing, fades complete, Flow travels and Beacon breathes. A paused app with nothing moving
+  draws no new frames.
+- **Flow** runs from the start to the goal at the run's speed, six cells long with a band-long gap between passes,
+  for as long as the route shows, instead of looping at a fixed speed and stopping three seconds after the run. A
+  pass takes at least a third of a second. GIFs draw it at their steps per frame.
 - **Frontier** lights the open doors a solve left behind, cells it is done with that still border unreached open
   ground, instead of the edge it is visiting.
 - GIFs draw **Frontier** and **Backtrack**, and tint their effects with the window's accent.

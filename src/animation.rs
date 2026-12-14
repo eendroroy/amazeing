@@ -7,8 +7,8 @@ use crate::engine::{
 use crate::file::write_bytes;
 use crate::geometry::Point;
 use crate::gui::effects::{
-    self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, flow_head, left_behind, recent,
-    ring, trail, unreached,
+    self, FLOW_BAND_CELLS, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, left_behind,
+    recent, ring, trail, unreached,
 };
 use crate::maze::Terrain;
 use crate::maze::steps::SHOWN_DEPTH;
@@ -167,6 +167,8 @@ struct Lane<'a> {
     routed_at: Option<usize>,
     /// How far along the route each cell lies, in pixels, or NaN off it.
     route_at: Vec<f32>,
+    /// Each cell's place on the route, counted in cells from the start, or NaN off it.
+    route_place: Vec<f32>,
     /// Each cell's open neighbours, for the frontier.
     neighbours: Vec<Vec<usize>>,
 }
@@ -176,6 +178,8 @@ struct Scene {
     centres: Vec<Point>,
     sizes: Sizes,
     background: u32,
+    /// How many steps a frame shows, in steps a second: the pace the band along the route keeps.
+    pace: f32,
 }
 
 /// The accent the app's window takes, so a GIF's effects match the app's.
@@ -222,6 +226,7 @@ impl<'a> Lane<'a> {
             pulses: vec![],
             routed_at: None,
             route_at: vec![],
+            route_place: vec![],
             neighbours: {
                 let (grid, cols) = (maze.grid(), maze.cols());
                 let open = |cell: usize| maze.data[cell / cols][cell % cols] == OPEN;
@@ -252,6 +257,10 @@ impl<'a> Lane<'a> {
     /// Notes how far along the route each cell lies, from the cells' `centres`.
     fn place_route(&mut self, centres: &[Point]) {
         self.route_at = vec![f32::NAN; centres.len()];
+        self.route_place = vec![f32::NAN; centres.len()];
+        for (place, node) in self.route.iter().enumerate() {
+            self.route_place[node.row * self.cols + node.col] = place as f32;
+        }
         let mut along = 0.0;
         let mut last: Option<Point> = None;
         for node in &self.route {
@@ -261,13 +270,6 @@ impl<'a> Lane<'a> {
             self.route_at[index] = along;
             last = Some(centre);
         }
-    }
-
-    /// How long the route is, in pixels.
-    fn route_length(&self) -> f32 {
-        self.route
-            .last()
-            .map_or(0.0, |node| self.route_at[node.row * self.cols + node.col])
     }
 
     fn pinned(&self, node: Node) -> bool {
@@ -364,10 +366,12 @@ impl Lane<'_> {
         let bright = effects::bright(accent);
         let seconds = |since: usize| frame.saturating_sub(since) as f32 * FRAME_SECONDS;
         let running = !self.routed;
+        // The band enters at the start once the route shows, at the run's pace.
         let head = self
             .routed_at
             .filter(|_| chosen.flow && !self.route.is_empty())
-            .map(|at| flow_head(seconds(at), self.route_length(), sizes));
+            .map(|at| seconds(at) * scene.pace);
+        let cells = self.route.len() as f32;
         let mut colors = self.colors.clone();
         for (index, &centre) in scene.centres.iter().enumerate() {
             let (row, col) = (index / self.cols, index % self.cols);
@@ -404,9 +408,9 @@ impl Lane<'_> {
                 fill = effects::mix(fill, bright, trail(seconds(at), sizes));
             }
             if let Some(head) = head
-                && let Some(&at) = self.route_at.get(index).filter(|at| !at.is_nan())
+                && let Some(&place) = self.route_place.get(index).filter(|place| !place.is_nan())
             {
-                fill = effects::mix(fill, bright, flow(head - at, sizes));
+                fill = effects::mix(fill, bright, flow(head, place, cells, scene.pace, sizes));
             }
             colors[row][col] = light.colour(centre, fill, sizes);
         }
@@ -483,18 +487,28 @@ fn lanes_gif(
         centres: painter.centres(),
         sizes: Sizes::new(width.min(height) as f32, painter.cell_size(), chosen.strength),
         background: scheme.color_bg,
+        pace: 0.0,
     };
     lanes.iter_mut().for_each(|lane| lane.place_route(&scene.centres));
-    // With Flow, a few frames after the run let the band cross the longest route once.
-    let longest = lanes.iter().map(Lane::route_length).fold(0.0, f32::max);
-    let crossing = (longest + scene.sizes.band) / scene.sizes.flow_speed.max(f32::EPSILON);
-    let flowing = if chosen.flow && longest > 0.0 {
-        ((crossing / FRAME_SECONDS).ceil() as usize).min(style.frames / 4)
-    } else {
-        0
+    // With Flow, frames after the run let the band cross the longest route from start to goal, at
+    // the run's pace, as far as a quarter of the frames allow.
+    let longest = lanes.iter().map(|lane| lane.route.len()).max().unwrap_or(0) as f32;
+    let flowing = |per_frame: f32| {
+        let crossing = (longest + FLOW_BAND_CELLS) / per_frame.max(f32::EPSILON);
+        if chosen.flow && longest > 0.0 {
+            (crossing.ceil() as usize).min(style.frames / 4)
+        } else {
+            0
+        }
     };
-    let steps = total.min(style.frames.saturating_sub(flowing).max(1));
-    let count = steps + flowing;
+    let steps = total.min(style.frames.saturating_sub(flowing(1.0)).max(1));
+    let per_frame = (total as f32 / steps as f32).max(1.0);
+    let steps = total.min(style.frames.saturating_sub(flowing(per_frame)).max(1));
+    let count = steps + flowing(per_frame);
+    let scene = Scene {
+        pace: per_frame / FRAME_SECONDS,
+        ..scene
+    };
     encode(path, count, |index| {
         let range = if index < steps { group(total, steps, index) } else { total..total };
         let mut images = lanes.iter_mut().map(|lane| {

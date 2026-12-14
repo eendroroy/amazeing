@@ -14,10 +14,9 @@ pub(super) const MOST_BENT_CELLS: usize = 20_000;
 pub(super) const FADE_SECONDS: f32 = 0.2;
 /// How long they take to go once it ends, in seconds.
 pub(super) const FADE_OUT_SECONDS: f32 = 1.0;
-/// How long the band along the route goes on at full strength once a run has ended, in seconds.
-pub(super) const AFTER_HOLD_SECONDS: f32 = 2.0;
-/// How long it then takes to fade away, in seconds.
-pub(super) const AFTER_FADE_SECONDS: f32 = 1.0;
+/// How long a recording goes on after a run for the band along the route, in seconds: the band
+/// itself runs for as long as the route shows.
+pub(super) const FLOW_TAIL_SECONDS: f32 = 3.0;
 
 /// The effects that follow the run rather than its newest cell, each on or off.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -406,8 +405,11 @@ impl Finale {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Light {
     pub(super) cell: Node,
-    /// Seconds of the run: they stand still while it is paused.
+    /// Seconds of the run: they stand still while it is paused. The trail keeps this time.
     pub(super) time: f32,
+    /// Seconds of the motion clock, which runs on while the run is paused: ripples, pop, the
+    /// bands, the beacon and the fades keep this time.
+    pub(super) motion: f32,
     /// The theme accent, which the effects along the run tint toward.
     pub(super) accent: Color32,
     /// The theme background, which the torch fades toward.
@@ -417,8 +419,6 @@ pub(super) struct Light {
     /// How much the effects that end with the run show, from 0 to 1, as it starts and ends. The
     /// band along the route, the ripples and the band at the end keep their own time.
     pub(super) fade: f32,
-    /// How much the band along the route shows, from 0 to 1: it fades away a while after the run.
-    pub(super) after: f32,
 }
 
 /// How far the effects that end with a run show as it starts and ends, and where their light
@@ -431,8 +431,6 @@ pub(super) struct Fade {
     pub(super) cell: Option<Node>,
     /// Whether that run was a solve.
     pub(super) solving: bool,
-    /// Seconds since the run last showed a newest cell, or since a new route appeared.
-    pub(super) ended: f32,
     /// How far the effects showed when the run ended, and seconds since: they go from there
     /// over [`FADE_OUT_SECONDS`], however far they had come in.
     out: (f32, f32),
@@ -440,14 +438,13 @@ pub(super) struct Fade {
 
 impl Fade {
     /// Comes in while a run shows its newest cell `focus`, and goes once it shows none, by
-    /// `advance` seconds of the run.
+    /// `advance` seconds of the motion clock, so a fade finishes while the run is paused.
     pub(super) fn follow(&mut self, focus: Option<Node>, solving: bool, advance: f32) {
         if let Some(cell) = focus {
-            (self.cell, self.solving, self.ended) = (Some(cell), solving, 0.0);
+            (self.cell, self.solving) = (Some(cell), solving);
             self.level = (self.level + advance / FADE_SECONDS).min(1.0);
             self.out = (self.level, 0.0);
         } else {
-            self.ended += advance;
             let (from, gone) = &mut self.out;
             *gone += advance;
             self.level = (*from * (1.0 - *gone / FADE_OUT_SECONDS)).clamp(0.0, self.level);
@@ -455,16 +452,6 @@ impl Fade {
                 self.cell = None;
             }
         }
-    }
-
-    /// Starts the band along the route over, for a route that has just appeared.
-    pub(super) fn restart_after(&mut self) {
-        self.ended = 0.0;
-    }
-
-    /// How much the band along the route shows: fully for a while after the run, then fading to nothing.
-    pub(super) fn after(&self) -> f32 {
-        1.0 - ((self.ended - AFTER_HOLD_SECONDS) / AFTER_FADE_SECONDS).clamp(0.0, 1.0)
     }
 
     /// Where the light stays while the effects go, once the run shows no newest cell.
@@ -692,18 +679,5 @@ mod tests {
         assert!(fade.fading().is_some(), "still going just before the second is up");
         fade.follow(None, true, FADE_OUT_SECONDS * 0.1);
         assert_eq!((fade.level, fade.fading()), (0.0, None));
-    }
-
-    #[test]
-    fn the_band_along_the_route_holds_then_fades_and_a_new_route_restarts_it() {
-        let mut fade = Fade::default();
-        fade.follow(None, true, AFTER_HOLD_SECONDS);
-        assert_eq!(fade.after(), 1.0, "full while it holds");
-        fade.follow(None, true, AFTER_FADE_SECONDS / 2.0);
-        assert!((fade.after() - 0.5).abs() < 1e-6);
-        fade.follow(None, true, AFTER_FADE_SECONDS);
-        assert_eq!(fade.after(), 0.0);
-        fade.restart_after();
-        assert_eq!(fade.after(), 1.0);
     }
 }

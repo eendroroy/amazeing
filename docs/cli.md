@@ -148,7 +148,7 @@ amazeing export hex.maze -o lit.gif --start 0,0 --goal 40,60 --effects torch,tra
 
 `--effects` takes the names presets keep. A GIF draws `torch` around the newest cell,
 `ripple` as rings of light and shade from newly reached cells, `trail`, `reveal`, `frontier`, `backtrack`, `beacon`, and
-`flow`, a band crossing the route once after the solve; `calm` leaves out the ripples and `flow` and holds the
+`flow`, a band crossing the route from start to goal after the solve, at the GIF's steps per frame; `calm` leaves out the ripples and `flow` and holds the
 beacon still. `pop` is accepted
 but not drawn into GIFs. The removed names `glow`, `magnify`, `ripple-colour`, `ripple-shape` and `gravity-well`, and
 their short forms, are rejected. Sizes come

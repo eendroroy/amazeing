@@ -287,7 +287,7 @@ impl App {
             (
                 &mut along.flow,
                 "Flow",
-                "A bright band travels along the found route; after a build, one wave floods the maze from the start",
+                "A bright band travels along the found route, start to goal, at the run's speed; after a build, one wave floods the maze from the start",
                 open.flow,
             ),
             (

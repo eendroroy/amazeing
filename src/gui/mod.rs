@@ -227,7 +227,7 @@ fn hint_ui(ui: &mut egui::Ui, hint: Option<&str>) {
 const HINT_LEAST_WIDTH: f32 = 160.0;
 
 /// The playback buttons' keys, which their tooltips give.
-const KEY_PAUSE: &str = "Pause or resume (Space)";
+const KEY_PAUSE: &str = "Pause or resume (Space). Pausing holds the run; effects in motion finish or keep moving";
 const KEY_BACK: &str = "Take back the latest step (,)";
 const KEY_STEP: &str = "Advance a paused run by one step (.)";
 const KEY_RESET: &str = "Stop and remove the run's traces (R)";
@@ -389,9 +389,12 @@ struct App {
     settings_file: Option<PathBuf>,
     forms: Forms,
     style: Style,
-    /// The effects' clock, in seconds: it runs with the run, stands still while it is paused, and
-    /// moves on by a step's time with each step.
-    effect_time: f32,
+    /// The run's clock, in seconds: it runs with the run, stands still while it is paused, and
+    /// moves on by a step's time with each step. The trail keeps it.
+    run_time: f32,
+    /// The motion clock, in seconds: it always runs, so ripples, pop, the bands, the beacon and the
+    /// fades finish or go on while a run is paused.
+    motion_time: f32,
     /// How far the effects that end with the session's run show, as it starts and ends.
     fade: lighting::Fade,
     library: Library,
@@ -463,7 +466,8 @@ impl App {
                 hint: (String::new(), f64::NEG_INFINITY),
                 narrow: false,
             },
-            effect_time: 0.0,
+            run_time: 0.0,
+            motion_time: 0.0,
             fade: lighting::Fade::default(),
             library: Library {
                 folder: folder.display().to_string(),
@@ -539,24 +543,25 @@ impl App {
         }
     }
 
-    /// The effects to show this frame at `time` seconds, and where their light is. While a run is
-    /// watched every chosen effect follows its newest cell, Frontier only in a solve; once it has
-    /// ended only Flow goes on, along the route found.
-    fn lighting(&self, time: f32) -> (lighting::EffectOptions, Option<Light>) {
+    /// The effects to show this frame, and where their light is. While a run is watched every
+    /// chosen effect follows its newest cell, Frontier only in a solve; once it has ended only Flow
+    /// goes on, along the route found, for as long as the route shows.
+    fn lighting(&self) -> (lighting::EffectOptions, Option<Light>) {
+        let (time, motion) = (self.run_time, self.motion_time);
         let strength = self.style.effect_strength;
         let chosen = self.style.effects.shown();
         let Some(session) = &self.session else {
             return (Effects::default().options(strength), None);
         };
-        let finale = session.view.finale.filter(|finale| chosen.ripple && finale.running(time));
+        let finale = session.view.finale.filter(|finale| chosen.ripple && finale.running(motion));
         let light = |cell, fade| Light {
             cell,
             time,
+            motion,
             accent: look::accent(&self.style.scheme),
             background: canvas::color(self.style.scheme.color_bg),
             finale,
             fade,
-            after: self.fade.after(),
         };
         if session.is_running()
             && chosen.any()
@@ -582,11 +587,9 @@ impl App {
         let flooding = after.along.flow && session.canvas.is_flooding();
         let cell = route_end.or_else(|| session.canvas.node(0, 0));
         match cell {
-            // The band along the route fades away a while after the run; a build's flood lasts
+            // The band along the route runs for as long as the route shows; a build's flood lasts
             // while its cells settle.
-            Some(cell) if (flowing && self.fade.after() > 0.0) || flooding || finale.is_some() => {
-                (after.options(strength), Some(light(cell, 1.0)))
-            }
+            Some(cell) if flowing || flooding || finale.is_some() => (after.options(strength), Some(light(cell, 1.0))),
             _ => (Effects::default().options(strength), None),
         }
     }
@@ -1140,12 +1143,12 @@ impl App {
         let effects = self.style.effects.shown().without_frontier();
         let light = lane.fade.fading().map(|cell| Light {
             cell,
-            time: self.effect_time,
+            time: self.run_time,
+            motion: self.motion_time,
             accent: look::accent(&self.style.scheme),
             background: canvas::color(self.style.scheme.color_bg),
             finale: None,
             fade: lane.fade.level,
-            after: 1.0,
         });
         canvas::View {
             effects: effects.options(self.style.effect_strength),
@@ -1399,22 +1402,23 @@ impl App {
             if session.is_running() && !session.is_paused() {
                 session.view.watched += elapsed;
             }
-            session.canvas.set_clock(self.effect_time);
+            session.canvas.set_clocks(self.run_time, self.motion_time);
             session.tick(self.forms.speed * elapsed, options);
             if let Some(race) = &mut self.race {
-                race.set_clock(self.effect_time);
+                race.set_clocks(self.run_time, self.motion_time);
                 race.tick(self.forms.speed * elapsed, &session.selection);
             }
             let advance = effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
-            self.effect_time += advance;
+            self.run_time += advance;
+            // What moves keeps going while the run is paused.
+            self.motion_time += elapsed;
             let shown = self.style.effects.shown();
-            if (shown.along.flow || shown.ripple) && session.follow_route() {
-                self.fade.restart_after();
-            }
+            session.follow_route();
+            session.canvas.advance_flow(elapsed, self.forms.speed);
             let focus = session.focus().filter(|_| session.is_running() && shown.any());
-            self.fade.follow(focus, session.is_solving(), advance);
+            self.fade.follow(focus, session.is_solving(), elapsed);
             if let Some(race) = &mut self.race {
-                race.follow_lights(shown.any(), advance);
+                race.follow_lights(shown.any(), elapsed);
             }
         }
 
@@ -1500,7 +1504,7 @@ impl App {
                 .show(ui, |ui| self.side_panel(ui));
         }
 
-        let (effects, light) = self.lighting(self.effect_time);
+        let (effects, light) = self.lighting();
         let view = canvas::View {
             perimeter: self.style.show_perimeter,
             thin_walls: self.style.thin_walls,
@@ -1597,17 +1601,29 @@ impl App {
         if self.race.as_ref().is_some_and(|race| race.is_running() && !race.paused) {
             ui.ctx().request_repaint();
         }
-        // Effects stand still while a run is paused, so they need no new frames then.
+        // While a run is paused the maze holds still: new frames only while something moves.
         let lit = view.light.is_some() || self.race.as_ref().is_some_and(Race::is_lit);
         let settling = self.session.as_ref().is_some_and(|session| session.canvas.is_settling());
-        if (lit && !self.frozen()) || settling || self.session.as_ref().is_some_and(Session::is_busy) {
+        let moving = self.frozen() && self.moving(&view.effects);
+        if (lit && (!self.frozen() || moving)) || settling || self.session.as_ref().is_some_and(Session::is_busy) {
             ui.ctx().request_repaint();
         }
     }
 }
 
 impl App {
-    /// Whether the run or the race on screen is paused, which stops the effects' clock.
+    /// Whether something drawn moves on its own while a run is paused, with `effects`: a fade
+    /// still coming in or going, the burst crossing, or what [`canvas::Canvas::is_moving`] counts.
+    fn moving(&self, effects: &lighting::EffectOptions) -> bool {
+        let motion = self.motion_time;
+        let fading = (0.0..1.0).contains(&self.fade.level) && self.fade.fading().is_some();
+        let session = self.session.as_ref().is_some_and(|session| {
+            session.canvas.is_moving(effects, motion) || session.view.finale.is_some_and(|f| f.running(motion))
+        });
+        fading || session || self.race.as_ref().is_some_and(|race| race.is_moving(effects, motion))
+    }
+
+    /// Whether the run or the race on screen is paused, which stops the run's clock.
     fn frozen(&self) -> bool {
         let session = self
             .session
@@ -1924,7 +1940,7 @@ mod tests {
         let session = app.session.as_mut().unwrap();
         session.animate_solve(options);
         session.tick(3.0, options);
-        let (effects, light) = app.lighting(1.0);
+        let (effects, light) = app.lighting();
         assert!(light.is_some() && effects.along().reveal && effects.along().frontier);
 
         let session = app.session.as_mut().unwrap();
@@ -1932,7 +1948,7 @@ mod tests {
             session.tick(1000.0, options);
             std::thread::yield_now();
         }
-        let (effects, light) = app.lighting(2.0);
+        let (effects, light) = app.lighting();
         let along = effects.along();
         assert!(!along.reveal && !along.frontier, "nothing stays dimmed once the run ends");
         assert!(along.flow);
@@ -1940,7 +1956,7 @@ mod tests {
         assert_eq!(Some(&end), app.session.as_ref().unwrap().flow_route().last());
 
         app.style.effects.along.flow = false;
-        assert!(app.lighting(3.0).1.is_none());
+        assert!(app.lighting().1.is_none());
     }
 
     #[test]

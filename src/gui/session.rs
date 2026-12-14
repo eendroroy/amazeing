@@ -698,7 +698,7 @@ impl Session {
                                 format!("Path of {} cells.", path.len())
                             });
                             if !path.is_empty() {
-                                self.view.finale = Some(Finale::Burst(self.canvas.clock()));
+                                self.view.finale = Some(Finale::Burst(self.canvas.motion()));
                             }
                             self.view.solved = path;
                             break;

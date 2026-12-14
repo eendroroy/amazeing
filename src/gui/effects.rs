@@ -49,7 +49,7 @@ const TRAIL_SECONDS: f32 = 1.2;
 /// How much of the accent a cell takes the moment it is reached, at strength 1.
 const TRAIL_PEAK: f32 = 0.8;
 /// How long a newly reached cell takes to grow to full size, in seconds.
-const POP_SECONDS: f32 = 0.3;
+pub(crate) const POP_SECONDS: f32 = 0.3;
 /// How large a newly reached cell starts, at strength 1.
 const POP_FROM: f32 = 0.35;
 /// The smallest a newly reached cell may start, however strong.
@@ -62,10 +62,11 @@ const BACKTRACK_KEPT: f32 = 0.45;
 const BACKTRACK_GREY: f32 = 0.9;
 /// How much of the accent a frontier cell takes, at strength 1.
 const FRONTIER_PEAK: f32 = 0.75;
-/// How long the band travelling along the route is, as a share of the canvas's shorter side.
-const FLOW_BAND: f32 = 0.16;
-/// How fast the band travels, in shares of the canvas's shorter side per second.
-const FLOW_SPEED: f32 = 0.5;
+/// How long the band travelling along the route is, in route cells.
+pub(crate) const FLOW_BAND_CELLS: f32 = 6.0;
+/// The least time a pass of the band takes, in seconds, so no cell lights more than three times
+/// a second (WCAG 2.3.1).
+const FLOW_LEAST_PASS: f32 = 1.0 / 3.0;
 /// How much of the bright colour the middle of the band takes, at strength 1.
 const FLOW_PEAK: f32 = 0.9;
 /// The least of its own colour a faded cell keeps, however strong.
@@ -86,10 +87,6 @@ pub(crate) struct Sizes {
     strength: f32,
     /// How long the band of the burst at a solve's end is, in points.
     finale_band: f32,
-    /// How long the band travelling along the route is, in points.
-    pub(crate) band: f32,
-    /// How fast the band travels, in points per second.
-    pub(crate) flow_speed: f32,
 }
 
 impl Sizes {
@@ -106,8 +103,6 @@ impl Sizes {
             push: (RIPPLE_PUSH * reach).min(PUSH_CELLS * cell),
             strength,
             finale_band: (FINALE_BAND * reach).max(f32::EPSILON),
-            band: (FLOW_BAND * reach).max(f32::EPSILON),
-            flow_speed: FLOW_SPEED * side,
         }
     }
 }
@@ -264,12 +259,6 @@ pub(crate) fn frontier(sizes: &Sizes) -> f32 {
     (FRONTIER_PEAK * sizes.strength).min(MOST_TINT)
 }
 
-/// How far along the route the band's head is after `seconds`, in points, on a route `length`
-/// points long. It runs from the start past the goal, then starts again.
-pub(crate) fn flow_head(seconds: f32, length: f32, sizes: &Sizes) -> f32 {
-    (seconds * sizes.flow_speed).rem_euclid(length + sizes.band)
-}
-
 /// How much of the bright colour Beacon's halo takes at its brightest, at strength 1.
 const BEACON_PEAK: f32 = 0.55;
 /// How often the halo breathes, in times a second: slow, far below three flashes a second.
@@ -307,13 +296,23 @@ pub(crate) fn flood(progress: f32, share: f32, sizes: &Sizes) -> f32 {
     (FLOOD_PEAK * sizes.strength).min(MOST_TINT) * (std::f32::consts::PI * behind / FLOOD_BAND).sin()
 }
 
-/// How much of the bright colour a route cell `behind` points behind the band's head takes:
-/// the most in the band's middle, none outside it.
-pub(crate) fn flow(behind: f32, sizes: &Sizes) -> f32 {
-    if !(0.0..=sizes.band).contains(&behind) {
+/// How many route cells one pass of the band covers, its gap included, on a route of `cells`
+/// cells crossed at `speed` cells a second: the route, the band entering and leaving, and one band
+/// length of gap, but never less than [`FLOW_LEAST_PASS`] of travel.
+pub(crate) fn flow_period(cells: f32, speed: f32) -> f32 {
+    (cells + 2.0 * FLOW_BAND_CELLS).max(speed * FLOW_LEAST_PASS)
+}
+
+/// How much of the bright colour the route cell `place` cells from the start takes, with the
+/// band's head `head` cells on since the route was set, on a route of `cells` cells crossed at
+/// `speed` cells a second: each pass runs from the start to the goal, the most in the band's
+/// middle.
+pub(crate) fn flow(head: f32, place: f32, cells: f32, speed: f32, sizes: &Sizes) -> f32 {
+    let behind = head.rem_euclid(flow_period(cells, speed)) - place;
+    if !(0.0..=FLOW_BAND_CELLS).contains(&behind) {
         return 0.0;
     }
-    (FLOW_PEAK * sizes.strength).min(1.0) * (std::f32::consts::PI * behind / sizes.band).sin()
+    (FLOW_PEAK * sizes.strength).min(1.0) * (std::f32::consts::PI * behind / FLOW_BAND_CELLS).sin()
 }
 
 #[cfg(test)]
@@ -499,14 +498,27 @@ mod tests {
     }
 
     #[test]
-    fn the_flow_band_travels_along_the_route_and_starts_again() {
+    fn the_flow_band_enters_at_the_start_and_passes_to_the_goal() {
         let sizes = sizes();
-        assert_eq!(flow(-1.0, &sizes), 0.0);
-        assert_eq!(flow(sizes.band + 1.0, &sizes), 0.0);
-        assert!(flow(sizes.band / 2.0, &sizes) > 0.5);
-        let length = 400.0;
-        assert!(flow_head(0.1, length, &sizes) < flow_head(0.2, length, &sizes));
-        let lap = (length + sizes.band) / sizes.flow_speed;
-        assert!(flow_head(lap + 0.1, length, &sizes) - flow_head(0.1, length, &sizes) < 1e-2);
+        let (cells, speed) = (40.0, 10.0);
+        let lit = |head: f32| -> Vec<f32> {
+            (0..40)
+                .map(|place| place as f32)
+                .filter(|&place| flow(head, place, cells, speed, &sizes) > 0.0)
+                .collect()
+        };
+        assert!(lit(0.0).is_empty(), "it has not come in yet");
+        assert_eq!(lit(2.0), [0.0, 1.0], "it enters at the start");
+        assert!(lit(25.0).iter().all(|&place| (19.0..25.0).contains(&place)), "then moves along");
+        assert!(lit(cells + FLOW_BAND_CELLS).is_empty(), "and leaves past the goal before the next pass");
+        assert_eq!(lit(flow_period(cells, speed) + 2.0), [0.0, 1.0], "the next pass starts at the start");
+    }
+
+    #[test]
+    fn no_route_cell_lights_more_than_three_times_a_second() {
+        // A short route at a high speed: each pass takes at least a third of a second.
+        let speed = 1000.0;
+        assert!(flow_period(5.0, speed) / speed >= FLOW_LEAST_PASS - 1e-6);
+        assert_eq!(flow_period(40.0, 10.0), 40.0 + 2.0 * FLOW_BAND_CELLS, "slow runs keep a band-long gap");
     }
 }

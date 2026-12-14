@@ -441,7 +441,7 @@ impl App {
         }
         let mut seconds = lighting::FADE_OUT_SECONDS;
         if shown.along.flow {
-            seconds += lighting::AFTER_HOLD_SECONDS + lighting::AFTER_FADE_SECONDS;
+            seconds += lighting::FLOW_TAIL_SECONDS;
         }
         f64::from(seconds)
     }

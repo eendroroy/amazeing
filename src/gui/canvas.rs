@@ -119,18 +119,24 @@ pub(super) struct Canvas {
     /// The open cells beside the start or the goal, where Beacon's halo shows, and the cells of
     /// the ends it was worked out for.
     halo: (Vec<bool>, Vec<usize>),
-    /// The effects' clock, in seconds: when the marks applied now arrive.
+    /// The run's clock, in seconds: it stands still while the run is paused. Marks applied now
+    /// arrive at this time.
     clock: f32,
-    /// When the run last reached each cell, on the effects' clock, for Trail and Pop.
+    /// The motion clock, in seconds: it keeps running while the run is paused, so what moves
+    /// finishes or goes on.
+    motion: f32,
+    /// When the run last reached each cell, on the run's clock, for Trail.
     reached: Vec<f32>,
+    /// When the run last reached each cell, on the motion clock, for Pop.
+    born: Vec<f32>,
     /// Which cells a solve may grow from next, worked out again once the marks change.
     frontier: Option<Vec<bool>>,
-    /// The ripples newly reached cells started: where, and when on the effects' clock.
+    /// The ripples newly reached cells started: where, and when on the motion clock.
     pulses: Vec<(Point, f32)>,
     /// The marks a build left when it finished, which the effects along the run go on reading
     /// while they fade, so Reveal and Backtrack go out as gently as the rest.
     left: Option<Vec<Option<Mark>>>,
-    /// Each cell's colour as a watched build finished, and when on the effects' clock: the cells
+    /// Each cell's colour as a watched build finished, and when on the motion clock: the cells
     /// turn from it to their own over a second.
     settling: Option<(Vec<Color32>, f32)>,
     /// How far each cell of a just-built maze lies from the start, as a share of the farthest, or
@@ -140,6 +146,11 @@ pub(super) struct Canvas {
     flow: Vec<(usize, f32)>,
     /// How far along that route each cell lies, or NaN off it; empty without a route.
     flow_at: Vec<f32>,
+    /// Each cell's place on that route, counted in cells from the start, or NaN off it.
+    flow_index: Vec<f32>,
+    /// Where the flow band's head is, in route cells since the route was set, and how fast it
+    /// moves, in cells a second: the run's speed.
+    flow_head: (f32, f32),
 }
 
 /// What thin walls are drawn from.
@@ -203,6 +214,8 @@ impl Canvas {
             ends: vec![],
             clock: 0.0,
             reached: vec![f32::NEG_INFINITY; marks_len],
+            born: vec![f32::NEG_INFINITY; marks_len],
+            motion: 0.0,
             frontier: None,
             pulses: vec![],
             left: None,
@@ -211,6 +224,8 @@ impl Canvas {
             halo: (vec![], vec![]),
             flow: vec![],
             flow_at: vec![],
+            flow_index: vec![],
+            flow_head: (0.0, 0.0),
         }
     }
 
@@ -295,11 +310,19 @@ impl Canvas {
         self.refresh_walls(0..self.polygons.len());
     }
 
-    /// Sets the effects' clock, in seconds; marks applied from now on arrive at this time.
+    /// Sets both clocks to `seconds`, as they run while nothing is paused.
+    #[cfg(test)]
     pub(super) fn set_clock(&mut self, seconds: f32) {
-        self.clock = seconds;
+        self.set_clocks(seconds, seconds);
+    }
+
+    /// Sets the run's clock and the motion clock, in seconds; marks applied from now on arrive at
+    /// these times.
+    pub(super) fn set_clocks(&mut self, run: f32, motion: f32) {
+        self.clock = run;
+        self.motion = motion;
         if let Some((_, start)) = self.settling {
-            if seconds - start >= FADE_OUT_SECONDS {
+            if motion - start >= FADE_OUT_SECONDS {
                 self.settling = None;
                 self.flood = None;
             }
@@ -312,8 +335,9 @@ impl Canvas {
         let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_)));
         if visiting(new) && !visiting(old) {
             self.reached[index] = self.clock;
-            if self.pulses.last().is_none_or(|&(_, born)| self.clock - born >= PULSE_GAP) {
-                self.pulses.push((self.centres[index], self.clock));
+            self.born[index] = self.motion;
+            if self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP) {
+                self.pulses.push((self.centres[index], self.motion));
                 if self.pulses.len() > MOST_PULSES {
                     self.pulses.remove(0);
                 }
@@ -325,6 +349,7 @@ impl Canvas {
     /// Forgets what the effects along the run kept of the last run.
     fn forget_run(&mut self) {
         self.reached.fill(f32::NEG_INFINITY);
+        self.born.fill(f32::NEG_INFINITY);
         self.frontier = None;
         self.pulses.clear();
         self.left = None;
@@ -341,7 +366,7 @@ impl Canvas {
     /// Flow's flood crosses the new maze from `start` meanwhile.
     pub(super) fn settle_from(&mut self, before: Vec<Color32>, start: Option<Node>) {
         if before.len() == self.marks.len() {
-            self.settling = Some((before, self.clock));
+            self.settling = Some((before, self.motion));
             self.flood = start.map(|start| self.distances_from(start));
             self.repaint_all();
         }
@@ -383,15 +408,35 @@ impl Canvas {
     /// solve's do: when each cell was reached, the ripples, and the marks it left.
     pub(super) fn finish_maze(&mut self, maze: Maze) {
         let left = self.marks.clone();
-        let reached = std::mem::take(&mut self.reached);
+        let (reached, born) = (std::mem::take(&mut self.reached), std::mem::take(&mut self.born));
         let pulses = std::mem::take(&mut self.pulses);
         self.set_maze(maze);
-        (self.reached, self.pulses, self.left) = (reached, pulses, Some(left));
+        (self.reached, self.born, self.pulses, self.left) = (reached, born, pulses, Some(left));
     }
 
-    /// The effects' clock, in seconds.
-    pub(super) fn clock(&self) -> f32 {
-        self.clock
+    /// The motion clock, in seconds.
+    pub(super) fn motion(&self) -> f32 {
+        self.motion
+    }
+
+    /// Moves the flow band on by `seconds` at `speed` route cells a second.
+    pub(super) fn advance_flow(&mut self, seconds: f32, speed: f32) {
+        if !self.flow.is_empty() {
+            self.flow_head = (self.flow_head.0 + seconds * speed, speed);
+        }
+    }
+
+    /// Whether something drawn moves on its own while the run is paused, with `effects` at
+    /// `motion` seconds of the motion clock: a ripple still running, a cell still growing, the
+    /// cells settling, the band along a route, or the beacon breathing.
+    pub(super) fn is_moving(&self, effects: &EffectOptions, motion: f32) -> bool {
+        let shown = effects.effects;
+        let age = |born: f32| motion - born;
+        let rippling = shown.ripple && self.pulses.iter().any(|&(_, born)| age(born) < PULSE_SECONDS);
+        let popping = shown.along.pop && self.born.iter().any(|&born| (0.0..effects::POP_SECONDS).contains(&age(born)));
+        let flowing = shown.along.flow && !self.flow.is_empty();
+        let breathing = shown.along.beacon && !shown.calm;
+        rippling || popping || flowing || breathing || self.settling.is_some()
     }
 
     /// Works out the open doors a solve left behind: cells it is done with, not among those it is
@@ -433,10 +478,14 @@ impl Canvas {
             })
             .collect();
         self.flow_at.clear();
+        self.flow_index.clear();
+        self.flow_head = (0.0, self.flow_head.1);
         if !self.flow.is_empty() {
             self.flow_at.resize(self.marks.len(), f32::NAN);
-            for &(index, along) in &self.flow {
+            self.flow_index.resize(self.marks.len(), f32::NAN);
+            for (place, &(index, along)) in self.flow.iter().enumerate() {
                 self.flow_at[index] = along;
+                self.flow_index[index] = place as f32;
             }
         }
         true
@@ -486,9 +535,9 @@ impl Canvas {
     pub(super) fn replay(&mut self, changes: &[Change], backwards: bool) {
         if backwards {
             changes.iter().rev().for_each(|&(index, old, _)| self.marks[index] = old);
-            changes
-                .iter()
-                .for_each(|&(index, _, _)| self.reached[index] = f32::NEG_INFINITY);
+            changes.iter().for_each(|&(index, _, _)| {
+                (self.reached[index], self.born[index]) = (f32::NEG_INFINITY, f32::NEG_INFINITY)
+            });
             self.frontier = None;
             self.pulses.clear();
         } else {
@@ -535,7 +584,7 @@ impl Canvas {
     fn fill_of(&self, index: usize) -> Color32 {
         let own = self.own_fill(index);
         match &self.settling {
-            Some((before, start)) => mix(before[index], own, (self.clock - start) / FADE_OUT_SECONDS),
+            Some((before, start)) => mix(before[index], own, (self.motion - start) / FADE_OUT_SECONDS),
             None => own,
         }
     }
@@ -953,7 +1002,7 @@ impl Canvas {
             lit.pulses = self
                 .pulses
                 .iter()
-                .map(|&(at, born)| Pulse { at, age: light.time - born })
+                .map(|&(at, born)| Pulse { at, age: light.motion - born })
                 .filter(|pulse| (0.0..PULSE_SECONDS).contains(&pulse.age))
                 .collect();
         }
@@ -1050,19 +1099,21 @@ impl Canvas {
             fill = Some(effects::mix(own(fill), bright, effects::frontier(sizes)));
         }
         let mut scale = 1.0;
-        let age = lit.light.time - self.reached[index];
-        if effects::recent(age) {
-            let trail = if along.trail { effects::trail(age, sizes) } else { 0.0 };
-            if trail > 0.0 {
-                fill = Some(effects::mix(own(fill), bright, trail));
-            }
-            if along.pop {
-                scale = effects::pop(age, sizes);
-            }
+        // The trail holds while the run is paused; a cell still growing finishes.
+        let trail = if along.trail {
+            effects::trail(lit.light.time - self.reached[index], sizes)
+        } else {
+            0.0
+        };
+        if trail > 0.0 {
+            fill = Some(effects::mix(own(fill), bright, trail));
+        }
+        if along.pop {
+            scale = effects::pop(lit.light.motion - self.born[index], sizes);
         }
         if along.beacon && self.halo.0.get(index) == Some(&true) {
             let still = lit.effects.effects.calm;
-            fill = Some(effects::mix(own(fill), bright, effects::beacon(lit.light.time, still, sizes)));
+            fill = Some(effects::mix(own(fill), bright, effects::beacon(lit.light.motion, still, sizes)));
         }
         // These come and go with the run.
         let fade = lit.light.fade;
@@ -1075,7 +1126,7 @@ impl Canvas {
             && let (Some(flood), Some((_, start))) = (&self.flood, &self.settling)
             && let Some(&share) = flood.get(index).filter(|share| !share.is_nan())
         {
-            let amount = effects::flood((lit.light.time - start) / FADE_OUT_SECONDS, share, sizes);
+            let amount = effects::flood((lit.light.motion - start) / FADE_OUT_SECONDS, share, sizes);
             if amount > 0.0 {
                 fill = Some(effects::mix(own(fill), bright, amount));
             }
@@ -1083,16 +1134,16 @@ impl Canvas {
         let route_at = self.flow_at.get(index).copied().filter(|at| !at.is_nan());
         let route_length = self.flow.last().map_or(0.0, |&(_, along)| along) * lit.scale;
         if along.flow
-            && let Some(at) = route_at
+            && let Some(&place) = self.flow_index.get(index).filter(|place| !place.is_nan())
         {
-            let behind = effects::flow_head(lit.light.time, route_length, sizes) - at * lit.scale;
-            let amount = effects::flow(behind, sizes) * lit.light.after;
+            let (head, speed) = self.flow_head;
+            let amount = effects::flow(head, place, self.flow.len() as f32, speed, sizes);
             if amount > 0.0 {
                 fill = Some(effects::mix(own(fill), bright, amount));
             }
         }
         if let Some(finale) = lit.finale() {
-            let age = finale.age(lit.light.time);
+            let age = finale.age(lit.light.motion);
             // How far the band has gone past this cell, from where it started.
             let Finale::Burst(_) = finale;
             let behind = route_at.and_then(|at| {
@@ -1779,11 +1830,11 @@ mod tests {
             let light = Light {
                 cell: canvas.node(1, 1).unwrap(),
                 time: 1.0,
+                motion: 1.0,
                 accent: Color32::WHITE,
                 background: Color32::BLACK,
                 finale: None,
                 fade: 1.0,
-                after: 1.0,
             };
             let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Ripple], 1.0);
             let mut canvas = canvas;
@@ -1806,11 +1857,11 @@ mod tests {
         Light {
             cell: canvas.node(side / 2, side / 2).unwrap(),
             time: 0.7,
+            motion: 0.7,
             accent: Color32::WHITE,
             background: Color32::BLACK,
             finale: None,
             fade: 1.0,
-            after: 1.0,
         }
     }
 
@@ -1904,11 +1955,19 @@ mod tests {
         canvas.set_clock(10.0);
         canvas.apply_recorded(&visiting(&canvas, &[(0, 0)]));
         let plain = canvas.mesh(Pos2::ZERO);
-        let soon = Light { time: 10.05, ..light };
+        let soon = Light {
+            time: 10.05,
+            motion: 10.05,
+            ..light
+        };
         let lit = canvas.lit(&effects, soon, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
         assert!(changed(&canvas, &plain, &drawn).contains(&0), "glowing and growing at first");
-        let later = Light { time: 11.5, ..light };
+        let later = Light {
+            time: 11.5,
+            motion: 11.5,
+            ..light
+        };
         let lit = canvas.lit(&effects, later, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
         assert!(!changed(&canvas, &plain, &drawn).contains(&0), "full size and its own colour after");
@@ -2008,7 +2067,15 @@ mod tests {
         let lit_at = |canvas: &mut Canvas, seconds: f32| {
             canvas.set_clock(seconds);
             let plain = canvas.mesh(Pos2::ZERO);
-            let lit = canvas.lit(&effects, Light { time: seconds, ..light }, vec2(600.0, 600.0));
+            let lit = canvas.lit(
+                &effects,
+                Light {
+                    time: seconds,
+                    motion: seconds,
+                    ..light
+                },
+                vec2(600.0, 600.0),
+            );
             let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
             changed(canvas, &plain, &drawn)
         };
@@ -2054,29 +2121,55 @@ mod tests {
     }
 
     #[test]
-    fn flow_stays_on_the_route() {
+    fn flow_runs_on_the_route_from_the_start_at_the_runs_pace_for_as_long_as_it_shows() {
         let (mut canvas, light) = along_canvas();
         let route: Vec<Node> = (0..20).map(|col| canvas.node(0, col).unwrap()).collect();
         canvas.set_flow(&route);
         let plain = canvas.mesh(Pos2::ZERO);
         let effects = EffectOptions::from_args(&[ArgEffect::Flow], 1.0);
-        let mut lit_any = false;
-        for tenth in 0..20 {
-            let at = Light {
-                time: tenth as f32 * 0.1,
-                ..light
-            };
-            let lit = canvas.lit(&effects, at, vec2(600.0, 600.0));
+        let lit_now = |canvas: &mut Canvas| {
+            let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
             let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
-            let lit = changed(&canvas, &plain, &drawn);
-            assert!(lit.iter().all(|&index| index < 20), "{lit:?}");
-            lit_any |= !lit.is_empty();
+            changed(canvas, &plain, &drawn)
+        };
+        // At 10 cells a second, 0.25 s brings the band's head 2.5 cells in from the start.
+        canvas.advance_flow(0.25, 10.0);
+        assert_eq!(lit_now(&mut canvas), [0, 1, 2].into(), "it enters at the start");
+        canvas.advance_flow(1.0, 10.0);
+        let on = lit_now(&mut canvas);
+        assert!(!on.is_empty() && on.iter().all(|&index| (6..13).contains(&index)), "{on:?}");
+        // A minute later the band still runs, on the route only.
+        let mut lit_any = false;
+        for _ in 0..40 {
+            canvas.advance_flow(60.0 / 40.0 + 0.01, 10.0);
+            let on = lit_now(&mut canvas);
+            assert!(on.iter().all(|&index| index < 20), "{on:?}");
+            lit_any |= !on.is_empty();
         }
-        assert!(lit_any);
+        assert!(lit_any, "no time limit");
         canvas.set_flow(&[]);
-        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
-        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
-        assert!(changed(&canvas, &plain, &drawn).is_empty(), "no route, no band");
+        assert!(lit_now(&mut canvas).is_empty(), "no route, no band");
+    }
+
+    #[test]
+    fn while_paused_the_trail_holds_and_what_moves_finishes() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Trail, ArgEffect::Pop, ArgEffect::Ripple], 1.0);
+        let (mut canvas, light) = along_canvas();
+        canvas.set_clock(1.0);
+        canvas.apply(&visiting(&canvas, &[(5, 5)]));
+        let index = 5 * 20 + 5;
+        let at = |run: f32, motion: f32| Light { time: run, motion, ..light };
+        let fresh = canvas.lit(&effects, at(1.05, 1.05), vec2(600.0, 600.0));
+        let (tinted, scale) = canvas.run_look(index, &fresh);
+        assert!(tinted.is_some() && scale < 1.0 && !fresh.pulses.is_empty());
+        assert!(canvas.is_moving(&effects, 1.05));
+        // Paused for two seconds: the run's clock holds, the motion clock does not.
+        let paused = canvas.lit(&effects, at(1.05, 3.05), vec2(600.0, 600.0));
+        let (held, scale) = canvas.run_look(index, &paused);
+        assert_eq!(held, tinted, "the trail holds");
+        assert_eq!(scale, 1.0, "the cell has finished growing");
+        assert!(paused.pulses.is_empty(), "the ripple has finished");
+        assert!(!canvas.is_moving(&effects, 3.05), "nothing left to move");
     }
 
     #[test]
@@ -2124,6 +2217,7 @@ mod tests {
                 &effects,
                 Light {
                     time: 10.0 + twentieth as f32 * 0.05,
+                    motion: 10.0 + twentieth as f32 * 0.05,
                     finale: Some(Finale::Burst(10.0)),
                     ..light
                 },
@@ -2144,7 +2238,16 @@ mod tests {
         canvas.apply_recorded(&visiting(&canvas, &[(9, 9), (9, 10)]));
         let plain = canvas.mesh(Pos2::ZERO);
         let mut drawn = |fade| {
-            let lit = canvas.lit(&effects, Light { time: 10.05, fade, ..light }, vec2(600.0, 600.0));
+            let lit = canvas.lit(
+                &effects,
+                Light {
+                    time: 10.05,
+                    motion: 10.05,
+                    fade,
+                    ..light
+                },
+                vec2(600.0, 600.0),
+            );
             let mesh = canvas.lit_mesh(Pos2::ZERO, &lit);
             changed(&canvas, &plain, &mesh).len()
         };
@@ -2165,11 +2268,11 @@ mod tests {
             let light = Light {
                 cell,
                 time: 1.0,
+                motion: 1.0,
                 accent: Color32::WHITE,
                 background: Color32::BLACK,
                 finale: None,
                 fade: 1.0,
-                after: 1.0,
             };
             let lit = canvas.lit(effects, light, vec2(600.0, 600.0));
             let mesh = canvas.build_walls(Pos2::ZERO, 0.1, Some(&lit));

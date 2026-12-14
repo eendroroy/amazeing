@@ -169,13 +169,21 @@ impl Race {
         Some(Overlay { with, canvas, counts })
     }
 
-    /// Sets the effects' clock on every lane, so that cells reached this frame are stamped with it.
-    pub(super) fn set_clock(&mut self, time: f32) {
-        self.lanes.iter_mut().for_each(|lane| lane.canvas.set_clock(time));
+    /// Sets the run's clock and the motion clock on every lane, so that cells reached this frame
+    /// are stamped with them.
+    pub(super) fn set_clocks(&mut self, run: f32, motion: f32) {
+        self.lanes.iter_mut().for_each(|lane| lane.canvas.set_clocks(run, motion));
+    }
+
+    /// Whether anything on a lane moves on its own while the race is paused.
+    pub(super) fn is_moving(&self, effects: &crate::gui::lighting::EffectOptions, motion: f32) -> bool {
+        self.lanes.iter().any(|lane| {
+            (lane.fade.fading().is_some() && lane.fade.level < 1.0) || lane.canvas.is_moving(effects, motion)
+        })
     }
 
     /// Brings each running lane's light in, and lets a finished lane's go, by `advance` seconds of
-    /// the effects' clock; a race drawn at once, or with `on` false, has none.
+    /// the motion clock; a race drawn at once, or with `on` false, has none.
     pub(super) fn follow_lights(&mut self, on: bool, advance: f32) {
         let on = on && !self.instant;
         for lane in &mut self.lanes {
