@@ -316,41 +316,42 @@ The view panel holds these, in four sections:
   (3 by default).
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
 - **Effects:** shown while an animation runs. Every control always shows; four modes decide which are enabled, and
-  a control a mode disables is turned off. **None** disables them all. **Calm** enables the light and the effects
-  along the run that only change colours, and switches them on (Torch, Trail, Reveal, Frontier, Backtrack); the
-  lens, ripples, **Pop** and **Flow**, which move, are disabled. **All** enables every control and switches each
-  on (Torch, Magnify, colour ripples, all six along the run). **Custom** enables every control and keeps them as
+  a control a mode disables is turned off. **None** disables them all. **Calm** enables the torch and the effects
+  along the run that only change colours, and switches them on (Torch, Trail, Reveal, Frontier, Backtrack, Beacon, which holds still); **Ripple**, **Pop**
+  and **Flow**, which move, are disabled. **All** enables every control and switches each on. **Custom** enables every control and keeps them as
   they were. Changing any effect control by hand in another mode switches to **Custom**, keeping the
-  controls as they are. The **All** box beside **Along the run** turns the enabled ones on or off at once, with a dash while
-  only some are on. A preset opens in Calm if it was saved in Calm, None with nothing on, All with everything on,
-  and Custom otherwise. **Around the newest cell** has three controls that
-  combine:
-  - **Light:** **Torch** fades the cells away from it toward the background; **Glow** tints the cells near it in the
-    theme's accent.
-  - **Lens:** **Magnify** draws the cells near it a little larger.
-  - **Ripple:** each newly carved or visited cell starts a ring, as light and shade with **Colour** or pushing cells
-    aside with **Shape**; at most one ring starts every 0.08 seconds. When a watched solve reaches the goal, a burst
+  controls as they are. The nine effects sit in one grid, two to a row, after an **All** box that turns the enabled ones on or off at
+  once, with a dash while only some are on; a disabled one says why when pointed at. A preset opens in Calm if it was
+  saved in Calm, None with nothing on, All with everything on, and Custom otherwise. Around the newest cell:
+  - **Torch:** fades the cells away from it toward the background.
+  - **Ripple:** each newly carved or visited cell starts a ring of light and shade that pushes cells gently aside;
+    with more than 20,000 cells in reach the ring only shades. The ring tints toward the accent halfway to white, and at
+    most one starts every third of a second, so no cell brightens more than three times a second. When a watched solve reaches the goal, a burst
     runs from the goal back along the route.
 
-  **Along the run** has six checkboxes, for effects that follow the whole run:
+  Along the whole run:
   - **Trail:** newly reached cells keep a bright glow, the accent halfway to white, that fades within about 1.2
     seconds.
   - **Pop:** newly carved or visited cells grow from smaller to full size.
   - **Reveal:** cells the run has not reached yet sit dimmed toward the background, until the run ends.
   - **Flow:** a bright band travels along the found route from start to goal, again and again. After the solve it goes
-    on for two seconds, then fades out over one.
-  - **Frontier:** the visited cells beside open ground not yet reached, where a solve may grow next, glow softly. A
-    generation has no frontier to show, so it is left out while generating.
+    on for two seconds, then fades out over one. After a watched build, one wave floods the new maze outward from the
+    start, by distance through its passages, while the cells settle.
+  - **Frontier:** the open doors a solve left behind glow softly: cells it is done with, not those it is visiting
+    now, that still have open ground beside them it has not reached. A breadth-first search leaves few; a depth-first
+    one lights every side branch it passed. A generation has no frontier to show, so it is left out while generating.
   - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
+  - **Beacon:** a soft halo in the accent on the open cells around the start and the goal, never over them, so the
+    ends are found at a glance. It breathes slowly (twice every four seconds), and holds still in Calm.
 
   Effects follow the run's time: pausing freezes them, and **Step** moves them on by one step. The effects that end
   with a run come in over 0.2 seconds as it starts and fade out over a second as it ends, however far they had come in; when a watched generation ends, the cells also turn from the build's colours to the new maze's over that second, and **Reveal** and **Backtrack** go on marking the cells the build left until they have faded. The ripples and the burst
-  keep their own time, and **Flow** fades out a few seconds after the run, as described above. With **Thin walls**, the walls take the light and the colour ripples too, and
+  keep their own time, and **Flow** fades out a few seconds after the run, as described above. With **Thin walls**, the walls take the light and the ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
-  **Strength** (0.5 to 2.0) makes them weaker or stronger. The Light, Lens and Ripple choices sit in low strips so the
-  section stays short. Presets keep the chosen effects, **Calm** and the
-  strength, by the names `export --effects` takes; effects are off at each launch. When more than 20,000 cells are in
+  **Strength** (0.5 to 2.0) makes them weaker or stronger. Presets keep the chosen effects, **Calm** and the
+  strength, by the names `export --effects` takes; effects are off at each launch, and the web app starts the mode
+  at **Calm**, still with every effect off, when the browser asks for reduced motion. When more than 20,000 cells are in
   reach, cells stay still and only their colours change.
 - **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and view settings; click a name to
   load it. Saving under the same name replaces it. Names may use letters, digits, spaces, `-` and `_`.

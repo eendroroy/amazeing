@@ -121,13 +121,13 @@ line tool and a Rust library.
 |---|---|---|---|
 | FR-PLY-1 | **Pause/Resume** (`Space`), **< Back** (`,`), **Step >** (`.`), **Reset** (`R`) and a speed slider control a run. | Must | T |
 | FR-PLY-2 | Effects follow the run's time: pausing freezes them, stepping moves them one step. | Must | T |
-| FR-PLY-3 | Effects around the newest cell: **Light** (Torch, Glow), **Lens** (Magnify), **Ripple** (Colour, Shape). | Should | T |
-| FR-PLY-4 | Effects along the run: **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier**, **Backtrack**. | Should | T |
-| FR-PLY-5 | The **Calm** mode keeps only effects that change colours and turns off those that move. | Should | T |
+| FR-PLY-3 | Effects around the newest cell: **Torch** and **Ripple** (shades, and pushes cells where motion is allowed). | Should | T |
+| FR-PLY-4 | Effects along the run: **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier**, **Backtrack**, and **Beacon**, a halo around the start and goal. | Should | T |
+| FR-PLY-5 | The **Calm** mode keeps only effects that change colours and turns off those that move; Beacon holds still in it. Ripple and Beacon brighten a cell at most three times a second. | Should | T |
 | FR-PLY-6 | **Strength** (0.5 to 2.0) scales the effects. Effects look the same at any shape, size and zoom. | Should | T |
-| FR-PLY-7 | After a watched build or solve, its effects fade out over one second, however short the run. After a watched build the cells also turn from the build's colours to the finished maze's over that second, effects that follow the build's cells (**Reveal**, **Backtrack**) fade with the rest instead of switching off, and no band crosses the maze. **Flow** goes on for two seconds, then fades out over one. | Should | T |
-| FR-PLY-8 | Effects are off at each launch. | Should | T |
-| FR-PLY-9 | Effect modes enable controls: **None** (none), **Calm** (the light and colour-only effects, switched on), **All** (all, switched on) and **Custom** (all, as set); a disabled control is off, changing a control by hand switches to **Custom**, and an **All** box switches the enabled effects along the run. | Should | T |
+| FR-PLY-7 | After a watched build or solve, its effects fade out over one second, however short the run. After a watched build the cells also turn from the build's colours to the finished maze's over that second, effects that follow the build's cells (**Reveal**, **Backtrack**) fade with the rest instead of switching off, no band crosses the maze, and with **Flow** one wave floods the new maze outward from the start over that second. **Flow** goes on for two seconds, then fades out over one. | Should | T |
+| FR-PLY-8 | Effects are off at each launch; in the web app, a browser that asks for reduced motion starts the mode at **Calm**, still with every effect off. | Should | T |
+| FR-PLY-9 | Effect modes enable controls: **None** (none), **Calm** (the light and colour-only effects, switched on), **All** (all, switched on) and **Custom** (all, as set); a disabled control is off, changing a control by hand switches to **Custom**, and an **All** box switches every enabled effect. | Should | T |
 
 ### 3.7 Display and themes
 
@@ -154,7 +154,7 @@ line tool and a Rust library.
 | FR-FIL-2 | **Save** and **Save as…** write the maze. Overwriting another existing file needs a second press. | Must | T |
 | FR-FIL-3 | Opening another maze or closing the window asks before discarding unsaved changes. | Must | T |
 | FR-FIL-4 | Export SVG (with route and heatmap), GIF of the solve, GIF of a race, GIF of the generation, and PNG of the view. | Must | T |
-| FR-FIL-5 | GIFs draw the colour effects and are the same every time for the same maze and settings. | Should | T |
+| FR-FIL-5 | GIFs draw the colour effects, Frontier and Backtrack included, and are the same every time for the same maze and settings. | Should | T |
 | FR-FIL-6 | Presets save and load all settings, including the mask image; they export and import as one file. | Should | T |
 | FR-FIL-7 | Window size, library folder, theme and panel state are kept in `settings.toml` (local storage in a browser). | Should | T |
 | FR-FIL-8 | With **Record** on, **Watch** records the run as an MP4 for YouTube: from a lead-in pause before it to an end pause after it, then offers to save it under a name made from the run. **Stop** saves early, **Abort** discards; pan, zoom, Fit, the View panel and the video settings are locked while recording. | Should | M |

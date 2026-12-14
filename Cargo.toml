@@ -38,6 +38,7 @@ web-sys = { version = "0.3", features = [
     "HtmlCanvasElement",
     "HtmlElement",
     "ImageData",
+    "MediaQueryList",
     "MediaRecorder",
     "MediaRecorderOptions",
     "MediaStream",

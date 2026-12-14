@@ -243,10 +243,17 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         max_paths: preset.max_paths.max(1),
         heatmap: preset.heatmap.as_deref().map(parse).transpose().map_err(invalid)?,
     };
+    // Only the current names: an effect that is gone fails the preset rather than vanish from it.
     let effects: Vec<ArgEffect> = preset
         .effects
         .iter()
-        .map(|e| parse(e))
+        .map(|name| {
+            ArgEffect::value_variants()
+                .iter()
+                .find(|effect| effect.to_string() == *name)
+                .copied()
+                .ok_or_else(|| format!("unknown effect '{name}'"))
+        })
         .collect::<Result<_, _>>()
         .map_err(invalid)?;
     let look = Look {
@@ -272,7 +279,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
 mod tests {
     use super::*;
     use crate::engine::{GeneratorKind, HeatKind, SolverKind};
-    use crate::gui::lighting::{Along, Lamp, Lens, Ripple};
+    use crate::gui::lighting::Along;
 
     #[test]
     fn presets_round_trip_and_reject_bad_input() {
@@ -300,9 +307,8 @@ mod tests {
         let look = Look {
             theme: "parchment-night".to_owned(),
             effects: Effects {
-                light: Lamp::Torch,
-                lens: Lens::Magnify,
-                ripple: Ripple::Off,
+                torch: true,
+                ripple: false,
                 along: Along {
                     trail: true,
                     flow: true,
@@ -344,15 +350,9 @@ mod tests {
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment-night", 50.0, true));
         assert_eq!(look_read.effects, look.effects);
-        assert!(saved.contains("effects = [\"torch\", \"magnify\", \"trail\", \"flow\", \"calm\"]"), "{saved}");
-        let renamed = [
-            (r#"["fish-eye", "chromatic-wave"]"#, (Lamp::Off, Lens::Magnify, Ripple::Colour)),
-            (r#"["gravity-well"]"#, (Lamp::Off, Lens::Off, Ripple::Off)),
-            (r#"["fe", "gw"]"#, (Lamp::Off, Lens::Magnify, Ripple::Off)),
-            (r#"["torch", "glow", "chromatic-wave", "shockwave-pulse"]"#, (Lamp::Glow, Lens::Off, Ripple::Shape)),
-        ];
-        for (names, (light, lens, ripple)) in renamed {
-            let old: String = saved
+        assert!(saved.contains("effects = [\"torch\", \"trail\", \"flow\", \"calm\"]"), "{saved}");
+        let with_effects = |names: &str| -> String {
+            saved
                 .lines()
                 .map(|l| {
                     if l.starts_with("effects =") {
@@ -361,21 +361,15 @@ mod tests {
                         format!("{l}\n")
                     }
                 })
-                .collect();
-            fs::write(folder.join("renamed.toml"), old).unwrap();
-            let effects = load(&folder, "renamed").unwrap().2.effects;
-            let along = Along::default();
-            assert_eq!(
-                effects,
-                Effects {
-                    light,
-                    lens,
-                    ripple,
-                    along,
-                    calm: false
-                },
-                "{names}"
-            );
+                .collect()
+        };
+        fs::write(folder.join("renamed.toml"), with_effects(r#"["torch", "ripple", "frontier"]"#)).unwrap();
+        let effects = load(&folder, "renamed").unwrap().2.effects;
+        assert!(effects.torch && effects.ripple && effects.along.frontier && !effects.calm);
+        for gone in ["glow", "magnify", "ripple-colour", "ripple-shape", "fish-eye", "gravity-well", "t"] {
+            fs::write(folder.join("renamed.toml"), with_effects(&format!("[\"torch\", \"{gone}\"]"))).unwrap();
+            let Err(error) = load(&folder, "renamed") else { panic!("{gone} loaded") };
+            assert!(error.contains(&format!("unknown effect '{gone}'")), "{error}");
         }
         assert_eq!(look_read.effect_strength, look.effect_strength);
 

@@ -2,19 +2,37 @@
 
 ## Unreleased
 
+### Added
+
+- **Beacon**: a soft halo around the start and goal, breathing slowly, still in Calm; in the app and in GIFs.
+- **Flow** floods a just-built maze: one wave crosses it outward from the start while the cells settle.
+- The web app starts the effect mode at **Calm**, with every effect still off, when the browser asks for reduced
+  motion.
+- Nine single-hue example schemes in `assets/scheme/` for `--colors`: `grayscale` and `red-biased`, `green-biased`,
+  `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and `pink-biased`. Each uses shades
+  of one hue and passes the built-in themes' contrast rules; [Themes](docs/themes.md) shows them.
+
+### Removed
+
+- The **Glow** and **Magnify** effects, which hardly showed beside **Torch**, **Trail** and **Pop**, and the
+  `gravity-well` name. The two ripples are one **Ripple**: rings of light and shade that also push cells where
+  motion is allowed. `export --effects` rejects the old names (`glow`, `magnify`, `ripple-colour`, `ripple-shape`,
+  `gravity-well` and their short forms), and a preset naming one fails to load with an error naming the effect.
+  Use **Trail** for Glow, **Pop** for Magnify and **Ripple** for either ripple.
+
 ### Changed
 
+- **Frontier** lights the open doors a solve left behind, cells it is done with that still border unreached open
+  ground, instead of the edge it is visiting.
+- GIFs draw **Frontier** and **Backtrack**, and tint their effects with the window's accent.
+- **Ripple** tints toward the bright accent, so its rings show on dark walls, and starts at most three rings a
+  second (WCAG 2.3.1).
+- The effects sit in one grid of nine toggles, two to a row, under one **All** box; disabled ones say why.
 - More contrast without glare. The window's panels, buttons, borders and text are found from contrast targets in
   OKLab lightness instead of fixed blends, so buttons and outlines stand out in the darkest themes too; the accent is
   made light enough to stand 3:1 on the panel. The maze rules are raised (passages / walls 5.5:1, route 2.5:1, start
   and goal 2:1, each with an OKLab-distance alternative) and capped (passages / walls at most 15:1, large areas no
   lighter than L 0.90 in dark themes, limits on chroma), and the themes are retuned to pass them, keeping their hues.
-
-### Added
-
-- Nine single-hue example schemes in `assets/scheme/` for `--colors`: `grayscale` and `red-biased`, `green-biased`,
-  `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and `pink-biased`. Each uses shades
-  of one hue and passes the built-in themes' contrast rules; [Themes](docs/themes.md) shows them.
 
 ## 0.14.3
 

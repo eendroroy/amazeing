@@ -193,8 +193,8 @@ pub struct ExportArgs {
     #[clap(long, value_name = "PIXELS", default_value_t = 3.0, value_parser = wall_width, requires = "thin_walls")]
     pub wall_width: f32,
 
-    /// Effects to draw into a GIF, comma-separated: torch, glow, ripple-colour, ripple-shape, trail, reveal,
-    /// flow, calm
+    /// Effects to draw into a GIF, comma-separated: torch, ripple (as colour), trail, reveal, flow, frontier,
+    /// backtrack, beacon, calm; pop moves cells and is left out
     #[clap(long, value_enum, value_delimiter = ',', value_name = "EFFECTS")]
     pub effects: Vec<ArgEffect>,
 
@@ -304,28 +304,16 @@ impl Display for ArgHeuristic {
     }
 }
 
-/// The effect names kept in presets. The first five pick one of the three controls around the
-/// newest cell: Light (torch, glow), Lens (magnify) and Ripple (colour, shape); the next six are
-/// the effects along the run. The names before the three controls still
-/// load: `fish-eye`, `chromatic-wave` and `shockwave-pulse` as their new names, and `gravity-well`
-/// as no lens.
+/// The effect names kept in presets and taken by `--effects`: the light and the ripples around the newest cell,
+/// then the effects along the run, then Calm.
 #[derive(Debug, Clone, Copy, PartialEq, ValueEnum)]
 pub enum ArgEffect {
-    /// Light ▸ torch: cells fade toward the background away from the newest cell.
+    /// Cells fade toward the background away from the newest cell.
     #[clap(alias = "t")]
     Torch,
-    /// Light ▸ glow: cells near the newest cell take on the theme accent.
-    #[clap(alias = "g")]
-    Glow,
-    /// Lens ▸ magnify: cells near the newest cell are drawn a little larger.
-    #[clap(aliases = ["fish-eye", "fe"])]
-    Magnify,
-    /// Ripple ▸ colour: soft rings of light and shade travel out from each newly reached cell.
-    #[clap(aliases = ["chromatic-wave", "cw"])]
-    RippleColour,
-    /// Ripple ▸ shape: rings travel out from each newly reached cell, pushing cells gently aside.
-    #[clap(aliases = ["shockwave-pulse", "sp"])]
-    RippleShape,
+    /// Rings of light and shade travel out from each newly reached cell, pushing cells gently aside where
+    /// cells may move.
+    Ripple,
     /// Along the run: newly reached cells keep a fading glow in the accent.
     Trail,
     /// Along the run: newly reached cells grow to full size.
@@ -334,33 +322,29 @@ pub enum ArgEffect {
     Reveal,
     /// Along the run: a bright band travels along the found route.
     Flow,
-    /// Along the run: the cells a solve may grow from next glow softly.
+    /// Along the run: cells a run is done with that still have an unreached open cell beside them glow softly.
     Frontier,
     /// Along the run: cells the run stepped back past turn a muted grey.
     Backtrack,
-    /// Calm: keeps the light and leaves out the lens, ripples, pop and flow, which move.
+    /// A soft halo in the accent around the start and the goal; still under Calm.
+    Beacon,
+    /// Calm: keeps the effects that only change colours and leaves out the ripples, pop and flow, which move.
     Calm,
-    /// Removed: it shrank the cells being watched. Still loads, as no lens.
-    #[clap(alias = "gw", hide = true)]
-    GravityWell,
 }
 
 impl Display for ArgEffect {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ArgEffect::Torch => write!(f, "torch"),
-            ArgEffect::Glow => write!(f, "glow"),
-            ArgEffect::Magnify => write!(f, "magnify"),
-            ArgEffect::RippleColour => write!(f, "ripple-colour"),
-            ArgEffect::RippleShape => write!(f, "ripple-shape"),
+            ArgEffect::Ripple => write!(f, "ripple"),
             ArgEffect::Trail => write!(f, "trail"),
             ArgEffect::Pop => write!(f, "pop"),
             ArgEffect::Reveal => write!(f, "reveal"),
             ArgEffect::Flow => write!(f, "flow"),
             ArgEffect::Frontier => write!(f, "frontier"),
             ArgEffect::Backtrack => write!(f, "backtrack"),
+            ArgEffect::Beacon => write!(f, "beacon"),
             ArgEffect::Calm => write!(f, "calm"),
-            ArgEffect::GravityWell => write!(f, "gravity-well"),
         }
     }
 }
@@ -439,12 +423,18 @@ mod tests {
     fn export_takes_effects_and_their_strength() {
         let base = ["export", "a.maze", "-o", "a.gif", "--start", "0,0", "--goal", "1,2"];
         let with = |extra: &[&'static str]| parse(&base.iter().chain(extra).copied().collect::<Vec<_>>());
-        let Some(ArgCommand::Export(args)) =
-            with(&["--effects", "torch,fe,flow,calm", "--strength", "1.5"]).unwrap().command
+        let Some(ArgCommand::Export(args)) = with(&["--effects", "torch,ripple,flow,calm", "--strength", "1.5"])
+            .unwrap()
+            .command
         else {
             panic!("an export");
         };
-        assert_eq!(args.effects, [ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::Flow, ArgEffect::Calm]);
+        assert_eq!(args.effects, [ArgEffect::Torch, ArgEffect::Ripple, ArgEffect::Flow, ArgEffect::Calm]);
+        for removed in
+            ["glow", "magnify", "fish-eye", "ripple-colour", "ripple-shape", "chromatic-wave", "gravity-well"]
+        {
+            assert!(with(&["--effects", removed]).is_err(), "{removed}");
+        }
         assert_eq!(args.strength, 1.5);
         assert_eq!(with(&["--strength", "1.5"]).unwrap_err().kind(), ErrorKind::MissingRequiredArgument);
         assert!(with(&["--effects", "torch", "--strength", "3"]).is_err());

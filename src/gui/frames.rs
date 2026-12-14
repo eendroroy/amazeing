@@ -5,7 +5,7 @@ use super::menus::{Tool, Window};
 use super::{App, Launch, Options, Tab, settings};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind, farthest_from};
 use crate::geometry::walls;
-use crate::gui::lighting::{self, EffectMode, Lamp, Lens, Ripple};
+use crate::gui::lighting::{self, EffectMode};
 use crate::maze::{BLOCK, Maze, OPEN, UnitShape};
 use clap::ValueEnum;
 use eframe::egui;
@@ -1112,8 +1112,8 @@ fn the_effects_section_fits_beside_the_maze_at_every_size() {
             // What a mode disables is off.
             let allowed = mode.allows();
             let effects = app.style.effects;
-            assert!(allowed.moving || (effects.lens == Lens::Off && !effects.along.pop), "{mode:?}");
-            assert!(allowed.light || effects.light == Lamp::Off, "{mode:?}");
+            assert!(allowed.moving || (!effects.ripple && !effects.along.pop), "{mode:?}");
+            assert!(allowed.light || !effects.torch, "{mode:?}");
         }
     }
 }
@@ -1252,10 +1252,41 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
 }
 
 #[test]
+fn flow_floods_a_watched_build_from_its_start_while_the_light_is_on() {
+    for flow in [true, false] {
+        let mut window = Window_::new();
+        let mut app = app();
+        app.style.effects.along.flow = flow;
+        app.style.effects.torch = !flow;
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+        app.new_grid();
+        app.pick_end((0, 0), false);
+        app.forms.speed = 100_000.0;
+        app.generate_maze(true);
+        for _ in 0..200 {
+            if !app.session.as_ref().unwrap().is_running() {
+                break;
+            }
+            window.settle(&mut app, 1);
+        }
+        let session = app.session.as_ref().unwrap();
+        assert!(!session.is_running());
+        assert!(session.canvas.is_flooding());
+        if flow {
+            let (effects, light) = app.lighting(app.effect_time);
+            assert!(light.is_some() && effects.along().flow, "the light stays on while it floods");
+        }
+        window.settle(&mut app, 150);
+        assert!(!app.session.as_ref().unwrap().canvas.is_flooding(), "the flood ends with the settle");
+        assert!(app.lighting(app.effect_time).1.is_none(), "and the light goes out");
+    }
+}
+
+#[test]
 fn a_watched_generation_ends_without_a_band_and_then_the_light_goes_out() {
     let mut window = Window_::new();
     let mut app = app();
-    app.style.effects.ripple = Ripple::Colour;
+    app.style.effects.ripple = true;
     (app.forms.create.rows, app.forms.create.cols) = (9, 9);
     app.new_grid();
     app.pick_end((0, 0), false);
@@ -1277,7 +1308,7 @@ fn a_watched_generation_ends_without_a_band_and_then_the_light_goes_out() {
 fn each_race_lane_has_its_own_light_which_stands_still_while_paused() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
-    app.style.effects.light = lighting::Lamp::Glow;
+    app.style.effects.torch = true;
     app.style.effects.along.trail = true;
     go(&mut app, Tab::Solve);
     app.forms.speed = 20.0;

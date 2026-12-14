@@ -85,6 +85,12 @@ pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Resul
         .await
 }
 
+/// The theme's accent as `0xRRGGBB`, as the window takes it: for pictures drawn outside the window.
+pub(crate) fn accent_hex(scheme: &crate::cli::ColorScheme) -> u32 {
+    let accent = look::accent(scheme);
+    u32::from_be_bytes([0, accent.r(), accent.g(), accent.b()])
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn run(options: Options) -> Result<(), String> {
     let stored = settings::path();
@@ -436,8 +442,11 @@ impl App {
                 custom: options.scheme,
                 theme: theme.to_owned(),
                 scheme,
-                effects: Effects::default(),
-                effects_mode: lighting::EffectMode::None,
+                effects: Effects {
+                    calm: launch_effects() == lighting::EffectMode::Calm,
+                    ..Effects::default()
+                },
+                effects_mode: launch_effects(),
                 effect_strength: 1.0,
                 show_perimeter: false,
                 thin_walls: false,
@@ -539,14 +548,11 @@ impl App {
         let Some(session) = &self.session else {
             return (Effects::default().options(strength), None);
         };
-        let finale = session
-            .view
-            .finale
-            .filter(|finale| chosen.ripple != lighting::Ripple::Off && finale.running(time));
+        let finale = session.view.finale.filter(|finale| chosen.ripple && finale.running(time));
         let light = |cell, fade| Light {
             cell,
             time,
-            glow: look::accent(&self.style.scheme),
+            accent: look::accent(&self.style.scheme),
             background: canvas::color(self.style.scheme.color_bg),
             finale,
             fade,
@@ -573,10 +579,12 @@ impl App {
         let after = chosen.after_the_run();
         let route_end = session.flow_route().last().copied();
         let flowing = after.along.flow && route_end.is_some();
+        let flooding = after.along.flow && session.canvas.is_flooding();
         let cell = route_end.or_else(|| session.canvas.node(0, 0));
         match cell {
-            // The band along the route fades away a while after the run.
-            Some(cell) if (flowing && self.fade.after() > 0.0) || finale.is_some() => {
+            // The band along the route fades away a while after the run; a build's flood lasts
+            // while its cells settle.
+            Some(cell) if (flowing && self.fade.after() > 0.0) || flooding || finale.is_some() => {
                 (after.options(strength), Some(light(cell, 1.0)))
             }
             _ => (Effects::default().options(strength), None),
@@ -1133,7 +1141,7 @@ impl App {
         let light = lane.fade.fading().map(|cell| Light {
             cell,
             time: self.effect_time,
-            glow: look::accent(&self.style.scheme),
+            accent: look::accent(&self.style.scheme),
             background: canvas::color(self.style.scheme.color_bg),
             finale: None,
             fade: lane.fade.level,
@@ -1400,7 +1408,7 @@ impl App {
             let advance = effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
             self.effect_time += advance;
             let shown = self.style.effects.shown();
-            if (shown.along.flow || shown.ripple != lighting::Ripple::Off) && session.follow_route() {
+            if (shown.along.flow || shown.ripple) && session.follow_route() {
                 self.fade.restart_after();
             }
             let focus = session.focus().filter(|_| session.is_running() && shown.any());
@@ -1606,6 +1614,31 @@ impl App {
             .as_ref()
             .is_some_and(|session| session.is_running() && session.is_paused());
         session || self.race.as_ref().is_some_and(|race| race.is_running() && race.paused)
+    }
+}
+
+/// The effect mode at launch, with every effect still off: None, or Calm where the browser asks for
+/// reduced motion, so that what the user switches on leaves out what moves.
+fn launch_effects() -> lighting::EffectMode {
+    if reduced_motion() {
+        lighting::EffectMode::Calm
+    } else {
+        lighting::EffectMode::None
+    }
+}
+
+/// Whether the browser asks for reduced motion (`prefers-reduced-motion: reduce`). eframe does not
+/// pass the desktop's setting on, so the desktop app always answers no.
+fn reduced_motion() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        web_sys::window()
+            .and_then(|window| window.match_media("(prefers-reduced-motion: reduce)").ok().flatten())
+            .is_some_and(|query| query.matches())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        false
     }
 }
 

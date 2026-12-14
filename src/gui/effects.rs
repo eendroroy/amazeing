@@ -13,21 +13,8 @@ const TORCH_AMBIENT: f32 = 0.62;
 /// The least of their own colour the torch may leave distant cells, however strong.
 const DARKEST_AMBIENT: f32 = 0.2;
 
-/// How far the glow reaches, as a share of the canvas's shorter side.
-const GLOW_REACH: f32 = 0.08;
-/// The glow reaches at least this many cells, so a coarse maze still shows it.
-const GLOW_LEAST_CELLS: f32 = 1.5;
-/// How much of the glow colour the lit cell takes at strength 1 (0 = none, 1 = all).
-const GLOW_PEAK: f32 = 0.38;
-/// The most of the glow colour any cell takes, however strong.
-const GLOW_MOST: f32 = 0.8;
-
-/// How far the lens reaches, as a share of the canvas's shorter side.
-const LENS_REACH: f32 = 0.12;
-/// How much larger the lens draws the lit cell, at strength 1.
-const ZOOM_STRENGTH: f32 = 0.12;
-/// Cells grow or shrink by at most this factor, so the gaps between them survive.
-const SCALE_LIMITS: RangeInclusive<f32> = 0.88..=1.12;
+/// The most of the accent any cell takes from the effects along the run, however strong.
+const MOST_TINT: f32 = 0.8;
 
 /// How far ripples reach, as a share of the canvas's shorter side.
 const RIPPLE_REACH: f32 = 0.25;
@@ -35,11 +22,12 @@ const RIPPLE_REACH: f32 = 0.25;
 const WAVELENGTH: f32 = 0.06;
 /// How long the ripple a newly reached cell starts lasts, in seconds of the run.
 pub(crate) const PULSE_SECONDS: f32 = 0.6;
-/// The least time between two ripples starting, in seconds of the run, so a fast run does not
-/// set off a ripple on every cell.
-pub(crate) const PULSE_GAP: f32 = 0.08;
-/// The most ripples running at once.
-pub(crate) const MOST_PULSES: usize = 12;
+/// The least time between two ripples starting, in seconds of the run: a third of a second, so no
+/// cell brightens more than three times a second (WCAG 2.3.1), and a fast run does not set off a
+/// ripple on every cell.
+pub(crate) const PULSE_GAP: f32 = 1.0 / 3.0 + 0.001;
+/// The most ripples running at once: as many as can start within a ripple's life.
+pub(crate) const MOST_PULSES: usize = 2;
 /// How long the burst along the route takes when a solve ends, in
 /// seconds.
 pub(crate) const FINALE_SECONDS: f32 = 1.0;
@@ -53,8 +41,8 @@ const RIPPLE_SPEED: f32 = 0.4;
 const RIPPLE_PUSH: f32 = 0.01;
 /// The shape ripple never pushes a cell further than this share of a cell.
 const PUSH_CELLS: f32 = 0.35;
-/// How much the colour ripple brightens or darkens at its crest, at strength 1.
-const COLOUR_RIPPLE_AMPLITUDE: f32 = 0.18;
+/// How much of the bright accent a ripple's crest gives a cell, at strength 1.
+const RIPPLE_PEAK: f32 = 0.45;
 
 /// How long a newly reached cell keeps its trail, in seconds.
 const TRAIL_SECONDS: f32 = 1.2;
@@ -90,8 +78,6 @@ pub(crate) const STRENGTHS: RangeInclusive<f32> = 0.5..=2.0;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Sizes {
     pub(crate) torch: f32,
-    pub(crate) glow: f32,
-    pub(crate) lens: f32,
     pub(crate) ripple: f32,
     wavelength: f32,
     /// How fast ripples travel, in points per second.
@@ -114,8 +100,6 @@ impl Sizes {
         let reach = side * strength;
         Self {
             torch: TORCH_REACH * reach,
-            glow: (GLOW_REACH * reach).max(GLOW_LEAST_CELLS * cell),
-            lens: LENS_REACH * reach,
             ripple: RIPPLE_REACH * reach,
             wavelength: (WAVELENGTH * side).max(f32::EPSILON),
             speed: RIPPLE_SPEED * side,
@@ -135,12 +119,6 @@ pub(crate) fn smooth_falloff(distance: f32, radius: f32) -> f32 {
     }
     let t = (distance / radius).clamp(0.0, 1.0);
     1.0 - t * t * (3.0 - 2.0 * t)
-}
-
-/// How much larger the lens draws a cell `distance` points from the lit cell.
-pub(crate) fn lens_scale(distance: f32, sizes: &Sizes) -> f32 {
-    let scale = 1.0 + ZOOM_STRENGTH * sizes.strength * smooth_falloff(distance, sizes.lens);
-    scale.clamp(*SCALE_LIMITS.start(), *SCALE_LIMITS.end())
 }
 
 /// How strongly the ring of a ripple that started `age` seconds ago shows `distance` points from
@@ -182,39 +160,34 @@ pub(crate) fn finale(behind: f32, sizes: &Sizes) -> f32 {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Tints {
     pub(crate) torch: bool,
-    pub(crate) glow: bool,
 }
 
-/// The colour of a cell `distance` points from the lit cell, from its own colour `base`, the glow
-/// colour `source`, the `background` the torch fades toward and how strongly the ripples' rings
-/// show on it, `ripple`.
+/// The colour of a cell `distance` points from the lit cell, from its own colour `base`, the
+/// `background` the torch fades toward, the `bright` accent the ripples' rings tint toward and how
+/// strongly they show on it, `ripple`.
 pub(crate) fn color_effect(
     base: [u8; 4],
-    source: [u8; 3],
     background: [u8; 3],
+    bright: [u8; 3],
     distance: f32,
     ripple: f32,
     sizes: &Sizes,
-    Tints { torch, glow }: Tints,
+    Tints { torch }: Tints,
 ) -> [u8; 4] {
-    let tint = if glow {
-        (GLOW_PEAK * sizes.strength).min(GLOW_MOST) * smooth_falloff(distance, sizes.glow)
-    } else {
-        0.0
-    };
     let lit = if torch {
         let ambient = ambient(sizes);
         ambient + (1.0 - ambient) * smooth_falloff(distance, sizes.torch)
     } else {
         1.0
     };
-    let wave = 1.0 + COLOUR_RIPPLE_AMPLITUDE * sizes.strength * ripple.clamp(0.0, 1.0);
-    let mix = |channel: usize| {
-        let tinted = base[channel] as f32 * (1.0 - tint) + source[channel] as f32 * tint;
-        let faded = fade(tinted, background[channel], lit);
-        (faded * wave).clamp(0.0, 255.0) as u8
-    };
-    [mix(0), mix(1), mix(2), base[3]]
+    let faded = |channel: usize| fade(base[channel] as f32, background[channel], lit).clamp(0.0, 255.0) as u8;
+    let faded = [faded(0), faded(1), faded(2), base[3]];
+    mix(faded, bright, ripple_tint(ripple, sizes))
+}
+
+/// How much of the bright accent the ripples' rings give a cell they show on with `ripple`.
+pub(crate) fn ripple_tint(ripple: f32, sizes: &Sizes) -> f32 {
+    (RIPPLE_PEAK * sizes.strength).min(MOST_TINT) * ripple.clamp(0.0, 1.0)
 }
 
 /// How much of their own colour the torch leaves cells beyond its reach.
@@ -254,7 +227,7 @@ pub(crate) fn trail(age: f32, sizes: &Sizes) -> f32 {
         return 0.0;
     }
     let left = 1.0 - age / TRAIL_SECONDS;
-    (TRAIL_PEAK * sizes.strength).min(GLOW_MOST) * left
+    (TRAIL_PEAK * sizes.strength).min(MOST_TINT) * left
 }
 
 /// Whether a cell reached `age` seconds ago still shows its trail or is still growing.
@@ -288,13 +261,50 @@ pub(crate) fn left_behind(base: [u8; 4], background: [u8; 3], sizes: &Sizes) -> 
 
 /// How much of the accent a frontier cell takes.
 pub(crate) fn frontier(sizes: &Sizes) -> f32 {
-    (FRONTIER_PEAK * sizes.strength).min(GLOW_MOST)
+    (FRONTIER_PEAK * sizes.strength).min(MOST_TINT)
 }
 
 /// How far along the route the band's head is after `seconds`, in points, on a route `length`
 /// points long. It runs from the start past the goal, then starts again.
 pub(crate) fn flow_head(seconds: f32, length: f32, sizes: &Sizes) -> f32 {
     (seconds * sizes.flow_speed).rem_euclid(length + sizes.band)
+}
+
+/// How much of the bright colour Beacon's halo takes at its brightest, at strength 1.
+const BEACON_PEAK: f32 = 0.55;
+/// How often the halo breathes, in times a second: slow, far below three flashes a second.
+const BEACON_HERTZ: f32 = 0.5;
+/// How far the halo dims between breaths, as a share of its brightest.
+const BEACON_DIP: f32 = 0.4;
+
+/// How much of the bright colour Beacon's halo gives a cell at `time` seconds: steady when `still`,
+/// otherwise breathing slowly.
+pub(crate) fn beacon(time: f32, still: bool, sizes: &Sizes) -> f32 {
+    let peak = (BEACON_PEAK * sizes.strength).min(MOST_TINT);
+    if still {
+        return peak * (1.0 - BEACON_DIP / 2.0);
+    }
+    let breath = 0.5 + 0.5 * (std::f32::consts::TAU * BEACON_HERTZ * time).cos();
+    peak * (1.0 - BEACON_DIP * (1.0 - breath))
+}
+
+/// How wide the flood's wave is, as a share of the distance to the farthest cell.
+const FLOOD_BAND: f32 = 0.25;
+/// How much of the bright colour the middle of the flood's wave takes, at strength 1.
+const FLOOD_PEAK: f32 = 0.6;
+
+/// How much of the bright colour the flood gives a cell `share` of the way to the farthest cell,
+/// `progress` of the way through the flood (0 = starting, 1 = done): one wave from the start
+/// outward, gone when it ends.
+pub(crate) fn flood(progress: f32, share: f32, sizes: &Sizes) -> f32 {
+    if !(0.0..1.0).contains(&progress) {
+        return 0.0;
+    }
+    let behind = progress * (1.0 + FLOOD_BAND) - share;
+    if !(0.0..=FLOOD_BAND).contains(&behind) {
+        return 0.0;
+    }
+    (FLOOD_PEAK * sizes.strength).min(MOST_TINT) * (std::f32::consts::PI * behind / FLOOD_BAND).sin()
 }
 
 /// How much of the bright colour a route cell `behind` points behind the band's head takes:
@@ -321,17 +331,14 @@ mod tests {
         let (coarse, fine) = (Sizes::new(SIDE, 60.0, 1.0), Sizes::new(SIDE, 3.0, 1.0));
         assert_eq!(coarse.torch, fine.torch);
         assert_eq!(coarse.ripple, fine.ripple);
-        assert_eq!(coarse.lens, fine.lens);
         assert!((fine.torch - TORCH_REACH * SIDE).abs() < 1e-3);
         assert_eq!(Sizes::new(2.0 * SIDE, 20.0, 1.0).torch, 2.0 * fine.torch, "a bigger window, a bigger light");
     }
 
     #[test]
-    fn cell_size_limits_the_push_and_keeps_the_glow_visible() {
+    fn cell_size_limits_the_push() {
         let fine = Sizes::new(SIDE, 3.0, 2.0);
         assert!(fine.push <= PUSH_CELLS * 3.0 + 1e-6, "{}", fine.push);
-        let coarse = Sizes::new(SIDE, 200.0, 1.0);
-        assert_eq!(coarse.glow, GLOW_LEAST_CELLS * 200.0);
     }
 
     #[test]
@@ -343,17 +350,50 @@ mod tests {
     }
 
     #[test]
-    fn lens_and_rings_stay_bounded() {
-        assert!((lens_scale(0.0, &sizes()) - (1.0 + ZOOM_STRENGTH)).abs() < 1e-6);
+    fn rings_stay_bounded() {
         for strength in [0.5, 1.0, 2.0] {
             let sizes = Sizes::new(SIDE, 20.0, strength);
             for distance in [0.0, 10.0, 50.0, 150.0, 1000.0] {
-                assert!(SCALE_LIMITS.contains(&lens_scale(distance, &sizes)));
                 for age in [0.0, 0.1, 0.3, 0.59, 1.0] {
                     assert!((0.0..=1.0).contains(&ring(distance, age, &sizes)));
                 }
             }
         }
+    }
+
+    #[test]
+    fn no_cell_brightens_more_than_three_times_a_second() {
+        // Each ripple crosses a cell once; one starts at most every PULSE_GAP seconds.
+        const { assert!(1.0 / PULSE_GAP <= 3.0) };
+        const { assert!(MOST_PULSES as f32 >= PULSE_SECONDS / PULSE_GAP, "every ripple started within its life runs") };
+    }
+
+    #[test]
+    fn a_ripple_tints_dark_cells_toward_the_bright_accent() {
+        let sizes = sizes();
+        let base = [20, 20, 30, 255];
+        let crest = color_effect(base, [0; 3], [240, 200, 255], 0.0, 1.0, &sizes, Tints::default());
+        assert!(crest[0] > base[0] + 60 && crest[2] > base[2] + 60, "{crest:?}");
+        assert_eq!(color_effect(base, [0; 3], [240, 200, 255], 0.0, 0.0, &sizes, Tints::default()), base);
+    }
+
+    #[test]
+    fn the_beacon_breathes_slowly_and_holds_still_under_calm() {
+        let sizes = sizes();
+        let (bright, dim) = (beacon(0.0, false, &sizes), beacon(1.0 / BEACON_HERTZ / 2.0, false, &sizes));
+        assert!(bright > dim && dim > 0.0);
+        const { assert!(BEACON_HERTZ <= 3.0) };
+        assert_eq!(beacon(0.3, true, &sizes), beacon(1.7, true, &sizes));
+    }
+
+    #[test]
+    fn the_flood_crosses_once_from_the_start_outward() {
+        let sizes = sizes();
+        let at = |progress: f32, share: f32| flood(progress, share, &sizes);
+        assert!(at(0.1, 0.0) > 0.0 && at(0.1, 0.8) == 0.0, "near cells first");
+        assert!(at(0.9, 0.9) > 0.0 && at(0.9, 0.0) == 0.0, "far cells last");
+        assert_eq!(at(1.0, 1.0), 0.0, "gone once it ends");
+        assert_eq!(at(-0.1, 0.0), 0.0);
     }
 
     #[test]
@@ -382,14 +422,10 @@ mod tests {
     #[test]
     fn effects_end_at_their_reach() {
         let sizes = sizes();
-        let beyond = sizes.torch.max(sizes.ripple).max(sizes.lens) + 1.0;
-        assert_eq!(lens_scale(beyond, &sizes), 1.0);
+        let beyond = sizes.torch.max(sizes.ripple) + 1.0;
         assert_eq!(ring(beyond, 0.3, &sizes), 0.0);
         let base = [80, 120, 200, 255];
-        assert_eq!(
-            color_effect(base, [255, 0, 0], [0, 0, 0], beyond, 0.0, &sizes, Tints { glow: true, ..Tints::default() }),
-            base
-        );
+        assert_eq!(color_effect(base, [0, 0, 0], [255; 3], beyond, 0.0, &sizes, Tints::default()), base);
     }
 
     #[test]
@@ -403,27 +439,23 @@ mod tests {
     #[test]
     fn color_effects_preserve_base_when_disabled_and_alpha_when_enabled() {
         let base = [80, 120, 200, 255];
-        let source = [255, 220, 160];
-        assert_eq!(color_effect(base, source, [0; 3], 2.0, 0.0, &sizes(), Tints::default()), base);
-        let tinted = color_effect(base, source, [0; 3], 0.0, 0.0, &sizes(), Tints { glow: true, ..Tints::default() });
-        assert_eq!(tinted[0], (base[0] as f32 * (1.0 - GLOW_PEAK) + source[0] as f32 * GLOW_PEAK) as u8);
-        assert_eq!(tinted[3], base[3]);
+        assert_eq!(color_effect(base, [0; 3], [255; 3], 2.0, 0.0, &sizes(), Tints::default()), base);
+        let lit = color_effect(base, [0; 3], [255; 3], 400.0, 0.0, &sizes(), Tints { torch: true });
+        assert!(lit[0] < base[0]);
+        assert_eq!(lit[3], base[3]);
     }
 
     #[test]
     fn torch_fades_toward_the_background() {
         let sizes = sizes();
         let (base, background) = ([200, 100, 50, 255], [20, 30, 40]);
-        let torch = Tints {
-            torch: true,
-            ..Tints::default()
-        };
+        let torch = Tints { torch: true };
         assert_eq!(
-            color_effect(base, [0; 3], background, 0.0, 0.0, &sizes, torch),
+            color_effect(base, background, [255; 3], 0.0, 0.0, &sizes, torch),
             base,
             "the lit cell keeps its colour"
         );
-        let far = color_effect(base, [0; 3], background, sizes.torch + 1.0, 0.0, &sizes, torch);
+        let far = color_effect(base, background, [255; 3], sizes.torch + 1.0, 0.0, &sizes, torch);
         let kept = ambient(&sizes);
         for channel in 0..3 {
             let expected = fade(base[channel] as f32, background[channel], kept) as u8;

@@ -143,14 +143,15 @@ amazeing export hex.maze -o thin.svg --thin-walls
 amazeing export hex.maze -o bold.png --thin-walls --wall-width 6
 amazeing export hex.maze -o hex.png --start 0,0 --goal 40,60
 amazeing export hex.maze -o solve.gif --start 0,0 --goal 40,60
-amazeing export hex.maze -o lit.gif --start 0,0 --goal 40,60 --effects glow,trail,reveal,flow --strength 1.5
+amazeing export hex.maze -o lit.gif --start 0,0 --goal 40,60 --effects torch,trail,reveal,flow --strength 1.5
 ```
 
-`--effects` takes the names presets keep. A GIF draws `torch` or `glow` (the later wins) around the newest cell,
-`ripple-colour` and `ripple-shape` as rings of light and shade from newly reached cells, `trail`, `reveal`, and
-`flow`, a band crossing the route once after the solve; `calm` leaves out the ripples and `flow`. `magnify`, `pop`,
-`frontier` and `backtrack` are accepted but not drawn into GIFs. The old names `fish-eye` (`fe`), `chromatic-wave`
-(`cw`) and `shockwave-pulse` (`sp`) still work, and `gravity-well` (`gw`) is accepted and draws nothing. Sizes come
+`--effects` takes the names presets keep. A GIF draws `torch` around the newest cell,
+`ripple` as rings of light and shade from newly reached cells, `trail`, `reveal`, `frontier`, `backtrack`, `beacon`, and
+`flow`, a band crossing the route once after the solve; `calm` leaves out the ripples and `flow` and holds the
+beacon still. `pop` is accepted
+but not drawn into GIFs. The removed names `glow`, `magnify`, `ripple-colour`, `ripple-shape` and `gravity-well`, and
+their short forms, are rejected. Sizes come
 from the picture's shorter side, and time follows the frames, so the same maze always gives the same GIF.
 
 Export every maze in a folder (POSIX shell):

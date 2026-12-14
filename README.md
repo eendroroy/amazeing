@@ -34,7 +34,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
   never-repeating Penrose tiles. The same seed always makes the same maze.
 - **Solve them** with 27 solvers, from simple wall followers to A* with smart heuristics, and see the route at once.
 - **Race up to nine solvers** side by side, or overlay two searches to see where they differ.
-- **Watch every step**: pause, step forward or back, change speed, and add effects such as trails, glows and ripples.
+- **Watch every step**: pause, step forward or back, change speed, and add effects such as torches, trails and ripples.
 - **Draw your own**: paint walls, passages, mud and water by hand, with undo and redo.
 - **Export** SVG and PNG pictures and animated GIFs of solves, races and generations.
 - **Record videos**: turn on **Record** and every watched run is saved as an MP4, ready for YouTube, in HD or 4K.
@@ -97,7 +97,7 @@ amazeing solve FILE.maze --start 0,0 --goal 40,60 --solver a-star,bfs  # race tw
 amazeing generate --rows 41 --cols 61 --seed 42 -o FILE.maze         # write a maze
 amazeing report FILE.maze --start 0,0 --goal 40,60                   # route and statistics
 amazeing export FILE.maze -o FILE.svg                                # draw it
-amazeing export FILE.maze -o FILE.gif --start 0,0 --goal 40,60 --effects glow,trail  # animate a solve
+amazeing export FILE.maze -o FILE.gif --start 0,0 --goal 40,60 --effects torch,trail  # animate a solve
 ```
 
 The [command line guide](docs/cli.md) lists every option and the maze file format.
@@ -148,9 +148,9 @@ The 21 built-in themes, dark, high contrast, e-ink and light, all pass the same
 the high-contrast themes bright sunlight or low vision, and `paper-day` and `linen-day` daylight and print.
 **Colours…** in the **View** panel shows what each colour of a theme means.
 
-While a run plays, effects make the search easier to follow: a **Torch** or **Glow** around the newest cell,
-**Magnify**, colour or shape **Ripples**, and **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier** and
-**Backtrack** along the run. Four modes pick them at once: **None**, **Calm** (only the gentle ones), **All** and
+While a run plays, effects make the search easier to follow: a **Torch** and **Ripples** around the newest cell,
+**Trail**, **Pop**, **Reveal**, **Flow**, **Frontier** and **Backtrack** along the run, and a **Beacon** around the
+start and goal. Four modes pick them at once: **None**, **Calm** (only the gentle ones), **All** and
 **Custom**. GIF exports draw them too. On a phone the maze takes the screen, settings open over it, and two fingers
 pan and pinch.
 

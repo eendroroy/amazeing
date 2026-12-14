@@ -7,7 +7,7 @@ use crate::cli::ColorScheme;
 use crate::engine::HeatKind;
 use crate::geometry::walls::WALL_WIDTHS;
 use crate::gui::effects::STRENGTHS;
-use crate::gui::lighting::{Along, EffectMode, Effects, Lamp, Lens, Ripple};
+use crate::gui::lighting::{Along, EffectMode, Effects};
 use eframe::egui::{self, Color32, CornerRadius, Sense, Stroke, StrokeKind, vec2};
 
 /// How wide the view panel starts, in points.
@@ -22,8 +22,6 @@ const STRIP_ROWS_SHOWN: f32 = 4.0;
 const STRIP_MARGIN: i8 = 3;
 /// How wide the closed section's strip of the chosen theme is, in points.
 const HEADER_STRIP_WIDTH: f32 = 64.0;
-/// How wide the names before the effects' segmented controls are, in points.
-const CHOICE_LABEL_WIDTH: f32 = 48.0;
 
 impl App {
     /// Opens or closes the view settings: the panel on a wide screen, the sheet's View tab on a narrow one.
@@ -244,48 +242,35 @@ impl App {
             "How far the effects reach and how strong they are. Their size follows the canvas, not the cells; \
                  with very many cells in reach, the ones that move cells pause",
         );
-        let scheme = self.style.scheme.clone();
         let before = self.style.effects;
         let effects = &mut self.style.effects;
         ui.add_space(4.0);
-        subheading(ui, "Around the newest cell");
-        ui.add_enabled_ui(allowed.light, |ui| {
-            const LAMPS: [Lamp; 3] = [Lamp::Off, Lamp::Torch, Lamp::Glow];
-            choice(ui, &scheme, "Light", &["Off", "Torch", "Glow"], &LAMPS, &mut effects.light)
-                .on_hover_text("Torch fades cells toward the background away from the newest cell; glow tints the cells near it in the accent");
-        });
-        ui.add_enabled_ui(allowed.moving, |ui| {
-            const LENSES: [Lens; 2] = [Lens::Off, Lens::Magnify];
-            choice(ui, &scheme, "Lens", &["Off", "Magnify"], &LENSES, &mut effects.lens)
-                .on_hover_text("Draws the cells near the newest cell a little larger");
-            const RIPPLES: [Ripple; 3] = [Ripple::Off, Ripple::Colour, Ripple::Shape];
-            choice(ui, &scheme, "Ripple", &["Off", "Colour", "Shape"], &RIPPLES, &mut effects.ripple)
-                .on_hover_text("Each newly reached cell starts a ring, as light and shade or pushing cells aside. When a watched solve finds the goal a burst runs back along the route");
-        });
-        ui.add_space(6.0);
-        let open = Along::every(allowed.colours);
+        // Which toggles the mode leaves enabled, and why the others are not.
         let open = Along {
             pop: allowed.moving,
             flow: allowed.moving,
-            ..open
+            ..Along::every(allowed.colours)
         };
-        ui.horizontal(|ui| {
-            subheading(ui, "Along the run");
-            // The enabled ones all on, or all off; a dash while only some are.
-            let on = effects.along.and(open).count();
-            let total = open.count();
-            let mut every = total > 0 && on == total;
-            let all = egui::Checkbox::new(&mut every, "All").indeterminate(on > 0 && on < total);
-            let all = ui.add_enabled(total > 0, all);
-            if all
-                .on_hover_text("Switch every enabled effect along the run on, or off")
-                .changed()
-            {
-                effects.along = effects.along.with(open, every);
-            }
-        });
+        let (torch_open, ripple_open) = (allowed.light, allowed.moving);
+        let why = if mode == EffectMode::None {
+            "None turns every effect off"
+        } else {
+            "Calm leaves out the effects that move"
+        };
+        let on = effects.along.and(open).count()
+            + usize::from(torch_open && effects.torch)
+            + usize::from(ripple_open && effects.ripple);
+        let total = open.count() + usize::from(torch_open) + usize::from(ripple_open);
         let along = &mut effects.along;
         let toggles = [
+            (&mut effects.torch, "Torch", "Cells fade toward the background away from the newest cell", torch_open),
+            (
+                &mut effects.ripple,
+                "Ripple",
+                "Each newly reached cell starts a ring of light that pushes cells gently aside. When a watched solve \
+                 finds the goal a burst runs back along the route",
+                ripple_open,
+            ),
             (
                 &mut along.trail,
                 "Trail",
@@ -299,11 +284,17 @@ impl App {
                 "Cells the run has not reached yet sit dimmed, as under fog, until it ends",
                 open.reveal,
             ),
-            (&mut along.flow, "Flow", "A bright band travels along the found route, again and again", open.flow),
+            (
+                &mut along.flow,
+                "Flow",
+                "A bright band travels along the found route; after a build, one wave floods the maze from the start",
+                open.flow,
+            ),
             (
                 &mut along.frontier,
                 "Frontier",
-                "The cells a solve may grow from next glow softly. Only while solving: a generation has no frontier to show",
+                "Cells a solve is done with that still have an unreached open cell beside them glow softly: the open \
+                 doors it left behind. Only while solving",
                 open.frontier,
             ),
             (
@@ -312,16 +303,42 @@ impl App {
                 "Cells the run steps back past turn a muted grey, so dead ends stand out",
                 open.backtrack,
             ),
+            (
+                &mut along.beacon,
+                "Beacon",
+                "A soft halo around the start and the goal, so they are found at a glance",
+                open.beacon,
+            ),
         ];
-        // Two to a row, in columns.
-        egui::Grid::new("along the run").num_columns(2).show(ui, |ui| {
+        let mut every = total > 0 && on == total;
+        let mut all_changed = false;
+        // All, then the nine, two to a row.
+        egui::Grid::new("effects").num_columns(2).show(ui, |ui| {
+            let all = egui::Checkbox::new(&mut every, "All").indeterminate(on > 0 && on < total);
+            all_changed = ui
+                .add_enabled(total > 0, all)
+                .on_hover_text("Switch every enabled effect on, or off")
+                .on_disabled_hover_text(why)
+                .changed();
             for (index, (on, name, hint, enabled)) in toggles.into_iter().enumerate() {
-                ui.add_enabled(enabled, egui::Checkbox::new(on, name)).on_hover_text(hint);
                 if index % 2 == 1 {
                     ui.end_row();
                 }
+                ui.add_enabled(enabled, egui::Checkbox::new(on, name))
+                    .on_hover_text(hint)
+                    .on_disabled_hover_text(why);
             }
+            ui.end_row();
         });
+        if all_changed {
+            effects.along = effects.along.with(open, every);
+            if torch_open {
+                effects.torch = every;
+            }
+            if ripple_open {
+                effects.ripple = every;
+            }
+        }
         self.effects_set_by_hand(before);
     }
 
@@ -337,26 +354,6 @@ impl App {
 /// A group's name within a section: smaller and quieter than the section's.
 fn subheading(ui: &mut egui::Ui, text: &str) {
     ui.label(egui::RichText::new(text).small().weak());
-}
-
-/// A segmented control picking one of `values`, after its name `label`.
-fn choice<T: Copy + PartialEq>(
-    ui: &mut egui::Ui,
-    scheme: &ColorScheme,
-    label: &str,
-    names: &[&str],
-    values: &[T],
-    value: &mut T,
-) -> egui::Response {
-    ui.horizontal(|ui| {
-        let height = ui.spacing().interact_size.y;
-        ui.add_sized([CHOICE_LABEL_WIDTH, height], egui::Label::new(label).truncate());
-        let chosen = values.iter().position(|v| v == value).unwrap_or(0);
-        if let Some(index) = look::segmented_small(ui, scheme, names, chosen) {
-            *value = values[index];
-        }
-    })
-    .response
 }
 
 fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {

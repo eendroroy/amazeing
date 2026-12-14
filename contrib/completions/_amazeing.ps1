@@ -93,7 +93,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, '.svg, .png or .gif file to write')
             [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, '.svg, .png or .gif file to write')
             [CompletionResult]::new('--wall-width', '--wall-width', [CompletionResultType]::ParameterName, 'How thick thin walls are, in pixels: 0.5 to 10')
-            [CompletionResult]::new('--effects', '--effects', [CompletionResultType]::ParameterName, 'Effects to draw into a GIF, comma-separated: torch, glow, ripple-colour, ripple-shape, trail, reveal, flow, calm')
+            [CompletionResult]::new('--effects', '--effects', [CompletionResultType]::ParameterName, 'Effects to draw into a GIF, comma-separated: torch, ripple (as colour), trail, reveal, flow, frontier, backtrack, beacon, calm; pop moves cells and is left out')
             [CompletionResult]::new('--strength', '--strength', [CompletionResultType]::ParameterName, 'How far the effects reach and how strong they are: 0.5 to 2.0')
             [CompletionResult]::new('--start', '--start', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to start from')
             [CompletionResult]::new('--goal', '--goal', [CompletionResultType]::ParameterName, 'Zero-based ROW,COL cell to reach')

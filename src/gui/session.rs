@@ -657,7 +657,8 @@ impl Session {
                             // The watched build's last colours turn into the new maze's.
                             let before = self.canvas.colours();
                             self.finish_generation(made.maze, made.outcome);
-                            self.canvas.settle_from(before);
+                            let start = self.selection.sources.first().copied();
+                            self.canvas.settle_from(before, start);
                             break;
                         }
                         Progress::Failed => {

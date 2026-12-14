@@ -7,12 +7,12 @@ use crate::engine::{
 use crate::file::write_bytes;
 use crate::geometry::Point;
 use crate::gui::effects::{
-    self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, flow_head, recent, ring, trail,
-    unreached,
+    self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, flow_head, left_behind, recent,
+    ring, trail, unreached,
 };
 use crate::maze::Terrain;
 use crate::maze::steps::SHOWN_DEPTH;
-use crate::maze::{Maze, Node};
+use crate::maze::{Maze, Node, OPEN, Topology};
 use crate::raster::{Painter, rgb};
 use crate::svg::{cell_colors, on_ground};
 use image::codecs::gif::{GifEncoder, Repeat};
@@ -39,8 +39,6 @@ pub(crate) struct Style<'a> {
 pub(crate) struct GifEffects {
     /// Cells fade toward the background away from each run's newest cell.
     pub(crate) torch: bool,
-    /// Cells near each run's newest cell take on the accent.
-    pub(crate) glow: bool,
     /// Rings of light and shade from newly reached cells; a GIF draws rings that push as colour.
     pub(crate) ripple: bool,
     /// Newly reached cells keep a fading glow in the accent.
@@ -49,20 +47,37 @@ pub(crate) struct GifEffects {
     pub(crate) reveal: bool,
     /// A bright band runs once along each route after the run.
     pub(crate) flow: bool,
+    /// Cells a run is done with that still have an unreached open cell beside them glow softly.
+    pub(crate) frontier: bool,
+    /// Cells a run is done with turn a muted grey.
+    pub(crate) backtrack: bool,
+    /// A soft halo around the start and the goal, breathing unless Calm holds it still.
+    pub(crate) beacon: Option<Breath>,
     pub(crate) strength: f32,
-    /// The colour the glow, the trail and the band tint toward.
+    /// The colour the trail, the frontier and the band tint toward.
     pub(crate) accent: u32,
+}
+
+/// How Beacon's halo moves.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Breath {
+    /// Steady, under Calm.
+    Still,
+    /// Breathing slowly.
+    Slow,
 }
 
 impl Default for GifEffects {
     fn default() -> Self {
         Self {
             torch: false,
-            glow: false,
             ripple: false,
             trail: false,
             reveal: false,
             flow: false,
+            frontier: false,
+            backtrack: false,
+            beacon: None,
             strength: 1.0,
             accent: 0,
         }
@@ -70,33 +85,35 @@ impl Default for GifEffects {
 }
 
 impl GifEffects {
-    /// From effect names, as presets and `--effects` give them. A GIF draws the light, the ripples
-    /// as colour, Trail, Reveal and Flow; Calm leaves out the ripples and Flow. Where two names
-    /// pick the light, the later one wins.
+    /// From effect names, as presets and `--effects` give them. A GIF draws the torch, the ripples
+    /// as colour, Trail, Reveal, Flow, Frontier and Backtrack; Calm leaves out the ripples and Flow,
+    /// and Pop, which moves cells, is left out.
     pub(crate) fn from_names(names: &[ArgEffect], strength: f32, scheme: &ColorScheme) -> Self {
         let has = |name| names.contains(&name);
         let calm = has(ArgEffect::Calm);
-        let light = names
-            .iter()
-            .rev()
-            .find(|name| matches!(name, ArgEffect::Torch | ArgEffect::Glow));
-        let ripple = names
-            .iter()
-            .any(|name| matches!(name, ArgEffect::RippleColour | ArgEffect::RippleShape));
         Self {
-            torch: light == Some(&ArgEffect::Torch),
-            glow: light == Some(&ArgEffect::Glow),
-            ripple: ripple && !calm,
+            torch: has(ArgEffect::Torch),
+            ripple: has(ArgEffect::Ripple) && !calm,
             trail: has(ArgEffect::Trail),
             reveal: has(ArgEffect::Reveal),
             flow: has(ArgEffect::Flow) && !calm,
+            frontier: has(ArgEffect::Frontier),
+            backtrack: has(ArgEffect::Backtrack),
+            beacon: has(ArgEffect::Beacon).then_some(if calm { Breath::Still } else { Breath::Slow }),
             strength,
             accent: accent(scheme),
         }
     }
 
     fn any(&self) -> bool {
-        self.torch || self.glow || self.ripple || self.trail || self.reveal || self.flow
+        self.torch
+            || self.ripple
+            || self.trail
+            || self.reveal
+            || self.flow
+            || self.frontier
+            || self.backtrack
+            || self.beacon.is_some()
     }
 }
 
@@ -150,6 +167,8 @@ struct Lane<'a> {
     routed_at: Option<usize>,
     /// How far along the route each cell lies, in pixels, or NaN off it.
     route_at: Vec<f32>,
+    /// Each cell's open neighbours, for the frontier.
+    neighbours: Vec<Vec<usize>>,
 }
 
 /// What the effects of every lane are drawn on: the cells' centres and the effects' sizes.
@@ -159,11 +178,9 @@ struct Scene {
     background: u32,
 }
 
-/// The accent, halfway between the start and goal colours, as the app's window takes it.
+/// The accent the app's window takes, so a GIF's effects match the app's.
 fn accent(scheme: &ColorScheme) -> u32 {
-    let (start, goal) = (channels(scheme.color_source), channels(scheme.color_destination));
-    let half = |i: usize| (start[i] as u16 + goal[i] as u16).div_ceil(2) as u8;
-    u32::from_be_bytes([0, half(0), half(1), half(2)])
+    crate::gui::accent_hex(scheme)
 }
 
 /// A colour's red, green and blue.
@@ -205,7 +222,31 @@ impl<'a> Lane<'a> {
             pulses: vec![],
             routed_at: None,
             route_at: vec![],
+            neighbours: {
+                let (grid, cols) = (maze.grid(), maze.cols());
+                let open = |cell: usize| maze.data[cell / cols][cell % cols] == OPEN;
+                (0..maze.rows() * cols)
+                    .map(|cell| grid.neighbours(cell).into_iter().filter(|&next| open(next)).collect())
+                    .collect()
+            },
         }
+    }
+
+    /// Whether the cell at `index` is among those reached by the latest frame.
+    fn is_recent(&self, index: usize) -> bool {
+        self.recent.iter().any(|node| node.row * self.cols + node.col == index)
+    }
+
+    /// Whether the cell at `index` is an open cell beside the start or the goal.
+    fn beside_an_end(&self, index: usize) -> bool {
+        [self.ends.0, self.ends.1]
+            .iter()
+            .any(|end| self.neighbours[end.row * self.cols + end.col].contains(&index))
+    }
+
+    /// Whether the cell at `index` has an open cell beside it that the run has not reached.
+    fn borders_unreached(&self, index: usize) -> bool {
+        self.neighbours[index].iter().any(|&next| self.reached[next].is_none())
     }
 
     /// Notes how far along the route each cell lies, from the cells' `centres`.
@@ -309,7 +350,6 @@ impl Lane<'_> {
             focus,
             tints: Tints {
                 torch: chosen.torch && focus.is_some(),
-                glow: chosen.glow && focus.is_some(),
             },
             pulses,
             accent: channels(chosen.accent),
@@ -340,6 +380,22 @@ impl Lane<'_> {
             let pinned = [self.ends.0, self.ends.1].iter().any(|end| (end.row, end.col) == (row, col));
             if chosen.reveal && running && self.reached[index].is_none() && !pinned {
                 fill = unreached(fill, background, sizes);
+            }
+            // Cells the run is done with: reached, and no longer among the newest.
+            let done = running && !pinned && self.reached[index].is_some() && !self.is_recent(index);
+            if chosen.backtrack && done {
+                fill = left_behind(fill, background, sizes);
+            }
+            if chosen.frontier && done && self.borders_unreached(index) {
+                fill = effects::mix(fill, bright, effects::frontier(sizes));
+            }
+            if let Some(breath) = chosen.beacon
+                && running
+                && !pinned
+                && self.beside_an_end(index)
+            {
+                let amount = effects::beacon(frame as f32 * FRAME_SECONDS, breath == Breath::Still, sizes);
+                fill = effects::mix(fill, bright, amount);
             }
             if chosen.trail
                 && let Some(at) = self.reached[index]
@@ -377,9 +433,9 @@ impl Light {
             .iter()
             .map(|&(from, age)| ring(distance(at, from), age, sizes))
             .sum();
-        let [r, g, b, _] = if self.tints.torch || self.tints.glow || ripple > 0.0 {
+        let [r, g, b, _] = if self.tints.torch || ripple > 0.0 {
             let distance = self.focus.map_or(f32::MAX, |focus| distance(at, focus));
-            color_effect(fill, self.accent, self.background, distance, ripple, sizes, self.tints)
+            color_effect(fill, self.background, effects::bright(self.accent), distance, ripple, sizes, self.tints)
         } else {
             fill
         };
@@ -600,6 +656,20 @@ mod tests {
     use image::codecs::gif::GifDecoder;
     use std::fs::File;
     use std::io::BufReader;
+
+    #[test]
+    fn a_gif_tints_with_the_same_accent_as_the_window() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/scheme/red-biased.toml");
+        for scheme in [ColorScheme::default(), ColorScheme::load(&path).unwrap()] {
+            let effects = GifEffects::from_names(&[ArgEffect::Trail], 1.0, &scheme);
+            assert_eq!(effects.accent, crate::gui::accent_hex(&scheme));
+        }
+        // The window lifts a dark accent to stand out on its panel; a plain average of start and goal would not.
+        let scheme = ColorScheme::load(&path).unwrap();
+        let (start, goal) = (channels(scheme.color_source), channels(scheme.color_destination));
+        let half = |i: usize| (start[i] as u16 + goal[i] as u16).div_ceil(2) as u8;
+        assert_ne!(accent(&scheme), u32::from_be_bytes([0, half(0), half(1), half(2)]));
+    }
 
     fn frames(path: &Path) -> Vec<Frame> {
         let decoder = GifDecoder::new(BufReader::new(File::open(path).unwrap())).unwrap();
@@ -834,18 +904,22 @@ mod tests {
         let scheme = ColorScheme::default();
         let names = [
             ArgEffect::Torch,
-            ArgEffect::Glow,
-            ArgEffect::RippleShape,
+            ArgEffect::Ripple,
             ArgEffect::Trail,
             ArgEffect::Flow,
-            ArgEffect::Magnify,
+            ArgEffect::Frontier,
+            ArgEffect::Backtrack,
         ];
         let effects = GifEffects::from_names(&names, 1.5, &scheme);
-        assert!(effects.glow && !effects.torch && effects.ripple && effects.trail && effects.flow && !effects.reveal);
+        assert!(effects.torch && effects.ripple && effects.trail && effects.flow && !effects.reveal);
+        assert!(effects.frontier && effects.backtrack && effects.beacon.is_none());
+        let beacon = |names: &[ArgEffect]| GifEffects::from_names(names, 1.0, &scheme).beacon;
+        assert_eq!(beacon(&[ArgEffect::Beacon]), Some(Breath::Slow));
+        assert_eq!(beacon(&[ArgEffect::Beacon, ArgEffect::Calm]), Some(Breath::Still));
         assert_eq!(effects.strength, 1.5);
         let calm = GifEffects::from_names(&[names.as_slice(), &[ArgEffect::Calm]].concat(), 1.0, &scheme);
-        assert!(calm.glow && calm.trail && !calm.ripple && !calm.flow);
-        assert!(!GifEffects::from_names(&[ArgEffect::Magnify, ArgEffect::Pop], 1.0, &scheme).any());
+        assert!(calm.torch && calm.trail && calm.frontier && calm.backtrack && !calm.ripple && !calm.flow);
+        assert!(!GifEffects::from_names(&[ArgEffect::Pop], 1.0, &scheme).any());
     }
 
     #[test]
@@ -881,6 +955,62 @@ mod tests {
         let middle = plain.len() / 2;
         assert!(walls(&plain[middle]) > 0);
         assert!(walls(&torch[middle]) < walls(&plain[middle]) / 2, "the torch dims the walls");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_gif_draws_the_frontier_and_backtrack() {
+        let folder = std::env::temp_dir().join(format!("amazeing-gif-doors-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let scheme = ColorScheme::default();
+        let (maze, source, destination, solve) = sample();
+        // Depth first leaves side branches behind it, which the frontier shows.
+        let solve = SolveOptions {
+            solver: SolverKind::Dfs,
+            ..solve
+        };
+        let write = |name: &str, effects: GifEffects| {
+            let style = Style {
+                scheme: &scheme,
+                zoom: 0.5,
+                perimeter: false,
+                thin_walls: false,
+                wall_width: crate::geometry::walls::WALL_WIDTH,
+                frames: 20,
+                effects,
+            };
+            let path = folder.join(name);
+            solve_gif(&path, &maze, source, destination, &solve, &style).unwrap();
+            frames(&path).into_iter().map(|frame| frame.into_buffer()).collect::<Vec<_>>()
+        };
+        let plain = write("plain.gif", GifEffects::default());
+        let frontier = write(
+            "frontier.gif",
+            GifEffects {
+                frontier: true,
+                ..GifEffects::default()
+            },
+        );
+        let backtrack = write(
+            "backtrack.gif",
+            GifEffects {
+                backtrack: true,
+                ..GifEffects::default()
+            },
+        );
+        let differs = |a: &[image::RgbaImage]| a.iter().zip(&plain).filter(|(a, b)| a != b).count();
+        assert!(differs(&frontier) > 0, "the frontier shows while the run goes on");
+        assert!(differs(&backtrack) > 0, "backtrack shows while the run goes on");
+        assert_ne!(frontier, backtrack);
+        let beacon = write(
+            "beacon.gif",
+            GifEffects {
+                beacon: Some(Breath::Slow),
+                ..GifEffects::default()
+            },
+        );
+        assert!(differs(&beacon) > 0, "the beacon shows while the run goes on");
+        assert_eq!(frontier.last(), plain.last(), "the held picture is plain");
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

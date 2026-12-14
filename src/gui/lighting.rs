@@ -2,7 +2,7 @@
 
 use crate::cli::ArgEffect;
 use crate::geometry::Point;
-use crate::gui::effects::{FINALE_SECONDS, Sizes, Tints, ambient, color_effect, lens_scale, mix, ring, ring_reach};
+use crate::gui::effects::{FINALE_SECONDS, Sizes, Tints, ambient, bright, color_effect, mix, ring, ring_reach};
 use crate::maze::Node;
 use eframe::egui::Color32;
 
@@ -19,36 +19,6 @@ pub(super) const AFTER_HOLD_SECONDS: f32 = 2.0;
 /// How long it then takes to fade away, in seconds.
 pub(super) const AFTER_FADE_SECONDS: f32 = 1.0;
 
-/// The Light control: a light around the newest cell.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Lamp {
-    #[default]
-    Off,
-    /// Cells fade toward the background away from the newest cell.
-    Torch,
-    /// Cells near the newest cell take on the theme accent.
-    Glow,
-}
-
-/// The Lens control: cells near the newest cell drawn larger.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Lens {
-    #[default]
-    Off,
-    Magnify,
-}
-
-/// The Ripple control: rings travelling out from the newest cell.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Ripple {
-    #[default]
-    Off,
-    /// Rings of light and shade.
-    Colour,
-    /// Rings that push cells gently aside.
-    Shape,
-}
-
 /// The effects that follow the run rather than its newest cell, each on or off.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Along {
@@ -60,21 +30,25 @@ pub(super) struct Along {
     pub(super) reveal: bool,
     /// A bright band travels along the found route.
     pub(super) flow: bool,
-    /// The cells a solve may grow from next glow softly.
+    /// Cells a solve is done with that still have unreached open ground beside them glow softly.
     pub(super) frontier: bool,
     /// Cells the run stepped back past turn a muted grey.
     pub(super) backtrack: bool,
+    /// A soft halo in the accent around the start and the goal.
+    pub(super) beacon: bool,
 }
 
-/// The three controls around the newest cell, and the effects along the run.
+/// The two effects around the newest cell, and the effects along the run.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Effects {
-    pub(super) light: Lamp,
-    pub(super) lens: Lens,
-    pub(super) ripple: Ripple,
+    /// Cells fade toward the background away from the newest cell.
+    pub(super) torch: bool,
+    /// Rings of light and shade travel out from newly reached cells, pushing cells gently aside where cells
+    /// may move.
+    pub(super) ripple: bool,
     pub(super) along: Along,
-    /// Keeps the light and the effects that only change colours where cells stand, and leaves out
-    /// whatever moves: the lens, ripples, pop and flow.
+    /// Keeps the torch and the effects that only change colours where cells stand, and leaves out
+    /// whatever moves: ripples, pop and flow.
     pub(super) calm: bool,
 }
 
@@ -107,7 +81,7 @@ impl EffectMode {
     pub(super) fn summary(self) -> &'static str {
         match self {
             Self::None => "Every effect off.",
-            Self::Calm => "Only effects that change colours; the lens, ripples, pop and flow, which move, are off.",
+            Self::Calm => "Only effects that change colours; ripples, pop and flow, which move, are off.",
             Self::All => "Every effect on; any can be turned off.",
             Self::Custom => "Each effect as you set it.",
         }
@@ -148,11 +122,11 @@ impl EffectMode {
 /// The controls an effect mode leaves enabled.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Allowed {
-    /// The Light control.
+    /// The torch.
     pub(super) light: bool,
     /// The effects along the run that only change colours.
     pub(super) colours: bool,
-    /// The lens, ripples, pop and flow, which move cells.
+    /// Ripples, pop and flow, which move cells.
     pub(super) moving: bool,
 }
 
@@ -166,6 +140,7 @@ impl Along {
             flow: on,
             frontier: on,
             backtrack: on,
+            beacon: on,
         }
     }
 
@@ -178,6 +153,7 @@ impl Along {
             flow: self.flow && other.flow,
             frontier: self.frontier && other.frontier,
             backtrack: self.backtrack && other.backtrack,
+            beacon: self.beacon && other.beacon,
         }
     }
 
@@ -191,12 +167,13 @@ impl Along {
             flow: set(self.flow, which.flow),
             frontier: set(self.frontier, which.frontier),
             backtrack: set(self.backtrack, which.backtrack),
+            beacon: set(self.beacon, which.beacon),
         }
     }
 
-    /// How many of the six are on.
+    /// How many of the seven are on.
     pub(super) fn count(&self) -> usize {
-        [self.trail, self.pop, self.reveal, self.flow, self.frontier, self.backtrack]
+        [self.trail, self.pop, self.reveal, self.flow, self.frontier, self.backtrack, self.beacon]
             .into_iter()
             .filter(|on| *on)
             .count()
@@ -209,7 +186,7 @@ impl Effects {
         match mode {
             EffectMode::None => Some(Self::default()),
             EffectMode::Calm => Some(Self {
-                light: Lamp::Torch,
+                torch: true,
                 along: Along {
                     pop: false,
                     flow: false,
@@ -219,9 +196,8 @@ impl Effects {
                 ..Self::default()
             }),
             EffectMode::All => Some(Self {
-                light: Lamp::Torch,
-                lens: Lens::Magnify,
-                ripple: Ripple::Colour,
+                torch: true,
+                ripple: true,
                 along: Along::every(true),
                 calm: false,
             }),
@@ -229,24 +205,20 @@ impl Effects {
         }
     }
 
-    /// From effect names, as presets keep them. Where two names pick the same control, the later
-    /// one wins; `gravity-well` leaves the lens off.
+    /// From effect names, as presets keep them.
     pub(super) fn from_names(names: &[ArgEffect]) -> Self {
         names.iter().fold(Self::default(), |mut effects, name| {
             match name {
-                ArgEffect::Torch => effects.light = Lamp::Torch,
-                ArgEffect::Glow => effects.light = Lamp::Glow,
-                ArgEffect::Magnify => effects.lens = Lens::Magnify,
-                ArgEffect::RippleColour => effects.ripple = Ripple::Colour,
-                ArgEffect::RippleShape => effects.ripple = Ripple::Shape,
+                ArgEffect::Torch => effects.torch = true,
+                ArgEffect::Ripple => effects.ripple = true,
                 ArgEffect::Trail => effects.along.trail = true,
                 ArgEffect::Pop => effects.along.pop = true,
                 ArgEffect::Reveal => effects.along.reveal = true,
                 ArgEffect::Flow => effects.along.flow = true,
                 ArgEffect::Frontier => effects.along.frontier = true,
                 ArgEffect::Backtrack => effects.along.backtrack = true,
+                ArgEffect::Beacon => effects.along.beacon = true,
                 ArgEffect::Calm => effects.calm = true,
-                ArgEffect::GravityWell => {}
             }
             effects
         })
@@ -254,17 +226,8 @@ impl Effects {
 
     /// The names of the effects switched on, for a preset.
     pub(super) fn names(&self) -> Vec<ArgEffect> {
-        let light = match self.light {
-            Lamp::Off => None,
-            Lamp::Torch => Some(ArgEffect::Torch),
-            Lamp::Glow => Some(ArgEffect::Glow),
-        };
-        let lens = (self.lens == Lens::Magnify).then_some(ArgEffect::Magnify);
-        let ripple = match self.ripple {
-            Ripple::Off => None,
-            Ripple::Colour => Some(ArgEffect::RippleColour),
-            Ripple::Shape => Some(ArgEffect::RippleShape),
-        };
+        let torch = self.torch.then_some(ArgEffect::Torch);
+        let ripple = self.ripple.then_some(ArgEffect::Ripple);
         let Along {
             trail,
             pop,
@@ -272,6 +235,7 @@ impl Effects {
             flow,
             frontier,
             backtrack,
+            beacon,
         } = self.along;
         let along = [
             (trail, ArgEffect::Trail),
@@ -280,13 +244,15 @@ impl Effects {
             (flow, ArgEffect::Flow),
             (frontier, ArgEffect::Frontier),
             (backtrack, ArgEffect::Backtrack),
+            (beacon, ArgEffect::Beacon),
         ];
         let along = along.into_iter().filter(|(on, _)| *on).map(|(_, name)| Some(name));
         let calm = self.calm.then_some(ArgEffect::Calm);
-        [light, lens, ripple].into_iter().chain(along).chain([calm]).flatten().collect()
+        [torch, ripple].into_iter().chain(along).chain([calm]).flatten().collect()
     }
 
-    /// The effects that show: all those chosen, or with Calm only those that move nothing.
+    /// The effects that show: all those chosen, or with Calm only those that move nothing, still
+    /// marked Calm so that the beacon holds still.
     pub(super) fn shown(&self) -> Self {
         if !self.calm {
             return *self;
@@ -296,17 +262,20 @@ impl Effects {
             reveal,
             frontier,
             backtrack,
+            beacon,
             ..
         } = self.along;
         Self {
-            light: self.light,
+            torch: self.torch,
             along: Along {
                 trail,
                 reveal,
                 frontier,
                 backtrack,
+                beacon,
                 ..Along::default()
             },
+            calm: true,
             ..Self::default()
         }
     }
@@ -332,7 +301,7 @@ impl Effects {
 
     /// Whether any effect shows.
     pub(super) fn any(&self) -> bool {
-        self.shown() != Self::default()
+        Self { calm: false, ..self.shown() } != Self::default()
     }
 
     /// Without Reveal, which has nothing to show once a run's marks are gone.
@@ -381,45 +350,28 @@ impl EffectOptions {
             flow,
             frontier,
             backtrack,
+            beacon,
         } = self.effects.along;
-        trail || pop || reveal || flow || frontier || backtrack
+        trail || pop || reveal || flow || frontier || backtrack || beacon
     }
 
     fn torch(&self) -> bool {
-        self.effects.light == Lamp::Torch
+        self.effects.torch
     }
 
-    fn glow(&self) -> bool {
-        self.effects.light == Lamp::Glow
+    fn ripple(&self) -> bool {
+        self.effects.ripple
     }
 
-    fn magnify(&self) -> bool {
-        self.effects.lens == Lens::Magnify
-    }
-
-    fn colour_ripple(&self) -> bool {
-        self.effects.ripple == Ripple::Colour
-    }
-
-    fn shape_ripple(&self) -> bool {
-        self.effects.ripple == Ripple::Shape
-    }
-
-    /// Whether any effect moves cells.
+    /// Whether any effect moves cells: the ripples push them.
     pub(super) fn bends(&self) -> bool {
-        self.magnify() || self.shape_ripple()
+        self.ripple()
     }
 
-    /// How far from the lit cell the effects around it reach, in points. Beyond it only the torch
+    /// How far from the lit cell the effects around it reach, in points. Beyond it the torch
     /// changes cells, all by the same amount, and ripples reach from where they started.
     pub(super) fn reach(&self, sizes: &Sizes) -> f32 {
-        let light = match self.effects.light {
-            Lamp::Off => 0.0,
-            Lamp::Torch => sizes.torch,
-            Lamp::Glow => sizes.glow,
-        };
-        let lens = if self.magnify() { sizes.lens } else { 0.0 };
-        light.max(lens)
+        if self.torch() { sizes.torch } else { 0.0 }
     }
 }
 
@@ -456,8 +408,8 @@ pub(super) struct Light {
     pub(super) cell: Node,
     /// Seconds of the run: they stand still while it is paused.
     pub(super) time: f32,
-    /// The theme accent, which the glow tints toward.
-    pub(super) glow: Color32,
+    /// The theme accent, which the effects along the run tint toward.
+    pub(super) accent: Color32,
     /// The theme background, which the torch fades toward.
     pub(super) background: Color32,
     /// The band crossing the maze because a watched run just ended.
@@ -563,7 +515,7 @@ impl Lit<'_> {
     pub(super) fn finale(&self) -> Option<Finale> {
         self.light
             .finale
-            .filter(|finale| self.effects.effects.ripple != Ripple::Off && finale.running(self.light.time))
+            .filter(|finale| self.effects.effects.ripple && finale.running(self.light.time))
     }
 
     /// How much of their own colour the torch leaves cells beyond its reach, the rest being the
@@ -601,14 +553,7 @@ impl Lit<'_> {
         if !(self.bends && self.effects.bends()) {
             return;
         }
-        if self.effects.magnify() {
-            let scale = 1.0 + (lens_scale(self.distance(centre), &self.sizes) - 1.0) * self.light.fade;
-            for point in points.iter_mut() {
-                *point =
-                    (self.focus.0 + (point.0 - self.focus.0) * scale, self.focus.1 + (point.1 - self.focus.1) * scale);
-            }
-        }
-        if self.effects.shape_ripple() {
+        if self.effects.ripple() {
             let (_, (dx, dy)) = self.ripples(centre);
             for point in points.iter_mut() {
                 *point = (point.0 + dx, point.1 + dy);
@@ -625,27 +570,23 @@ impl Lit<'_> {
     /// The colour the light and the ripples give something of colour `fill` at `centre`.
     pub(super) fn colour(&self, centre: Point, fill: Color32) -> Color32 {
         let effects = self.effects;
-        if !(effects.torch() || effects.glow() || effects.colour_ripple()) {
+        if !(effects.torch() || effects.ripple()) {
             return fill;
         }
-        let ripple = if effects.colour_ripple() { self.ripples(centre).0 } else { 0.0 };
+        let ripple = if effects.ripple() { self.ripples(centre).0 } else { 0.0 };
         let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
         let lit = |tints| {
             color_effect(
                 fill.to_array(),
-                rgb(self.light.glow),
                 rgb(self.light.background),
+                bright(rgb(self.light.accent)),
                 self.distance(centre),
                 ripple,
                 &self.sizes,
                 tints,
             )
         };
-        let tints = Tints {
-            torch: effects.torch(),
-            glow: effects.glow(),
-        };
-        let mut drawn = lit(tints);
+        let mut drawn = lit(Tints { torch: effects.torch() });
         let fade = self.light.fade;
         if fade < 1.0 {
             // The light comes and goes with the run; the ripples keep their own time.
@@ -670,13 +611,13 @@ mod tests {
             assert_eq!(Effects::from_names(&effects.names()), effects);
         }
         let calm = Effects::of_mode(EffectMode::Calm).unwrap();
-        assert_eq!(calm.shown(), Effects { calm: false, ..calm }, "Calm switches on only what it keeps");
+        assert_eq!(calm.shown(), calm, "Calm switches on only what it keeps");
         let allowed = EffectMode::Calm.allows();
         assert!(allowed.light && allowed.colours && !allowed.moving);
         assert_eq!(EffectMode::None.allows(), Allowed::default());
         let all = Effects::of_mode(EffectMode::All).unwrap();
-        assert!(all.along.count() == 6 && all.lens == Lens::Magnify && all.ripple != Ripple::Off);
-        assert_eq!(EffectMode::of(&Effects { light: Lamp::Glow, ..all }), EffectMode::Custom);
+        assert!(all.along.count() == 7 && all.torch && all.ripple);
+        assert_eq!(EffectMode::of(&Effects { torch: false, ..all }), EffectMode::Custom);
         // All along the run touches only the enabled ones.
         let open = Along {
             pop: false,
@@ -705,9 +646,8 @@ mod tests {
     #[test]
     fn calm_keeps_the_light_and_leaves_out_what_moves() {
         let names = [
-            ArgEffect::Glow,
-            ArgEffect::Magnify,
-            ArgEffect::RippleShape,
+            ArgEffect::Torch,
+            ArgEffect::Ripple,
             ArgEffect::Trail,
             ArgEffect::Pop,
             ArgEffect::Flow,
@@ -717,10 +657,10 @@ mod tests {
         let effects = Effects::from_names(&names);
         assert_eq!(Effects::from_names(&effects.names()), effects);
         let shown = effects.shown();
-        assert_eq!((shown.light, shown.lens, shown.ripple), (Lamp::Glow, Lens::Off, Ripple::Off));
+        assert_eq!((shown.torch, shown.ripple), (true, false));
         assert!(shown.along.trail && shown.along.reveal && !shown.along.pop && !shown.along.flow);
         assert!(!shown.options(1.0).bends());
-        assert!(!Effects::from_names(&[ArgEffect::Calm, ArgEffect::Magnify]).any(), "nothing left to show");
+        assert!(!Effects::from_names(&[ArgEffect::Calm, ArgEffect::Ripple]).any(), "nothing left to show");
     }
 
     #[test]

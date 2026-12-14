@@ -154,7 +154,7 @@ _amazeing() {
                     return 0
                     ;;
                 --effects)
-                    COMPREPLY=($(compgen -W "torch glow magnify ripple-colour ripple-shape trail pop reveal flow frontier backtrack calm" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "torch ripple trail pop reveal flow frontier backtrack beacon calm" -- "${cur}"))
                     return 0
                     ;;
                 --strength)

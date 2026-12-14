@@ -429,11 +429,6 @@ pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chose
     segmented_sized(ui, scheme, names, chosen, SEGMENT_HEIGHT)
 }
 
-/// A [`segmented`] control a little lower, for rows of settings that stack.
-pub(super) fn segmented_small(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
-    segmented_sized(ui, scheme, names, chosen, SMALL_SEGMENT_HEIGHT)
-}
-
 fn segmented_sized(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize, height: f32) -> Option<usize> {
     let mut clicked = None;
     let sizes = segment_widths(ui, names).map(|width| vec2(width, height));
@@ -492,8 +487,6 @@ fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> +
 }
 /// How tall each choice of a segmented control is, in points.
 const SEGMENT_HEIGHT: f32 = 24.0;
-/// How tall the choices of a small segmented control are, in points.
-const SMALL_SEGMENT_HEIGHT: f32 = 19.0;
 
 /// The window palette's contrast targets for `scheme`, measured, as `docs/themes.md` lists them.
 #[cfg(test)]

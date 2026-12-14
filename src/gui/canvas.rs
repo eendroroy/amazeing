@@ -4,7 +4,7 @@ use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset, soften};
 use crate::gui::effects::{self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, fade};
 use crate::gui::hit_grid::{HitGrid, distance_to};
-use crate::gui::lighting::{EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse, Ripple};
+use crate::gui::lighting::{EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse};
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::svg::{GROUND_SHOWS, blend, open_color};
@@ -116,6 +116,9 @@ pub(super) struct Canvas {
     walls_mesh: Option<(Viewport, Pos2, f32, Arc<Mesh>)>,
     /// The start and goal last drawn, each with when it came there.
     ends: Vec<(Node, Pin, f64)>,
+    /// The open cells beside the start or the goal, where Beacon's halo shows, and the cells of
+    /// the ends it was worked out for.
+    halo: (Vec<bool>, Vec<usize>),
     /// The effects' clock, in seconds: when the marks applied now arrive.
     clock: f32,
     /// When the run last reached each cell, on the effects' clock, for Trail and Pop.
@@ -130,6 +133,9 @@ pub(super) struct Canvas {
     /// Each cell's colour as a watched build finished, and when on the effects' clock: the cells
     /// turn from it to their own over a second.
     settling: Option<(Vec<Color32>, f32)>,
+    /// How far each cell of a just-built maze lies from the start, as a share of the farthest, or
+    /// NaN where it cannot be reached: Flow's flood crosses the maze by it while the cells settle.
+    flood: Option<Vec<f32>>,
     /// The route the flow band travels: each cell on it and how far along it lies, in maze units.
     flow: Vec<(usize, f32)>,
     /// How far along that route each cell lies, or NaN off it; empty without a route.
@@ -201,6 +207,8 @@ impl Canvas {
             pulses: vec![],
             left: None,
             settling: None,
+            flood: None,
+            halo: (vec![], vec![]),
             flow: vec![],
             flow_at: vec![],
         }
@@ -274,6 +282,7 @@ impl Canvas {
         let reshaped = maze.unit_shape != self.maze.unit_shape;
         self.maze = maze;
         self.marks.fill(None);
+        self.halo = (vec![], vec![]);
         self.forget_run();
         self.world = None;
         self.mesh = None;
@@ -292,6 +301,7 @@ impl Canvas {
         if let Some((_, start)) = self.settling {
             if seconds - start >= FADE_OUT_SECONDS {
                 self.settling = None;
+                self.flood = None;
             }
             self.repaint_all();
         }
@@ -319,6 +329,7 @@ impl Canvas {
         self.pulses.clear();
         self.left = None;
         self.settling = None;
+        self.flood = None;
     }
 
     /// Every cell's colour as drawn now, before the effects.
@@ -327,11 +338,40 @@ impl Canvas {
     }
 
     /// Turns the cells from the colours `before` to their own over a second, as a watched build ends.
-    pub(super) fn settle_from(&mut self, before: Vec<Color32>) {
+    /// Flow's flood crosses the new maze from `start` meanwhile.
+    pub(super) fn settle_from(&mut self, before: Vec<Color32>, start: Option<Node>) {
         if before.len() == self.marks.len() {
             self.settling = Some((before, self.clock));
+            self.flood = start.map(|start| self.distances_from(start));
             self.repaint_all();
         }
+    }
+
+    /// How far each open cell lies from `start`, in steps through open cells, as a share of the
+    /// farthest; NaN for the rest.
+    fn distances_from(&self, start: Node) -> Vec<f32> {
+        let cols = self.maze.cols();
+        let open = |cell: usize| self.maze.data[cell / cols][cell % cols] != BLOCK;
+        let grid = self.maze.grid();
+        let mut steps = vec![f32::NAN; self.marks.len()];
+        let first = start.row * cols + start.col;
+        steps[first] = 0.0;
+        let mut queue = std::collections::VecDeque::from([first]);
+        while let Some(cell) = queue.pop_front() {
+            for next in grid.neighbours(cell) {
+                if steps[next].is_nan() && open(next) {
+                    steps[next] = steps[cell] + 1.0;
+                    queue.push_back(next);
+                }
+            }
+        }
+        let farthest = steps.iter().copied().filter(|d| !d.is_nan()).fold(0.0, f32::max).max(1.0);
+        steps.into_iter().map(|d| d / farthest).collect()
+    }
+
+    /// Whether Flow's flood is crossing a just-built maze.
+    pub(super) fn is_flooding(&self) -> bool {
+        self.flood.is_some() && self.settling.is_some()
     }
 
     /// Whether the cells are still turning to their own colours.
@@ -354,8 +394,8 @@ impl Canvas {
         self.clock
     }
 
-    /// Works out which cells a solve may grow from next: reached cells with an open neighbour
-    /// it has not reached.
+    /// Works out the open doors a solve left behind: cells it is done with, not among those it is
+    /// visiting now, that still have an open neighbour it has not reached.
     fn refresh_frontier(&mut self) {
         if self.frontier.is_some() {
             return;
@@ -363,7 +403,7 @@ impl Canvas {
         let grid = self.maze.grid();
         let cols = self.maze.cols();
         let marks = &self.marks;
-        let reached = |mark: Option<Mark>| matches!(mark, Some(Mark::Source | Mark::Visiting(_) | Mark::Traversed));
+        let reached = |mark: Option<Mark>| matches!(mark, Some(Mark::Traversed));
         let unreached = |cell: usize| {
             self.maze.data[cell / cols][cell % cols] == OPEN && matches!(marks[cell], None | Some(Mark::Destination))
         };
@@ -725,6 +765,26 @@ impl Canvas {
                 (node, pin, seen.map_or(time, |&(_, _, since)| since))
             })
             .collect();
+        let cols = self.maze.cols();
+        let ends: Vec<usize> = self.ends.iter().map(|(node, _, _)| node.row * cols + node.col).collect();
+        if self.halo.0.len() != self.marks.len() || self.halo.1 != ends {
+            self.refresh_halo(ends);
+        }
+    }
+
+    /// Works out the cells around the start and the goal that Beacon's halo covers.
+    fn refresh_halo(&mut self, ends: Vec<usize>) {
+        let cols = self.maze.cols();
+        let grid = self.maze.grid();
+        let mut halo = vec![false; self.marks.len()];
+        for &end in &ends {
+            for next in grid.neighbours(end) {
+                if !ends.contains(&next) && self.maze.data[next / cols][next % cols] != BLOCK {
+                    halo[next] = true;
+                }
+            }
+        }
+        self.halo = (halo, ends);
     }
 
     /// Draws the pins at their cells' centres, outlined in black or white, whichever stands out
@@ -889,7 +949,7 @@ impl Canvas {
             bends: true,
             pulses: vec![],
         };
-        if effects.effects.ripple != Ripple::Off {
+        if effects.effects.ripple {
             lit.pulses = self
                 .pulses
                 .iter()
@@ -975,7 +1035,7 @@ impl Canvas {
         let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
         let background = rgb(lit.light.background);
         // Halfway from the accent to white, so the effects stand out on what they cross.
-        let bright = effects::bright(rgb(lit.light.glow));
+        let bright = effects::bright(rgb(lit.light.accent));
         // After a build, the marks it left, until a new run marks the cell.
         let mark = self.marks[index].or_else(|| self.left.as_ref().and_then(|left| left[index]));
         let mut fill: Option<[u8; 4]> = None;
@@ -1000,11 +1060,25 @@ impl Canvas {
                 scale = effects::pop(age, sizes);
             }
         }
+        if along.beacon && self.halo.0.get(index) == Some(&true) {
+            let still = lit.effects.effects.calm;
+            fill = Some(effects::mix(own(fill), bright, effects::beacon(lit.light.time, still, sizes)));
+        }
         // These come and go with the run.
         let fade = lit.light.fade;
         if fade < 1.0 {
             fill = fill.map(|[r, g, b, _]| effects::mix(own(None), [r, g, b], fade));
             scale = 1.0 + (scale - 1.0) * fade;
+        }
+        // After a watched build, one wave crosses the new maze by distance from the start.
+        if along.flow
+            && let (Some(flood), Some((_, start))) = (&self.flood, &self.settling)
+            && let Some(&share) = flood.get(index).filter(|share| !share.is_nan())
+        {
+            let amount = effects::flood((lit.light.time - start) / FADE_OUT_SECONDS, share, sizes);
+            if amount > 0.0 {
+                fill = Some(effects::mix(own(fill), bright, amount));
+            }
         }
         let route_at = self.flow_at.get(index).copied().filter(|at| !at.is_nan());
         let route_length = self.flow.last().map_or(0.0, |&(_, along)| along) * lit.scale;
@@ -1705,14 +1779,13 @@ mod tests {
             let light = Light {
                 cell: canvas.node(1, 1).unwrap(),
                 time: 1.0,
-                glow: Color32::WHITE,
+                accent: Color32::WHITE,
                 background: Color32::BLACK,
                 finale: None,
                 fade: 1.0,
                 after: 1.0,
             };
-            let effects =
-                EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::RippleShape], 1.0);
+            let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Ripple], 1.0);
             let mut canvas = canvas;
             let lit = canvas.lit(&effects, light, vec2(200.0, 150.0));
             let lit = canvas.lit_mesh(Pos2::ZERO, &lit);
@@ -1733,7 +1806,7 @@ mod tests {
         Light {
             cell: canvas.node(side / 2, side / 2).unwrap(),
             time: 0.7,
-            glow: Color32::WHITE,
+            accent: Color32::WHITE,
             background: Color32::BLACK,
             finale: None,
             fade: 1.0,
@@ -1743,7 +1816,7 @@ mod tests {
 
     #[test]
     fn effects_cover_the_same_share_of_the_canvas_at_any_cell_count() {
-        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify], 1.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch], 1.0);
         let shares: Vec<f32> = [20, 60]
             .into_iter()
             .map(|side| {
@@ -1771,7 +1844,7 @@ mod tests {
 
     #[test]
     fn only_cells_in_reach_are_drawn_again() {
-        let effects = EffectOptions::from_args(&[ArgEffect::Glow, ArgEffect::Magnify], 1.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Ripple], 1.0);
         let mut canvas = lit_square(40);
         let plain = canvas.mesh(Pos2::ZERO);
         let lit = canvas.lit(&effects, light_at(&canvas, 40), vec2(600.0, 600.0));
@@ -1790,7 +1863,7 @@ mod tests {
 
     #[test]
     fn too_many_cells_in_reach_keep_cells_still() {
-        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::RippleShape], 2.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Ripple], 2.0);
         let canvas = lit_square(400);
         let lit = canvas.lit(&effects, light_at(&canvas, 400), vec2(600.0, 600.0));
         assert!(canvas.in_reach(&lit).count() > MOST_BENT_CELLS);
@@ -1901,7 +1974,7 @@ mod tests {
         canvas.finish_maze(canvas.maze.clone());
         let own = canvas.colours();
         assert_ne!(before[0], own[0]);
-        canvas.settle_from(before.clone());
+        canvas.settle_from(before.clone(), None);
         assert!(canvas.is_settling());
         assert_eq!(canvas.colours()[0], before[0], "it starts where the build left off");
         canvas.set_clock(5.0 + FADE_OUT_SECONDS / 2.0);
@@ -1913,20 +1986,71 @@ mod tests {
     }
 
     #[test]
-    fn frontier_lights_reached_cells_with_open_ground_beside_them() {
+    fn the_beacon_lights_the_open_cells_around_the_ends_only() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Beacon], 1.0);
         let (mut canvas, light) = along_canvas();
-        let block: Vec<(usize, usize)> = (0..3).flat_map(|row| (0..3).map(move |col| (row, col))).collect();
-        canvas.apply(&visiting(&canvas, &block));
+        let (start, goal) = (canvas.node(0, 0).unwrap(), canvas.node(10, 10).unwrap());
+        canvas.note_ends(&[(start, Pin::Start), (goal, Pin::Goal)], 0.0);
         let plain = canvas.mesh(Pos2::ZERO);
-        let effects = EffectOptions::from_args(&[ArgEffect::Frontier], 1.0);
         let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
         let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
-        let rim: std::collections::BTreeSet<usize> = block
-            .iter()
-            .filter(|&&(row, col)| row == 2 || col == 2)
-            .map(|&(row, col)| row * 20 + col)
+        let around: std::collections::BTreeSet<usize> = [1, 20, 190, 209, 211, 230].into();
+        assert_eq!(changed(&canvas, &plain, &drawn), around, "never the ends themselves");
+    }
+
+    #[test]
+    fn flow_floods_a_finished_build_outward_from_the_start() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Flow], 1.0);
+        let (mut canvas, light) = along_canvas();
+        canvas.set_clock(5.0);
+        let before = canvas.colours();
+        canvas.settle_from(before, canvas.node(0, 0));
+        let lit_at = |canvas: &mut Canvas, seconds: f32| {
+            canvas.set_clock(seconds);
+            let plain = canvas.mesh(Pos2::ZERO);
+            let lit = canvas.lit(&effects, Light { time: seconds, ..light }, vec2(600.0, 600.0));
+            let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+            changed(canvas, &plain, &drawn)
+        };
+        let early = lit_at(&mut canvas, 5.0 + FADE_OUT_SECONDS * 0.1);
+        assert!(early.contains(&0) && !early.contains(&(19 * 20 + 19)), "{early:?}");
+        let late = lit_at(&mut canvas, 5.0 + FADE_OUT_SECONDS * 0.9);
+        assert!(late.contains(&(19 * 20 + 19)) && !late.contains(&0), "{late:?}");
+        assert!(lit_at(&mut canvas, 5.0 + FADE_OUT_SECONDS).is_empty(), "gone with the settle");
+    }
+
+    #[test]
+    fn frontier_lights_the_open_doors_a_run_left_behind_not_its_edge() {
+        let effects = EffectOptions::from_args(&[ArgEffect::Frontier], 1.0);
+        let marked = |cells: &[((usize, usize), Mark)]| {
+            let (mut canvas, light) = along_canvas();
+            let marks: Vec<(Node, Mark)> = cells
+                .iter()
+                .map(|&((row, col), mark)| (canvas.node(row, col).unwrap(), mark))
+                .collect();
+            canvas.apply(&marks);
+            let plain = canvas.mesh(Pos2::ZERO);
+            let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+            let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+            changed(&canvas, &plain, &drawn)
+        };
+        // Breadth first: a filled block whose edge is still being visited leaves no door open behind it.
+        let block: Vec<((usize, usize), Mark)> = (0..3)
+            .flat_map(|row| (0..3).map(move |col| (row, col)))
+            .map(|(row, col)| {
+                let mark = if row == 2 || col == 2 {
+                    Mark::Visiting(Rank::MAX)
+                } else {
+                    Mark::Traversed
+                };
+                ((row, col), mark)
+            })
             .collect();
-        assert_eq!(changed(&canvas, &plain, &drawn), rim);
+        assert!(marked(&block).is_empty(), "the visiting edge is not lit");
+        // Depth first: a corridor along the top passes side ways it has not taken.
+        let mut corridor: Vec<((usize, usize), Mark)> = (0..5).map(|col| ((0, col), Mark::Traversed)).collect();
+        corridor.push(((0, 5), Mark::Visiting(Rank::MAX)));
+        assert_eq!(marked(&corridor), (0..5).collect(), "every cell passed with a way down left open");
     }
 
     #[test]
@@ -1972,7 +2096,7 @@ mod tests {
 
     #[test]
     fn rings_that_meet_push_no_further_than_one() {
-        let effects = EffectOptions::from_args(&[ArgEffect::RippleShape], 2.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Ripple], 2.0);
         let (canvas, light) = along_canvas();
         let mut lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
         let (cell, from) = (5 * 20 + 5, 5 * 20 + 3);
@@ -1989,7 +2113,7 @@ mod tests {
 
     #[test]
     fn the_burst_runs_along_the_route_only() {
-        let effects = EffectOptions::from_args(&[ArgEffect::RippleColour], 1.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Ripple], 1.0);
         let (mut canvas, light) = along_canvas();
         let plain = canvas.mesh(Pos2::ZERO);
         let route: Vec<Node> = (0..20).map(|col| canvas.node(0, col).unwrap()).collect();
@@ -2013,10 +2137,8 @@ mod tests {
 
     #[test]
     fn the_effects_of_a_run_come_and_go_with_its_fade() {
-        let effects = EffectOptions::from_args(
-            &[ArgEffect::Torch, ArgEffect::Magnify, ArgEffect::Trail, ArgEffect::Pop, ArgEffect::Reveal],
-            1.0,
-        );
+        let effects =
+            EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Trail, ArgEffect::Pop, ArgEffect::Reveal], 1.0);
         let (mut canvas, light) = along_canvas();
         canvas.set_clock(10.0);
         canvas.apply_recorded(&visiting(&canvas, &[(9, 9), (9, 10)]));
@@ -2043,7 +2165,7 @@ mod tests {
             let light = Light {
                 cell,
                 time: 1.0,
-                glow: Color32::WHITE,
+                accent: Color32::WHITE,
                 background: Color32::BLACK,
                 finale: None,
                 fade: 1.0,
@@ -2064,14 +2186,14 @@ mod tests {
         let sum = |colour: &Color32| colour.r() as u16 + colour.g() as u16 + colour.b() as u16;
         let dimmed = torch.iter().zip(&plain).filter(|(lit, plain)| sum(lit) < sum(plain)).count();
         assert!(dimmed > plain.len() / 2, "the torch dims walls out of its reach: {dimmed} of {}", plain.len());
-        let glow = walls(&canvas, &EffectOptions::from_args(&[ArgEffect::Glow], 1.0), near);
-        let tinted = glow.iter().zip(&plain).filter(|(lit, plain)| lit != plain).count();
-        assert!(tinted > 0 && tinted < plain.len(), "the glow tints only the walls near it: {tinted}");
+        let near = walls(&canvas, &EffectOptions::from_args(&[ArgEffect::Torch], 1.0), near);
+        let brighter = near.iter().zip(&torch).filter(|(near, far)| sum(near) > sum(far)).count();
+        assert!(brighter > 0, "walls near the light keep more of their colour");
     }
 
     #[test]
     fn effects_cover_the_same_share_of_the_canvas_on_every_shape() {
-        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Magnify], 1.0);
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch], 1.0);
         for shape in UnitShape::ALL {
             let shares: Vec<f32> = [20, 50]
                 .into_iter()

@@ -184,7 +184,6 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 | pop-up shadow | offset 0,6, blur 18, same colour |
 | tool buttons | 24 tall on Desktop, 32 on phones; colour dot radius 4.5 |
 | segmented control | 24 tall; choices up to 76 wide, 2 apart, 2 padding |
-| small segmented control | 19 tall (Light, Lens, Ripple) |
 | main (action) buttons | 32 tall |
 | bar buttons | at least 24 wide |
 | phone playback row | 36 tall |
@@ -199,7 +198,6 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 | UI-K2 | **Bar menu** | A bar button that opens a pop-up menu 4 below it; hovering another bar menu while one is open switches to it. |
 | UI-K3 | **Raised button** | Soft shadow below, faint light above; chosen ones filled with accent and ink text. Used for tools, tabs' chosen choice and the main buttons. Disabled ones rest like the others, never as a faded chosen one. |
 | UI-K4 | **Segmented control** | Choices in a sunken frame; the chosen one raised. Equal widths up to 76 when all names fit, otherwise each as wide as its name, sharing what is left, never wider than the space. Used for tabs, effect modes, heatmap, area. |
-| UI-K5 | **Small segmented control** | The same at 19 tall, beside a 48-wide label: Light, Lens, Ripple. |
 | UI-K6 | **Tool button** | Colour dot (theme colour of what it picks or paints; an empty ring for Erase) then the name. Chosen: raised, accent. Tooltip gives the key. Tools group in segment frames: ends, drawing. |
 | UI-K7 | **Paint tools** (phones) | One tool button plus a ▼ button painted as a triangle; the pop-up lists every drawing tool; picking one makes it the shown tool. |
 | UI-K8 | **Icon button** | Painted icon (Play, Pause, Back, Step, Reset, More) in the widget's text colour, muted when disabled. |
@@ -240,16 +238,16 @@ Effects, top to bottom:
 1. Mode: **None · Calm · All · Custom** (segmented).
 2. The mode's one-line summary, small and muted.
 3. **Strength** slider (0.5–2.0), disabled in None.
-4. `Around the newest cell`: Light (Off, Torch, Glow), Lens (Off, Magnify), Ripple (Off, Colour, Shape), small strips.
-5. `Along the run` with a tri-state **All**, then Trail, Pop, Reveal, Flow, Frontier, Backtrack, two per row.
+4. One grid, two per row: a tri-state **All**, then Torch, Ripple, Trail, Pop, Reveal, Flow, Frontier, Backtrack,
+   Beacon (five rows). A disabled toggle's tooltip says why.
 
 | ID | Rule |
 |---|---|
 | UI-E1 | Every effect control always shows; the mode only enables or disables it. A disabled control is off. |
-| UI-E2 | None disables all. Calm enables Light, Trail, Reveal, Frontier and Backtrack and turns them on (Light: Torch). All enables every control and turns each on (Ripple: Colour). Custom enables every control and keeps it as it was. |
+| UI-E2 | None disables all. Calm enables Torch, Trail, Reveal, Frontier, Backtrack and Beacon (held still) and turns them on. All enables every control and turns each on. Custom enables every control and keeps it as it was. |
 | UI-E3 | Changing any effect control by hand in None, Calm or All switches to Custom, keeping the controls as they are. Strength does not. |
-| UI-E4 | **All** beside Along the run switches only the enabled ones; its tick and dash count only those; it is disabled when none are. |
-| UI-E5 | A preset opens in Calm if saved in Calm, None with nothing on, All when it matches All, Custom otherwise. Effects are off at each launch. |
+| UI-E4 | **All**, first in the grid, switches only the enabled ones; its tick and dash count only those; it is disabled when none are. |
+| UI-E5 | A preset opens in Calm if saved in Calm, None with nothing on, All when it matches All, Custom otherwise. Effects are off at each launch; the mode starts at Calm, still all off, where the browser asks for reduced motion. |
 
 ### 5.4 Canvas
 
