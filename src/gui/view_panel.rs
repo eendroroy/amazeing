@@ -294,8 +294,9 @@ impl App {
             (
                 &mut along.frontier,
                 "Frontier",
-                "Cells a solve is done with that still have an unreached open cell beside them glow softly: the open \
-                 doors it left behind. Only while solving",
+                "Cells a solve is done with that still have an unreached open cell beside them show a breathing door, \
+                 lighter or darker than the cells around it: the open doors it left behind. Only while solving; \
+                 breadth-first solves leave few",
                 open.frontier,
             ),
             (

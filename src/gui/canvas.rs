@@ -444,14 +444,14 @@ impl Canvas {
 
     /// Whether something drawn moves on its own while the run is paused, with `effects` at
     /// `motion` seconds of the motion clock: a ripple still running, a cell still growing, the
-    /// cells settling, the band along a route, or the beacon breathing.
+    /// cells settling, the band along a route, or the beacon or the frontier doors breathing.
     pub(super) fn is_moving(&self, effects: &EffectOptions, motion: f32) -> bool {
         let shown = effects.effects;
         let age = |born: f32| motion - born;
         let rippling = shown.ripple && self.pulses.iter().any(|&(_, born)| age(born) < PULSE_SECONDS);
         let popping = shown.along.pop && self.born.iter().any(|&born| (0.0..effects::POP_SECONDS).contains(&age(born)));
         let flowing = shown.along.flow && !self.flow.is_empty();
-        let breathing = shown.along.beacon && !shown.calm;
+        let breathing = (shown.along.beacon || shown.along.frontier) && !shown.calm;
         rippling || popping || flowing || breathing || self.settling.is_some()
     }
 
@@ -1072,8 +1072,8 @@ impl Canvas {
             }
             let centre = self.centres[index];
             let near = lit.touches(centre);
-            let (along, scale) = self.run_look(index, lit);
-            if !near && along.is_none() && scale == 1.0 {
+            let (along, scale, door) = self.run_look(index, lit);
+            if !near && along.is_none() && scale == 1.0 && door == 0.0 {
                 continue;
             }
             corners.clone_from(self.thin.as_ref().map_or(&self.shapes[index], |thin| &thin.outlines[index]));
@@ -1095,13 +1095,35 @@ impl Canvas {
                 vertex.pos = self.to_screen(origin, point);
                 vertex.color = fill;
             }
+            if door > 0.0 {
+                self.draw_door(&mut mesh, origin, centre, &corners, fill, door);
+            }
         }
         Arc::new(mesh)
     }
 
-    /// How the effects along the run show a cell: its colour, when they change it, and how large
-    /// it is drawn.
-    fn run_look(&self, index: usize, lit: &Lit) -> (Option<Color32>, f32) {
+    /// Adds a frontier door to `mesh`: the cell with corners `corners` around `centre`, drawn smaller
+    /// over it, its colour `fill` moved `amount` of the way toward the colour opposite its lightness,
+    /// so that a ring of the cell's own colour frames it.
+    fn draw_door(&self, mesh: &mut Mesh, origin: Pos2, centre: Point, corners: &[Point], fill: Color32, amount: f32) {
+        let fill = fill.to_array();
+        let [r, g, b, a] = effects::mix(fill, effects::frontier_mark(fill), amount);
+        let colour = Color32::from_rgba_premultiplied(r, g, b, a);
+        let inset = effects::FRONTIER_INSET;
+        let door: Vec<Point> = corners
+            .iter()
+            .map(|point| (centre.0 + (point.0 - centre.0) * inset, centre.1 + (point.1 - centre.1) * inset))
+            .collect();
+        let base = mesh.vertices.len() as u32;
+        for &point in &door {
+            mesh.colored_vertex(self.to_screen(origin, point), colour);
+        }
+        clip_ears(base, &door, &mut mesh.indices);
+    }
+
+    /// How the effects along the run show a cell: its colour, when they change it, how large it is
+    /// drawn, and how strongly a frontier door shows on it (0 = none).
+    fn run_look(&self, index: usize, lit: &Lit) -> (Option<Color32>, f32, f32) {
         let along = lit.effects.along();
         let sizes = &lit.sizes;
         let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
@@ -1118,9 +1140,12 @@ impl Canvas {
         if along.backtrack && matches!(mark, Some(Mark::Open | Mark::Traversed)) {
             fill = Some(effects::left_behind(own(fill), background, sizes));
         }
-        if along.frontier && self.frontier.as_ref().is_some_and(|frontier| frontier[index]) {
-            fill = Some(effects::mix(own(fill), bright, effects::frontier(sizes)));
-        }
+        // Drawn over the cell after everything else, so that a fresh trail does not hide it.
+        let mut door = if along.frontier && self.frontier.as_ref().is_some_and(|frontier| frontier[index]) {
+            effects::frontier(lit.light.motion, lit.effects.effects.calm, sizes)
+        } else {
+            0.0
+        };
         let mut scale = 1.0;
         // The trail holds while the run is paused; a cell still growing finishes.
         let trail = if along.trail {
@@ -1143,6 +1168,7 @@ impl Canvas {
         if fade < 1.0 {
             fill = fill.map(|[r, g, b, _]| effects::mix(own(None), [r, g, b], fade));
             scale = 1.0 + (scale - 1.0) * fade;
+            door *= fade;
         }
         // After a watched build, one wave crosses the new maze by distance from the start.
         if along.flow
@@ -1178,7 +1204,7 @@ impl Canvas {
                 fill = Some(effects::mix(own(fill), bright, amount));
             }
         }
-        (fill.map(|[r, g, b, a]| Color32::from_rgba_premultiplied(r, g, b, a)), scale)
+        (fill.map(|[r, g, b, a]| Color32::from_rgba_premultiplied(r, g, b, a)), scale, door)
     }
 
     /// The maze on screen: the mesh in maze coordinates, moved to where the view puts it.
@@ -2148,7 +2174,13 @@ mod tests {
             let plain = canvas.mesh(Pos2::ZERO);
             let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
             let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
-            changed(&canvas, &plain, &drawn)
+            assert!(changed(&canvas, &plain, &drawn).is_empty(), "the cells keep their colour around the doors");
+            let doors: std::collections::BTreeSet<usize> = (0..canvas.centres.len())
+                .filter(|&index| canvas.run_look(index, &lit).2 > 0.0)
+                .collect();
+            let added = drawn.vertices.len() - plain.vertices.len();
+            assert_eq!(added > 0, !doors.is_empty(), "a door is drawn over each");
+            doors
         };
         // Breadth first: a filled block whose edge is still being visited leaves no door open behind it.
         let block: Vec<((usize, usize), Mark)> = (0..3)
@@ -2209,12 +2241,12 @@ mod tests {
         let index = 5 * 20 + 5;
         let at = |run: f32, motion: f32| Light { time: run, motion, ..light };
         let fresh = canvas.lit(&effects, at(1.05, 1.05), vec2(600.0, 600.0));
-        let (tinted, scale) = canvas.run_look(index, &fresh);
+        let (tinted, scale, _) = canvas.run_look(index, &fresh);
         assert!(tinted.is_some() && scale < 1.0 && !fresh.pulses.is_empty());
         assert!(canvas.is_moving(&effects, 1.05));
         // Paused for two seconds: the run's clock holds, the motion clock does not.
         let paused = canvas.lit(&effects, at(1.05, 3.05), vec2(600.0, 600.0));
-        let (held, scale) = canvas.run_look(index, &paused);
+        let (held, scale, _) = canvas.run_look(index, &paused);
         assert_eq!(held, tinted, "the trail holds");
         assert_eq!(scale, 1.0, "the cell has finished growing");
         assert!(paused.pulses.is_empty(), "the ripple has finished");

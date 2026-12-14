@@ -67,8 +67,14 @@ const REVEAL_KEPT: f32 = 0.2;
 const BACKTRACK_KEPT: f32 = 0.45;
 /// How grey a cell the run stepped back past turns (0 = its colour, 1 = grey), at strength 1.
 const BACKTRACK_GREY: f32 = 0.9;
-/// How much of the accent a frontier cell takes, at strength 1.
-const FRONTIER_PEAK: f32 = 0.75;
+/// How far a frontier cell's door moves toward the colour opposite its own lightness, at strength 1.
+const FRONTIER_PEAK: f32 = 0.6;
+/// How often the doors breathe, in times a second: slow, far below three flashes a second.
+const FRONTIER_HERTZ: f32 = 0.5;
+/// How far the doors dim between breaths, as a share of their brightest.
+const FRONTIER_DIP: f32 = 0.3;
+/// How large a door is drawn inside its cell, leaving a ring of the cell's own colour around it.
+pub(crate) const FRONTIER_INSET: f32 = 0.8;
 /// How long the band travelling along the route is, in route cells.
 pub(crate) const FLOW_BAND_CELLS: f32 = 6.0;
 /// The least time a pass of the band takes, in seconds, so no cell lights more than three times
@@ -258,14 +264,35 @@ pub(crate) fn unreached(base: [u8; 4], background: [u8; 3], sizes: &Sizes) -> [u
 
 /// A cell the run stepped back past, greyed and sunk toward the background.
 pub(crate) fn left_behind(base: [u8; 4], background: [u8; 3], sizes: &Sizes) -> [u8; 4] {
-    let luma = (0.299 * base[0] as f32 + 0.587 * base[1] as f32 + 0.114 * base[2] as f32).round() as u8;
-    let grey = mix(base, [luma; 3], (BACKTRACK_GREY * sizes.strength).min(1.0));
+    let grey = mix(base, [luma(base).round() as u8; 3], (BACKTRACK_GREY * sizes.strength).min(1.0));
     mix(grey, background, 1.0 - kept(BACKTRACK_KEPT, sizes))
 }
 
-/// How much of the accent a frontier cell takes.
-pub(crate) fn frontier(sizes: &Sizes) -> f32 {
-    (FRONTIER_PEAK * sizes.strength).min(MOST_TINT)
+/// How light a colour looks, from 0 to 255.
+pub(crate) fn luma(colour: [u8; 4]) -> f32 {
+    0.299 * colour[0] as f32 + 0.587 * colour[1] as f32 + 0.114 * colour[2] as f32
+}
+
+/// The colour a frontier door on a cell of colour `cell` moves toward: white on a dark cell, black
+/// on a light one, so that the door differs from the cells around it whatever the theme.
+pub(crate) fn frontier_mark(cell: [u8; 4]) -> [u8; 3] {
+    if luma(cell) < 128.0 { [255; 3] } else { [0; 3] }
+}
+
+/// How far a frontier door moves toward [`frontier_mark`] at `time` seconds: steady when `still`,
+/// otherwise breathing slowly.
+pub(crate) fn frontier(time: f32, still: bool, sizes: &Sizes) -> f32 {
+    breathe((FRONTIER_PEAK * sizes.strength).min(MOST_TINT), FRONTIER_HERTZ, FRONTIER_DIP, time, still)
+}
+
+/// `peak` dimmed by up to `dip` of itself `hertz` times a second at `time` seconds, or held halfway
+/// when `still`.
+fn breathe(peak: f32, hertz: f32, dip: f32, time: f32, still: bool) -> f32 {
+    if still {
+        return peak * (1.0 - dip / 2.0);
+    }
+    let breath = 0.5 + 0.5 * (std::f32::consts::TAU * hertz * time).cos();
+    peak * (1.0 - dip * (1.0 - breath))
 }
 
 /// How much of the bright colour Beacon's halo takes at its brightest, at strength 1.
@@ -278,12 +305,7 @@ const BEACON_DIP: f32 = 0.4;
 /// How much of the bright colour Beacon's halo gives a cell at `time` seconds: steady when `still`,
 /// otherwise breathing slowly.
 pub(crate) fn beacon(time: f32, still: bool, sizes: &Sizes) -> f32 {
-    let peak = (BEACON_PEAK * sizes.strength).min(MOST_TINT);
-    if still {
-        return peak * (1.0 - BEACON_DIP / 2.0);
-    }
-    let breath = 0.5 + 0.5 * (std::f32::consts::TAU * BEACON_HERTZ * time).cos();
-    peak * (1.0 - BEACON_DIP * (1.0 - breath))
+    breathe((BEACON_PEAK * sizes.strength).min(MOST_TINT), BEACON_HERTZ, BEACON_DIP, time, still)
 }
 
 /// How wide the flood's wave is, as a share of the distance to the farthest cell.
@@ -392,6 +414,26 @@ mod tests {
         assert!(bright > dim && dim > 0.0);
         const { assert!(BEACON_HERTZ <= 3.0) };
         assert_eq!(beacon(0.3, true, &sizes), beacon(1.7, true, &sizes));
+    }
+
+    #[test]
+    fn a_frontier_door_stands_out_from_its_cell_on_dark_and_light_themes() {
+        let sizes = sizes();
+        for visited in [[40, 30, 90, 255], [70, 110, 160, 255], [200, 190, 250, 255], [235, 235, 220, 255]] {
+            for time in [0.0, 1.0 / FRONTIER_HERTZ / 2.0] {
+                let door = mix(visited, frontier_mark(visited), frontier(time, false, &sizes));
+                assert!((luma(door) - luma(visited)).abs() >= 50.0, "{visited:?} → {door:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn frontier_doors_breathe_slowly_and_hold_still_under_calm() {
+        let sizes = sizes();
+        assert!(frontier(0.0, false, &sizes) > frontier(1.0 / FRONTIER_HERTZ / 2.0, false, &sizes));
+        const { assert!(FRONTIER_HERTZ <= 3.0) };
+        assert_eq!(frontier(0.3, true, &sizes), frontier(1.7, true, &sizes));
+        const { assert!(FRONTIER_INSET < 1.0) };
     }
 
     #[test]

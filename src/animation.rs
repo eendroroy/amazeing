@@ -47,18 +47,19 @@ pub(crate) struct GifEffects {
     pub(crate) reveal: bool,
     /// A bright band runs once along each route after the run.
     pub(crate) flow: bool,
-    /// Cells a run is done with that still have an unreached open cell beside them glow softly.
-    pub(crate) frontier: bool,
+    /// Cells a run is done with that still have an unreached open cell beside them turn lighter
+    /// or darker than their own colour, breathing unless Calm holds them still.
+    pub(crate) frontier: Option<Breath>,
     /// Cells a run is done with turn a muted grey.
     pub(crate) backtrack: bool,
     /// A soft halo around the start and the goal, breathing unless Calm holds it still.
     pub(crate) beacon: Option<Breath>,
     pub(crate) strength: f32,
-    /// The colour the trail, the frontier and the band tint toward.
+    /// The colour the trail and the band tint toward.
     pub(crate) accent: u32,
 }
 
-/// How Beacon's halo moves.
+/// How Beacon's halo and Frontier's doors move.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Breath {
     /// Steady, under Calm.
@@ -75,7 +76,7 @@ impl Default for GifEffects {
             trail: false,
             reveal: false,
             flow: false,
-            frontier: false,
+            frontier: None,
             backtrack: false,
             beacon: None,
             strength: 1.0,
@@ -97,7 +98,7 @@ impl GifEffects {
             trail: has(ArgEffect::Trail),
             reveal: has(ArgEffect::Reveal),
             flow: has(ArgEffect::Flow) && !calm,
-            frontier: has(ArgEffect::Frontier),
+            frontier: has(ArgEffect::Frontier).then_some(if calm { Breath::Still } else { Breath::Slow }),
             backtrack: has(ArgEffect::Backtrack),
             beacon: has(ArgEffect::Beacon).then_some(if calm { Breath::Still } else { Breath::Slow }),
             strength,
@@ -111,7 +112,7 @@ impl GifEffects {
             || self.trail
             || self.reveal
             || self.flow
-            || self.frontier
+            || self.frontier.is_some()
             || self.backtrack
             || self.beacon.is_some()
     }
@@ -390,9 +391,6 @@ impl Lane<'_> {
             if chosen.backtrack && done {
                 fill = left_behind(fill, background, sizes);
             }
-            if chosen.frontier && done && self.borders_unreached(index) {
-                fill = effects::mix(fill, bright, effects::frontier(sizes));
-            }
             if let Some(breath) = chosen.beacon
                 && running
                 && !pinned
@@ -406,6 +404,14 @@ impl Lane<'_> {
                 && recent(seconds(at))
             {
                 fill = effects::mix(fill, bright, trail(seconds(at), sizes));
+            }
+            // After the trail, so that a fresh trail does not hide the doors.
+            if let Some(breath) = chosen.frontier
+                && done
+                && self.borders_unreached(index)
+            {
+                let amount = effects::frontier(frame as f32 * FRAME_SECONDS, breath == Breath::Still, sizes);
+                fill = effects::mix(fill, effects::frontier_mark(fill), amount);
             }
             if let Some(head) = head
                 && let Some(&place) = self.route_place.get(index).filter(|place| !place.is_nan())
@@ -926,13 +932,20 @@ mod tests {
         ];
         let effects = GifEffects::from_names(&names, 1.5, &scheme);
         assert!(effects.torch && effects.ripple && effects.trail && effects.flow && !effects.reveal);
-        assert!(effects.frontier && effects.backtrack && effects.beacon.is_none());
+        assert!(effects.frontier.is_some() && effects.backtrack && effects.beacon.is_none());
         let beacon = |names: &[ArgEffect]| GifEffects::from_names(names, 1.0, &scheme).beacon;
         assert_eq!(beacon(&[ArgEffect::Beacon]), Some(Breath::Slow));
         assert_eq!(beacon(&[ArgEffect::Beacon, ArgEffect::Calm]), Some(Breath::Still));
         assert_eq!(effects.strength, 1.5);
         let calm = GifEffects::from_names(&[names.as_slice(), &[ArgEffect::Calm]].concat(), 1.0, &scheme);
-        assert!(calm.torch && calm.trail && calm.frontier && calm.backtrack && !calm.ripple && !calm.flow);
+        assert!(
+            calm.torch
+                && calm.trail
+                && calm.frontier == Some(Breath::Still)
+                && calm.backtrack
+                && !calm.ripple
+                && !calm.flow
+        );
         assert!(!GifEffects::from_names(&[ArgEffect::Pop], 1.0, &scheme).any());
     }
 
@@ -1001,7 +1014,7 @@ mod tests {
         let frontier = write(
             "frontier.gif",
             GifEffects {
-                frontier: true,
+                frontier: Some(Breath::Slow),
                 ..GifEffects::default()
             },
         );
