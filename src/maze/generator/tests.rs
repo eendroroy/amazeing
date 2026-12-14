@@ -206,12 +206,13 @@ fn unsealing_leaves_mazes_on_other_shapes_as_they_were() {
         }
         hashes.push((name, hash));
     }
-    // Taken before unsealing was added.
+    // Taken before unsealing was added, then again when `octagon` went and `octagon-square` took its
+    // neighbours from its tiling in another order; the other shapes were checked to give the same mazes.
     let before = [
-        ("bfs", 0x9c65_fa3e_1da0_b883),
-        ("prim", 0x187c_fa71_2ff3_81c4),
-        ("kruskal", 0x0666_7777_5bff_02b9),
-        ("growing-forest", 0x60cc_f224_50b3_ecec),
+        ("bfs", 0xa07b_7873_344d_03b4),
+        ("prim", 0x9bef_b2b5_1bdb_af68),
+        ("kruskal", 0xdb33_dc9e_4975_4fc1),
+        ("growing-forest", 0x3cce_d206_696c_8945),
     ];
     assert_eq!(hashes, before);
 }

@@ -581,7 +581,7 @@ mod tests {
 
     #[test]
     fn start_and_goal_get_up_to_the_routes_asked_for() {
-        for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle, UnitShape::Octagon] {
+        for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle] {
             for seed in 0..3 {
                 let factory = NodeFactory::new(15, 17);
                 let (source, goal) = (factory.at(0, 0).unwrap(), factory.at(14, 16).unwrap());

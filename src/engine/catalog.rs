@@ -67,8 +67,8 @@ impl GeneratorGroup {
             Self::Carving => "Carving",
             Self::Guided => "Guided",
             Self::Walks => "Walks",
-            Self::Rooms => "Rooms: square and octagon",
-            Self::Cellular => "Cellular: square and octagon",
+            Self::Rooms => "Rooms: square",
+            Self::Cellular => "Cellular: square",
         }
     }
 }
@@ -100,9 +100,9 @@ impl SolverGroup {
 pub(crate) enum Limits {
     /// Every shape, mask and number of sources.
     Any,
-    /// Square and octagon grids.
+    /// Square grids.
     SquareGrid,
-    /// Rooms on every other row and column of a whole square or octagon grid, from one source.
+    /// Rooms on every other row and column of a whole square grid, from one source.
     Rooms,
     /// As [`Limits::Rooms`], on at least 4 rows and 4 columns.
     RoomsFourByFour,
@@ -575,7 +575,7 @@ mod tests {
             assert_eq!((cells[1], cells[2]), (alias(&row.kind).as_str(), row.about), "{name}");
             let limits = cells.get(3).copied().unwrap_or_default();
             assert_eq!(limits.contains("Needs a destination"), row.needs_goal, "{name}");
-            assert_eq!(limits.contains("Square and octagon grids"), row.limits != Limits::Any, "{name}");
+            assert_eq!(limits.contains("Square grids"), row.limits != Limits::Any, "{name}");
             let rooms = matches!(row.limits, Limits::Rooms | Limits::RoomsFourByFour);
             assert_eq!(limits.contains("one source"), rooms, "{name}");
             assert_eq!(limits.contains("at least 4 by 4"), row.limits == Limits::RoomsFourByFour, "{name}");

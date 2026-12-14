@@ -182,7 +182,7 @@ fn mistakes_are_explained_without_writing_files() {
             "-o",
             "x.maze",
         ],
-        "square and octagon grids only",
+        "square grids only",
     );
     fails(&["report", "split.maze", "--start", "0,1", "--goal", "0,2"], "not an open cell");
     fails(&["report", "split.maze", "--start", "0,0", "--goal", "0,9"], "outside");

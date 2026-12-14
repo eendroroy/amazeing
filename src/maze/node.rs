@@ -73,13 +73,6 @@ impl Sub<(usize, usize)> for Node {
     }
 }
 
-/// Cairo pentagonal tiling: every 2x2 block of cells is one lattice period. Indexed by
-/// `[row % 2][col % 2]`; each entry lists the five neighbours as `(row, col)` offsets in angular order.
-const CAIRO_OFFSETS: [[[(isize, isize); 5]; 2]; 2] = [
-    [[(0, -1), (-1, 0), (0, 1), (1, 0), (1, -1)], [(-1, -1), (-1, 0), (0, 1), (1, 0), (0, -1)]],
-    [[(0, -1), (-1, 0), (0, 1), (1, 1), (1, 0)], [(-1, 0), (-1, 1), (0, 1), (1, 0), (0, -1)]],
-];
-
 /// Herringbone bricks: `[row % 4][col % 2]`.
 const HERRINGBONE_OFFSETS: [[&[(isize, isize)]; 2]; 4] = [
     [
@@ -201,9 +194,7 @@ impl Node {
                 3 => [self.up(1), self.down(1), self.left_up(1), None, None, None, None, None],
                 _ => unreachable!(),
             },
-            UnitShape::Square | UnitShape::Octagon => {
-                [self.right(1), self.down(1), self.left(1), self.up(1), None, None, None, None]
-            }
+            UnitShape::Square => [self.right(1), self.down(1), self.left(1), self.up(1), None, None, None, None],
             UnitShape::Rhombus => {
                 if self.row.is_even() {
                     [self.down(1), self.left_down(1), self.left_up(1), self.up(1), None, None, None, None]
@@ -236,24 +227,7 @@ impl Node {
                     ]
                 }
             }
-            UnitShape::OctagonSquare => {
-                if self.row.is_even() {
-                    [
-                        self.right(1),
-                        self.down(1),
-                        self.down(2),
-                        self.left_down(1),
-                        self.left(1),
-                        self.left_up(1),
-                        self.up(2),
-                        self.up(1),
-                    ]
-                } else {
-                    [self.right_down(1), self.down(1), self.up(1), self.right_up(1), None, None, None, None]
-                }
-            }
             UnitShape::Herringbone => self.lookup(HERRINGBONE_OFFSETS[self.row % 4][self.col % 2]),
-            UnitShape::Cairo => self.lookup(&CAIRO_OFFSETS[self.row % 2][self.col % 2]),
             _ => unreachable!("tilings are looked up from their description"),
         };
         opts
@@ -392,7 +366,6 @@ mod tests {
         let center_odd = f.at(3, 2).unwrap();
 
         assert_eq!(center_even.neighbours(&UnitShape::Square).len(), 4);
-        assert_eq!(center_even.neighbours(&UnitShape::Octagon).len(), 4);
         assert_eq!(center_even.neighbours(&UnitShape::Rhombus).len(), 4);
         assert_eq!(center_odd.neighbours(&UnitShape::Rhombus).len(), 4);
         assert_eq!(center_even.neighbours(&UnitShape::Hexagon).len(), 6);

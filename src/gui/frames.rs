@@ -709,7 +709,7 @@ fn a_close_request_asks_before_discarding() {
 fn a_maze_opened_by_path_shows() {
     let mut window = Window_::new();
     let mut app = app();
-    app.show(PathBuf::from("shown.maze"), Maze::new(UnitShape::Octagon, 5, 5, OPEN));
+    app.show(PathBuf::from("shown.maze"), Maze::new(UnitShape::Hexagon, 5, 5, OPEN));
     window.settle(&mut app, 3);
 }
 

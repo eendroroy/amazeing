@@ -1,4 +1,4 @@
-//! Mazes grown by a cellular automaton, for square and octagon grids.
+//! Mazes grown by a cellular automaton, for square grids.
 
 use super::cycles::Components;
 use super::helper::{emit_step, validate_node};

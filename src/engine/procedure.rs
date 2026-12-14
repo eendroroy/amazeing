@@ -78,13 +78,12 @@ impl GeneratorKind {
     }
 
     /// Why this generator cannot work on `maze` from this many sources, if it cannot.
-    /// Octagon grids have the same neighbours as square ones.
     pub(crate) fn refusal(self, maze: &Maze, sources: usize) -> Option<&'static str> {
         let limits = self.row().limits;
         if limits == Limits::Any {
             None
-        } else if !matches!(maze.unit_shape, UnitShape::Square | UnitShape::Octagon) {
-            Some("works on square and octagon grids only")
+        } else if maze.unit_shape != UnitShape::Square {
+            Some("works on square grids only")
         } else if limits == Limits::SquareGrid {
             None
         } else if limits == Limits::RoomsFourByFour && (maze.rows() < 4 || maze.cols() < 4) {

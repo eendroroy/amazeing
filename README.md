@@ -30,7 +30,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 
 ## Features
 
-- **Make mazes** with 28 generators on 25 cell shapes, from squares and hexagons to circles, Voronoi cells and
+- **Make mazes** with 28 generators on 24 cell shapes, from squares and hexagons to circles, Voronoi cells and
   never-repeating Penrose tiles. The same seed always makes the same maze.
 - **Solve them** with 27 solvers, from simple wall followers to A* with smart heuristics, and see the route at once.
 - **Race up to nine solvers** side by side, or overlay two searches to see where they differ.
@@ -104,16 +104,15 @@ The [command line guide](docs/cli.md) lists every option and the maze file forma
 
 ## Shapes
 
-| Kind | Shapes |
+| Family | Shapes |
 |---|---|
-| Common | `square`, `hexagon`, `triangle`, `rhombus`, `octagon`, `octagon-square` |
-| Bricks and pentagons | `brick` (offset rectangles, joined like hexagons), `cairo` (pentagons), `herringbone` (interlocking bricks) |
-| Repeating tilings | `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal` |
-| Duals | `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal`, `kisrhombille` |
-| Mixed sizes | `pythagorean` (squares of two sizes), `basketweave` (pairs of bricks) |
-| Special | `circular` (rings around a centre), `voronoi` (irregular cells; add a layout seed, as in `voronoi-42`), `penrose` (never repeats) |
+| Regular | `triangle`, `square`, `rhombus`, `hexagon`, `octagon-square` |
+| Bricks and weaves | `brick` (offset rectangles; same mazes as hexagon), `herringbone` (interlocking bricks), `pythagorean` (squares of two sizes), `basketweave` (pairs of bricks) |
+| Tilings | `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal` |
+| Pentagons and duals | `cairo` (pentagons), `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `prismatic-pentagonal`, `kisrhombille` |
+| Round and irregular | `circular` (rings around a centre), `voronoi` (irregular cells; add a layout seed, as in voronoi-42), `penrose` (never repeats) |
 
-Some generators need a square or octagon grid; the app greys out the ones that cannot work on the chosen shape.
+Some generators need a square grid; the app greys out the ones that cannot work on the chosen shape.
 [Algorithms](docs/algorithms.md) and the [command line guide](docs/cli.md#maze-files) give the details.
 
 ## Algorithms

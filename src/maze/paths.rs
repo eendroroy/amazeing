@@ -169,7 +169,7 @@ mod tests {
 
     #[test]
     fn tree_maze_has_exactly_one_path() {
-        for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle, UnitShape::Octagon] {
+        for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle] {
             let mut maze = Maze::new(shape, 11, 11, BLOCK);
             let f = NodeFactory::new(11, 11);
             let s = f.at(5, 5).unwrap();

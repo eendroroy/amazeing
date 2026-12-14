@@ -1,12 +1,9 @@
 //! Cell layout for every unit shape, as plain points independent of any renderer.
 
 mod brick;
-mod cairo;
 mod circular;
 mod herringbone;
 mod hexagon;
-mod octagon;
-mod octagon_sq;
 mod penrose;
 pub(crate) mod polygon;
 mod regular;
@@ -19,12 +16,9 @@ mod voronoi;
 pub(crate) mod walls;
 
 pub(crate) use brick::BrickUnitShapeFactory;
-pub(crate) use cairo::CairoUnitShapeFactory;
 pub(crate) use circular::CircularFactory;
 pub(crate) use herringbone::HerringboneUnitShapeFactory;
 pub(crate) use hexagon::HexagonUnitShapeFactory;
-pub(crate) use octagon::OctagonUnitShapeFactory;
-pub(crate) use octagon_sq::OctagonSquareUnitShapeFactory;
 pub(crate) use penrose::PenroseFactory;
 pub(crate) use rhombus::RhombusUnitShapeFactory;
 pub(crate) use rounding::{corner_samples, rounded, soften};
@@ -129,10 +123,7 @@ pub(crate) fn factory_for(unit_shape: UnitShape, zoom: f32) -> Box<dyn UnitShape
         UnitShape::Square => Box::new(SquareUnitShapeFactory::new(zoom)),
         UnitShape::Rhombus => Box::new(RhombusUnitShapeFactory::new(zoom)),
         UnitShape::Hexagon => Box::new(HexagonUnitShapeFactory::new(zoom)),
-        UnitShape::Octagon => Box::new(OctagonUnitShapeFactory::new(zoom)),
-        UnitShape::OctagonSquare => Box::new(OctagonSquareUnitShapeFactory::new(zoom)),
         UnitShape::Brick => Box::new(BrickUnitShapeFactory::new(zoom)),
-        UnitShape::Cairo => Box::new(CairoUnitShapeFactory::new(zoom)),
         UnitShape::Circular => Box::new(CircularFactory::new(zoom)),
         UnitShape::Penrose => Box::new(PenroseFactory::new(zoom)),
         UnitShape::Voronoi(seed) => Box::new(VoronoiFactory::of(seed, zoom)),

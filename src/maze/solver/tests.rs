@@ -156,7 +156,7 @@ fn weighted_a_star_keeps_its_bound_and_streams_alike_on_every_shape() {
         // Only pairs that never overestimate carry the bound.
         let mut heuristics: Vec<NodeHeuFn> = vec![dijkstra_heuristic];
         match shape.to_string().as_str() {
-            "square" | "octagon" => heuristics.extend([manhattan_heuristic as NodeHeuFn, hex_heuristic]),
+            "square" => heuristics.extend([manhattan_heuristic as NodeHeuFn, hex_heuristic]),
             "hexagon" | "brick" => heuristics.push(hex_heuristic),
             _ => {}
         }

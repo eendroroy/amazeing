@@ -1,6 +1,5 @@
 use crate::maze::Node;
 use crate::maze::tiling::{self, Tiling};
-use crate::util::IsDivisible;
 use std::fmt::Display;
 use std::str::FromStr;
 
@@ -11,7 +10,6 @@ pub enum UnitShape {
     Rhombus,
     #[default]
     Hexagon,
-    Octagon,
     OctagonSquare,
     Brick,
     Cairo,
@@ -44,7 +42,7 @@ pub enum ShapeFamily {
     BricksAndWeaves,
     Tilings,
     PentagonsAndDuals,
-    Irregular,
+    RoundAndIrregular,
 }
 
 impl ShapeFamily {
@@ -53,7 +51,7 @@ impl ShapeFamily {
         ShapeFamily::BricksAndWeaves,
         ShapeFamily::Tilings,
         ShapeFamily::PentagonsAndDuals,
-        ShapeFamily::Irregular,
+        ShapeFamily::RoundAndIrregular,
     ];
 
     pub const fn heading(self) -> &'static str {
@@ -62,7 +60,7 @@ impl ShapeFamily {
             ShapeFamily::BricksAndWeaves => "Bricks and weaves",
             ShapeFamily::Tilings => "Tilings",
             ShapeFamily::PentagonsAndDuals => "Pentagons and duals",
-            ShapeFamily::Irregular => "Irregular",
+            ShapeFamily::RoundAndIrregular => "Round and irregular",
         }
     }
 }
@@ -74,7 +72,6 @@ pub enum UnitShapeKind {
     Square,
     Rhombus,
     Hexagon,
-    Octagon,
     OctagonSquare,
     Brick,
     Cairo,
@@ -98,12 +95,11 @@ pub enum UnitShapeKind {
 }
 
 impl UnitShapeKind {
-    pub const ALL: [UnitShapeKind; 25] = [
+    pub const ALL: [UnitShapeKind; 24] = [
         UnitShapeKind::Triangle,
         UnitShapeKind::Square,
         UnitShapeKind::Rhombus,
         UnitShapeKind::Hexagon,
-        UnitShapeKind::Octagon,
         UnitShapeKind::OctagonSquare,
         UnitShapeKind::Brick,
         UnitShapeKind::Cairo,
@@ -132,7 +128,6 @@ impl UnitShapeKind {
             UnitShapeKind::Square => UnitShape::Square,
             UnitShapeKind::Rhombus => UnitShape::Rhombus,
             UnitShapeKind::Hexagon => UnitShape::Hexagon,
-            UnitShapeKind::Octagon => UnitShape::Octagon,
             UnitShapeKind::OctagonSquare => UnitShape::OctagonSquare,
             UnitShapeKind::Brick => UnitShape::Brick,
             UnitShapeKind::Cairo => UnitShape::Cairo,
@@ -179,12 +174,11 @@ impl ShapeSpec {
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 25] = [
+    pub const ALL: [UnitShape; 24] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
         UnitShape::Hexagon,
-        UnitShape::Octagon,
         UnitShape::OctagonSquare,
         UnitShape::Brick,
         UnitShape::Cairo,
@@ -213,7 +207,6 @@ impl UnitShape {
             UnitShape::Square => UnitShapeKind::Square,
             UnitShape::Rhombus => UnitShapeKind::Rhombus,
             UnitShape::Hexagon => UnitShapeKind::Hexagon,
-            UnitShape::Octagon => UnitShapeKind::Octagon,
             UnitShape::OctagonSquare => UnitShapeKind::OctagonSquare,
             UnitShape::Brick => UnitShapeKind::Brick,
             UnitShape::Cairo => UnitShapeKind::Cairo,
@@ -245,9 +238,11 @@ impl UnitShape {
         self.spec().slug
     }
 
-    /// The description of a shape drawn from its polygons; `None` for the older shapes.
+    /// The description of a shape drawn from its polygons; `None` for the hand-made ones.
     pub fn tiling(self) -> Option<&'static Tiling> {
         Some(match self {
+            UnitShape::OctagonSquare => &tiling::TRUNCATED_SQUARE,
+            UnitShape::Cairo => &tiling::CAIRO,
             UnitShape::ElongatedTriangular => &tiling::ELONGATED_TRIANGULAR,
             UnitShape::Trihexagonal => &tiling::TRIHEXAGONAL,
             UnitShape::SnubSquare => &tiling::SNUB_SQUARE,
@@ -274,20 +269,11 @@ impl UnitShape {
             UnitShape::Square => 4,
             UnitShape::Rhombus => 4,
             UnitShape::Hexagon | UnitShape::Brick => 6,
-            UnitShape::Cairo => 5,
             // The rim is no wall here, so a rim cell counts only the neighbours it has.
             UnitShape::Circular | UnitShape::Voronoi(_) | UnitShape::Penrose => {
                 node.neighbours_iter(self).count().max(1)
             }
             UnitShape::Herringbone => 6,
-            UnitShape::Octagon => 4,
-            UnitShape::OctagonSquare => {
-                if node.row.is_even() {
-                    8
-                } else {
-                    4
-                }
-            }
             _ => unreachable!("tilings are handled above"),
         }
     }
@@ -301,7 +287,6 @@ pub const fn shape_spec(kind: UnitShapeKind) -> ShapeSpec {
         Square => ShapeSpec::of(Square, "square", Regular, 3),
         Rhombus => ShapeSpec::of(Rhombus, "rhombus", Regular, 3),
         Hexagon => ShapeSpec::of(Hexagon, "hexagon", Regular, 3),
-        Octagon => ShapeSpec::of(Octagon, "octagon", Regular, 3),
         OctagonSquare => ShapeSpec::of(OctagonSquare, "octagon-square", Regular, 3),
         Brick => ShapeSpec::of(Brick, "brick", BricksAndWeaves, 3),
         Cairo => ShapeSpec::of(Cairo, "cairo", PentagonsAndDuals, 3),
@@ -315,13 +300,13 @@ pub const fn shape_spec(kind: UnitShapeKind) -> ShapeSpec {
         FloretPentagonal => ShapeSpec::of(FloretPentagonal, "floret-pentagonal", PentagonsAndDuals, 3),
         Deltoidal => ShapeSpec::of(Deltoidal, "deltoidal", PentagonsAndDuals, 3),
         TetrakisSquare => ShapeSpec::of(TetrakisSquare, "tetrakis-square", PentagonsAndDuals, 3),
-        Circular => ShapeSpec::of(Circular, "circular", Irregular, 7),
+        Circular => ShapeSpec::of(Circular, "circular", RoundAndIrregular, 7),
         PrismaticPentagonal => ShapeSpec::of(PrismaticPentagonal, "prismatic-pentagonal", PentagonsAndDuals, 3),
         Kisrhombille => ShapeSpec::of(Kisrhombille, "kisrhombille", PentagonsAndDuals, 3),
         Pythagorean => ShapeSpec::of(Pythagorean, "pythagorean", BricksAndWeaves, 3),
         Basketweave => ShapeSpec::of(Basketweave, "basketweave", BricksAndWeaves, 3),
-        Voronoi => ShapeSpec::of(Voronoi, "voronoi", Irregular, 3),
-        Penrose => ShapeSpec::of(Penrose, "penrose", Irregular, 6),
+        Voronoi => ShapeSpec::of(Voronoi, "voronoi", RoundAndIrregular, 3),
+        Penrose => ShapeSpec::of(Penrose, "penrose", RoundAndIrregular, 6),
     }
 }
 
@@ -330,6 +315,10 @@ impl FromStr for UnitShape {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         // A Voronoi layout other than the first is named with its seed, as in `voronoi-42`.
         let seeded = s.strip_prefix("voronoi-").and_then(|seed| seed.parse().ok());
+        // `octagon` was a shape through 0.14; it always made the same mazes as `square`.
+        if s == "octagon" {
+            return Ok(UnitShape::Square);
+        }
         UnitShape::ALL
             .into_iter()
             .find(|shape| shape.as_str() == s)
@@ -363,6 +352,32 @@ mod tests {
         assert!(UnitShape::from_str("voronoi-x").is_err());
         let seeded = UnitShape::Voronoi(42);
         assert_eq!((seeded.to_string().as_str(), UnitShape::from_str("voronoi-42")), ("voronoi-42", Ok(seeded)));
+    }
+
+    /// The README's shape table lists every family under its heading, with its shapes in order.
+    #[test]
+    fn readme_lists_every_shape_under_its_family() {
+        const README: &str = include_str!("../../README.md");
+        for family in ShapeFamily::ALL {
+            let start = format!("| {} | ", family.heading());
+            let line = README
+                .lines()
+                .find(|line| line.starts_with(&start))
+                .unwrap_or_else(|| panic!("{start}"));
+            let listed: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
+            let specs = UnitShape::ALL.map(UnitShape::spec);
+            let expected: Vec<&str> = specs
+                .iter()
+                .filter(|spec| spec.family == family)
+                .map(|spec| spec.slug)
+                .collect();
+            assert_eq!(listed, expected, "{}", family.heading());
+        }
+    }
+
+    #[test]
+    fn old_octagon_reads_as_square() {
+        assert_eq!(UnitShape::from_str("octagon"), Ok(UnitShape::Square));
     }
 
     #[test]

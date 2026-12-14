@@ -93,7 +93,7 @@ impl Heuristic {
     /// in every maze of the shape; terrain costs at least one step, so it holds there too.
     pub fn safe_on(self, shape: &UnitShape) -> bool {
         use UnitShape::*;
-        let square = matches!(shape, Square | Octagon);
+        let square = matches!(shape, Square);
         let hex = square || matches!(shape, Hexagon | Brick | Rhombus | Cairo | ElongatedTriangular | TetrakisSquare);
         match self {
             Heuristic::Dijkstra | Heuristic::Geometric | Heuristic::Auto | Heuristic::Landmarks => true,

@@ -157,7 +157,7 @@ fn take_candidate(candidates: &mut Vec<Node>, random: &mut Random, mix: u8) -> N
 
 /// The cells that the room generators (see `GeneratorKind::works_on_rooms`) treat as rooms: every other row and column,
 /// lined up with the source. The cells between two rooms are the possible passages, and the
-/// rest stay blocked. For square and octagon grids.
+/// rest stay blocked. For square grids.
 struct Rooms {
     factory: crate::maze::NodeFactory,
     origin: (usize, usize),

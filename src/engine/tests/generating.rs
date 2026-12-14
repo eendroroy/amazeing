@@ -314,7 +314,7 @@ fn automaton_mazes_are_connected_and_keep_every_source() {
     let factory = NodeFactory::new(33, 47);
     let sources = [factory.at(0, 0).unwrap(), factory.at(32, 46).unwrap()];
     for generator in [GeneratorKind::Cellular, GeneratorKind::Mazectric] {
-        for shape in [UnitShape::Square, UnitShape::Octagon] {
+        for shape in [UnitShape::Square] {
             for seed in 0..10 {
                 let mut maze = Maze::new(shape, 33, 47, BLOCK);
                 let options = GenerateOptions {
@@ -391,7 +391,6 @@ fn square_only_generators_refuse_what_they_cannot_do() {
     masked.data[0][0] = crate::maze::VOID;
     for &generator in GeneratorKind::value_variants().iter().filter(|kind| kind.works_on_rooms()) {
         assert_eq!(generator.refusal(&square, 1), None);
-        assert_eq!(generator.refusal(&Maze::new(UnitShape::Octagon, 5, 5, BLOCK), 1), None);
         assert!(generator.refusal(&hexagon, 1).is_some());
         assert!(generator.refusal(&masked, 1).is_some());
         assert!(generator.refusal(&square, 2).is_some());

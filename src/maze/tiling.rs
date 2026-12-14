@@ -374,16 +374,19 @@ pub static TRUNCATED_TRIHEXAGONAL: LazyLock<Tiling> = LazyLock::new(|| {
     build((4, 3), period, 24.0, cells)
 });
 
-/// Octagons and squares, used only to make the tetrakis square tiling.
-static TRUNCATED_SQUARE: LazyLock<Tiling> = LazyLock::new(|| {
+/// Octagons and squares: the `octagon-square` shape, octagons on even rows and squares on odd ones.
+pub static TRUNCATED_SQUARE: LazyLock<Tiling> = LazyLock::new(|| {
     let side = 1.0 + 2f64.sqrt();
     let cells = vec![
         regular((0.0, 0.0), unit_radius(8), 8, PI / 8.0),
         regular((side / 2.0, side / 2.0), unit_radius(4), 4, 0.0),
     ];
-    build((1, 2), (side, side), 24.0, cells)
+    // An octagon as wide as the older drawing of this shape, 20 pixels from its centre to a corner.
+    build((2, 1), (side, side), 15.3, cells)
 });
 
+/// The Cairo pentagonal tiling.
+pub static CAIRO: LazyLock<Tiling> = LazyLock::new(|| dual(&SNUB_SQUARE, (2, 2), 30.0));
 pub static FLORET_PENTAGONAL: LazyLock<Tiling> = LazyLock::new(|| dual(&SNUB_HEXAGONAL, (4, 3), 48.0));
 pub static DELTOIDAL: LazyLock<Tiling> = LazyLock::new(|| dual(&RHOMBITRIHEXAGONAL, (4, 3), 44.0));
 pub static TETRAKIS_SQUARE: LazyLock<Tiling> = LazyLock::new(|| dual(&TRUNCATED_SQUARE, (2, 2), 30.0));

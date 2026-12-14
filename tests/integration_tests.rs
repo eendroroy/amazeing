@@ -107,7 +107,6 @@ fn all_maze_shapes_generate_consistently() {
         UnitShape::Hexagon,
         UnitShape::Brick,
         UnitShape::Cairo,
-        UnitShape::Octagon,
         UnitShape::OctagonSquare,
     ];
 
@@ -270,9 +269,6 @@ fn neighborhood_calculations_are_shape_aware() {
 
     let hexagon_neighbors = f.at(2, 2).unwrap().neighbours(&UnitShape::Hexagon);
     assert_eq!(hexagon_neighbors.len(), 6);
-
-    let octagon_neighbors = f.at(2, 2).unwrap().neighbours(&UnitShape::Octagon);
-    assert_eq!(octagon_neighbors.len(), 4);
 }
 
 #[test]
