@@ -36,6 +36,6 @@ in videos and in exported pictures and GIFs. The start and goal keep their own c
 
 ## Not covered
 
-Generators themselves do not place terrain. **Terrain** under Build's **More options** turns a share of the open
+Generators themselves do not place terrain. **Terrain** in Build's **Ground** group turns a share of the open
 cells into mud or water once the maze is made, and the editor's **Mud** and **Water** tools paint it by hand. The
 distance heatmap counts steps, not cost.

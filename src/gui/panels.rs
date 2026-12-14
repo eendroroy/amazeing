@@ -400,25 +400,38 @@ impl App {
 
     fn build_tab(&mut self, ui: &mut egui::Ui) {
         let before = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
-        self.forms.create.shape_ui(ui, self.snapshot.area.size());
         let session = self
             .session
             .as_ref()
             .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         let maze = session.map(|s| (&s.canvas.maze, s.selection.sources.len()));
-        pickers::generator(ui, &mut self.forms.create.generator, maze);
-        self.forms.create.heuristic_ui(ui);
-        self.forms.create.seed_ui(ui);
-        self.forms.create.routes_ui(ui);
-        let changed = self.forms.create.changed_options();
-        let title = if changed == 0 {
-            "More options".to_owned()
-        } else {
-            format!("More options ({changed} changed)")
-        };
-        egui::CollapsingHeader::new(title)
-            .id_salt("build more")
-            .show(ui, |ui| self.forms.create.more_ui(ui));
+        let area = self.snapshot.area.size();
+        let create = &mut self.forms.create;
+        look::heading(ui, "Maze");
+        create.shape_ui(ui, area);
+        ui.add_space(GROUP_GAP);
+        look::heading(ui, "Method");
+        pickers::generator(ui, &mut create.generator, maze);
+        // The generator's own settings sit under it, as Solve shows the solver's heuristic.
+        let row = create.generator.row();
+        if row.heuristic || row.direction || row.mix.is_some() {
+            ui.indent("build method", |ui| {
+                create.heuristic_ui(ui);
+                create.method_extras_ui(ui);
+            });
+        }
+        create.seed_ui(ui);
+        ui.add_space(GROUP_GAP);
+        if group_heading(ui, "Routes and loops", create.routes_loops_changed()) {
+            create.reset_routes_loops();
+        }
+        create.routes_loops_ui(ui);
+        ui.add_space(GROUP_GAP);
+        if group_heading(ui, "Ground", create.ground_changed()) {
+            create.reset_ground();
+        }
+        create.ground_ui(ui);
+        ui.add_space(GROUP_GAP);
         if let Some(reason) = self.build_refusal() {
             ui.label(reason);
         } else if let Some(hint) = self.build_hint() {
@@ -828,6 +841,25 @@ fn milliseconds(report: &SolveReport) -> String {
 
 /// The space above the first field of a tab, in points.
 const FORM_TOP: f32 = 3.0;
+
+/// A group's heading, with a **Defaults** link at the right when `changed`. Returns whether it was clicked.
+fn group_heading(ui: &mut egui::Ui, title: &str, changed: bool) -> bool {
+    ui.horizontal(|ui| {
+        look::heading(ui, title);
+        changed
+            && ui
+                .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.link(egui::RichText::new("Defaults").small())
+                        .on_hover_text("Set this group back to its defaults")
+                        .clicked()
+                })
+                .inner
+    })
+    .inner
+}
+
+/// Space between headed groups, as in the View panel.
+const GROUP_GAP: f32 = 6.0;
 
 /// How tall the main buttons at the foot of the side panel are, in points.
 const ACTION_HEIGHT: f32 = 32.0;

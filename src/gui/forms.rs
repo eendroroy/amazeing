@@ -1,6 +1,6 @@
 //! The settings shown in the Build and Solve tabs.
 
-use super::pickers;
+use super::{look, pickers};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::engine::{
@@ -254,7 +254,7 @@ impl CreateForm {
         self.alternates > 0 || (self.extra_cycles == 0 && self.braid == 0)
     }
 
-    pub(super) fn routes_ui(&mut self, ui: &mut egui::Ui) {
+    fn routes_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.alternates).range(0..=MAX_ALTERNATES));
             ui.label("Alternate routes").on_hover_text(
@@ -264,24 +264,7 @@ impl CreateForm {
         });
     }
 
-    /// How many of the folded options differ from their defaults.
-    pub(super) fn changed_options(&self) -> usize {
-        let usual = Self::default();
-        [
-            self.jumble != usual.jumble,
-            self.extra_cycles != usual.extra_cycles,
-            self.braid != usual.braid,
-            self.sparse != usual.sparse,
-            self.terrain != usual.terrain,
-            self.mix != usual.mix,
-            !self.mask.trim().is_empty() || self.mask_data.is_some(),
-        ]
-        .into_iter()
-        .filter(|&changed| changed)
-        .count()
-    }
-
-    /// The generator's heuristic, indented under the generator as Solve shows the solver's, when it takes one.
+    /// The generator's heuristic, when it takes one.
     pub(super) fn heuristic_ui(&mut self, ui: &mut egui::Ui) {
         if !self.generator.row().heuristic {
             return;
@@ -291,12 +274,12 @@ impl CreateForm {
             .filter(|h| h.for_generators())
             .cloned()
             .collect();
-        ui.indent("build heuristic", |ui| {
-            heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, Some(self.shape));
-        });
+        heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, Some(self.shape));
     }
 
-    pub(super) fn more_ui(&mut self, ui: &mut egui::Ui) {
+    /// The generator's own settings, under its picker: Jumble with a heuristic, Weighting with a
+    /// direction, and its mix.
+    pub(super) fn method_extras_ui(&mut self, ui: &mut egui::Ui) {
         let row = self.generator.row();
         if row.heuristic {
             ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
@@ -310,6 +293,35 @@ impl CreateForm {
                 slider.on_hover_text(hint);
             }
         }
+    }
+
+    /// Whether Alternate routes, Extra loops, Braid or Sparse differ from their defaults.
+    pub(super) fn routes_loops_changed(&self) -> bool {
+        let usual = Self::default();
+        (self.alternates, self.extra_cycles, self.braid, self.sparse)
+            != (usual.alternates, usual.extra_cycles, usual.braid, usual.sparse)
+    }
+
+    pub(super) fn reset_routes_loops(&mut self) {
+        let usual = Self::default();
+        (self.alternates, self.extra_cycles, self.braid, self.sparse) =
+            (usual.alternates, usual.extra_cycles, usual.braid, usual.sparse);
+    }
+
+    /// Whether Terrain or the outline differ from their defaults.
+    pub(super) fn ground_changed(&self) -> bool {
+        self.terrain != Self::default().terrain || !self.mask.trim().is_empty() || self.mask_data.is_some()
+    }
+
+    pub(super) fn reset_ground(&mut self) {
+        self.terrain = Self::default().terrain;
+        self.mask.clear();
+        self.mask_data = None;
+    }
+
+    /// Alternate routes, Extra loops, Braid and Sparse.
+    pub(super) fn routes_loops_ui(&mut self, ui: &mut egui::Ui) {
+        self.routes_ui(ui);
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
             ui.label("Extra loops").on_hover_text("Opens some alternative routes");
@@ -318,6 +330,10 @@ impl CreateForm {
             .on_hover_text("Removes about this share of dead ends, adding loops");
         ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"))
             .on_hover_text("Takes back open cells from dead ends, leaving more wall");
+    }
+
+    /// Terrain and the outline mask.
+    pub(super) fn ground_ui(&mut self, ui: &mut egui::Ui) {
         ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"))
             .on_hover_text("Turns this share of open cells into mud or water");
         // A browser cannot open a path.
@@ -411,18 +427,16 @@ impl SolveForm {
             let unguided = weighted.iter().all(|c| c.heuristic == ArgHeuristic::Dijkstra);
             changed |= self.weight_ui(ui, unguided);
         }
-        egui::CollapsingHeader::new("More options")
-            .id_salt("solve more")
-            .show(ui, |ui| {
-                changed |= ui.checkbox(&mut self.all_paths, "Show every path").changed();
-                ui.add_enabled_ui(self.all_paths, |ui| {
-                    ui.horizontal(|ui| {
-                        let limit = egui::DragValue::new(&mut self.max_paths).range(1..=10_000);
-                        changed |= ui.add(limit).changed();
-                        ui.label("Path limit");
-                    });
-                });
+        ui.add_space(6.0);
+        look::heading(ui, "Paths");
+        changed |= ui.checkbox(&mut self.all_paths, "Show every path").changed();
+        ui.add_enabled_ui(self.all_paths, |ui| {
+            ui.horizontal(|ui| {
+                let limit = egui::DragValue::new(&mut self.max_paths).range(1..=10_000);
+                changed |= ui.add(limit).changed();
+                ui.label("Path limit");
             });
+        });
         changed
     }
 }

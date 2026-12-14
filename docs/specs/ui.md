@@ -206,7 +206,7 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 | UI-K11 | **Checkbox** | Standard; a tri-state **All** shows a dash when some but not all it controls are on. |
 | UI-K12 | **Slider** | Trailing fill in accent, value box beside, name after it (Desktop). |
 | UI-K13 | **Picker** | Combo box filling its column; long lists grouped under small headings, impossible choices greyed with the reason as tooltip; shape lists show a 28-point picture per choice; lists scroll at 400 tall. |
-| UI-K14 | **Collapsing section** | Header without a frame and no indent line; **More options** counts changed settings in its title. |
+| UI-K14 | **Collapsing section** | Header without a frame and no indent line. Build and Solve settings use plain strong headings instead, 6 apart; a changed group shows a small **Defaults** link at the right of its heading. |
 | UI-K15 | **Theme strip** | Per theme: its name above, then on its background its open, wall, start, goal, route and visited colours; 16 tall, two per row, four rows visible, the rest scroll. The chosen strip is outlined. Closed, the section title shows the chosen strip (64 wide) and name. |
 | UI-K16 | **Settings overlay** (Portrait) | Area over the canvas's lower 60%, panel fill, border outline, 8 margin, scroll inside; veil over the rest. Never shows while the view is locked. |
 | UI-K17 | **Window** | Floating, titled, closable, not collapsible; 340 wide (Colours 480); resizable unless it fits its content. Library, Save, Presets, Statistics, Shortcuts, Colours. |
@@ -217,15 +217,16 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 
 ### 5.1 Build tab
 
-Order, top to bottom: Shape (picker with pictures) · Size (rows × columns, then **Fill**) · Method (grouped picker;
-Heuristic under it when the method takes one) · Seed with **Keep** · Alternate routes · **More options** (Extra loops,
-Braid, Sparse, Terrain, Outline, and the method's own settings) · a note on where the maze will start and end.
+Headed groups, top to bottom: **Maze** (Shape picker with pictures · Size, rows × columns, then **Fill**) ·
+**Method** (grouped picker; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
+Seed with **Keep**) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse) · **Ground** (Terrain,
+Outline) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.
 Main buttons: **Generate**, **Watch**.
 
 ### 5.2 Solve tab
 
 Solver (grouped picker), Heuristic and Weight when the solver takes them · **+ Compare another** (up to nine solvers)
-· **More options** (Show every path, Path limit) · results table (Path, Visited, time, a column per compared solver,
+· **Paths** (Show every path, Path limit) · results table (Path, Visited, time, a column per compared solver,
 `…` while a watched run has not ended) · **More statistics** · Overlay picker when comparing. Main buttons:
 **Solve**, **Watch**.
 

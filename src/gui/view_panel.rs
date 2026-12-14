@@ -2,6 +2,7 @@
 //! wide screen, and in the sheet's View tab on a narrow one.
 
 use super::canvas::color;
+use super::look::heading;
 use super::{App, look, themes};
 use crate::cli::ColorScheme;
 use crate::engine::HeatKind;
@@ -354,10 +355,6 @@ impl App {
 /// A group's name within a section: smaller and quieter than the section's.
 fn subheading(ui: &mut egui::Ui, text: &str) {
     ui.label(egui::RichText::new(text).small().weak());
-}
-
-fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
-    ui.label(egui::RichText::new(text).strong())
 }
 
 /// A theme's colours side by side on its background: open, wall, start, goal, route and the cells

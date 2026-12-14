@@ -4,6 +4,9 @@
 
 ### Changed
 
+- The Build and Solve tabs fold nothing: **More options** is gone. Build shows headed groups (**Maze**, **Method**,
+  **Routes and loops**, **Ground**), with the generator's own settings (Heuristic, Jumble, Weighting, its mix)
+  indented under it; Solve shows **Paths**. A changed group shows a **Defaults** link that sets it back.
 - **Alternate routes** works together with **Extra loops** and **Braid**: the routes are set first, then loops and
   braiding go only where they add no route between the ends. With either set, 0 alternate routes still means no
   limit. The message row says when the routes left fewer loops or braided dead ends than asked for.

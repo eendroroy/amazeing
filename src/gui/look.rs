@@ -568,3 +568,8 @@ mod tests {
         }
     }
 }
+
+/// A group's title in a side panel tab: strong text.
+pub(super) fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.label(egui::RichText::new(text).strong())
+}

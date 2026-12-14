@@ -86,7 +86,7 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
    gets a little over twice the columns, to cover the same area.
 2. Choose a **Method**. The list is grouped, and those that cannot work on the grid are greyed, with the reason:
 
-   | Generator | Extra settings (Heuristic under **Method**, the rest under **More options**) |
+   | Generator | Extra settings (indented under the generator in **Method**) |
    |---|---|
    | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`, `cellular`, `mazectric`, `spiral`, `unicursal` | none |
    | `growing-tree`, `growing-forest` | Newest (the mix) |
@@ -98,7 +98,8 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
    square and octagon grids without a mask, from a single source, which decides which rows and columns hold the rooms.
    `cellular` and `mazectric` need a square or octagon grid.
 
-3. Optionally open **More options**; its title counts those changed. **Extra loops** opens some alternative routes (the
+3. Optionally set the **Routes and loops** and **Ground** groups. Each heading shows a **Defaults** link when
+   something in it differs, which sets that group back. **Extra loops** opens some alternative routes (the
    message row says so when the maze has room for fewer), and **Braid** removes about that share of the dead ends, which
    also adds loops. A few dead ends have no cell that can be opened and stay. **Sparse** takes back about that share of
    the open cells from the ends of dead ends, leaving more wall. **Terrain** turns about that share of the open cells
@@ -116,7 +117,7 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
    route runs from the first start. A new shape or size clears the picks.
 5. Set **Alternate routes** (0 to 10) for how many routes from start to goal there may be besides the first. 0 leaves
    exactly one. A higher number is a limit, not a promise: there are fewer where the maze has no room. With **Extra
-   loops** or **Braid** set under **More options**, 0 sets no limit; any other number keeps its limit, and the loops
+   loops** or **Braid** set, 0 sets no limit; any other number keeps its limit, and the loops
    and braiding go only where they add no route between the ends: off the routes, in parts that touch them at a
    single cell. The message row says when that leaves fewer loops or braided dead ends than asked for.
 6. Click **Generate** for the result at once, or **Watch** (`Space`) to see it being built. Generate again as often as
@@ -180,7 +181,7 @@ corridor length, then the shortest route's share of the open cells, its turns an
 The view panel's **Heatmap** colours cells by the order the solver reached them, or by their distance from the start. It is
 included in an SVG export.
 
-Under **More options**, **Show every path** draws all routes that do not repeat a cell, with the shortest highlighted.
+Under **Paths**, **Show every path** draws all routes that do not repeat a cell, with the shortest highlighted.
 **Path limit** (default 100) caps how many are drawn; the app says when the search stopped early.
 
 Solvers that use a heuristic show a **Heuristic** picker below them. It starts at `auto`, the strongest safe estimate for the maze's shape; `geometric` and `dijkstra` are

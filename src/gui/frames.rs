@@ -1069,12 +1069,13 @@ fn a_dropdown_in_a_phones_settings_opens_and_keeps_them_open() {
     window.settle(&mut app, 3);
     let area = app.snapshot.area;
     let top = area.bottom() - (area.height() * 0.6).round();
-    tap(&mut window, &mut app, egui::pos2(area.left() + 40.0, top + 24.0));
+    // The shape picker, under the Maze heading.
+    tap(&mut window, &mut app, egui::pos2(area.left() + 40.0, top + 51.0));
     window.settle(&mut app, 3);
     assert!(!app.style.folded, "the settings stay open");
     assert!(egui::Popup::is_any_open(&window.ctx), "the shape list is open");
     // The list's first shape, under the button.
-    tap(&mut window, &mut app, egui::pos2(area.left() + 60.0, top + 70.0));
+    tap(&mut window, &mut app, egui::pos2(area.left() + 60.0, top + 97.0));
     window.settle(&mut app, 3);
     assert!(!app.style.folded, "picking keeps the settings open");
     assert_eq!(app.forms.create.shape, UnitShape::Triangle);
@@ -1409,4 +1410,80 @@ fn a_wide_window_shows_the_hint_at_the_end_of_the_playback_row_and_the_maze_in_t
         assert!(texts.iter().any(|(text, ..)| text == wanted), "no {wanted} in the status");
     }
     assert!(texts.iter().any(|(text, ..)| text.ends_with('%')), "no zoom in the status");
+}
+
+#[test]
+fn every_build_setting_shows_under_a_heading_without_opening_anything() {
+    let mut app = app();
+    go(&mut app, Tab::Build);
+    app.forms.create.generator = GeneratorKind::Dfs;
+    // Tall enough that the whole form is in view.
+    let mut window = Window_::sized(1200.0, 1600.0);
+    window.settle(&mut app, 2);
+    let texts = window.texts(&mut app);
+    let shown = |wanted: &str| texts.iter().any(|(text, ..)| text == wanted);
+    for wanted in [
+        "Maze",
+        "Method",
+        "Routes and loops",
+        "Ground",
+        "Alternate routes",
+        "Extra loops",
+        "Braid",
+        "Sparse",
+        "Terrain",
+    ] {
+        assert!(shown(wanted), "{wanted} is not shown");
+    }
+    assert!(!shown("More options"));
+}
+
+#[test]
+fn a_changed_group_offers_its_defaults_and_they_reset_only_that_group() {
+    let mut app = app();
+    go(&mut app, Tab::Build);
+    let mut window = Window_::sized(1200.0, 1600.0);
+    window.settle(&mut app, 2);
+    let defaults = |window: &mut Window_, app: &mut App| {
+        window
+            .texts(app)
+            .into_iter()
+            .filter(|(text, ..)| text == "Defaults")
+            .map(|(_, rect, _)| rect.center())
+            .collect::<Vec<_>>()
+    };
+    assert!(defaults(&mut window, &mut app).is_empty(), "nothing has changed");
+    (app.forms.create.braid, app.forms.create.terrain) = (30, 10);
+    let links = defaults(&mut window, &mut app);
+    assert_eq!(links.len(), 2);
+    // The first is the Routes and loops group's.
+    window.click(&mut app, links[0], egui::Modifiers::NONE);
+    assert_eq!((app.forms.create.braid, app.forms.create.terrain), (0, 10));
+    assert_eq!(defaults(&mut window, &mut app).len(), 1);
+}
+
+#[test]
+fn the_solve_tab_shows_its_paths_settings_under_a_heading() {
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    let mut window = Window_::sized(1200.0, 1600.0);
+    window.settle(&mut app, 2);
+    let texts = window.texts(&mut app);
+    for wanted in ["Paths", "Show every path", "Path limit"] {
+        assert!(texts.iter().any(|(text, ..)| text == wanted), "{wanted} is not shown");
+    }
+}
+
+#[test]
+fn jumble_shows_only_for_a_generator_that_takes_a_heuristic() {
+    let jumble = |generator| {
+        let mut app = app();
+        go(&mut app, Tab::Build);
+        app.forms.create.generator = generator;
+        let mut window = Window_::sized(1200.0, 1600.0);
+        window.settle(&mut app, 2);
+        window.texts(&mut app).iter().any(|(text, ..)| text == "Jumble")
+    };
+    assert!(jumble(GeneratorKind::AStar));
+    assert!(!jumble(GeneratorKind::Dfs));
 }
