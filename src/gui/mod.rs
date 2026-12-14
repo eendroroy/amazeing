@@ -395,6 +395,8 @@ struct App {
     /// The motion clock, in seconds: it always runs, so ripples, pop, the bands, the beacon and the
     /// fades finish or go on while a run is paused.
     motion_time: f32,
+    /// When on the motion clock the run on screen was paused; none while it plays.
+    paused_at: Option<f32>,
     /// How far the effects that end with the session's run show, as it starts and ends.
     fade: lighting::Fade,
     library: Library,
@@ -468,6 +470,7 @@ impl App {
             },
             run_time: 0.0,
             motion_time: 0.0,
+            paused_at: None,
             fade: lighting::Fade::default(),
             library: Library {
                 folder: folder.display().to_string(),
@@ -547,7 +550,7 @@ impl App {
     /// chosen effect follows its newest cell, Frontier only in a solve; once it has ended only Flow
     /// goes on, along the route found, for as long as the route shows.
     fn lighting(&self) -> (lighting::EffectOptions, Option<Light>) {
-        let (time, motion) = (self.run_time, self.motion_time);
+        let (time, motion, breath) = (self.run_time, self.motion_time, self.breath());
         let strength = self.style.effect_strength;
         let chosen = self.style.effects.shown();
         let Some(session) = &self.session else {
@@ -562,6 +565,7 @@ impl App {
             background: canvas::color(self.style.scheme.color_bg),
             finale,
             fade,
+            breath,
         };
         if session.is_running()
             && chosen.any()
@@ -1149,6 +1153,7 @@ impl App {
             background: canvas::color(self.style.scheme.color_bg),
             finale: None,
             fade: lane.fade.level,
+            breath: self.breath(),
         });
         canvas::View {
             effects: effects.options(self.style.effect_strength),
@@ -1413,6 +1418,21 @@ impl App {
             // What moves keeps going while the run is paused.
             self.motion_time += elapsed;
             let shown = self.style.effects.shown();
+            if frozen {
+                let since = self.motion_time - *self.paused_at.get_or_insert(self.motion_time);
+                // For a while after pausing, the newest cell keeps pulsing.
+                if since < lighting::PAUSED_PULSE_SECONDS && shown.any() {
+                    let (ripple, pop) = (shown.ripple, shown.along.pop);
+                    if let Some(cell) = session.focus().filter(|_| session.is_running()) {
+                        session.canvas.pulse_at(cell, ripple, pop);
+                    }
+                    if let Some(race) = &mut self.race {
+                        race.pulse_heads(ripple, pop);
+                    }
+                }
+            } else {
+                self.paused_at = None;
+            }
             session.follow_route();
             session.canvas.advance_flow(elapsed, self.forms.speed);
             let focus = session.focus().filter(|_| session.is_running() && shown.any());
@@ -1616,11 +1636,19 @@ impl App {
     /// still coming in or going, the burst crossing, or what [`canvas::Canvas::is_moving`] counts.
     fn moving(&self, effects: &lighting::EffectOptions) -> bool {
         let motion = self.motion_time;
+        let shown = effects.effects;
+        let pulsing = (shown.torch || shown.ripple || shown.along.pop)
+            && self.paused_at.is_some_and(|at| motion - at < lighting::PAUSED_PULSE_SECONDS);
         let fading = (0.0..1.0).contains(&self.fade.level) && self.fade.fading().is_some();
         let session = self.session.as_ref().is_some_and(|session| {
             session.canvas.is_moving(effects, motion) || session.view.finale.is_some_and(|f| f.running(motion))
         });
-        fading || session || self.race.as_ref().is_some_and(|race| race.is_moving(effects, motion))
+        pulsing || fading || session || self.race.as_ref().is_some_and(|race| race.is_moving(effects, motion))
+    }
+
+    /// How strongly the torch shows: it breathes for a while after a run is paused.
+    fn breath(&self) -> f32 {
+        self.paused_at.map_or(1.0, |at| lighting::paused_breath(self.motion_time - at))
     }
 
     /// Whether the run or the race on screen is paused, which stops the run's clock.

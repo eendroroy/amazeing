@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes the product as of version 0.14.3 in the [changelog](../../CHANGELOG.md). The
+requirements). It describes the product as of version 0.14.4 in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -120,8 +120,8 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-PLY-1 | **Pause/Resume** (`Space`), **< Back** (`,`), **Step >** (`.`), **Reset** (`R`) and a speed slider control a run. | Must | T |
-| FR-PLY-2 | Pausing holds the run and its trail; stepping moves them one step. Effects that move (ripples, Pop, fades, Flow, Beacon) finish or go on while paused, and a paused app with nothing moving draws no new frames. | Must | T |
-| FR-PLY-3 | Effects around the newest cell: **Torch** and **Ripple** (shades, and pushes cells where motion is allowed). | Should | T |
+| FR-PLY-2 | Pausing holds the run and its trail; stepping moves them one step. Effects that move (ripples, Pop, fades, Flow, Beacon) finish or go on while paused; for 12 seconds the paused newest cell keeps starting ripples, popping and breathing the torch; then a paused app with nothing moving draws no new frames. | Must | T |
+| FR-PLY-3 | Effects around the newest cell: **Torch** and **Ripple**, a soft ring that spreads slowly over 1.2 seconds, shades and tints faintly, and nudges cells where motion is allowed. | Should | T |
 | FR-PLY-4 | Effects along the run: **Trail**, **Pop**, **Reveal**, **Flow**, **Frontier**, **Backtrack**, and **Beacon**, a halo around the start and goal. | Should | T |
 | FR-PLY-5 | The **Calm** mode keeps only effects that change colours and turns off those that move; Beacon holds still in it. No effect brightens a cell more than three times a second. | Should | T |
 | FR-PLY-6 | **Strength** (0.5 to 2.0) scales the effects. Effects look the same at any shape, size and zoom. | Should | T |

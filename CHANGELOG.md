@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.4
 
 ### Added
 
@@ -23,8 +23,11 @@
 ### Changed
 
 - Pausing a watched build, solve or race holds the run and its trail, while what moves goes on: ripples finish,
-  popped cells finish growing, fades complete, Flow travels and Beacon breathes. A paused app with nothing moving
-  draws no new frames.
+  popped cells finish growing, fades complete, Flow travels and Beacon breathes. For 12 seconds the paused newest
+  cell keeps pulsing (a ripple every third of a second, a pop every second, the torch breathing), then it settles
+  and a paused app with nothing moving draws no new frames.
+- **Ripple** is slower and softer: each ring spreads at half the speed over 1.2 seconds, with a fainter tint and a
+  smaller push.
 - **Flow** runs from the start to the goal at the run's speed, six cells long with a band-long gap between passes,
   for as long as the route shows, instead of looping at a fixed speed and stopping three seconds after the run. A
   pass takes at least a third of a second. GIFs draw it at their steps per frame.

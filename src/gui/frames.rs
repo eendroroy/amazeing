@@ -1334,6 +1334,33 @@ fn each_race_lane_has_its_own_light_which_holds_its_cell_while_paused_as_motion_
 }
 
 #[test]
+fn a_paused_solve_keeps_its_newest_cell_pulsing_for_a_while_then_settles() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    (app.style.effects.torch, app.style.effects.ripple, app.style.effects.along.pop) = (true, true, true);
+    app.forms.speed = 20.0;
+    app.watch_solve();
+    window.settle(&mut app, 8);
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 2);
+    let (effects, light) = app.lighting();
+    assert!(app.paused_at.is_some() && app.moving(&effects), "the paused head pulses");
+    assert!(light.is_some_and(|light| light.breath <= 1.0));
+    // Long after pausing, once the last ripple has run, everything settles.
+    let ring = crate::gui::effects::PULSE_SECONDS + 0.1;
+    app.paused_at = Some(app.motion_time - lighting::PAUSED_PULSE_SECONDS - ring);
+    app.motion_time += ring;
+    window.settle(&mut app, 1);
+    let (effects, light) = app.lighting();
+    assert!(!app.moving(&effects), "nothing moves any more");
+    assert_eq!(light.map(|light| light.breath), Some(1.0), "the torch is steady");
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 1);
+    assert!(app.paused_at.is_none(), "playing again forgets the pause");
+}
+
+#[test]
 fn a_paused_solve_holds_its_trail_and_draws_frames_only_while_something_moves() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);

@@ -419,6 +419,22 @@ impl Canvas {
         self.motion
     }
 
+    /// Keeps the paused newest cell `cell` alive: it starts a ripple as often as ripples may start
+    /// and, with `pop`, grows again every [`PAUSED_POP_SECONDS`](crate::gui::lighting::PAUSED_POP_SECONDS).
+    pub(super) fn pulse_at(&mut self, cell: Node, ripple: bool, pop: bool) {
+        let index = cell.row * self.maze.cols() + cell.col;
+        let Some(&centre) = self.centres.get(index) else { return };
+        if ripple && self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP) {
+            self.pulses.push((centre, self.motion));
+            if self.pulses.len() > MOST_PULSES {
+                self.pulses.remove(0);
+            }
+        }
+        if pop && self.motion - self.born[index] >= crate::gui::lighting::PAUSED_POP_SECONDS {
+            self.born[index] = self.motion;
+        }
+    }
+
     /// Moves the flow band on by `seconds` at `speed` route cells a second.
     pub(super) fn advance_flow(&mut self, seconds: f32, speed: f32) {
         if !self.flow.is_empty() {
@@ -1835,6 +1851,7 @@ mod tests {
                 background: Color32::BLACK,
                 finale: None,
                 fade: 1.0,
+                breath: 1.0,
             };
             let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Ripple], 1.0);
             let mut canvas = canvas;
@@ -1862,6 +1879,7 @@ mod tests {
             background: Color32::BLACK,
             finale: None,
             fade: 1.0,
+            breath: 1.0,
         }
     }
 
@@ -2173,6 +2191,25 @@ mod tests {
     }
 
     #[test]
+    fn a_paused_newest_cell_starts_ripples_and_pops_again_slowly() {
+        let (mut canvas, _) = along_canvas();
+        let cell = canvas.node(5, 5).unwrap();
+        let index = 5 * 20 + 5;
+        canvas.set_clock(1.0);
+        canvas.pulse_at(cell, true, true);
+        assert_eq!((canvas.pulses.len(), canvas.born[index]), (1, 1.0));
+        canvas.set_clocks(1.0, 1.1);
+        canvas.pulse_at(cell, true, true);
+        assert_eq!((canvas.pulses.len(), canvas.born[index]), (1, 1.0), "not before the gaps are up");
+        canvas.set_clocks(1.0, 2.0);
+        canvas.pulse_at(cell, true, true);
+        assert_eq!((canvas.pulses.len(), canvas.born[index]), (2, 2.0));
+        canvas.set_clocks(1.0, 3.0);
+        canvas.pulse_at(cell, false, false);
+        assert_eq!((canvas.pulses.len(), canvas.born[index]), (2, 2.0), "only what is switched on");
+    }
+
+    #[test]
     fn ripples_start_at_reached_cells_a_few_at_a_time() {
         let (mut canvas, _) = along_canvas();
         canvas.set_clock(1.0);
@@ -2273,6 +2310,7 @@ mod tests {
                 background: Color32::BLACK,
                 finale: None,
                 fade: 1.0,
+                breath: 1.0,
             };
             let lit = canvas.lit(effects, light, vec2(600.0, 600.0));
             let mesh = canvas.build_walls(Pos2::ZERO, 0.1, Some(&lit));

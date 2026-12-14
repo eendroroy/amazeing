@@ -324,7 +324,8 @@ The view panel holds these, in four sections:
   once, with a dash while only some are on; a disabled one says why when pointed at. A preset opens in Calm if it was
   saved in Calm, None with nothing on, All with everything on, and Custom otherwise. Around the newest cell:
   - **Torch:** fades the cells away from it toward the background.
-  - **Ripple:** each newly carved or visited cell starts a ring of light and shade that pushes cells gently aside;
+  - **Ripple:** each newly carved or visited cell starts a soft ring of light and shade that spreads slowly for 1.2
+    seconds and nudges cells slightly aside;
     with more than 20,000 cells in reach the ring only shades. The ring tints toward the accent halfway to white, and at
     most one starts every third of a second, so no cell brightens more than three times a second. When a watched solve reaches the goal, a burst
     runs from the goal back along the route.
@@ -348,7 +349,9 @@ The view panel holds these, in four sections:
 
   Pausing holds the run: the maze, the torch and the trail stand still, and **Step** moves the trail on by one step.
   What moves keeps going: ripples finish spreading, popped cells finish growing, fades complete, the band along the
-  route travels on and the beacon breathes. With nothing left moving, a paused app draws no new frames. The effects that end
+  route travels on and the beacon breathes. For 12 seconds after pausing, the paused newest cell keeps pulsing: it
+  starts a ripple every third of a second, pops again every second, and the torch around it breathes gently. Then it
+  settles, and with nothing left moving a paused app draws no new frames. The effects that end
   with a run come in over 0.2 seconds as it starts and fade out over a second as it ends, however far they had come in; when a watched generation ends, the cells also turn from the build's colours to the new maze's over that second, and **Reveal** and **Backtrack** go on marking the cells the build left until they have faded. The ripples and the burst
   keep their own time, and **Flow** goes on along the route, as described above. With **Thin walls**, the walls take the light and the ripples too, and
   move with their cells.

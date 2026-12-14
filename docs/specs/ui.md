@@ -3,7 +3,7 @@
 [Specs index](README.md) · [Requirements](requirements.md) · [User journeys and stories](user-stories.md)
 
 This document says how the app's window is laid out, how each part looks and behaves, and how that changes between a
-desktop, a tablet and a phone. It describes the app as of version 0.14.3 in the
+desktop, a tablet and a phone. It describes the app as of version 0.14.4 in the
 [changelog](../../CHANGELOG.md). The [app guide](../gui.md) tells a user what each setting does; this document
 gives the rules a change to the interface must keep. Rules have IDs (`UI-…`) so tests, reviews and requirements can
 point at them.
@@ -310,8 +310,8 @@ Keys as in [the guide](../gui.md#shortcuts). Shortcuts are ignored while a text 
 | State | What changes |
 |---|---|
 | Running | Pause enabled; Step disabled; settings overlay folds on start (phones). |
-| Paused | Step and Back enabled; effects freeze. |
-| Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow holds 2 s then fades. |
+| Paused | Step and Back enabled; the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple every ⅓ s, a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
+| Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows. |
 | Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
 | Lead-in | `Starting in N`; Pause and Step disabled; run held. |
 | Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, panel resize, the settings overlay and the video page locked. Phone row keeps 36 tall and drops Back, Step, Reset and speed. |

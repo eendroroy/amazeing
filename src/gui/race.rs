@@ -175,6 +175,15 @@ impl Race {
         self.lanes.iter_mut().for_each(|lane| lane.canvas.set_clocks(run, motion));
     }
 
+    /// Keeps each running lane's paused newest cell pulsing: ripples and, with `pop`, Pop.
+    pub(super) fn pulse_heads(&mut self, ripple: bool, pop: bool) {
+        for lane in &mut self.lanes {
+            if let Some(cell) = lane.run.focus().filter(|_| !self.instant && lane.run.is_running()) {
+                lane.canvas.pulse_at(cell, ripple, pop);
+            }
+        }
+    }
+
     /// Whether anything on a lane moves on its own while the race is paused.
     pub(super) fn is_moving(&self, effects: &crate::gui::lighting::EffectOptions, motion: f32) -> bool {
         self.lanes.iter().any(|lane| {

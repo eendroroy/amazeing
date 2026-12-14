@@ -19,15 +19,15 @@ const MOST_TINT: f32 = 0.8;
 /// How far ripples reach, as a share of the canvas's shorter side.
 const RIPPLE_REACH: f32 = 0.25;
 /// How wide a ripple's ring is, as a share of the canvas's shorter side.
-const WAVELENGTH: f32 = 0.06;
+const WAVELENGTH: f32 = 0.08;
 /// How long the ripple a newly reached cell starts lasts, in seconds of the run.
-pub(crate) const PULSE_SECONDS: f32 = 0.6;
+pub(crate) const PULSE_SECONDS: f32 = 1.2;
 /// The least time between two ripples starting, in seconds of the run: a third of a second, so no
 /// cell brightens more than three times a second (WCAG 2.3.1), and a fast run does not set off a
 /// ripple on every cell.
 pub(crate) const PULSE_GAP: f32 = 1.0 / 3.0 + 0.001;
 /// The most ripples running at once: as many as can start within a ripple's life.
-pub(crate) const MOST_PULSES: usize = 2;
+pub(crate) const MOST_PULSES: usize = 4;
 /// How long the burst along the route takes when a solve ends, in
 /// seconds.
 pub(crate) const FINALE_SECONDS: f32 = 1.0;
@@ -36,13 +36,13 @@ const FINALE_BAND: f32 = 0.15;
 /// How much of the bright colour the middle of that band takes, at strength 1.
 const FINALE_PEAK: f32 = 0.7;
 /// How fast ripples travel, in shares of the canvas's shorter side per second.
-const RIPPLE_SPEED: f32 = 0.4;
+const RIPPLE_SPEED: f32 = 0.2;
 /// How far the shape ripple pushes cells at its crest, as a share of the canvas's shorter side.
-const RIPPLE_PUSH: f32 = 0.01;
+const RIPPLE_PUSH: f32 = 0.006;
 /// The shape ripple never pushes a cell further than this share of a cell.
 const PUSH_CELLS: f32 = 0.35;
 /// How much of the bright accent a ripple's crest gives a cell, at strength 1.
-const RIPPLE_PEAK: f32 = 0.45;
+const RIPPLE_PEAK: f32 = 0.25;
 
 /// How long a newly reached cell keeps its trail, in seconds.
 const TRAIL_SECONDS: f32 = 1.2;
@@ -372,7 +372,7 @@ mod tests {
         let sizes = sizes();
         let base = [20, 20, 30, 255];
         let crest = color_effect(base, [0; 3], [240, 200, 255], 0.0, 1.0, &sizes, Tints::default());
-        assert!(crest[0] > base[0] + 60 && crest[2] > base[2] + 60, "{crest:?}");
+        assert!(crest[0] > base[0] + 40 && crest[2] > base[2] + 40, "{crest:?}");
         assert_eq!(color_effect(base, [0; 3], [240, 200, 255], 0.0, 0.0, &sizes, Tints::default()), base);
     }
 

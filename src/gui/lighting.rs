@@ -14,6 +14,26 @@ pub(super) const MOST_BENT_CELLS: usize = 20_000;
 pub(super) const FADE_SECONDS: f32 = 0.2;
 /// How long they take to go once it ends, in seconds.
 pub(super) const FADE_OUT_SECONDS: f32 = 1.0;
+/// How long the paused newest cell keeps pulsing after a watched run is paused, in seconds: it
+/// keeps starting ripples, popping and breathing the torch, then everything settles.
+pub(super) const PAUSED_PULSE_SECONDS: f32 = 12.0;
+/// How often the paused newest cell pops again, in seconds: slow, well under three a second.
+pub(super) const PAUSED_POP_SECONDS: f32 = 1.0;
+/// How often the torch breathes around the paused newest cell, in times a second.
+const PAUSED_BREATH_HERTZ: f32 = 0.5;
+/// How far the torch eases off between breaths, as a share of its reach into the dark.
+const PAUSED_BREATH_DIP: f32 = 0.25;
+
+/// How strongly the torch shows `since` seconds after a run was paused: breathing gently while
+/// the newest cell pulses, then steady.
+pub(super) fn paused_breath(since: f32) -> f32 {
+    if !(0.0..PAUSED_PULSE_SECONDS).contains(&since) {
+        return 1.0;
+    }
+    let wave = 0.5 - 0.5 * (std::f32::consts::TAU * PAUSED_BREATH_HERTZ * since).cos();
+    1.0 - PAUSED_BREATH_DIP * wave
+}
+
 /// How long a recording goes on after a run for the band along the route, in seconds: the band
 /// itself runs for as long as the route shows.
 pub(super) const FLOW_TAIL_SECONDS: f32 = 3.0;
@@ -419,6 +439,8 @@ pub(super) struct Light {
     /// How much the effects that end with the run show, from 0 to 1, as it starts and ends. The
     /// band along the route, the ripples and the band at the end keep their own time.
     pub(super) fade: f32,
+    /// How strongly the torch shows, from 0 to 1: it breathes for a while after a run is paused.
+    pub(super) breath: f32,
 }
 
 /// How far the effects that end with a run show as it starts and ends, and where their light
@@ -509,7 +531,7 @@ impl Lit<'_> {
     /// background; 1 without the torch.
     pub(super) fn ambient(&self) -> f32 {
         if self.effects.torch() {
-            1.0 - self.light.fade * (1.0 - ambient(&self.sizes))
+            1.0 - self.light.fade * self.light.breath * (1.0 - ambient(&self.sizes))
         } else {
             1.0
         }
