@@ -12,11 +12,13 @@
 - Deps: `cargo tree -p <crate> --depth 1`. API: docs.rs, not registry sources.
 
 ## Output: EXTREMELY MINIMAL
+- Bare minimum words to convey the message: fragments over sentences, no filler, hedges, or restating the question.
 - 1 line, ≤15 words, cap 3. More only if asked or to flag blocker/risk/decision.
 - Done: `done: <file:line> <change>`. Yes/no: answer + ≤10-word reason.
 - No text between tool calls; no preamble, recap, plans, praise, offers, headers, tables, or code already written.
 - Errors: one line + fix. Always report blockers, failed/skipped checks, risky actions.
 - Subagents: file:line + finding, ≤5 lines.
+- Plan saved to a file: reply with its path, a ≤3-line gist and open questions only; never restate its content.
 
 ## Tokens
 - Never open target/, Cargo.lock, ~/.cargo/, *.rlib, logs.
