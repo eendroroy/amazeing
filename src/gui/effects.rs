@@ -51,11 +51,16 @@ const TRAIL_PEAK: f32 = 0.9;
 /// How the trail eases out: under 1, a cell keeps most of its trail for longer, then lets it go.
 const TRAIL_EASE: f32 = 0.6;
 /// How long a newly reached cell takes to grow to full size, in seconds.
-pub(crate) const POP_SECONDS: f32 = 0.3;
+pub(crate) const POP_SECONDS: f32 = 0.6;
 /// How large a newly reached cell starts, at strength 1.
 const POP_FROM: f32 = 0.35;
 /// The smallest a newly reached cell may start, however strong.
 const POP_SMALLEST: f32 = 0.2;
+/// How far a growing cell overshoots before it settles, as a share of how far it grows: a pop
+/// rather than a fade-in.
+const POP_OVERSHOOT: f32 = 1.70158;
+/// The largest a growing cell is drawn, so that it never covers a wall.
+const POP_LARGEST: f32 = 1.06;
 /// How much of its own colour a cell the run has not reached keeps under Reveal, at strength 1.
 const REVEAL_KEPT: f32 = 0.2;
 /// How much of its own colour a cell the run stepped back past keeps under Backtrack, at strength 1.
@@ -232,16 +237,18 @@ pub(crate) fn recent(age: f32) -> bool {
     (0.0..TRAIL_SECONDS.max(POP_SECONDS)).contains(&age)
 }
 
-/// How large a cell reached `age` seconds ago is drawn: small at once, easing out to full size
-/// after [`POP_SECONDS`].
+/// How large a cell reached `age` seconds ago is drawn: small at once, growing a little past full
+/// size (never beyond [`POP_LARGEST`]) and settling at full size after [`POP_SECONDS`].
 pub(crate) fn pop(age: f32, sizes: &Sizes) -> f32 {
     if !(0.0..POP_SECONDS).contains(&age) {
         return 1.0;
     }
     let from = (1.0 - (1.0 - POP_FROM) * sizes.strength).max(POP_SMALLEST);
     let t = age / POP_SECONDS;
-    let eased = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
-    from + (1.0 - from) * eased
+    // Back-out: overshoots, then settles.
+    let rest = t - 1.0;
+    let eased = 1.0 + (POP_OVERSHOOT + 1.0) * rest * rest * rest + POP_OVERSHOOT * rest * rest;
+    (from + (1.0 - from) * eased).min(POP_LARGEST)
 }
 
 /// A cell the run has not reached yet, sunk toward the background as under fog.
@@ -491,6 +498,18 @@ mod tests {
         assert!(pop(0.05, &sizes) > pop(0.0, &sizes));
         assert_eq!(pop(POP_SECONDS, &sizes), 1.0);
         assert!(pop(0.0, &Sizes::new(SIDE, 20.0, 2.0)) >= POP_SMALLEST);
+    }
+
+    #[test]
+    fn pop_overshoots_a_little_and_settles_in_time() {
+        for strength in [0.5, 1.0, 2.0] {
+            let sizes = Sizes::new(SIDE, 20.0, strength);
+            let most = (0..=600).map(|ms| pop(ms as f32 / 1000.0, &sizes)).fold(0.0, f32::max);
+            assert!(most > 1.0 && most <= POP_LARGEST, "{most}");
+            assert_eq!(pop(POP_SECONDS, &sizes), 1.0);
+        }
+        const { assert!(POP_SECONDS >= 0.6 - 1e-6) };
+        const { assert!(crate::gui::lighting::PAUSED_POP_SECONDS > POP_SECONDS) };
     }
 
     #[test]
