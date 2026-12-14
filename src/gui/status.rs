@@ -273,7 +273,7 @@ impl App {
                 pieces.push(Piece::new(Pointer, 3, "route", value, "How far along the route the cell is"));
             }
         }
-        let zoom = format!("{:.0}%", session.canvas.scale() * 100.0);
+        let zoom = format!("{:.0}%", session.canvas.zoom() * 100.0);
         pieces.push(Piece::new(Pointer, 0, "", zoom, "Zoom"));
         pieces
     }

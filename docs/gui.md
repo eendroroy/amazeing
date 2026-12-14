@@ -48,7 +48,8 @@ With the recorder on, a phone shows a chip beside the record button naming the v
 opens the video settings over the maze, with **Done** to close them. While recording the playback row holds Stop,
 Abort and the time, and nothing changes size, so the video's frame stays as it was.
 
-Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again.
+Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again. 100% draws a cell about
+15 points across, whatever the shape, so the zoom in the status row compares across shapes.
 
 ## Tools
 

@@ -294,7 +294,7 @@ Planned for phones (not built): windows as bottom sheets with **Done**, the menu
 |---|---|
 | UI-I1 | Click picks or paints a cell; a click in a gap picks the nearest cell. |
 | UI-I2 | With Start or Goal, a drag pans; with a drawing tool, a drag paints and the right or middle button pans. Strokes sample every 3 points so fast drags leave no gaps. |
-| UI-I3 | Scroll or pinch zooms about the pointer; Fit or `0` fits again and the view follows the window until moved. |
+| UI-I3 | Scroll or pinch zooms about the pointer; Fit or `0` fits again and the view follows the window until moved. The zoom shown is 100% when a typical cell is 14.8 points across, for every shape. |
 
 ### 7.2 Keyboard
 

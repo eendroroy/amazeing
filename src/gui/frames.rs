@@ -600,9 +600,9 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     window.settle(&mut app, 2);
     let (count, thick) = bars(&mut window, &mut app);
     // The view panel may still be settling on its width, so the scale is read from the frame just drawn.
-    let scale = app.session.as_ref().unwrap().canvas.scale();
+    let zoom = app.session.as_ref().unwrap().canvas.zoom();
     assert_eq!(count, expected);
-    assert!((thick - (8.0 * scale).max(1.0)).abs() < 0.01 && thick > thin, "{thin} then {thick} at {scale}");
+    assert!((thick - (8.0 * zoom).max(1.0)).abs() < 0.01 && thick > thin, "{thin} then {thick} at {zoom}");
 
     // A wall cell is drawn as nothing, yet a click on it still edits it.
     go(&mut app, Tab::Build);

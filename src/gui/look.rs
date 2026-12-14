@@ -489,6 +489,11 @@ fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> +
 const SEGMENT_HEIGHT: f32 = 24.0;
 
 /// The window palette's contrast targets for `scheme`, measured, as `docs/themes.md` lists them.
+/// A group's title in a side panel tab: strong text.
+pub(super) fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.label(egui::RichText::new(text).strong())
+}
+
 #[cfg(test)]
 pub(super) fn palette_checks(scheme: &ColorScheme) -> Vec<crate::gui::themes::rules::Check> {
     use crate::gui::themes::rules::Check;
@@ -567,9 +572,4 @@ mod tests {
             }
         }
     }
-}
-
-/// A group's title in a side panel tab: strong text.
-pub(super) fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
-    ui.label(egui::RichText::new(text).strong())
 }

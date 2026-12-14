@@ -687,8 +687,15 @@ impl Canvas {
         self.follow_fit = true;
     }
 
+    #[cfg(test)]
     pub(super) fn scale(&self) -> f32 {
         self.view.scale
+    }
+
+    /// The zoom as people read it: 1 draws a typical cell `CELL_UNIT` points across, whatever the
+    /// shape. Shapes lay out in units of their own, so `scale` alone would differ between them.
+    pub(super) fn zoom(&self) -> f32 {
+        self.view.scale * self.cell_size / CELL_UNIT
     }
 
     /// Where the whole maze is drawn, in a canvas covering `area`.
@@ -1215,12 +1222,12 @@ impl Canvas {
         Some(mesh)
     }
 
-    /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved and
-    /// lit as the light moves and lights its cell.
+    /// A bar `width` points thick at 100% zoom along every thin wall, and at least a point thick,
+    /// moved and lit as the light moves and lights its cell.
     fn build_walls(&self, origin: Pos2, width: f32, lit: Option<&Lit>) -> Mesh {
         let mut mesh = Mesh::default();
         let Some(thin) = &self.thin else { return mesh };
-        let width = (width * self.view.scale).max(1.0);
+        let width = (width * self.zoom()).max(1.0);
         let plain = color(self.scheme.color_block);
         let ambient = lit.map_or(1.0, Lit::ambient);
         for (index, segments) in thin.walls.iter().enumerate() {
@@ -1376,6 +1383,10 @@ fn clip_ears(base: u32, corners: &[Point], indices: &mut Vec<u32>) {
 }
 
 /// How wide a typical cell is: the square root of the cells' mean area.
+/// The typical cell's side, in points, at 100% zoom. A 45 × 56 hexagon maze fits a 1041 × 780
+/// canvas at about 100%.
+pub(super) const CELL_UNIT: f32 = 14.8;
+
 fn typical_size(polygons: &[Vec<Point>]) -> f32 {
     let areas: Vec<f32> = polygons
         .iter()
@@ -1441,6 +1452,26 @@ fn shade(paint: Color32, scheme: &ColorScheme) -> Color32 {
 mod tests {
     use super::*;
     use crate::cli::ArgEffect;
+
+    /// The zoom at which `shape` at `rows` × `cols` fits `area`.
+    fn fitted_zoom(shape: UnitShape, rows: usize, cols: usize, area: Vec2) -> f32 {
+        let mut canvas = Canvas::new(crate::engine::blank_maze(shape, rows, cols, 1.0), &ColorScheme::default());
+        canvas.view = Viewport::fit(canvas.size, area);
+        canvas.zoom()
+    }
+
+    #[test]
+    fn a_hexagon_maze_of_45_by_56_fits_a_typical_canvas_at_about_100_percent() {
+        let zoom = fitted_zoom(UnitShape::Hexagon, 45, 56, vec2(1041.0, 780.0));
+        assert!((0.95..=1.05).contains(&zoom), "{zoom}");
+    }
+
+    #[test]
+    fn a_square_maze_of_the_same_size_fits_at_about_the_same_zoom() {
+        // Today's square unit is not the hexagon's, but 100% means the same cell size.
+        let square = fitted_zoom(UnitShape::Square, 45, 56, vec2(1041.0, 780.0));
+        assert!((0.9..=1.05).contains(&square), "{square}");
+    }
     use crate::gui::effects::{MOST_PULSES, PULSE_GAP};
     use crate::maze::{BLOCK, UnitShape, VOID};
 
@@ -1761,7 +1792,11 @@ mod tests {
         let after = canvas.walls_shape(Pos2::ZERO, &thick, None).unwrap();
         assert!(!Arc::ptr_eq(&before, &after));
         let across = |mesh: &Mesh| mesh.vertices[0].pos.distance(mesh.vertices[3].pos);
-        assert!((across(&before) - walls::WALL_WIDTH).abs() < 0.01 && (across(&after) - 7.0).abs() < 0.01);
+        // Thicknesses are in points at 100% zoom.
+        let zoom = canvas.zoom();
+        assert!(
+            (across(&before) - walls::WALL_WIDTH * zoom).abs() < 0.01 && (across(&after) - 7.0 * zoom).abs() < 0.01
+        );
 
         // A solver's marks change no wall, so the bars on screen are kept.
         let bars = canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap();
