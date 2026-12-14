@@ -191,7 +191,10 @@ mod tests {
         let f = NodeFactory::new(15, 15);
         let s = f.at(7, 7).unwrap();
         crate::maze::generator::dfs(&mut maze, &mut crate::maze::Random::new(1), &[s], &mut None);
-        assert_eq!(crate::maze::cycles::add_sparse_cycles(&mut maze, &mut crate::maze::Random::new(1), 4, &[s]), 4);
+        assert_eq!(
+            crate::maze::cycles::add_sparse_cycles(&mut maze, &mut crate::maze::Random::new(1), 4, &[s], None),
+            4
+        );
         let opens: Vec<Node> = (0..15)
             .flat_map(|r| (0..15).map(move |c| (r, c)))
             .filter_map(|(r, c)| f.at(r, c))

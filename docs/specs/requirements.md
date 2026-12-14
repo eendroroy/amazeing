@@ -71,7 +71,7 @@ line tool and a Rust library.
 | FR-GEN-5 | Without a start, the maze grows from the cell nearest the middle. Without a goal, the goal is the cell farthest from the start. | Must | T |
 | FR-GEN-6 | Generators that head for a goal (`a-star`) ask for one first. | Must | T |
 | FR-GEN-7 | Several starts may be picked; the maze grows from all of them. | Should | T |
-| FR-GEN-8 | **Alternate routes** (0 to 10) limits the routes between the ends besides the first. 0 leaves exactly one. | Should | T |
+| FR-GEN-8 | **Alternate routes** (0 to 10) limits the routes between the ends besides the first. 0 leaves exactly one, or sets no limit with extra loops or braid. A limit holds with extra loops and braid, which then add loops only off the routes and say when that leaves fewer than asked. | Should | T |
 | FR-GEN-9 | **More options** offers extra loops, braid, sparse, terrain share, outline image and per-generator settings. Its title counts the options changed. | Should | M |
 | FR-GEN-10 | A generator that takes a heuristic shows the heuristic picker directly under **Method**. Only heuristics that keep seeds repeatable are offered. | Should | M |
 | FR-GEN-11 | **Generate** shows the result at once; **Watch** shows it being built. | Must | M |

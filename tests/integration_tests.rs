@@ -301,7 +301,7 @@ fn all_simple_paths_finds_alternatives_in_cyclic_maze() {
     let f = NodeFactory::new(15, 15);
     let source = f.at(7, 7).unwrap();
     generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
-    assert!(add_sparse_cycles(&mut maze, &mut Random::new(1), 4, &[source]) > 0);
+    assert!(add_sparse_cycles(&mut maze, &mut Random::new(1), 4, &[source], None) > 0);
 
     let mut found_alternatives = false;
     for row in 0..15 {

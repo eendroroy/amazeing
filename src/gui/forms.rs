@@ -247,22 +247,21 @@ impl CreateForm {
         });
     }
 
-    /// Extra loops and braid add as many routes as they like, so no limit applies with them.
+    /// Whether the routes between the ends are limited. Without Extra loops or Braid they always
+    /// are, to one unless alternates are asked for; with them, only when alternates are asked
+    /// for, and then the loops keep off the routes.
     pub(super) fn limits_routes(&self) -> bool {
-        self.extra_cycles == 0 && self.braid == 0
+        self.alternates > 0 || (self.extra_cycles == 0 && self.braid == 0)
     }
 
     pub(super) fn routes_ui(&mut self, ui: &mut egui::Ui) {
-        let limited = self.limits_routes();
-        ui.add_enabled_ui(limited, |ui| {
-            ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.alternates).range(0..=MAX_ALTERNATES));
-                ui.label("Alternate routes")
-                    .on_hover_text("Up to this many routes besides the first, where the maze has room. 0 leaves one.");
-            });
-        })
-        .response
-        .on_disabled_hover_text("Not limited while Extra loops or Braid is set");
+        ui.horizontal(|ui| {
+            ui.add(egui::DragValue::new(&mut self.alternates).range(0..=MAX_ALTERNATES));
+            ui.label("Alternate routes").on_hover_text(
+                "Up to this many routes besides the first, where the maze has room. 0 leaves one, or no limit with \
+                 Extra loops or Braid. Extra loops and Braid keep off these routes",
+            );
+        });
     }
 
     /// How many of the folded options differ from their defaults.

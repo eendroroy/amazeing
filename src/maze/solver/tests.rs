@@ -491,7 +491,13 @@ fn wall_follower_solves_every_tree_maze_and_stays_valid_with_loops() {
         for cycles in [0, 5] {
             let mut maze = Maze::new(shape, 15, 15, BLOCK);
             crate::maze::generator::dfs(&mut maze, &mut crate::maze::Random::new(1), &[source], &mut None);
-            crate::maze::cycles::add_sparse_cycles(&mut maze, &mut crate::maze::Random::new(1), cycles, &[source]);
+            crate::maze::cycles::add_sparse_cycles(
+                &mut maze,
+                &mut crate::maze::Random::new(1),
+                cycles,
+                &[source],
+                None,
+            );
             for row in (0..15).step_by(3) {
                 for col in (0..15).step_by(4) {
                     let Some(destination) = factory.at(row, col) else { continue };

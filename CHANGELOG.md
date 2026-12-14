@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Alternate routes** works together with **Extra loops** and **Braid**: the routes are set first, then loops and
+  braiding go only where they add no route between the ends. With either set, 0 alternate routes still means no
+  limit. The message row says when the routes left fewer loops or braided dead ends than asked for.
+- Counting the routes between the ends skips loops that hang off them, so it no longer gives up on looped mazes.
+
 ## 0.14.4
 
 ### Added

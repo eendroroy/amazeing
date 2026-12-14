@@ -493,6 +493,32 @@ fn a_maze_without_a_goal_keeps_its_route_limit_to_the_farthest_cell() {
 }
 
 #[test]
+fn a_route_limit_holds_with_extra_loops_and_braid_which_go_elsewhere() {
+    let factory = NodeFactory::new(25, 25);
+    let (source, goal) = (factory.at(0, 0).unwrap(), factory.at(24, 24).unwrap());
+    for limit in [1, 3] {
+        let plain = GenerateOptions {
+            routes: Routes::UpTo(limit),
+            ..generate_options(GeneratorKind::Dfs)
+        };
+        let looped = GenerateOptions {
+            max_extra_cycles: 40,
+            braid: 50,
+            ..plain
+        };
+        let (mut before, mut after) =
+            (Maze::new(UnitShape::Square, 25, 25, BLOCK), Maze::new(UnitShape::Square, 25, 25, BLOCK));
+        generate_maze(&mut before, &[source], Some(goal), &plain);
+        generate_maze(&mut after, &[source], Some(goal), &looped);
+        let routes = crate::maze::cycles::count_routes(&after, source, goal, 20);
+        assert!((1..=usize::from(limit)).contains(&routes), "limit {limit}: {routes} routes");
+        let stats = |maze: &Maze| crate::engine::maze_stats(maze);
+        assert!(stats(&after).dead_ends < stats(&before).dead_ends, "limit {limit}: braided");
+        assert!(stats(&after).loops > stats(&before).loops, "limit {limit}: looped");
+    }
+}
+
+#[test]
 fn guided_generators_make_the_same_mazes_with_every_heuristic() {
     use crate::maze::heuristics::*;
     let heuristics = [

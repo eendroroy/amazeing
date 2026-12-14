@@ -116,7 +116,9 @@ a maze file on the window. However it is opened, a maze opens on the **Solve** t
    route runs from the first start. A new shape or size clears the picks.
 5. Set **Alternate routes** (0 to 10) for how many routes from start to goal there may be besides the first. 0 leaves
    exactly one. A higher number is a limit, not a promise: there are fewer where the maze has no room. With **Extra
-   loops** or **Braid** set under **More options**, no limit applies.
+   loops** or **Braid** set under **More options**, 0 sets no limit; any other number keeps its limit, and the loops
+   and braiding go only where they add no route between the ends: off the routes, in parts that touch them at a
+   single cell. The message row says when that leaves fewer loops or braided dead ends than asked for.
 6. Click **Generate** for the result at once, or **Watch** (`Space`) to see it being built. Generate again as often as
    you like; the app asks first only if unsaved drawing would be lost.
 

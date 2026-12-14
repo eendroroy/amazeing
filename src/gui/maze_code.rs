@@ -227,7 +227,7 @@ pub(super) fn encode(form: &CreateForm, starts: &[Cell], goal: Option<Cell>) -> 
     }
     add("loops", form.extra_cycles.to_string(), form.extra_cycles != usual.extra_cycles);
     add("braid", form.braid.to_string(), form.braid != usual.braid);
-    add("routes", form.alternates.to_string(), form.limits_routes() && form.alternates != usual.alternates);
+    add("routes", form.alternates.to_string(), form.alternates != usual.alternates);
     add("sparse", form.sparse.to_string(), form.sparse != usual.sparse);
     add("terrain", form.terrain.to_string(), form.terrain != usual.terrain);
     parts.join(";")
@@ -351,7 +351,7 @@ mod tests {
         };
         assert_eq!(
             encode(&form, &[(1, 2), (3, 4)], Some((5, 6))),
-            "voronoi-42;41x61;growing-tree;seed=7;start=1,2/3,4;goal=5,6;mix=30;braid=10"
+            "voronoi-42;41x61;growing-tree;seed=7;start=1,2/3,4;goal=5,6;mix=30;braid=10;routes=2"
         );
     }
 

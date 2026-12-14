@@ -143,7 +143,8 @@ fn bench_cycle_addition_small(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 2, &[source]);
+                let added =
+                    amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 2, &[source], None);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -163,7 +164,8 @@ fn bench_cycle_addition_medium(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 5, &[source]);
+                let added =
+                    amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 5, &[source], None);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -183,7 +185,8 @@ fn bench_cycle_addition_large(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 10, &[source]);
+                let added =
+                    amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 10, &[source], None);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -203,7 +206,8 @@ fn bench_cycle_addition_xlarge(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 15, &[source]);
+                let added =
+                    amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 15, &[source], None);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -223,7 +227,8 @@ fn bench_cycle_addition_hexagon(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 8, &[source]);
+                let added =
+                    amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 8, &[source], None);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,
@@ -243,7 +248,8 @@ fn bench_cycle_addition_cairo(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                let added = amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 6, &[source]);
+                let added =
+                    amazeing::maze::cycles::add_sparse_cycles(&mut maze, &mut Random::new(1), 6, &[source], None);
                 black_box((maze, added));
             },
             criterion::BatchSize::LargeInput,

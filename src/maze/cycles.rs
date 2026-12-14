@@ -139,32 +139,86 @@ const COUNT_BUDGET: usize = 200_000;
 
 /// Counts the routes from `source` to `destination` that visit no cell twice, up to `cap`.
 pub(crate) fn count_routes(maze: &Maze, source: Node, destination: Node, cap: usize) -> usize {
+    walk_routes(maze, source, destination, cap, |_| {})
+}
+
+/// The cells on any route from `source` to `destination` that visits no cell twice: with a link
+/// from the goal back to the start, these are the cells that share a block (a part with no single
+/// cell whose loss splits it) with both ends. Empty when the ends are not joined.
+pub(crate) fn route_area(maze: &Maze, source: Node, destination: Node) -> Vec<bool> {
     let (rows, cols) = (maze.rows(), maze.cols());
-    let factory = NodeFactory::new(rows, cols);
     let index = |node: Node| node.row * cols + node.col;
-    let mut links = vec![0; rows * cols];
-    let mut dropped = vec![false; rows * cols];
-    let mut ends = vec![];
-    for node in (0..rows * cols).filter_map(|i| factory.at(i / cols, i % cols)) {
-        if maze[node] == OPEN {
-            links[index(node)] = node.neighbours_open_iter(maze, &maze.unit_shape).count();
-            ends.push(node);
-        }
+    let mut area = vec![false; rows * cols];
+    if source == destination {
+        area[index(source)] = true;
+        return area;
     }
-    // Dead ends lead nowhere, so they are dropped first to keep the search small.
-    ends.retain(|&node| links[index(node)] <= 1);
-    while let Some(node) = ends.pop() {
-        if node == source || node == destination || dropped[index(node)] {
+    let ways = |node: Node| -> Vec<Node> {
+        let mut ways: Vec<Node> = node.neighbours_open_iter(maze, &maze.unit_shape).collect();
+        // The link back that makes every route part of a loop.
+        if node == source {
+            ways.push(destination);
+        } else if node == destination {
+            ways.push(source);
+        }
+        ways
+    };
+    let mut order = vec![0usize; rows * cols];
+    let mut low = vec![0usize; rows * cols];
+    let mut count = 1;
+    let mut cells = vec![source];
+    order[index(source)] = count;
+    low[index(source)] = count;
+    // Each frame: the cell, the cell it came from, and the ways left to try.
+    let mut stack = vec![(source, None, ways(source))];
+    while let Some((node, parent, next)) = stack.last_mut() {
+        let (node, parent) = (*node, *parent);
+        if let Some(next) = next.pop() {
+            let at = index(next);
+            if order[at] == 0 {
+                count += 1;
+                (order[at], low[at]) = (count, count);
+                cells.push(next);
+                stack.push((next, Some(node), ways(next)));
+            } else if Some(next) != parent {
+                low[index(node)] = low[index(node)].min(order[at]);
+            }
             continue;
         }
-        dropped[index(node)] = true;
-        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
-            links[index(next)] = links[index(next)].saturating_sub(1);
-            if links[index(next)] <= 1 {
-                ends.push(next);
+        stack.pop();
+        let Some(parent) = parent else { continue };
+        low[index(parent)] = low[index(parent)].min(low[index(node)]);
+        if low[index(node)] >= order[index(parent)] {
+            // A block ends here: the cells above `node` on the way, `node`, and `parent`.
+            let start = cells.iter().rposition(|&cell| cell == node).expect("node is on the way");
+            let block: Vec<Node> = cells.drain(start..).chain([parent]).collect();
+            if block.contains(&source) && block.contains(&destination) {
+                block.iter().for_each(|&cell| area[index(cell)] = true);
+                return area;
             }
         }
     }
+    area
+}
+
+/// The cells on any route from `source` to `destination` that visits no cell twice, or none when
+/// there are `cap` routes or more, or too many to walk.
+fn route_cells(maze: &Maze, source: Node, destination: Node, cap: usize) -> Option<Vec<bool>> {
+    (count_routes(maze, source, destination, cap) < cap).then(|| route_area(maze, source, destination))
+}
+
+/// Walks the routes from `source` to `destination` that visit no cell twice, handing each to
+/// `found`, up to `cap`; returns how many there were, or `cap` when there are more or too many to walk.
+fn walk_routes(maze: &Maze, source: Node, destination: Node, cap: usize, mut each: impl FnMut(&[Node])) -> usize {
+    let cols = maze.cols();
+    let index = |node: Node| node.row * cols + node.col;
+    // Only cells that lie on some route are walked, so loops hanging off the routes cost nothing.
+    let area = route_area(maze, source, destination);
+    if !area[index(source)] {
+        return 0;
+    }
+    let dropped: Vec<bool> = area.iter().map(|on| !on).collect();
+    let rows = maze.rows();
     let ways = |node: Node, on_way: &[bool]| -> Vec<Node> {
         node.neighbours_open_iter(maze, &maze.unit_shape)
             .filter(|&next| !dropped[index(next)] && !on_way[index(next)])
@@ -189,6 +243,8 @@ pub(crate) fn count_routes(maze: &Maze, source: Node, destination: Node, cap: us
             if found >= cap {
                 return cap;
             }
+            let way: Vec<Node> = stack.iter().map(|(node, _)| *node).chain([destination]).collect();
+            each(&way);
         } else if !on_way[index(next)] {
             on_way[index(next)] = true;
             stack.push((next, ways(next, &on_way)));
@@ -265,11 +321,67 @@ pub fn up_to_routes(maze: &mut Maze, random: &mut Random, source: Node, destinat
     }
 }
 
+/// Keeps loops off the routes between a start and a goal: a loop whose area touches the routes at
+/// one cell adds no route, since a route that went in there would have to leave by the same cell.
+pub struct RouteGuard {
+    cols: usize,
+    /// For each open cell, the route cell its area hangs from; a route cell hangs from itself.
+    /// None for walls and for cells in areas the routes do not reach.
+    anchor: Vec<Option<usize>>,
+}
+
+impl RouteGuard {
+    /// The guard for the routes from `source` to `destination`, or none when there are `cap`
+    /// routes or more, or too many to walk.
+    pub fn new(maze: &Maze, source: Node, destination: Node, cap: usize) -> Option<Self> {
+        let on_route = route_cells(maze, source, destination, cap)?;
+        let (rows, cols) = (maze.rows(), maze.cols());
+        let factory = NodeFactory::new(rows, cols);
+        let mut anchor = vec![None; rows * cols];
+        let mut queue = VecDeque::new();
+        for (index, _) in on_route.iter().enumerate().filter(|(_, on)| **on) {
+            anchor[index] = Some(index);
+            queue.extend(factory.at(index / cols, index % cols));
+        }
+        while let Some(node) = queue.pop_front() {
+            let from = anchor[node.row * cols + node.col];
+            for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+                let at = next.row * cols + next.col;
+                if anchor[at].is_none() {
+                    anchor[at] = from;
+                    queue.push_back(next);
+                }
+            }
+        }
+        Some(Self { cols, anchor })
+    }
+
+    /// Whether opening `wall`, beside the open cells `beside`, keeps the routes as they are: they
+    /// all hang from the same route cell, or none reaches the routes.
+    fn allows(&self, beside: &[Node]) -> bool {
+        let mut anchors = beside.iter().map(|node| self.anchor[node.row * self.cols + node.col]);
+        let Some(first) = anchors.next() else { return true };
+        anchors.all(|anchor| anchor == first)
+    }
+
+    /// Notes `wall` open, beside the open cells `beside`, which [`Self::allows`] allowed.
+    fn open(&mut self, wall: Node, beside: &[Node]) {
+        let first = beside.first().and_then(|node| self.anchor[node.row * self.cols + node.col]);
+        self.anchor[wall.row * self.cols + wall.col] = first;
+    }
+}
+
 /// Add up to `limit` independent cycles, preferring cells that add only one.
 ///
-/// Existing connected components are never joined; `protected` cells are not modified.
-/// Returns the number of cycles added.
-pub fn add_sparse_cycles(maze: &mut Maze, random: &mut Random, limit: usize, protected: &[Node]) -> usize {
+/// Existing connected components are never joined; `protected` cells are not modified; with a
+/// `guard`, no loop adds a route between its ends. Returns the number of cycles added.
+pub fn add_sparse_cycles(
+    maze: &mut Maze,
+    random: &mut Random,
+    limit: usize,
+    protected: &[Node],
+    mut guard: Option<&mut RouteGuard>,
+) -> usize {
     if limit == 0 {
         return 0;
     }
@@ -323,6 +435,12 @@ pub fn add_sparse_cycles(maze: &mut Maze, random: &mut Random, limit: usize, pro
         {
             continue;
         }
+        if let Some(guard) = guard.as_deref_mut() {
+            if !guard.allows(&neighbors) {
+                continue;
+            }
+            guard.open(node, &neighbors);
+        }
         maze[node] = OPEN;
         eligible[index(node)] = false;
         components.union(index(node), index(neighbors[0]));
@@ -345,10 +463,18 @@ pub fn add_sparse_cycles(maze: &mut Maze, random: &mut Random, limit: usize, pro
 
 /// Removes about `percent` of the dead ends by opening a blocked cell beside each, which adds
 /// loops. Separate areas are never joined and `protected` cells are not opened. Some dead ends
-/// have no cell that can be opened, so a high share may not be reached.
-pub fn braid(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Node]) {
+/// have no cell that can be opened, so a high share may not be reached; with a `guard`, no cell
+/// that would add a route between its ends is opened. Returns how many dead ends were asked for
+/// and how many were removed.
+pub fn braid(
+    maze: &mut Maze,
+    random: &mut Random,
+    percent: u8,
+    protected: &[Node],
+    mut guard: Option<&mut RouteGuard>,
+) -> (usize, usize) {
     if percent == 0 {
-        return;
+        return (0, 0);
     }
     let (rows, cols) = (maze.rows(), maze.cols());
     let factory = NodeFactory::new(rows, cols);
@@ -390,6 +516,9 @@ pub fn braid(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Nod
             if open.len() < 2 || open.iter().any(|&node| components.root(index(node)) != area) {
                 continue;
             }
+            if guard.as_deref().is_some_and(|guard| !guard.allows(&open)) {
+                continue;
+            }
             let ends = open.iter().filter(|&&node| is_dead_end(maze, node)).count();
             choices.push((wall, ends, open.len() - 1));
         }
@@ -399,10 +528,15 @@ pub fn braid(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Nod
         };
         choices.retain(|&(_, e, l)| (e, l) == (ends, loops));
         let (wall, ..) = choices[random.below(choices.len())];
+        if let Some(guard) = guard.as_deref_mut() {
+            let open: Vec<Node> = wall.neighbours_open_iter(maze, &maze.unit_shape).collect();
+            guard.open(wall, &open);
+        }
         maze[wall] = OPEN;
         components.union(index(wall), area);
         removed += ends;
     }
+    (wanted, removed.min(wanted))
 }
 
 /// Shortens dead ends until about `percent` of the open cells are walls again, or none is left.
@@ -515,9 +649,9 @@ mod tests {
             crate::maze::generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
             let before = cycle_rank(&maze);
             let original = maze.data.clone();
-            assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 0, &[source]), 0);
+            assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 0, &[source], None), 0);
             assert_eq!(maze.data, original);
-            let added = add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[source]);
+            let added = add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[source], None);
             assert!(added <= 3);
             assert_eq!(cycle_rank(&maze), before + added, "{shape}");
             assert_eq!(maze[source], OPEN);
@@ -532,11 +666,11 @@ mod tests {
         maze[center] = BLOCK;
         maze[f.at(0, 0).unwrap()] = VOID;
         let data = maze.data.clone();
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 10, &[center]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 10, &[center], None), 0);
         assert_eq!(maze.data, data);
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[], None), 0);
         assert_eq!(maze.data, data);
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[]), 3);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[], None), 3);
         assert_eq!(maze[center], OPEN);
     }
 
@@ -547,7 +681,7 @@ mod tests {
             vec![vec![OPEN, BLOCK, OPEN], vec![OPEN, BLOCK, OPEN], vec![OPEN, OPEN, OPEN]],
         );
         let before = cycle_rank(&maze);
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[]), 1);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[], None), 1);
         assert_eq!(cycle_rank(&maze), before + 1);
     }
 
@@ -563,7 +697,7 @@ mod tests {
         let shortcut = factory.at(0, 1).unwrap();
         let other_blocked = factory.at(1, 1).unwrap();
         let original = crate::maze::solver::bfs(&maze, left, right, &mut None);
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[other_blocked]), 1);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[other_blocked], None), 1);
         let alternate = crate::maze::solver::bfs(&maze, left, right, &mut None);
         assert!(alternate.contains(&shortcut));
         assert!(!original.contains(&shortcut));
@@ -579,7 +713,7 @@ mod tests {
     fn a_cell_between_disconnected_components_is_not_opened() {
         let mut maze = Maze::from(UnitShape::Square, vec![vec![OPEN, BLOCK, OPEN]]);
         let before = maze.data.clone();
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[], None), 0);
         assert_eq!(maze.data, before);
     }
 
@@ -589,9 +723,9 @@ mod tests {
         let center = NodeFactory::new(3, 3).at(1, 1).unwrap();
         maze[center] = BLOCK;
         let before = cycle_rank(&maze);
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 2, &[]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 2, &[], None), 0);
         assert_eq!(maze[center], BLOCK);
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[]), 3);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 3, &[], None), 3);
         assert_eq!(cycle_rank(&maze), before + 3);
     }
 
@@ -603,9 +737,63 @@ mod tests {
             maze[center] = BLOCK;
             let increment = center.neighbours_open_iter(&maze, &shape).count() - 1;
             let before = cycle_rank(&maze);
-            assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), increment, &[]), increment, "{shape}");
+            assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), increment, &[], None), increment, "{shape}");
             assert_eq!(cycle_rank(&maze), before + increment, "{shape}");
         }
+    }
+
+    #[test]
+    fn loops_and_braiding_keep_off_the_routes_asked_for() {
+        for shape in UnitShape::ALL {
+            if shape == UnitShape::Penrose {
+                continue;
+            }
+            for seed in 0..2 {
+                let factory = NodeFactory::new(21, 23);
+                let (source, goal) = (factory.at(1, 1).unwrap(), factory.at(19, 21).unwrap());
+                let mut maze = Maze::new(shape, 21, 23, BLOCK);
+                crate::maze::generator::dfs(&mut maze, &mut Random::new(seed), &[source], &mut None);
+                if maze[goal] != OPEN {
+                    continue;
+                }
+                for limit in [1, 3] {
+                    let mut copy = maze.clone();
+                    let random = &mut Random::new(seed);
+                    up_to_routes(&mut copy, random, source, goal, limit);
+                    let routes = count_routes(&copy, source, goal, 50);
+                    let (rank, ends, separate) = (cycle_rank(&copy), dead_ends(&copy), areas(&copy));
+                    let mut guard = RouteGuard::new(&copy, source, goal, limit + 1).expect("few routes");
+                    add_sparse_cycles(&mut copy, random, 30, &[source, goal], Some(&mut guard));
+                    braid(&mut copy, random, 60, &[source, goal], Some(&mut guard));
+                    let label = format!("{shape} seed {seed} limit {limit}");
+                    assert_eq!(count_routes(&copy, source, goal, 50), routes, "{label}: the routes stay");
+                    assert!(cycle_rank(&copy) > rank, "{label}: loops were added");
+                    assert!(dead_ends(&copy) < ends, "{label}: dead ends were braided");
+                    assert_eq!(areas(&copy), separate, "{label}: no areas joined");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_guard_refuses_a_wall_between_two_route_cells_and_allows_one_off_the_route() {
+        // A straight corridor along the top row, and a pocket hanging from its middle.
+        let factory = NodeFactory::new(5, 7);
+        let mut maze = Maze::new(UnitShape::Square, 5, 7, BLOCK);
+        let at = |row, col| factory.at(row, col).unwrap();
+        for col in 0..7 {
+            maze[at(0, col)] = OPEN;
+        }
+        for (row, col) in [(1, 3), (2, 3), (2, 4), (2, 5)] {
+            maze[at(row, col)] = OPEN;
+        }
+        let guard = RouteGuard::new(&maze, at(0, 0), at(0, 6), 2).unwrap();
+        // (1, 5) lies between the pocket and the route cell (0, 5): it would add a route.
+        assert!(!guard.allows(&[at(0, 5), at(2, 5)]));
+        // (1, 4) lies between the pocket and the route cell (0, 4) it does not hang from.
+        assert!(!guard.allows(&[at(0, 4), at(1, 3), at(2, 4)]));
+        // A wall touching only the pocket and the cell it hangs from closes a loop off the route.
+        assert!(guard.allows(&[at(0, 3), at(2, 4)]));
     }
 
     fn dead_ends(maze: &Maze) -> usize {
@@ -640,12 +828,12 @@ mod tests {
             let (before, separate) = (dead_ends(&maze), areas(&maze));
 
             let mut unchanged = maze.clone();
-            braid(&mut unchanged, &mut Random::new(1), 0, &[]);
+            braid(&mut unchanged, &mut Random::new(1), 0, &[], None);
             assert_eq!(unchanged.data, maze.data);
 
             let braided = |percent| {
                 let mut copy = maze.clone();
-                braid(&mut copy, &mut Random::new(1), percent, &sources);
+                braid(&mut copy, &mut Random::new(1), percent, &sources, None);
                 assert_eq!(areas(&copy), separate, "{shape} {percent}%");
                 for (old, new) in maze.data.iter().flatten().zip(copy.data.iter().flatten()) {
                     assert!(old == new || (*old, *new) == (BLOCK, OPEN));
@@ -663,7 +851,7 @@ mod tests {
     #[test]
     fn empty_mazes_have_no_candidates() {
         let mut maze = Maze::new(UnitShape::Square, 0, 0, BLOCK);
-        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 4, &[]), 0);
+        assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 4, &[], None), 0);
     }
 
     #[test]
@@ -673,8 +861,8 @@ mod tests {
         crate::maze::generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
         let mut first = maze.clone();
         let mut second = maze;
-        let a = add_sparse_cycles(&mut first, &mut Random::new(42), 3, &[source]);
-        let b = add_sparse_cycles(&mut second, &mut Random::new(42), 3, &[source]);
+        let a = add_sparse_cycles(&mut first, &mut Random::new(42), 3, &[source], None);
+        let b = add_sparse_cycles(&mut second, &mut Random::new(42), 3, &[source], None);
         assert_eq!(a, b);
         assert_eq!(first.data, second.data);
     }

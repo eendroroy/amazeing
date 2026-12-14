@@ -1,6 +1,7 @@
 use crate::engine::catalog::{Carving, Search};
 use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind, farthest_from};
 use crate::maze::Trace;
+use crate::maze::cycles::RouteGuard;
 use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
@@ -48,10 +49,22 @@ impl GenerateOptions {
     }
 }
 
-fn braid_requested(maze: &mut Maze, random: &mut Random, sources: &[Node], destination: Option<Node>, percent: u8) {
+/// Braids about `percent` of the dead ends, saying so when the routes kept fewer from it.
+fn braid_requested(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+    destination: Option<Node>,
+    percent: u8,
+    guard: Option<&mut RouteGuard>,
+) -> Option<String> {
     let mut protected = sources.to_vec();
     protected.extend(destination);
-    crate::maze::cycles::braid(maze, random, percent, &protected);
+    let guarded = guard.is_some();
+    let (wanted, removed) = crate::maze::cycles::braid(maze, random, percent, &protected, guard);
+    (guarded && removed < wanted).then(|| {
+        format!("Braided {removed} of the {wanted} dead ends asked for; the rest would add routes between the ends.")
+    })
 }
 
 fn thin_requested(maze: &mut Maze, random: &mut Random, sources: &[Node], destination: Option<Node>, percent: u8) {
@@ -101,14 +114,20 @@ fn add_requested_cycles(
     sources: &[Node],
     destination: Option<Node>,
     limit: usize,
+    guard: Option<&mut RouteGuard>,
 ) -> Option<String> {
     if limit == 0 {
         return None;
     }
     let mut protected = sources.to_vec();
     protected.extend(destination);
-    let added = crate::maze::cycles::add_sparse_cycles(maze, random, limit, &protected);
-    (added < limit).then(|| format!("Added {added} of {limit} extra loops; the maze has no room for more."))
+    let why = if guard.is_some() {
+        "more would add routes between the ends"
+    } else {
+        "the maze has no room for more"
+    };
+    let added = crate::maze::cycles::add_sparse_cycles(maze, random, limit, &protected, guard);
+    (added < limit).then(|| format!("Added {added} of {limit} extra loops; {why}."))
 }
 
 /// Solves, showing each step to `steps`.
@@ -235,20 +254,33 @@ async fn generate_with(
         Routes::AsMade => None,
         Routes::UpTo(_) => sources.first().and_then(|&source| farthest_from(maze, source)),
     });
-    let notes = add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles);
-    braid_requested(maze, random, sources, destination, options.braid);
-    thin_requested(maze, random, sources, destination, options.sparse);
-    if let (Some(&source), Some(goal)) = (sources.first(), destination) {
-        match options.routes {
-            Routes::AsMade => {}
-            Routes::UpTo(limit) => crate::maze::cycles::up_to_routes(maze, random, source, goal, limit.into()),
+    let ends = sources.first().copied().zip(destination);
+    let mut notes = vec![];
+    match (options.routes, ends) {
+        (Routes::UpTo(limit), Some((source, goal))) => {
+            // The routes first; then loops and braiding only where they add no route.
+            let limit = usize::from(limit);
+            thin_requested(maze, random, sources, destination, options.sparse);
+            crate::maze::cycles::up_to_routes(maze, random, source, goal, limit);
+            let looped = options.max_extra_cycles > 0 || options.braid > 0;
+            if looped {
+                if let Some(mut guard) = RouteGuard::new(maze, source, goal, limit + 1) {
+                    let limit = options.max_extra_cycles;
+                    notes.extend(add_requested_cycles(maze, random, sources, destination, limit, Some(&mut guard)));
+                    notes.extend(braid_requested(maze, random, sources, destination, options.braid, Some(&mut guard)));
+                } else {
+                    notes.push("Too many routes to keep loops off them; no loops or braiding added.".to_owned());
+                }
+            }
+        }
+        _ => {
+            notes.extend(add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles, None));
+            braid_requested(maze, random, sources, destination, options.braid, None);
+            thin_requested(maze, random, sources, destination, options.sparse);
         }
     }
     scatter_terrain(maze, options.seed, options.terrain);
-    Outcome {
-        goal: destination,
-        notes: notes.into_iter().collect(),
-    }
+    Outcome { goal: destination, notes }
 }
 
 /// Generates in one go.
