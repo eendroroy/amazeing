@@ -19,6 +19,8 @@
 - Errors: one line + fix. Always report blockers, failed/skipped checks, risky actions.
 - Subagents: file:line + finding, ≤5 lines.
 - Plan saved to a file: reply with its path, a ≤3-line gist and open questions only; never restate its content.
+- Plan implemented: one line per commit (`<hash> <subject>`), then only deviations from the plan, skipped or
+  untested items, and failed checks, one line each. No per-part summaries, no restating the plan.
 
 ## Tokens
 - Never open target/, Cargo.lock, ~/.cargo/, *.rlib, logs.
