@@ -2,7 +2,7 @@
 
 use super::{look, pickers};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
-use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
+use crate::engine::{DEFAULT_WEIGHT, Level, MAX_WEIGHT, TRIES};
 use crate::engine::{
     GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, blank_maze, load_mask,
 };
@@ -139,6 +139,8 @@ pub(super) struct CreateForm {
     pub(super) mask: String,
     /// A PNG carried by a preset, used while `mask` is empty.
     pub(super) mask_data: Option<Vec<u8>>,
+    /// The difficulty to try seeds for while the seed is not kept; none for any.
+    pub(super) difficulty: Option<Level>,
 }
 
 impl Default for CreateForm {
@@ -161,6 +163,7 @@ impl Default for CreateForm {
             keep_seed: false,
             mask: String::new(),
             mask_data: None,
+            difficulty: None,
         }
     }
 }
@@ -244,6 +247,26 @@ impl CreateForm {
             }
             ui.label("Seed");
             ui.checkbox(&mut self.keep_seed, "Keep");
+        });
+        ui.horizontal(|ui| {
+            let title = |level: Option<Level>| level.map_or("Any", Level::title);
+            ui.add_enabled_ui(!self.keep_seed, |ui| {
+                egui::ComboBox::from_id_salt("difficulty")
+                    .selected_text(title(self.difficulty))
+                    .show_ui(ui, |ui| {
+                        for level in
+                            [None, Some(Level::Easy), Some(Level::Medium), Some(Level::Hard), Some(Level::Expert)]
+                        {
+                            ui.selectable_value(&mut self.difficulty, level, title(level));
+                        }
+                    })
+                    .response
+                    .on_hover_text(format!(
+                        "Tries up to {TRIES} seeds for a maze this hard to walk from the start to the goal"
+                    ))
+                    .on_disabled_hover_text("Keep uses the seed as it is");
+            });
+            ui.label("Difficulty");
         });
     }
 

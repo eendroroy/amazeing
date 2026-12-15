@@ -224,7 +224,7 @@ Shapes, generators, solvers and heuristics show as titles: the id's words capita
 Headed groups, top to bottom: **Maze** (Shape picker with pictures, grouped as Regular, Bricks and weaves, Tilings, Pentagons and duals, Round and
 irregular · Size, rows × columns, then **Fill**) ·
 **Method** (grouped picker: Carving, Guided, Walks, Rooms: square, Cellular: square, Labyrinths; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
-Seed with **Keep**) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse) · **Ground** (Terrain,
+Seed with **Keep**, then **Difficulty**: Any, Easy, Medium, Hard, Expert, off while Keep is ticked) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse) · **Ground** (Terrain,
 Outline: **Choose…** opens a PNG file dialog, then **Remove** and the file name, cut short to fit) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.
 Main buttons: **Generate**, **Watch**.
 
@@ -275,6 +275,7 @@ Effects, top to bottom:
 | UI-B2 | Phone playback row: record dot, video chip (recorder on), Pause/Resume, Back, Step, Reset as icons, speed slider. No watched time, message or hint; those go to the status row. |
 | UI-B3 | Every playback button's tooltip names its key. Disabled ones say why. |
 | UI-B4 | Status row: an error in the error colour, or a notice, takes the whole row; otherwise pieces by rank, the least useful giving way first when short. |
+| UI-B5 | Once a made maze has both ends, the status row shows **difficulty** as level and score, such as `Hard 55`. |
 
 ## 6. Windows, menus and pop-ups
 

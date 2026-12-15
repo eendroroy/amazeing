@@ -1,6 +1,6 @@
 use crate::app::common::{exit_with, load_maze, resolve_node};
 use crate::cli::ReportArgs;
-use crate::engine::{DEFAULT_WEIGHT, SolveOptions, SolveReport, maze_stats, ratio, solve_report};
+use crate::engine::{DEFAULT_WEIGHT, SolveOptions, SolveReport, maze_stats, rate, ratio, solve_report};
 
 pub(super) fn run(args: ReportArgs) {
     let maze = load_maze(&args.maze);
@@ -43,6 +43,9 @@ pub(super) fn run(args: ReportArgs) {
     println!("solution share {:.1}%", 100.0 * ratio(solution.cells, stats.open));
     println!("solution turns {}", solution.turns);
     println!("branches       {}", solution.branches);
+    if let Some(difficulty) = rate(&maze, start, goal) {
+        println!("difficulty     {difficulty}");
+    }
 }
 
 fn describe(report: &SolveReport) -> String {

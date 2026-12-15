@@ -185,7 +185,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -h --output --shape --rows --cols --generator --seed --colors --help"
+            opts="-o -C -h --output --shape --rows --cols --generator --seed --difficulty --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -217,6 +217,10 @@ _amazeing() {
                     ;;
                 --seed)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --difficulty)
+                    COMPREPLY=($(compgen -W "easy medium hard expert" -- "${cur}"))
                     return 0
                     ;;
                 --colors)

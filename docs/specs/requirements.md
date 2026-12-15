@@ -81,6 +81,7 @@ line tool and a Rust library.
 | FR-GEN-14 | While a build is watched, playing or paused, its settings lock: the Build form, **Generate**, presets, opening a maze or code, and the drawing tools are disabled, with the reason, until the build ends or **Reset**. A build drawn with **Generate** never locks them. | Should | T |
 | FR-GEN-15 | The app shows shapes, generators, solvers and heuristics by title (`Octagon Square`, `A Star`, `BFS`, `IDA Star`); the CLI, maze codes, presets and file names keep the ids. | Should | T |
 | FR-GEN-16 | A **Labyrinths** group offers historic labyrinths, each one path with no junctions from the edge to the centre: `classical` (square and circular grids), `chartres` (circular grids, 26 rings or more) and `roman` (square grids). Each says which shape and least size it needs when greyed out. A start off the path is joined to it by a short spur. | Should | T |
+| FR-GEN-17 | **Difficulty** (Any, Easy, Medium, Hard, Expert) tries up to 32 seeds for a maze of that level from the start to the goal or farthest cell, keeps the closest with a notice when none reaches it, and puts the seed found in **Seed** and the maze code. It is off while **Keep** is ticked, and kept in presets. | Should | T |
 
 ### 3.3 Drawing and editing
 
@@ -108,6 +109,7 @@ line tool and a Rust library.
 | FR-SOL-8 | **Show every path** draws all routes that do not repeat a cell, up to **Path limit**, and says when it stopped early. | May | T |
 | FR-SOL-9 | **Heatmap** colours cells by the order they were reached or by their distance from the start. | Should | T |
 | FR-SOL-10 | `ida-star` gives up after 100,000 steps instead of running on. | Should | T |
+| FR-SOL-11 | Once a made maze has both ends, the status row shows the walk's difficulty, 0 to 100 and Easy, Medium, Hard or Expert, from branching off a shortest route, dead-end depth, the share of cells off the route, size and turns. A corridor or labyrinth walked end to end is Easy. | Should | T |
 
 ### 3.5 Comparing solvers
 
@@ -175,6 +177,7 @@ line tool and a Rust library.
 | FR-CLI-5 | `export` draws SVG, PNG or GIF, chosen by the output's extension, with optional thin walls and effects. | Must | T |
 | FR-CLI-6 | Every command exits non-zero with a message for an invalid argument, an unreadable file, a closed cell, no route, or an output that is the maze itself. | Must | T |
 | FR-CLI-7 | Shell completions can be generated. | May | D |
+| FR-CLI-8 | `report` prints the difficulty; `generate --difficulty LEVEL` seeks a maze of that level and prints its seed and difficulty. | Should | T |
 
 ### 3.10 Browser version
 

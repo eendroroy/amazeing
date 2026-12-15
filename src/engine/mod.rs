@@ -2,6 +2,7 @@
 
 mod blank;
 mod catalog;
+mod difficulty;
 mod dispatch;
 mod generation;
 mod heat;
@@ -21,6 +22,7 @@ pub(crate) use blank::blank_maze;
 pub(crate) use blank::middle_cell;
 pub(crate) use blank::start_cell;
 pub(crate) use catalog::{generator_groups, solver_groups};
+pub(crate) use difficulty::{Difficulty, Level, TRIES, rate, seek};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use dispatch::solve_maze;
 pub(crate) use dispatch::{DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze};

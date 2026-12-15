@@ -8,7 +8,7 @@ use super::menus::Window;
 use super::pickers;
 use super::race::{MAX_LANES, Race};
 use super::{App, Discard, Tab};
-use crate::engine::{SolveReport, SolverKind, blank_maze, ratio, solve_report, start_cell};
+use crate::engine::{SolveReport, SolverKind, TRIES, blank_maze, ratio, seek, solve_report, start_cell};
 use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
@@ -379,7 +379,26 @@ impl App {
         {
             return;
         }
-        let options = self.forms.create.next_options();
+        let mut options = self.forms.create.next_options();
+        if let Some(level) = self.forms.create.difficulty.filter(|_| !self.forms.create.keep_seed)
+            && options
+                .generator
+                .refusal(&session.canvas.maze, session.selection.sources.len())
+                .is_none()
+        {
+            let (sources, goal) = (&session.selection.sources, session.selection.destination);
+            if let Some(sought) = seek(&session.canvas.maze, sources, goal, &options, level, TRIES) {
+                (options.seed, self.forms.create.seed) = (sought.seed, sought.seed);
+                if !sought.hit {
+                    self.prompts.notice = Some(format!(
+                        "No {} maze in {TRIES} seeds with these settings; this one is {} {}.",
+                        level.title().to_lowercase(),
+                        sought.difficulty.level.title(),
+                        sought.difficulty.score
+                    ));
+                }
+            }
+        }
         // A code only for a plain grid: an outline or drawn walls are not in it.
         let create = &self.forms.create;
         let plain = create.mask.trim().is_empty()

@@ -75,6 +75,9 @@ struct Preset {
     keep_seed: bool,
     #[serde(default)]
     heatmap: Option<String>,
+    /// The difficulty new mazes are sought for; missing from presets saved before it, and for any.
+    #[serde(default)]
+    difficulty: Option<String>,
     /// The mask image itself, in hexadecimal, so a preset is complete on its own.
     #[serde(default)]
     mask_png: Option<String>,
@@ -197,6 +200,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         seed: create.seed,
         keep_seed: create.keep_seed,
         heatmap: solve.heatmap.as_ref().map(name_of),
+        difficulty: create.difficulty.as_ref().map(name_of),
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
     write_bytes(path, text.as_bytes()).map_err(|e| format!("could not save '{}': {e}", path.display()))
@@ -230,6 +234,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         keep_seed: preset.keep_seed,
         mask: String::new(),
         mask_data: preset.mask_png.as_deref().map(from_hex).transpose().map_err(invalid)?,
+        difficulty: preset.difficulty.as_deref().map(parse).transpose().map_err(invalid)?,
     };
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,
@@ -293,6 +298,7 @@ mod tests {
             sparse: 15,
             terrain: 20,
             mix: 80,
+            difficulty: Some(crate::engine::Level::Hard),
             seed: u32::MAX,
             keep_seed: true,
             ..Default::default()

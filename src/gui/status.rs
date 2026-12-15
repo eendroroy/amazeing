@@ -3,7 +3,7 @@
 //! pieces give way first; hovering any piece says what it is.
 
 use super::App;
-use crate::engine::MazeStats;
+use crate::engine::{Difficulty, MazeStats};
 use crate::maze::{BLOCK, OPEN, Terrain};
 use eframe::egui;
 
@@ -90,7 +90,13 @@ pub(super) fn clock(seconds: f32) -> String {
 
 impl App {
     /// The status row. `stats` describes the shown maze, when it is made and not being built.
-    pub(super) fn status_row(&self, ui: &mut egui::Ui, cell: Option<(usize, usize)>, stats: Option<MazeStats>) {
+    pub(super) fn status_row(
+        &self,
+        ui: &mut egui::Ui,
+        cell: Option<(usize, usize)>,
+        stats: Option<MazeStats>,
+        difficulty: Option<Difficulty>,
+    ) {
         if let Some(error) = &self.prompts.error {
             let text = egui::RichText::new(error).color(ui.visuals().error_fg_color);
             ui.add(egui::Label::new(text).truncate()).on_hover_text(error);
@@ -116,7 +122,7 @@ impl App {
                 return;
             }
         }
-        let pieces = self.status_pieces(cell, stats);
+        let pieces = self.status_pieces(cell, stats, difficulty);
         let font = egui::TextStyle::Body.resolve(ui.style());
         let measure = |text: &str| {
             ui.painter()
@@ -167,7 +173,12 @@ impl App {
     }
 
     /// Everything the status could show, in order within each zone.
-    fn status_pieces(&self, cell: Option<(usize, usize)>, stats: Option<MazeStats>) -> Vec<Piece> {
+    fn status_pieces(
+        &self,
+        cell: Option<(usize, usize)>,
+        stats: Option<MazeStats>,
+        difficulty: Option<Difficulty>,
+    ) -> Vec<Piece> {
         use Zone::{Maze, Pointer, Run};
         let Some(session) = &self.session else { return vec![] };
         let maze = &session.canvas.maze;
@@ -180,6 +191,15 @@ impl App {
         )];
         if let Some(seed) = session.seed {
             pieces.push(Piece::new(Maze, 4, "seed", seed.to_string(), "The seed that made this maze"));
+        }
+        if let Some(difficulty) = difficulty {
+            pieces.push(Piece::new(
+                Maze,
+                3,
+                "difficulty",
+                format!("{} {}", difficulty.level.title(), difficulty.score),
+                "How hard the walk from the start to the goal is, from 0 to 100",
+            ));
         }
         if let Some(stats) = stats {
             pieces.push(Piece::new(

@@ -276,6 +276,27 @@ cells, and loops counts the independent cycles. **Corridor** is the average leng
 open neighbours. **Solution** is the length of a shortest route in cells, **Solution %** its share of the open cells,
 **Turns** the places where it changes heading by more than 30 degrees, and **Branches** the openings leading off it.
 
+### Difficulty
+
+A walk from a start to a goal is rated from 0 to 100 and given a level. The score weighs, each capped at 1:
+
+| Part | Measure | Weight |
+|---|---|---:|
+| Branching | openings off a shortest route per cell of it, over 0.8 | 30% |
+| Depth | mean steps from a dead end off the route to the nearest junction, over 8 | 25% |
+| Hidden | share of the open cells off the route | 15% |
+| Size | ln(open cells) over ln(2500) | 20% |
+| Turns | turns per cell of the route, over 0.8 | 10% |
+
+Levels: **Easy** below 47, **Medium** 47 to 52, **Hard** 53 to 59, **Expert** 60 and up. These are the quartiles of every
+generator's scores on square, hexagon, triangle and circular grids of 10, 25 and 50 (seed 3, from the middle to the
+farthest cell), so each level holds about a quarter of them. Which generator is used moves the score the most: `dfs`,
+`spiral` and the labyrinths rate low, `prim`, `bfs` and `drunkards-walk` high; size raises every one. A labyrinth walked
+from one end of its path to the other is Easy; started part way, the rest of the path counts as a deep wrong turn.
+
+Asking for a difficulty tries up to 32 seeds, the first being the one given, and keeps the first maze of that level, or
+the closest if none is. The maze and its code keep the seed found, so it makes the same maze again.
+
 ## Options after generating
 
 - **Extra loops** opens blocked cells inside an already connected area, to make alternative routes. `0` changes

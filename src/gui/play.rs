@@ -458,4 +458,29 @@ mod tests {
         assert!(slow_and_straight.beats(&fast_and_lost));
         assert!(Best { seconds: 20.0, score: 1.0 }.beats(&slow_and_straight));
     }
+
+    #[test]
+    fn a_maze_sought_for_a_difficulty_is_rated_so_and_its_code_makes_it_again() {
+        let mut app = app();
+        (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 21, 21);
+        app.forms.create.generator = crate::engine::GeneratorKind::Prim;
+        app.forms.create.difficulty = Some(crate::engine::Level::Hard);
+        app.new_grid();
+        app.generate_maze(false);
+        let session = app.session.as_mut().unwrap();
+        let rating = session.maze_difficulty().expect("ends and a made maze");
+        if app.prompts.notice.is_none() {
+            assert_eq!(rating.level, crate::engine::Level::Hard);
+        }
+        let seed = session.seed.unwrap();
+        assert_eq!(app.forms.create.seed, seed, "the found seed is the form's");
+        let code = app.maze_code().unwrap().to_owned();
+        assert!(code.contains(&format!("seed={seed}")), "{code}");
+
+        // Kept seeds are used as they are.
+        app.forms.create.keep_seed = true;
+        app.forms.create.seed = 1;
+        app.generate_maze(false);
+        assert_eq!(app.session.as_ref().unwrap().seed, Some(1));
+    }
 }

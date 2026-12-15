@@ -1662,7 +1662,10 @@ impl App {
 
         if let Some(rect) = status {
             let stats = self.session.as_mut().and_then(Session::maze_stats);
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.status_row(ui, pointed.hovered, stats));
+            let difficulty = self.session.as_mut().and_then(Session::maze_difficulty);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                self.status_row(ui, pointed.hovered, stats, difficulty)
+            });
         }
         if self.race.as_ref().is_some_and(|race| race.is_running() && !race.paused) {
             ui.ctx().request_repaint();
@@ -1799,7 +1802,7 @@ mod tests {
                 app.windows(ui.ctx());
                 app.side_panel(ui);
                 app.playback(ui);
-                app.status_row(ui, Some((0, 0)), None);
+                app.status_row(ui, Some((0, 0)), None, None);
                 app.shortcuts(ui);
             });
         }
@@ -2283,7 +2286,7 @@ mod tests {
             egui::__run_test_ui(|ui| {
                 let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(room, 40.0));
                 ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
-                    app.status_row(ui, Some((0, 0)), stats);
+                    app.status_row(ui, Some((0, 0)), stats, None);
                     width = ui.min_rect().width();
                 });
             });

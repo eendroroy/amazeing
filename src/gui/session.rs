@@ -3,8 +3,9 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::{
-    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Outcome, Progress, Selection, SolveOptions,
-    SolveReport, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats, solve_report,
+    Difficulty, GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Outcome, Progress, Selection,
+    SolveOptions, SolveReport, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats, rate,
+    solve_report,
 };
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::{Canvas, Pin};
@@ -104,6 +105,8 @@ pub(super) struct Session {
     pub(super) view: RunView,
     /// Cached statistics of the maze; cleared when it changes.
     stats: Option<MazeStats>,
+    /// The cached rating of the walk between the ends it was worked out for; cleared when the maze changes.
+    difficulty: Option<((Node, Node), Option<Difficulty>)>,
     /// The seed that made the maze; none for a maze opened, drawn or changed by hand.
     pub(super) seed: Option<u32>,
     /// How the maze was made, to make it again for a GIF; none once it is changed by hand.
@@ -133,6 +136,7 @@ impl Session {
             editor: Editor::default(),
             view: RunView::default(),
             stats: None,
+            difficulty: None,
             seed: None,
             recipe: None,
             message: None,
@@ -278,6 +282,22 @@ impl Session {
         }
     }
 
+    /// How hard the walk between the picked ends is, once there is a made maze and both ends.
+    pub(super) fn maze_difficulty(&mut self) -> Option<Difficulty> {
+        if self.draft || self.is_running() {
+            return None;
+        }
+        let ends = self.selection.endpoints()?;
+        match self.difficulty {
+            Some((rated, difficulty)) if rated == ends => difficulty,
+            _ => {
+                let difficulty = rate(&self.canvas.maze, ends.0, ends.1);
+                self.difficulty = Some((ends, difficulty));
+                difficulty
+            }
+        }
+    }
+
     /// Statistics of the maze, once there is one.
     pub(super) fn maze_stats(&mut self) -> Option<MazeStats> {
         if self.draft {
@@ -341,6 +361,7 @@ impl Session {
         self.canvas.set_cell((row, col), value);
         self.canvas.set_terrain((row, col), terrain);
         self.stats = None;
+        self.difficulty = None;
         self.seed = None;
         self.recipe = None;
         self.unsaved = true;
@@ -407,6 +428,7 @@ impl Session {
         }
         self.stop();
         self.stats = None;
+        self.difficulty = None;
         self.recipe = None;
         self.unsaved = true;
         self.editor.edited = true;
@@ -570,6 +592,7 @@ impl Session {
         let made_for = outcome.goal;
         self.canvas.finish_maze(maze);
         self.stats = None;
+        self.difficulty = None;
         self.view.owed = 0;
         self.view.history.clear();
         // An end the maze could not reach stays a wall, and cannot be solved from.

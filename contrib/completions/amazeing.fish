@@ -152,6 +152,10 @@ classical\t''
 chartres\t''
 roman\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l difficulty -d 'Try up to 32 seeds, from --seed on, for a maze of this difficulty, walked from the middle to the farthest cell' -r -f -a "easy\t''
+medium\t''
+hard\t''
+expert\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help'
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l start -r

@@ -26,7 +26,7 @@ amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal
   or **Solve** and **Watch**) at the left end, then pause, **< Back**, **Step >**, reset, speed, how long the run has been watched and messages
   (each button's key is in its tooltip), ending with the hint, what the current tool will do; when the row is short
   the hint is cut, and hovering it shows it whole. The status row below gives the shape and size, the seed behind a
-  generated maze, its dead ends and loops, then the step of a watched run or the solve's route, visited cells, cost
+  generated maze, the [difficulty](algorithms.md#difficulty) of the walk between the picked ends, its dead ends and loops, then the step of a watched run or the solve's route, visited cells, cost
   and time (or, after a race, the finishing order). At its right end are the cell under the pointer (as
   `row,column`, counted from 0), what it is (open, wall, mud or water and its cost), whether it is the start or goal,
   how far along the route it is, and the zoom. When the row is short the least useful pieces give way first; hover
@@ -114,7 +114,10 @@ presets and recording file names keep too.
    about three cells may stay closed. It applies at the next **Generate**.
 
    **Seed** shows the number behind the last maze. Tick **Keep** (or type a seed) to build the same maze again from
-   the same shape, size, settings and sources; otherwise each generation draws a new seed.
+   the same shape, size, settings and sources; otherwise each generation draws a new seed. **Difficulty** (Any,
+   Easy, Medium, Hard, Expert; off while **Keep** is ticked) tries up to 32 seeds for a maze of that
+   [difficulty](algorithms.md#difficulty) from the start to the goal (or the farthest cell), and says so when none
+   reached it. The seed found goes into **Seed** and the maze code.
 4. Pick a start with the **Start** tool and a goal with the **Goal** tool (or `Shift`+click), or leave them to the app.
    Without a start, the maze grows from the cell nearest the middle. Without a goal, the goal is the cell farthest from
    the start once the maze is made, and making the maze again chooses it again. Only `a-star`, which heads for its

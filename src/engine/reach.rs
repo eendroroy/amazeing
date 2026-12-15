@@ -28,6 +28,24 @@ pub(crate) fn farthest_from(maze: &Maze, from: Node) -> Option<Node> {
     reachable(maze, from, &mut seen).last().copied().filter(|&goal| goal != from)
 }
 
+/// Steps from every open cell to `to`; none for a cell that cannot reach it.
+pub(crate) fn distances(maze: &Maze, to: Node) -> Vec<Option<usize>> {
+    let index = |node: Node| node.row * maze.cols() + node.col;
+    let mut distance = vec![None; maze.rows() * maze.cols()];
+    distance[index(to)] = Some(0);
+    let mut queue = VecDeque::from([to]);
+    while let Some(node) = queue.pop_front() {
+        let here = distance[index(node)].unwrap_or_default();
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            if distance[index(next)].is_none() {
+                distance[index(next)] = Some(here + 1);
+                queue.push_back(next);
+            }
+        }
+    }
+    distance
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -76,7 +76,7 @@ fn generate_repeats_a_seed_and_report_prints_numbers() {
     let reported = folder.run(&["report", "a.maze", "--start", &start, "--goal", &end, "--solver", "bfs"]);
     assert!(reported.status.success(), "{}", text(&reported.stderr));
     let report = text(&reported.stdout);
-    for label in ["path cells", "shortest", "cells visited", "time", "dead ends", "junctions"] {
+    for label in ["path cells", "shortest", "cells visited", "time", "dead ends", "junctions", "difficulty"] {
         assert!(report.contains(label), "{report}");
     }
     assert!(!report.contains("heuristic"), "bfs uses none: {report}");
@@ -193,4 +193,24 @@ fn mistakes_are_explained_without_writing_files() {
     fails(&["build", "--rows", "5", "--cols", "5", "--start", "0,0", "--goal", "5,5"], "outside");
     fails(&["compare"], "compare");
     fails(&["export", "split.maze", "-o", "split.maze"], "maze file itself");
+}
+
+#[test]
+fn generate_seeks_a_difficulty_and_its_seed_makes_the_maze_again() {
+    let folder = Folder::new("difficulty");
+    let run = |output: &str, extra: &[&str]| {
+        let mut args = vec!["generate", "--rows", "21", "--cols", "21", "--generator", "prim", "-o", output];
+        args.extend(extra);
+        folder.run(&args)
+    };
+    let sought = run("a.maze", &["--seed", "5", "--difficulty", "hard"]);
+    assert!(sought.status.success(), "{}", text(&sought.stderr));
+    let out = text(&sought.stdout);
+    let mut lines = out.lines();
+    let seed = lines.next().unwrap().trim_start_matches("seed ").to_owned();
+    let rated = lines.next().unwrap();
+    assert!(rated.starts_with("difficulty ") && rated.ends_with(')'), "{out}");
+    assert!(run("b.maze", &["--seed", &seed]).status.success());
+    assert_eq!(folder.read("a.maze"), folder.read("b.maze"));
+    assert!(!run("c.maze", &["--difficulty", "impossible"]).status.success());
 }

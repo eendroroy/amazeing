@@ -1,9 +1,9 @@
 //! Play: someone walks the maze from the start to the goal, one cell at a time. Clock-free; the
 //! front end keeps the time.
 
+use super::reach::distances;
 use crate::geometry::cell_layout;
 use crate::maze::{Maze, Node, OPEN};
-use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
 
 /// What one hint costs, in moves, in the score.
@@ -155,24 +155,6 @@ impl Play {
         sight[self.index(self.goal)] = true;
         sight
     }
-}
-
-/// Steps from every open cell to `to`; none for a cell that cannot reach it.
-fn distances(maze: &Maze, to: Node) -> Vec<Option<usize>> {
-    let index = |node: Node| node.row * maze.cols() + node.col;
-    let mut distance = vec![None; maze.rows() * maze.cols()];
-    distance[index(to)] = Some(0);
-    let mut queue = VecDeque::from([to]);
-    while let Some(node) = queue.pop_front() {
-        let here = distance[index(node)].unwrap_or_default();
-        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
-            if distance[index(next)].is_none() {
-                distance[index(next)] = Some(here + 1);
-                queue.push_back(next);
-            }
-        }
-    }
-    distance
 }
 
 #[cfg(test)]

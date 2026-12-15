@@ -1,4 +1,4 @@
-use crate::engine::{GeneratorKind, SolverKind};
+use crate::engine::{GeneratorKind, Level, SolverKind};
 use crate::maze::UnitShape;
 use clap::builder::Styles;
 use clap::builder::styling::Color::Ansi;
@@ -155,6 +155,10 @@ pub struct GenerateArgs {
     /// Repeat a maze: the same seed and settings give the same result
     #[clap(long)]
     pub seed: Option<u32>,
+
+    /// Try up to 32 seeds, from --seed on, for a maze of this difficulty, walked from the middle to the farthest cell
+    #[clap(long, value_enum)]
+    pub difficulty: Option<Level>,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]

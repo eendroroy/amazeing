@@ -66,6 +66,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --cols 'Columns of the area to cover'
             cand --generator 'generator'
             cand --seed 'Repeat a maze: the same seed and settings give the same result'
+            cand --difficulty 'Try up to 32 seeds, from --seed on, for a maze of this difficulty, walked from the middle to the farthest cell'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand -h 'Print help'

@@ -213,7 +213,13 @@ fn presets_with_extreme_values_are_refused_or_make_a_maze() {
         ("shape = ", "shape = \"voronoi-0\" #"),
     ];
     // An outline picture that is not hex, or not a picture.
-    let outlines = ["mask_png = \"zz\"\n", "mask_png = \"89504e470d0a1a0a\"\n", "mask_png = \"\"\n"];
+    let outlines = [
+        "mask_png = \"zz\"\n",
+        "mask_png = \"89504e470d0a1a0a\"\n",
+        "mask_png = \"\"\n",
+        "difficulty = \"impossible\"\n",
+        "difficulty = \"expert\"\n",
+    ];
     let texts = changes
         .iter()
         .map(|&(from, to)| {

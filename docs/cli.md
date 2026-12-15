@@ -95,17 +95,20 @@ goal, such as `a-star`, is made with `build`.
 | `--shape <NAME>` | Cell shape (default `square`); for `circular` the smaller of rows and cols is about the width |
 | `--generator <NAME>` | Generator (default `dfs`) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
+| `--difficulty <LEVEL>` | `easy`, `medium`, `hard` or `expert`: try up to 32 seeds, from `--seed` on, for a maze of that [difficulty](algorithms.md#difficulty), walked from the middle to the farthest cell; prints `difficulty <SCORE> (<LEVEL>)` after the seed, and a note on standard error when no seed reached it |
 
 ```sh
 amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maze
+amazeing generate --rows 31 --cols 31 --generator prim --difficulty expert --output hard.maze
 ```
 
 ## `report`
 
 Solves a maze file and prints the cells in the route and in a shortest route, the cells the solver visited (for
 `dead-end-filling`, the cells it filled in), the time of one solve, and the maze's open cells, dead ends, junctions,
-loops and average corridor length, with the shortest route's share of the open cells, turns and branches.
-[Algorithms](algorithms.md#texture) defines these measures.
+loops and average corridor length, with the shortest route's share of the open cells, turns and branches, and the
+walk's [difficulty](algorithms.md#difficulty) as `<SCORE> (<LEVEL>)`. [Algorithms](algorithms.md#texture) defines
+these measures.
 
 | Option | Meaning |
 |---|---|

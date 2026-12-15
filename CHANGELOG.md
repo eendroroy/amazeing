@@ -8,6 +8,10 @@
   or tap a neighbouring cell, on every shape. **Hint** (`H`) lights the next cell of a shortest route and counts as 5
   moves; **Fog** (`F`) hides what you have not seen. The panel shows time, moves, shortest route and a score; a maze
   with a maze code keeps its best result between runs.
+- **Difficulty**: a walk from start to goal is rated 0 to 100 and Easy, Medium, Hard or Expert, from branching off the
+  shortest route, dead-end depth, cells off the route, size and turns. The status row and `report` show it. The Build
+  form's **Difficulty** and `generate --difficulty` try up to 32 seeds for a maze of that level; the seed found goes
+  into the maze code. Presets keep the choice.
 - `scripts/check.sh` runs the CI checks locally: format, clippy for the native and browser builds, tests and a
   benchmark run, and names every step that failed. It warns when the local clippy is older than the latest stable.
   `--fast` skips the tests and benchmarks.

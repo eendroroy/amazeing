@@ -1598,6 +1598,7 @@ fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
     window.settle(&mut app, 2);
     let texts = window.texts(&mut app);
     assert!(texts.iter().any(|(text, ..)| text == "Play"), "Solve offers Play");
+    assert!(texts.iter().any(|(text, ..)| text == "difficulty"), "the status row rates the walk");
     app.start_play(window.time);
     let start = app.game.as_ref().unwrap().play.position();
 
