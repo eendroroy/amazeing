@@ -1,3 +1,12 @@
+## graphify-rs
+
+This project has a graphify-rs knowledge graph at /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/.
+
+Rules:
+- Before answering architecture or codebase questions, read /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/GRAPH_REPORT.md for god nodes and community structure
+- If /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/wiki/index.md exists, navigate it instead of reading raw files
+- After modifying code files in this session, run `graphify-rs build --path . --output /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729 --no-llm --update` to keep the graph current (fast, AST-only, ~2-5s)
+
 ## Search
 - `rg` only (no `grep -r`, `find`, `fd`, `ls -R`). Files: `rg --files -g '<glob>' <path> | head -n 30`.
 - Locate `rg -l`, count `rg -c`, show `rg -n -m 5 -M 200 'pat' <path> | head -n 30`. `-F` literal, `-w` word, `-C 3` context.
