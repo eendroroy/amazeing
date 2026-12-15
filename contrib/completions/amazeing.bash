@@ -81,7 +81,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__build)
-            opts="-C -h --shape --rows --cols --generator --seed --start --goal --routes --watch --colors --help"
+            opts="-C -h --shape --wrap --rows --cols --generator --seed --start --goal --routes --watch --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -89,6 +89,10 @@ _amazeing() {
             case "${prev}" in
                 --shape)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --wrap)
+                    COMPREPLY=($(compgen -W "none horizontal both" -- "${cur}"))
                     return 0
                     ;;
                 --rows)
@@ -185,7 +189,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -h --output --shape --rows --cols --generator --seed --difficulty --colors --help"
+            opts="-o -C -h --output --shape --wrap --rows --cols --generator --seed --difficulty --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -201,6 +205,10 @@ _amazeing() {
                     ;;
                 --shape)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --wrap)
+                    COMPREPLY=($(compgen -W "none horizontal both" -- "${cur}"))
                     return 0
                     ;;
                 --rows)

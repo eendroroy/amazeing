@@ -23,7 +23,7 @@ pub(super) fn run(args: ReportArgs) {
         exit_with(&format!("{} found no path from --start to --goal{there}", args.solver));
     }
     let guided = args.solver.row().heuristic;
-    if guided && !args.heuristic.safe_on(&maze.unit_shape) {
+    if guided && !args.heuristic.safe_for(&maze) {
         eprintln!(
             "note: {} may overestimate on {}, so the route may not be the cheapest",
             args.heuristic, maze.unit_shape

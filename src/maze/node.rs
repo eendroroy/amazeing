@@ -1,19 +1,28 @@
 use crate::maze::penrose::Penrose;
 use crate::maze::voronoi::Voronoi;
+use crate::maze::wrap::{Wrap, along};
 use crate::maze::{BLOCK, Maze, OPEN, UnitShape, circular};
 use crate::util::IsDivisible;
 use std::cmp::Ordering;
+use std::hash::{Hash, Hasher};
 use std::ops::{Add, Sub};
 
 #[derive(Debug, Copy, Clone)]
 pub struct NodeFactory {
     pub rows: usize,
     pub cols: usize,
+    /// Which edges join; the nodes made here step across them.
+    pub wrap: Wrap,
 }
 
 impl NodeFactory {
     pub fn new(rows: usize, cols: usize) -> Self {
-        Self { rows, cols }
+        Self { rows, cols, wrap: Wrap::None }
+    }
+
+    /// Nodes of a grid whose edges join as `wrap` says.
+    pub fn wrapped(rows: usize, cols: usize, wrap: Wrap) -> Self {
+        Self { rows, cols, wrap }
     }
 
     pub fn at(&self, row: usize, col: usize) -> Option<Node> {
@@ -25,35 +34,60 @@ impl NodeFactory {
                 col,
                 rows: self.rows,
                 cols: self.cols,
+                wrap: self.wrap,
             })
         }
     }
 }
 
-#[derive(Default, Debug, Copy, Clone, PartialOrd, PartialEq, Eq, Hash, Ord)]
+/// A cell of a grid. Two nodes are the same cell when their place and grid size match; whether
+/// the grid wraps only decides where their steps lead.
+#[derive(Default, Debug, Copy, Clone)]
 pub struct Node {
     pub row: usize,
     pub col: usize,
     rows: usize,
     cols: usize,
+    wrap: Wrap,
+}
+
+impl Node {
+    fn key(&self) -> (usize, usize, usize, usize) {
+        (self.row, self.col, self.rows, self.cols)
+    }
+}
+
+impl PartialEq for Node {
+    fn eq(&self, other: &Self) -> bool {
+        self.key() == other.key()
+    }
+}
+
+impl Eq for Node {}
+
+impl Hash for Node {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.key().hash(state);
+    }
+}
+
+impl PartialOrd for Node {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Node {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.key().cmp(&other.key())
+    }
 }
 
 impl Add<(usize, usize)> for Node {
     type Output = Option<Self>;
 
     fn add(self, (dr, dc): (usize, usize)) -> Self::Output {
-        let row = self.row + dr;
-        let col = self.col + dc;
-        if row >= self.rows || col >= self.cols {
-            None
-        } else {
-            Some(Node {
-                row,
-                col,
-                rows: self.rows,
-                cols: self.cols,
-            })
-        }
+        self.offset(dr as isize, dc as isize)
     }
 }
 
@@ -61,15 +95,7 @@ impl Sub<(usize, usize)> for Node {
     type Output = Option<Self>;
 
     fn sub(self, (dr, dc): (usize, usize)) -> Self::Output {
-        if self.row < dr || self.col < dc {
-            None
-        } else {
-            Some(Self {
-                row: self.row - dr,
-                col: self.col - dc,
-                ..self
-            })
-        }
+        self.offset(-(dr as isize), -(dc as isize))
     }
 }
 
@@ -133,13 +159,14 @@ impl Node {
     }
 
     fn offset(self, dr: isize, dc: isize) -> Option<Self> {
-        let row = self.row.checked_add_signed(dr)?;
-        let col = self.col.checked_add_signed(dc)?;
-        if row >= self.rows || col >= self.cols {
-            None
-        } else {
-            Some(Self { row, col, ..self })
-        }
+        let row = along(self.row, dr, self.rows, self.wrap.rows())?;
+        let col = along(self.col, dc, self.cols, self.wrap.columns())?;
+        Some(Self { row, col, ..self })
+    }
+
+    /// Which edges of its grid join.
+    pub fn wrap(&self) -> Wrap {
+        self.wrap
     }
 
     fn lookup(self, offsets: &[(isize, isize)]) -> [Option<Node>; 8] {

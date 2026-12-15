@@ -1,7 +1,7 @@
 //! Cuts a blank grid to the shape of a black and white picture.
 
 use crate::geometry::{factory_for, perimeter_inset};
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, VOID};
+use crate::maze::{BLOCK, Maze, Node, VOID};
 use image::RgbaImage;
 use std::collections::VecDeque;
 use std::path::Path;
@@ -22,7 +22,7 @@ fn is_dark(mask: &RgbaImage, x: f32, y: f32) -> bool {
 
 /// Connected groups of blank cells, each as a list of cells.
 fn regions(maze: &Maze) -> Vec<Vec<Node>> {
-    let factory = NodeFactory::new(maze.rows(), maze.cols());
+    let factory = maze.factory();
     let mut seen = vec![false; maze.rows() * maze.cols()];
     let index = |node: Node| node.row * maze.cols() + node.col;
     let mut found = vec![];

@@ -1,6 +1,6 @@
 use crate::cli::{ColorScheme, SolveCoordinate};
 use crate::file::load_maze_from_file;
-use crate::maze::{Maze, Node, NodeFactory, OPEN};
+use crate::maze::{Maze, Node, OPEN};
 use std::path::Path;
 
 /// Load a maze, or exit with a readable message when the file is unusable.
@@ -25,20 +25,12 @@ pub(super) fn resolve_node(
     let Some(coordinate) = coordinate else {
         return Ok(None);
     };
-    let node = NodeFactory::new(maze.rows(), maze.cols())
-        .at(coordinate.row, coordinate.col)
-        .ok_or_else(|| {
-            clap::Error::raw(
-                clap::error::ErrorKind::ValueValidation,
-                format!(
-                    "{flag} {},{} is outside the {}x{} maze",
-                    coordinate.row,
-                    coordinate.col,
-                    maze.rows(),
-                    maze.cols()
-                ),
-            )
-        })?;
+    let node = maze.factory().at(coordinate.row, coordinate.col).ok_or_else(|| {
+        clap::Error::raw(
+            clap::error::ErrorKind::ValueValidation,
+            format!("{flag} {},{} is outside the {}x{} maze", coordinate.row, coordinate.col, maze.rows(), maze.cols()),
+        )
+    })?;
     if maze[node] != OPEN {
         return Err(clap::Error::raw(
             clap::error::ErrorKind::ValueValidation,
@@ -51,6 +43,7 @@ pub(super) fn resolve_node(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::maze::NodeFactory;
     use crate::maze::{BLOCK, UnitShape, VOID};
 
     #[test]

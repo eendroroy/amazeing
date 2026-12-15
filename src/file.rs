@@ -1,4 +1,4 @@
-use crate::maze::{BLOCK, Maze, MazeData, NodeFactory, OPEN, Terrain, UnitShape, VOID};
+use crate::maze::{BLOCK, Maze, MazeData, OPEN, Terrain, UnitShape, VOID};
 use std::fmt::Write;
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs;
@@ -54,7 +54,7 @@ pub(crate) fn maze_text(maze: &Maze) -> String {
         let _ = write!(text, " {key}={value}");
     }
     text.push('\n');
-    let node_factory = NodeFactory::new(maze.rows(), maze.cols());
+    let node_factory = maze.factory();
 
     for r in 0..maze.rows() {
         for c in 0..maze.cols() {

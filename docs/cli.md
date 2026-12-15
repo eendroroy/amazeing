@@ -44,6 +44,7 @@ made, as **Generate** does; with fewer, the window waits for you to pick them.
 | Option | Meaning |
 |---|---|
 | `--shape <NAME>` | Cell shape; without it the last one used |
+| `--wrap <WRAP>` | `none`, `horizontal` (left and right edges join: a cylinder) or `both` (a torus), for square, hexagon and triangle grids; without it the last one used. See [wrapped grids](algorithms.md#wrapped-grids) |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 |
 | `--generator <NAME>` | `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk` ([limits](algorithms.md#generators)) |
 | `--seed <N>` | Repeat a maze: the same seed and settings give the same result |
@@ -93,6 +94,7 @@ goal, such as `a-star`, is made with `build`.
 | `-o`, `--output <FILE>` | Maze file to write (required); an existing file is replaced |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 (required) |
 | `--shape <NAME>` | Cell shape (default `square`); for `circular` the smaller of rows and cols is about the width |
+| `--wrap <WRAP>` | `none` (default), `horizontal` (left and right edges join: a cylinder) or `both` (a torus); square, hexagon and triangle grids, at least 4 columns, and on a torus at least 4 rows, a whole number of the shape's row pattern (2 for hexagons, 4 for triangle rows as laid out). See [wrapped grids](algorithms.md#wrapped-grids) |
 | `--generator <NAME>` | Generator (default `dfs`) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
 | `--difficulty <LEVEL>` | `easy`, `medium`, `hard` or `expert`: try up to 32 seeds, from `--seed` on, for a maze of that [difficulty](algorithms.md#difficulty), walked from the middle to the farthest cell; prints `difficulty <SCORE> (<LEVEL>)` after the seed, and a note on standard error when no seed reached it |
@@ -100,6 +102,7 @@ goal, such as `a-star`, is made with `build`.
 ```sh
 amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maze
 amazeing generate --rows 31 --cols 31 --generator prim --difficulty expert --output hard.maze
+amazeing generate --shape hexagon --rows 40 --cols 60 --wrap both --output torus.maze
 ```
 
 ## `report`

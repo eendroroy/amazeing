@@ -4,7 +4,7 @@ use super::cycles::Components;
 use super::helper::{emit_step, validate_node};
 use super::random::Random;
 use super::types::{Trace, Tracer};
-use super::{BLOCK, Maze, Node, NodeFactory, OPEN, VOID};
+use super::{BLOCK, Maze, Node, OPEN, VOID};
 use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
 use std::collections::{HashMap, VecDeque};
 
@@ -42,7 +42,7 @@ pub(crate) async fn cellular_impl(maze: &mut Maze, random: &mut Random, sources:
         return;
     }
     let (rows, cols) = (maze.rows(), maze.cols());
-    let factory = NodeFactory::new(rows, cols);
+    let factory = maze.factory();
     let cells: Vec<Node> = (0..rows * cols)
         .filter_map(|i| factory.at(i / cols, i % cols))
         .filter(|&node| maze[node] != VOID)

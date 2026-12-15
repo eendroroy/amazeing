@@ -1,5 +1,5 @@
 use crate::maze::node::Node;
-use crate::maze::{Grid, MazeData, OPEN, Terrain, UnitShape, VOID};
+use crate::maze::{Grid, MazeData, NodeFactory, OPEN, Terrain, UnitShape, VOID, Wrap};
 use std::collections::BTreeMap;
 use std::ops::{Index, IndexMut};
 
@@ -20,9 +20,46 @@ impl Maze {
             shape: self.unit_shape,
             rows: self.rows(),
             cols: self.cols(),
+            wrap: self.wrap(),
         }
     }
+
+    /// Which edges join, from the `wrap` setting; a flat grid without it, or with a value no
+    /// longer valid for its shape and size.
+    pub fn wrap(&self) -> Wrap {
+        let wrap = self
+            .settings
+            .get(WRAP_KEY)
+            .and_then(|value| value.parse().ok())
+            .unwrap_or_default();
+        match Wrap::refusal(wrap, self.unit_shape, self.rows(), self.cols()) {
+            None => wrap,
+            Some(_) => Wrap::None,
+        }
+    }
+
+    /// Joins the edges as `wrap` says; a flat grid keeps no setting.
+    pub fn set_wrap(&mut self, wrap: Wrap) {
+        if wrap == Wrap::None {
+            self.settings.remove(WRAP_KEY);
+        } else {
+            self.settings.insert(WRAP_KEY.to_owned(), wrap.to_string());
+        }
+    }
+
+    /// `node` as this maze makes it, so its steps cross the maze's joined edges.
+    pub fn own(&self, node: Node) -> Node {
+        self.factory().at(node.row, node.col).unwrap_or(node)
+    }
+
+    /// Makes the nodes of this maze, which step across its joined edges.
+    pub fn factory(&self) -> NodeFactory {
+        NodeFactory::wrapped(self.rows(), self.cols(), self.wrap())
+    }
 }
+
+/// The setting in a maze file that names its joined edges.
+pub const WRAP_KEY: &str = "wrap";
 
 impl Maze {
     pub fn new(unit_shape: UnitShape, rows: usize, cols: usize, default: i8) -> Self {

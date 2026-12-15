@@ -414,7 +414,7 @@ pub(crate) async fn hunt_and_kill_impl(maze: &mut Maze, random: &mut Random, sou
 
     let mut parent: HashMap<Node, Node> = HashMap::new();
     let (rows, cols) = (maze.rows(), maze.cols());
-    let factory = crate::maze::NodeFactory::new(rows, cols);
+    let factory = maze.factory();
 
     let walk_from = async |maze: &mut Maze, random: &mut Random, start: Node, parent: &mut HashMap<Node, Node>| {
         let mut current = start;

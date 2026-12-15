@@ -35,6 +35,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Solve them** with 27 solvers, from simple wall followers to A* with smart heuristics, and see the route at once.
 - **Play them yourself**: walk from start to goal by keys, clicks or taps, with hints, fog and a best score per maze.
 - **Rate the difficulty** of a maze, or ask for an Easy, Medium, Hard or Expert one.
+- **Wrap the grid** into a cylinder or a torus: passages leave one edge and come back at the other.
 - **Race up to nine solvers** side by side, or overlay two searches to see where they differ.
 - **Watch every step**: pause, step forward or back, change speed, and add effects such as torches, trails and ripples.
 - **Draw your own**: paint walls, passages, mud and water by hand, with undo and redo.

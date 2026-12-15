@@ -1,6 +1,6 @@
 use crate::app::common::exit_with;
 use crate::cli::GenerateArgs;
-use crate::engine::{GenerateOptions, TRIES, blank_maze, generate_maze, middle_cell, seek};
+use crate::engine::{GenerateOptions, TRIES, generate_maze, middle_cell, seek, wrapped_blank};
 use crate::file::dump_maze_to_file;
 use crate::maze::Random;
 use crate::maze::heuristics::Heuristic;
@@ -8,7 +8,8 @@ use crate::maze::node::WeightDirection;
 
 pub(super) fn run(args: GenerateArgs) {
     let seed = args.seed.unwrap_or_else(Random::fresh_seed);
-    let mut maze = blank_maze(args.shape, args.rows as usize, args.cols as usize, 1.0);
+    let mut maze = wrapped_blank(args.shape, args.rows as usize, args.cols as usize, args.wrap, 1.0)
+        .unwrap_or_else(|refusal| exit_with(&format!("--wrap {}: {refusal}", args.wrap)));
     let Some(source) = middle_cell(&maze) else {
         exit_with("the grid is too small to hold a maze");
     };

@@ -33,6 +33,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         }
         &'amazeing;build'= {
             cand --shape 'A cell shape, such as square, hexagon or deltoidal'
+            cand --wrap 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle'
             cand --rows 'Rows of the area to cover'
             cand --cols 'Columns of the area to cover'
             cand --generator 'generator'
@@ -43,8 +44,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --watch 'Watch the maze being made'
-            cand -h 'Print help'
-            cand --help 'Print help'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
         }
         &'amazeing;solve'= {
             cand --start 'Zero-based ROW,COL cell to start from'
@@ -62,6 +63,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -o 'Maze file to write'
             cand --output 'Maze file to write'
             cand --shape 'A cell shape, such as square, hexagon or deltoidal'
+            cand --wrap 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle'
             cand --rows 'Rows of the area to cover'
             cand --cols 'Columns of the area to cover'
             cand --generator 'generator'
@@ -69,8 +71,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --difficulty 'Try up to 32 seeds, from --seed on, for a maze of this difficulty, walked from the middle to the farthest cell'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
-            cand -h 'Print help'
-            cand --help 'Print help'
+            cand -h 'Print help (see more with ''--help'')'
+            cand --help 'Print help (see more with ''--help'')'
         }
         &'amazeing;report'= {
             cand --start 'start'

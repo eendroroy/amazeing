@@ -8,7 +8,7 @@ use super::menus::Window;
 use super::pickers;
 use super::race::{MAX_LANES, Race};
 use super::{App, Discard, Tab};
-use crate::engine::{SolveReport, SolverKind, TRIES, blank_maze, ratio, seek, solve_report, start_cell};
+use crate::engine::{SolveReport, SolverKind, TRIES, ratio, seek, solve_report, start_cell};
 use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
@@ -21,7 +21,7 @@ const WATCHED: &str = "…";
 const WATCHED_HINT: &str = "Shown when this solver's run ends";
 
 /// What makes one blank grid differ from another.
-pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize);
+pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize, crate::maze::Wrap);
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -280,6 +280,7 @@ impl App {
             self.forms.create.cols,
             self.forms.create.mask.trim().to_owned(),
             self.forms.create.mask_data.as_ref().map_or(0, Vec::len),
+            self.forms.create.wrap_here(),
         )
     }
 
@@ -403,7 +404,8 @@ impl App {
         let create = &self.forms.create;
         let plain = create.mask.trim().is_empty()
             && create.mask_data.is_none()
-            && session.canvas.maze.data == blank_maze(create.shape, create.rows, create.cols, 1.0).data;
+            && crate::engine::wrapped_blank(create.shape, create.rows, create.cols, create.wrap_here(), 1.0)
+                .is_ok_and(|blank| session.canvas.maze.data == blank.data);
         let code = plain.then(|| {
             let starts: Vec<_> = session.selection.sources.iter().map(|node| (node.row, node.col)).collect();
             let goal = session.selection.destination.map(|node| (node.row, node.col));
@@ -536,7 +538,7 @@ impl App {
     }
 
     pub(super) fn solve_tab(&mut self, ui: &mut egui::Ui) {
-        let shape = self.session.as_ref().map(|s| s.canvas.maze.unit_shape);
+        let shape = self.session.as_ref().map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap()));
         let mut changed = self.forms.solve.solver_ui(ui, shape);
         let mut removed = None;
         for (index, contender) in self.forms.compare.iter_mut().enumerate() {

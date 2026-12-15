@@ -92,7 +92,7 @@ pub(crate) async fn loop_erased_walk_impl(maze: &mut Maze, random: &mut Random, 
     const LONGEST_WALK: usize = 2_000;
 
     let (rows, cols) = (maze.rows(), maze.cols());
-    let factory = crate::maze::NodeFactory::new(rows, cols);
+    let factory = maze.factory();
     let cells: Vec<Node> = (0..rows)
         .flat_map(|row| (0..cols).map(move |col| (row, col)))
         .filter_map(|(row, col)| factory.at(row, col))
@@ -270,10 +270,7 @@ pub(crate) async fn drunkards_walk_impl(maze: &mut Maze, random: &mut Random, so
     if sources.is_empty() {
         return;
     }
-    let eligible = factory_cells(maze.rows(), maze.cols())
-        .into_iter()
-        .filter(|&node| maze[node] == BLOCK)
-        .count();
+    let eligible = factory_cells(maze).into_iter().filter(|&node| maze[node] == BLOCK).count();
     let target = (eligible * 2 / 5).max(1);
     let mut parent: HashMap<Node, Node> = HashMap::new();
     let mut opened = 0;

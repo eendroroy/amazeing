@@ -47,6 +47,7 @@ fn prepare_build(args: BuildArgs) -> Prepared {
     }
     let launch = BuildLaunch {
         shape: args.shape,
+        wrap: args.wrap,
         rows,
         cols,
         generator: args.generator,

@@ -17,6 +17,17 @@
   `--fast` skips the tests and benchmarks.
 - Tests that open mangled maze files, random maze codes and presets with extreme values on every shape: each is
   refused with a message or opens, draws and solves.
+- **Wrap**: square, hexagon and triangle grids can join their left and right edges (a cylinder) or all four (a torus),
+  from the Build form's **Wrap**, `build --wrap` and `generate --wrap`. Passages cross the seam; thin walls stay open
+  there and play and turn counts take the short way round. The maze file keeps `wrap=` beside the shape, and maze codes
+  and presets keep it. Generators with a limit (the room generators, such as binary tree and sidewinder, and the
+  labyrinths) are greyed out on a wrapped one, and only heuristics that count steps (`dijkstra`, `auto`, `geometric`,
+  `landmarks`) are safe there; `auto` and `geometric` fall back to `dijkstra`.
+
+### Breaking
+
+- `Grid` and `NodeFactory` gained a public `wrap` field, so code that builds them field by field must name it; use
+  `NodeFactory::new` or `Maze::factory`, which make nodes that step across a maze's joined edges.
 
 ## 0.14.5
 

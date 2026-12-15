@@ -194,7 +194,7 @@ impl Landmarks {
     /// The landmarks in `kept` made for `maze`, or new ones, kept newest last.
     fn kept_or_made(kept: &mut Vec<Arc<Landmarks>>, maze: &Maze) -> Option<Arc<Landmarks>> {
         let (rows, cols) = (maze.rows(), maze.cols());
-        let factory = NodeFactory::new(rows, cols);
+        let factory = maze.factory();
         let cells: Vec<i8> = maze.data.iter().flatten().copied().collect();
         let costs: Vec<u32> = (0..rows * cols)
             .map(|cell| factory.at(cell / cols, cell % cols).map_or(1, |node| maze.cost(node)))
@@ -349,7 +349,7 @@ struct Passages {
 impl Passages {
     fn of(maze: &Maze, cells: &[i8]) -> Self {
         let cols = maze.cols();
-        let factory = NodeFactory::new(maze.rows(), cols);
+        let factory = maze.factory();
         let mut starts = Vec::with_capacity(cells.len() + 1);
         let mut found = Vec::with_capacity(cells.len() * 3);
         for (cell, &kind) in cells.iter().enumerate() {

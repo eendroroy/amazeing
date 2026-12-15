@@ -89,6 +89,9 @@ presets and recording file names keep too.
    rows and columns; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
    seed**, which moves its cells. A `penrose` grid is a ragged patch of rhombi; it
    gets a little over twice the columns, to cover the same area.
+   **Wrap** joins the grid's edges for square, hexagon and triangle grids: **Cylinder** joins left and right,
+   **Torus** all four, so passages leave one edge and come back at the other ([wrapped grids](algorithms.md#wrapped-grids)).
+   A size that cannot wrap is refused with a message, and generators that need a flat grid are greyed out.
 2. Choose a **Method**. The list is grouped, and those that cannot work on the grid are greyed, with the reason:
 
    | Generator | Extra settings (indented under the generator in **Method**) |

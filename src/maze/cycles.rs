@@ -1,4 +1,4 @@
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Random};
+use crate::maze::{BLOCK, Maze, Node, OPEN, Random};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
@@ -40,7 +40,7 @@ impl Components {
 /// `banned`, where an open cell is free and a wall costs one to open.
 fn cheapest_way(maze: &Maze, source: Node, destination: Node, banned: &[Node]) -> Option<Vec<Node>> {
     let (rows, cols) = (maze.rows(), maze.cols());
-    let factory = NodeFactory::new(rows, cols);
+    let factory = maze.factory();
     let index = |node: Node| node.row * cols + node.col;
     let mut cost = vec![usize::MAX; rows * cols];
     let mut from = vec![None; rows * cols];
@@ -264,7 +264,7 @@ pub fn up_to_routes(maze: &mut Maze, random: &mut Random, source: Node, destinat
         return;
     };
     let (rows, cols) = (maze.rows(), maze.cols());
-    let factory = NodeFactory::new(rows, cols);
+    let factory = maze.factory();
     let index = |node: Node| node.row * cols + node.col;
     // Where along the first route each cell hangs.
     let mut anchor = vec![None; rows * cols];
@@ -336,7 +336,7 @@ impl RouteGuard {
     pub fn new(maze: &Maze, source: Node, destination: Node, cap: usize) -> Option<Self> {
         let on_route = route_cells(maze, source, destination, cap)?;
         let (rows, cols) = (maze.rows(), maze.cols());
-        let factory = NodeFactory::new(rows, cols);
+        let factory = maze.factory();
         let mut anchor = vec![None; rows * cols];
         let mut queue = VecDeque::new();
         for (index, _) in on_route.iter().enumerate().filter(|(_, on)| **on) {
@@ -387,7 +387,7 @@ pub fn add_sparse_cycles(
     }
     let rows = maze.rows();
     let cols = maze.cols();
-    let factory = NodeFactory::new(rows, cols);
+    let factory = maze.factory();
     let index = |node: Node| node.row * cols + node.col;
     let mut components = Components::new(rows * cols);
     let mut candidates = Vec::new();
@@ -477,7 +477,7 @@ pub fn braid(
         return (0, 0);
     }
     let (rows, cols) = (maze.rows(), maze.cols());
-    let factory = NodeFactory::new(rows, cols);
+    let factory = maze.factory();
     let index = |node: Node| node.row * cols + node.col;
     let nodes: Vec<Node> = (0..rows)
         .flat_map(|row| (0..cols).map(move |col| (row, col)))
@@ -546,7 +546,7 @@ pub fn thin(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Node
         return;
     }
     let (rows, cols) = (maze.rows(), maze.cols());
-    let factory = NodeFactory::new(rows, cols);
+    let factory = maze.factory();
     let open: Vec<Node> = (0..rows * cols)
         .filter_map(|i| factory.at(i / cols, i % cols))
         .filter(|&node| maze[node] == OPEN)
@@ -578,6 +578,7 @@ pub fn thin(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Node
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::maze::NodeFactory;
 
     #[test]
     fn start_and_goal_get_up_to_the_routes_asked_for() {

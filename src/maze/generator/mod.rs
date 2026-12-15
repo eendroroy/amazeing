@@ -42,7 +42,7 @@ struct Unsealer {
 impl Unsealer {
     fn new(maze: &Maze) -> Self {
         let seals = matches!(maze.unit_shape, crate::maze::UnitShape::Trihexagonal);
-        let cells = if seals { factory_cells(maze.rows(), maze.cols()) } else { vec![] };
+        let cells = if seals { factory_cells(maze) } else { vec![] };
         Self {
             left: cells.len(),
             cells,
@@ -169,7 +169,7 @@ impl Rooms {
     fn new(maze: &Maze, source: Node) -> Self {
         let origin = (source.row % 2, source.col % 2);
         Self {
-            factory: crate::maze::NodeFactory::new(maze.rows(), maze.cols()),
+            factory: maze.factory(),
             origin,
             rows: (maze.rows() - origin.0).div_ceil(2),
             cols: (maze.cols() - origin.1).div_ceil(2),
@@ -225,8 +225,9 @@ async fn open_cells(maze: &mut Maze, cells: impl IntoIterator<Item = Node>, step
     }
 }
 
-fn factory_cells(rows: usize, cols: usize) -> Vec<Node> {
-    let factory = crate::maze::NodeFactory::new(rows, cols);
+/// Every cell of `maze`, row by row, made by its own factory so steps from them cross joined edges.
+fn factory_cells(maze: &Maze) -> Vec<Node> {
+    let (factory, rows, cols) = (maze.factory(), maze.rows(), maze.cols());
     (0..rows)
         .flat_map(|row| (0..cols).map(move |col| (row, col)))
         .filter_map(|(row, col)| factory.at(row, col))

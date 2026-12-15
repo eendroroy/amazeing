@@ -147,8 +147,21 @@ impl Session {
         Self::new(Canvas::new(maze, scheme), Some(path), false)
     }
 
+    #[cfg(test)]
     pub(super) fn blank(shape: UnitShape, rows: usize, cols: usize, scheme: &ColorScheme) -> Self {
         Self::new(Canvas::new(blank_maze(shape, rows, cols, 1.0), scheme), None, true)
+    }
+
+    /// A blank grid whose edges join as `wrap` says; a flat one as [`Session::blank`].
+    pub(super) fn wrapped(
+        shape: UnitShape,
+        rows: usize,
+        cols: usize,
+        wrap: crate::maze::Wrap,
+        scheme: &ColorScheme,
+    ) -> Result<Self, String> {
+        let maze = crate::engine::wrapped_blank(shape, rows, cols, wrap, 1.0)?;
+        Ok(Self::new(Canvas::new(maze, scheme), None, true))
     }
 
     /// A blank grid cut to the outline in `mask`.

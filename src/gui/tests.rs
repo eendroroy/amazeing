@@ -698,3 +698,30 @@ fn panels_draw_in_every_state() {
     session.pick_for_solving((3, 3), true, options);
     draw(&mut app);
 }
+
+#[test]
+fn a_wrapped_grid_is_built_coded_and_kept_only_for_shapes_that_wrap() {
+    use crate::maze::{UnitShape, Wrap};
+    let mut app = app();
+    (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 9, 9);
+    app.forms.create.wrap = Wrap::Both;
+    (app.forms.create.seed, app.forms.create.keep_seed) = (4, true);
+    assert!(app.new_grid());
+    app.generate_maze(false);
+    assert_eq!(app.session().canvas.maze.wrap(), Wrap::Both);
+    assert!(app.maze_code().is_some_and(|code| code.ends_with("wrap=both")), "{:?}", app.maze_code());
+    // A generator that needs a flat grid is refused, not run.
+    app.forms.create.generator = crate::engine::GeneratorKind::BinaryTree;
+    assert_eq!(
+        app.forms.create.generator.refusal(&app.session().canvas.maze, 1),
+        Some("needs a flat grid, not a wrapped one")
+    );
+    // A circle cannot wrap: its grid is flat, whatever was picked.
+    app.forms.create.shape = UnitShape::Circular;
+    assert!(app.new_grid());
+    assert_eq!(app.session().canvas.maze.wrap(), Wrap::None);
+    // A size a torus of triangles cannot take is refused with a message.
+    (app.forms.create.shape, app.forms.create.cols) = (UnitShape::Triangle, 3);
+    assert!(!app.new_grid());
+    assert!(app.prompts.error.as_deref().is_some_and(|error| error.contains("columns")));
+}

@@ -108,6 +108,7 @@ fn parts(maze: &Maze, start: Node, goal: Node) -> Option<Parts> {
 
 /// The rating of the walk from `start` to `goal`; none if the goal cannot be reached.
 pub(crate) fn rate(maze: &Maze, start: Node, goal: Node) -> Option<Difficulty> {
+    let (start, goal) = (maze.own(start), maze.own(goal));
     let parts = parts(maze, start, goal)?;
     let weighted = parts.branching * WEIGHTS.branching
         + parts.depth * WEIGHTS.depth
@@ -142,7 +143,7 @@ fn dead_end_depth(maze: &Maze, route: &[Node]) -> f64 {
     let (mut total, mut count) = (0, 0);
     for row in 0..maze.rows() {
         for col in 0..maze.cols() {
-            let Some(end) = crate::maze::NodeFactory::new(maze.rows(), maze.cols()).at(row, col) else {
+            let Some(end) = maze.factory().at(row, col) else {
                 continue;
             };
             if maze[end] != crate::maze::OPEN || degree(end) != 1 || route.contains(&end) {

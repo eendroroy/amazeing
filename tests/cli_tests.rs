@@ -214,3 +214,48 @@ fn generate_seeks_a_difficulty_and_its_seed_makes_the_maze_again() {
     assert_eq!(folder.read("a.maze"), folder.read("b.maze"));
     assert!(!run("c.maze", &["--difficulty", "impossible"]).status.success());
 }
+
+#[test]
+fn generate_wraps_a_grid_and_report_solves_it() {
+    let folder = Folder::new("wrap");
+    let run = |shape: &str, wrap: &str| {
+        folder.run(&["generate", "--shape", shape, "--rows", "8", "--cols", "9", "--wrap", wrap, "-o", "a.maze"])
+    };
+    let made = run("hexagon", "both");
+    assert!(made.status.success(), "{}", text(&made.stderr));
+    assert!(folder.read("a.maze").lines().next().unwrap().contains("wrap=both"));
+    // The generation starts in the middle; the goal is the last open cell of the file.
+    let file = folder.read("a.maze");
+    let goal = file
+        .lines()
+        .skip(1)
+        .enumerate()
+        .flat_map(|(row, line)| {
+            line.split_whitespace()
+                .enumerate()
+                .map(move |(col, cell)| (row, col, cell == "1"))
+        })
+        .filter(|&(_, _, open)| open)
+        .last()
+        .map(|(row, col, _)| format!("{row},{col}"))
+        .unwrap();
+    let reported = folder.run(&["report", "a.maze", "--start", "4,4", "--goal", &goal, "--solver", "a-star"]);
+    assert!(reported.status.success(), "{}", text(&reported.stderr));
+    assert!(!text(&reported.stderr).contains("overestimate"), "auto is safe on a torus");
+    let refused = run("circular", "both");
+    assert!(!refused.status.success() && text(&refused.stderr).contains("--wrap both"));
+    let binary = folder.run(&[
+        "generate",
+        "--rows",
+        "9",
+        "--cols",
+        "9",
+        "--wrap",
+        "horizontal",
+        "--generator",
+        "binary-tree",
+        "-o",
+        "b.maze",
+    ]);
+    assert!(!binary.status.success() && text(&binary.stderr).contains("flat grid"));
+}

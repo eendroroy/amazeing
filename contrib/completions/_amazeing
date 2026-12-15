@@ -34,6 +34,9 @@ _amazeing() {
             (build)
 _arguments "${_arguments_options[@]}" : \
 '--shape=[A cell shape, such as square, hexagon or deltoidal]:SHAPE:_default' \
+'--wrap=[Join the left and right edges (horizontal\: a cylinder) or all four (both\: a torus); square, hexagon and triangle]:WRAP:((none\:"A flat grid"
+horizontal\:"The left and right edges join\: a cylinder"
+both\:"Left to right and top to bottom\: a torus"))' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
@@ -44,8 +47,8 @@ _arguments "${_arguments_options[@]}" : \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '--watch[Watch the maze being made]' \
-'-h[Print help]' \
-'--help[Print help]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (solve)
@@ -76,6 +79,9 @@ _arguments "${_arguments_options[@]}" : \
 '-o+[Maze file to write]:OUTPUT:_files' \
 '--output=[Maze file to write]:OUTPUT:_files' \
 '--shape=[A cell shape, such as square, hexagon or deltoidal]:SHAPE:_default' \
+'--wrap=[Join the left and right edges (horizontal\: a cylinder) or all four (both\: a torus); square, hexagon and triangle]:WRAP:((none\:"A flat grid"
+horizontal\:"The left and right edges join\: a cylinder"
+both\:"Left to right and top to bottom\: a torus"))' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
@@ -83,8 +89,8 @@ _arguments "${_arguments_options[@]}" : \
 '--difficulty=[Try up to 32 seeds, from --seed on, for a maze of this difficulty, walked from the middle to the farthest cell]:DIFFICULTY:(easy medium hard expert)' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
-'-h[Print help]' \
-'--help[Print help]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (report)

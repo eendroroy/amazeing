@@ -4,7 +4,7 @@
 use super::{App, Launch, Options, Tab, maze_code, presets, settings};
 use crate::engine::GeneratorKind;
 use crate::file::{maze_text, parse_maze};
-use crate::maze::{Random, UnitShape};
+use crate::maze::{Random, UnitShape, Wrap};
 use clap::ValueEnum;
 use eframe::egui;
 use std::path::PathBuf;
@@ -56,12 +56,16 @@ fn open_and_solve(maze: crate::maze::Maze, random: &mut Random) {
 
 /// A small made maze of every shape, as its file reads.
 fn shape_files() -> Vec<String> {
+    let wrapped = [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle].map(|shape| (shape, Wrap::Both));
     UnitShape::ALL
         .into_iter()
         .chain([UnitShape::Voronoi(9)])
-        .map(|shape| {
+        .map(|shape| (shape, Wrap::None))
+        .chain(wrapped)
+        .map(|(shape, wrap)| {
             let mut app = app();
             (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (shape, 6, 7);
+            app.forms.create.wrap = wrap;
             (app.forms.create.seed, app.forms.create.keep_seed) = (3, true);
             app.new_grid();
             app.generate_maze(false);
@@ -100,7 +104,8 @@ fn mangle_file(text: &str, random: &mut Random) -> String {
             lines[at] = cells.join(" ");
         }
         4 => {
-            let settings = ["seed=x", "seed=-1", "=", "a=", "sites=0", "rings=99999"];
+            let settings =
+                ["seed=x", "seed=-1", "=", "a=", "sites=0", "rings=99999", "wrap=both", "wrap=horizontal", "wrap=x"];
             lines[0] = format!("{} {}", lines[0], settings[random.below(settings.len())]);
         }
         5 => lines.truncate(random.below(lines.len() + 1)),
@@ -154,6 +159,10 @@ fn random_maze_codes_are_refused_or_make_a_maze() {
         "start=0,0/0,0",
         "goal=1,1",
         "start=2,3/5,1",
+        "wrap=both",
+        "wrap=horizontal",
+        "wrap=none",
+        "wrap=torus",
     ];
     for round in 0..300u32 {
         let shape = shapes[random.below(shapes.len())];
@@ -219,6 +228,9 @@ fn presets_with_extreme_values_are_refused_or_make_a_maze() {
         "mask_png = \"\"\n",
         "difficulty = \"impossible\"\n",
         "difficulty = \"expert\"\n",
+        "wrap = \"both\"\n",
+        "wrap = \"horizontal\"\n",
+        "wrap = \"torus\"\n",
     ];
     let texts = changes
         .iter()

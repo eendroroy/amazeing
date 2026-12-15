@@ -2,7 +2,7 @@
 //! front end keeps the time.
 
 use super::reach::distances;
-use crate::geometry::cell_layout;
+use crate::geometry::centres::Centres;
 use crate::maze::{Maze, Node, OPEN};
 use std::f32::consts::{PI, TAU};
 
@@ -26,12 +26,13 @@ pub(crate) struct Play {
     /// Steps in a shortest route from the start.
     pub(crate) optimal: usize,
     /// The middle of every cell, in layout units with y growing downward.
-    centres: Vec<(f32, f32)>,
+    centres: Centres,
 }
 
 impl Play {
     /// A game from `start` to `goal`; refused if either is closed or the goal cannot be reached.
     pub(crate) fn new(maze: &Maze, start: Node, goal: Node) -> Result<Self, String> {
+        let (start, goal) = (maze.own(start), maze.own(goal));
         if maze[start] != OPEN || maze[goal] != OPEN {
             return Err("The start and the goal must be open cells.".to_owned());
         }
@@ -40,15 +41,7 @@ impl Play {
         }
         let optimal = distances(maze, goal)[start.row * maze.cols() + start.col]
             .ok_or("The goal cannot be reached from the start.")?;
-        let (_, polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), 1.0);
-        let centres = polygons
-            .iter()
-            .map(|corners| {
-                let sum = corners.iter().fold((0.0, 0.0), |sum, p| (sum.0 + p.0, sum.1 + p.1));
-                let count = corners.len().max(1) as f32;
-                (sum.0 / count, sum.1 / count)
-            })
-            .collect();
+        let centres = Centres::of(maze);
         let mut visited = vec![false; maze.rows() * maze.cols()];
         visited[start.row * maze.cols() + start.col] = true;
         Ok(Self {
@@ -103,13 +96,11 @@ impl Play {
     /// Steps to the open neighbour that lies nearest the direction `angle` (radians; 0 right,
     /// a quarter turn down), if one lies within 80 degrees of it.
     pub(crate) fn step_toward(&mut self, maze: &Maze, angle: f32) -> bool {
-        let here = self.centres[self.index(self.position())];
-        let best = self
-            .position()
+        let here = self.position();
+        let best = here
             .neighbours_open_iter(maze, &maze.unit_shape)
             .map(|next| {
-                let there = self.centres[self.index(next)];
-                let heading = (there.1 - here.1).atan2(there.0 - here.0);
+                let heading = self.centres.heading(here, next);
                 let off = (heading - angle).rem_euclid(TAU);
                 (next, off.min(TAU - off))
             })

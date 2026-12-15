@@ -9,6 +9,7 @@ use clap::ValueEnum;
 mod generating;
 mod runs;
 mod solving;
+mod wrapping;
 
 fn solve_options(solver: SolverKind) -> SolveOptions {
     SolveOptions {

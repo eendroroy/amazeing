@@ -23,6 +23,7 @@ pub(crate) mod types;
 pub mod unit_shape;
 pub mod voronoi;
 pub mod walkers;
+pub mod wrap;
 
 pub use constants::{BLOCK, OPEN, VOID};
 pub use node::{DNodeWeightedBackward, DNodeWeightedForward, Node, NodeFactory};
@@ -32,5 +33,6 @@ pub use terrain::Terrain;
 pub use topology::{Grid, Topology};
 pub use types::{MazeData, NodeHeuFn, Rank, Trace, Tracer};
 pub use unit_shape::{ShapeFamily, UnitShape, UnitShapeKind};
+pub use wrap::Wrap;
 
 pub(crate) use types::{Pop, Push};

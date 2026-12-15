@@ -7,7 +7,7 @@ use crate::engine::{
     GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, blank_maze, load_mask,
 };
 use crate::maze::topology::Topology;
-use crate::maze::{Random, UnitShape};
+use crate::maze::{Random, UnitShape, Wrap};
 use clap::ValueEnum;
 use eframe::egui;
 use std::fmt::Display;
@@ -141,6 +141,8 @@ pub(super) struct CreateForm {
     pub(super) mask_data: Option<Vec<u8>>,
     /// The difficulty to try seeds for while the seed is not kept; none for any.
     pub(super) difficulty: Option<Level>,
+    /// Which edges of new grids join.
+    pub(super) wrap: Wrap,
 }
 
 impl Default for CreateForm {
@@ -164,6 +166,7 @@ impl Default for CreateForm {
             mask: String::new(),
             mask_data: None,
             difficulty: None,
+            wrap: Wrap::None,
         }
     }
 }
@@ -237,6 +240,36 @@ impl CreateForm {
                 (self.rows, self.cols) = (rows, cols);
             }
         });
+        self.wrap_ui(ui);
+    }
+
+    /// Which edges of the grid join, for the shapes that can.
+    fn wrap_ui(&mut self, ui: &mut egui::Ui) {
+        let title = |wrap: Wrap| match wrap {
+            Wrap::None => "None",
+            Wrap::Horizontal => "Cylinder",
+            Wrap::Both => "Torus",
+        };
+        ui.horizontal(|ui| {
+            ui.add_enabled_ui(Wrap::allows(self.shape), |ui| {
+                egui::ComboBox::from_id_salt("wrap")
+                    .selected_text(title(self.wrap_here()))
+                    .show_ui(ui, |ui| {
+                        for wrap in [Wrap::None, Wrap::Horizontal, Wrap::Both] {
+                            ui.selectable_value(&mut self.wrap, wrap, title(wrap));
+                        }
+                    })
+                    .response
+                    .on_hover_text("Join the left and right edges (cylinder), or the top and bottom too (torus)")
+                    .on_disabled_hover_text("Square, hexagon and triangle grids wrap");
+            });
+            ui.label("Wrap");
+        });
+    }
+
+    /// Which edges of a new grid join: none for a shape that cannot wrap.
+    pub(super) fn wrap_here(&self) -> Wrap {
+        if Wrap::allows(self.shape) { self.wrap } else { Wrap::None }
     }
 
     pub(super) fn seed_ui(&mut self, ui: &mut egui::Ui) {
@@ -297,7 +330,7 @@ impl CreateForm {
             .filter(|h| h.for_generators())
             .cloned()
             .collect();
-        heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, Some(self.shape));
+        heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, Some((self.shape, self.wrap)));
     }
 
     /// The generator's own settings, under its picker: Jumble with a heuristic, Weighting with a
@@ -459,7 +492,7 @@ impl SolveForm {
     }
 
     /// The solver drop-down, with its heuristic below when it takes one. Returns whether either changed.
-    pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui, shape: Option<UnitShape>) -> bool {
+    pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui, shape: Option<(UnitShape, Wrap)>) -> bool {
         let mut changed = pickers::solver(ui, egui::ComboBox::from_label("Solver"), &mut self.solver);
         if self.solver.row().heuristic {
             ui.indent("solve heuristic", |ui| {
@@ -551,7 +584,7 @@ pub(super) fn heuristic_ui(
     ui: &mut egui::Ui,
     id: impl std::hash::Hash + std::fmt::Debug,
     heuristic: &mut ArgHeuristic,
-    shape: Option<UnitShape>,
+    shape: Option<(UnitShape, Wrap)>,
 ) -> bool {
     heuristic_picker(ui, id, heuristic, ArgHeuristic::value_variants(), shape)
 }
@@ -563,12 +596,12 @@ fn heuristic_picker(
     id: impl std::hash::Hash + std::fmt::Debug,
     heuristic: &mut ArgHeuristic,
     offered: &[ArgHeuristic],
-    shape: Option<UnitShape>,
+    shape: Option<(UnitShape, Wrap)>,
 ) -> bool {
     let before = heuristic.clone();
     let (safe, unsafe_here): (Vec<_>, Vec<_>) = offered
         .iter()
-        .partition(|option| shape.is_none_or(|shape| option.safe_on(&shape)));
+        .partition(|option| shape.is_none_or(|(shape, wrap)| option.safe_with(&shape, wrap)));
     egui::ComboBox::new(id, "Heuristic")
         .selected_text(heuristic.title())
         .height(LIST_HEIGHT)
@@ -576,25 +609,35 @@ fn heuristic_picker(
             for option in safe {
                 ui.selectable_value(heuristic, option.clone(), option.title());
             }
-            if let (Some(shape), false) = (shape, unsafe_here.is_empty()) {
+            if let (Some((shape, wrap)), false) = (shape, unsafe_here.is_empty()) {
                 ui.separator();
-                ui.weak(format!("May overestimate on {shape}"));
+                ui.weak(format!("May overestimate on {}", ground(shape, wrap)));
                 for option in unsafe_here {
                     ui.selectable_value(heuristic, option.clone(), option.title());
                 }
             }
         });
-    if let Some(shape) = shape {
-        unsafe_note(ui, heuristic, &shape);
+    if let Some((shape, wrap)) = shape {
+        unsafe_note(ui, heuristic, shape, wrap);
     }
     *heuristic != before
 }
 
 /// Says when `heuristic` may overestimate on `shape`, so routes it guides may not be the cheapest.
-fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: &UnitShape) {
-    if !heuristic.safe_on(shape) {
+fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: UnitShape, wrap: Wrap) {
+    if !heuristic.safe_with(&shape, wrap) {
         let name = heuristic.title();
-        ui.weak(format!("{name} may overestimate on {shape}: routes may not be the cheapest."));
+        let ground = ground(shape, wrap);
+        ui.weak(format!("{name} may overestimate on {ground}: routes may not be the cheapest."));
+    }
+}
+
+/// The shape as the heuristic notes name it, with its joined edges.
+fn ground(shape: UnitShape, wrap: Wrap) -> String {
+    match wrap {
+        Wrap::None => shape.to_string(),
+        Wrap::Horizontal => format!("{shape} wrapped left to right"),
+        Wrap::Both => format!("{shape} wrapped both ways"),
     }
 }
 

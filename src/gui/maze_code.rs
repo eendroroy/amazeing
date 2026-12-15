@@ -7,8 +7,8 @@
 use super::forms::{CreateForm, MAX_ALTERNATES, MAX_SIDE};
 use super::{App, Discard};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
-use crate::engine::{GeneratorKind, blank_maze};
-use crate::maze::UnitShape;
+use crate::engine::{GeneratorKind, wrapped_blank};
+use crate::maze::{UnitShape, Wrap};
 use clap::ValueEnum;
 use eframe::egui;
 
@@ -41,6 +41,7 @@ pub(super) struct MazeCode {
     alternates: u8,
     sparse: u8,
     terrain: u8,
+    wrap: Wrap,
     /// None draws a new seed.
     seed: Option<u32>,
     pub(super) starts: Vec<Cell>,
@@ -63,6 +64,7 @@ impl MazeCode {
         form.alternates = self.alternates;
         form.sparse = self.sparse;
         form.terrain = self.terrain;
+        form.wrap = self.wrap;
         form.mask.clear();
         form.mask_data = None;
         form.keep_seed = self.seed.is_some();
@@ -120,7 +122,7 @@ impl App {
             ui.strong("Maze code");
             ui.weak(
                 "shape; rows x columns; method; then any of seed= start=row,col goal=row,col heuristic= \
-                 jumble= weighting= mix= loops= braid= routes= sparse= terrain=",
+                 jumble= weighting= mix= loops= braid= routes= sparse= terrain= wrap=",
             );
             if current.is_empty() {
                 ui.weak("This maze has no code: it was opened, drawn or changed by hand. Type one to make a maze.");
@@ -230,6 +232,7 @@ pub(super) fn encode(form: &CreateForm, starts: &[Cell], goal: Option<Cell>) -> 
     add("routes", form.alternates.to_string(), form.alternates != usual.alternates);
     add("sparse", form.sparse.to_string(), form.sparse != usual.sparse);
     add("terrain", form.terrain.to_string(), form.terrain != usual.terrain);
+    add("wrap", form.wrap_here().to_string(), form.wrap_here() != Wrap::None);
     parts.join(";")
 }
 
@@ -265,19 +268,28 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
         alternates: usual.alternates,
         sparse: usual.sparse,
         terrain: usual.terrain,
+        wrap: Wrap::None,
         seed: None,
         starts: vec![],
         goal: None,
     };
     // Some shapes lay out more rows or columns than asked for, as triangles do; ends are cells
     // of the grid as laid out.
-    let blank = blank_maze(shape, rows, cols, 1.0);
+    let settings: Vec<(&str, &str)> = words
+        .map(|word| {
+            word.split_once('=')
+                .map(|(key, value)| (key.trim(), value.trim()))
+                .ok_or_else(|| format!("“{word}” should be a setting, such as seed=42."))
+        })
+        .collect::<Result<_, _>>()?;
+    // Ends are read on the grid as laid out, which a wrap can trim; so the wrap comes first.
+    if let Some(&(_, value)) = settings.iter().find(|(key, _)| *key == "wrap") {
+        code.wrap = Wrap::from_str(value, true).map_err(|_| format!("“{value}” is not a value for wrap."))?;
+    }
+    let blank =
+        wrapped_blank(shape, rows, cols, code.wrap, 1.0).map_err(|refusal| format!("Cannot wrap: {refusal}."))?;
     let grid = (blank.rows(), blank.cols());
-    for word in words {
-        let (key, value) = word
-            .split_once('=')
-            .map(|(key, value)| (key.trim(), value.trim()))
-            .ok_or_else(|| format!("“{word}” should be a setting, such as seed=42."))?;
+    for (key, value) in settings {
         let bad = || format!("“{value}” is not a value for {key}.");
         let number = |most: usize| value.parse::<usize>().ok().filter(|&n| n <= most).ok_or_else(bad);
         match key {
@@ -296,6 +308,7 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
             "routes" => code.alternates = number(MAX_ALTERNATES.into())? as u8,
             "sparse" => code.sparse = number(100)? as u8,
             "terrain" => code.terrain = number(50)? as u8,
+            "wrap" => {}
             _ => return Err(format!("“{key}” is not a setting of a maze code.")),
         }
     }
@@ -378,6 +391,30 @@ mod tests {
     }
 
     #[test]
+    fn a_wrap_is_kept_in_the_code_and_read_before_the_ends() {
+        let form = CreateForm {
+            shape: UnitShape::Triangle,
+            rows: 6,
+            cols: 9,
+            wrap: Wrap::Both,
+            ..CreateForm::default()
+        };
+        let text = encode(&form, &[(7, 1)], None);
+        assert!(text.ends_with(";wrap=both"), "{text}");
+        // Six rows of triangles lay out as eleven, eight of them on a torus.
+        assert!(decode(&text.replace("start=7,1", "start=9,1")).is_err());
+        let mut back = CreateForm::default();
+        decode(&text).unwrap().apply(&mut back);
+        assert_eq!(back.wrap, Wrap::Both);
+        let flat = CreateForm {
+            wrap: Wrap::Both,
+            shape: UnitShape::Circular,
+            ..CreateForm::default()
+        };
+        assert!(!encode(&flat, &[], None).contains("wrap"), "a shape that cannot wrap says nothing of it");
+    }
+
+    #[test]
     fn a_bad_code_says_what_is_wrong() {
         for (text, says) in [
             ("", "empty"),
@@ -391,6 +428,8 @@ mod tests {
             ("square;4x4;dfs;braid=101", "not a value for braid"),
             ("square;4x4;dfs;start=4,0", "not a value for start"),
             ("square;4x4;dfs;goal=1,1/2,2", "not a value for goal"),
+            ("square;4x4;dfs;wrap=torus", "not a value for wrap"),
+            ("circular;9x9;dfs;wrap=both", "Cannot wrap"),
         ] {
             let error = decode(text).unwrap_err();
             assert!(error.contains(says), "{text}: {error}");

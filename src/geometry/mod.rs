@@ -1,6 +1,7 @@
 //! Cell layout for every unit shape, as plain points independent of any renderer.
 
 mod brick;
+pub(crate) mod centres;
 mod circular;
 mod herringbone;
 mod hexagon;

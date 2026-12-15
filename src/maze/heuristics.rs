@@ -114,12 +114,31 @@ impl Heuristic {
         }
     }
 
+    /// Whether the heuristic never overestimates on `maze`: as [`Heuristic::safe_on`] its shape,
+    /// except that across joined edges only those that measure steps (`dijkstra`, `landmarks`) or
+    /// fall back to them (`auto`, `geometric`) stay safe.
+    pub fn safe_for(self, maze: &Maze) -> bool {
+        self.safe_with(&maze.unit_shape, maze.wrap())
+    }
+
+    /// As [`Heuristic::safe_for`], for a grid of `shape` whose edges join as `wrap` says.
+    pub fn safe_with(self, shape: &UnitShape, wrap: crate::maze::Wrap) -> bool {
+        if wrap == crate::maze::Wrap::None {
+            self.safe_on(shape)
+        } else {
+            matches!(self, Heuristic::Dijkstra | Heuristic::Geometric | Heuristic::Auto | Heuristic::Landmarks)
+        }
+    }
+
     /// The estimate for `maze`. [`Heuristic::Geometric`] and [`Heuristic::Auto`] look only at its shape and size, so
     /// the same estimate serves every maze of that grid. [`Heuristic::Landmarks`] looks at its walls and terrain too:
     /// make it again after any change to the maze.
     pub fn estimate(self, maze: &Maze) -> Estimate {
         let plain = |heu: NodeHeuFn| Estimate(Kind::Plain(heu));
+        // Distances on the plane say nothing across joined edges.
+        let wrapped = maze.wrap() != crate::maze::Wrap::None;
         match self {
+            Heuristic::Geometric | Heuristic::Auto if wrapped => plain(dijkstra_heuristic),
             Heuristic::Manhattan => plain(manhattan_heuristic),
             Heuristic::Euclidean => plain(euclidean_heuristic),
             Heuristic::Chebyshev => plain(chebyshev_heuristic),

@@ -19,8 +19,19 @@ impl ArgHeuristic {
     }
 
     /// Whether the heuristic never overestimates on `shape`; see [`Heuristic::safe_on`].
+    #[cfg(test)]
     pub fn safe_on(&self, shape: &UnitShape) -> bool {
         self.kind().safe_on(shape)
+    }
+
+    /// Whether the heuristic never overestimates on `maze`; see [`Heuristic::safe_for`].
+    pub fn safe_for(&self, maze: &crate::maze::Maze) -> bool {
+        self.kind().safe_for(maze)
+    }
+
+    /// Whether the heuristic never overestimates on a grid of `shape` joined as `wrap` says.
+    pub fn safe_with(&self, shape: &UnitShape, wrap: crate::maze::Wrap) -> bool {
+        self.kind().safe_with(shape, wrap)
     }
 
     /// Whether a generator may use it. Generated mazes must not depend on floating-point layout

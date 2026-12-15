@@ -86,7 +86,9 @@ impl GeneratorKind {
     /// Why this generator cannot work on `maze` from this many sources, if it cannot.
     pub(crate) fn refusal(self, maze: &Maze, sources: usize) -> Option<&'static str> {
         let limits = self.row().limits;
-        if let Limits::Labyrinth(labyrinth) = limits {
+        if limits != Limits::Any && maze.wrap() != crate::maze::Wrap::None {
+            Some("needs a flat grid, not a wrapped one")
+        } else if let Limits::Labyrinth(labyrinth) = limits {
             labyrinth.refusal(maze, sources)
         } else if limits == Limits::Any {
             None

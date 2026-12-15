@@ -1,5 +1,5 @@
 use crate::engine::{GeneratorKind, Level, SolverKind};
-use crate::maze::UnitShape;
+use crate::maze::{UnitShape, Wrap};
 use clap::builder::Styles;
 use clap::builder::styling::Color::Ansi;
 use clap::builder::styling::{
@@ -73,6 +73,10 @@ pub struct BuildArgs {
     #[clap(long, value_parser = shape)]
     pub shape: Option<UnitShape>,
 
+    /// Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle
+    #[clap(long, value_enum)]
+    pub wrap: Option<Wrap>,
+
     /// Rows of the area to cover
     #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]
     pub rows: Option<u32>,
@@ -140,6 +144,10 @@ pub struct GenerateArgs {
     /// A cell shape, such as square, hexagon or deltoidal
     #[clap(long, default_value = "square", value_parser = shape)]
     pub shape: UnitShape,
+
+    /// Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle
+    #[clap(long, value_enum, default_value_t)]
+    pub wrap: Wrap,
 
     /// Rows of the area to cover
     #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]

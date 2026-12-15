@@ -1,9 +1,9 @@
 //! Numbers that describe a maze and how a solver went about it.
 
 use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_heads};
-use crate::geometry::cell_layout;
+use crate::geometry::centres::Centres;
 use crate::maze::heuristics::dijkstra_heuristic;
-use crate::maze::{Maze, Node, NodeFactory, OPEN, solver};
+use crate::maze::{Maze, Node, OPEN, solver};
 use std::collections::HashSet;
 use std::f32::consts::{PI, TAU};
 use std::time::Duration;
@@ -45,16 +45,8 @@ pub(crate) struct RouteStats {
 }
 
 pub(crate) fn route_stats(maze: &Maze, route: &[Node]) -> RouteStats {
-    let (_, polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), 1.0);
-    let centre = |node: Node| {
-        let corners = &polygons[node.row * maze.cols() + node.col];
-        let sum = corners.iter().fold((0.0, 0.0), |sum, p| (sum.0 + p.0, sum.1 + p.1));
-        (sum.0 / corners.len() as f32, sum.1 / corners.len() as f32)
-    };
-    let heading = |a: Node, b: Node| {
-        let (a, b) = (centre(a), centre(b));
-        (b.1 - a.1).atan2(b.0 - a.0)
-    };
+    let centres = Centres::of(maze);
+    let heading = |a: Node, b: Node| centres.heading(a, b);
     let turns = route
         .windows(3)
         .filter(|w| {
@@ -76,7 +68,7 @@ pub(crate) fn route_stats(maze: &Maze, route: &[Node]) -> RouteStats {
 }
 
 pub(crate) fn maze_stats(maze: &Maze) -> MazeStats {
-    let factory = NodeFactory::new(maze.rows(), maze.cols());
+    let factory = maze.factory();
     let open: Vec<Node> = (0..maze.rows())
         .flat_map(|row| (0..maze.cols()).map(move |col| (row, col)))
         .filter_map(|(row, col)| factory.at(row, col))
@@ -193,6 +185,7 @@ mod tests {
     use super::*;
     use crate::engine::DEFAULT_WEIGHT;
     use crate::engine::SolverKind;
+    use crate::maze::NodeFactory;
     use crate::maze::{BLOCK, Terrain, UnitShape};
     use clap::ValueEnum;
 

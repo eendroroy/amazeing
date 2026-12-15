@@ -6,7 +6,7 @@ use crate::gui::effects::{self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, fa
 use crate::gui::hit_grid::{HitGrid, distance_to};
 use crate::gui::lighting::{EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse};
 use crate::gui::viewport::Viewport;
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
+use crate::maze::{BLOCK, Maze, Node, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::svg::{GROUND_SHOWS, blend, open_color};
 use eframe::egui::{
     self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
@@ -167,6 +167,8 @@ struct Thin {
     /// Every cell grown until it meets its neighbours.
     outlines: Vec<Vec<Point>>,
     neighbours: Vec<Vec<usize>>,
+    /// How far a neighbour across a joined edge lies from where it is drawn.
+    seam: crate::geometry::centres::Seam,
     /// The walls around each passage, in maze coordinates.
     walls: Vec<Vec<Segment>>,
 }
@@ -245,8 +247,10 @@ impl Canvas {
         }
         self.thin = on.then(|| {
             let grid = self.maze.grid();
+            let outlines = walls::outlines(&self.maze, 1.0);
             Thin {
-                outlines: walls::outlines(&self.maze, 1.0),
+                seam: crate::geometry::centres::Seam::of(&self.maze, &outlines),
+                outlines,
                 neighbours: (0..self.polygons.len()).map(|cell| grid.neighbours(cell)).collect(),
                 walls: vec![vec![]; self.polygons.len()],
             }
@@ -284,7 +288,7 @@ impl Canvas {
         let mut moved = false;
         for cell in changed {
             let walls = if covers(cell) {
-                walls::cell_walls(&thin.outlines, &thin.neighbours[cell], cell, covers, 1.0)
+                walls::cell_walls(&thin.outlines, &thin.neighbours[cell], cell, covers, &thin.seam, 1.0)
             } else {
                 vec![]
             };
@@ -684,7 +688,7 @@ impl Canvas {
     }
 
     pub(super) fn node(&self, row: usize, col: usize) -> Option<Node> {
-        NodeFactory::new(self.maze.rows(), self.maze.cols()).at(row, col)
+        self.maze.factory().at(row, col)
     }
 
     /// The maze's size in maze units, before zooming.

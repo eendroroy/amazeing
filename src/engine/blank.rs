@@ -1,7 +1,7 @@
 use crate::geometry::{factory_for, perimeter_inset};
 use crate::maze::circular::ring_cells;
 use crate::maze::penrose::COLUMN;
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, UnitShape};
+use crate::maze::{BLOCK, Maze, Node, UnitShape, VOID, Wrap};
 use crate::util::IsDivisible;
 
 /// An empty grid ready for generation. Cells whose centre falls inside the perimeter are
@@ -38,6 +38,32 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
     maze
 }
 
+/// An empty grid whose edges join as `wrap` says. A joined grid has no edge to leave out, so
+/// every cell is in it; one wrapped top to bottom keeps whole repeats of its shape's rows.
+pub(crate) fn wrapped_blank(shape: UnitShape, rows: usize, cols: usize, wrap: Wrap, zoom: f32) -> Result<Maze, String> {
+    let mut maze = blank_maze(shape, rows, cols, zoom);
+    if wrap == Wrap::None {
+        return Ok(maze);
+    }
+    if wrap.rows() {
+        let period = Wrap::row_period(shape);
+        let keep = maze.rows() / period * period;
+        if keep < maze.rows() && Wrap::allows(shape) {
+            maze.data.truncate(keep);
+        }
+    }
+    if let Some(refusal) = wrap.refusal(shape, maze.rows(), maze.cols()) {
+        return Err(refusal);
+    }
+    for cell in maze.data.iter_mut().flatten() {
+        if *cell == VOID {
+            *cell = BLOCK;
+        }
+    }
+    maze.set_wrap(wrap);
+    Ok(maze)
+}
+
 /// How far `node` lies from the middle row and column, squared.
 fn from_middle(maze: &Maze, node: Node) -> usize {
     node.row.abs_diff(maze.rows() / 2).pow(2) + node.col.abs_diff(maze.cols() / 2).pow(2)
@@ -45,7 +71,7 @@ fn from_middle(maze: &Maze, node: Node) -> usize {
 
 /// Blank cells whose neighbours are all blank too. Some generators can only start from one.
 fn inner_cells(maze: &Maze) -> Vec<Node> {
-    let factory = NodeFactory::new(maze.rows(), maze.cols());
+    let factory = maze.factory();
     (0..maze.rows() * maze.cols())
         .filter_map(|index| factory.at(index / maze.cols(), index % maze.cols()))
         .filter(|&node| {
@@ -75,5 +101,5 @@ pub(crate) fn middle_cell(maze: &Maze) -> Option<Node> {
         .flat_map(|r| (0..maze.cols()).map(move |c| (r, c)))
         .filter(|&(r, c)| maze.data[r][c] == BLOCK)
         .min_by_key(|&(r, c)| r.abs_diff(row).pow(2) + c.abs_diff(col).pow(2))
-        .and_then(|(r, c)| NodeFactory::new(maze.rows(), maze.cols()).at(r, c))
+        .and_then(|(r, c)| maze.factory().at(r, c))
 }

@@ -37,6 +37,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         }
         'amazeing;build' {
             [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'A cell shape, such as square, hexagon or deltoidal')
+            [CompletionResult]::new('--wrap', '--wrap', [CompletionResultType]::ParameterName, 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle')
             [CompletionResult]::new('--rows', '--rows', [CompletionResultType]::ParameterName, 'Rows of the area to cover')
             [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area to cover')
             [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'generator')
@@ -47,8 +48,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Watch the maze being made')
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
         }
         'amazeing;solve' {
@@ -68,6 +69,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Maze file to write')
             [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Maze file to write')
             [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'A cell shape, such as square, hexagon or deltoidal')
+            [CompletionResult]::new('--wrap', '--wrap', [CompletionResultType]::ParameterName, 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle')
             [CompletionResult]::new('--rows', '--rows', [CompletionResultType]::ParameterName, 'Rows of the area to cover')
             [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area to cover')
             [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'generator')
@@ -75,8 +77,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--difficulty', '--difficulty', [CompletionResultType]::ParameterName, 'Try up to 32 seeds, from --seed on, for a maze of this difficulty, walked from the middle to the farthest cell')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
         }
         'amazeing;report' {

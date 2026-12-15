@@ -13,7 +13,7 @@ use crate::maze::helper::validate_node;
 use crate::maze::random::Random;
 use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
 use crate::maze::types::{Trace, Tracer};
-use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, UnitShape, VOID};
+use crate::maze::{BLOCK, Maze, Node, OPEN, UnitShape, VOID};
 use std::collections::{HashMap, VecDeque};
 
 forms!(classical, classical_stream, classical_impl);
@@ -458,7 +458,7 @@ async fn draw_disc(maze: &mut Maze, design: &Design, source: Node, steps: &Emitt
         }
     }
     disc.turn = fallback.unwrap_or(0);
-    let factory = NodeFactory::new(maze.rows(), maze.cols());
+    let factory = maze.factory();
     let path: Vec<Node> = disc
         .path()
         .into_iter()
@@ -632,6 +632,7 @@ pub(crate) async fn roman_impl(maze: &mut Maze, random: &mut Random, sources: &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::maze::NodeFactory;
 
     /// Each turn at one side of an axis nests inside the others or stays clear of them.
     fn turns_nest(design: &Design) {

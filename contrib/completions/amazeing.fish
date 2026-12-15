@@ -34,6 +34,9 @@ complete -c amazeing -n "__fish_amazeing_needs_command" -a "report" -d 'Solve a 
 complete -c amazeing -n "__fish_amazeing_needs_command" -a "export" -d 'Draw a maze as SVG, PNG or GIF, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -a "help" -d 'Print this message or the help of the given subcommand(s)'
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l shape -d 'A cell shape, such as square, hexagon or deltoidal' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l wrap -d 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle' -r -f -a "none\t'A flat grid'
+horizontal\t'The left and right edges join: a cylinder'
+both\t'Left to right and top to bottom: a torus'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l rows -d 'Rows of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l cols -d 'Columns of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l generator -r -f -a "bfs\t''
@@ -73,7 +76,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l goal -d 'Zer
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l routes -d 'Routes between start and goal besides the first, at most this many' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l watch -d 'Watch the maze being made'
-complete -c amazeing -n "__fish_amazeing_using_subcommand build" -s h -l help -d 'Print help'
+complete -c amazeing -n "__fish_amazeing_using_subcommand build" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l start -d 'Zero-based ROW,COL cell to start from' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l goal -d 'Zero-based ROW,COL cell to reach' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l solver -d 'Solvers, separated by commas: the first is the chosen one, up to eight more are compared' -r -f -a "bfs\t''
@@ -118,6 +121,9 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -l stats -d 'Op
 complete -c amazeing -n "__fish_amazeing_using_subcommand solve" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s o -l output -d 'Maze file to write' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l shape -d 'A cell shape, such as square, hexagon or deltoidal' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l wrap -d 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle' -r -f -a "none\t'A flat grid'
+horizontal\t'The left and right edges join: a cylinder'
+both\t'Left to right and top to bottom: a torus'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l rows -d 'Rows of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l cols -d 'Columns of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l generator -r -f -a "bfs\t''
@@ -157,7 +163,7 @@ medium\t''
 hard\t''
 expert\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colors -d 'Color file (.toml) path' -r -F
-complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help'
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l start -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l goal -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l solver -r -f -a "bfs\t''

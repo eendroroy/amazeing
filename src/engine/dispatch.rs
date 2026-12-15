@@ -132,6 +132,8 @@ fn add_requested_cycles(
 
 /// Solves, showing each step to `steps`.
 async fn solve_with(maze: &Maze, source: Node, destination: Node, options: SolveOptions, steps: &Emitter) -> Vec<Node> {
+    // Ends made by another factory would not step across the maze's joined edges.
+    let (source, destination) = (maze.own(source), maze.own(destination));
     let heuristic = &options.heuristic.estimate(maze);
     let search = Search {
         maze,
@@ -238,6 +240,9 @@ async fn generate_with(
     options: GenerateOptions,
     steps: &Emitter,
 ) -> Outcome {
+    let sources: Vec<Node> = sources.iter().map(|&node| maze.own(node)).collect();
+    let sources = &sources[..];
+    let destination = destination.map(|node| maze.own(node));
     let random = &mut Random::new(options.seed);
     let heuristic = &options.heuristic.estimate(maze);
     let carving = Carving {

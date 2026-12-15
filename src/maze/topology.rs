@@ -4,7 +4,7 @@
 //! row by row.
 
 use crate::geometry::{Point, cell_layout};
-use crate::maze::{NodeFactory, UnitShape};
+use crate::maze::{NodeFactory, UnitShape, Wrap};
 
 pub trait Topology {
     fn cells(&self) -> usize;
@@ -27,6 +27,7 @@ pub struct Grid {
     pub shape: UnitShape,
     pub rows: usize,
     pub cols: usize,
+    pub wrap: Wrap,
 }
 
 impl Topology for Grid {
@@ -35,7 +36,7 @@ impl Topology for Grid {
     }
 
     fn neighbours(&self, cell: usize) -> Vec<usize> {
-        let factory = NodeFactory::new(self.rows, self.cols);
+        let factory = NodeFactory::wrapped(self.rows, self.cols, self.wrap);
         factory
             .at(cell / self.cols, cell % self.cols)
             .into_iter()
@@ -56,7 +57,12 @@ mod tests {
     #[test]
     fn every_shape_is_a_topology_with_mutual_neighbours() {
         for shape in UnitShape::ALL {
-            let grid = Grid { shape, rows: 12, cols: 12 };
+            let grid = Grid {
+                shape,
+                rows: 12,
+                cols: 12,
+                wrap: Wrap::None,
+            };
             let (_, polygons) = grid.layout(1.0);
             assert_eq!(polygons.len(), grid.cells(), "{shape}");
             assert_eq!(grid.polygon(13, 1.0), polygons[13], "{shape}");

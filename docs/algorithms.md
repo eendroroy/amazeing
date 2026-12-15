@@ -20,6 +20,25 @@ properties. Each cell's neighbours depend on the shape of the grid.
 
 Starting from the same shape, size, mask, sources, settings and seed gives the same maze.
 
+### Wrapped grids
+
+Square, hexagon and triangle grids can **wrap**: with `wrap=horizontal` the left and right edges join, as on a
+cylinder; with `wrap=both` the top and bottom join too, as on a torus. A cell on a joined edge has the cell on the far
+edge as a neighbour, so passages leave one side and come back on the other. A torus has no edge at all.
+
+- Columns wrap at any width of 4 or more. Rows wrap only in whole repeats of the shape's row pattern: 2 for hexagons
+  and 4 for triangles, counted on the grid as laid out (triangles lay out about twice the rows asked for, and a torus
+  keeps the largest multiple of 4 below that), with at least 4 rows.
+- On a flat grid every cell keeps its neighbours in the same order as before wrapping existed, so seeds keep their
+  mazes.
+- Every generator with a limit in the [table below](#generators), such as the room generators (`binary-tree`,
+  `sidewinder`, `recursive-division`, `wilson` and others) and the labyrinths, needs a flat grid and is refused on a
+  wrapped one.
+- Distances on the plane say nothing across a joined edge, so only `dijkstra`, `auto`, `geometric` and `landmarks`
+  are safe there; `auto` and `geometric` count steps, as `dijkstra` does.
+- Thin walls stay open where a passage crosses the edge, and the drawing does not repeat across it: a passage over the
+  seam shows as open cells on both edges.
+
 ## Generators
 
 | Name | Alias | Texture or method | Limits |

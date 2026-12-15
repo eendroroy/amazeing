@@ -1,8 +1,9 @@
 //! Thin walls: passages drawn as cells grown until they meet, and walls as lines between them.
 
+use crate::geometry::centres::{Seam, centre};
 use crate::geometry::polygon::shift_edges;
 use crate::geometry::{BORDER, Point, factory_for};
-use crate::maze::{Maze, OPEN, Topology};
+use crate::maze::{Maze, OPEN, Topology, Wrap};
 use std::collections::HashMap;
 
 /// A straight piece of wall, from one end to the other.
@@ -19,16 +20,19 @@ pub(crate) fn outlines(maze: &Maze, zoom: f32) -> Vec<Vec<Point>> {
         .collect();
     let grid = maze.grid();
     let gap = factory.b();
+    let seam = Seam::of(maze, &polygons);
+    // A layout's own tiles end at its edges; across joined edges cells are grown to meet instead.
+    let tiles = |row, col| factory.tile_in(row, col, rows, cols).filter(|_| maze.wrap() == Wrap::None);
     let mut outlines: Vec<Vec<Point>> = (0..rows * cols)
-        .map(|i| match factory.tile_in(i / cols, i % cols, rows, cols) {
+        .map(|i| match tiles(i / cols, i % cols) {
             Some(tile) => tile,
             None if polygons[i].is_empty() => vec![],
-            None => meet(&polygons, i, &grid.neighbours(i), gap),
+            None => meet(&polygons, i, &grid.neighbours(i), &seam, gap),
         })
         .collect();
     // Tiles the layout gives already meet; worked-out outlines can miss each other's corners.
-    if factory.tile_in(0, 0, rows, cols).is_none() {
-        weld(&mut outlines, gap * 0.2);
+    if tiles(0, 0).is_none() {
+        weld(&mut outlines, gap * 0.2, &seam);
     }
     outlines
         .into_iter()
@@ -40,13 +44,18 @@ pub(crate) fn outlines(maze: &Maze, zoom: f32) -> Vec<Vec<Point>> {
 /// them. Where a layout's gaps are of uneven width, the lines halfway across them do not all
 /// cross where several cells meet, and each cell's corner would land a little apart from the
 /// others', leaving a pinhole.
-fn weld(outlines: &mut [Vec<Point>], reach: f32) {
+///
+/// Across joined edges, corners are compared and moved the short way round, as `seam` says.
+fn weld(outlines: &mut [Vec<Point>], reach: f32, seam: &Seam) {
     let corners: Vec<(usize, Point)> = outlines
         .iter()
         .enumerate()
         .flat_map(|(cell, outline)| outline.iter().map(move |&point| (cell, point)))
         .collect();
-    let key = |(x, y): Point| ((x / reach).floor() as i64, (y / reach).floor() as i64);
+    let key = |point: Point| {
+        let (x, y) = seam.wrapped(point);
+        ((x / reach).floor() as i64, (y / reach).floor() as i64)
+    };
     let mut buckets: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     for (index, &(_, point)) in corners.iter().enumerate() {
         buckets.entry(key(point)).or_default().push(index);
@@ -64,23 +73,27 @@ fn weld(outlines: &mut [Vec<Point>], reach: f32) {
         for near in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (bx + dx, by + dy))) {
             for &other in buckets.get(&near).into_iter().flatten() {
                 let (other_cell, other_point) = corners[other];
-                if other_cell != cell && distance(point, other_point) <= reach {
+                if other_cell != cell && distance((0.0, 0.0), seam.fold(point, other_point)) <= reach {
                     let (a, b) = (find(&mut leader, index), find(&mut leader, other));
                     leader[a] = b;
                 }
             }
         }
     }
-    let mut sums: HashMap<usize, (f32, f32, f32)> = HashMap::new();
+    // Each group's corners are summed as offsets from its first corner, the short way round.
+    let mut sums: HashMap<usize, (Point, f32, f32, f32)> = HashMap::new();
     for (index, &(_, point)) in corners.iter().enumerate() {
-        let sum = sums.entry(find(&mut leader, index)).or_default();
-        *sum = (sum.0 + point.0, sum.1 + point.1, sum.2 + 1.0);
+        let sum = sums.entry(find(&mut leader, index)).or_insert((point, 0.0, 0.0, 0.0));
+        let (dx, dy) = seam.fold(sum.0, point);
+        *sum = (sum.0, sum.1 + dx, sum.2 + dy, sum.3 + 1.0);
     }
     let mut index = 0;
     for outline in outlines.iter_mut() {
         for point in outline.iter_mut() {
-            let (x, y, count) = sums[&find(&mut leader, index)];
-            *point = (x / count, y / count);
+            let (anchor, x, y, count) = sums[&find(&mut leader, index)];
+            let meeting = (anchor.0 + x / count, anchor.1 + y / count);
+            let (dx, dy) = seam.fold(*point, meeting);
+            *point = (point.0 + dx, point.1 + dy);
             index += 1;
         }
     }
@@ -94,9 +107,17 @@ fn snap((x, y): Point) -> Point {
 }
 
 /// `cell`'s polygon with each edge moved out to halfway across the gap to the neighbour it faces.
-fn meet(polygons: &[Vec<Point>], cell: usize, neighbours: &[usize], gap: f32) -> Vec<Point> {
+fn meet(polygons: &[Vec<Point>], cell: usize, neighbours: &[usize], seam: &Seam, gap: f32) -> Vec<Point> {
     let corners = &polygons[cell];
-    let facing: Vec<(Segment, Point)> = neighbours.iter().flat_map(|&next| sides(&polygons[next])).collect();
+    let here = centre(corners);
+    let facing: Vec<(Segment, Point)> = neighbours
+        .iter()
+        .flat_map(|&next| {
+            let (dx, dy) = seam.shift(here, centre(&polygons[next]));
+            let moved = move |(x, y): Point| (x + dx, y + dy);
+            sides(&polygons[next]).map(move |((a, b), normal)| ((moved(a), moved(b)), normal))
+        })
+        .collect();
     let shifts: Vec<f32> = sides(corners)
         .map(|((a, b), normal)| {
             let length = distance(a, b);
@@ -137,19 +158,26 @@ fn least_wall(zoom: f32) -> f32 {
     BORDER * 0.2 * zoom
 }
 
-/// The stretches of `cell`'s outline that no neighbour for which `covers` holds shares.
+/// The stretches of `cell`'s outline that no neighbour for which `covers` holds shares. A
+/// neighbour across a joined edge is moved by `seam` to lie beside the cell.
 pub(crate) fn cell_walls(
     outlines: &[Vec<Point>],
     neighbours: &[usize],
     cell: usize,
     covers: impl Fn(usize) -> bool,
+    seam: &Seam,
     zoom: f32,
 ) -> Vec<Segment> {
     let (eps, least) = (tolerance(zoom), least_wall(zoom));
+    let here = centre(&outlines[cell]);
     let facing: Vec<Segment> = neighbours
         .iter()
         .filter(|&&next| covers(next))
-        .flat_map(|&next| edges(&outlines[next]))
+        .flat_map(|&next| {
+            let (dx, dy) = seam.shift(here, centre(&outlines[next]));
+            let moved = move |(x, y): Point| (x + dx, y + dy);
+            edges(&outlines[next]).map(move |(a, b)| (moved(a), moved(b)))
+        })
         .collect();
     let mut walls = vec![];
     for (a, b) in edges(&outlines[cell]) {
@@ -197,9 +225,10 @@ pub(crate) fn maze_walls(maze: &Maze, outlines: &[Vec<Point>], zoom: f32) -> Vec
     let grid = maze.grid();
     let cols = maze.cols();
     let open = |index: usize| maze.data[index / cols][index % cols] == OPEN && !outlines[index].is_empty();
+    let seam = Seam::of(maze, outlines);
     (0..outlines.len())
         .filter(|&index| open(index))
-        .flat_map(|index| cell_walls(outlines, &grid.neighbours(index), index, open, zoom))
+        .flat_map(|index| cell_walls(outlines, &grid.neighbours(index), index, open, &seam, zoom))
         .collect()
 }
 
@@ -243,7 +272,7 @@ mod tests {
     fn walls_of(maze: &Maze, outlines: &[Vec<Point>], index: usize) -> Vec<Segment> {
         let cols = maze.cols();
         let open = |i: usize| maze.data[i / cols][i % cols] == OPEN && !outlines[i].is_empty();
-        cell_walls(outlines, &maze.grid().neighbours(index), index, open, 1.0)
+        cell_walls(outlines, &maze.grid().neighbours(index), index, open, &Seam::default(), 1.0)
     }
 
     /// A point just off the middle of a wall, on the side away from `cell`'s middle.
@@ -276,8 +305,8 @@ mod tests {
                     if outlines[index].is_empty() || outlines[next].is_empty() {
                         continue;
                     }
-                    let covered = cell_walls(&outlines, &[next], index, |_| true, 1.0);
-                    let alone = cell_walls(&outlines, &[], index, |_| true, 1.0);
+                    let covered = cell_walls(&outlines, &[next], index, |_| true, &Seam::default(), 1.0);
+                    let alone = cell_walls(&outlines, &[], index, |_| true, &Seam::default(), 1.0);
                     let length = |walls: &[Segment]| walls.iter().map(|&(a, b)| distance(a, b)).sum::<f32>();
                     assert!(length(&covered) < length(&alone) - 1.0, "{shape}: {index} and {next} do not meet");
                 }

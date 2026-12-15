@@ -43,10 +43,7 @@ pub(crate) async fn growing_forest_impl(
     let mut parent: HashMap<Node, Node> = HashMap::new();
     let mut candidates: Vec<Node> = vec![];
 
-    let mut seeds: Vec<Node> = factory_cells(rows, cols)
-        .into_iter()
-        .filter(|&node| maze[node] == BLOCK)
-        .collect();
+    let mut seeds: Vec<Node> = factory_cells(maze).into_iter().filter(|&node| maze[node] == BLOCK).collect();
     let planted = sources.len() + seeds.len() / SPACING + 1;
     random.shuffle(&mut seeds);
     let mut count = 0;
@@ -135,7 +132,7 @@ pub(crate) async fn kruskal_impl(maze: &mut Maze, random: &mut Random, sources: 
 
     // Rooms: a random maximal set of mutually non-adjacent cells, sources first. Every other
     // cell then acts as a potential passage between rooms.
-    let all_cells = factory_cells(rows, cols);
+    let all_cells = factory_cells(maze);
     let mut rooms: Vec<Node> = sources.to_vec();
     let mut candidates: Vec<Node> = all_cells.iter().copied().filter(|n| maze[*n] == BLOCK).collect();
     random.shuffle(&mut candidates);
@@ -164,7 +161,6 @@ async fn keep_reached_and_regrow(
     parent: &mut HashMap<Node, Node>,
     steps: &Emitter,
 ) {
-    let (rows, cols) = (maze.rows(), maze.cols());
     // Fragments that could only be joined by closing a loop are dropped so every open cell is
     // reachable from a source.
     let mut reachable: HashSet<Node> = sources.iter().copied().collect();
@@ -176,14 +172,14 @@ async fn keep_reached_and_regrow(
             }
         }
     }
-    for node in factory_cells(rows, cols) {
+    for node in factory_cells(maze) {
         if maze[node] == OPEN && !reachable.contains(&node) {
             maze[node] = BLOCK;
         }
     }
 
     // Pruning can leave the sources boxed in; extend from the open cells while staying acyclic.
-    let mut frontier: Vec<Node> = factory_cells(rows, cols).into_iter().filter(|n| maze[*n] == OPEN).collect();
+    let mut frontier: Vec<Node> = factory_cells(maze).into_iter().filter(|n| maze[*n] == OPEN).collect();
     random.shuffle(&mut frontier);
     let mut unsealer = Unsealer::new(maze);
     loop {
