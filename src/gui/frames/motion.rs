@@ -15,12 +15,12 @@ fn flow_floods_a_watched_build_from_its_start_while_the_light_is_on() {
         app.forms.speed = 100_000.0;
         app.generate_maze(true);
         for _ in 0..200 {
-            if !app.session.as_ref().unwrap().is_running() {
+            if !app.session().is_running() {
                 break;
             }
             window.settle(&mut app, 1);
         }
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         assert!(!session.is_running());
         assert!(session.canvas.is_flooding());
         if flow {
@@ -28,7 +28,7 @@ fn flow_floods_a_watched_build_from_its_start_while_the_light_is_on() {
             assert!(light.is_some() && effects.along().flow, "the light stays on while it floods");
         }
         window.settle(&mut app, 150);
-        assert!(!app.session.as_ref().unwrap().canvas.is_flooding(), "the flood ends with the settle");
+        assert!(!app.session().canvas.is_flooding(), "the flood ends with the settle");
         assert!(app.lighting().1.is_none(), "and the light goes out");
     }
 }
@@ -44,13 +44,13 @@ fn a_watched_generation_ends_without_a_band_and_then_the_light_goes_out() {
     app.forms.speed = 100_000.0;
     app.generate_maze(true);
     for _ in 0..200 {
-        if !app.session.as_ref().unwrap().is_running() {
+        if !app.session().is_running() {
             break;
         }
         window.settle(&mut app, 1);
     }
-    assert!(!app.session.as_ref().unwrap().is_running());
-    assert_eq!(app.session.as_ref().unwrap().view.finale, None, "no band crosses a new maze");
+    assert!(!app.session().is_running());
+    assert_eq!(app.session().view.finale, None, "no band crosses a new maze");
     window.settle(&mut app, 150);
     assert!(app.lighting().1.is_none(), "the light goes out once the effects have faded");
 }
@@ -93,7 +93,7 @@ fn a_paused_solve_keeps_its_newest_cell_pulsing_for_a_while_then_settles() {
     app.forms.speed = 20.0;
     app.watch_solve();
     window.settle(&mut app, 8);
-    app.session.as_mut().unwrap().toggle_pause();
+    app.session_mut().toggle_pause();
     window.settle(&mut app, 2);
     let (effects, light) = app.lighting();
     assert!(app.paused_at.is_some() && app.moving(&effects), "the paused head pulses");
@@ -106,7 +106,7 @@ fn a_paused_solve_keeps_its_newest_cell_pulsing_for_a_while_then_settles() {
     let (effects, light) = app.lighting();
     assert!(!app.moving(&effects), "nothing moves any more");
     assert_eq!(light.map(|light| light.breath), Some(1.0), "the torch is steady");
-    app.session.as_mut().unwrap().toggle_pause();
+    app.session_mut().toggle_pause();
     window.settle(&mut app, 1);
     assert!(app.paused_at.is_none(), "playing again forgets the pause");
 }
@@ -120,7 +120,7 @@ fn a_paused_solve_holds_its_trail_and_draws_frames_only_while_something_moves() 
     app.forms.speed = 20.0;
     app.watch_solve();
     window.settle(&mut app, 8);
-    app.session.as_mut().unwrap().toggle_pause();
+    app.session_mut().toggle_pause();
     window.settle(&mut app, 1);
     let (time, motion) = (app.run_time, app.motion_time);
     window.settle(&mut app, 6);

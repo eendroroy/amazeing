@@ -1001,5 +1001,22 @@ fn effect_advance(frozen: bool, elapsed: f32, stepped: usize, speed: f32) -> f32
     if frozen { (stepped as f32 / speed.max(1.0)).min(0.1) } else { elapsed }
 }
 
+/// Tests reach the session through these: a test calls them only once a grid or maze is shown,
+/// and fails at once, saying so, if none is.
+#[cfg(test)]
+impl App {
+    fn session(&self) -> &Session {
+        self.session
+            .as_ref()
+            .expect("a test shows a grid or maze before reading its session")
+    }
+
+    fn session_mut(&mut self) -> &mut Session {
+        self.session
+            .as_mut()
+            .expect("a test shows a grid or maze before changing its session")
+    }
+}
+
 #[cfg(test)]
 mod tests;

@@ -15,7 +15,7 @@ fn made(shape: UnitShape, size: usize) -> App {
 /// The circles drawn at each end's centre, start first.
 fn end_circles(window: &mut Window_, app: &mut App) -> [Vec<egui::epaint::CircleShape>; 2] {
     let shapes = window.shapes(app);
-    let session = app.session.as_ref().unwrap();
+    let session = app.session();
     let (start, goal) = session.selection.endpoints().unwrap();
     [start, goal].map(|end| {
         let at = session.canvas.screen_of(app.snapshot.area.min, end);
@@ -30,7 +30,7 @@ fn end_circles(window: &mut Window_, app: &mut App) -> [Vec<egui::epaint::Circle
 /// The colour of the border drawn along each end's cell, start first, if there is one.
 fn end_borders(window: &mut Window_, app: &mut App) -> [Option<egui::Color32>; 2] {
     let shapes = window.shapes(app);
-    let session = app.session.as_ref().unwrap();
+    let session = app.session();
     let (start, goal) = session.selection.endpoints().unwrap();
     [start, goal].map(|end| {
         let corners = session.canvas.screen_corners(app.snapshot.area.min, end);
@@ -59,7 +59,7 @@ fn the_ends_show_at_the_smallest_fitted_zoom_on_every_shape_without_hiding_other
         window.settle(&mut app, 40);
         let circles = end_circles(&mut window, &mut app);
         let borders = end_borders(&mut window, &mut app);
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         let (start, goal) = session.selection.endpoints().unwrap();
         for (((end, name), circles), border) in [(start, "start"), (goal, "goal")].into_iter().zip(circles).zip(borders)
         {
@@ -92,13 +92,13 @@ fn a_ring_closes_in_on_a_new_end_then_goes() {
     let second = second.expect("the ring went at once");
     assert!(second < first, "the ring stays at {first} and {second}");
     window.settle(&mut app, 30);
-    let session = app.session.as_ref().unwrap();
+    let session = app.session();
     let (start, _) = session.selection.endpoints().unwrap();
     let reach = session.canvas.neighbours_reach(start);
     assert_eq!(end_rings(&mut window, &mut app), [None, None], "the rings stay");
 
     // Picking a start points it out again; the goal stays where it was and gets no ring.
-    let canvas = &app.session.as_ref().unwrap().canvas;
+    let canvas = &app.session().canvas;
     let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
     let other = (0..rows)
         .flat_map(|row| (0..cols).map(move |col| (row, col)))
@@ -131,7 +131,7 @@ fn ends_in_cells_with_room_draw_the_whole_pin_inside_the_cell() {
         let mut app = made(shape, 5);
         window.settle(&mut app, 2);
         let circles = end_circles(&mut window, &mut app);
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         let (start, goal) = session.selection.endpoints().unwrap();
         for ((end, name), circles) in [(start, "start"), (goal, "goal")].into_iter().zip(circles) {
             let inner = session.canvas.room(end);
@@ -175,7 +175,7 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     assert_eq!(bars(&mut window, &mut app).0, 0);
     app.style.thin_walls = true;
     window.settle(&mut app, 2);
-    let maze = app.session.as_ref().unwrap().canvas.maze.clone();
+    let maze = app.session().canvas.maze.clone();
     let expected = walls::maze_walls(&maze, &walls::outlines(&maze, 1.0), 1.0).len();
     assert!(expected > 0);
     let (count, thin) = bars(&mut window, &mut app);
@@ -186,13 +186,13 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     window.settle(&mut app, 2);
     let (count, thick) = bars(&mut window, &mut app);
     // The view panel may still be settling on its width, so the scale is read from the frame just drawn.
-    let scale = app.session.as_ref().unwrap().canvas.scale();
+    let scale = app.session().canvas.scale();
     assert_eq!(count, expected);
     assert!((thick - (8.0 * scale).max(1.0)).abs() < 0.01 && thick > thin, "{thin} then {thick} at {scale}");
 
     // A wall cell is drawn as nothing, yet a click on it still edits it.
     go(&mut app, Tab::Build);
-    let session = app.session.as_ref().unwrap();
+    let session = app.session();
     let blocked = (0..maze.rows() * maze.cols()).find(|&i| maze.data[i / maze.cols()][i % maze.cols()] == BLOCK);
     let node = session
         .canvas
@@ -202,5 +202,5 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     app.tool = Tool::Open;
     window.click(&mut app, at, egui::Modifiers::NONE);
     window.settle(&mut app, 2);
-    assert_eq!(app.session.as_ref().unwrap().canvas.maze[node], OPEN);
+    assert_eq!(app.session().canvas.maze[node], OPEN);
 }

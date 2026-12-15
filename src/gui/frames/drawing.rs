@@ -36,9 +36,9 @@ fn every_tab_draws_a_frame_in_each_state() {
     // A watched run, paused and resumed.
     app.watch_solve();
     window.settle(&mut app, 4);
-    app.session.as_mut().unwrap().toggle_pause();
+    app.session_mut().toggle_pause();
     window.settle(&mut app, 2);
-    app.session.as_mut().unwrap().toggle_pause();
+    app.session_mut().toggle_pause();
     window.settle(&mut app, 20);
 
     // A race between solvers, with the results and statistics shown.
@@ -82,7 +82,7 @@ fn the_menus_draw_with_and_without_a_maze() {
             });
         }
         if made {
-            app.session.as_mut().unwrap().clear_selection();
+            app.session_mut().clear_selection();
             run(&window.ctx, egui::RawInput::default(), |ui| app.edit_menu(ui));
         }
     }
@@ -157,7 +157,7 @@ fn clicks_pick_the_ends_and_strokes_draw_cells() {
             ..Default::default()
         },
     );
-    let selection = &app.session.as_ref().unwrap().selection;
+    let selection = &app.session().selection;
     // Shift adds a second start.
     assert!(selection.sources.len() == 2 && selection.destination.is_some());
 

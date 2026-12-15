@@ -213,8 +213,8 @@ fn two_fingers_pinch_the_maze_without_painting() {
     app.tool = Tool::Wall;
     window.settle(&mut app, 3);
     let area = app.snapshot.area;
-    let before = app.session.as_ref().unwrap().canvas.maze.data.clone();
-    let scale = app.session.as_ref().unwrap().canvas.scale();
+    let before = app.session().canvas.maze.data.clone();
+    let scale = app.session().canvas.scale();
     let middle = area.center();
     let touch = |id: u64, phase: egui::TouchPhase, x: f32| egui::Event::Touch {
         device_id: egui::TouchDeviceId(1),
@@ -244,7 +244,7 @@ fn two_fingers_pinch_the_maze_without_painting() {
         egui::Modifiers::NONE,
     );
     window.settle(&mut app, 2);
-    let session = app.session.as_ref().unwrap();
+    let session = app.session();
     assert!(session.canvas.scale() > scale * 1.5, "{} from {scale}", session.canvas.scale());
     assert_eq!(session.canvas.maze.data, before, "nothing painted");
 }
@@ -274,8 +274,8 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
     let mut app = solved(UnitShape::Square);
     app.tool = Tool::Mud;
     window.settle(&mut app, 3);
-    let before = app.session.as_ref().unwrap().canvas.maze.data.clone();
-    let undo = app.session.as_ref().unwrap().can_undo();
+    let before = app.session().canvas.maze.data.clone();
+    let undo = app.session().can_undo();
     let middle = app.snapshot.area.center();
     let touch = |id: u64, phase: egui::TouchPhase, x: f32| egui::Event::Touch {
         device_id: egui::TouchDeviceId(1),
@@ -303,7 +303,7 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
         vec![egui::Event::PointerMoved(middle + egui::vec2(-30.0, 0.0)), touch(1, egui::TouchPhase::Move, -30.0)],
         none,
     );
-    assert_ne!(app.session.as_ref().unwrap().canvas.maze.data, before, "the first finger draws");
+    assert_ne!(app.session().canvas.maze.data, before, "the first finger draws");
     window.frame(&mut app, vec![touch(2, egui::TouchPhase::Start, 30.0)], none);
     for step in 1..=4 {
         let d = 30.0 + 10.0 * step as f32;
@@ -322,7 +322,7 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
     ];
     window.frame(&mut app, ends, none);
     window.settle(&mut app, 2);
-    let session = app.session.as_ref().unwrap();
+    let session = app.session();
     assert_eq!(session.canvas.maze.data, before, "the stroke is taken back");
     assert_eq!(session.can_undo(), undo);
 }

@@ -66,7 +66,7 @@ fn draw(app: &mut App) {
 fn made(app: &mut App) -> (String, Vec<Vec<i8>>) {
     app.generate_maze(false);
     let code = app.maze_code().expect("a plain grid has a code").to_owned();
-    (code, app.session.as_ref().unwrap().canvas.maze.data.clone())
+    (code, app.session().canvas.maze.data.clone())
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn a_maze_code_makes_the_same_maze_again_in_another_app() {
         let mut first = app();
         set(&mut first.forms.create);
         first.new_grid();
-        let session = first.session.as_mut().unwrap();
+        let session = first.session_mut();
         if index == 1 {
             // A* heads for a goal: the first and last cells of the layout.
             let canvas = &session.canvas;
@@ -116,7 +116,7 @@ fn a_maze_code_makes_the_same_maze_again_in_another_app() {
         second.forms.create.keep_seed = true;
         second.make_from_code(&maze_code::decode(&code).unwrap());
         assert_eq!(second.maze_code(), Some(code.as_str()), "case {index}");
-        assert_eq!(second.session.as_ref().unwrap().canvas.maze.data, cells, "case {index}: {code}");
+        assert_eq!(second.session().canvas.maze.data, cells, "case {index}: {code}");
         assert!(second.forms.create.keep_seed, "the user's Keep stays");
     }
 }
@@ -143,7 +143,7 @@ fn a_maze_with_an_outline_or_hand_drawn_walls_has_no_code() {
     let mut app = app();
     (app.forms.create.rows, app.forms.create.cols) = (9, 9);
     app.new_grid();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     let cell = session.canvas.maze.data[4][4];
     session.canvas.maze.data[4][4] = if cell == OPEN { crate::maze::BLOCK } else { OPEN };
     app.generate_maze(false);
@@ -161,7 +161,7 @@ fn the_recorder_starts_only_with_a_watched_run_and_holds_it_through_the_lead_in(
     app.record(&ctx);
     // Picking ends and showing comparisons are not runs.
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     let open: Vec<(usize, usize)> = (0..9)
         .flat_map(|r| (0..9).map(move |c| (r, c)))
         .filter(|&(r, c)| session.canvas.maze.data[r][c] == OPEN)
@@ -182,14 +182,14 @@ fn the_recorder_starts_only_with_a_watched_run_and_holds_it_through_the_lead_in(
     app.record(&ctx);
     assert!(matches!(app.recorder.phase(), recorder::Phase::LeadIn(_)));
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     for _ in 0..5 {
         session.tick(1000.0, options);
     }
     assert_eq!(session.view.steps, 0, "the lead-in holds the run");
     app.abort_recording();
     assert_eq!(app.recorder.phase(), recorder::Phase::Idle);
-    assert!(!app.session.as_ref().unwrap().is_paused(), "the run plays on");
+    assert!(!app.session().is_paused(), "the run plays on");
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn a_generated_maze_can_be_exported_as_a_gif_until_it_is_changed_by_hand() {
     let written = app.snapshot.saved.1.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
     assert_eq!(written, Ok(folder.join("made.gif")));
 
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     let open = (0..9)
         .flat_map(|r| (0..9).map(move |c| (r, c)))
         .find(|&(r, c)| session.canvas.maze.data[r][c] == OPEN);
@@ -223,7 +223,7 @@ fn a_solve_can_be_exported_as_a_gif() {
     assert!(app.prompts.notice.is_none(), "nothing to animate without both ends");
 
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     session.pick_for_solving((0, 0), false, options);
     session.pick_for_solving((3, 3), true, options);
     app.export_gif();
@@ -268,13 +268,13 @@ fn effects_along_the_run_end_with_it_and_flow_goes_on() {
         ..Default::default()
     };
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     session.animate_solve(options);
     session.tick(3.0, options);
     let (effects, light) = app.lighting();
     assert!(light.is_some() && effects.along().reveal && effects.along().frontier);
 
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     while session.is_busy() {
         session.tick(1000.0, options);
         std::thread::yield_now();
@@ -284,7 +284,7 @@ fn effects_along_the_run_end_with_it_and_flow_goes_on() {
     assert!(!along.reveal && !along.frontier, "nothing stays dimmed once the run ends");
     assert!(along.flow);
     let end = light.expect("the band goes on along the route").cell;
-    assert_eq!(Some(&end), app.session.as_ref().unwrap().flow_route().last());
+    assert_eq!(Some(&end), app.session().flow_route().last());
 
     app.style.effects.along.flow = false;
     assert!(app.lighting().1.is_none());
@@ -298,10 +298,10 @@ fn the_route_waits_for_solve_and_then_follows_the_ends() {
     app.generate_maze(false);
     app.tab = Tab::Solve;
     app.enter_tab();
-    let route = |app: &App| app.session.as_ref().unwrap().path_len();
+    let route = |app: &App| app.session().path_len();
     assert_eq!(route(&app), 0, "entering Solve shows no route");
     let cells: Vec<(usize, usize)> = {
-        let maze = &app.session.as_ref().unwrap().canvas.maze;
+        let maze = &app.session().canvas.maze;
         (0..9)
             .flat_map(|r| (0..9).map(move |c| (r, c)))
             .filter(|&(r, c)| maze.data[r][c] == OPEN)
@@ -356,7 +356,7 @@ fn a_race_starts_draws_and_closes_with_its_maze() {
     assert!(app.race.is_none() && app.prompts.error.is_some());
 
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     session.pick_for_solving((0, 0), false, options);
     session.pick_for_solving((4, 4), true, options);
     app.forms.compare = SolverKind::value_variants()[1..4].iter().map(|&solver| solver.into()).collect();
@@ -390,7 +390,7 @@ fn an_overlay_replaces_the_lanes_once_a_race_ends_and_follows_its_solver() {
     app.show(PathBuf::from("o.maze"), Maze::new(crate::maze::UnitShape::Square, 6, 6, OPEN));
     app.tab = Tab::Solve;
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     session.pick_for_solving((0, 0), false, options);
     session.pick_for_solving((5, 5), true, options);
     app.forms.solve.solver = SolverKind::Bfs;
@@ -441,7 +441,7 @@ fn a_bad_mask_keeps_the_maze() {
     app.forms.create.mask = "/no/such/mask.png".to_owned();
     app.new_grid();
     assert!(app.prompts.error.is_some());
-    assert!(!app.session.as_ref().unwrap().draft);
+    assert!(!app.session().draft);
 }
 
 #[test]
@@ -452,7 +452,7 @@ fn built_in_samples_open_from_anywhere_and_save_into_the_folder() {
     let ctx = egui::Context::default();
     for name in crate::samples::names() {
         app.perform(&ctx, Discard::Sample(name));
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         assert_eq!(session.path.as_deref(), Some(Path::new(name)));
         assert!(!session.unsaved && !session.draft && app.prompts.error.is_none(), "{name}");
         assert_eq!(app.title().as_deref(), Some(name));
@@ -490,7 +490,7 @@ fn the_title_names_the_file_and_the_playback_row_wraps() {
 
     // In a window 800 points wide, the row beside the side panel is this wide.
     const ROW: f32 = 800.0 - SIDE_WIDTH - 16.0;
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     session.view.steps = 401;
     session.message = Some("The goal could not be opened, so the cell farthest from the start is the goal.".into());
     let mut width = 0.0;
@@ -524,7 +524,7 @@ fn the_status_row_drops_pieces_rather_than_overflow() {
     let mut app = app();
     app.show(PathBuf::from("w.maze"), Maze::new(crate::maze::UnitShape::Square, 25, 25, OPEN));
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     session.pick_for_solving((0, 0), false, options);
     session.pick_for_solving((24, 24), true, options);
     session.seed = Some(4_000_000_000);
@@ -572,7 +572,7 @@ fn no_tab_makes_the_side_panel_wider() {
     let mut app = app();
     app.show(PathBuf::from("w.maze"), Maze::new(crate::maze::UnitShape::Square, 5, 5, OPEN));
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     session.pick_for_solving((0, 0), false, options);
     session.pick_for_solving((4, 4), true, options);
     app.forms.solve.solver = SolverKind::WeightedAStar;
@@ -623,10 +623,10 @@ fn generate_works_again_and_again_and_asks_only_after_drawing() {
     assert!(app.build_refusal().is_none());
     for _ in 0..2 {
         app.request_unless_replaceable(&ctx, Discard::Generate(false));
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         assert!(app.prompts.confirm.is_none() && !session.draft && session.selection.sources.len() == 1);
     }
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     let wall = (0, 0);
     let value = if session.canvas.maze.data[0][0] == crate::maze::OPEN {
         crate::maze::BLOCK
@@ -660,11 +660,12 @@ fn a_watched_build_shows_only_the_effects_a_build_has() {
     app.forms.create.cols = 9;
     app.new_grid();
     app.style.effects.along = lighting::Along::every(true);
-    let session = app.session.as_mut().unwrap();
+    let options = app.forms.create.next_options();
+    let session = app.session_mut();
     session.pick_for_generation((4, 4), false);
-    session.animate_generate(app.forms.create.next_options(), None);
+    session.animate_generate(options, None);
     let options = app.forms.solve.options();
-    app.session.as_mut().unwrap().tick(0.2, options);
+    app.session_mut().tick(0.2, options);
     let (effects, light) = app.lighting();
     let along = effects.along();
     assert!(light.is_some() && along.trail && along.pop && along.backtrack && along.flow);
@@ -680,9 +681,10 @@ fn panels_draw_in_every_state() {
     app.new_grid();
     draw(&mut app);
 
-    let session = app.session.as_mut().unwrap();
+    let options = app.forms.create.next_options();
+    let session = app.session_mut();
     session.pick_for_generation((4, 4), false);
-    session.animate_generate(app.forms.create.next_options(), None);
+    session.animate_generate(options, None);
     session.toggle_pause();
     draw(&mut app);
 
@@ -691,7 +693,7 @@ fn panels_draw_in_every_state() {
     app.forms.solve.heatmap = Some(crate::engine::HeatKind::Order);
     app.forms.solve.all_paths = true;
     let options = app.forms.solve.options();
-    let session = app.session.as_mut().unwrap();
+    let session = app.session_mut();
     session.pick_for_solving((0, 0), false, options);
     session.pick_for_solving((3, 3), true, options);
     draw(&mut app);

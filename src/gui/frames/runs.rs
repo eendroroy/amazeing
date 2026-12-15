@@ -13,12 +13,12 @@ fn results_wait_for_each_watched_run_to_end() {
     app.watch_solve();
     window.settle(&mut app, 1);
     assert_eq!(app.watched(), [true]);
-    app.session.as_mut().unwrap().toggle_pause();
+    app.session_mut().toggle_pause();
     window.settle(&mut app, 2);
     assert_eq!(app.watched(), [true], "nor while paused");
-    app.session.as_mut().unwrap().toggle_pause();
+    app.session_mut().toggle_pause();
     for _ in 0..200 {
-        if !app.session.as_ref().unwrap().is_running() {
+        if !app.session().is_running() {
             break;
         }
         window.settle(&mut app, 1);
@@ -56,7 +56,7 @@ fn the_grid_shown_at_start_fills_the_canvas_but_a_chosen_one_keeps_its_size() {
     let cells = app.forms.create.rows * app.forms.create.cols;
     window.settle(&mut app, 3);
     let create = &app.forms.create;
-    let maze = &app.session.as_ref().unwrap().canvas.maze;
+    let maze = &app.session().canvas.maze;
     assert_eq!((maze.rows(), maze.cols()), (create.rows, create.cols));
     assert!(create.cols > create.rows, "a wide canvas gets more columns: {}×{}", create.rows, create.cols);
     let kept = create.rows * create.cols;
@@ -71,7 +71,7 @@ fn the_grid_shown_at_start_fills_the_canvas_but_a_chosen_one_keeps_its_size() {
 fn a_close_request_asks_before_discarding() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
-    app.session.as_mut().unwrap().unsaved = true;
+    app.session_mut().unsaved = true;
     window.settle(&mut app, 1);
     let mut input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SCREEN.0, SCREEN.1))),
@@ -101,7 +101,7 @@ fn a_goal_the_maze_could_not_open_is_dropped_instead_of_solved_from() {
     let mut window = Window_::new();
     for shape in UnitShape::ALL {
         let mut app = solved(shape);
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         for node in session.selection.sources.iter().chain(&session.selection.destination) {
             assert_eq!(session.canvas.maze[*node], OPEN, "{shape}");
         }
@@ -127,20 +127,20 @@ fn generate_needs_no_picks_and_ends_at_the_farthest_cell() {
         if generator.needs_destination() {
             assert!(app.build_refusal().is_some(), "{generator}");
             app.generate_maze(false);
-            assert!(app.session.as_ref().unwrap().draft, "{generator}");
+            assert!(app.session().draft, "{generator}");
             continue;
         }
         assert_eq!(app.build_refusal(), None, "{generator}");
         app.generate_maze(false);
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         let maze = &session.canvas.maze;
         let (start, goal) = session.selection.endpoints().unwrap_or_else(|| panic!("{generator}"));
         assert!(start != goal && maze[start] == OPEN && maze[goal] == OPEN, "{generator}");
         assert!(session.auto_goal && session.message.is_none(), "{generator}");
         go(&mut app, Tab::Solve);
-        assert_eq!(app.session.as_ref().unwrap().path_len(), 0, "the route waits for Solve");
+        assert_eq!(app.session().path_len(), 0, "the route waits for Solve");
         app.show_route();
-        assert!(app.session.as_ref().unwrap().path_len() > 1, "{generator}");
+        assert!(app.session().path_len() > 1, "{generator}");
         window.settle(&mut app, 1);
     }
 }
@@ -154,7 +154,7 @@ fn a_chosen_goal_is_chosen_again_but_a_picked_one_stays() {
     for seed in 1..=8 {
         app.forms.create.seed = seed;
         app.generate_maze(false);
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         let (start, goal) = session.selection.endpoints().unwrap();
         assert_eq!(Some(goal), farthest_from(&session.canvas.maze, start), "seed {seed}");
         assert!(session.auto_goal && session.message.is_none(), "seed {seed}");
@@ -162,7 +162,7 @@ fn a_chosen_goal_is_chosen_again_but_a_picked_one_stays() {
 
     // A goal picked on Solve is kept when the same maze is made again.
     go(&mut app, Tab::Solve);
-    let session = app.session.as_ref().unwrap();
+    let session = app.session();
     let (start, goal) = session.selection.endpoints().unwrap();
     let maze = &session.canvas.maze;
     let picked = (0..maze.rows() * maze.cols())
@@ -171,10 +171,10 @@ fn a_chosen_goal_is_chosen_again_but_a_picked_one_stays() {
         .filter(|&(row, col)| (row, col) != (goal.row, goal.col))
         .unwrap();
     app.pick_end(picked, true);
-    assert!(!app.session.as_ref().unwrap().auto_goal);
+    assert!(!app.session().auto_goal);
     go(&mut app, Tab::Build);
     app.generate_maze(false);
-    let session = app.session.as_ref().unwrap();
+    let session = app.session();
     let goal = session.selection.destination.unwrap();
     assert_eq!((goal.row, goal.col), picked);
     assert!(!session.auto_goal && session.message.is_none());
@@ -260,7 +260,7 @@ fn the_statistics_window_is_wide_enough_for_every_solver() {
         .iter()
         .position(|(text, ..)| text == "Statistics")
         .expect("the window is open");
-    for (solver, _) in &app.session.as_ref().unwrap().view.compared {
+    for (solver, _) in &app.session().view.compared {
         let name = solver.title();
         let shown = texts[title..].iter().find(|(text, ..)| *text == name);
         assert!(shown.is_some_and(|&(_, _, whole)| whole), "{name} is cut off: {shown:?}");
@@ -305,7 +305,7 @@ fn each_compared_solver_runs_with_its_own_heuristic() {
     let shown = |wanted: &str| texts.iter().filter(|(text, ..)| text == wanted).count();
     // A picker for each solver that takes a heuristic, and none for bfs.
     assert_eq!(shown("Heuristic"), 2);
-    let compared = &app.session.as_ref().unwrap().view.compared;
+    let compared = &app.session().view.compared;
     let names: Vec<String> = compared.iter().map(|(contender, _)| contender.title()).collect();
     assert_eq!(names, ["A Star (Landmarks)", "A Star (Dijkstra)", "BFS"]);
     // Both find a shortest route; landmarks looks at fewer cells to do it.
@@ -320,6 +320,6 @@ fn each_compared_solver_runs_with_its_own_heuristic() {
     // Changing a compared solver's heuristic runs it again.
     app.forms.compare[0].heuristic = ArgHeuristic::Auto;
     window.settle(&mut app, 2);
-    let compared = &app.session.as_ref().unwrap().view.compared;
+    let compared = &app.session().view.compared;
     assert_eq!(compared[1].0.to_string(), "a-star (auto)");
 }

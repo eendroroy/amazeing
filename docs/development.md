@@ -49,6 +49,10 @@ concern: `storage.rs` (open, save, export, presets, themes, new grids), `request
 splits the canvas the same way: `mod.rs` (state, marks, viewport, input), `pins.rs`, `draw.rs` (meshes and walls),
 `paint.rs` (colours and mesh pieces) and `tests.rs`. A method shared across these files is `pub(super)`; one used
 elsewhere in `gui` is `pub(in crate::gui)`.
+
+`App.session` is `None` until a grid or maze is shown, so app code takes it with `let Some(session) = … else`. Tests
+use `app.session()` and `app.session_mut()` (test-only, in `gui/mod.rs`), which fail with a message when no grid is
+shown, rather than `session.as_ref().unwrap()`.
 | `web/` | The Trunk page; `trunk build --release` writes `web/dist` |
 
 ## Checks

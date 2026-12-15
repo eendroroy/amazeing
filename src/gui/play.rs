@@ -355,10 +355,14 @@ mod tests {
 
     fn walk_by_hints(app: &mut App) {
         while app.game.as_ref().is_some_and(|game| !game.play.won()) {
-            let next = {
-                let (game, session) = (app.game.as_mut().unwrap(), app.session.as_ref().unwrap());
-                game.play.clone().hint(&session.canvas.maze).unwrap()
-            };
+            let next = app
+                .game
+                .as_ref()
+                .unwrap()
+                .play
+                .clone()
+                .hint(&app.session().canvas.maze)
+                .unwrap();
             app.play_click((next.row, next.col));
         }
     }
@@ -378,9 +382,9 @@ mod tests {
     #[test]
     fn walking_to_the_goal_wins_keeps_the_best_and_leaves_the_maze_alone() {
         let mut app = ready();
-        let before = app.session.as_ref().unwrap().canvas.maze.data.clone();
-        let ends = app.session.as_ref().unwrap().selection.endpoints();
-        let unsaved = app.session.as_ref().unwrap().unsaved;
+        let before = app.session().canvas.maze.data.clone();
+        let ends = app.session().selection.endpoints();
+        let unsaved = app.session().unsaved;
         let code = app.maze_code().unwrap().to_owned();
         app.start_play(10.0);
         assert!(app.game.is_some());
@@ -394,7 +398,7 @@ mod tests {
         assert_eq!((best.seconds, best.score), (2.5, 1.0));
         assert!(app.current_settings().best.contains_key(&code), "kept between runs");
 
-        let session = app.session.as_ref().unwrap();
+        let session = app.session();
         assert_eq!(session.canvas.maze.data, before);
         assert_eq!(session.selection.endpoints(), ends);
         assert_eq!(session.unsaved, unsaved);
@@ -423,10 +427,10 @@ mod tests {
         let mut app = ready();
         app.start_play(0.0);
         app.play_hint();
-        let marks = app.session.as_ref().unwrap().canvas.marks();
+        let marks = app.session().canvas.marks();
         assert_eq!(marks.iter().filter(|mark| **mark == Some(Mark::BestPath)).count(), 1);
         app.toggle_fog();
-        let marks = app.session.as_ref().unwrap().canvas.marks();
+        let marks = app.session().canvas.marks();
         assert!(marks.contains(&Some(Mark::Block)), "unseen cells are hidden");
         assert_eq!(app.game.as_ref().unwrap().play.hints, 1);
     }
@@ -467,12 +471,11 @@ mod tests {
         app.forms.create.difficulty = Some(crate::engine::Level::Hard);
         app.new_grid();
         app.generate_maze(false);
-        let session = app.session.as_mut().unwrap();
-        let rating = session.maze_difficulty().expect("ends and a made maze");
+        let rating = app.session_mut().maze_difficulty().expect("ends and a made maze");
         if app.prompts.notice.is_none() {
             assert_eq!(rating.level, crate::engine::Level::Hard);
         }
-        let seed = session.seed.unwrap();
+        let seed = app.session().seed.unwrap();
         assert_eq!(app.forms.create.seed, seed, "the found seed is the form's");
         let code = app.maze_code().unwrap().to_owned();
         assert!(code.contains(&format!("seed={seed}")), "{code}");
@@ -481,6 +484,6 @@ mod tests {
         app.forms.create.keep_seed = true;
         app.forms.create.seed = 1;
         app.generate_maze(false);
-        assert_eq!(app.session.as_ref().unwrap().seed, Some(1));
+        assert_eq!(app.session().seed, Some(1));
     }
 }
