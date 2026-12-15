@@ -1,6 +1,6 @@
 //! The `eframe` front end: open, create and solve mazes.
 
-mod canvas;
+pub(crate) mod canvas;
 mod capture;
 pub(crate) mod effects;
 mod files;

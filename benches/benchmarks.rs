@@ -6,6 +6,7 @@ use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main, meas
 use serde::Deserialize;
 use std::hint::black_box;
 
+use amazeing::bench::Frames;
 use amazeing::maze::heuristics::{Heuristic, dijkstra_heuristic};
 use amazeing::maze::{
     BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, OPEN, Random, Terrain, UnitShape, generator, solver,
@@ -23,6 +24,9 @@ struct BenchmarkSettings {
     samples: usize,
     warm_up_seconds: u64,
     measurement_seconds: u64,
+    /// The most one run may take, in milliseconds, measured once before the samples.
+    #[serde(default)]
+    budget_ms: Option<u64>,
 }
 
 static CONFIG: OnceLock<BenchmarkConfig> = OnceLock::new();
@@ -52,6 +56,19 @@ fn configured_group<'a>(c: &'a mut Criterion, name: &str) -> BenchmarkGroup<'a, 
     group
 }
 
+/// Runs `work` once and fails the benchmark run when it takes longer than `name`'s budget.
+fn within_budget<T>(name: &str, mut work: impl FnMut() -> T) {
+    let Some(budget) = benchmark_settings(name).budget_ms else { return };
+    let started = std::time::Instant::now();
+    black_box(work());
+    let took = started.elapsed();
+    assert!(
+        took <= Duration::from_millis(budget),
+        "{name} took {} ms, over its budget of {budget} ms in benches/bench-config.toml",
+        took.as_millis()
+    );
+}
+
 criterion_group! {
     name = benches;
     config = Criterion::default().configure_from_args();
@@ -61,7 +78,8 @@ criterion_group! {
         bench_cycle_addition_xlarge, bench_cycle_addition_hexagon,
         bench_cycle_addition_cairo, bench_solve_dfs_stream, bench_solve_bfs_stream,
         bench_generation_dfs_stream, bench_solve_bfs_voronoi, bench_solve_bfs_penrose,
-        bench_solve_dijkstra_terrain, bench_a_star_heuristics, bench_landmarks_preparation
+        bench_solve_dijkstra_terrain, bench_a_star_heuristics, bench_landmarks_preparation,
+        bench_large_generation, bench_large_solve, bench_large_canvas
 }
 criterion_main!(benches);
 
@@ -414,4 +432,60 @@ fn bench_landmarks_preparation(c: &mut Criterion) {
         })
     });
     group.finish();
+}
+
+/// A depth-first maze of `side` × `side`, grown from the middle.
+fn large(side: usize) -> Maze {
+    let mut maze = Maze::new(UnitShape::Square, side, side, BLOCK);
+    let start = NodeFactory::new(side, side).at(side / 2, side / 2).unwrap();
+    generator::dfs(&mut maze, &mut Random::new(7), &[start], &mut None);
+    maze
+}
+
+fn bench_large_generation(c: &mut Criterion) {
+    for side in [500, 1000] {
+        let name = format!("maze_generation_dfs_{side}x{side}");
+        within_budget(&name, || large(side));
+        let mut group = configured_group(c, &name);
+        group.bench_function(&name, |b| b.iter(|| black_box(large(side))));
+        group.finish();
+    }
+}
+
+fn bench_large_solve(c: &mut Criterion) {
+    for side in [500, 1000] {
+        let (maze, source, destination) = made(UnitShape::Square, side, side);
+        let name = format!("solve_bfs_{side}x{side}");
+        within_budget(&name, || solver::bfs(&maze, source, destination, &mut None));
+        let mut group = configured_group(c, &name);
+        group.bench_function(&name, |b| b.iter(|| black_box(solver::bfs(&maze, source, destination, &mut None))));
+        group.finish();
+    }
+}
+
+/// A frame of the canvas after a pan, on a 1600 × 1000 window: the whole maze fitted, or eight times closer, where
+/// most of it is off screen.
+fn bench_large_canvas(c: &mut Criterion) {
+    for (label, zoom, thin) in [
+        ("fitted", 1.0, false),
+        ("fitted_thin", 1.0, true),
+        ("zoomed", 8.0, false),
+        ("zoomed_thin", 8.0, true),
+    ] {
+        for side in [500, 1000] {
+            let name = format!("canvas_pan_{label}_{side}x{side}");
+            let mut frames = Frames::new(large(side), 1600.0, 1000.0, zoom, thin);
+            frames.pan(1.0);
+            within_budget(&name, || frames.pan(1.0));
+            let mut group = configured_group(c, &name);
+            let mut step = 1.0;
+            group.bench_function(&name, |b| {
+                b.iter(|| {
+                    step = -step;
+                    black_box(frames.pan(step))
+                })
+            });
+            group.finish();
+        }
+    }
 }

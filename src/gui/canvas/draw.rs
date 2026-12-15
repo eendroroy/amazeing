@@ -76,6 +76,13 @@ impl Canvas {
     pub(super) fn build_mesh(&self, place: impl Fn(Point) -> Pos2) -> Painted {
         let mut mesh = Mesh::default();
         let mut cells = vec![(0, 0); self.polygons.len()];
+        let mut triangles = vec![(0, 0); self.polygons.len()];
+        let bounds: Vec<Rect> = self
+            .polygons
+            .iter()
+            .map(|polygon| Rect::from_points(&polygon.iter().map(|&(x, y)| Pos2::new(x, y)).collect::<Vec<_>>()))
+            .collect();
+        let mut extent = Rect::NOTHING;
         let mut corners = vec![];
         for (index, (cell, polygon)) in self.maze.data.iter().flatten().zip(&self.shapes).enumerate() {
             if !matches!(*cell, OPEN | BLOCK) {
@@ -91,9 +98,23 @@ impl Canvas {
             }));
             let count = corners.len() as u32;
             cells[index] = (base, count);
+            let first = mesh.indices.len() as u32;
             triangulate(self.is_ring_cell(index), base, &corners, &mut mesh.indices);
+            triangles[index] = (first, mesh.indices.len() as u32 - first);
+            extent = extent.union(bounds[index]);
         }
-        Painted { mesh, cells }
+        let rows = bounds
+            .chunks(self.maze.cols().max(1))
+            .map(|row| row.iter().fold(Rect::NOTHING, |all, &cell| all.union(cell)))
+            .collect();
+        Painted {
+            mesh,
+            cells,
+            triangles,
+            bounds,
+            rows,
+            extent,
+        }
     }
 
     /// The light for this frame on a canvas of `area` points, with sizes from its shorter side.
@@ -133,12 +154,21 @@ impl Canvas {
     /// The maze on screen with the light on: the cached drawing, faded by the torch, with only
     /// the cells in the effects' reach, and the cells the effects along the run change, drawn
     /// again.
-    pub(super) fn lit_mesh(&mut self, origin: Pos2, lit: &Lit) -> Arc<Mesh> {
+    pub(super) fn lit_mesh(&mut self, area: Rect, lit: &Lit) -> Arc<Mesh> {
         if lit.effects.along().frontier {
             self.refresh_frontier();
         }
-        let base = self.mesh(origin);
-        let mut mesh = (*base).clone();
+        let origin = area.min;
+        let base = self.mesh(area);
+        let shown = self.mesh.take();
+        let mesh = self.light_up(&base, shown.as_ref(), origin, lit);
+        self.mesh = shown;
+        mesh
+    }
+
+    /// `base` with the light on, its cells where `shown` put them.
+    fn light_up(&self, base: &Mesh, shown: Option<&Shown>, origin: Pos2, lit: &Lit) -> Arc<Mesh> {
+        let mut mesh = base.clone();
         let ambient = lit.ambient();
         let background = lit.light.background;
         if ambient < 1.0 {
@@ -154,7 +184,7 @@ impl Canvas {
         };
         let mut corners = vec![];
         for index in cells {
-            let (start, count) = world.cells[index];
+            let (start, count) = shown.map_or(world.cells[index], |shown| shown.spot(world, index));
             if count == 0 {
                 continue;
             }
@@ -306,57 +336,151 @@ impl Canvas {
         (fill.map(|[r, g, b, a]| Color32::from_rgba_premultiplied(r, g, b, a)), scale, door)
     }
 
-    /// The maze on screen: the mesh in maze coordinates, moved to where the view puts it.
-    pub(super) fn mesh(&mut self, origin: Pos2) -> Arc<Mesh> {
-        if let Some((view, at, mesh)) = &self.mesh
-            && *view == self.view
-            && *at == origin
+    /// The part of the maze, in maze coordinates, that `area` shows, with room for a light to bend cells into it.
+    pub(super) fn visible(&self, area: Rect) -> Rect {
+        let to_world = |at: Vec2| ((at - self.view.offset) / self.view.scale).to_pos2();
+        Rect::from_min_max(to_world(Vec2::ZERO), to_world(area.size())).expand(2.0 * self.cell_size)
+    }
+
+    /// `mesh`, in maze coordinates, moved to where the view puts it in `area`: each cell's vertices
+    /// and triangles from the pair given, kept only when its box in `boxes` is in sight, unless
+    /// all of `extent` is. Where each kept cell's vertices went, when some were left out.
+    fn on_screen(
+        &self,
+        area: Rect,
+        mesh: &Mesh,
+        (cells, triangles): (&[(u32, u32)], &[(u32, u32)]),
+        boxes: &Painted,
+        extent: Rect,
+    ) -> (Mesh, Option<Vec<(u32, u32)>>) {
+        let visible = self.visible(area);
+        let place = |vertex: &epaint::Vertex| epaint::Vertex {
+            pos: self.to_screen(area.min, (vertex.pos.x, vertex.pos.y)),
+            ..*vertex
+        };
+        if visible.contains_rect(extent) {
+            let mut mesh = mesh.clone();
+            mesh.vertices.iter_mut().for_each(|vertex| *vertex = place(vertex));
+            return (mesh, None);
+        }
+        let mut shown = Mesh::default();
+        let mut placed = vec![(0, 0); cells.len()];
+        let width = self.maze.cols().max(1);
+        let in_sight = boxes.rows.iter().enumerate().filter(|(_, row)| row.intersects(visible));
+        for index in in_sight.flat_map(|(row, _)| row * width..((row + 1) * width).min(cells.len())) {
+            let (start, count) = cells[index];
+            if count == 0 || !boxes.bounds[index].intersects(visible) {
+                continue;
+            }
+            let base = shown.vertices.len() as u32;
+            let (first, length) = triangles[index];
+            shown
+                .vertices
+                .extend(mesh.vertices[start as usize..(start + count) as usize].iter().map(place));
+            let indices = &mesh.indices[first as usize..(first + length) as usize];
+            shown.indices.extend(indices.iter().map(|&at| at - start + base));
+            placed[index] = (base, count);
+        }
+        (shown, Some(placed))
+    }
+
+    /// The maze on screen: the mesh in maze coordinates, moved to where the view puts it. When
+    /// part of the maze is out of `area`, only the cells in sight are drawn.
+    pub(super) fn mesh(&mut self, area: Rect) -> Arc<Mesh> {
+        if let Some(shown) = &self.mesh
+            && shown.view == self.view
+            && shown.area == area
         {
-            return mesh.clone();
+            return shown.mesh.clone();
         }
         let world = match self.world.take() {
             Some(world) => world,
             None => self.build_mesh(|(x, y)| Pos2::new(x, y)),
         };
-        let mut mesh = world.mesh.clone();
-        for vertex in &mut mesh.vertices {
-            vertex.pos = self.to_screen(origin, (vertex.pos.x, vertex.pos.y));
-        }
+        let (mesh, cells) = self.on_screen(area, &world.mesh, (&world.cells, &world.triangles), &world, world.extent);
         self.world = Some(world);
         let mesh = Arc::new(mesh);
-        self.mesh = Some((self.view, origin, mesh.clone()));
+        self.mesh = Some(Shown {
+            view: self.view,
+            area,
+            mesh: mesh.clone(),
+            cells,
+        });
         mesh
     }
 
     /// The thin walls on screen, if walls are thin, kept while nothing moves and no light is on.
-    pub(super) fn walls_shape(&mut self, origin: Pos2, options: &View, lit: Option<&Lit>) -> Option<Arc<Mesh>> {
+    pub(super) fn walls_shape(&mut self, area: Rect, width: f32, lit: Option<&Lit>) -> Option<Arc<Mesh>> {
         self.thin.as_ref()?;
-        let width = options.wall_width;
         if let Some(lit) = lit {
-            return Some(Arc::new(self.build_walls(origin, width, Some(lit))));
+            return Some(Arc::new(self.build_walls(area, width, Some(lit))));
         }
         if let Some((view, at, drawn, mesh)) = &self.walls_mesh
             && *view == self.view
-            && *at == origin
+            && *at == area
             && *drawn == width
         {
             return Some(mesh.clone());
         }
-        let mesh = Arc::new(self.build_walls(origin, width, None));
-        self.walls_mesh = Some((self.view, origin, width, mesh.clone()));
+        // Bars at least a point thick are as thick in maze units as `width` or one point, so
+        // they are kept in maze units until that changes, and only moved as the view pans.
+        let thick = width.max(1.0 / self.view.scale);
+        let mesh = match &self.world {
+            Some(world) => {
+                if self.bars.as_ref().is_none_or(|bars| bars.width != thick) {
+                    self.bars = Some(self.build_bars(thick));
+                }
+                let bars = self.bars.as_ref().unwrap();
+                let extent = Rect::from_min_size(Pos2::ZERO, self.size).expand(thick);
+                self.on_screen(area, &bars.mesh, (&bars.cells, &bars.triangles), world, extent)
+                    .0
+            }
+            None => self.build_walls(area, width, None),
+        };
+        let mesh = Arc::new(mesh);
+        self.walls_mesh = Some((self.view, area, width, mesh.clone()));
         Some(mesh)
     }
 
     /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved and
     /// lit as the light moves and lights its cell. Exports use the same units, so they match.
-    pub(super) fn build_walls(&self, origin: Pos2, width: f32, lit: Option<&Lit>) -> Mesh {
+    /// The thin walls in maze coordinates, `width` thick, unlit.
+    fn build_bars(&self, width: f32) -> Bars {
+        let mut mesh = Mesh::default();
+        let Some(thin) = &self.thin else {
+            return Bars {
+                width,
+                mesh,
+                cells: vec![],
+                triangles: vec![],
+            };
+        };
+        let plain = color(self.scheme.color_block);
+        let mut cells = Vec::with_capacity(thin.walls.len());
+        let mut triangles = Vec::with_capacity(thin.walls.len());
+        for segments in &thin.walls {
+            let (start, first) = (mesh.vertices.len() as u32, mesh.indices.len() as u32);
+            for &((ax, ay), (bx, by)) in segments {
+                bar(&mut mesh, Pos2::new(ax, ay), Pos2::new(bx, by), width, plain);
+            }
+            cells.push((start, mesh.vertices.len() as u32 - start));
+            triangles.push((first, mesh.indices.len() as u32 - first));
+        }
+        Bars { width, mesh, cells, triangles }
+    }
+
+    /// Only the walls of cells in sight in `area` are drawn.
+    pub(super) fn build_walls(&self, area: Rect, width: f32, lit: Option<&Lit>) -> Mesh {
         let mut mesh = Mesh::default();
         let Some(thin) = &self.thin else { return mesh };
+        let origin = area.min;
+        let visible = self.visible(area);
+        let bounds = self.world.as_ref().map(|world| world.bounds.as_slice());
         let width = (width * self.view.scale).max(1.0);
         let plain = color(self.scheme.color_block);
         let ambient = lit.map_or(1.0, Lit::ambient);
         for (index, segments) in thin.walls.iter().enumerate() {
-            if segments.is_empty() {
+            if segments.is_empty() || bounds.is_some_and(|bounds| !bounds[index].intersects(visible)) {
                 continue;
             }
             let centre = self.centres[index];

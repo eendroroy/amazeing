@@ -13,6 +13,8 @@ use eframe::egui::{
 };
 use std::sync::Arc;
 
+#[doc(hidden)]
+pub(crate) mod bench;
 mod draw;
 mod paint;
 mod pins;
@@ -120,11 +122,13 @@ pub(super) struct Canvas {
     /// The maze drawn in maze coordinates, kept until its cells come or go.
     world: Option<Painted>,
     /// The mesh last drawn, reused while nothing moves.
-    mesh: Option<(Viewport, Pos2, Arc<Mesh>)>,
+    mesh: Option<Shown>,
     /// Kept while walls are drawn thin.
     thin: Option<Thin>,
     /// The thin walls last drawn and how thick, reused while nothing moves.
-    walls_mesh: Option<(Viewport, Pos2, f32, Arc<Mesh>)>,
+    walls_mesh: Option<(Viewport, Rect, f32, Arc<Mesh>)>,
+    /// The thin walls in maze coordinates, kept while they and their thickness stay.
+    bars: Option<Bars>,
     /// The start and goal last drawn, each with when it came there.
     ends: Vec<(Node, Pin, f64)>,
     /// The open cells beside the start or the goal, where Beacon's halo shows, and the cells of
@@ -180,6 +184,39 @@ struct Painted {
     mesh: Mesh,
     /// The first vertex of each cell and how many it has; none for cells left out.
     cells: Vec<(u32, u32)>,
+    /// The first index of each cell's triangles and how many there are.
+    triangles: Vec<(u32, u32)>,
+    /// Each cell's outline as laid out, boxed; nothing for a cell without one.
+    bounds: Vec<Rect>,
+    /// The box around each row of cells.
+    rows: Vec<Rect>,
+    /// The box around every drawn cell.
+    extent: Rect,
+}
+
+/// The thin walls in maze coordinates, as `Painted` keeps the cells.
+struct Bars {
+    /// How thick, in maze units.
+    width: f32,
+    mesh: Mesh,
+    cells: Vec<(u32, u32)>,
+    triangles: Vec<(u32, u32)>,
+}
+
+/// The maze mesh on screen, for one view of one area.
+struct Shown {
+    view: Viewport,
+    area: Rect,
+    mesh: Arc<Mesh>,
+    /// Where each cell's vertices are in `mesh`, when only the cells in sight were drawn; the
+    /// world's own places when every cell was.
+    cells: Option<Vec<(u32, u32)>>,
+}
+
+impl Shown {
+    fn spot(&self, world: &Painted, index: usize) -> (u32, u32) {
+        self.cells.as_ref().map_or(world.cells[index], |cells| cells[index])
+    }
 }
 
 impl Painted {
@@ -224,6 +261,7 @@ impl Canvas {
             mesh: None,
             thin: None,
             walls_mesh: None,
+            bars: None,
             ends: vec![],
             clock: 0.0,
             reached: vec![f32::NEG_INFINITY; marks_len],
@@ -243,7 +281,7 @@ impl Canvas {
     }
 
     /// Draws walls thin, or as cells again.
-    fn set_thin(&mut self, on: bool) {
+    pub(super) fn set_thin(&mut self, on: bool) {
         if on == self.thin.is_some() {
             return;
         }
@@ -261,6 +299,7 @@ impl Canvas {
         self.world = None;
         self.mesh = None;
         self.walls_mesh = None;
+        self.bars = None;
     }
 
     /// Whether a cell shows as a passage when walls are thin: open ground, or any cell a
@@ -302,6 +341,7 @@ impl Canvas {
         // A solver's marks leave the walls as they are, so the bars are kept.
         if moved {
             self.walls_mesh = None;
+            self.bars = None;
         }
     }
 
@@ -540,6 +580,7 @@ impl Canvas {
         self.scheme = scheme.clone();
         self.repaint_all();
         self.walls_mesh = None;
+        self.bars = None;
     }
 
     /// Whether a run has marked any cell, or a build just finished.
@@ -667,8 +708,9 @@ impl Canvas {
         for index in cells {
             let fill = self.fill_of(index);
             world.paint(index, fill);
-            if let Some((_, _, mesh)) = &mut screen {
-                paint(Arc::make_mut(mesh), world.cells[index], fill);
+            if let Some(shown) = &mut screen {
+                let spot = shown.spot(&world, index);
+                paint(Arc::make_mut(&mut shown.mesh), spot, fill);
             }
         }
         self.world = Some(world);
@@ -816,10 +858,10 @@ impl Canvas {
         painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
         let lit = options.light.map(|light| self.lit(&options.effects, light, area.size()));
         painter.add(Shape::Mesh(match &lit {
-            Some(lit) => self.lit_mesh(area.min, lit),
-            None => self.mesh(area.min),
+            Some(lit) => self.lit_mesh(area, lit),
+            None => self.mesh(area),
         }));
-        if let Some(walls) = self.walls_shape(area.min, options, lit.as_ref()) {
+        if let Some(walls) = self.walls_shape(area, options.wall_width, lit.as_ref()) {
             painter.add(Shape::Mesh(walls));
         }
         self.draw_bridges(&painter, area.min);

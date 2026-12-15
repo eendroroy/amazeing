@@ -34,6 +34,12 @@
 - **Printable sheets**: a `.pdf` output of `export` or `generate` lays mazes out on A4 or Letter (`--paper`), one or
   more to a page (`--per-page 2x3`), with solution pages after them (`--solution`). `generate --count N` makes N
   mazes, one seed each; each carries its maze code as text and as a QR code that opens it in the window.
+### Changed
+
+- **Large mazes**: the canvas draws only the cells in sight, and keeps thin walls between frames, so panning a
+  1000×1000 maze zoomed in takes 0.6 ms a frame instead of 5.7 (2 ms instead of 46 with thin walls). GIF frames
+  hold only what changed: a solve GIF of an 81×81 maze went from 87 MB in 56 s to 13 MB in 29 s. A video skips
+  converting a picture that did not change. New benchmarks time 500×500 and 1000×1000 mazes against budgets.
 
 ### Breaking
 

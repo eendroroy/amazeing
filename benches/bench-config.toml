@@ -1,5 +1,6 @@
 # Criterion settings for each benchmark. Sample counts must be between 10 and 1000;
-# warm-up and measurement durations are in seconds.
+# warm-up and measurement durations are in seconds. An optional budget_ms is the most one run may take, timed once
+# before the samples (also under `cargo bench -- --test`); it is set about three times above a run on an M-series Mac.
 
 [benchmarks.maze_generation_bfs_5x5]
 samples = 50
@@ -85,3 +86,75 @@ measurement_seconds = 3
 samples = 30
 warm_up_seconds = 1
 measurement_seconds = 3
+
+[benchmarks.maze_generation_dfs_500x500]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 500
+
+[benchmarks.solve_bfs_500x500]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 50
+
+[benchmarks.canvas_pan_fitted_500x500]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 6
+
+[benchmarks.canvas_pan_zoomed_500x500]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 3
+
+[benchmarks.canvas_pan_zoomed_thin_500x500]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 3
+
+[benchmarks.maze_generation_dfs_1000x1000]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 2000
+
+[benchmarks.solve_bfs_1000x1000]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 200
+
+[benchmarks.canvas_pan_fitted_1000x1000]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 20
+
+[benchmarks.canvas_pan_zoomed_1000x1000]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 4
+
+[benchmarks.canvas_pan_zoomed_thin_1000x1000]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 8
+
+[benchmarks.canvas_pan_fitted_thin_500x500]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 12
+
+[benchmarks.canvas_pan_fitted_thin_1000x1000]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 40

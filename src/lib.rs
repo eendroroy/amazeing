@@ -17,3 +17,9 @@ pub(crate) mod svg;
 pub(crate) mod util;
 #[cfg(target_arch = "wasm32")]
 mod web;
+
+/// Hooks for the benchmarks, not a stable interface.
+#[doc(hidden)]
+pub mod bench {
+    pub use crate::gui::canvas::bench::Frames;
+}

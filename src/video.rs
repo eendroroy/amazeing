@@ -476,6 +476,8 @@ fn work(
     let mut yuv = vec![0; width * height * 3 / 2];
     let mut current: Option<Group> = None;
     let mut sps_pps = (vec![], vec![]);
+    // The picture last converted: a window that did not change hands over the same one again.
+    let mut converted: Option<Arc<Picture>> = None;
     for job in jobs {
         let index = job.first / u64::from(format.fps.div_ceil(2));
         let group = current.get_or_insert_with(|| Group {
@@ -485,7 +487,10 @@ fn work(
             pps: vec![],
         });
         if job.count > 0 {
-            bt709(&fit(&job.picture, &format), width, height, &mut yuv);
+            if !converted.as_ref().is_some_and(|last| same(last, &job.picture)) {
+                bt709(&fit(&job.picture, &format), width, height, &mut yuv);
+                converted = Some(job.picture.clone());
+            }
             let (y, uv) = yuv.split_at(width * height);
             let (u, v) = uv.split_at(width * height / 4);
             let slices = YUVSlices::new((y, u, v), (width, height), (width, width / 2, width / 2));
@@ -523,6 +528,17 @@ fn work(
             let _ = done.send(Ok(finished));
         }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// Whether two pictures would make the same frame.
+fn same(a: &Arc<Picture>, b: &Arc<Picture>) -> bool {
+    Arc::ptr_eq(a, b)
+        || (a.width == b.width
+            && a.height == b.height
+            && a.offset == b.offset
+            && a.area == b.area
+            && a.pixels == b.pixels)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
