@@ -1,0 +1,235 @@
+//! The forms and playback row: headings, defaults, locks while watched, and play.
+
+use super::*;
+
+#[test]
+fn a_wide_window_shows_the_hint_at_the_end_of_the_playback_row_and_the_maze_in_the_status() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    app.show_route();
+    window.settle(&mut app, 2);
+    let hint = app.hint(false);
+    let texts = window.texts(&mut app);
+    let reset = texts.iter().find(|(text, ..)| text == "Reset").expect("the playback row shows");
+    // The hint may be cut short, but its start shows, whole, on the playback row and to its right.
+    let start: String = hint.chars().take(12).collect();
+    let shown = texts.iter().find(|(text, ..)| text.starts_with(&start));
+    let &(_, rect, whole) = shown.unwrap_or_else(|| panic!("no hint in {texts:?}"));
+    assert!(whole, "the hint is clipped");
+    assert!((rect.center().y - reset.1.center().y).abs() < 4.0, "{rect:?} and {:?}", reset.1);
+    assert!(rect.min.x > reset.1.max.x);
+    // The status names the maze and gives the solve's result and the zoom.
+    let maze = &app.session.as_ref().unwrap().canvas.maze;
+    let grid = format!("Square {} x {}", maze.rows(), maze.cols());
+    for wanted in [grid.as_str(), "route", "visited"] {
+        assert!(texts.iter().any(|(text, ..)| text == wanted), "no {wanted} in the status");
+    }
+    assert!(texts.iter().any(|(text, ..)| text.ends_with('%')), "no zoom in the status");
+}
+
+#[test]
+fn every_build_setting_shows_under_a_heading_without_opening_anything() {
+    let mut app = app();
+    go(&mut app, Tab::Build);
+    app.forms.create.generator = GeneratorKind::Dfs;
+    // Tall enough that the whole form is in view.
+    let mut window = Window_::sized(1200.0, 1600.0);
+    window.settle(&mut app, 2);
+    let texts = window.texts(&mut app);
+    let shown = |wanted: &str| texts.iter().any(|(text, ..)| text == wanted);
+    for wanted in [
+        "Maze",
+        "Method",
+        "Routes and loops",
+        "Ground",
+        "Alternate routes",
+        "Extra loops",
+        "Braid",
+        "Sparse",
+        "Terrain",
+    ] {
+        assert!(shown(wanted), "{wanted} is not shown");
+    }
+    assert!(!shown("More options"));
+}
+
+#[test]
+fn a_changed_group_offers_its_defaults_and_they_reset_only_that_group() {
+    let mut app = app();
+    go(&mut app, Tab::Build);
+    let mut window = Window_::sized(1200.0, 1600.0);
+    window.settle(&mut app, 2);
+    let defaults = |window: &mut Window_, app: &mut App| {
+        window
+            .texts(app)
+            .into_iter()
+            .filter(|(text, ..)| text == "Defaults")
+            .map(|(_, rect, _)| rect.center())
+            .collect::<Vec<_>>()
+    };
+    assert!(defaults(&mut window, &mut app).is_empty(), "nothing has changed");
+    (app.forms.create.braid, app.forms.create.terrain) = (30, 10);
+    let links = defaults(&mut window, &mut app);
+    assert_eq!(links.len(), 2);
+    // The first is the Routes and loops group's.
+    window.click(&mut app, links[0], egui::Modifiers::NONE);
+    assert_eq!((app.forms.create.braid, app.forms.create.terrain), (0, 10));
+    assert_eq!(defaults(&mut window, &mut app).len(), 1);
+}
+
+#[test]
+fn the_solve_tab_shows_its_paths_settings_under_a_heading() {
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    let mut window = Window_::sized(1200.0, 1600.0);
+    window.settle(&mut app, 2);
+    let texts = window.texts(&mut app);
+    for wanted in ["Paths", "Show every path", "Path limit"] {
+        assert!(texts.iter().any(|(text, ..)| text == wanted), "{wanted} is not shown");
+    }
+}
+
+#[test]
+fn jumble_shows_only_for_a_generator_that_takes_a_heuristic() {
+    let jumble = |generator| {
+        let mut app = app();
+        go(&mut app, Tab::Build);
+        app.forms.create.generator = generator;
+        let mut window = Window_::sized(1200.0, 1600.0);
+        window.settle(&mut app, 2);
+        window.texts(&mut app).iter().any(|(text, ..)| text == "Jumble")
+    };
+    assert!(jumble(GeneratorKind::AStar));
+    assert!(!jumble(GeneratorKind::Dfs));
+}
+
+/// An app watching a 9 × 9 square maze being built, slowly enough that it is still going.
+fn watching() -> (Window_, App) {
+    let mut window = Window_::sized(1200.0, 1600.0);
+    let mut app = app();
+    (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 9, 9);
+    app.new_grid();
+    app.pick_end((0, 0), false);
+    app.forms.speed = 1.0;
+    app.generate_maze(true);
+    window.settle(&mut app, 2);
+    assert!(app.build_watched());
+    (window, app)
+}
+
+#[test]
+fn a_watched_build_locks_the_maze_settings_until_it_ends_or_is_reset() {
+    let (mut window, mut app) = watching();
+    let texts = window.texts(&mut app);
+    assert!(texts.iter().any(|(text, ..)| text == panels::LOCKED), "the hint row says why");
+    // A click on the shape picker opens nothing.
+    let shape = texts.iter().find(|(text, ..)| text == "Square").unwrap().1.center();
+    window.click(&mut app, shape, egui::Modifiers::NONE);
+    window.settle(&mut app, 1);
+    assert!(!egui::Popup::is_any_open(&window.ctx), "the shape picker is locked");
+    assert!(app.build_refusal().is_some(), "Generate waits");
+
+    // Pausing keeps the lock.
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 2);
+    assert!(app.build_watched());
+
+    // Neither a preset nor another maze replaces the one being built, nor do clicks draw on it.
+    let preset = Ok((Default::default(), Default::default(), app.look()));
+    assert!(!app.apply_preset(preset));
+    let before = app.session.as_ref().unwrap().canvas.maze.data.clone();
+    app.request(&window.ctx.clone(), crate::gui::Discard::Sample("demo-square-ring-5x5.maze"));
+    assert_eq!(app.session.as_ref().unwrap().canvas.maze.data, before);
+    app.tool = Tool::Wall;
+    assert!(!app.drags_cells());
+
+    // Reset ends it.
+    app.session.as_mut().unwrap().stop();
+    assert!(!app.build_watched());
+    // The refused sample's reason goes with the lock.
+    window.settle(&mut app, 1);
+    assert_eq!(app.prompts.error, None);
+    assert!(!window.texts(&mut app).iter().any(|(text, ..)| text == panels::LOCKED));
+}
+
+#[test]
+fn a_watched_build_unlocks_when_it_finishes() {
+    let (mut window, mut app) = watching();
+    app.forms.speed = 100_000.0;
+    for _ in 0..200 {
+        if !app.build_watched() {
+            break;
+        }
+        window.settle(&mut app, 1);
+    }
+    assert!(!app.build_watched());
+}
+
+#[test]
+fn a_build_drawn_at_once_never_locks_the_form() {
+    let mut app = solved(UnitShape::Square);
+    assert!(!app.build_watched());
+    let mut window = Window_::new();
+    window.settle(&mut app, 1);
+    assert!(!app.build_watched());
+}
+
+#[test]
+fn the_build_tab_lists_only_the_effects_a_build_shows() {
+    let mut window = Window_::sized(SCREEN.0, SCREEN.1);
+    let mut app = solved(UnitShape::Square);
+    app.style.view_open = true;
+    app.style.sheet_view = true;
+    app.style.folded = false;
+    app.set_effect_mode(EffectMode::Custom);
+    app.style.effects.along.beacon = true;
+    let listed = |window: &mut Window_, app: &mut App| {
+        window.settle(app, 2);
+        let texts = window.texts(app);
+        ["Trail", "Reveal", "Frontier", "Beacon"].map(|name| texts.iter().any(|(text, ..)| text == name))
+    };
+    go(&mut app, Tab::Build);
+    assert_eq!(listed(&mut window, &mut app), [true, false, false, false]);
+    assert!(app.style.effects.along.beacon, "a hidden effect keeps its state");
+    go(&mut app, Tab::Solve);
+    assert_eq!(listed(&mut window, &mut app), [true; 4]);
+}
+
+#[test]
+fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    app.tool = Tool::Start;
+    window.settle(&mut app, 2);
+    let texts = window.texts(&mut app);
+    assert!(texts.iter().any(|(text, ..)| text == "Play"), "Solve offers Play");
+    assert!(texts.iter().any(|(text, ..)| text == "difficulty"), "the status row rates the walk");
+    app.start_play(window.time);
+    let start = app.game.as_ref().unwrap().play.position();
+
+    // W would pick the Wall tool; while playing it walks up, if there is a way.
+    for key in [egui::Key::W, egui::Key::A, egui::Key::S, egui::Key::D, egui::Key::ArrowRight] {
+        window.press(&mut app, key, egui::Modifiers::NONE);
+    }
+    assert_eq!(app.tool, Tool::Start, "letters walk instead of choosing tools");
+    let moved = app.game.as_ref().unwrap().play.moves;
+
+    // A click on a neighbour steps there; the start stays picked where it was.
+    let next = {
+        let (game, session) = (app.game.as_ref().unwrap(), app.session.as_ref().unwrap());
+        game.play.clone().hint(&session.canvas.maze).unwrap()
+    };
+    let at = app.session.as_ref().unwrap().canvas.screen_of(app.snapshot.area.min, next);
+    window.click(&mut app, at, egui::Modifiers::NONE);
+    let game = app.game.as_ref().unwrap();
+    assert_eq!(game.play.position(), next);
+    assert_eq!(game.play.moves, moved + 1);
+    assert_eq!(app.session.as_ref().unwrap().selection.source(), Some(start));
+    let texts = window.texts(&mut app);
+    assert!(texts.iter().any(|(text, ..)| text == "Moves"), "the play panel stands in for the form");
+
+    window.press(&mut app, egui::Key::Escape, egui::Modifiers::NONE);
+    assert!(app.game.is_none());
+}

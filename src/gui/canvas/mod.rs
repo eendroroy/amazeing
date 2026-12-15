@@ -1,0 +1,839 @@
+use crate::cli::{self, ColorScheme, apart};
+use crate::engine::{Mark, Share};
+use crate::geometry::walls::{self, Segment};
+use crate::geometry::{BORDER, Point, perimeter_inset, soften};
+use crate::gui::effects::{self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, fade};
+use crate::gui::hit_grid::{HitGrid, distance_to};
+use crate::gui::lighting::{EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse};
+use crate::gui::viewport::Viewport;
+use crate::maze::{BLOCK, Maze, Node, NodeFactory, OPEN, Rank, Terrain, Topology, UnitShape};
+use crate::svg::{GROUND_SHOWS, blend, open_color};
+use eframe::egui::{
+    self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
+};
+use std::sync::Arc;
+
+mod draw;
+mod paint;
+mod pins;
+#[cfg(test)]
+mod tests;
+
+pub(super) use paint::contrast;
+use paint::*;
+
+/// Scroll distance to zoom factor.
+const SCROLL_ZOOM: f32 = 0.002;
+
+pub(super) fn color(hex: u32) -> Color32 {
+    let [_, r, g, b] = hex.to_be_bytes();
+    Color32::from_rgb(r, g, b)
+}
+
+/// Shades between the newest visited cell and older ones, by trace rank.
+const GRADIENT_STEPS: f32 = crate::maze::steps::SHOWN_DEPTH as f32;
+
+/// Screen distance between the samples of a fast paint stroke.
+const STROKE_SPACING: f32 = 3.0;
+
+/// A cell, by its index, and what was highlighted on it before and after a step.
+pub(super) type Change = (usize, Option<Mark>, Option<Mark>);
+
+/// What the pointer did on the canvas this frame.
+#[derive(Default)]
+pub(super) struct Pointed {
+    pub(super) hovered: Option<(usize, usize)>,
+    pub(super) clicked: Option<(usize, usize)>,
+    /// Cells the pointer was dragged over while painting.
+    pub(super) painted: Vec<(usize, usize)>,
+    pub(super) stroke_ended: bool,
+    /// A second finger came down during a stroke, which was the start of a pinch: undo the stroke.
+    pub(super) stroke_cancelled: bool,
+}
+
+/// How the canvas should treat this frame.
+#[derive(Clone)]
+pub(super) struct View {
+    pub(super) perimeter: bool,
+    /// Passages drawn grown until they meet, and walls as lines.
+    pub(super) thin_walls: bool,
+    /// How thick thin walls are, in maze units.
+    pub(super) wall_width: f32,
+    /// The primary button paints cells instead of panning.
+    pub(super) painting: bool,
+    /// Pan and zoom are locked, while a video is recorded.
+    pub(super) locked: bool,
+    /// Room Fit leaves around the maze while the recorder is on, as a share of its shorter side,
+    /// so a video of the maze keeps the same room. None fits the maze edge to edge.
+    pub(super) margin: Option<f32>,
+    pub(super) effects: EffectOptions,
+    pub(super) light: Option<Light>,
+    /// Drawn over the maze in this order, the last on top.
+    pub(super) pins: Vec<(Node, Pin)>,
+}
+
+/// Something drawn over a cell so that it shows at any zoom. A cell with room for it holds the
+/// whole pin. A smaller cell is highlighted instead, inside a border whose colour shifts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Pin {
+    Start,
+    Goal,
+}
+
+/// The radius of a pin on screen, in points.
+pub(super) const PIN_RADIUS: f32 = 5.0;
+/// How much of the room in a cell a pin may fill, leaving a rim of the cell around it.
+const PIN_SHARE: f32 = 0.8;
+/// How far a pin's outline reaches past its radius, in points.
+const PIN_OUTLINE: f32 = 1.0;
+/// How long a highlighted cell's border takes to shift from the pin's colour and back, in seconds.
+const SHIFT_PERIOD: f64 = 1.2;
+/// How long the ring that draws the eye to a new end lasts, in seconds.
+const FLASH_TIME: f64 = 1.5;
+/// How much wider than where it settles that ring starts, in points.
+const FLASH_REACH: f32 = 30.0;
+/// Room left between a cell's neighbours and that ring once it settles, in points.
+const RING_GAP: f32 = 1.5;
+
+/// A maze laid out for drawing, with the current pan and zoom.
+pub(super) struct Canvas {
+    pub(super) maze: Maze,
+    size: Vec2,
+    polygons: Vec<Vec<Point>>,
+    /// Each cell as drawn: its polygon with softened corners.
+    shapes: Vec<Vec<Point>>,
+    /// The middle of each cell, in maze coordinates.
+    centres: Vec<Point>,
+    /// How wide a typical cell is, in maze units.
+    cell_size: f32,
+    /// What is highlighted on every cell, row by row.
+    marks: Vec<Option<Mark>>,
+    /// Where the current paint stroke was last seen.
+    stroke: Option<Pos2>,
+    scheme: ColorScheme,
+    hit_grid: HitGrid,
+    view: Viewport,
+    /// Keeps the maze fitted to the window until the user pans or zooms.
+    follow_fit: bool,
+    /// The maze drawn in maze coordinates, kept until its cells come or go.
+    world: Option<Painted>,
+    /// The mesh last drawn, reused while nothing moves.
+    mesh: Option<(Viewport, Pos2, Arc<Mesh>)>,
+    /// Kept while walls are drawn thin.
+    thin: Option<Thin>,
+    /// The thin walls last drawn and how thick, reused while nothing moves.
+    walls_mesh: Option<(Viewport, Pos2, f32, Arc<Mesh>)>,
+    /// The start and goal last drawn, each with when it came there.
+    ends: Vec<(Node, Pin, f64)>,
+    /// The open cells beside the start or the goal, where Beacon's halo shows, and the cells of
+    /// the ends it was worked out for.
+    halo: (Vec<f32>, Vec<usize>),
+    /// The run's clock, in seconds: it stands still while the run is paused. Marks applied now
+    /// arrive at this time.
+    clock: f32,
+    /// The motion clock, in seconds: it keeps running while the run is paused, so what moves
+    /// finishes or goes on.
+    motion: f32,
+    /// When the run last reached each cell, on the run's clock, for Trail.
+    reached: Vec<f32>,
+    /// When the run last reached each cell, on the motion clock, for Pop.
+    born: Vec<f32>,
+    /// Which cells a solve may grow from next, worked out again once the marks change.
+    frontier: Option<Vec<bool>>,
+    /// The ripples newly reached cells started: where, and when on the motion clock.
+    pulses: Vec<(Point, f32)>,
+    /// The marks a build left when it finished, which the effects along the run go on reading
+    /// while they fade, so Reveal and Backtrack go out as gently as the rest.
+    left: Option<Vec<Option<Mark>>>,
+    /// Each cell's colour as a watched build finished, and when on the motion clock: the cells
+    /// turn from it to their own over a second.
+    settling: Option<(Vec<Color32>, f32)>,
+    /// How far each cell of a just-built maze lies from the start, as a share of the farthest, or
+    /// NaN where it cannot be reached: Flow's flood crosses the maze by it while the cells settle.
+    flood: Option<Vec<f32>>,
+    /// The route the flow band travels: each cell on it and how far along it lies, in maze units.
+    flow: Vec<(usize, f32)>,
+    /// How far along that route each cell lies, or NaN off it; empty without a route.
+    flow_at: Vec<f32>,
+    /// Each cell's place on that route, counted in cells from the start, or NaN off it.
+    flow_index: Vec<f32>,
+    /// Where the flow band's head is, in route cells since the route was set, and how fast it
+    /// moves, in cells a second: the run's speed.
+    flow_head: (f32, f32),
+}
+
+/// What thin walls are drawn from.
+struct Thin {
+    /// Every cell grown until it meets its neighbours.
+    outlines: Vec<Vec<Point>>,
+    neighbours: Vec<Vec<usize>>,
+    /// The walls around each passage, in maze coordinates.
+    walls: Vec<Vec<Segment>>,
+}
+
+/// A mesh with a triangle fan per drawn cell, and where each cell's vertices are.
+struct Painted {
+    mesh: Mesh,
+    /// The first vertex of each cell and how many it has; none for cells left out.
+    cells: Vec<(u32, u32)>,
+}
+
+impl Painted {
+    fn paint(&mut self, index: usize, fill: Color32) {
+        paint(&mut self.mesh, self.cells[index], fill);
+    }
+}
+
+/// Colours the vertices `start..start + count`.
+fn paint(mesh: &mut Mesh, (start, count): (u32, u32), fill: Color32) {
+    for vertex in &mut mesh.vertices[start as usize..(start + count) as usize] {
+        vertex.color = fill;
+    }
+}
+
+impl Canvas {
+    pub(super) fn new(maze: Maze, scheme: &ColorScheme) -> Self {
+        let ((width, height), polygons) = maze.grid().layout(1.0);
+        let hit_grid = HitGrid::new(polygons.iter().map(Vec::as_slice), BORDER);
+        let marks = vec![None; polygons.len()];
+        let marks_len = marks.len();
+        let shapes = soften(&polygons, 1.0);
+        let centres = polygons
+            .iter()
+            .map(|polygon| if polygon.is_empty() { (0.0, 0.0) } else { centre(polygon) })
+            .collect();
+        let cell_size = typical_size(&polygons);
+        Self {
+            maze,
+            marks,
+            stroke: None,
+            scheme: scheme.clone(),
+            size: vec2(width as f32, height as f32),
+            polygons,
+            shapes,
+            centres,
+            cell_size,
+            hit_grid,
+            view: Viewport { scale: 1.0, offset: Vec2::ZERO },
+            follow_fit: true,
+            world: None,
+            mesh: None,
+            thin: None,
+            walls_mesh: None,
+            ends: vec![],
+            clock: 0.0,
+            reached: vec![f32::NEG_INFINITY; marks_len],
+            born: vec![f32::NEG_INFINITY; marks_len],
+            motion: 0.0,
+            frontier: None,
+            pulses: vec![],
+            left: None,
+            settling: None,
+            flood: None,
+            halo: (vec![], vec![]),
+            flow: vec![],
+            flow_at: vec![],
+            flow_index: vec![],
+            flow_head: (0.0, 0.0),
+        }
+    }
+
+    /// Draws walls thin, or as cells again.
+    fn set_thin(&mut self, on: bool) {
+        if on == self.thin.is_some() {
+            return;
+        }
+        self.thin = on.then(|| {
+            let grid = self.maze.grid();
+            Thin {
+                outlines: walls::outlines(&self.maze, 1.0),
+                neighbours: (0..self.polygons.len()).map(|cell| grid.neighbours(cell)).collect(),
+                walls: vec![vec![]; self.polygons.len()],
+            }
+        });
+        self.refresh_walls(0..self.polygons.len());
+        // The cells change shape, and wall cells colour.
+        self.world = None;
+        self.mesh = None;
+        self.walls_mesh = None;
+    }
+
+    /// Whether a cell shows as a passage when walls are thin: open ground, or any cell a
+    /// highlight has opened up, as the cells a generator carves are.
+    fn passage(&self, index: usize) -> bool {
+        match self.marks[index] {
+            None => self.maze.data[index / self.maze.cols()][index % self.maze.cols()] == OPEN,
+            Some(mark) => mark != Mark::Block,
+        }
+    }
+
+    /// Finds the walls again around `cells` and their neighbours.
+    fn refresh_walls(&mut self, cells: impl IntoIterator<Item = usize>) {
+        let Some(mut thin) = self.thin.take() else {
+            return;
+        };
+        let mut changed: Vec<usize> = cells
+            .into_iter()
+            .flat_map(|cell| std::iter::once(cell).chain(thin.neighbours[cell].iter().copied()))
+            .collect();
+        changed.sort_unstable();
+        changed.dedup();
+        let cols = self.maze.cols();
+        let drawn = |cell: usize| matches!(self.maze.data[cell / cols][cell % cols], OPEN | BLOCK);
+        let covers = |cell: usize| drawn(cell) && self.passage(cell);
+        let mut moved = false;
+        for cell in changed {
+            let walls = if covers(cell) {
+                walls::cell_walls(&thin.outlines, &thin.neighbours[cell], cell, covers, 1.0)
+            } else {
+                vec![]
+            };
+            if walls != thin.walls[cell] {
+                thin.walls[cell] = walls;
+                moved = true;
+            }
+        }
+        self.thin = Some(thin);
+        // A solver's marks leave the walls as they are, so the bars are kept.
+        if moved {
+            self.walls_mesh = None;
+        }
+    }
+
+    /// Replaces the maze with another of the same shape and size, keeping the view.
+    pub(super) fn set_maze(&mut self, maze: Maze) {
+        debug_assert_eq!((maze.rows(), maze.cols()), (self.maze.rows(), self.maze.cols()));
+        let reshaped = maze.unit_shape != self.maze.unit_shape;
+        self.maze = maze;
+        self.marks.fill(None);
+        self.halo = (vec![], vec![]);
+        self.forget_run();
+        self.world = None;
+        self.mesh = None;
+        // The ends of a new maze are new, even where they were before.
+        self.ends.clear();
+        if reshaped && self.thin.is_some() {
+            self.set_thin(false);
+            self.set_thin(true);
+        }
+        self.refresh_walls(0..self.polygons.len());
+    }
+
+    /// Sets both clocks to `seconds`, as they run while nothing is paused.
+    #[cfg(test)]
+    pub(super) fn set_clock(&mut self, seconds: f32) {
+        self.set_clocks(seconds, seconds);
+    }
+
+    /// Sets the run's clock and the motion clock, in seconds; marks applied from now on arrive at
+    /// these times.
+    pub(super) fn set_clocks(&mut self, run: f32, motion: f32) {
+        self.clock = run;
+        self.motion = motion;
+        if let Some((_, start)) = self.settling {
+            if motion - start >= FADE_OUT_SECONDS {
+                self.settling = None;
+                self.flood = None;
+            }
+            self.repaint_all();
+        }
+    }
+
+    /// Notes a cell's mark changing from `old` to `new`, for the effects along the run.
+    fn note_change(&mut self, index: usize, old: Option<Mark>, new: Option<Mark>) {
+        let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_)));
+        if visiting(new) && !visiting(old) {
+            self.reached[index] = self.clock;
+            self.born[index] = self.motion;
+            if self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP) {
+                self.pulses.push((self.centres[index], self.motion));
+                if self.pulses.len() > MOST_PULSES {
+                    self.pulses.remove(0);
+                }
+            }
+        }
+        self.frontier = None;
+    }
+
+    /// Forgets what the effects along the run kept of the last run.
+    fn forget_run(&mut self) {
+        self.reached.fill(f32::NEG_INFINITY);
+        self.born.fill(f32::NEG_INFINITY);
+        self.frontier = None;
+        self.pulses.clear();
+        self.left = None;
+        self.settling = None;
+        self.flood = None;
+    }
+
+    /// Every cell's colour as drawn now, before the effects.
+    pub(super) fn colours(&self) -> Vec<Color32> {
+        (0..self.marks.len()).map(|index| self.fill_of(index)).collect()
+    }
+
+    /// Turns the cells from the colours `before` to their own over a second, as a watched build ends.
+    /// Flow's flood crosses the new maze from `start` meanwhile.
+    pub(super) fn settle_from(&mut self, before: Vec<Color32>, start: Option<Node>) {
+        if before.len() == self.marks.len() {
+            self.settling = Some((before, self.motion));
+            self.flood = start.map(|start| self.distances_from(start));
+            self.repaint_all();
+        }
+    }
+
+    /// How far each open cell lies from `start`, in steps through open cells, as a share of the
+    /// farthest; NaN for the rest.
+    fn distances_from(&self, start: Node) -> Vec<f32> {
+        let cols = self.maze.cols();
+        let open = |cell: usize| self.maze.data[cell / cols][cell % cols] != BLOCK;
+        let grid = self.maze.grid();
+        let mut steps = vec![f32::NAN; self.marks.len()];
+        let first = start.row * cols + start.col;
+        steps[first] = 0.0;
+        let mut queue = std::collections::VecDeque::from([first]);
+        while let Some(cell) = queue.pop_front() {
+            for next in grid.neighbours(cell) {
+                if steps[next].is_nan() && open(next) {
+                    steps[next] = steps[cell] + 1.0;
+                    queue.push_back(next);
+                }
+            }
+        }
+        let farthest = steps.iter().copied().filter(|d| !d.is_nan()).fold(0.0, f32::max).max(1.0);
+        steps.into_iter().map(|d| d / farthest).collect()
+    }
+
+    /// Whether Flow's flood is crossing a just-built maze.
+    pub(super) fn is_flooding(&self) -> bool {
+        self.flood.is_some() && self.settling.is_some()
+    }
+
+    /// Whether the cells are still turning to their own colours.
+    pub(super) fn is_settling(&self) -> bool {
+        self.settling.is_some()
+    }
+
+    /// Puts in the maze a build has just made, keeping what its effects need to fade out as a
+    /// solve's do: when each cell was reached, the ripples, and the marks it left.
+    pub(super) fn finish_maze(&mut self, maze: Maze) {
+        let left = self.marks.clone();
+        let (reached, born) = (std::mem::take(&mut self.reached), std::mem::take(&mut self.born));
+        let pulses = std::mem::take(&mut self.pulses);
+        self.set_maze(maze);
+        (self.reached, self.born, self.pulses, self.left) = (reached, born, pulses, Some(left));
+    }
+
+    /// The motion clock, in seconds.
+    pub(super) fn motion(&self) -> f32 {
+        self.motion
+    }
+
+    /// Keeps the paused newest cell `cell` alive: it starts a ripple as often as ripples may start
+    /// and, with `pop`, grows again every [`PAUSED_POP_SECONDS`](crate::gui::lighting::PAUSED_POP_SECONDS).
+    pub(super) fn pulse_at(&mut self, cell: Node, ripple: bool, pop: bool) {
+        let index = cell.row * self.maze.cols() + cell.col;
+        let Some(&centre) = self.centres.get(index) else { return };
+        if ripple && self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP) {
+            self.pulses.push((centre, self.motion));
+            if self.pulses.len() > MOST_PULSES {
+                self.pulses.remove(0);
+            }
+        }
+        if pop && self.motion - self.born[index] >= crate::gui::lighting::PAUSED_POP_SECONDS {
+            self.born[index] = self.motion;
+        }
+    }
+
+    /// Moves the flow band on by `seconds` at `speed` route cells a second.
+    pub(super) fn advance_flow(&mut self, seconds: f32, speed: f32) {
+        if !self.flow.is_empty() {
+            self.flow_head = (self.flow_head.0 + seconds * speed, speed);
+        }
+    }
+
+    /// Whether something drawn moves on its own while the run is paused, with `effects` at
+    /// `motion` seconds of the motion clock: a ripple still running, a cell still growing, the
+    /// cells settling, the band along a route, or the beacon or the frontier doors breathing.
+    pub(super) fn is_moving(&self, effects: &EffectOptions, motion: f32) -> bool {
+        let shown = effects.effects;
+        let age = |born: f32| motion - born;
+        let rippling = shown.ripple && self.pulses.iter().any(|&(_, born)| age(born) < PULSE_SECONDS);
+        let popping = shown.along.pop && self.born.iter().any(|&born| (0.0..effects::POP_SECONDS).contains(&age(born)));
+        let flowing = shown.along.flow && !self.flow.is_empty();
+        let breathing = (shown.along.beacon || shown.along.frontier) && !shown.calm;
+        rippling || popping || flowing || breathing || self.settling.is_some()
+    }
+
+    /// Works out the open doors a solve left behind: cells it is done with, not among those it is
+    /// visiting now, that still have an open neighbour it has not reached.
+    fn refresh_frontier(&mut self) {
+        if self.frontier.is_some() {
+            return;
+        }
+        let grid = self.maze.grid();
+        let cols = self.maze.cols();
+        let marks = &self.marks;
+        let reached = |mark: Option<Mark>| matches!(mark, Some(Mark::Traversed));
+        let unreached = |cell: usize| {
+            self.maze.data[cell / cols][cell % cols] == OPEN && matches!(marks[cell], None | Some(Mark::Destination))
+        };
+        let frontier = (0..marks.len())
+            .map(|cell| reached(marks[cell]) && grid.neighbours(cell).into_iter().any(unreached))
+            .collect();
+        self.frontier = Some(frontier);
+    }
+
+    /// Sets the route the flow band travels along; an empty one leaves no band. Returns whether it changed.
+    pub(super) fn set_flow(&mut self, route: &[Node]) -> bool {
+        let cols = self.maze.cols();
+        let indices = route.iter().map(|node| node.row * cols + node.col);
+        if self.flow.len() == route.len() && self.flow.iter().map(|&(index, _)| index).eq(indices.clone()) {
+            return false;
+        }
+        let mut along = 0.0;
+        let mut last: Option<usize> = None;
+        self.flow = indices
+            .map(|index| {
+                if let Some(last) = last {
+                    let ((x0, y0), (x1, y1)) = (self.centres[last], self.centres[index]);
+                    along += (x1 - x0).hypot(y1 - y0);
+                }
+                last = Some(index);
+                (index, along)
+            })
+            .collect();
+        self.flow_at.clear();
+        self.flow_index.clear();
+        self.flow_head = (0.0, self.flow_head.1);
+        if !self.flow.is_empty() {
+            self.flow_at.resize(self.marks.len(), f32::NAN);
+            self.flow_index.resize(self.marks.len(), f32::NAN);
+            for (place, &(index, along)) in self.flow.iter().enumerate() {
+                self.flow_at[index] = along;
+                self.flow_index[index] = place as f32;
+            }
+        }
+        true
+    }
+
+    pub(super) fn reset_colors(&mut self) {
+        self.marks.fill(None);
+        self.forget_run();
+        self.repaint_all();
+        self.refresh_walls(0..self.polygons.len());
+    }
+
+    pub(super) fn set_scheme(&mut self, scheme: &ColorScheme) {
+        self.scheme = scheme.clone();
+        self.repaint_all();
+        self.walls_mesh = None;
+    }
+
+    /// Whether a run has marked any cell, or a build just finished.
+    pub(super) fn is_marked(&self) -> bool {
+        self.left.is_some() || self.marks.iter().any(Option::is_some)
+    }
+
+    #[cfg(test)]
+    pub(super) fn marks(&self) -> &[Option<Mark>] {
+        &self.marks
+    }
+
+    /// Like [`Self::apply`], returning what changed so that it can be undone.
+    pub(super) fn apply_recorded(&mut self, marks: &[(Node, Mark)]) -> Vec<Change> {
+        let cols = self.maze.cols();
+        let changes: Vec<Change> = marks
+            .iter()
+            .map(|&(node, mark)| {
+                let index = node.row * cols + node.col;
+                let old = self.marks[index].replace(mark);
+                self.note_change(index, old, Some(mark));
+                (index, old, Some(mark))
+            })
+            .collect();
+        self.repaint(changes.iter().map(|&(index, _, _)| index));
+        self.refresh_walls(changes.iter().map(|&(index, _, _)| index));
+        changes
+    }
+
+    /// Undoes recorded changes, or makes them again.
+    pub(super) fn replay(&mut self, changes: &[Change], backwards: bool) {
+        if backwards {
+            changes.iter().rev().for_each(|&(index, old, _)| self.marks[index] = old);
+            changes.iter().for_each(|&(index, _, _)| {
+                (self.reached[index], self.born[index]) = (f32::NEG_INFINITY, f32::NEG_INFINITY)
+            });
+            self.frontier = None;
+            self.pulses.clear();
+        } else {
+            for &(index, old, new) in changes {
+                self.marks[index] = new;
+                self.note_change(index, old, new);
+            }
+        }
+        self.repaint(changes.iter().map(|&(index, _, _)| index));
+        self.refresh_walls(changes.iter().map(|&(index, _, _)| index));
+    }
+
+    pub(super) fn apply(&mut self, marks: &[(Node, Mark)]) {
+        if marks.is_empty() {
+            return;
+        }
+        let cols = self.maze.cols();
+        for &(node, mark) in marks {
+            let index = node.row * cols + node.col;
+            let old = self.marks[index].replace(mark);
+            self.note_change(index, old, Some(mark));
+        }
+        self.repaint(marks.iter().map(|(node, _)| node.row * cols + node.col));
+        self.refresh_walls(marks.iter().map(|(node, _)| node.row * cols + node.col));
+    }
+
+    /// Changes one cell of the maze itself.
+    pub(super) fn set_cell(&mut self, (row, col): (usize, usize), value: i8) {
+        let drawn = |cell| matches!(cell, OPEN | BLOCK);
+        let was_drawn = drawn(self.maze.data[row][col]);
+        self.maze.data[row][col] = value;
+        self.marks[row * self.maze.cols() + col] = None;
+        if was_drawn == drawn(value) {
+            self.repaint([row * self.maze.cols() + col]);
+        } else {
+            // The cell comes or goes, so the mesh is laid out again.
+            self.world = None;
+            self.mesh = None;
+        }
+        self.refresh_walls([row * self.maze.cols() + col]);
+    }
+
+    /// The colour of a cell, by its index.
+    fn fill_of(&self, index: usize) -> Color32 {
+        let own = self.own_fill(index);
+        match &self.settling {
+            Some((before, start)) => mix(before[index], own, (self.motion - start) / FADE_OUT_SECONDS),
+            None => own,
+        }
+    }
+
+    /// A cell's colour from its kind, terrain and mark.
+    fn own_fill(&self, index: usize) -> Color32 {
+        let cols = self.maze.cols();
+        let (row, col) = (index / cols, index % cols);
+        let cell = self.maze.data[row][col];
+        match self.marks[index] {
+            // Thin walls leave everything but the passages to the background.
+            _ if self.thin.is_some() && !self.passage(index) => color(self.scheme.color_bg),
+            // Unmarked open ground shows its terrain.
+            None | Some(Mark::Open) if cell == OPEN => color(open_color(&self.scheme, self.maze.terrain(row, col))),
+            // A run's mark on mud or water lets the ground show through.
+            Some(
+                mark @ (Mark::Visiting(_)
+                | Mark::Traversed
+                | Mark::Path
+                | Mark::BestPath
+                | Mark::Heat(_)
+                | Mark::Reached(_)),
+            ) if cell == OPEN && self.maze.terrain(row, col) != Terrain::Plain => {
+                let ground = color(open_color(&self.scheme, self.maze.terrain(row, col)));
+                mix(fill(&self.scheme, cell, Some(mark)), ground, f32::from(GROUND_SHOWS) / 255.0)
+            }
+            mark => fill(&self.scheme, cell, mark),
+        }
+    }
+
+    #[cfg(test)]
+    fn fills(&self) -> Vec<Color32> {
+        (0..self.marks.len()).map(|index| self.fill_of(index)).collect()
+    }
+
+    /// Recolours the given cells of the meshes already built.
+    fn repaint(&mut self, cells: impl IntoIterator<Item = usize>) {
+        let Some(mut world) = self.world.take() else {
+            return;
+        };
+        let mut screen = self.mesh.take();
+        for index in cells {
+            let fill = self.fill_of(index);
+            world.paint(index, fill);
+            if let Some((_, _, mesh)) = &mut screen {
+                paint(Arc::make_mut(mesh), world.cells[index], fill);
+            }
+        }
+        self.world = Some(world);
+        self.mesh = screen;
+    }
+
+    /// Recolours every cell; the screen mesh is made again from the recoloured one.
+    fn repaint_all(&mut self) {
+        self.mesh = None;
+        if let Some(mut world) = self.world.take() {
+            for index in 0..self.marks.len() {
+                world.paint(index, self.fill_of(index));
+            }
+            self.world = Some(world);
+        }
+    }
+
+    pub(super) fn set_terrain(&mut self, (row, col): (usize, usize), terrain: Terrain) {
+        self.maze.set_terrain(row, col, terrain);
+        self.repaint([row * self.maze.cols() + col]);
+    }
+
+    /// The middle of a cell, in maze coordinates.
+    pub(super) fn centre_of(&self, node: Node) -> Point {
+        self.centres[node.row * self.maze.cols() + node.col]
+    }
+
+    pub(super) fn node(&self, row: usize, col: usize) -> Option<Node> {
+        NodeFactory::new(self.maze.rows(), self.maze.cols()).at(row, col)
+    }
+
+    /// The maze's size in maze units, before zooming.
+    pub(super) fn extent(&self) -> Vec2 {
+        self.size
+    }
+
+    pub(super) fn fit(&mut self) {
+        self.follow_fit = true;
+    }
+
+    #[cfg(test)]
+    pub(super) fn scale(&self) -> f32 {
+        self.view.scale
+    }
+
+    /// The zoom as people read it: 1 draws a typical cell `CELL_UNIT` points across, whatever the
+    /// shape. Shapes lay out in units of their own, so `scale` alone would differ between them.
+    pub(super) fn zoom(&self) -> f32 {
+        self.view.scale * self.cell_size / CELL_UNIT
+    }
+
+    /// Where the whole maze is drawn, in a canvas covering `area`.
+    pub(super) fn maze_rect(&self, area: Rect) -> Rect {
+        Rect::from_min_size(area.min + self.view.offset, self.size * self.view.scale)
+    }
+
+    /// Where a cell's middle is drawn, in a canvas whose corner is at `origin`.
+    #[cfg(test)]
+    pub(super) fn screen_of(&self, origin: Pos2, node: Node) -> Pos2 {
+        self.to_screen(origin, self.centre_of(node))
+    }
+
+    /// Where a cell's corners are drawn, as a highlight follows them.
+    #[cfg(test)]
+    pub(super) fn screen_corners(&self, origin: Pos2, node: Node) -> Vec<Pos2> {
+        let index = node.row * self.maze.cols() + node.col;
+        let corners = self.thin.as_ref().map_or(&self.shapes[index], |thin| &thin.outlines[index]);
+        corners.iter().map(|&corner| self.to_screen(origin, corner)).collect()
+    }
+
+    /// How far from a cell's middle the cells next to it reach on screen, in points.
+    pub(super) fn neighbours_reach(&self, node: Node) -> f32 {
+        let index = node.row * self.maze.cols() + node.col;
+        let middle = centre(&self.polygons[index]);
+        let far = self
+            .maze
+            .grid()
+            .neighbours(index)
+            .into_iter()
+            .flat_map(|cell| self.polygons[cell].iter());
+        far.map(|c| (c.0 - middle.0).hypot(c.1 - middle.1)).fold(0.0, f32::max) * self.view.scale
+    }
+
+    /// How far a cell reaches from its middle to its nearest side on screen, in points.
+    pub(super) fn room(&self, node: Node) -> f32 {
+        let corners = &self.polygons[node.row * self.maze.cols() + node.col];
+        distance_to(corners, centre(corners)) * self.view.scale
+    }
+
+    /// Row and column of the cell at a maze position, if it is part of the maze.
+    fn cell_at(&self, point: Point) -> Option<(usize, usize)> {
+        let index = self.hit_grid.query(point, |i| self.polygons[i].as_slice())?;
+        let (row, col) = (index / self.maze.cols(), index % self.maze.cols());
+        matches!(self.maze.data[row][col], OPEN | BLOCK).then_some((row, col))
+    }
+
+    /// Draws the maze into the remaining space, handling pan, zoom and painting.
+    pub(super) fn show(&mut self, ui: &mut egui::Ui, options: &View) -> Pointed {
+        self.set_thin(options.thin_walls);
+        let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        // No room at all unless a video is being framed.
+        let fitted = match options.margin {
+            Some(margin) => Viewport::fit_with_margin(self.size, area.size(), margin),
+            None => Viewport::fit(self.size, area.size()),
+        };
+        if self.follow_fit {
+            self.view = fitted;
+        }
+
+        // Two fingers pan and pinch the view, and never paint or pick a cell.
+        let touch = ui
+            .input(|i| i.multi_touch())
+            .filter(|touch| area.contains(touch.center_pos) || response.dragged());
+        if let Some(touch) = touch
+            && !options.locked
+        {
+            self.view.offset += touch.translation_delta;
+            if touch.zoom_delta != 1.0 {
+                self.view.zoom_at(touch.zoom_delta, touch.center_pos - area.min, fitted.scale);
+            }
+            self.follow_fit = false;
+        }
+        let touching = touch.is_some();
+        let pans = if touching {
+            false
+        } else if options.painting {
+            response.dragged_by(PointerButton::Secondary) || response.dragged_by(PointerButton::Middle)
+        } else {
+            response.dragged()
+        };
+        if pans && !options.locked {
+            self.view.offset += response.drag_delta();
+            self.follow_fit = false;
+        }
+        let pointer = response.hover_pos();
+        if let Some(pointer) = pointer.filter(|_| !options.locked && !touching) {
+            let factor = ui.input(|i| i.zoom_delta() * (i.smooth_scroll_delta().y * SCROLL_ZOOM).exp());
+            if factor != 1.0 {
+                self.view.zoom_at(factor, pointer - area.min, fitted.scale);
+                self.follow_fit = false;
+            }
+        }
+
+        let painter = ui.painter_at(area);
+        painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
+        let lit = options.light.map(|light| self.lit(&options.effects, light, area.size()));
+        painter.add(Shape::Mesh(match &lit {
+            Some(lit) => self.lit_mesh(area.min, lit),
+            None => self.mesh(area.min),
+        }));
+        if let Some(walls) = self.walls_shape(area.min, options, lit.as_ref()) {
+            painter.add(Shape::Mesh(walls));
+        }
+        if options.perimeter {
+            let inset = Vec2::splat(perimeter_inset(1.0));
+            let corner = |world: Vec2| area.min + self.view.offset + world * self.view.scale;
+            painter.rect_stroke(
+                Rect::from_min_max(corner(inset), corner(self.size - inset)),
+                0.0,
+                Stroke::new(1.0, color(self.scheme.color_perimeter)),
+                StrokeKind::Middle,
+            );
+        }
+        let time = ui.input(|input| input.time);
+        self.note_ends(&options.pins, time);
+        if self.draw_pins(&painter, area.min, &options.pins, time) {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+        }
+
+        let hovered = pointer.and_then(|p| self.cell_under(area, p));
+        let stroke_cancelled = touching && self.stroke.is_some();
+        let (painted, stroke_ended) = self.paint_stroke(ui, &response, area, options.painting && !touching);
+        Pointed {
+            hovered,
+            clicked: hovered.filter(|_| response.clicked() && !touching),
+            painted,
+            stroke_ended,
+            stroke_cancelled,
+        }
+    }
+}

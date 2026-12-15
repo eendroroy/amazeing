@@ -358,11 +358,11 @@ tool in hand.
 
 | Rule | Check |
 |---|---|
-| UI-L1, UI-M7, UI-S1–S2 | `frames.rs`: a phone gives the maze most of the screen; a phone on its side has a drawer |
-| UI-M6, UI-R1, UI-R5 | `frames.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
-| UI-T2, UI-T3 | `frames.rs`: two fingers pinch without painting; a stroke that becomes a pinch is taken back |
-| UI-E1–E4 | `lighting.rs` and `frames.rs`: each mode opens as itself; a change by hand makes Custom |
-| UI-A4 | `frames.rs`: a phone's labels are in the bundled fonts |
+| UI-L1, UI-M7, UI-S1–S2 | `frames/phone.rs`: a phone gives the maze most of the screen; a phone on its side has a drawer |
+| UI-M6, UI-R1, UI-R5 | `frames/phone.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
+| UI-T2, UI-T3 | `frames/phone.rs`: two fingers pinch without painting; a stroke that becomes a pinch is taken back |
+| UI-E1–E4 | `lighting.rs` and `frames/phone.rs`: each mode opens as itself; a change by hand makes Custom |
+| UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
 | Density | `look.rs`: a wide window is packed tighter and a narrow one keeps room for touch |
 | UI-R2 | Manual: record a run on a phone-size window and compare the frame |

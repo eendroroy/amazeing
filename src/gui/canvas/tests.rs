@@ -1,0 +1,965 @@
+use super::*;
+use crate::cli::ArgEffect;
+
+/// The zoom at which `shape` at `rows` × `cols` fits `area`.
+fn fitted_zoom(shape: UnitShape, rows: usize, cols: usize, area: Vec2) -> f32 {
+    let mut canvas = Canvas::new(crate::engine::blank_maze(shape, rows, cols, 1.0), &ColorScheme::default());
+    canvas.view = Viewport::fit(canvas.size, area);
+    canvas.zoom()
+}
+
+#[test]
+fn a_hexagon_maze_of_45_by_56_fits_a_typical_canvas_at_about_100_percent() {
+    let zoom = fitted_zoom(UnitShape::Hexagon, 45, 56, vec2(1041.0, 780.0));
+    assert!((0.95..=1.05).contains(&zoom), "{zoom}");
+}
+
+#[test]
+fn a_square_maze_of_the_same_size_fits_at_about_the_same_zoom() {
+    // Today's square unit is not the hexagon's, but 100% means the same cell size.
+    let square = fitted_zoom(UnitShape::Square, 45, 56, vec2(1041.0, 780.0));
+    assert!((0.9..=1.05).contains(&square), "{square}");
+}
+use crate::gui::effects::{MOST_PULSES, PULSE_GAP};
+use crate::maze::{BLOCK, UnitShape, VOID};
+
+/// Run with `cargo test --release -- --ignored --nocapture race_frame`.
+
+#[test]
+fn overlay_shares_stand_apart_from_each_other_passages_and_walls_in_every_theme() {
+    let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+    for name in crate::gui::themes::names() {
+        let scheme = crate::gui::themes::bundled(name).unwrap();
+        let shares = [Share::First, Share::Second, Share::Both]
+            .map(|share| hex(fill(&scheme, OPEN, Some(Mark::Reached(share)))));
+        for (index, &share) in shares.iter().enumerate() {
+            assert!(cli::contrast(share, scheme.color_open) >= 1.4, "{name} {index} on passages");
+            assert!(cli::contrast(share, scheme.color_block) >= 1.4, "{name} {index} by walls");
+            for &other in &shares[index + 1..] {
+                assert!(apart(share, other) >= 0.1, "{name} {index} against another share");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_best_path_stands_apart_from_passages_walls_and_the_path_in_every_theme() {
+    let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+    for name in crate::gui::themes::names() {
+        let scheme = crate::gui::themes::bundled(name).unwrap();
+        let shade = hex(fill(&scheme, OPEN, Some(Mark::BestPath)));
+        assert!(cli::contrast(shade, scheme.color_open) >= 2.0, "{name} on passages");
+        assert!(cli::contrast(shade, scheme.color_block) >= 2.0, "{name} by walls");
+        assert!(apart(shade, scheme.color_path) >= 0.08, "{name} against the path");
+    }
+    // Dark schemes keep their lighter shades; light ones darken a colour that is lighter than walls.
+    let twilight = crate::gui::themes::bundled("twilight-aurora").unwrap();
+    let parchment = cli::light_example();
+    let best = |scheme: &ColorScheme| hex(fill(scheme, OPEN, Some(Mark::BestPath)));
+    assert!(cli::contrast(best(&twilight), 0xffffff) < cli::contrast(twilight.color_path, 0xffffff));
+    assert!(cli::contrast(best(&parchment), 0xffffff) > cli::contrast(parchment.color_path, 0xffffff));
+}
+
+#[test]
+#[ignore = "a measurement, not a check"]
+fn race_frame_cost() {
+    let mut canvases: Vec<Canvas> = (0..4)
+        .map(|_| Canvas::new(Maze::new(UnitShape::Square, 300, 500, OPEN), &ColorScheme::default()))
+        .collect();
+    canvases.iter_mut().for_each(|canvas| drop(canvas.mesh(Pos2::ZERO)));
+    let started = std::time::Instant::now();
+    for frame in 0..10 {
+        for canvas in &mut canvases {
+            // Each lane shows a step: a few cells change.
+            let marks: Vec<_> = (0..4).map(|i| (canvas.node(frame, i).unwrap(), Mark::Traversed)).collect();
+            canvas.apply(&marks);
+            canvas.mesh(Pos2::ZERO);
+        }
+    }
+    println!("four 300x500 lanes, marked: {:.2} ms per frame", started.elapsed().as_secs_f64() * 100.0);
+    let started = std::time::Instant::now();
+    for _ in 0..10 {
+        for canvas in &mut canvases {
+            canvas.view.offset += vec2(1.0, 0.0);
+            canvas.mesh(Pos2::ZERO);
+        }
+    }
+    println!("four 300x500 lanes, panned: {:.1} ms per frame", started.elapsed().as_secs_f64() * 100.0);
+}
+
+/// Run with `cargo test --release -- --ignored --nocapture pan_and_mark_frame_cost`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn pan_and_mark_frame_cost() {
+    let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 300, 500, OPEN), &ColorScheme::default());
+    canvas.mesh(Pos2::ZERO);
+    let started = std::time::Instant::now();
+    for _ in 0..20 {
+        canvas.view.offset += vec2(1.0, 0.0);
+        canvas.mesh(Pos2::ZERO);
+    }
+    println!("300x500 panned: {:.2} ms per frame", started.elapsed().as_secs_f64() * 50.0);
+    let node = canvas.node(10, 10).unwrap();
+    let started = std::time::Instant::now();
+    for rank in 0..20 {
+        canvas.apply(&[(node, Mark::Visiting(Rank::MAX - rank))]);
+        canvas.mesh(Pos2::ZERO);
+    }
+    println!("300x500 one cell marked: {:.2} ms per frame", started.elapsed().as_secs_f64() * 50.0);
+}
+
+/// The mesh on screen must be the one a fresh build would give, and so must the walls.
+fn assert_fresh(canvas: &mut Canvas, origin: Pos2, after: &str) {
+    let fresh = canvas.build_mesh(|point| canvas.to_screen(origin, point)).mesh;
+    let shown = canvas.mesh(origin);
+    assert_eq!((&shown.vertices, &shown.indices), (&fresh.vertices, &fresh.indices), "after {after}");
+    let Some(kept) = canvas.thin.as_ref().map(|thin| thin.walls.clone()) else {
+        return;
+    };
+    let shown = canvas.walls_shape(origin, &view(), None).unwrap();
+    canvas.refresh_walls(0..canvas.polygons.len());
+    assert_eq!(kept, canvas.thin.as_ref().unwrap().walls, "walls after {after}");
+    let fresh = canvas.walls_shape(origin, &view(), None).unwrap();
+    assert_eq!((&shown.vertices, &shown.indices), (&fresh.vertices, &fresh.indices), "wall bars after {after}");
+}
+
+fn view() -> View {
+    View {
+        locked: false,
+        margin: None,
+        perimeter: false,
+        thin_walls: true,
+        wall_width: walls::WALL_WIDTH,
+        painting: false,
+        effects: EffectOptions::default(),
+        light: None,
+        pins: vec![],
+    }
+}
+
+#[test]
+fn a_recoloured_or_moved_mesh_matches_one_built_afresh() {
+    for thin in [false, true] {
+        recoloured_or_moved(thin);
+    }
+}
+
+fn recoloured_or_moved(thin: bool) {
+    let scheme = ColorScheme::default();
+    let mut maze = Maze::new(UnitShape::Hexagon, 4, 5, OPEN);
+    maze.data[0][0] = VOID;
+    let mut canvas = Canvas::new(maze, &scheme);
+    canvas.set_thin(thin);
+    let origin = Pos2::new(3.0, 4.0);
+    let node = |canvas: &Canvas, row, col| canvas.node(row, col).unwrap();
+    assert_fresh(&mut canvas, origin, "the first build");
+
+    canvas.view.offset += vec2(5.0, -2.0);
+    canvas.view.scale = 3.0;
+    assert_fresh(&mut canvas, origin, "a pan and zoom");
+    canvas.apply(&[(node(&canvas, 1, 1), Mark::Visiting(Rank::MAX))]);
+    assert_fresh(&mut canvas, origin, "a mark");
+    let marks = [(node(&canvas, 1, 2), Mark::Path), (node(&canvas, 1, 1), Mark::Traversed)];
+    let changes = canvas.apply_recorded(&marks);
+    assert_fresh(&mut canvas, origin, "recorded marks");
+    canvas.replay(&changes, true);
+    assert_fresh(&mut canvas, origin, "a step back");
+    canvas.set_cell((2, 2), BLOCK);
+    assert_fresh(&mut canvas, origin, "a wall");
+    canvas.set_cell((0, 0), OPEN);
+    assert_fresh(&mut canvas, origin, "a void cell opened");
+    canvas.set_cell((2, 3), VOID);
+    assert_fresh(&mut canvas, origin, "a cell made void");
+    canvas.set_terrain((1, 3), Terrain::Mud);
+    assert_fresh(&mut canvas, origin, "terrain");
+    let other = ColorScheme {
+        color_open: 0x12_34_56,
+        ..scheme.clone()
+    };
+    canvas.set_scheme(&other);
+    assert_fresh(&mut canvas, origin, "a theme");
+    canvas.reset_colors();
+    assert_fresh(&mut canvas, origin, "a reset");
+    let mut maze = Maze::new(UnitShape::Hexagon, 4, 5, BLOCK);
+    maze.data[3][4] = VOID;
+    canvas.set_maze(maze);
+    assert_fresh(&mut canvas, origin, "a new maze");
+    canvas.apply(&[(node(&canvas, 2, 2), Mark::Visiting(Rank::MAX))]);
+    assert_fresh(&mut canvas, origin, "a cell carved out of walls");
+}
+
+/// The segments of an SVG path's `M x,y L x,y` pieces.
+fn svg_walls(svg: &str) -> Vec<Segment> {
+    let Some(start) = svg.find("<path d=\"") else {
+        return vec![];
+    };
+    let path = &svg[start + 9..];
+    let path = &path[..path.find('"').unwrap()];
+    let point = |text: &str| {
+        let (x, y) = text.split_once(',').unwrap();
+        (x.parse::<f32>().unwrap(), y.parse::<f32>().unwrap())
+    };
+    path.split('M')
+        .filter(|piece| !piece.is_empty())
+        .map(|piece| {
+            let (a, b) = piece.trim().split_once('L').unwrap();
+            (point(a), point(b))
+        })
+        .collect()
+}
+
+#[test]
+fn thin_walls_agree_on_the_canvas_in_svg_and_in_png() {
+    let scheme = ColorScheme::default();
+    for shape in UnitShape::ALL {
+        let (rows, cols) = if shape == UnitShape::Penrose { (14, 14) } else { (6, 7) };
+        let mut maze = Maze::new(shape, rows, cols, OPEN);
+        for index in (0..rows * cols).filter(|i| i % 3 == 1) {
+            maze.data[index / cols][index % cols] = BLOCK;
+        }
+        maze.data[0][0] = VOID;
+        let mut canvas = Canvas::new(maze.clone(), &scheme);
+        canvas.set_thin(true);
+        let thin = canvas.thin.as_ref().unwrap();
+        let walls: Vec<Segment> = thin.walls.concat();
+        assert!(!walls.is_empty(), "{shape}");
+
+        // The canvas draws passages as their grown outlines and wall cells as the background.
+        let painted = canvas.build_mesh(|(x, y)| Pos2::new(x, y));
+        for (index, &(start, count)) in painted.cells.iter().enumerate().filter(|(_, cell)| cell.1 > 0) {
+            let vertices = &painted.mesh.vertices[start as usize..(start + count) as usize];
+            let corners: Vec<Point> = vertices.iter().map(|v| (v.pos.x, v.pos.y)).collect();
+            assert_eq!(corners, thin.outlines[index], "{shape} {index}");
+            let open = maze.data[index / cols][index % cols] == OPEN;
+            let background = vertices[0].color == color(scheme.color_bg);
+            assert_eq!(open, !background, "{shape} {index}");
+        }
+
+        // The SVG draws the same walls and only the passages.
+        let look = crate::svg::Look {
+            thin_walls: true,
+            ..Default::default()
+        };
+        let svg = crate::svg::to_svg(&maze, &scheme, look, &[], &vec![]);
+        let drawn = svg_walls(&svg);
+        assert_eq!(drawn.len(), walls.len(), "{shape}");
+        for (&(a, b), &(c, d)) in walls.iter().zip(&drawn) {
+            let near = |p: Point, q: Point| (p.0 - q.0).abs() < 0.01 && (p.1 - q.1).abs() < 0.01;
+            assert!(near(a, c) && near(b, d), "{shape}: {a:?} {b:?} against {c:?} {d:?}");
+        }
+        let passages = (0..rows * cols)
+            .filter(|&i| maze.data[i / cols][i % cols] == OPEN && !thin.outlines[i].is_empty())
+            .count();
+        assert_eq!(svg.matches("<polygon").count(), passages, "{shape}");
+
+        // The PNG draws a wall across the middle of every wall the canvas draws.
+        let picture = crate::raster::Painter::new(shape, rows, cols, 1.0)
+            .unwrap()
+            .with_thin_walls(&maze, scheme.color_block, walls::WALL_WIDTH)
+            .draw(&crate::svg::cell_colors(&maze, &scheme, &[], &vec![]), scheme.color_bg, None);
+        let pixel = |(x, y): Point| crate::raster::rgb_of(*picture.get_pixel(x as u32, y as u32));
+        for &(a, b) in &walls {
+            let middle = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+            assert_eq!(pixel(middle), scheme.color_block, "{shape}: no wall at {middle:?}");
+        }
+        for (index, outline) in thin.outlines.iter().enumerate().filter(|(_, o)| !o.is_empty()) {
+            let open = maze.data[index / cols][index % cols] == OPEN;
+            let at = pixel(centre(outline));
+            assert!(if open { at != scheme.color_bg } else { at != scheme.color_open }, "{shape} {index}");
+        }
+
+        // On the smallest GIF, walls stay a pixel thick, so they still show.
+        let zoom = 0.1;
+        let small = crate::raster::Painter::new(shape, rows, cols, zoom)
+            .unwrap()
+            .with_thin_walls(&maze, scheme.color_block, walls::WALL_WIDTH)
+            .draw(&crate::svg::cell_colors(&maze, &scheme, &[], &vec![]), scheme.color_bg, None);
+        let tiles = walls::outlines(&maze, zoom);
+        for (a, b) in walls::maze_walls(&maze, &tiles, zoom) {
+            let middle = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+            // A wall along the outer edge may lie on the picture's last column or row.
+            let (x, y) = ((middle.0 as u32).min(small.width() - 1), (middle.1 as u32).min(small.height() - 1));
+            let at = crate::raster::rgb_of(*small.get_pixel(x, y));
+            assert!(at != scheme.color_bg && at != scheme.color_open, "{shape}: wall at {middle:?} faded");
+        }
+    }
+}
+
+#[test]
+fn thin_walls_leave_hit_testing_to_the_cells() {
+    for shape in UnitShape::ALL {
+        let (rows, cols) = if shape == UnitShape::Penrose { (14, 14) } else { (4, 5) };
+        let mut canvas = Canvas::new(Maze::new(shape, rows, cols, OPEN), &ColorScheme::default());
+        // The first cell past the top row; the irregular grids leave some places empty.
+        let wall = (cols..rows * cols).find(|&i| !canvas.polygons[i].is_empty()).unwrap();
+        canvas.set_cell((wall / cols, wall % cols), BLOCK);
+        let before: Vec<_> = (0..rows * cols)
+            .filter(|&i| !canvas.polygons[i].is_empty())
+            .map(|i| canvas.cell_at(centre(&canvas.polygons[i])))
+            .collect();
+        canvas.set_thin(true);
+        let after: Vec<_> = (0..rows * cols)
+            .filter(|&i| !canvas.polygons[i].is_empty())
+            .map(|i| canvas.cell_at(centre(&canvas.polygons[i])))
+            .collect();
+        assert_eq!(before, after, "{shape}");
+        // A wall cell, drawn as nothing, can still be picked to open it.
+        let picked = canvas.cell_at(centre(&canvas.polygons[wall]));
+        assert_eq!(picked, Some((wall / cols, wall % cols)), "{shape}");
+    }
+}
+
+#[test]
+fn thin_walls_follow_carved_cells() {
+    let scheme = ColorScheme::default();
+    let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 5, 5, BLOCK), &scheme);
+    canvas.set_thin(true);
+    let walls = |canvas: &Canvas, row: usize, col: usize| canvas.thin.as_ref().unwrap().walls[row * 5 + col].len();
+    assert_eq!(canvas.thin.as_ref().unwrap().walls.concat(), vec![]);
+    // A generator carving through walls opens cells by marking them.
+    canvas.apply(&[(canvas.node(2, 2).unwrap(), Mark::Visiting(Rank::MAX))]);
+    assert_eq!(walls(&canvas, 2, 2), 4);
+    canvas.apply(&[(canvas.node(2, 3).unwrap(), Mark::Open)]);
+    assert_eq!((walls(&canvas, 2, 2), walls(&canvas, 2, 3)), (3, 3));
+    assert_eq!(canvas.fills()[0], color(scheme.color_bg));
+
+    let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
+    canvas.set_thin(true);
+    let edge = |canvas: &Canvas| {
+        let walls = &canvas.thin.as_ref().unwrap().walls;
+        (walls[1].len(), walls[2].len())
+    };
+    // The middle cell has walls above and below; the last one has three.
+    assert_eq!(edge(&canvas), (2, 3));
+    canvas.set_cell((0, 2), BLOCK);
+    assert_eq!(edge(&canvas), (3, 0));
+
+    // A new thickness draws the bars again, that thick.
+    let thick = View { wall_width: 7.0, ..view() };
+    let before = canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap();
+    let after = canvas.walls_shape(Pos2::ZERO, &thick, None).unwrap();
+    assert!(!Arc::ptr_eq(&before, &after));
+    let across = |mesh: &Mesh| mesh.vertices[0].pos.distance(mesh.vertices[3].pos);
+    assert!((across(&before) - walls::WALL_WIDTH).abs() < 0.01 && (across(&after) - 7.0).abs() < 0.01);
+
+    // A solver's marks change no wall, so the bars on screen are kept.
+    let bars = canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap();
+    canvas.apply(&[(canvas.node(0, 0).unwrap(), Mark::Path)]);
+    assert!(Arc::ptr_eq(&bars, &canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap()));
+    canvas.set_cell((0, 1), BLOCK);
+    assert!(!Arc::ptr_eq(&bars, &canvas.walls_shape(Pos2::ZERO, &view(), None).unwrap()));
+}
+
+#[test]
+fn open_terrain_has_its_own_colour_and_shows_through_marks() {
+    let scheme = ColorScheme::default();
+    let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
+    canvas.set_terrain((0, 1), Terrain::Mud);
+    canvas.set_terrain((0, 2), Terrain::Water);
+    let fills = canvas.fills();
+    assert_eq!(fills, [color(scheme.color_open), color(scheme.color_mud), color(scheme.color_water)]);
+    let path = [0, 1, 2].map(|col| (canvas.node(0, col).unwrap(), Mark::Path));
+    canvas.apply(&path);
+    let [plain, mud, water] = canvas.fills()[..] else { unreachable!() };
+    // Plain ground takes the mark; mud and water mix theirs in, and stay apart.
+    assert_eq!(plain, color(scheme.color_path));
+    assert!(mud != plain && water != plain && mud != water);
+    let amount = f32::from(GROUND_SHOWS) / 255.0;
+    assert_eq!(mud, mix(color(scheme.color_path), color(scheme.color_mud), amount));
+}
+
+#[test]
+fn rounded_cells_keep_their_size_and_ring_cells_are_covered_whole() {
+    let canvas = Canvas::new(Maze::new(UnitShape::Square, 3, 3, OPEN), &ColorScheme::default());
+    let (polygon, shape) = (&canvas.polygons[4], &canvas.shapes[4]);
+    assert_eq!(shape.len(), polygon.len() * 5);
+    let span = |points: &[Point]| {
+        points.iter().map(|p| p.0).fold(f32::MIN, f32::max) - points.iter().map(|p| p.0).fold(f32::MAX, f32::min)
+    };
+    assert!((span(shape) - span(polygon)).abs() < 0.01, "rounding trims corners, not sides");
+
+    let area = |points: &[Point]| {
+        (0..points.len())
+            .map(|i| {
+                let (a, b) = (points[i], points[(i + 1) % points.len()]);
+                a.0 * b.1 - b.0 * a.1
+            })
+            .sum::<f32>()
+            .abs()
+            / 2.0
+    };
+    let circle = Canvas::new(Maze::new(UnitShape::Circular, 4, 8, OPEN), &ColorScheme::default());
+    let mesh = circle.build_mesh(|(x, y)| Pos2::new(x, y)).mesh;
+    let covered = mesh
+        .indices
+        .chunks(3)
+        .map(|t| area(&[t[0], t[1], t[2]].map(|i| (mesh.vertices[i as usize].pos.x, mesh.vertices[i as usize].pos.y))))
+        .sum::<f32>();
+    let drawn: f32 = circle.shapes.iter().map(|shape| area(shape)).sum();
+    let sharp: f32 = circle.polygons.iter().map(|polygon| area(polygon)).sum();
+    assert!((covered - drawn).abs() < drawn * 1e-3, "triangles {covered} cover the cells {drawn}");
+    assert!(drawn < sharp * 0.995, "ring cells lose their corners: {drawn} of {sharp}");
+}
+
+#[test]
+fn mesh_and_hit_test_skip_void_cells() {
+    for shape in UnitShape::ALL {
+        // A small Penrose grid is mostly void places; it is covered by its own tests.
+        if shape == UnitShape::Penrose {
+            continue;
+        }
+        let mut maze = Maze::new(shape, 3, 4, OPEN);
+        maze.data[0][0] = VOID;
+        let canvas = Canvas::new(maze, &ColorScheme::default());
+        let mesh = canvas.build_mesh(|(x, y)| Pos2::new(x, y)).mesh;
+        let visible: usize = canvas.shapes[1..].iter().map(Vec::len).sum();
+        assert_eq!(mesh.vertices.len(), visible, "{shape}");
+        assert!(mesh.is_valid(), "{shape}");
+
+        let at = |i: usize| canvas.cell_at(centre(&canvas.polygons[i]));
+        assert_eq!(at(5), Some((1, 1)), "{shape}");
+        assert_ne!(at(0), Some((0, 0)), "{shape}");
+
+        let light = Light {
+            cell: canvas.node(1, 1).unwrap(),
+            time: 1.0,
+            motion: 1.0,
+            accent: Color32::WHITE,
+            background: Color32::BLACK,
+            finale: None,
+            fade: 1.0,
+            breath: 1.0,
+        };
+        let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Ripple], 1.0);
+        let mut canvas = canvas;
+        let lit = canvas.lit(&effects, light, vec2(200.0, 150.0));
+        let lit = canvas.lit_mesh(Pos2::ZERO, &lit);
+        assert!(lit.is_valid(), "{shape}");
+        assert_eq!(lit.vertices.len(), mesh.vertices.len(), "{shape}");
+        assert_ne!(lit.vertices, mesh.vertices, "{shape}");
+    }
+}
+
+/// A canvas of `side`² cells, fitted to a 600-point square, with the light on its middle cell.
+fn lit_square(side: usize) -> Canvas {
+    let mut canvas = Canvas::new(Maze::new(UnitShape::Square, side, side, OPEN), &ColorScheme::default());
+    canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
+    canvas
+}
+
+fn light_at(canvas: &Canvas, side: usize) -> Light {
+    Light {
+        cell: canvas.node(side / 2, side / 2).unwrap(),
+        time: 0.7,
+        motion: 0.7,
+        accent: Color32::WHITE,
+        background: Color32::BLACK,
+        finale: None,
+        fade: 1.0,
+        breath: 1.0,
+    }
+}
+
+#[test]
+fn effects_cover_the_same_share_of_the_canvas_at_any_cell_count() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Torch], 1.0);
+    let shares: Vec<f32> = [20, 60]
+        .into_iter()
+        .map(|side| {
+            let canvas = lit_square(side);
+            let lit = canvas.lit(&effects, light_at(&canvas, side), vec2(600.0, 600.0));
+            canvas.in_reach(&lit).count() as f32 / (side * side) as f32
+        })
+        .collect();
+    assert!((shares[0] - shares[1]).abs() < 0.08, "share of cells in reach: {shares:?}");
+    assert!(shares[1] > 0.1 && shares[1] < 0.4, "{shares:?}");
+}
+
+#[test]
+fn zooming_keeps_the_effects_size_on_screen() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Torch], 1.0);
+    let mut canvas = lit_square(30);
+    let light = light_at(&canvas, 30);
+    let before = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    let (screen, cells) = (before.reach() * before.scale, canvas.in_reach(&before).count());
+    canvas.view.scale *= 2.0;
+    let after = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    assert!((after.reach() * after.scale - screen).abs() < 1e-3, "the same size on screen");
+    assert!(canvas.in_reach(&after).count() < cells / 2, "fewer, larger cells inside it");
+}
+
+#[test]
+fn only_cells_in_reach_are_drawn_again() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Ripple], 1.0);
+    let mut canvas = lit_square(40);
+    let plain = canvas.mesh(Pos2::ZERO);
+    let lit = canvas.lit(&effects, light_at(&canvas, 40), vec2(600.0, 600.0));
+    assert!(lit.bends);
+    let reached: std::collections::HashSet<usize> = canvas.in_reach(&lit).collect();
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    let world = canvas.world.as_ref().unwrap();
+    for (index, &(start, count)) in world.cells.iter().enumerate() {
+        let range = start as usize..(start + count) as usize;
+        if !reached.contains(&index) {
+            assert_eq!(drawn.vertices[range.clone()], plain.vertices[range], "cell {index} is out of reach");
+        }
+    }
+    assert!(reached.len() < world.cells.len() / 2);
+}
+
+#[test]
+fn too_many_cells_in_reach_keep_cells_still() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Ripple], 2.0);
+    let canvas = lit_square(400);
+    let lit = canvas.lit(&effects, light_at(&canvas, 400), vec2(600.0, 600.0));
+    assert!(canvas.in_reach(&lit).count() > MOST_BENT_CELLS);
+    assert!(!lit.bends, "only colours change");
+}
+
+/// A plain 20×20 canvas and the light far from its top-left corner, for the effects along the run.
+fn along_canvas() -> (Canvas, Light) {
+    let mut canvas = lit_square(20);
+    canvas.mesh(Pos2::ZERO);
+    let light = light_at(&canvas, 36);
+    (canvas, light)
+}
+
+/// The cells whose drawing differs between two meshes of the same canvas.
+fn changed(canvas: &Canvas, plain: &Mesh, drawn: &Mesh) -> std::collections::BTreeSet<usize> {
+    let world = canvas.world.as_ref().unwrap();
+    (0..world.cells.len())
+        .filter(|&index| {
+            let (start, count) = world.cells[index];
+            let range = start as usize..(start + count) as usize;
+            drawn.vertices[range.clone()] != plain.vertices[range]
+        })
+        .collect()
+}
+
+fn visiting(canvas: &Canvas, cells: &[(usize, usize)]) -> Vec<(Node, Mark)> {
+    cells
+        .iter()
+        .map(|&(row, col)| (canvas.node(row, col).unwrap(), Mark::Visiting(Rank::MAX)))
+        .collect()
+}
+
+#[test]
+fn trail_and_pop_fade_out_after_a_cell_is_reached() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Trail, ArgEffect::Pop], 1.0);
+    let (mut canvas, light) = along_canvas();
+    canvas.set_clock(10.0);
+    canvas.apply_recorded(&visiting(&canvas, &[(0, 0)]));
+    let plain = canvas.mesh(Pos2::ZERO);
+    let soon = Light {
+        time: 10.05,
+        motion: 10.05,
+        ..light
+    };
+    let lit = canvas.lit(&effects, soon, vec2(600.0, 600.0));
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    assert!(changed(&canvas, &plain, &drawn).contains(&0), "glowing and growing at first");
+    let later = Light {
+        time: 12.5,
+        motion: 12.5,
+        ..light
+    };
+    let lit = canvas.lit(&effects, later, vec2(600.0, 600.0));
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    assert!(!changed(&canvas, &plain, &drawn).contains(&0), "full size and its own colour after");
+    // A new rank for a cell already visited does not start it again.
+    canvas.set_clock(12.0);
+    canvas.apply_recorded(&[(canvas.node(0, 0).unwrap(), Mark::Visiting(Rank::MAX - 1))]);
+    let lit = canvas.lit(&effects, later, vec2(600.0, 600.0));
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    let plain = canvas.mesh(Pos2::ZERO);
+    assert!(!changed(&canvas, &plain, &drawn).contains(&0));
+}
+
+#[test]
+fn reveal_and_backtrack_change_only_the_cells_they_name() {
+    let (mut canvas, light) = along_canvas();
+    canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1)]));
+    canvas.apply(&[(canvas.node(0, 2).unwrap(), Mark::Traversed), (canvas.node(0, 3).unwrap(), Mark::Open)]);
+    let plain = canvas.mesh(Pos2::ZERO);
+
+    let effects = EffectOptions::from_args(&[ArgEffect::Reveal], 1.0);
+    let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    let dimmed = changed(&canvas, &plain, &drawn);
+    assert_eq!(dimmed.len(), 400 - 4, "every cell not reached");
+    assert!((0..4).all(|index| !dimmed.contains(&index)));
+
+    let effects = EffectOptions::from_args(&[ArgEffect::Backtrack], 1.0);
+    let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    assert_eq!(changed(&canvas, &plain, &drawn), [2, 3].into(), "only the cells stepped back past");
+}
+
+#[test]
+fn a_finished_build_keeps_its_trail_and_the_marks_its_effects_read() {
+    let (mut canvas, light) = along_canvas();
+    canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1)]));
+    canvas.apply(&[(canvas.node(0, 2).unwrap(), Mark::Open)]);
+    let reached = canvas.reached.clone();
+    canvas.finish_maze(canvas.maze.clone());
+    assert_eq!(canvas.reached, reached, "the trail fades in its own time");
+    assert!(canvas.is_marked());
+    let plain = canvas.mesh(Pos2::ZERO);
+    let effects = EffectOptions::from_args(&[ArgEffect::Reveal], 1.0);
+    let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    let dimmed = changed(&canvas, &plain, &drawn);
+    assert_eq!(dimmed.len(), 400 - 3, "the cells the build showed stay lit");
+    let effects = EffectOptions::from_args(&[ArgEffect::Backtrack], 1.0);
+    let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    assert_eq!(changed(&canvas, &plain, &drawn), [2].into(), "the cell it stepped back past stays muted");
+
+    canvas.reset_colors();
+    assert!(!canvas.is_marked(), "a new run starts clean");
+}
+
+#[test]
+fn a_finished_build_turns_from_its_last_colours_to_the_maze_over_a_second() {
+    let (mut canvas, _) = along_canvas();
+    canvas.set_clock(5.0);
+    canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1)]));
+    let before = canvas.colours();
+    canvas.finish_maze(canvas.maze.clone());
+    let own = canvas.colours();
+    assert_ne!(before[0], own[0]);
+    canvas.settle_from(before.clone(), None);
+    assert!(canvas.is_settling());
+    assert_eq!(canvas.colours()[0], before[0], "it starts where the build left off");
+    canvas.set_clock(5.0 + FADE_OUT_SECONDS / 2.0);
+    let halfway = canvas.colours()[0];
+    assert!(halfway != before[0] && halfway != own[0], "{halfway:?}");
+    canvas.set_clock(5.0 + FADE_OUT_SECONDS);
+    assert!(!canvas.is_settling());
+    assert_eq!(canvas.colours(), own, "and ends on the maze's own colours");
+}
+
+#[test]
+fn the_beacon_lights_two_rings_of_open_cells_around_the_ends_only() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Beacon], 1.0);
+    let (mut canvas, light) = along_canvas();
+    let (start, goal) = (canvas.node(0, 0).unwrap(), canvas.node(10, 10).unwrap());
+    canvas.note_ends(&[(start, Pin::Start), (goal, Pin::Goal)], 0.0);
+    let plain = canvas.mesh(Pos2::ZERO);
+    let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+    let inner = [1, 20, 190, 209, 211, 230];
+    let outer = [2, 21, 40, 170, 189, 191, 208, 212, 229, 231, 250];
+    let around: std::collections::BTreeSet<usize> = inner.into_iter().chain(outer).collect();
+    assert_eq!(changed(&canvas, &plain, &drawn), around, "never the ends themselves");
+    let tint = |index: usize| {
+        let world = canvas.world.as_ref().unwrap();
+        let start = world.cells[index].0 as usize;
+        let (a, b) = (plain.vertices[start].color, drawn.vertices[start].color);
+        (a.r().abs_diff(b.r()) as u32) + (a.g().abs_diff(b.g()) as u32) + (a.b().abs_diff(b.b()) as u32)
+    };
+    assert!(tint(1) > tint(2), "the outer ring is fainter");
+}
+
+#[test]
+fn flow_floods_a_finished_build_outward_from_the_start() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Flow], 1.0);
+    let (mut canvas, light) = along_canvas();
+    canvas.set_clock(5.0);
+    let before = canvas.colours();
+    canvas.settle_from(before, canvas.node(0, 0));
+    let lit_at = |canvas: &mut Canvas, seconds: f32| {
+        canvas.set_clock(seconds);
+        let plain = canvas.mesh(Pos2::ZERO);
+        let lit = canvas.lit(
+            &effects,
+            Light {
+                time: seconds,
+                motion: seconds,
+                ..light
+            },
+            vec2(600.0, 600.0),
+        );
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        changed(canvas, &plain, &drawn)
+    };
+    let early = lit_at(&mut canvas, 5.0 + FADE_OUT_SECONDS * 0.1);
+    assert!(early.contains(&0) && !early.contains(&(19 * 20 + 19)), "{early:?}");
+    let late = lit_at(&mut canvas, 5.0 + FADE_OUT_SECONDS * 0.9);
+    assert!(late.contains(&(19 * 20 + 19)) && !late.contains(&0), "{late:?}");
+    assert!(lit_at(&mut canvas, 5.0 + FADE_OUT_SECONDS).is_empty(), "gone with the settle");
+}
+
+#[test]
+fn frontier_lights_the_open_doors_a_run_left_behind_not_its_edge() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Frontier], 1.0);
+    let marked = |cells: &[((usize, usize), Mark)]| {
+        let (mut canvas, light) = along_canvas();
+        let marks: Vec<(Node, Mark)> = cells
+            .iter()
+            .map(|&((row, col), mark)| (canvas.node(row, col).unwrap(), mark))
+            .collect();
+        canvas.apply(&marks);
+        let plain = canvas.mesh(Pos2::ZERO);
+        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        assert!(changed(&canvas, &plain, &drawn).is_empty(), "the cells keep their colour around the doors");
+        let doors: std::collections::BTreeSet<usize> = (0..canvas.centres.len())
+            .filter(|&index| canvas.run_look(index, &lit).2 > 0.0)
+            .collect();
+        let added = drawn.vertices.len() - plain.vertices.len();
+        assert_eq!(added > 0, !doors.is_empty(), "a door is drawn over each");
+        doors
+    };
+    // Breadth first: a filled block whose edge is still being visited leaves no door open behind it.
+    let block: Vec<((usize, usize), Mark)> = (0..3)
+        .flat_map(|row| (0..3).map(move |col| (row, col)))
+        .map(|(row, col)| {
+            let mark = if row == 2 || col == 2 {
+                Mark::Visiting(Rank::MAX)
+            } else {
+                Mark::Traversed
+            };
+            ((row, col), mark)
+        })
+        .collect();
+    assert!(marked(&block).is_empty(), "the visiting edge is not lit");
+    // Depth first: a corridor along the top passes side ways it has not taken.
+    let mut corridor: Vec<((usize, usize), Mark)> = (0..5).map(|col| ((0, col), Mark::Traversed)).collect();
+    corridor.push(((0, 5), Mark::Visiting(Rank::MAX)));
+    assert_eq!(marked(&corridor), (0..5).collect(), "every cell passed with a way down left open");
+}
+
+#[test]
+fn flow_runs_on_the_route_from_the_start_at_the_runs_pace_for_as_long_as_it_shows() {
+    let (mut canvas, light) = along_canvas();
+    let route: Vec<Node> = (0..20).map(|col| canvas.node(0, col).unwrap()).collect();
+    canvas.set_flow(&route);
+    let plain = canvas.mesh(Pos2::ZERO);
+    let effects = EffectOptions::from_args(&[ArgEffect::Flow], 1.0);
+    let lit_now = |canvas: &mut Canvas| {
+        let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        changed(canvas, &plain, &drawn)
+    };
+    // At 10 cells a second, 0.25 s brings the band's head 2.5 cells in from the start.
+    canvas.advance_flow(0.25, 10.0);
+    assert_eq!(lit_now(&mut canvas), [0, 1, 2].into(), "it enters at the start");
+    canvas.advance_flow(1.0, 10.0);
+    let on = lit_now(&mut canvas);
+    assert!(!on.is_empty() && on.iter().all(|&index| (6..13).contains(&index)), "{on:?}");
+    // A minute later the band still runs, on the route only.
+    let mut lit_any = false;
+    for _ in 0..40 {
+        canvas.advance_flow(60.0 / 40.0 + 0.01, 10.0);
+        let on = lit_now(&mut canvas);
+        assert!(on.iter().all(|&index| index < 20), "{on:?}");
+        lit_any |= !on.is_empty();
+    }
+    assert!(lit_any, "no time limit");
+    canvas.set_flow(&[]);
+    assert!(lit_now(&mut canvas).is_empty(), "no route, no band");
+}
+
+#[test]
+fn while_paused_the_trail_holds_and_what_moves_finishes() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Trail, ArgEffect::Pop, ArgEffect::Ripple], 1.0);
+    let (mut canvas, light) = along_canvas();
+    canvas.set_clock(1.0);
+    canvas.apply(&visiting(&canvas, &[(5, 5)]));
+    let index = 5 * 20 + 5;
+    let at = |run: f32, motion: f32| Light { time: run, motion, ..light };
+    let fresh = canvas.lit(&effects, at(1.05, 1.05), vec2(600.0, 600.0));
+    let (tinted, scale, _) = canvas.run_look(index, &fresh);
+    assert!(tinted.is_some() && scale < 1.0 && !fresh.pulses.is_empty());
+    assert!(canvas.is_moving(&effects, 1.05));
+    // Paused for four seconds: the run's clock holds, the motion clock does not.
+    let paused = canvas.lit(&effects, at(1.05, 5.05), vec2(600.0, 600.0));
+    let (held, scale, _) = canvas.run_look(index, &paused);
+    assert_eq!(held, tinted, "the trail holds");
+    assert_eq!(scale, 1.0, "the cell has finished growing");
+    assert!(paused.pulses.is_empty(), "the ripple has finished");
+    assert!(!canvas.is_moving(&effects, 5.05), "nothing left to move");
+}
+
+#[test]
+fn a_paused_newest_cell_starts_ripples_and_pops_again_slowly() {
+    let (mut canvas, _) = along_canvas();
+    let cell = canvas.node(5, 5).unwrap();
+    let index = 5 * 20 + 5;
+    canvas.set_clock(1.0);
+    canvas.pulse_at(cell, true, true);
+    assert_eq!((canvas.pulses.len(), canvas.born[index]), (1, 1.0));
+    canvas.set_clocks(1.0, 1.1);
+    canvas.pulse_at(cell, true, true);
+    assert_eq!((canvas.pulses.len(), canvas.born[index]), (1, 1.0), "not before the gaps are up");
+    canvas.set_clocks(1.0, 2.0);
+    canvas.pulse_at(cell, true, true);
+    assert_eq!((canvas.pulses.len(), canvas.born[index]), (2, 2.0));
+    canvas.set_clocks(1.0, 3.0);
+    canvas.pulse_at(cell, false, false);
+    assert_eq!((canvas.pulses.len(), canvas.born[index]), (2, 2.0), "only what is switched on");
+}
+
+#[test]
+fn ripples_start_at_reached_cells_a_few_at_a_time() {
+    let (mut canvas, _) = along_canvas();
+    canvas.set_clock(1.0);
+    canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1), (0, 2)]));
+    assert_eq!(canvas.pulses.len(), 1, "one ripple at a time");
+    for step in 0..40 {
+        canvas.set_clock(2.0 + step as f32 * (PULSE_GAP + 0.001));
+        canvas.apply(&visiting(&canvas, &[(1 + step / 20, step % 20)]));
+    }
+    assert_eq!(canvas.pulses.len(), MOST_PULSES);
+    canvas.reset_colors();
+    assert!(canvas.pulses.is_empty());
+}
+
+#[test]
+fn rings_that_meet_push_no_further_than_one() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Ripple], 2.0);
+    let (canvas, light) = along_canvas();
+    let mut lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    let (cell, from) = (5 * 20 + 5, 5 * 20 + 3);
+    let (centre, at) = (canvas.centres[cell], canvas.centres[from]);
+    // Old enough for its ring to have come just to the cell.
+    let age = (centre.0 - at.0).hypot(centre.1 - at.1) * lit.scale / lit.sizes.speed;
+    lit.pulses = vec![Pulse { at, age }; MOST_PULSES];
+    let before = canvas.shapes[cell].clone();
+    let mut corners = before.clone();
+    lit.deform(centre, &mut corners);
+    let moved = (corners[0].0 - before[0].0).hypot(corners[0].1 - before[0].1) * lit.scale;
+    assert!(moved > 0.0 && moved <= lit.sizes.push + 1e-3, "{moved} of {}", lit.sizes.push);
+}
+
+#[test]
+fn the_burst_runs_along_the_route_only() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Ripple], 1.0);
+    let (mut canvas, light) = along_canvas();
+    let plain = canvas.mesh(Pos2::ZERO);
+    let route: Vec<Node> = (0..20).map(|col| canvas.node(0, col).unwrap()).collect();
+    canvas.set_flow(&route);
+    let mut lit_any = std::collections::BTreeSet::new();
+    for twentieth in 0..20 {
+        let lit = canvas.lit(
+            &effects,
+            Light {
+                time: 10.0 + twentieth as f32 * 0.05,
+                motion: 10.0 + twentieth as f32 * 0.05,
+                finale: Some(Finale::Burst(10.0)),
+                ..light
+            },
+            vec2(600.0, 600.0),
+        );
+        let drawn = canvas.lit_mesh(Pos2::ZERO, &lit);
+        lit_any.extend(changed(&canvas, &plain, &drawn));
+    }
+    assert!(!lit_any.is_empty() && lit_any.iter().all(|&index| index < 20), "{lit_any:?}");
+}
+
+#[test]
+fn the_effects_of_a_run_come_and_go_with_its_fade() {
+    let effects =
+        EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Trail, ArgEffect::Pop, ArgEffect::Reveal], 1.0);
+    let (mut canvas, light) = along_canvas();
+    canvas.set_clock(10.0);
+    canvas.apply_recorded(&visiting(&canvas, &[(9, 9), (9, 10)]));
+    let plain = canvas.mesh(Pos2::ZERO);
+    let mut drawn = |fade| {
+        let lit = canvas.lit(
+            &effects,
+            Light {
+                time: 10.05,
+                motion: 10.05,
+                fade,
+                ..light
+            },
+            vec2(600.0, 600.0),
+        );
+        let mesh = canvas.lit_mesh(Pos2::ZERO, &lit);
+        changed(&canvas, &plain, &mesh).len()
+    };
+    assert_eq!(drawn(0.0), 0, "nothing shows before the run's effects come in");
+    let (half, full) = (drawn(0.5), drawn(1.0));
+    assert!(half > 0 && full >= half, "{half} {full}");
+}
+
+#[test]
+fn thin_walls_take_the_light() {
+    let mut maze = Maze::new(UnitShape::Square, 20, 20, OPEN);
+    (0..20).for_each(|row| maze.data[row][10] = BLOCK);
+    let mut canvas = Canvas::new(maze, &ColorScheme::default());
+    canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
+    canvas.set_thin(true);
+    let (near, far) = (canvas.node(10, 9).unwrap(), canvas.node(0, 0).unwrap());
+    let walls = |canvas: &Canvas, effects: &EffectOptions, cell| {
+        let light = Light {
+            cell,
+            time: 1.0,
+            motion: 1.0,
+            accent: Color32::WHITE,
+            background: Color32::BLACK,
+            finale: None,
+            fade: 1.0,
+            breath: 1.0,
+        };
+        let lit = canvas.lit(effects, light, vec2(600.0, 600.0));
+        let mesh = canvas.build_walls(Pos2::ZERO, 0.1, Some(&lit));
+        mesh.vertices.iter().map(|vertex| vertex.color).collect::<Vec<_>>()
+    };
+    let plain: Vec<Color32> = canvas
+        .build_walls(Pos2::ZERO, 0.1, None)
+        .vertices
+        .iter()
+        .map(|vertex| vertex.color)
+        .collect();
+    assert!(!plain.is_empty());
+    let torch = walls(&canvas, &EffectOptions::from_args(&[ArgEffect::Torch], 1.0), far);
+    let sum = |colour: &Color32| colour.r() as u16 + colour.g() as u16 + colour.b() as u16;
+    let dimmed = torch.iter().zip(&plain).filter(|(lit, plain)| sum(lit) < sum(plain)).count();
+    assert!(dimmed > plain.len() / 2, "the torch dims walls out of its reach: {dimmed} of {}", plain.len());
+    let near = walls(&canvas, &EffectOptions::from_args(&[ArgEffect::Torch], 1.0), near);
+    let brighter = near.iter().zip(&torch).filter(|(near, far)| sum(near) > sum(far)).count();
+    assert!(brighter > 0, "walls near the light keep more of their colour");
+}
+
+#[test]
+fn effects_cover_the_same_share_of_the_canvas_on_every_shape() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Torch], 1.0);
+    for shape in UnitShape::ALL {
+        let shares: Vec<f32> = [20, 50]
+            .into_iter()
+            .map(|side| {
+                let mut canvas = Canvas::new(Maze::new(shape, side, side, OPEN), &ColorScheme::default());
+                canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
+                canvas.mesh(Pos2::ZERO);
+                let drawn = canvas
+                    .world
+                    .as_ref()
+                    .unwrap()
+                    .cells
+                    .iter()
+                    .filter(|&&(_, count)| count > 0)
+                    .count();
+                // The drawn cell nearest the middle of the maze.
+                let middle = (canvas.size.x / 2.0, canvas.size.y / 2.0);
+                let (index, _) = canvas
+                    .centres
+                    .iter()
+                    .enumerate()
+                    .filter(|&(index, _)| canvas.world.as_ref().unwrap().cells[index].1 > 0)
+                    .map(|(index, c)| (index, (c.0 - middle.0).hypot(c.1 - middle.1)))
+                    .fold((0, f32::MAX), |best, next| if next.1 < best.1 { next } else { best });
+                let cell = canvas.node(index / side, index % side).unwrap();
+                let light = Light { cell, ..light_at(&canvas, 0) };
+                let lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+                // Cells in reach as a share of the canvas: each covers the maze's area on
+                // screen over the cells drawn.
+                let on_screen = canvas.size.x * canvas.size.y * canvas.view.scale.powi(2);
+                canvas.in_reach(&lit).count() as f32 / drawn as f32 * on_screen / (600.0 * 600.0)
+            })
+            .collect();
+        assert!((shares[0] - shares[1]).abs() < 0.1, "{shape:?}: {shares:?}");
+    }
+}

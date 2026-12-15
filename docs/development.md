@@ -42,6 +42,13 @@ everything else is internal.
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
 | `scripts/` | `check.sh`: the CI checks, run locally |
+
+In `src/gui/`, `mod.rs` holds the `App` state, its start-up and the frame; its other parts are `impl App` blocks by
+concern: `storage.rs` (open, save, export, presets, themes, new grids), `requests.rs` (asking before losing work),
+`keys.rs` (shortcuts), `playback.rs`, `race_view.rs`, `panels.rs`, `play.rs`. Tests are in `tests.rs`. `canvas/`
+splits the canvas the same way: `mod.rs` (state, marks, viewport, input), `pins.rs`, `draw.rs` (meshes and walls),
+`paint.rs` (colours and mesh pieces) and `tests.rs`. A method shared across these files is `pub(super)`; one used
+elsewhere in `gui` is `pub(in crate::gui)`.
 | `web/` | The Trunk page; `trunk build --release` writes `web/dist` |
 
 ## Checks
@@ -65,8 +72,9 @@ cargo cov                      # lines must stay at 90% or more
 - Tests build with `opt-level = 2` (`[profile.test]`), since the suite runs every algorithm on every shape. Debug
   assertions and overflow checks stay on. Do not set `panic = "abort"`: playback relies on `catch_unwind`.
 - Run one test with `cargo test --lib NAME`.
-- `src/gui/frames.rs` runs whole frames of the app without a window, so panels, menus and the canvas are tested
-  like everything else.
+- `src/gui/frames/` runs whole frames of the app without a window, so panels, menus and the canvas are tested
+  like everything else. `mod.rs` holds the harness (`Window_`, `app`, `solved`); tests sit by topic in `drawing`,
+  `ends`, `runs`, `phone`, `motion` and `forms`.
 
 ### Coverage
 

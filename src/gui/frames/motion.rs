@@ -1,0 +1,137 @@
+//! Effects that move: flow, light, pulses and paused runs.
+
+use super::*;
+
+#[test]
+fn flow_floods_a_watched_build_from_its_start_while_the_light_is_on() {
+    for flow in [true, false] {
+        let mut window = Window_::new();
+        let mut app = app();
+        app.style.effects.along.flow = flow;
+        app.style.effects.torch = !flow;
+        (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+        app.new_grid();
+        app.pick_end((0, 0), false);
+        app.forms.speed = 100_000.0;
+        app.generate_maze(true);
+        for _ in 0..200 {
+            if !app.session.as_ref().unwrap().is_running() {
+                break;
+            }
+            window.settle(&mut app, 1);
+        }
+        let session = app.session.as_ref().unwrap();
+        assert!(!session.is_running());
+        assert!(session.canvas.is_flooding());
+        if flow {
+            let (effects, light) = app.lighting();
+            assert!(light.is_some() && effects.along().flow, "the light stays on while it floods");
+        }
+        window.settle(&mut app, 150);
+        assert!(!app.session.as_ref().unwrap().canvas.is_flooding(), "the flood ends with the settle");
+        assert!(app.lighting().1.is_none(), "and the light goes out");
+    }
+}
+
+#[test]
+fn a_watched_generation_ends_without_a_band_and_then_the_light_goes_out() {
+    let mut window = Window_::new();
+    let mut app = app();
+    app.style.effects.ripple = true;
+    (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+    app.new_grid();
+    app.pick_end((0, 0), false);
+    app.forms.speed = 100_000.0;
+    app.generate_maze(true);
+    for _ in 0..200 {
+        if !app.session.as_ref().unwrap().is_running() {
+            break;
+        }
+        window.settle(&mut app, 1);
+    }
+    assert!(!app.session.as_ref().unwrap().is_running());
+    assert_eq!(app.session.as_ref().unwrap().view.finale, None, "no band crosses a new maze");
+    window.settle(&mut app, 150);
+    assert!(app.lighting().1.is_none(), "the light goes out once the effects have faded");
+}
+
+#[test]
+fn each_race_lane_has_its_own_light_which_holds_its_cell_while_paused_as_motion_goes_on() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    app.style.effects.torch = true;
+    app.style.effects.along.trail = true;
+    go(&mut app, Tab::Solve);
+    app.forms.speed = 20.0;
+    app.forms.compare = vec![SolverKind::Bfs.into(), SolverKind::Dfs.into()];
+    app.start_race();
+    window.settle(&mut app, 8);
+    let race = app.race.as_ref().unwrap();
+    assert!(race.is_running() && !race.instant);
+    assert!(
+        race.lanes
+            .iter()
+            .all(|lane| lane.fade.fading().is_some() && lane.fade.level > 0.0)
+    );
+    app.race.as_mut().unwrap().paused = true;
+    window.settle(&mut app, 1);
+    let cells =
+        |app: &App| -> Vec<_> { app.race.as_ref().unwrap().lanes.iter().map(|lane| lane.fade.fading()).collect() };
+    let (time, motion, before) = (app.run_time, app.motion_time, cells(&app));
+    window.settle(&mut app, 4);
+    assert_eq!(app.run_time, time, "the run's clock stands still");
+    assert!(app.motion_time > motion, "the motion clock goes on");
+    assert_eq!(cells(&app), before, "each light stays on its lane's paused cell");
+}
+
+#[test]
+fn a_paused_solve_keeps_its_newest_cell_pulsing_for_a_while_then_settles() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    (app.style.effects.torch, app.style.effects.ripple, app.style.effects.along.pop) = (true, true, true);
+    app.forms.speed = 20.0;
+    app.watch_solve();
+    window.settle(&mut app, 8);
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 2);
+    let (effects, light) = app.lighting();
+    assert!(app.paused_at.is_some() && app.moving(&effects), "the paused head pulses");
+    assert!(light.is_some_and(|light| light.breath <= 1.0));
+    // Long after pausing, once the last ripple has run, everything settles.
+    let ring = crate::gui::effects::PULSE_SECONDS + 0.1;
+    app.paused_at = Some(app.motion_time - lighting::PAUSED_PULSE_SECONDS - ring);
+    app.motion_time += ring;
+    window.settle(&mut app, 1);
+    let (effects, light) = app.lighting();
+    assert!(!app.moving(&effects), "nothing moves any more");
+    assert_eq!(light.map(|light| light.breath), Some(1.0), "the torch is steady");
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 1);
+    assert!(app.paused_at.is_none(), "playing again forgets the pause");
+}
+
+#[test]
+fn a_paused_solve_holds_its_trail_and_draws_frames_only_while_something_moves() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    app.style.effects.along.trail = true;
+    app.forms.speed = 20.0;
+    app.watch_solve();
+    window.settle(&mut app, 8);
+    app.session.as_mut().unwrap().toggle_pause();
+    window.settle(&mut app, 1);
+    let (time, motion) = (app.run_time, app.motion_time);
+    window.settle(&mut app, 6);
+    assert_eq!(app.run_time, time, "the trail's clock holds");
+    assert!(app.motion_time > motion);
+    let (effects, _) = app.lighting();
+    assert!(!app.moving(&effects), "a trail alone has nothing to move while paused");
+    app.style.effects.along.beacon = true;
+    let (effects, _) = app.lighting();
+    assert!(app.moving(&effects), "the beacon breathes on");
+    app.style.effects.calm = true;
+    let (effects, _) = app.lighting();
+    assert!(!app.moving(&effects), "and holds still under Calm");
+}

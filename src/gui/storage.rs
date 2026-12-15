@@ -1,0 +1,386 @@
+//! Opening, saving and exporting: dialogs, files, pictures, GIFs, presets and themes, and the
+//! blank grids that new mazes start from.
+
+use super::*;
+
+impl App {
+    /// Asks for a maze file and opens it.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn open_dialog(&mut self, ctx: &egui::Context) {
+        let dialog = rfd::FileDialog::new()
+            .add_filter("Maze", &["maze"])
+            .set_directory(&self.library.folder);
+        if let Some(path) = dialog.pick_file() {
+            self.request(ctx, Discard::Load(path));
+        }
+    }
+
+    /// Asks where to save the maze. The dialog itself confirms replacing a file.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn save_dialog(&mut self) {
+        let current = PathBuf::from(self.library.save_as.trim());
+        let name = current
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let dialog = rfd::FileDialog::new()
+            .add_filter("Maze", &["maze"])
+            .set_directory(&self.library.folder)
+            .set_file_name(name);
+        if let Some(path) = dialog.save_file() {
+            self.library.save_as = path.display().to_string();
+            self.library.overwrite = Some(path);
+            self.save();
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn export_preset_dialog(&mut self) {
+        let name = format!("{}.toml", self.library.preset_name.trim());
+        let dialog = rfd::FileDialog::new().add_filter("Preset", &["toml"]).set_file_name(name);
+        if let Some(path) = dialog.save_file() {
+            let look = self.look();
+            match presets::save_to(&path, &self.forms.create, &self.forms.solve, &look) {
+                Ok(()) => self.prompts.notice = Some(format!("Exported {}", path.display())),
+                Err(error) => self.prompts.error = Some(error),
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn import_preset_dialog(&mut self) {
+        if let Some(path) = rfd::FileDialog::new().add_filter("Preset", &["toml"]).pick_file() {
+            let read = presets::load_from(&path);
+            self.apply_preset(read);
+        }
+    }
+
+    pub(super) fn list_files(&mut self) {
+        match maze_files(Path::new(&self.library.folder)) {
+            Ok(files) => {
+                self.library.files = files;
+                self.prompts.error = None;
+            }
+            Err(error) => {
+                self.library.files.clear();
+                self.prompts.error = Some(error);
+            }
+        }
+    }
+
+    pub(super) fn show(&mut self, path: PathBuf, maze: Maze) {
+        self.stop_recording();
+        self.library.save_as = path.display().to_string();
+        self.session = Some(Session::open(path, maze, &self.style.scheme));
+        self.forms.shown_grid = None;
+        self.race = None;
+        self.library.overwrite = None;
+        self.prompts.error = None;
+        // An opened maze is there to be solved.
+        self.tab = Tab::Solve;
+        self.enter_tab();
+    }
+
+    /// Shows the maze at `path`; on failure the current one stays.
+    pub(super) fn load(&mut self, path: PathBuf) {
+        match load_maze_from_file(&path) {
+            Ok(maze) => self.show(path, maze),
+            Err(error) => self.prompts.error = Some(error),
+        }
+    }
+
+    /// Shows a built-in sample. Saving it asks where, starting in the listed folder.
+    pub(super) fn open_sample(&mut self, name: &str) {
+        let Some(text) = crate::samples::text(Path::new(name)) else { return };
+        match crate::file::parse_maze(text) {
+            Ok(maze) => {
+                self.show(PathBuf::from(name), maze);
+                self.library.save_as = Path::new(&self.library.folder).join(name).display().to_string();
+            }
+            Err(error) => self.prompts.error = Some(format!("invalid sample '{name}': {error}")),
+        }
+    }
+
+    /// Whether `path` may be written; an existing other file needs a second request.
+    pub(super) fn may_write(&mut self, path: &Path, own: bool) -> bool {
+        if path.exists() && !own && self.library.overwrite.as_deref() != Some(path) {
+            self.prompts.error = Some(format!("'{}' exists. Press again to overwrite it.", path.display()));
+            self.library.overwrite = Some(path.to_owned());
+            return false;
+        }
+        self.library.overwrite = None;
+        self.prompts.error = None;
+        true
+    }
+
+    pub(super) fn export_svg(&mut self) {
+        let path = PathBuf::from(self.library.save_as.trim()).with_extension("svg");
+        if self.session.is_none() || !self.may_write(&path, false) {
+            return;
+        }
+        let Some(session) = &self.session else { return };
+        let look = crate::svg::Look {
+            zoom: 1.0,
+            perimeter: self.style.show_perimeter,
+            thin_walls: self.style.thin_walls,
+            wall_width: self.style.wall_width,
+        };
+        let svg = to_svg(&session.canvas.maze, &self.style.scheme, look, session.route(), &session.view.heat);
+        match write_bytes(&path, svg.as_bytes()) {
+            Ok(()) => self.prompts.notice = Some(format!("Exported {}", path.display())),
+            Err(error) => self.prompts.error = Some(format!("could not write '{}': {error}", path.display())),
+        }
+    }
+
+    /// Writes the picked solve, or the race on screen, as an animated GIF next to the maze, on a
+    /// background thread.
+    pub(super) fn export_gif(&mut self) {
+        let path = PathBuf::from(self.library.save_as.trim()).with_extension("gif");
+        let Some((maze, (source, destination))) = self
+            .session
+            .as_ref()
+            .and_then(|s| Some((s.canvas.maze.clone(), s.selection.endpoints()?)))
+        else {
+            return;
+        };
+        if !self.may_write(&path, false) {
+            return;
+        }
+        let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
+        let (thin_walls, wall_width) = (self.style.thin_walls, self.style.wall_width);
+        let lanes = self.race.as_ref().map(Race::lane_options);
+        let (options, done) = (self.forms.solve.options(), self.snapshot.saved.0.clone());
+        let effects = self.gif_effects();
+        self.prompts.notice = Some("Writing the GIF…".to_owned());
+        in_background(move || {
+            let columns = animation::columns(lanes.as_ref().map_or(1, Vec::len));
+            let style = animation::Style {
+                scheme: &scheme,
+                // Lanes side by side share the width one maze would have.
+                zoom: (gif_zoom(&maze) / columns as f32).max(0.1),
+                perimeter,
+                thin_walls,
+                wall_width,
+                frames: 200,
+                effects,
+            };
+            let written = match &lanes {
+                Some(lanes) => animation::race_gif(&path, &maze, source, destination, lanes, &style),
+                None => animation::solve_gif(&path, &maze, source, destination, &options, &style),
+            };
+            let _ = done.send(written.map(|()| path));
+        });
+    }
+
+    /// Writes how the maze on screen was made as an animated GIF next to the maze, on a background
+    /// thread, by making it again from the same grid, picks and seed.
+    pub(super) fn export_generation_gif(&mut self) {
+        let path = PathBuf::from(self.library.save_as.trim()).with_extension("gif");
+        let Some((recipe, maze, selection)) = self
+            .session
+            .as_ref()
+            .and_then(|s| Some((s.recipe.clone()?, s.canvas.maze.clone(), s.selection.clone())))
+        else {
+            return;
+        };
+        if !self.may_write(&path, false) {
+            return;
+        }
+        let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
+        let done = self.snapshot.saved.0.clone();
+        self.prompts.notice = Some("Writing the GIF…".to_owned());
+        in_background(move || {
+            let style = animation::Style {
+                scheme: &scheme,
+                zoom: gif_zoom(&maze),
+                perimeter,
+                thin_walls: false,
+                wall_width: 0.0,
+                frames: 200,
+                effects: animation::GifEffects::default(),
+            };
+            let ends = (selection.sources.as_slice(), selection.destination);
+            let written =
+                animation::generation_gif(&path, &recipe.blank, &recipe.selection, recipe.options, ends, &style);
+            let _ = done.send(written.map(|()| path));
+        });
+    }
+
+    /// The effects a GIF draws, from those chosen.
+    pub(super) fn gif_effects(&self) -> animation::GifEffects {
+        let names = self.style.effects.names();
+        animation::GifEffects::from_names(&names, self.style.effect_strength, &self.style.scheme)
+    }
+
+    pub(super) fn save_image(&self, ctx: &egui::Context) {
+        let Some(session) = &self.session else { return };
+        let millis = web_time::SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
+        let maze = &session.canvas.maze;
+        let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());
+        capture::save_png(ctx, self.snapshot.area, PathBuf::from(name), self.snapshot.saved.0.clone());
+    }
+
+    /// Lays the blank grid shown at start out to fill the canvas, as **Fill** does, once the
+    /// canvas's size is known, unless something else is shown by then.
+    pub(super) fn fill_start_grid(&mut self, ctx: &egui::Context) {
+        if self.fill_at_start.is_none() {
+            return;
+        }
+        // The first frames may still be laying the panels out; wait for the canvas to settle,
+        // drawing again until it has, since nothing else may ask for another frame.
+        let area = self.snapshot.area;
+        if !area.is_positive() || self.start_area.replace(area) != Some(area) {
+            ctx.request_repaint();
+            return;
+        }
+        let start = self.fill_at_start.take();
+        // Still the untouched grid from the start.
+        if self.forms.shown_grid != start || start != Some(self.grid_key()) || self.race.is_some() {
+            return;
+        }
+        let create = &self.forms.create;
+        let (mut rows, mut cols) = (create.rows, create.cols);
+        // A phone starts with fewer, larger cells, big enough to tap.
+        if self.style.layout.compact() {
+            let most = (area.width() / PHONE_CELL) * (area.height() / PHONE_CELL);
+            let shrink = (most / (rows * cols) as f32).sqrt().min(1.0);
+            rows = ((rows as f32 * shrink).round() as usize).max(2);
+            cols = ((cols as f32 * shrink).round() as usize).max(2);
+        }
+        if let Some((rows, cols)) = forms::filling(create.shape, rows, cols, area.size())
+            && (rows, cols) != (create.rows, create.cols)
+        {
+            (self.forms.create.rows, self.forms.create.cols) = (rows, cols);
+            self.new_grid();
+        }
+    }
+
+    /// Shows a blank grid from the Build settings. Returns whether it could.
+    pub(super) fn new_grid(&mut self) -> bool {
+        let (shape, rows, cols) = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
+        let session = match self.forms.create.mask_image() {
+            Ok(None) => Ok(Session::blank(shape, rows, cols, &self.style.scheme)),
+            Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.style.scheme),
+            Err(error) => Err(error),
+        };
+        let session = match session {
+            Ok(session) => session,
+            Err(error) => {
+                self.prompts.error = Some(error);
+                return false;
+            }
+        };
+        let name = format!("maze_{rows}_{cols}_{shape}.maze");
+        self.library.save_as = Path::new(&self.library.folder).join(name).display().to_string();
+        self.session = Some(session);
+        self.forms.shown_grid = Some(self.grid_key());
+        self.race = None;
+        self.library.overwrite = None;
+        self.prompts.error = None;
+        true
+    }
+
+    pub(super) fn save(&mut self) {
+        let path = PathBuf::from(self.library.save_as.trim());
+        let own = self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.path.as_ref() == Some(&path));
+        if self.session.is_none() || !self.may_write(&path, own) {
+            return;
+        }
+        let Some(session) = &mut self.session else { return };
+        match session.save(&path) {
+            Ok(()) => {
+                self.prompts.notice = Some(format!("Saved {}", path.display()));
+                self.list_files();
+            }
+            Err(error) => self.prompts.error = Some(error),
+        }
+    }
+
+    pub(super) fn set_theme(&mut self, name: &str) {
+        let scheme = if name == themes::CUSTOM {
+            self.style.custom.clone()
+        } else {
+            themes::bundled(name)
+        };
+        let Some(scheme) = scheme else { return };
+        if let Some(session) = &mut self.session {
+            session.canvas.set_scheme(&scheme);
+        }
+        if let Some(race) = &mut self.race {
+            race.set_scheme(&scheme);
+        }
+        self.style.scheme = scheme;
+        self.style.theme = name.to_owned();
+        self.style.scroll_to_theme = true;
+        // A browser never closes the app, so it keeps the theme as soon as it changes.
+        #[cfg(target_arch = "wasm32")]
+        if let Err(error) = settings::store(&self.current_settings()) {
+            self.prompts.error = Some(error);
+        }
+    }
+
+    pub(super) fn save_preset(&mut self) {
+        let Some(folder) = presets::folder() else {
+            self.prompts.error = Some("No configuration folder is available for presets.".to_owned());
+            return;
+        };
+        let look = self.look();
+        let name = self.library.preset_name.trim();
+        match presets::save(&folder, name, &self.forms.create, &self.forms.solve, &look) {
+            Ok(()) => {
+                self.library.presets = presets::list(&folder);
+                self.prompts.error = None;
+            }
+            Err(error) => self.prompts.error = Some(error),
+        }
+    }
+
+    pub(super) fn look(&self) -> Look {
+        Look {
+            theme: self.style.theme.clone(),
+            effects: self.style.effects,
+            effect_strength: self.style.effect_strength,
+            speed: self.forms.speed,
+            perimeter: self.style.show_perimeter,
+            thin_walls: self.style.thin_walls,
+            wall_width: self.style.wall_width,
+        }
+    }
+
+    pub(super) fn load_preset(&mut self, name: &str) {
+        let Some(folder) = presets::folder() else { return };
+        if self.apply_preset(presets::load(&folder, name)) {
+            self.library.preset_name = name.to_owned();
+        }
+    }
+
+    pub(super) fn apply_preset(&mut self, read: Result<(CreateForm, SolveForm, Look), String>) -> bool {
+        if self.build_watched() {
+            self.prompts.error = Some(panels::LOCKED.to_owned());
+            return false;
+        }
+        match read {
+            Ok((create, solve, look)) => {
+                self.forms.create = create;
+                self.forms.solve = solve;
+                self.set_theme(&look.theme);
+                self.style.effects = look.effects;
+                self.style.effects_mode = lighting::EffectMode::of(&look.effects);
+                self.style.effect_strength = look.effect_strength;
+                self.forms.speed = look.speed;
+                self.style.show_perimeter = look.perimeter;
+                self.style.thin_walls = look.thin_walls;
+                self.style.wall_width = look.wall_width;
+                self.prompts.error = None;
+                true
+            }
+            Err(error) => {
+                self.prompts.error = Some(error);
+                false
+            }
+        }
+    }
+}
