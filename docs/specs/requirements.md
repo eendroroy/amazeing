@@ -103,7 +103,7 @@ line tool and a Rust library.
 |---|---|---|---|
 | FR-SOL-1 | The user picks a solver from a grouped list of every solver in [Algorithms](../algorithms.md#solvers). | Must | T |
 | FR-SOL-2 | Entering **Solve** shows no route. **Solve** shows it at once; from then on it follows the ends and later changes to the settings until the tab is left. | Must | T |
-| FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. | Must | T |
+| FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. On a wrapped grid only `dijkstra`, `auto`, `geometric` and `landmarks` count as safe; `auto` and `geometric` count steps there. | Must | T |
 | FR-SOL-4 | The default heuristic is `auto`, the strongest safe estimate for the shape. | Should | T |
 | FR-SOL-5 | Solvers that weigh terrain (`a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`, `jump-search`) find the cheapest route over mud and water. | Must | T |
 | FR-SOL-6 | Ends can be dragged with `F` (start) and `Shift`+`F` (goal). | May | T |
@@ -146,7 +146,8 @@ line tool and a Rust library.
 | FR-VIS-3 | **Colours…** lists every colour of the chosen theme with a swatch, a name and what it paints. | Should | T |
 | FR-VIS-4 | The whole window takes its colours from the theme. | Should | M |
 | FR-VIS-5 | `--colors` loads a custom scheme file, offered as the theme `custom`. | Should | T |
-| FR-VIS-6 | **Perimeter** draws the border; **Thin walls** draws walls as lines, 0.5 to 10 pixels thick. | Should | T |
+| FR-VIS-6 | **Perimeter** draws the border; **Thin walls** draws walls as lines, 0.5 to 10 pixels thick, and stay open where a passage crosses a wrapped grid's joined edge. | Should | T |
+| FR-VIS-13 | **Seam marks**, on by default and enabled only for a wrapped grid, shows or hides a short coloured bar across the edge on both sides of each passage that crosses a joined edge, one colour per passage, so its two ends match. Presets keep it; exported SVG, PNG and solve GIFs follow it. | Should | T |
 | FR-VIS-7 | **Fit** or `0` fits the maze to the window. Drag pans; scroll or pinch zooms. | Must | M |
 | FR-VIS-8 | The menu bar shows **File** and **Edit** on the left, **View**, **Fit** and **?** on the right, all as raised buttons. **View** stays pressed while the panel is open. | Should | M |
 | FR-VIS-9 | The status row shows maze facts, run facts and the cell under the pointer. The least useful pieces give way when space is short. | Should | T |
@@ -176,7 +177,7 @@ line tool and a Rust library.
 | FR-CLI-2 | `build` and `solve` open the app with their form filled in. | Must | T |
 | FR-CLI-3 | `generate` writes a maze file and prints its seed. | Must | T |
 | FR-CLI-4 | `report` solves a maze and prints its statistics. | Must | T |
-| FR-CLI-5 | `export` draws SVG, PNG or GIF, chosen by the output's extension, with optional thin walls and effects. | Must | T |
+| FR-CLI-5 | `export` draws SVG, PNG or GIF, chosen by the output's extension, with optional thin walls and effects; a wrapped maze's seam marks are drawn unless `--no-seam-marks`. | Must | T |
 | FR-CLI-6 | Every command exits non-zero with a message for an invalid argument, an unreadable file, a closed cell, no route, or an output that is the maze itself. | Must | T |
 | FR-CLI-7 | Shell completions can be generated. | May | D |
 | FR-CLI-8 | `report` prints the difficulty; `generate --difficulty LEVEL` seeks a maze of that level and prints its seed and difficulty. | Should | T |
@@ -196,7 +197,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-PLY-1 | On Solve, **Play**, in the row with Solve and Watch, starts a walk from the start to the goal of a made maze; it is off, saying why, for a blank grid, a running build or solve, or missing ends. | Should | T |
-| FR-PLY-2 | Arrows and `W` `A` `S` `D` step to the open neighbour nearest their direction, two held keys between them; a click or tap on a neighbour steps there, on every shape. Walls and the edge do not move the player. | Should | T |
+| FR-PLY-2 | Arrows and `W` `A` `S` `D` step to the open neighbour nearest their direction, two held keys between them; a click or tap on a neighbour steps there, on every shape. Walls and the edge do not move the player; on a wrapped grid a step over a joined edge goes to the far side, in the direction pressed. | Should | T |
 | FR-PLY-3 | **Hint** shows the next cell of a shortest route from the player's cell and counts 5 moves; **Fog** hides all but the visited cells, their neighbours and the goal. | Should | T |
 | FR-PLY-4 | The panel shows time, moves, shortest route, hints and score (shortest over moves plus hint cost). Reaching the goal stops the clock. | Should | T |
 | FR-PLY-5 | The best result of a maze with a maze code (higher score, then less time) is kept between runs. | Could | T |

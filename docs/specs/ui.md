@@ -267,7 +267,7 @@ Effects, top to bottom:
 | UI-V3 | A race shows lanes in a grid shaped to make each maze largest, each titled 24 tall; an overlay shows one maze with a legend. |
 | UI-V4 | While the recorder is on, Fit leaves the video's margin, and a border marks the recorded area. |
 | UI-V5 | Effects run as in [FR-PLY-2 to FR-PLY-9](requirements.md); they come in over 0.2 s and fade out over 1 s. |
-| UI-V6 | On a wrapped grid, each passage across a joined edge shows a short bar across the edge on both sides, half in and half out, in a colour of its own; hues are spread so neighbouring passages differ. |
+| UI-V6 | On a wrapped grid, each passage across a joined edge shows a short bar across the edge on both sides, half in and half out, in a colour of its own; hues are spread so neighbouring passages differ. Hidden with **Seam marks** off. |
 
 ### 5.5 Playback and status
 
@@ -368,3 +368,4 @@ tool in hand.
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
 | Density | `look.rs`: a wide window is packed tighter and a narrow one keeps room for touch |
 | UI-R2 | Manual: record a run on a phone-size window and compare the frame |
+| UI-V6 | `geometry/centres.rs`: two bars per crossing passage, each tip in no cell; `svg.rs` and `raster.rs`: exports draw them in the pair's colour, and not when hidden |
