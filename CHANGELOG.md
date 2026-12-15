@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Build from a map**: a **Generate | Map** switch on Build turns a picture of a map (PNG, JPEG or WebP, opened or
+  dropped) into a street maze on any shape, laid out to the picture's proportions at 20% zoom, with water and mud
+  terrain on roads over water and parks. It rebuilds as soon as anything changes and can be edited and solved at
+  once. Roads are found by a light, grey or dark map style with a detail of major, secondary or all roads, with a
+  tolerance, a coverage, a road width and a view of what was read; **Tune** picks road, water, wall and mud colours
+  on the picture with a live preview. Text and icons on roads are filled through, and diagonal streets stay joined
+  on squares. The picture can show faintly over the maze. Generate's **From map** outline carves a maze inside the
+  map's streets or over its land. Presets keep the map settings, picks and picture. The app never fetches map
+  pictures.
+- `amazeing generate --map` with `--map-kind`, `--road-style`, `--road-color`, `--tolerance`, `--coverage`,
+  `--no-water` and `--no-parks`, and `--mask` for an outline picture.
+- JPEG and WebP pictures are read as well as PNG, for maps and outlines.
+
 ## 0.14.5
 
 ### Added

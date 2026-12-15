@@ -109,7 +109,7 @@ presets and recording file names keep too.
    also adds loops. A few dead ends have no cell that can be opened and stay. **Sparse** takes back about that share of
    the open cells from the ends of dead ends, leaving more wall. **Terrain** turns about that share of the open cells
    into [mud or water](terrain.md) once the maze is made, the same way each time for a seed. During an animation it
-   appears at the end. **Outline** ▸ **Choose…** picks a PNG (not in the browser app): dark pixels are inside the
+   appears at the end. **Outline** ▸ **Choose…** picks a PNG or JPEG (not in the browser app): dark pixels are inside the
    maze, light or transparent ones outside. The picture is stretched over the grid, only the largest connected part is kept, and strokes thinner than
    about three cells may stay closed. It applies at the next **Generate**.
 
@@ -132,6 +132,51 @@ presets and recording file names keep too.
 
 See [Algorithms](algorithms.md) for how the generators differ.
 
+### Build from a map
+
+The **Generate | Map** switch at the top of **Build** turns a picture of part of a map into a maze. Take a screenshot
+or export of any map you may use; amazeing never fetches map pictures itself, and the picture never leaves your
+machine.
+
+1. Choose a **Shape**; square, hexagon and voronoi suit streets best. Entering Map, a new picture and a new shape
+   each lay the grid out to the picture's proportions, with cells small enough that it fits the canvas at 20% zoom;
+   a **Size** typed in Map stays, and switching back to Generate brings back its own size.
+2. Under **Map**, **Open…** picks a PNG, JPEG or WebP, or drop one on the window while Map is on. A thumbnail
+   shows the picture, stretched over the grid.
+3. Tell it how roads look. **Roads** offers **Light map** (pale yellow and orange roads), **Grey roads** (blue-grey
+   major, pale blue secondary and grey minor roads on a near-white map), **Dark map** (grey roads on near-black) and
+   **Picked** (only roads picked in Tune). **Detail** chooses which of a style's roads count: **Major**, **Major +
+   secondary** or **All**. Every style colour is still matched, so a minor street close to a secondary road's colour
+   stays out. All streets need about one cell per ten pixels of the picture; the panel says how many columns that
+   takes. **Tolerance** is how far a colour may be from a road's, **Coverage** how much of a cell must be road, and
+   **Road width** widens roads by quarter cells so thin streets still make cells. **Show what was read** draws the
+   thumbnail as the app reads it: roads white, water blue, parks and mud green, walls red.
+4. **Tune…** opens the picture large, to scroll-zoom and drag. Choose **Road**, **Water**, **Wall** or **Mud** and
+   click the picture: each click picks the colour there (the mean of the pixels around it), and that colour stands
+   for that ground all over the picture. Road picks add to the style's roads, water and mud picks to the guesses
+   from hue, and wall picks win over everything, so a wall pick shuts a road colour out. Click a marker or a swatch
+   to remove a pick, or **Clear** a ground. **Show what was read** previews the result as you pick; **Apply** keeps
+   the picks and **Cancel** drops them.
+5. **Water** and **Parks**: open cells over water or a park get [water or mud terrain](terrain.md), which
+   cost-aware solvers go around; untick them to keep those cells plain.
+6. **Picture under the maze** shows the map faintly over the canvas, to compare.
+
+Map makes the street network itself, loops and all, between the two cells farthest apart: only road cells open. It
+shows as soon as anything changes, with no Generate or Watch. The maze is ready at once: edit it with the tools, undo
+and redo, and solve it on **Solve** as it is. Once it has been edited by hand, a change to the map asks first;
+declining keeps the edited maze until the next change.
+
+On a light map, text and icons (very dark, strongly coloured or pure white pixels) are filled from the ground around
+them, and a road that meets one from two sides is drawn on through it; small breaks are bridged and specks dropped.
+Road cells that touch only at a corner, as along a diagonal street on squares, are joined. Only the largest connected
+part is kept, and the message row says how many parts were left out: a big label can cut a street, so a district
+beyond it may go missing. A map maze has no maze code, so **Maze code** is greyed while Map is on, and saving writes
+an ordinary `.maze` file without the picture. Presets keep the map settings, the picks and the picture.
+
+To carve a maze in the shape of the map, go back to **Generate**: under **Ground**, **From map** cuts the grid to the
+map's **Streets** or its **Land** (everything but the water, such as an island or a coastline), read with Map's
+picture and settings. Any **Method** and **Watch** work as usual; the maze has no code.
+
 ### Maze code
 
 **Maze code** in the menu bar, left of **View** (or **Edit ▸ Maze code…**), opens the code of a made maze: one line
@@ -150,7 +195,7 @@ those options that differ from their defaults and that the method uses:
 | `loops=`, `braid=`, `routes=`, `sparse=`, `terrain=` | Extra loops, braid, alternate routes, sparse, terrain |
 
 **Copy** puts it on the clipboard to share. Edit it and **Update** appears; it or `Enter` makes the maze the code
-describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline, drawn walls, or edits since it
+describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline, from a map, with drawn walls, or with edits since it
 was made has no code, but a typed code still makes a maze. On a phone the code is under **Menu** > **Edit**.
 
 ## Draw or edit a maze

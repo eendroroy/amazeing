@@ -61,6 +61,8 @@ pub(super) struct View {
     pub(super) light: Option<Light>,
     /// Drawn over the maze in this order, the last on top.
     pub(super) pins: Vec<(Node, Pin)>,
+    /// A picture stretched over the maze's area, and how strongly it shows: a map built from.
+    pub(super) under: Option<(egui::TextureId, f32)>,
 }
 
 /// Something drawn over a cell so that it shows at any zoom. A cell with room for it holds the
@@ -797,6 +799,14 @@ impl Canvas {
             Some(lit) => self.lit_mesh(area.min, lit),
             None => self.mesh(area.min),
         }));
+        if let Some((texture, alpha)) = options.under {
+            // Cells are opaque, so the picture goes over them, faintly, below the walls.
+            let inset = Vec2::splat(perimeter_inset(1.0));
+            let corner = |world: Vec2| area.min + self.view.offset + world * self.view.scale;
+            let rect = Rect::from_min_max(corner(inset), corner(self.size - inset));
+            let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+            painter.image(texture, rect, uv, Color32::WHITE.gamma_multiply(alpha));
+        }
         if let Some(walls) = self.walls_shape(area.min, options, lit.as_ref()) {
             painter.add(Shape::Mesh(walls));
         }
@@ -1415,7 +1425,7 @@ fn clip_ears(base: u32, corners: &[Point], indices: &mut Vec<u32>) {
 /// canvas at about 100%.
 pub(super) const CELL_UNIT: f32 = 14.8;
 
-fn typical_size(polygons: &[Vec<Point>]) -> f32 {
+pub(super) fn typical_size(polygons: &[Vec<Point>]) -> f32 {
     let areas: Vec<f32> = polygons
         .iter()
         .filter(|polygon| polygon.len() >= 3)
@@ -1605,6 +1615,7 @@ mod tests {
 
     fn view() -> View {
         View {
+            under: None,
             locked: false,
             margin: None,
             perimeter: false,

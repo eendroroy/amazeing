@@ -3,8 +3,9 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::{
-    GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Outcome, Progress, Selection, SolveOptions,
-    SolveReport, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats, solve_report,
+    GenerateOptions, Generation, Heat, LiveSolve, MapMaze, Mark, MazeStats, Outcome, Progress, Selection, SolveOptions,
+    SolveReport, Solving, apply_mask, blank_maze, far_ends, farthest_from, generate_maze, heat, maze_stats,
+    solve_report,
 };
 use crate::file::dump_maze_to_file;
 use crate::gui::canvas::{Canvas, Pin};
@@ -162,6 +163,27 @@ impl Session {
             session.message = Some(format!("Left out {dropped} unconnected part(s) of the mask."));
         }
         Ok(session)
+    }
+
+    /// A grid made from a map: for Streets the finished street map, between the two cells
+    /// farthest apart; otherwise a blank grid cut to the map.
+    pub(super) fn mapped(made: MapMaze, streets: bool, scheme: &ColorScheme) -> Self {
+        let mut session = Self::new(Canvas::new(made.maze, scheme), None, !streets);
+        if streets {
+            if let Some((start, goal)) = far_ends(&session.canvas.maze) {
+                session.selection = Selection {
+                    sources: vec![start],
+                    destination: Some(goal),
+                };
+                session.auto_goal = true;
+                session.canvas.apply(&session.selection.marks());
+            }
+            session.unsaved = true;
+        }
+        if made.dropped > 0 {
+            session.message = Some(format!("Left out {} unconnected part(s) of the map.", made.dropped));
+        }
+        session
     }
 
     /// What to draw over the maze at a size that shows at any zoom: the ends.

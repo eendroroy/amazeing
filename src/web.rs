@@ -26,6 +26,41 @@ pub(crate) fn download_blob(name: &str, blob: &web_sys::Blob) -> Result<(), Stri
     offer().map_err(|error| format!("the browser refused the download: {error:?}"))
 }
 
+/// Asks the user for a file accepted by `accept` (as an input's `accept`), and hands its name
+/// and bytes to `done` once the browser has read it. Nothing happens if the user cancels.
+pub(crate) fn pick_file(accept: &str, done: impl FnOnce(String, Vec<u8>) + 'static) -> Result<(), String> {
+    use wasm_bindgen::closure::Closure;
+    let ask = || -> Result<(), JsValue> {
+        let document = web_sys::window().and_then(|w| w.document()).ok_or(JsValue::NULL)?;
+        let body = document.body().ok_or(JsValue::NULL)?;
+        let input = document.create_element("input")?.dyn_into::<web_sys::HtmlInputElement>()?;
+        input.set_type("file");
+        input.set_accept(accept);
+        input.style().set_property("display", "none")?;
+        body.append_child(&input)?;
+        let mut done = Some(done);
+        let field = input.clone();
+        // Some browsers send `cancel` when the dialog is closed with no file; either way the input goes.
+        let on_end = Closure::<dyn FnMut()>::new(move || {
+            field.remove();
+            let file = field.files().and_then(|files| files.get(0));
+            if let (Some(file), Some(done)) = (file, done.take()) {
+                wasm_bindgen_futures::spawn_local(async move {
+                    if let Ok(buffer) = wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await {
+                        done(file.name(), js_sys::Uint8Array::new(&buffer).to_vec());
+                    }
+                });
+            }
+        });
+        input.add_event_listener_with_callback("change", on_end.as_ref().unchecked_ref())?;
+        input.add_event_listener_with_callback("cancel", on_end.as_ref().unchecked_ref())?;
+        on_end.forget();
+        input.click();
+        Ok(())
+    };
+    ask().map_err(|error| format!("the browser would not open a file: {error:?}"))
+}
+
 /// The name the settings are kept under in the browser's storage.
 const STORAGE_KEY: &str = "amazeing-settings";
 

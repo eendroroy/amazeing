@@ -65,6 +65,9 @@ impl MazeCode {
         form.terrain = self.terrain;
         form.mask.clear();
         form.mask_data = None;
+        form.map.on = false;
+        form.map.outline = None;
+        form.generate_size = None;
         form.keep_seed = self.seed.is_some();
         if let Some(seed) = self.seed {
             form.seed = seed;
@@ -87,8 +90,14 @@ impl App {
             "Type a maze code to make a maze"
         };
         let scheme = self.style.scheme.clone();
-        if super::menus::wide_bar_button(ui, &scheme, "Maze code")
+        // A map maze has no code: the picture is not in it.
+        let from_map = self.forms.create.map.key() != 0;
+        let button = ui
+            .add_enabled_ui(!from_map, |ui| super::menus::wide_bar_button(ui, &scheme, "Maze code"))
+            .inner;
+        if button
             .on_hover_text(tip)
+            .on_disabled_hover_text("A maze made from a map has no code: the picture is not in it")
             .clicked()
         {
             self.open_code();

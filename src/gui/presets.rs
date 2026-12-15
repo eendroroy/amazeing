@@ -1,12 +1,15 @@
 //! Named sets of settings, kept as TOML files in the user's configuration folder.
 
 use crate::cli::ArgEffect;
-use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
+use crate::engine::{
+    DEFAULT_WEIGHT, Detail, MAX_WEIGHT, MOST_WIDEN, MapKind, MapPoint, MapSettings, PickGround, RoadStyle,
+};
 use crate::file::write_bytes;
 use crate::geometry::walls::{WALL_WIDTH, WALL_WIDTHS};
 use crate::gui::effects::STRENGTHS;
 use crate::gui::forms::{CreateForm, MAX_SIDE, SolveForm};
 use crate::gui::lighting::Effects;
+use crate::gui::map_form::MapForm;
 use crate::maze::UnitShape;
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
@@ -78,6 +81,97 @@ struct Preset {
     /// The mask image itself, in hexadecimal, so a preset is complete on its own.
     #[serde(default)]
     mask_png: Option<String>,
+    /// The Map side of Build, with its picture; missing from presets saved before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    map: Option<MapPreset>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct MapPreset {
+    on: bool,
+    kind: MapKind,
+    road_style: RoadStyle,
+    /// Road colours, as presets before tune points kept them; read, never written.
+    #[serde(default, skip_serializing)]
+    road_colors: Vec<[u8; 3]>,
+    /// Points picked in Tune.
+    #[serde(default)]
+    points: Vec<MapPoint>,
+    #[serde(default)]
+    detail: Detail,
+    tolerance: u8,
+    coverage: u8,
+    #[serde(default)]
+    widen: u8,
+    /// Whether the picture shows under the maze.
+    #[serde(default = "shown")]
+    under: bool,
+    water: bool,
+    parks: bool,
+    #[serde(default)]
+    name: String,
+    /// The picture itself, in hexadecimal.
+    #[serde(default)]
+    picture: Option<String>,
+}
+
+fn shown() -> bool {
+    true
+}
+
+impl MapPreset {
+    fn of(map: &MapForm) -> Option<Self> {
+        let settings = &map.settings;
+        // Nothing to keep for a form never used.
+        (map.on || map.data.is_some() || *settings != MapSettings::default()).then(|| Self {
+            on: map.on,
+            // The outline Generate cuts, if any.
+            kind: map.outline.unwrap_or_default(),
+            road_style: settings.style,
+            road_colors: vec![],
+            points: settings.points.clone(),
+            detail: settings.detail,
+            tolerance: settings.tolerance,
+            coverage: settings.coverage,
+            widen: settings.widen,
+            under: map.under,
+            water: settings.water,
+            parks: settings.parks,
+            name: map.name.clone(),
+            picture: map.data.as_deref().map(to_hex),
+        })
+    }
+
+    fn form(self) -> Result<MapForm, String> {
+        let mut map = MapForm::default();
+        map.on = self.on;
+        map.outline = self.kind.carves().then_some(self.kind);
+        map.under = self.under;
+        map.settings = MapSettings {
+            kind: MapKind::Streets,
+            style: self.road_style,
+            detail: self.detail,
+            points: self
+                .road_colors
+                .into_iter()
+                .map(|color| MapPoint {
+                    ground: PickGround::Road,
+                    at: None,
+                    color,
+                })
+                .chain(self.points)
+                .collect(),
+            tolerance: self.tolerance,
+            coverage: self.coverage.clamp(1, 100),
+            widen: self.widen.min(MOST_WIDEN),
+            water: self.water,
+            parks: self.parks,
+        };
+        if let Some(picture) = self.picture {
+            map.set_picture(&self.name, from_hex(&picture)?)?;
+        }
+        Ok(map)
+    }
 }
 
 fn default_wall_width() -> f32 {
@@ -149,7 +243,7 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 fn from_hex(text: &str) -> Result<Vec<u8>, String> {
-    let invalid = || "the mask is not hexadecimal".to_owned();
+    let invalid = || "a picture is not hexadecimal".to_owned();
     if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(invalid());
     }
@@ -197,6 +291,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         seed: create.seed,
         keep_seed: create.keep_seed,
         heatmap: solve.heatmap.as_ref().map(name_of),
+        map: MapPreset::of(&create.map),
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
     write_bytes(path, text.as_bytes()).map_err(|e| format!("could not save '{}': {e}", path.display()))
@@ -230,6 +325,13 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         keep_seed: preset.keep_seed,
         mask: String::new(),
         mask_data: preset.mask_png.as_deref().map(from_hex).transpose().map_err(invalid)?,
+        generate_size: None,
+        map: preset
+            .map
+            .map(MapPreset::form)
+            .transpose()
+            .map_err(invalid)?
+            .unwrap_or_default(),
     };
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,
@@ -389,6 +491,39 @@ mod tests {
         assert!(from_hex("abc").is_err() && from_hex("zz").is_err());
         assert_eq!(from_hex(&to_hex(&[0, 15, 255])).unwrap(), [0, 15, 255]);
         fs::remove_file(folder.join("masked.toml")).unwrap();
+
+        // The map side keeps its settings and its picture.
+        let mut mapped = CreateForm::default();
+        mapped.map.on = true;
+        mapped.map.outline = Some(crate::engine::MapKind::InLand);
+        mapped.map.settings.style = RoadStyle::Picked;
+        mapped.map.settings.points = vec![
+            MapPoint {
+                ground: PickGround::Road,
+                at: Some((1, 0)),
+                color: [1, 2, 3],
+            },
+            MapPoint {
+                ground: PickGround::Wall,
+                at: None,
+                color: [4, 5, 6],
+            },
+        ];
+        mapped.map.settings.detail = crate::engine::Detail::All;
+        mapped.map.settings.widen = 2;
+        mapped.map.under = false;
+        let mut png = std::io::Cursor::new(vec![]);
+        image::RgbaImage::from_pixel(3, 2, image::Rgba([255, 255, 255, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        mapped.map.set_picture("town.png", png.into_inner()).unwrap();
+        save(&folder, "mapped", &mapped, &solve, &look).unwrap();
+        let (carried, ..) = load(&folder, "mapped").unwrap();
+        assert!(carried.map.on && carried.map.has_picture() && carried.map.name == "town.png");
+        assert_eq!(carried.map.settings, mapped.map.settings);
+        assert_eq!(carried.map.outline, mapped.map.outline);
+        assert!(!carried.map.under);
+        fs::remove_file(folder.join("mapped.toml")).unwrap();
 
         for name in ["", "../up", "a/b", "dot."] {
             assert!(save(&folder, name, &create, &solve, &look).is_err(), "{name}");

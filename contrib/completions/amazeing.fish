@@ -152,8 +152,22 @@ classical\t''
 chartres\t''
 roman\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l mask -d 'Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l map -d 'Make the maze from a picture of a map (PNG, JPEG or WebP): its streets, water and parks' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l map-kind -d 'What the map becomes' -r -f -a "streets\t'The street network itself, loops and all, ready to solve'
+in-streets\t'A perfect maze carved inside the streets'
+in-land\t'A maze over the land, everything but the water'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l road-style -d 'The colours the map draws its roads in' -r -f -a "light\t'Pale yellow and orange roads on a light map'
+grey\t'Blue-grey, pale blue and grey roads on a near-white map'
+dark\t'Grey roads on a near-black map'
+picked\t'Colours picked from the picture'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l road-color -d 'A road colour as #rrggbb, in place of the style; repeat for more' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l tolerance -d 'How far, in RGB, a pixel may be from a road colour' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l coverage -d 'The share of a cell, in percent, that must be road' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colors -d 'Color file (.toml) path' -r -F
-complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help'
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l no-water -d 'Leave water out of the streets'
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l no-parks -d 'Leave parks out of the streets'
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l start -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l goal -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l solver -r -f -a "bfs\t''

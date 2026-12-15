@@ -32,6 +32,8 @@ A maze generator, solver and editor with animated visualization, for the desktop
 
 - **Make mazes** with 31 generators on 24 cell shapes, from squares and hexagons to circles, Voronoi cells and
   never-repeating Penrose tiles. The same seed always makes the same maze.
+- **Make a maze from a map**: turn a screenshot of any map into its street network to solve, or a maze inside the
+  streets or over the land.
 - **Solve them** with 27 solvers, from simple wall followers to A* with smart heuristics, and see the route at once.
 - **Race up to nine solvers** side by side, or overlay two searches to see where they differ.
 - **Watch every step**: pause, step forward or back, change speed, and add effects such as torches, trails and ripples.

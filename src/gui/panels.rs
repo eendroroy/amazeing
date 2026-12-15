@@ -21,7 +21,7 @@ const WATCHED: &str = "…";
 const WATCHED_HINT: &str = "Shown when this solver's run ends";
 
 /// What makes one blank grid differ from another.
-pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize);
+pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize, u64);
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -279,6 +279,7 @@ impl App {
             self.forms.create.cols,
             self.forms.create.mask.trim().to_owned(),
             self.forms.create.mask_data.as_ref().map_or(0, Vec::len),
+            self.forms.create.map.key(),
         )
     }
 
@@ -294,6 +295,14 @@ impl App {
     /// Why Generate cannot run, if it cannot. Without picks it starts near the middle, and only a
     /// generator that heads for the goal needs one picked.
     pub(super) fn build_refusal(&self) -> Option<String> {
+        let map = &self.forms.create.map;
+        if map.on && !map.has_picture() {
+            return Some("Open a map picture first.".to_owned());
+        }
+        if map.streets() {
+            let running = self.session.as_ref().is_some_and(|session| session.is_running());
+            return running.then(|| "A run is in progress; Reset stops it.".to_owned());
+        }
         let options = self.forms.create.options();
         let generator = options.generator.title();
         let session = self
@@ -329,6 +338,11 @@ impl App {
 
     /// Where Generate will start and end when nothing is picked.
     fn build_hint(&self) -> Option<&'static str> {
+        if self.forms.create.map.streets() {
+            return Some(
+                "Shows the streets as you change them, from one of the two cells farthest apart to the other.",
+            );
+        }
         let session = self
             .session
             .as_ref()
@@ -347,6 +361,11 @@ impl App {
     /// Makes a maze from the settings, making the blank grid first if need be.
     pub(super) fn generate_maze(&mut self, animate: bool) {
         self.prompts.notice = None;
+        // A street map is made whole from the picture; there is nothing to carve or watch.
+        if self.forms.create.map.streets() {
+            self.new_grid();
+            return;
+        }
         let reuse =
             self.forms.shown_grid.as_ref() == Some(&self.grid_key()) && self.session.as_ref().is_some_and(|s| s.draft);
         if !reuse {
@@ -383,6 +402,7 @@ impl App {
         let create = &self.forms.create;
         let plain = create.mask.trim().is_empty()
             && create.mask_data.is_none()
+            && create.map.key() == 0
             && session.canvas.maze.data == blank_maze(create.shape, create.rows, create.cols, 1.0).data;
         let code = plain.then(|| {
             let starts: Vec<_> = session.selection.sources.iter().map(|node| (node.row, node.col)).collect();
@@ -412,10 +432,34 @@ impl App {
             .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         let maze = session.map(|s| (&s.canvas.maze, s.selection.sources.len()));
         let area = self.snapshot.area.size();
+        let scheme = self.style.scheme.clone();
         let create = &mut self.forms.create;
+        let mut map_error = None;
         let form = ui.add_enabled_ui(!locked, |ui| {
-            look::heading(ui, "Maze");
+            // The switch sits beside the heading rather than on a row of its own.
+            ui.horizontal(|ui| {
+                look::heading(ui, "Maze");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let modes = ["Generate", "Map"];
+                    if let Some(chosen) = look::segmented_small(ui, &scheme, &modes, usize::from(create.map.on)) {
+                        create.set_map_mode(chosen == 1);
+                    }
+                });
+            });
+            let shape = create.shape;
             create.shape_ui(ui, area);
+            if create.map.on && create.shape != shape {
+                create.map.refit();
+            }
+            if create.map.on {
+                ui.add_space(GROUP_GAP);
+                look::heading(ui, "Map");
+                map_error = create.map.ui(ui, create.rows, create.cols);
+                create.fit_to_map(area);
+                if create.map.streets() {
+                    return;
+                }
+            }
             ui.add_space(GROUP_GAP);
             look::heading(ui, "Method");
             pickers::generator(ui, &mut create.generator, maze);
@@ -452,14 +496,22 @@ impl App {
         } else if let Some(hint) = self.build_hint() {
             ui.weak(hint);
         }
-        // A new shape or size shows at once; hand drawing is not thrown away without asking.
+        if map_error.is_some() {
+            self.prompts.error = map_error;
+        }
+        // A new shape or size shows at once; hand drawing is not thrown away without asking. Map
+        // keeps itself in step instead (`sync_map`).
         let resized = before != (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
-        if resized && !self.session.as_ref().is_some_and(|s| s.is_running()) {
+        if resized && !self.forms.create.map.on && !self.session.as_ref().is_some_and(|s| s.is_running()) {
             self.request_unless_replaceable(ui.ctx(), Discard::Resize);
         }
     }
 
     fn build_actions(&mut self, ui: &mut egui::Ui) {
+        // Map shows each change at once: there is nothing to generate or watch.
+        if self.forms.create.map.on {
+            return;
+        }
         let ready = self.build_refusal().is_none();
         let locked = self.build_watched();
         let mut animate = None;
@@ -472,7 +524,14 @@ impl App {
             if generate.clicked() {
                 animate = Some(false);
             }
-            let watch = look::button(ui, scheme, "Watch", false, ready, egui::vec2(watch_width, ACTION_HEIGHT));
+            let streets = self.forms.create.map.streets();
+            let watch =
+                look::button(ui, scheme, "Watch", false, ready && !streets, egui::vec2(watch_width, ACTION_HEIGHT));
+            let watch = if streets {
+                watch.on_disabled_hover_text("A street map is read whole from the picture")
+            } else {
+                watch
+            };
             if watch.on_hover_text("Watch it being made (Space)").clicked() {
                 animate = Some(true);
             }

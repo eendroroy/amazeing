@@ -72,10 +72,19 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--cols', '--cols', [CompletionResultType]::ParameterName, 'Columns of the area to cover')
             [CompletionResult]::new('--generator', '--generator', [CompletionResultType]::ParameterName, 'generator')
             [CompletionResult]::new('--seed', '--seed', [CompletionResultType]::ParameterName, 'Repeat a maze: the same seed and settings give the same result')
+            [CompletionResult]::new('--mask', '--mask', [CompletionResultType]::ParameterName, 'Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)')
+            [CompletionResult]::new('--map', '--map', [CompletionResultType]::ParameterName, 'Make the maze from a picture of a map (PNG, JPEG or WebP): its streets, water and parks')
+            [CompletionResult]::new('--map-kind', '--map-kind', [CompletionResultType]::ParameterName, 'What the map becomes')
+            [CompletionResult]::new('--road-style', '--road-style', [CompletionResultType]::ParameterName, 'The colours the map draws its roads in')
+            [CompletionResult]::new('--road-color', '--road-color', [CompletionResultType]::ParameterName, 'A road colour as #rrggbb, in place of the style; repeat for more')
+            [CompletionResult]::new('--tolerance', '--tolerance', [CompletionResultType]::ParameterName, 'How far, in RGB, a pixel may be from a road colour')
+            [CompletionResult]::new('--coverage', '--coverage', [CompletionResultType]::ParameterName, 'The share of a cell, in percent, that must be road')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('--no-water', '--no-water', [CompletionResultType]::ParameterName, 'Leave water out of the streets')
+            [CompletionResult]::new('--no-parks', '--no-parks', [CompletionResultType]::ParameterName, 'Leave parks out of the streets')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
         }
         'amazeing;report' {

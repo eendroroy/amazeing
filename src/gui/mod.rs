@@ -12,6 +12,8 @@ mod hit_grid;
 mod launch;
 mod lighting;
 mod look;
+mod map_form;
+mod map_tune;
 mod maze_code;
 mod menus;
 mod panels;
@@ -307,6 +309,8 @@ struct Forms {
     speed: f32,
     /// The settings the shown grid was made from.
     shown_grid: Option<panels::GridKey>,
+    /// The settings Map last showed, or tried to: built, failed or declined.
+    map_tried: Option<panels::GridKey>,
 }
 
 /// How the maze looks.
@@ -442,6 +446,7 @@ impl App {
                 overlay: None,
                 speed: 100.0,
                 shown_grid: None,
+                map_tried: None,
             },
             style: Style {
                 custom: options.scheme,
@@ -518,7 +523,61 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn take_dropped_file(&mut self, ctx: &egui::Context) {
         if let Some(path) = ctx.input(|i| i.raw.dropped_files.first().map(|file| file.path().to_owned())) {
-            self.request(ctx, Discard::Load(path));
+            if self.takes_map_picture(&path) {
+                let read = std::fs::read(&path).map_err(|e| format!("could not read '{}': {e}", path.display()));
+                self.take_map_picture(&path, read);
+            } else {
+                self.request(ctx, Discard::Load(path));
+            }
+        }
+    }
+
+    /// Whether a dropped file is a picture for the Map side of Build.
+    fn takes_map_picture(&self, path: &Path) -> bool {
+        let picture = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| ["png", "jpg", "jpeg", "webp"].contains(&extension.to_ascii_lowercase().as_str()));
+        picture && self.tab == Tab::Build && self.forms.create.map.on && !self.build_watched()
+    }
+
+    /// Keeps Map's street maze in step with its picture and settings: whenever they differ from
+    /// what was last shown or tried, it is made again, asking first if hand edits would be lost.
+    /// Declining keeps the edited maze until the next change; a picture that cannot be read is not
+    /// tried again until something changes. A run going on is let finish first.
+    fn sync_map(&mut self, ctx: &egui::Context) {
+        let map = &self.forms.create.map;
+        // Leaving Map forgets a declined rebuild, so coming back always shows the map.
+        if !map.on {
+            self.forms.map_tried = None;
+            return;
+        }
+        if !map.has_picture() || self.prompts.confirm.is_some() {
+            return;
+        }
+        if self.session.as_ref().is_some_and(Session::is_running) {
+            return;
+        }
+        let key = self.grid_key();
+        // Shown already, or declined once.
+        if self.forms.shown_grid.as_ref() == Some(&key) || self.forms.map_tried.as_ref() == Some(&key) {
+            return;
+        }
+        self.forms.map_tried = Some(key);
+        self.request_unless_replaceable(ctx, Discard::Resize);
+    }
+
+    /// Shows a dropped map picture, or why it could not be read.
+    fn take_map_picture(&mut self, path: &Path, bytes: Result<Vec<u8>, String>) {
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        match bytes.and_then(|bytes| self.forms.create.map.set_picture(&name, bytes)) {
+            Ok(()) => {
+                self.forms.create.fit_to_map(self.snapshot.area.size());
+                self.prompts.error = None;
+            }
+            Err(error) => self.prompts.error = Some(error),
         }
     }
 
@@ -535,6 +594,10 @@ impl App {
             });
         }
         if let Ok((path, bytes)) = self.library.dropped.1.try_recv() {
+            if self.takes_map_picture(&path) {
+                self.take_map_picture(&path, Ok(bytes));
+                return;
+            }
             if self.build_watched() {
                 self.prompts.error = Some(panels::LOCKED.to_owned());
                 return;
@@ -934,7 +997,13 @@ impl App {
     /// Shows a blank grid from the Build settings. Returns whether it could.
     fn new_grid(&mut self) -> bool {
         let (shape, rows, cols) = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
-        let session = match self.forms.create.mask_image() {
+        let map = &self.forms.create.map;
+        let from_map = map.on || map.outlines();
+        let mask = if from_map { Ok(None) } else { self.forms.create.mask_image() };
+        let session = match mask {
+            _ if from_map => map
+                .grid(shape, rows, cols)
+                .map(|made| Session::mapped(made, map.streets(), &self.style.scheme)),
             Ok(None) => Ok(Session::blank(shape, rows, cols, &self.style.scheme)),
             Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.style.scheme),
             Err(error) => Err(error),
@@ -1101,6 +1170,7 @@ impl App {
         // Space watches, even before there is a maze.
         if pressed(egui::Key::Space) && !self.session.as_ref().is_some_and(Session::is_running) {
             match self.tab {
+                Tab::Build if self.forms.create.map.on => {}
                 Tab::Build if self.build_refusal().is_none() => {
                     self.request_unless_replaceable(ui.ctx(), Discard::Generate(true));
                 }
@@ -1393,6 +1463,7 @@ impl App {
         let narrow = layout == Layout::Portrait;
         look::dress(ui.ctx(), &self.style.scheme, layout.compact());
         self.take_dropped_file(ui.ctx());
+        self.sync_map(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);
         }
@@ -1553,7 +1624,11 @@ impl App {
         }
 
         let (effects, light) = self.lighting();
+        // The picture goes only over the maze made from it, not a file opened since.
+        let mapped = self.race.is_none() && self.forms.shown_grid == Some(self.grid_key());
+        let under = if mapped { self.forms.create.map.under_texture(ui.ctx()) } else { None };
         let view = canvas::View {
+            under,
             perimeter: self.style.show_perimeter,
             thin_walls: self.style.thin_walls,
             wall_width: self.style.wall_width,
@@ -1639,6 +1714,8 @@ impl App {
         self.recording_border(ui.ctx(), ui.visuals().panel_fill);
         self.windows(ui.ctx());
         self.confirm_dialog(ui.ctx());
+        let (rows, cols) = (self.forms.create.rows, self.forms.create.cols);
+        self.forms.create.map.tune_ui(ui.ctx(), &self.style.scheme, rows, cols);
         self.abort_dialog(ui.ctx());
         self.code_dialog(ui.ctx());
 
@@ -2089,6 +2166,7 @@ mod tests {
         app.start_race();
         assert_eq!(app.race.as_ref().unwrap().lanes.len(), 4);
         let view = canvas::View {
+            under: None,
             perimeter: true,
             thin_walls: true,
             wall_width: crate::geometry::walls::WALL_WIDTH,
@@ -2135,6 +2213,7 @@ mod tests {
             Some(SolverKind::AStar)
         );
         let view = canvas::View {
+            under: None,
             perimeter: true,
             thin_walls: false,
             wall_width: crate::geometry::walls::WALL_WIDTH,

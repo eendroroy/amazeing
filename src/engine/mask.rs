@@ -7,9 +7,9 @@ use std::collections::VecDeque;
 use std::path::Path;
 
 pub(crate) fn load_mask(path: &Path) -> Result<RgbaImage, String> {
-    image::open(path)
-        .map(|image| image.to_rgba8())
-        .map_err(|error| format!("could not read mask image '{}' (PNG is supported): {error}", path.display()))
+    image::open(path).map(|image| image.to_rgba8()).map_err(|error| {
+        format!("could not read picture '{}' (PNG, JPEG and WebP are supported): {error}", path.display())
+    })
 }
 
 /// Whether the picture marks this point, given as fractions of its size, as part of the maze.
@@ -20,20 +20,21 @@ fn is_dark(mask: &RgbaImage, x: f32, y: f32) -> bool {
     a >= 128 && light < 128
 }
 
-/// Connected groups of blank cells, each as a list of cells.
-fn regions(maze: &Maze) -> Vec<Vec<Node>> {
+/// Connected groups of cells holding `value` (blank or open), each as a list of cells.
+pub(super) fn regions_of(maze: &Maze, value: i8) -> Vec<Vec<Node>> {
     let factory = NodeFactory::new(maze.rows(), maze.cols());
     let mut seen = vec![false; maze.rows() * maze.cols()];
     let index = |node: Node| node.row * maze.cols() + node.col;
     let mut found = vec![];
     for start in (0..maze.rows() * maze.cols()).filter_map(|i| factory.at(i / maze.cols(), i % maze.cols())) {
-        if maze[start] != BLOCK || std::mem::replace(&mut seen[index(start)], true) {
+        if maze[start] != value || std::mem::replace(&mut seen[index(start)], true) {
             continue;
         }
         let (mut region, mut queue) = (vec![], VecDeque::from([start]));
         while let Some(node) = queue.pop_front() {
             region.push(node);
-            for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
+            let next = node.neighbours_iter(&maze.unit_shape).filter(|&next| maze[next] == value);
+            for next in next {
                 if !std::mem::replace(&mut seen[index(next)], true) {
                     queue.push_back(next);
                 }
@@ -44,6 +45,46 @@ fn regions(maze: &Maze) -> Vec<Vec<Node>> {
     found
 }
 
+/// Points of each blank cell, as fractions of the picture stretched over the whole grid: the
+/// centre first, then, with `spread`, halfway from the centre to each corner.
+pub(super) fn cell_points(maze: &Maze, spread: bool) -> Vec<(Node, Vec<(f32, f32)>)> {
+    let factory = factory_for(maze.unit_shape, 1.0);
+    let (width, height) = factory.wh_for(maze.rows(), maze.cols());
+    let inset = perimeter_inset(1.0);
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let fraction =
+        |(x, y): (f32, f32)| ((x - inset) / (width as f32 - 2.0 * inset), (y - inset) / (height as f32 - 2.0 * inset));
+    let nodes = NodeFactory::new(rows, cols);
+    (0..rows * cols)
+        .filter_map(|i| nodes.at(i / cols, i % cols))
+        .filter(|&node| maze[node] == BLOCK)
+        .map(|node| {
+            let corners = factory.polygon_in(node.row, node.col, rows, cols);
+            let x = corners.iter().map(|p| p.0).sum::<f32>() / corners.len() as f32;
+            let y = corners.iter().map(|p| p.1).sum::<f32>() / corners.len() as f32;
+            let mut points = vec![fraction((x, y))];
+            if spread {
+                points.extend(corners.iter().map(|p| fraction(((x + p.0) / 2.0, (y + p.1) / 2.0))));
+            }
+            (node, points)
+        })
+        .collect()
+}
+
+/// Keeps the largest connected group of cells holding `value`, turning the rest into `other`;
+/// returns how many groups were dropped, or `None` when there are none.
+pub(super) fn keep_largest(maze: &mut Maze, value: i8, other: i8) -> Option<usize> {
+    let mut found = regions_of(maze, value);
+    found.sort_by_key(|region| std::cmp::Reverse(region.len()));
+    if found.is_empty() {
+        return None;
+    }
+    for node in found.iter().skip(1).flatten() {
+        maze[*node] = other;
+    }
+    Some(found.len() - 1)
+}
+
 /// Moves cells outside the dark parts of `mask` out of the maze. The picture is stretched over
 /// the whole grid. Only the largest connected part is kept, as a generator could not reach the
 /// others; returns how many were dropped.
@@ -51,31 +92,14 @@ pub(crate) fn apply_mask(maze: &mut Maze, mask: &RgbaImage) -> Result<usize, Str
     if mask.width() == 0 || mask.height() == 0 {
         return Err("the mask image is empty".to_owned());
     }
-    let factory = factory_for(maze.unit_shape, 1.0);
-    let (width, height) = factory.wh_for(maze.rows(), maze.cols());
-    let inset = perimeter_inset(1.0);
-    let (rows, cols) = (maze.rows(), maze.cols());
-    for (r, row) in maze.data.iter_mut().enumerate() {
-        for (c, cell) in row.iter_mut().enumerate().filter(|(_, cell)| **cell == BLOCK) {
-            let points = factory.polygon_in(r, c, rows, cols);
-            let x = points.iter().map(|p| p.0).sum::<f32>() / points.len() as f32;
-            let y = points.iter().map(|p| p.1).sum::<f32>() / points.len() as f32;
-            let across = (x - inset) / (width as f32 - 2.0 * inset);
-            let down = (y - inset) / (height as f32 - 2.0 * inset);
-            if !is_dark(mask, across, down) {
-                *cell = VOID;
-            }
+    for (node, points) in cell_points(maze, false) {
+        let (across, down) = points[0];
+        if !is_dark(mask, across, down) {
+            maze[node] = VOID;
         }
     }
-    let mut found = regions(maze);
-    found.sort_by_key(|region| std::cmp::Reverse(region.len()));
-    if found.is_empty() {
-        return Err("the mask leaves no cells; the dark parts of the image form the maze".to_owned());
-    }
-    for node in found.iter().skip(1).flatten() {
-        maze[*node] = VOID;
-    }
-    Ok(found.len() - 1)
+    keep_largest(maze, BLOCK, VOID)
+        .ok_or_else(|| "the mask leaves no cells; the dark parts of the image form the maze".to_owned())
 }
 
 #[cfg(test)]
@@ -102,7 +126,7 @@ mod tests {
 
             let shaped = maze.clone();
             // dfs only opens a source with at most one neighbour missing, so take an inner cell.
-            let region = regions(&maze).remove(0);
+            let region = regions_of(&maze, BLOCK).remove(0);
             let inner = |node: &&Node| node.neighbours_block_iter(&maze, &shape).count() == shape.sides(**node);
             let source = *region[region.len() / 2..].iter().find(inner).unwrap();
             generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
@@ -122,7 +146,7 @@ mod tests {
         });
         let mut maze = blank_maze(UnitShape::Square, 15, 30, 1.0);
         assert_eq!(apply_mask(&mut maze, &mask), Ok(1));
-        assert_eq!(regions(&maze).len(), 1);
+        assert_eq!(regions_of(&maze, BLOCK).len(), 1);
     }
 
     #[test]

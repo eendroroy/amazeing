@@ -95,10 +95,26 @@ goal, such as `a-star`, is made with `build`.
 | `--shape <NAME>` | Cell shape (default `square`); for `circular` the smaller of rows and cols is about the width |
 | `--generator <NAME>` | Generator (default `dfs`) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
+| `--mask <PICTURE>` | Cut the grid to the dark parts of a PNG, JPEG or WebP, stretched over it, before carving |
+| `--map <PICTURE>` | Make the maze from a picture of a map (PNG, JPEG or WebP), stretched over the grid |
+| `--map-kind <KIND>` | `streets` (default): the street network itself, written as it is, loops and all; `in-streets`: a perfect maze carved inside the streets; `in-land`: a maze over everything but the water |
+| `--road-style <STYLE>` | `light` (default: pale yellow and orange roads), `grey` (blue-grey, pale blue and grey roads on near-white) or `dark` (grey roads on near-black); major and secondary roads count |
+| `--road-color <#RRGGBB>` | A road colour, in place of the style; repeat for more |
+| `--tolerance <N>` | How far, in RGB, a pixel may be from a road colour (default 30) |
+| `--coverage <P>` | The share of a cell, 1 to 100 %, that must be road (default 25) |
+| `--no-water`, `--no-parks` | For `streets`: keep road cells over water and parks plain. Otherwise they get [water and mud terrain](terrain.md), which cost-aware solvers go around |
 
 ```sh
 amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maze
+amazeing generate --shape square --rows 60 --cols 80 --map town.png --output town.maze
+amazeing generate --rows 60 --cols 80 --map town.png --map-kind in-streets --generator prim --output town-maze.maze
 ```
+
+`--map` takes a screenshot or export of any map you may use; amazeing never fetches map pictures itself. Roads are
+found by colour, small gaps such as labels are bridged, and specks such as icons are dropped. Only the largest
+connected part is kept; the program says how many parts it left out. `streets` writes the map as it is and prints
+the two cells farthest apart as `start ROW,COL goal ROW,COL`; the other kinds print the seed. `--mask` and `--map`
+cannot be used together.
 
 ## `report`
 

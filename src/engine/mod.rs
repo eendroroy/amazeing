@@ -5,6 +5,7 @@ mod catalog;
 mod dispatch;
 mod generation;
 mod heat;
+mod map;
 mod mark;
 mod mask;
 mod order;
@@ -25,6 +26,9 @@ pub(crate) use dispatch::solve_maze;
 pub(crate) use dispatch::{DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze};
 pub(crate) use generation::Generation;
 pub(crate) use heat::{Heat, HeatKind, heat};
+pub(crate) use map::{
+    Detail, GroundMap, MOST_WIDEN, MapKind, MapMaze, MapPoint, MapSettings, PickGround, RoadStyle, far_ends, map_maze,
+};
 pub(crate) use mark::{Mark, Marks, Share};
 pub(crate) use mask::{apply_mask, load_mask};
 pub(crate) use order::{step_heads, visit_order};

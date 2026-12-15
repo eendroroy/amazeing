@@ -429,6 +429,11 @@ pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chose
     segmented_sized(ui, scheme, names, chosen, SEGMENT_HEIGHT)
 }
 
+/// [`segmented`] no taller than a heading, to sit beside one.
+pub(super) fn segmented_small(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
+    segmented_sized(ui, scheme, names, chosen, SMALL_SEGMENT_HEIGHT)
+}
+
 fn segmented_sized(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize, height: f32) -> Option<usize> {
     let mut clicked = None;
     let sizes = segment_widths(ui, names).map(|width| vec2(width, height));
@@ -441,7 +446,12 @@ fn segmented_sized(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: us
             // The choices are centred in their width, so they need little padding of their own.
             ui.spacing_mut().button_padding.x = SEGMENT_PADDING;
             ui.spacing_mut().icon_spacing = 0.0;
-            for ((index, name), size) in names.iter().enumerate().zip(sizes.clone()) {
+            let mut choices: Vec<_> = names.iter().enumerate().zip(sizes.clone()).collect();
+            // A row placed from the right lays out backwards, so the choices still read in order.
+            if ui.layout().prefer_right_to_left() {
+                choices.reverse();
+            }
+            for ((index, name), size) in choices {
                 let response = if index == chosen {
                     button(ui, scheme, *name, true, true, size)
                 } else {
@@ -487,6 +497,7 @@ fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> +
 }
 /// How tall each choice of a segmented control is, in points.
 const SEGMENT_HEIGHT: f32 = 24.0;
+const SMALL_SEGMENT_HEIGHT: f32 = 16.0;
 
 /// The window palette's contrast targets for `scheme`, measured, as `docs/themes.md` lists them.
 /// A group's title in a side panel tab: strong text.

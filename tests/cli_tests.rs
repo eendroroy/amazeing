@@ -194,3 +194,39 @@ fn mistakes_are_explained_without_writing_files() {
     fails(&["compare"], "compare");
     fails(&["export", "split.maze", "-o", "split.maze"], "maze file itself");
 }
+
+#[test]
+fn generate_reads_a_map_or_a_mask() {
+    let folder = Folder::new("map");
+    let town = image::RgbaImage::from_fn(120, 100, |x, y| {
+        if x % 20 < 5 || y % 20 < 5 {
+            image::Rgba([254, 240, 180, 255])
+        } else {
+            image::Rgba([240, 235, 225, 255])
+        }
+    });
+    town.save(folder.0.join("town.png")).unwrap();
+    let base = ["generate", "--rows", "25", "--cols", "30", "--map", "town.png"];
+    let run = |extra: &[&str]| folder.run(&[&base[..], extra].concat());
+
+    let streets = run(&["-o", "streets.maze"]);
+    assert!(streets.status.success(), "{}", text(&streets.stderr));
+    assert!(text(&streets.stdout).starts_with("start "), "{}", text(&streets.stdout));
+    let carved = run(&["--map-kind", "in-streets", "--seed", "3", "-o", "in.maze"]);
+    assert!(carved.status.success(), "{}", text(&carved.stderr));
+    assert_eq!(text(&carved.stdout), "seed 3\n");
+    assert!(folder.read("in.maze").contains("-1"), "cells off the streets leave the maze");
+    let picked = run(&["--map-kind", "in-land", "--road-color", "#fef0b4", "-o", "land.maze"]);
+    assert!(picked.status.success(), "{}", text(&picked.stderr));
+
+    assert!(!run(&["--road-color", "white", "-o", "x.maze"]).status.success());
+    let none = run(&["--road-style", "dark", "-o", "x.maze"]);
+    assert!(!none.status.success() && text(&none.stderr).contains("no streets"), "{}", text(&none.stderr));
+    image::RgbaImage::from_pixel(4, 4, image::Rgba([0, 0, 0, 255]))
+        .save(folder.0.join("dark.png"))
+        .unwrap();
+    let mask = folder.run(&["generate", "--rows", "9", "--cols", "9", "--mask", "dark.png", "-o", "m.maze"]);
+    assert!(mask.status.success(), "{}", text(&mask.stderr));
+    let both = folder.run(&["generate", "--rows", "9", "--cols", "9", "--mask", "a", "--map", "b", "-o", "m.maze"]);
+    assert!(!both.status.success());
+}

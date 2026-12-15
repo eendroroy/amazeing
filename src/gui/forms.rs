@@ -1,8 +1,9 @@
 //! The settings shown in the Build and Solve tabs.
 
+use super::map_form::MapForm;
 use super::{look, pickers};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
-use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
+use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT, MapKind};
 use crate::engine::{
     GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, blank_maze, load_mask,
 };
@@ -15,6 +16,19 @@ use std::path::Path;
 
 /// Largest grid side offered; bigger mazes can still be opened from files.
 pub(super) const MAX_SIDE: usize = 500;
+
+/// The zoom a grid laid out for a new map picture shows at when fitted to the canvas: small
+/// cells, so streets get the detail they need.
+const MAP_ZOOM: f32 = 0.2;
+
+/// The zoom at which `rows` x `cols` cells of `shape` fit a canvas of `area`, as the status bar shows it.
+fn fitted_zoom(shape: UnitShape, rows: usize, cols: usize, area: egui::Vec2) -> f32 {
+    let maze = blank_maze(shape, rows, cols, 1.0);
+    let ((width, height), polygons) = Topology::layout(&maze.grid(), 1.0);
+    let world = egui::vec2(width as f32, height as f32);
+    super::viewport::Viewport::fit(world, area).scale * super::canvas::typical_size(&polygons)
+        / super::canvas::CELL_UNIT
+}
 
 /// The size of a blank grid as it is drawn, laid out as the canvas lays it out.
 fn laid_out(shape: UnitShape, rows: usize, cols: usize) -> egui::Vec2 {
@@ -139,6 +153,10 @@ pub(super) struct CreateForm {
     pub(super) mask: String,
     /// A PNG carried by a preset, used while `mask` is empty.
     pub(super) mask_data: Option<Vec<u8>>,
+    /// Building from a picture of a map instead.
+    pub(super) map: MapForm,
+    /// Generate's size, kept while Map lays the grid out to its picture.
+    pub(super) generate_size: Option<(usize, usize)>,
 }
 
 impl Default for CreateForm {
@@ -161,6 +179,8 @@ impl Default for CreateForm {
             keep_seed: false,
             mask: String::new(),
             mask_data: None,
+            map: MapForm::default(),
+            generate_size: None,
         }
     }
 }
@@ -206,6 +226,45 @@ impl CreateForm {
                 .map_err(|error| format!("could not read the preset's mask: {error}"))
         };
         self.mask_data.as_ref().map(decode).transpose()
+    }
+
+    /// Lays a new map picture's grid out to the picture's proportions, keeping about as many cells.
+    /// Switches between Generate and Map. Map lays the grid out to its picture; back on Generate,
+    /// Generate's own size returns.
+    pub(super) fn set_map_mode(&mut self, on: bool) {
+        if on == self.map.on {
+            return;
+        }
+        self.map.on = on;
+        if on {
+            self.generate_size = Some((self.rows, self.cols));
+            self.map.refit();
+        } else if let Some((rows, cols)) = self.generate_size.take() {
+            (self.rows, self.cols) = (rows, cols);
+        }
+    }
+
+    /// Lays the grid out to a new map picture's proportions, with cells small enough that it
+    /// fits a canvas of `canvas` at [`MAP_ZOOM`]; with no canvas yet, about as many cells as now.
+    pub(super) fn fit_to_map(&mut self, canvas: egui::Vec2) {
+        let Some(size) = self.map.take_fresh_size() else { return };
+        // From a fixed start when there is a canvas, so the same picture always fits the same way.
+        let (from_rows, from_cols) = if canvas.min_elem() >= 1.0 { (60, 60) } else { (self.rows, self.cols) };
+        let Some((mut rows, mut cols)) = filling(self.shape, from_rows, from_cols, size) else {
+            return;
+        };
+        if canvas.min_elem() >= 1.0 {
+            // A side twice as long halves the zoom; twice, as tiles do not scale quite evenly.
+            for _ in 0..2 {
+                let grow = fitted_zoom(self.shape, rows, cols, canvas) / MAP_ZOOM;
+                let side = |n: usize| ((n as f32 * grow).round() as usize).clamp(1, MAX_SIDE);
+                match filling(self.shape, side(rows), side(cols), size) {
+                    Some(fitted) => (rows, cols) = fitted,
+                    None => break,
+                }
+            }
+        }
+        (self.rows, self.cols) = (rows, cols);
     }
 
     /// The shape and size pickers. `area` is the size of the canvas, which **Fill** matches.
@@ -310,11 +369,15 @@ impl CreateForm {
 
     /// Whether Terrain or the outline differ from their defaults.
     pub(super) fn ground_changed(&self) -> bool {
-        self.terrain != Self::default().terrain || !self.mask.trim().is_empty() || self.mask_data.is_some()
+        self.terrain != Self::default().terrain
+            || !self.mask.trim().is_empty()
+            || self.mask_data.is_some()
+            || self.map.outline.is_some()
     }
 
     pub(super) fn reset_ground(&mut self) {
         self.terrain = Self::default().terrain;
+        self.map.outline = None;
         self.mask.clear();
         self.mask_data = None;
     }
@@ -336,6 +399,14 @@ impl CreateForm {
     pub(super) fn ground_ui(&mut self, ui: &mut egui::Ui) {
         ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"))
             .on_hover_text("Turns this share of open cells into mud or water");
+        // The map gives the outline.
+        if self.map.on {
+            return;
+        }
+        self.map_outline_ui(ui);
+        if self.map.outlines() {
+            return;
+        }
         // A browser cannot open a path.
         #[cfg(not(target_arch = "wasm32"))]
         self.mask_ui(ui);
@@ -350,6 +421,30 @@ impl CreateForm {
     }
 }
 
+impl CreateForm {
+    /// The outline cut from Map's picture and settings: its streets or its land.
+    fn map_outline_ui(&mut self, ui: &mut egui::Ui) {
+        let picture = self.map.has_picture();
+        ui.add_enabled_ui(picture, |ui| {
+            ui.horizontal(|ui| {
+                let shown = self.map.outline.map_or("Off", MapKind::title);
+                egui::ComboBox::from_id_salt("map outline")
+                    .selected_text(shown)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.map.outline, None, "Off");
+                        for kind in MapKind::OUTLINES {
+                            ui.selectable_value(&mut self.map.outline, Some(kind), kind.title());
+                        }
+                    });
+                ui.label("From map")
+                    .on_hover_text("Cuts the maze to the map's streets or to its land (all but water), read as in Map");
+            });
+        })
+        .response
+        .on_disabled_hover_text("Open a map picture in Map first");
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 impl CreateForm {
     /// The outline picture, picked with the system's file dialog.
@@ -359,9 +454,11 @@ impl CreateForm {
             let name = Path::new(&path).file_name().map(|name| name.to_string_lossy().into_owned());
             if ui
                 .button("Choose…")
-                .on_hover_text("Pick a PNG: dark pixels are inside the maze")
+                .on_hover_text("Pick a PNG, JPEG or WebP: dark pixels are inside the maze")
                 .clicked()
-                && let Some(picked) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file()
+                && let Some(picked) = rfd::FileDialog::new()
+                    .add_filter("Picture", &["png", "jpg", "jpeg", "webp"])
+                    .pick_file()
             {
                 self.mask = picked.display().to_string();
             }
@@ -371,7 +468,8 @@ impl CreateForm {
                         self.mask.clear();
                     }
                     // A long name is cut short to the room left, so it never widens the panel.
-                    ui.add(egui::Label::new(format!("Outline: {name}")).truncate()).on_hover_text(&path);
+                    ui.add(egui::Label::new(format!("Outline: {name}")).truncate())
+                        .on_hover_text(&path);
                 }
                 None => {
                     ui.weak("Outline");

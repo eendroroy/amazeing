@@ -1,4 +1,4 @@
-use crate::engine::{GeneratorKind, SolverKind};
+use crate::engine::{GeneratorKind, MapKind, RoadStyle, SolverKind};
 use crate::maze::UnitShape;
 use clap::builder::Styles;
 use clap::builder::styling::Color::Ansi;
@@ -22,6 +22,16 @@ pub const CLAP_STYLE: Styles = Styles::styled()
 
 fn shape(value: &str) -> Result<UnitShape, String> {
     value.parse()
+}
+
+/// A colour written as `#rrggbb`.
+pub(crate) fn hex_color(value: &str) -> Result<[u8; 3], String> {
+    let digits = value.strip_prefix('#').unwrap_or(value);
+    let channel = |at: usize| digits.get(at..at + 2).and_then(|pair| u8::from_str_radix(pair, 16).ok());
+    match (digits.len(), channel(0), channel(2), channel(4)) {
+        (6, Some(r), Some(g), Some(b)) => Ok([r, g, b]),
+        _ => Err(format!("'{value}' is not a colour like #rrggbb")),
+    }
 }
 
 /// Create and solve mazes. Without a command, opens the window.
@@ -155,6 +165,42 @@ pub struct GenerateArgs {
     /// Repeat a maze: the same seed and settings give the same result
     #[clap(long)]
     pub seed: Option<u32>,
+
+    /// Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)
+    #[clap(long, value_name = "PICTURE", conflicts_with = "map")]
+    pub mask: Option<PathBuf>,
+
+    /// Make the maze from a picture of a map (PNG, JPEG or WebP): its streets, water and parks
+    #[clap(long, value_name = "PICTURE")]
+    pub map: Option<PathBuf>,
+
+    /// What the map becomes
+    #[clap(long, value_enum, default_value_t, requires = "map")]
+    pub map_kind: MapKind,
+
+    /// The colours the map draws its roads in
+    #[clap(long, value_enum, default_value_t, requires = "map", conflicts_with = "road_color")]
+    pub road_style: RoadStyle,
+
+    /// A road colour as #rrggbb, in place of the style; repeat for more
+    #[clap(long, value_name = "#RRGGBB", value_parser = hex_color, requires = "map")]
+    pub road_color: Vec<[u8; 3]>,
+
+    /// How far, in RGB, a pixel may be from a road colour
+    #[clap(long, default_value_t = 30, requires = "map")]
+    pub tolerance: u8,
+
+    /// The share of a cell, in percent, that must be road
+    #[clap(long, default_value_t = 25, value_parser = clap::value_parser!(u8).range(1..=100), requires = "map")]
+    pub coverage: u8,
+
+    /// Leave water out of the streets
+    #[clap(long, requires = "map")]
+    pub no_water: bool,
+
+    /// Leave parks out of the streets
+    #[clap(long, requires = "map")]
+    pub no_parks: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]

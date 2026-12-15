@@ -1078,13 +1078,13 @@ fn a_dropdown_in_a_phones_settings_opens_and_keeps_them_open() {
     window.settle(&mut app, 3);
     let area = app.snapshot.area;
     let top = area.bottom() - (area.height() * 0.6).round();
-    // The shape picker, under the Maze heading.
-    tap(&mut window, &mut app, egui::pos2(area.left() + 40.0, top + 51.0));
+    // The shape picker, under the Maze heading and its Generate | Map switch.
+    tap(&mut window, &mut app, egui::pos2(area.left() + 40.0, top + 65.0));
     window.settle(&mut app, 3);
     assert!(!app.style.folded, "the settings stay open");
     assert!(egui::Popup::is_any_open(&window.ctx), "the shape list is open");
     // The list's first shape, under the button.
-    tap(&mut window, &mut app, egui::pos2(area.left() + 60.0, top + 97.0));
+    tap(&mut window, &mut app, egui::pos2(area.left() + 60.0, top + 111.0));
     window.settle(&mut app, 3);
     assert!(!app.style.folded, "picking keeps the settings open");
     assert_eq!(app.forms.create.shape, UnitShape::Triangle);
@@ -1587,4 +1587,271 @@ fn the_build_tab_lists_only_the_effects_a_build_shows() {
     assert!(app.style.effects.along.beacon, "a hidden effect keeps its state");
     go(&mut app, Tab::Solve);
     assert_eq!(listed(&mut window, &mut app), [true; 4]);
+}
+
+/// A small town as PNG bytes: pale yellow roads every 20 pixels on beige, with a lake in one block.
+fn town_png() -> Vec<u8> {
+    let picture = image::RgbaImage::from_fn(120, 100, |x, y| {
+        if x % 20 < 5 || y % 20 < 5 {
+            image::Rgba([254, 240, 180, 255])
+        } else if (25..40).contains(&x) && (25..40).contains(&y) {
+            image::Rgba([170, 218, 255, 255])
+        } else {
+            image::Rgba([240, 235, 225, 255])
+        }
+    });
+    let mut bytes = std::io::Cursor::new(vec![]);
+    picture.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+    bytes.into_inner()
+}
+
+#[test]
+fn tune_picks_points_on_the_picture_and_applies_them() {
+    use crate::engine::PickGround;
+    let mut window = Window_::new();
+    let mut app = mapped_town(&mut window);
+    let press = |window: &mut Window_, app: &mut App, name: &str| {
+        let texts = window.texts(app);
+        // The last drawn: the popup is over the panel and its tools.
+        let (_, rect, _) = texts
+            .iter()
+            .rev()
+            .find(|(text, ..)| text.starts_with(name))
+            .unwrap_or_else(|| panic!("no {name}"));
+        window.click(app, rect.center(), egui::Modifiers::NONE);
+    };
+    press(&mut window, &mut app, "Tune…");
+    window.settle(&mut app, 2);
+    assert!(app.forms.create.map.tune.is_open());
+    // A point on the picture, in its pixels of 120 x 100.
+    let at = |app: &App, x: f32, y: f32| {
+        let rect = app.forms.create.map.tune.picture_rect.expect("the picture");
+        rect.min + egui::vec2(x / 120.0, y / 100.0) * rect.size()
+    };
+    app.forms.create.map.tune.ground = 2;
+    let road = at(&app, 2.5, 50.0);
+    window.click(&mut app, road, egui::Modifiers::NONE);
+    // A second click on the marker takes it away; a third puts it back.
+    window.click(&mut app, road, egui::Modifiers::NONE);
+    window.click(&mut app, road, egui::Modifiers::NONE);
+    app.forms.create.map.tune.ground = 1;
+    let land = at(&app, 12.0, 12.0);
+    window.click(&mut app, land, egui::Modifiers::NONE);
+    assert!(app.forms.create.map.settings.points.is_empty(), "nothing changes before Apply");
+    press(&mut window, &mut app, "Apply");
+    window.settle(&mut app, 2);
+    let points = &app.forms.create.map.settings.points;
+    let grounds: Vec<_> = points.iter().map(|p| (p.ground, p.color)).collect();
+    assert_eq!(grounds, [(PickGround::Wall, [254, 240, 180]), (PickGround::Water, [240, 235, 225])]);
+    assert!(!app.forms.create.map.tune.is_open());
+    // Roads and land alike are now walls and water: no streets are left.
+    assert!(app.prompts.error.as_deref().is_some_and(|e| e.contains("no streets")), "{:?}", app.prompts.error);
+}
+
+#[test]
+fn a_new_map_picture_lays_the_grid_out_at_a_fifth_zoom() {
+    for shape in [UnitShape::Square, UnitShape::Hexagon] {
+        let mut window = Window_::new();
+        let mut app = app();
+        app.forms.create.shape = shape;
+        app.forms.create.map.on = true;
+        window.settle(&mut app, 2);
+        app.take_map_picture(std::path::Path::new("town.png"), Ok(town_png()));
+        window.settle(&mut app, 2);
+        let zoom = app.session.as_ref().unwrap().canvas.zoom();
+        assert!(
+            (0.17..0.23).contains(&zoom),
+            "{shape}: zoom {zoom} at {} x {}",
+            app.forms.create.rows,
+            app.forms.create.cols
+        );
+    }
+}
+
+/// An app in Map with the town picture shown as streets.
+fn mapped_town(window: &mut Window_) -> App {
+    let mut app = app();
+    (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 30, 36);
+    app.forms.create.set_map_mode(true);
+    assert!(app.build_refusal().is_some(), "no picture yet");
+    window.settle(&mut app, 2);
+    app.take_map_picture(std::path::Path::new("town.png"), Ok(town_png()));
+    window.settle(&mut app, 2);
+    app
+}
+
+#[test]
+fn map_shows_streets_at_once_and_follows_every_change() {
+    let mut window = Window_::new();
+    let mut app = mapped_town(&mut window);
+    let session = app.session.as_ref().expect("streets at once");
+    let maze = &session.canvas.maze;
+    let (start, goal) = session.selection.endpoints().expect("ends picked");
+    assert!(start != goal && maze[start] == OPEN && maze[goal] == OPEN);
+    assert!(!session.draft, "editable and solvable at once");
+    assert!(app.maze_code().is_none(), "a map maze has no code");
+    assert_eq!(app.forms.shown_grid, Some(app.grid_key()));
+    // Nothing to generate or watch, and no kind to choose.
+    let texts: Vec<String> = window.texts(&mut app).into_iter().map(|(text, ..)| text).collect();
+    for gone in ["Watch", "Kind", "Method"] {
+        assert!(!texts.iter().any(|text| text == gone), "{gone} shows in Map");
+    }
+    let generate = texts.iter().filter(|text| *text == "Generate").count();
+    assert_eq!(generate, 1, "only the switch says Generate");
+    assert!(texts.iter().any(|text| text == "Map"));
+    // A setting, the shape and the size each show at once.
+    let open = |app: &App| {
+        app.session
+            .as_ref()
+            .unwrap()
+            .canvas
+            .maze
+            .data
+            .iter()
+            .flatten()
+            .filter(|&&c| c == OPEN)
+            .count()
+    };
+    let before = open(&app);
+    app.forms.create.map.settings.widen = 2;
+    window.settle(&mut app, 2);
+    assert!(open(&app) > before, "a wider road width opens more cells");
+    app.forms.create.rows = 20;
+    window.settle(&mut app, 2);
+    assert_eq!(app.session.as_ref().unwrap().canvas.maze.rows(), 20);
+    assert!(app.prompts.confirm.is_none());
+}
+
+#[test]
+fn map_hand_edits_undo_and_ask_before_a_rebuild() {
+    let mut window = Window_::new();
+    let mut app = mapped_town(&mut window);
+    window.settle(&mut app, 2);
+    let session = app.session.as_ref().unwrap();
+    let (start, _) = session.selection.endpoints().unwrap();
+    // A road cell beside the start, walled with the Wall tool, as on any maze.
+    let road = start
+        .neighbours(&session.canvas.maze.unit_shape)
+        .into_iter()
+        .find(|&n| session.canvas.maze[n] == OPEN)
+        .expect("a road beside the start");
+    let at = session.canvas.screen_of(app.snapshot.area.min, road);
+    app.tool = Tool::Wall;
+    window.click(&mut app, at, egui::Modifiers::NONE);
+    assert_eq!(app.session.as_ref().unwrap().canvas.maze[road], BLOCK, "walled by hand");
+    app.session.as_mut().unwrap().undo();
+    assert_eq!(app.session.as_ref().unwrap().canvas.maze[road], OPEN, "undone");
+    app.session.as_mut().unwrap().redo();
+    // Now a change to the map asks before the edit is lost; declining keeps it, and asks no more.
+    app.forms.create.map.settings.tolerance = 25;
+    window.settle(&mut app, 2);
+    assert!(app.prompts.confirm.is_some(), "a rebuild asks first");
+    app.prompts.confirm = None;
+    window.settle(&mut app, 3);
+    assert!(app.prompts.confirm.is_none(), "declined once, not asked again");
+    assert_eq!(app.session.as_ref().unwrap().canvas.maze[road], BLOCK, "the edit stays");
+}
+
+#[test]
+fn a_map_maze_is_solved_as_it_is() {
+    let mut window = Window_::new();
+    let mut app = mapped_town(&mut window);
+    app.forms.solve.solver = SolverKind::Dijkstra;
+    go(&mut app, Tab::Solve);
+    window.settle(&mut app, 2);
+    let shown = app.forms.shown_grid.clone();
+    app.show_route();
+    let session = app.session.as_ref().unwrap();
+    assert!(session.path_len() > 1, "dijkstra finds a route");
+    assert_eq!(app.forms.shown_grid, shown, "Solve keeps the map maze");
+    // Walling a cell on the route changes it.
+    let route: Vec<_> = session.flow_route().to_vec();
+    let (before, cell) = (route.len(), route[route.len() / 2]);
+    app.session
+        .as_mut()
+        .unwrap()
+        .paint((cell.row, cell.col), BLOCK, crate::maze::Terrain::Plain);
+    app.session.as_mut().unwrap().end_stroke();
+    app.show_route();
+    let after = app.session.as_ref().unwrap().flow_route().to_vec();
+    assert!(!after.contains(&cell), "the route goes round the wall");
+    assert!(after.len() != before || after != route);
+}
+
+#[test]
+fn map_fits_its_picture_and_generate_gets_its_size_back() {
+    let mut window = Window_::new();
+    let mut app = app();
+    window.settle(&mut app, 2);
+    let generate = (app.forms.create.rows, app.forms.create.cols);
+    app.forms.create.set_map_mode(true);
+    app.take_map_picture(std::path::Path::new("town.png"), Ok(town_png()));
+    window.settle(&mut app, 2);
+    let fitted = (app.forms.create.rows, app.forms.create.cols);
+    assert_ne!(fitted, generate, "Map lays the grid out to its picture");
+    let zoom = app.session.as_ref().unwrap().canvas.zoom();
+    assert!((0.17..0.23).contains(&zoom), "zoom {zoom}");
+    // Back on Generate, its size returns; entering Map again fits again, as does a new shape there.
+    app.forms.create.set_map_mode(false);
+    assert_eq!((app.forms.create.rows, app.forms.create.cols), generate);
+    app.forms.create.set_map_mode(true);
+    window.settle(&mut app, 2);
+    let again = (app.forms.create.rows, app.forms.create.cols);
+    assert!(again.0.abs_diff(fitted.0) <= 3 && again.1.abs_diff(fitted.1) <= 3, "{again:?} against {fitted:?}");
+    app.forms.create.shape = UnitShape::Square;
+    app.forms.create.map.refit();
+    window.settle(&mut app, 2);
+    let zoom = app.session.as_ref().unwrap().canvas.zoom();
+    assert!((0.17..0.23).contains(&zoom), "square zoom {zoom}");
+    // A maze made in Generate is replaced by the map again on coming back.
+    app.forms.create.set_map_mode(false);
+    window.settle(&mut app, 2);
+    app.generate_maze(false);
+    window.settle(&mut app, 2);
+    app.forms.create.set_map_mode(true);
+    window.settle(&mut app, 2);
+    assert_eq!(app.forms.shown_grid, Some(app.grid_key()), "the map is shown again");
+    assert!(app.maze_code().is_none());
+    // A size typed in Map stays.
+    app.forms.create.rows = 50;
+    window.settle(&mut app, 2);
+    assert_eq!(app.forms.create.rows, 50);
+}
+
+#[test]
+fn generate_cuts_its_maze_to_the_map_streets_or_land() {
+    use crate::engine::MapKind;
+    use crate::maze::VOID;
+    let mut window = Window_::new();
+    let mut app = app();
+    let create = &mut app.forms.create;
+    (create.shape, create.rows, create.cols, create.generator) = (UnitShape::Square, 20, 24, GeneratorKind::Dfs);
+    create.map.set_picture("town.png", town_png()).unwrap();
+    window.settle(&mut app, 2);
+    let texts: Vec<String> = window.texts(&mut app).into_iter().map(|(text, ..)| text).collect();
+    assert!(texts.iter().any(|text| text == "From map"));
+    // At 5 pixels a cell, roads are every fourth row and column, and the lake covers cells 5..8.
+    for (kind, inside, outside) in [(MapKind::InStreets, (4, 6), (6, 6)), (MapKind::InLand, (2, 2), (6, 6))] {
+        app.forms.create.map.outline = Some(kind);
+        app.generate_maze(false);
+        window.settle(&mut app, 2);
+        assert!(app.maze_code().is_none(), "{kind:?} has no code");
+        let maze = &app.session.as_ref().unwrap().canvas.maze;
+        assert_ne!(maze.data[inside.0][inside.1], VOID, "{kind:?}");
+        assert_eq!(maze.data[outside.0][outside.1], VOID, "{kind:?}");
+        // dfs carves a perfect maze: its open cells form a tree.
+        let open: Vec<_> = (0..20)
+            .flat_map(|r| (0..24).map(move |c| crate::maze::NodeFactory::new(20, 24).at(r, c).unwrap()))
+            .filter(|&n| maze[n] == OPEN)
+            .collect();
+        assert!(open.len() > 20, "{kind:?} carved");
+        let edges: usize = open
+            .iter()
+            .map(|n| n.neighbours(&maze.unit_shape).into_iter().filter(|&m| maze[m] == OPEN).count())
+            .sum();
+        assert_eq!(edges / 2, open.len() - 1, "{kind:?} perfect");
+    }
+    // Ground's Reset drops the outline.
+    app.forms.create.reset_ground();
+    assert!(app.forms.create.map.outline.is_none() && app.forms.create.map.key() == 0);
 }

@@ -185,7 +185,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -h --output --shape --rows --cols --generator --seed --colors --help"
+            opts="-o -C -h --output --shape --rows --cols --generator --seed --mask --map --map-kind --road-style --road-color --tolerance --coverage --no-water --no-parks --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -216,6 +216,34 @@ _amazeing() {
                     return 0
                     ;;
                 --seed)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --mask)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --map)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --map-kind)
+                    COMPREPLY=($(compgen -W "streets in-streets in-land" -- "${cur}"))
+                    return 0
+                    ;;
+                --road-style)
+                    COMPREPLY=($(compgen -W "light grey dark picked" -- "${cur}"))
+                    return 0
+                    ;;
+                --road-color)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --tolerance)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --coverage)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

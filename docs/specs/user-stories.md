@@ -34,6 +34,7 @@ Each story reads: *As a …, I want …, so that …*. Acceptance criteria use *
 - [US-3. Choose shape and method](stories/US-3-choose-shape-and-method.md)
 - [US-4. Control the routes](stories/US-4-control-the-routes.md)
 - [US-5. Watch a maze being built](stories/US-5-watch-a-maze-being-built.md)
+- [US-29. Make a maze from a map](stories/US-29-make-a-maze-from-a-map.md)
 
 ### Drawing
 
