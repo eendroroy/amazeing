@@ -823,22 +823,23 @@ impl App {
             .as_ref()
             .is_some_and(|s| !s.draft && !s.is_running() && s.selection.endpoints().is_some());
         let (mut solve, mut watch) = (false, false);
+        // One row of thirds, as while playing, so the maze keeps its size from tab to tab.
         ui.horizontal(|ui| {
-            let scheme = &self.style.scheme;
-            let watch_width = 88.0;
-            let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
-            let button = look::button(ui, scheme, strong("Solve"), true, ready, egui::vec2(wide, ACTION_HEIGHT));
+            let scheme = self.style.scheme.clone();
+            let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
+            let size = egui::vec2(third, ACTION_HEIGHT);
+            let button = look::button(ui, &scheme, strong("Solve"), true, ready, size);
             solve = button
                 .on_hover_text("Show the route at once")
                 .on_disabled_hover_text("Set a start and a goal first")
                 .clicked();
-            let button = look::button(ui, scheme, "Watch", false, ready, egui::vec2(watch_width, ACTION_HEIGHT));
+            let button = look::button(ui, &scheme, "Watch", false, ready, size);
             watch = button
                 .on_hover_text("Watch the search (Space)")
                 .on_disabled_hover_text("Set a start and a goal first")
                 .clicked();
+            self.play_button(ui, size);
         });
-        self.play_actions(ui, ACTION_HEIGHT);
         if solve {
             self.show_route();
         }

@@ -233,3 +233,21 @@ fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
     window.press(&mut app, egui::Key::Escape, egui::Modifiers::NONE);
     assert!(app.game.is_none());
 }
+
+#[test]
+fn the_maze_keeps_its_size_between_build_solve_and_play() {
+    for size in [(1200.0, 800.0), (390.0, 844.0), (844.0, 390.0)] {
+        let mut window = Window_::sized(size.0, size.1);
+        let mut app = solved(UnitShape::Square);
+        let area = |app: &mut App, window: &mut Window_| {
+            window.settle(app, 3);
+            app.snapshot.area
+        };
+        go(&mut app, Tab::Build);
+        let build = area(&mut app, &mut window);
+        go(&mut app, Tab::Solve);
+        assert_eq!(area(&mut app, &mut window), build, "Solve, {size:?}");
+        app.start_play(window.time);
+        assert_eq!(area(&mut app, &mut window), build, "playing, {size:?}");
+    }
+}

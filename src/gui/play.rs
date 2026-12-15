@@ -259,7 +259,7 @@ impl App {
             row("Time", super::status::clock(game.seconds() as f32));
             row("Moves", play.moves.to_string());
             row("Shortest", play.optimal.to_string());
-            row("Hints", format!("{} (each counts as {HINT_COST} moves)", play.hints));
+            row("Hints", play.hints.to_string());
             if play.moves > 0 {
                 row("Score", format!("{:.0}%", 100.0 * play.score()));
             }
@@ -281,10 +281,10 @@ impl App {
         {
             self.toggle_fog();
         }
-        ui.weak("H shows the next cell, N starts again, Esc stops.");
+        ui.weak(format!("H shows the next cell and counts as {HINT_COST} moves. N starts again, Esc stops."));
     }
 
-    /// Play, or Stop and Hint while playing.
+    /// Hint, Again and Stop, in place of Solve, Watch and Play while playing.
     pub(super) fn play_actions(&mut self, ui: &mut egui::Ui, height: f32) {
         let scheme = self.style.scheme.clone();
         if self.game.is_some() {
@@ -311,12 +311,14 @@ impl App {
             if stop {
                 self.stop_play();
             }
-            return;
         }
+    }
+
+    /// **Play**, beside Solve and Watch.
+    pub(super) fn play_button(&mut self, ui: &mut egui::Ui, size: egui::Vec2) {
         let refusal = self.play_refusal();
         let enabled = self.session.is_some() && refusal.is_none();
-        let size = egui::vec2(ui.available_width(), height);
-        let button = look::button(ui, &scheme, "Play", false, enabled, size)
+        let button = look::button(ui, &self.style.scheme, "Play", false, enabled, size)
             .on_hover_text("Walk the maze yourself, against the clock")
             .on_disabled_hover_text(refusal.unwrap_or("Open or make a maze first"));
         if button.clicked() {

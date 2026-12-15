@@ -192,7 +192,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-PLY-1 | On Solve, **Play** starts a walk from the start to the goal of a made maze; it is off, saying why, for a blank grid, a running build or solve, or missing ends. | Should | T |
+| FR-PLY-1 | On Solve, **Play**, in the row with Solve and Watch, starts a walk from the start to the goal of a made maze; it is off, saying why, for a blank grid, a running build or solve, or missing ends. | Should | T |
 | FR-PLY-2 | Arrows and `W` `A` `S` `D` step to the open neighbour nearest their direction, two held keys between them; a click or tap on a neighbour steps there, on every shape. Walls and the edge do not move the player. | Should | T |
 | FR-PLY-3 | **Hint** shows the next cell of a shortest route from the player's cell and counts 5 moves; **Fog** hides all but the visited cells, their neighbours and the goal. | Should | T |
 | FR-PLY-4 | The panel shows time, moves, shortest route, hints and score (shortest over moves plus hint cost). Reaching the goal stops the clock. | Should | T |

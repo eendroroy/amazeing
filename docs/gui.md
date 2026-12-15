@@ -235,7 +235,7 @@ lanes' routes; pick it again afterwards.
 
 ## Play a maze
 
-On **Solve**, with a made maze and a start and goal set, **Play** lets you walk it yourself from the start to the
+On **Solve**, with a made maze and a start and goal set, **Play** (beside **Solve** and **Watch**) lets you walk it yourself from the start to the
 goal; the Solve form gives way to the game until you stop.
 
 - Step with the arrow keys or `W` `A` `S` `D`. A key goes to the open neighbour nearest its direction; two held

@@ -233,8 +233,9 @@ Main buttons: **Generate**, **Watch**.
 Solver (grouped picker), Heuristic and Weight when the solver takes them · **+ Compare another** (up to nine solvers)
 · **Paths** (Show every path, Path limit) · results table (Path, Visited, time, a column per compared solver,
 `…` while a watched run has not ended) · **More statistics** · Overlay picker when comparing. Main buttons:
-**Solve**, **Watch**, then **Play** on its own row. While playing, a play panel (Time, Moves, Shortest, Hints, Score,
-Best, Fog) stands in for the form and the buttons are **Hint**, **Again**, **Stop**.
+**Solve**, **Watch**, **Play**, one row of equal thirds. While playing, a play panel (Time, Moves, Shortest, Hints,
+Score, Best, Fog) stands in for the form and the row is **Hint**, **Again**, **Stop**. Either way the row is one line,
+so the maze keeps its size from tab to tab.
 
 ### 5.3 View panel or View tab
 
