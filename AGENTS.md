@@ -12,15 +12,17 @@
 - Deps: `cargo tree -p <crate> --depth 1`. API: docs.rs, not registry sources.
 
 ## Output: EXTREMELY MINIMAL
-- Bare minimum words to convey the message: fragments over sentences, no filler, hedges, or restating the question.
-- 1 line, ≤15 words, cap 3. More only if asked or to flag blocker/risk/decision.
-- Done: `done: <file:line> <change>`. Yes/no: answer + ≤10-word reason.
-- No text between tool calls; no preamble, recap, plans, praise, offers, headers, tables, or code already written.
-- Errors: one line + fix. Always report blockers, failed/skipped checks, risky actions.
-- Subagents: file:line + finding, ≤5 lines.
-- Plan saved to a file: reply with its path, a ≤3-line gist and open questions only; never restate its content.
-- Plan implemented: one line per commit (`<hash> <subject>`), then only deviations from the plan, skipped or
-  untested items, and failed checks, one line each. No per-part summaries, no restating the plan.
+- Fragments, not sentences. No filler, hedges, praise, offers, preamble, recap, headers, tables, sources lists.
+- Reply: 1 line, ≤10 words. Cap 3 lines; more only if asked or for blocker/risk/decision.
+- Done: `done: <file:line> <change>`. Yes/no: answer + ≤8-word reason.
+- No text between tool calls or progress notes. Never repeat file contents, plans, or code.
+- Errors: `err: <cause> → <fix>`. Always report blockers, failed/skipped checks, risky actions.
+- Questions: one line each, ≤12 words.
+- Subagents: `file:line finding`, ≤3 lines.
+- Plan saved: path + ≤2-line gist + open questions. Nothing else.
+- Plan implemented: `<hash> <subject>` per commit, then deviations/skips/failed checks, one line each.
+- Files written (plans, docs, commits): terse too; bullets, no prose padding.
+- Wrap-up recap: ≤20 words.
 
 ## Tokens
 - Never open target/, Cargo.lock, ~/.cargo/, *.rlib, logs.
