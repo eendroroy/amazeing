@@ -31,6 +31,9 @@
   bridge's sides, block walls get rails across it, in the window and in SVG, PNG and GIF exports. The maze file keeps
   the bridges as `weave=` beside the shape (old files open unchanged); maze codes and presets keep the slider. Only
   heuristics that count steps are safe on a woven maze, as on a wrapped one.
+- **Printable sheets**: a `.pdf` output of `export` or `generate` lays mazes out on A4 or Letter (`--paper`), one or
+  more to a page (`--per-page 2x3`), with solution pages after them (`--solution`). `generate --count N` makes N
+  mazes, one seed each; each carries its maze code as text and as a QR code that opens it in the window.
 
 ### Breaking
 

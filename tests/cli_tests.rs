@@ -269,3 +269,59 @@ fn generate_wraps_a_grid_and_report_solves_it() {
     ]);
     assert!(!binary.status.success() && text(&binary.stderr).contains("flat grid"));
 }
+
+#[test]
+fn printable_sheets_lay_out_a_set_of_mazes_and_their_solutions() {
+    let folder = Folder::new("sheets");
+    let pages = |name: &str| {
+        let bytes = std::fs::read(folder.0.join(name)).unwrap();
+        assert!(bytes.starts_with(b"%PDF-1.4"), "{name}");
+        let file = String::from_utf8_lossy(&bytes).into_owned();
+        let count = file.split("/Count ").nth(1).unwrap();
+        count[..count.find(' ').unwrap()].parse::<usize>().unwrap()
+    };
+    let args = ["generate", "--rows", "9", "--cols", "9", "--seed", "3", "--count", "5", "--per-page", "2x2"];
+    let made = folder.run(&[&args[..], &["--solution", "-o", "set.pdf"]].concat());
+    assert!(made.status.success(), "{}", text(&made.stderr));
+    assert_eq!(text(&made.stdout).lines().collect::<Vec<_>>(), ["seed 3", "seed 4", "seed 5", "seed 6", "seed 7"]);
+    // Five mazes four to a page, then their solutions the same way.
+    assert_eq!(pages("set.pdf"), 4);
+    assert!(String::from_utf8_lossy(&std::fs::read(folder.0.join("set.pdf")).unwrap()).contains("seed=5;start=4,4"));
+
+    assert!(
+        folder
+            .run(&["generate", "--rows", "9", "--cols", "9", "-o", "a.maze"])
+            .status
+            .success()
+    );
+    let (start, goal) = ends(&folder.read("a.maze"));
+    let exported = folder.run(&[
+        "export",
+        "a.maze",
+        "-o",
+        "a.pdf",
+        "--paper",
+        "letter",
+        "--start",
+        &start,
+        "--goal",
+        &goal,
+        "--solution",
+    ]);
+    assert!(exported.status.success(), "{}", text(&exported.stderr));
+    assert_eq!(pages("a.pdf"), 2);
+
+    // Sheet options need a PDF, and a solution needs its ends.
+    for wrong in [
+        &["generate", "--rows", "9", "--cols", "9", "--count", "2", "-o", "b.maze"][..],
+        &["export", "a.maze", "-o", "b.svg", "--per-page", "2x2"],
+        &["export", "a.maze", "-o", "b.pdf", "--solution"],
+        &["export", "a.maze", "-o", "b.pdf", "--per-page", "7x1"],
+    ] {
+        let refused = folder.run(wrong);
+        assert!(!refused.status.success(), "{wrong:?}");
+        assert!(
+            !folder.0.join("b.maze").exists() && !folder.0.join("b.svg").exists() && !folder.0.join("b.pdf").exists()
+        );
+    }
+}

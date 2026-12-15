@@ -239,6 +239,31 @@ pub(super) fn encode(form: &CreateForm, starts: &[Cell], goal: Option<Cell>) -> 
     parts.join(";")
 }
 
+/// The code of a maze made from `start` with Build's usual settings and these, and the options
+/// that make it, so a printed code opens the same maze in the window.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn printed(
+    shape: UnitShape,
+    (rows, cols): (usize, usize),
+    generator: GeneratorKind,
+    seed: u32,
+    wrap: Wrap,
+    weave: u8,
+    start: Cell,
+) -> (String, crate::engine::GenerateOptions) {
+    let form = CreateForm {
+        shape,
+        rows,
+        cols,
+        generator,
+        seed,
+        wrap,
+        weave,
+        ..CreateForm::default()
+    };
+    (encode(&form, &[start], None), form.options())
+}
+
 /// Reads a code, or says what is wrong with it.
 pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
     let usual = CreateForm::default();
@@ -444,5 +469,18 @@ mod tests {
         }
         let code = decode(" square ; 4x4 ;d; ").unwrap();
         assert_eq!((code.generator, code.seed), (GeneratorKind::Dfs, None), "aliases, and no seed draws one");
+    }
+
+    #[test]
+    fn a_printed_code_opens_the_same_maze_in_the_window() {
+        for generator in [GeneratorKind::Dfs, GeneratorKind::Kruskal, GeneratorKind::Prim] {
+            let (text, options) = printed(UnitShape::Square, (15, 15), generator, 9, Wrap::None, 30, (7, 7));
+            let code = decode(&text).unwrap();
+            let mut form = CreateForm::default();
+            code.apply(&mut form);
+            assert_eq!(format!("{:?}", form.options()), format!("{options:?}"), "{text}");
+            assert_eq!(code.starts, [(7, 7)]);
+            assert_eq!(code.goal, None);
+        }
     }
 }

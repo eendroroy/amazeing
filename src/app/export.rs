@@ -1,5 +1,6 @@
 use crate::animation::{GifEffects, Style, solve_gif};
 use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
+use crate::app::sheet::{Entry, Layout, sheets};
 use crate::cli::SolveCoordinate;
 use crate::cli::{AmazeingArgs, ExportArgs};
 use crate::engine::DEFAULT_WEIGHT;
@@ -24,6 +25,11 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     let format = Format::of(&args.output).unwrap_or_else(|error| exit_with(&error));
     if !args.effects.is_empty() && format != Format::Gif {
         exit_with("--effects are drawn into a GIF; give a .gif --output");
+    }
+    if format != Format::Pdf
+        && let Some(option) = Layout::misplaced(&args.sheet)
+    {
+        exit_with(&format!("{option} lays out a printable sheet; give a .pdf --output"));
     }
     if format == Format::Gif {
         let (Some(start), Some(end)) = (start, end) else {
@@ -57,7 +63,24 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
         _ => vec![],
     };
 
-    let written = if format == Format::Png {
+    let written = if format == Format::Pdf {
+        if args.sheet.solution && path.is_empty() {
+            exit_with("--solution draws the route; give --start and --goal");
+        }
+        let name = args
+            .maze
+            .file_stem()
+            .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+        let entry = Entry {
+            caption: format!("{name}: {} {}x{}", maze.unit_shape, maze.rows(), maze.cols()),
+            ends: start.zip(end),
+            route: path,
+            code: None,
+            maze,
+        };
+        let bytes = sheets(&[entry], Layout::of(&args.sheet));
+        write_atomically(&args.output, |temporary| fs::write(temporary, &bytes))
+    } else if format == Format::Png {
         let mut painter =
             Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM).unwrap_or_else(|error| exit_with(&error));
         if !args.no_seam_marks {
@@ -112,6 +135,7 @@ enum Format {
     Svg,
     Png,
     Gif,
+    Pdf,
 }
 
 impl Format {
@@ -122,7 +146,8 @@ impl Format {
             None | Some("svg") => Ok(Self::Svg),
             Some("png") => Ok(Self::Png),
             Some("gif") => Ok(Self::Gif),
-            Some(other) => Err(format!("cannot export '.{other}' files; use .svg, .png or .gif")),
+            Some("pdf") => Ok(Self::Pdf),
+            Some(other) => Err(format!("cannot export '.{other}' files; use .svg, .png, .gif or .pdf")),
         }
     }
 }

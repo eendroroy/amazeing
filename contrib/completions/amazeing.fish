@@ -164,7 +164,12 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l difficult
 medium\t''
 hard\t''
 expert\t''"
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l count -d 'Mazes to make, from --seed on, one seed each; more than one needs a .pdf --output' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l paper -d 'Paper size of a .pdf output' -r -f -a "a4\t'210 × 297 mm'
+letter\t'8.5 × 11 inches'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l per-page -d 'Mazes across and down each page of a .pdf output, as COLSxROWS (1 to 6 each)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s C -l colors -d 'Color file (.toml) path' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l solution -d 'Add pages with each maze\'s route from start to goal after the mazes of a .pdf output'
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l start -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l goal -r
@@ -221,9 +226,13 @@ calm\t'Calm: keeps the effects that only change colours and leaves out the rippl
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l strength -d 'How far the effects reach and how strong they are: 0.5 to 2.0' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l start -d 'Zero-based ROW,COL cell to start from' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l goal -d 'Zero-based ROW,COL cell to reach' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l paper -d 'Paper size of a .pdf output' -r -f -a "a4\t'210 × 297 mm'
+letter\t'8.5 × 11 inches'"
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l per-page -d 'Mazes across and down each page of a .pdf output, as COLSxROWS (1 to 6 each)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l thin-walls -d 'Draw passages as cells and walls as lines between them'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l no-seam-marks -d 'Leave out the bars that mark passages across a wrapped grid\'s joined edges'
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l solution -d 'Add pages with each maze\'s route from start to goal after the mazes of a .pdf output'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export help" -f -a "build" -d 'Open the window on Build'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export help" -f -a "solve" -d 'Open the window on Solve'

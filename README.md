@@ -93,7 +93,7 @@ The [app guide](docs/gui.md) covers building, drawing, solving, comparing, effec
 | `amazeing solve` | yes | Open **Solve** on a maze, with compared solvers |
 | `amazeing generate` | no | Write a new maze file |
 | `amazeing report` | no | Solve a maze and print statistics |
-| `amazeing export` | no | Draw a maze as SVG, PNG or GIF |
+| `amazeing export` | no | Draw a maze as SVG, PNG, GIF or a printable PDF |
 
 ```sh
 amazeing build --rows 41 --cols 61 --start 0,0 --goal 40,60          # make a maze in the app
@@ -101,6 +101,7 @@ amazeing solve FILE.maze --start 0,0 --goal 40,60 --solver a-star,bfs  # race tw
 amazeing generate --rows 41 --cols 61 --seed 42 -o FILE.maze         # write a maze
 amazeing report FILE.maze --start 0,0 --goal 40,60                   # route and statistics
 amazeing export FILE.maze -o FILE.svg                                # draw it
+amazeing generate --rows 15 --cols 15 --count 12 --per-page 2x2 --solution -o sheet.pdf  # a worksheet
 amazeing export FILE.maze -o FILE.gif --start 0,0 --goal 40,60 --effects torch,trail  # animate a solve
 ```
 

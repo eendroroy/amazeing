@@ -1,29 +1,52 @@
 use crate::app::common::exit_with;
+use crate::app::sheet::{Entry, Layout, sheets};
 use crate::cli::GenerateArgs;
-use crate::engine::{GenerateOptions, TRIES, generate_maze, middle_cell, seek, wrapped_blank};
-use crate::file::dump_maze_to_file;
+use crate::engine::{
+    DEFAULT_WEIGHT, GenerateOptions, SolveOptions, SolverKind, TRIES, farthest_from, generate_maze, middle_cell, seek,
+    solve_maze, wrapped_blank,
+};
+use crate::file::{dump_maze_to_file, write_atomically};
+use crate::gui::maze_code::printed;
 use crate::maze::Random;
 use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
+use crate::maze::{Maze, Node};
 
 pub(super) fn run(args: GenerateArgs) {
+    let pdf = args
+        .output
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"));
+    if !pdf {
+        if args.count > 1 {
+            exit_with("--count makes a printable sheet; give a .pdf --output");
+        }
+        if let Some(option) = Layout::misplaced(&args.sheet) {
+            exit_with(&format!("{option} lays out a printable sheet; give a .pdf --output"));
+        }
+    }
     let seed = args.seed.unwrap_or_else(Random::fresh_seed);
-    let mut maze = wrapped_blank(args.shape, args.rows as usize, args.cols as usize, args.wrap, 1.0)
+    let blank = wrapped_blank(args.shape, args.rows as usize, args.cols as usize, args.wrap, 1.0)
         .unwrap_or_else(|refusal| exit_with(&format!("--wrap {}: {refusal}", args.wrap)));
-    let Some(source) = middle_cell(&maze) else {
+    let Some(source) = middle_cell(&blank) else {
         exit_with("the grid is too small to hold a maze");
     };
     if args.generator.needs_destination() {
         exit_with(&format!("--generator {} needs a goal; use `amazeing build`", args.generator));
     }
-    if let Some(reason) = args.generator.refusal(&maze, 1) {
+    if let Some(reason) = args.generator.refusal(&blank, 1) {
         exit_with(&format!("--generator {} {reason}", args.generator));
     }
     if args.weave > 0
-        && let Some(reason) = crate::maze::weave::refusal(&maze)
+        && let Some(reason) = crate::maze::weave::refusal(&blank)
     {
         exit_with(&format!("--weave: {reason}"));
     }
+    if pdf {
+        sheet(&args, &blank, source, seed);
+        return;
+    }
+    let mut maze = blank;
     let options = GenerateOptions {
         generator: args.generator,
         heuristic: Heuristic::Dijkstra,
@@ -61,5 +84,57 @@ pub(super) fn run(args: GenerateArgs) {
     println!("seed {}", options.seed);
     if let Some(difficulty) = rated {
         println!("difficulty {difficulty}");
+    }
+}
+
+/// Makes `--count` mazes, one seed each from `seed` on, as the window makes the maze code printed
+/// under each, and writes them as a printable sheet.
+fn sheet(args: &GenerateArgs, blank: &Maze, source: Node, seed: u32) {
+    let size = (args.rows as usize, args.cols as usize);
+    let start = (source.row, source.col);
+    let made = |seed: u32| printed(args.shape, size, args.generator, seed, args.wrap, args.weave, start);
+    let mut entries = vec![];
+    for number in 0..args.count {
+        let mut seed = seed.wrapping_add(number);
+        if let Some(level) = args.difficulty {
+            let (_, options) = made(seed);
+            if let Some(sought) = seek(blank, &[source], None, &options, level, TRIES) {
+                if !sought.hit {
+                    eprintln!("note: seed {seed}: no {level} maze in {TRIES} seeds; kept the closest");
+                }
+                seed = sought.seed;
+            }
+        }
+        let (code, options) = made(seed);
+        let mut maze = blank.clone();
+        let outcome = generate_maze(&mut maze, &[source], None, &options);
+        outcome.notes.iter().for_each(|note| eprintln!("seed {seed}: {note}"));
+        let goal = outcome.goal.or_else(|| farthest_from(&maze, source));
+        let route = goal
+            .map(|goal| solve_maze(&maze, source, goal, &route_options()))
+            .unwrap_or_default();
+        println!("seed {seed}");
+        entries.push(Entry {
+            caption: format!("{} {}x{} {}, seed {seed}", args.shape, args.rows, args.cols, args.generator),
+            ends: goal.map(|goal| (source, goal)),
+            route,
+            code: Some(code),
+            maze,
+        });
+    }
+    let bytes = sheets(&entries, Layout::of(&args.sheet));
+    if let Err(error) = write_atomically(&args.output, |temporary| std::fs::write(temporary, &bytes)) {
+        exit_with(&format!("could not write '{}': {error}", args.output.display()));
+    }
+}
+
+fn route_options() -> SolveOptions {
+    SolveOptions {
+        solver: SolverKind::Bfs,
+        heuristic: Heuristic::Dijkstra,
+        weight: DEFAULT_WEIGHT,
+        all_paths: false,
+        max_paths: 0,
+        heatmap: None,
     }
 }

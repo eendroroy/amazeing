@@ -15,7 +15,7 @@ mod keys;
 mod launch;
 mod lighting;
 mod look;
-mod maze_code;
+pub(crate) mod maze_code;
 mod menus;
 mod panels;
 mod pickers;

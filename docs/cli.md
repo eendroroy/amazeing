@@ -88,7 +88,7 @@ amazeing solve maze.maze --start 0,0 --goal 40,60 --stats
 ## `generate`
 
 Writes a new maze file, growing it from the middle, and prints the seed used as `seed <N>`. A generator that needs a
-goal, such as `a-star`, is made with `build`.
+goal, such as `a-star`, is made with `build`. A `.pdf` output is a [printable sheet](#printable-sheets) instead.
 
 | Option | Meaning |
 |---|---|
@@ -100,11 +100,14 @@ goal, such as `a-star`, is made with `build`.
 | `--generator <NAME>` | Generator (default `dfs`) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
 | `--difficulty <LEVEL>` | `easy`, `medium`, `hard` or `expert`: try up to 32 seeds, from `--seed` on, for a maze of that [difficulty](algorithms.md#difficulty), walked from the middle to the farthest cell; prints `difficulty <SCORE> (<LEVEL>)` after the seed, and a note on standard error when no seed reached it |
+| `--count <N>` | Mazes to make, 1 (default) to 500, one seed each from `--seed` on; more than one needs a `.pdf` output |
+| `--paper`, `--per-page`, `--solution` | Layout of a `.pdf` output; see [printable sheets](#printable-sheets) |
 
 ```sh
 amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maze
 amazeing generate --rows 31 --cols 31 --generator prim --difficulty expert --output hard.maze
 amazeing generate --shape hexagon --rows 40 --cols 60 --wrap both --output torus.maze
+amazeing generate --rows 15 --cols 15 --seed 1 --count 12 --per-page 2x2 --solution --output worksheet.pdf
 ```
 
 ## `report`
@@ -132,8 +135,8 @@ amazeing report hex.maze --start 0,0 --goal 40,60 --solver a-star --heuristic la
 
 ## `export`
 
-Draws a maze as a picture. The extension of `--output` picks the format: `.svg` (also a name without one), `.png` or
-`.gif`. A GIF animates the solve between the ends, so it needs both, and can draw effects with `--effects`.
+Draws a maze as a picture. The extension of `--output` picks the format: `.svg` (also a name without one), `.png`,
+`.gif` or `.pdf` (a [printable sheet](#printable-sheets)). A GIF animates the solve between the ends, so it needs both, and can draw effects with `--effects`.
 
 | Option | Meaning |
 |---|---|
@@ -153,6 +156,7 @@ amazeing export hex.maze -o bold.png --thin-walls --wall-width 6
 amazeing export hex.maze -o hex.png --start 0,0 --goal 40,60
 amazeing export hex.maze -o solve.gif --start 0,0 --goal 40,60
 amazeing export hex.maze -o lit.gif --start 0,0 --goal 40,60 --effects torch,trail,reveal,flow --strength 1.5
+amazeing export hex.maze -o print.pdf --paper letter --start 0,0 --goal 40,60 --solution
 ```
 
 `--effects` takes the names presets keep. A GIF draws `torch` around the newest cell,
@@ -170,6 +174,22 @@ Export every maze in a folder (POSIX shell):
 ```sh
 for maze in assets/maze/included/*.maze; do amazeing export "$maze" -o "$(basename "$maze" .maze).svg"; done
 ```
+
+### Printable sheets
+
+A `.pdf` output of `export` or `generate` lays mazes out for printing, in black lines on white with the start and
+goal as green and red dots. Each maze has a caption below it; one made by `generate` also has its
+[maze code](gui.md#maze-code), as text and as a QR code, which opens the same maze in the window. To keep that
+promise, `generate` makes a sheet's mazes with Build's usual settings, which a `.maze` output of the same seed need
+not share for generators that leave loops.
+
+| Option | Meaning |
+|---|---|
+| `--paper <PAPER>` | `a4` (default) or `letter` |
+| `--per-page <COLSxROWS>` | Mazes across and down each page, 1 to 6 each (default `1x1`) |
+| `--solution` | After the mazes, the same pages again with each route from start to goal; `export` needs `--start` and `--goal` |
+
+These options are refused for any other output.
 
 Every command exits with a non-zero status and a message when an argument is invalid, a file cannot be read or
 written, a cell is not open, there is no path between the two cells, or `--output` is the maze file itself. PNG and GIF

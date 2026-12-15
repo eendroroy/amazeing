@@ -143,7 +143,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__export)
-            opts="-o -C -h --output --thin-walls --wall-width --no-seam-marks --effects --strength --start --goal --colors --help"
+            opts="-o -C -h --output --thin-walls --wall-width --no-seam-marks --effects --strength --start --goal --paper --per-page --solution --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -177,6 +177,14 @@ _amazeing() {
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
+                --paper)
+                    COMPREPLY=($(compgen -W "a4 letter" -- "${cur}"))
+                    return 0
+                    ;;
+                --per-page)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
                 --colors)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
@@ -193,7 +201,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -h --output --shape --wrap --weave --rows --cols --generator --seed --difficulty --colors --help"
+            opts="-o -C -h --output --shape --wrap --weave --rows --cols --generator --seed --difficulty --count --paper --per-page --solution --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -237,6 +245,18 @@ _amazeing() {
                     ;;
                 --difficulty)
                     COMPREPLY=($(compgen -W "easy medium hard expert" -- "${cur}"))
+                    return 0
+                    ;;
+                --count)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --paper)
+                    COMPREPLY=($(compgen -W "a4 letter" -- "${cur}"))
+                    return 0
+                    ;;
+                --per-page)
+                    COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
                 --colors)

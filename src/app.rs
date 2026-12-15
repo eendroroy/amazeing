@@ -7,7 +7,11 @@ mod export;
 #[cfg(not(target_arch = "wasm32"))]
 mod generate;
 #[cfg(not(target_arch = "wasm32"))]
+mod pdf;
+#[cfg(not(target_arch = "wasm32"))]
 mod report;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod sheet;
 #[cfg(not(target_arch = "wasm32"))]
 mod window;
 

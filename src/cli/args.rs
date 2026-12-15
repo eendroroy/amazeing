@@ -175,6 +175,50 @@ pub struct GenerateArgs {
     /// Try up to 32 seeds, from --seed on, for a maze of this difficulty, walked from the middle to the farthest cell
     #[clap(long, value_enum)]
     pub difficulty: Option<Level>,
+
+    /// Mazes to make, from --seed on, one seed each; more than one needs a .pdf --output
+    #[clap(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=500))]
+    pub count: u32,
+
+    #[clap(flatten)]
+    pub sheet: SheetArgs,
+}
+
+/// Paper for printable sheets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum Paper {
+    /// 210 × 297 mm
+    #[default]
+    A4,
+    /// 8.5 × 11 inches
+    Letter,
+}
+
+/// How mazes are laid out in a .pdf output.
+#[derive(Debug, Clone, PartialEq, Args)]
+pub struct SheetArgs {
+    /// Paper size of a .pdf output
+    #[clap(long, value_enum, default_value_t)]
+    pub paper: Paper,
+
+    /// Mazes across and down each page of a .pdf output, as COLSxROWS (1 to 6 each)
+    #[clap(long, value_name = "COLSxROWS", default_value = "1x1", value_parser = per_page)]
+    pub per_page: (u8, u8),
+
+    /// Add pages with each maze's route from start to goal after the mazes of a .pdf output
+    #[clap(long)]
+    pub solution: bool,
+}
+
+fn per_page(text: &str) -> Result<(u8, u8), String> {
+    let bad = || format!("'{text}' is not COLSxROWS, such as 2x3, with each 1 to 6");
+    let (across, down) = text.split_once(['x', 'X']).ok_or_else(bad)?;
+    let (across, down): (u8, u8) = (across.trim().parse().map_err(|_| bad())?, down.trim().parse().map_err(|_| bad())?);
+    if (1..=6).contains(&across) && (1..=6).contains(&down) {
+        Ok((across, down))
+    } else {
+        Err(bad())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]
@@ -228,6 +272,9 @@ pub struct ExportArgs {
 
     #[clap(flatten)]
     pub ends: Ends,
+
+    #[clap(flatten)]
+    pub sheet: SheetArgs,
 }
 
 fn strength(value: &str) -> Result<f32, String> {

@@ -186,6 +186,7 @@ line tool and a Rust library.
 | FR-CLI-8 | `report` prints the difficulty; `generate --difficulty LEVEL` seeks a maze of that level and prints its seed and difficulty. | Should | T |
 | FR-CLI-9 | `build --wrap` and `generate --wrap` (`none`, `horizontal`, `both`) make a wrapped grid; `generate` refuses a shape or size that cannot wrap, and a generator that needs a flat grid, with the reason. | Should | T |
 | FR-CLI-10 | `build --weave` and `generate --weave` (0–100) lay tunnels; `generate` refuses a weave on a grid that is not flat and square, with the reason. | Should | T |
+| FR-CLI-11 | A `.pdf` output of `export` or `generate` is a printable sheet: `--paper` (A4, Letter), `--per-page COLSxROWS` (1–6 each) and `--solution` (route pages after the mazes); `generate --count N` makes N mazes, one seed each, each with its maze code as text and QR that opens the same maze in the window. Sheet options and `--count` above 1 are refused for other outputs, and `--solution` without ends. | Should | T |
 
 ### 3.10 Browser version
 
