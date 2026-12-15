@@ -203,6 +203,7 @@ impl App {
         ui.add_space(FORM_TOP);
         match self.tab {
             Tab::Build => self.build_tab(ui),
+            Tab::Solve if self.game.is_some() => self.play_panel(ui),
             Tab::Solve => self.solve_tab(ui),
         }
     }
@@ -794,6 +795,10 @@ impl App {
     }
 
     fn solve_actions(&mut self, ui: &mut egui::Ui) {
+        if self.game.is_some() {
+            self.play_actions(ui, ACTION_HEIGHT);
+            return;
+        }
         let ready = self
             .session
             .as_ref()
@@ -814,6 +819,7 @@ impl App {
                 .on_disabled_hover_text("Set a start and a goal first")
                 .clicked();
         });
+        self.play_actions(ui, ACTION_HEIGHT);
         if solve {
             self.show_route();
         }

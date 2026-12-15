@@ -18,6 +18,8 @@ pub(super) struct Settings {
     pub(super) themes_open: Option<bool>,
     /// How videos are recorded.
     pub(super) video: super::recorder::VideoSettings,
+    /// The best walk of each maze played, by its maze code.
+    pub(super) best: std::collections::BTreeMap<String, super::play::Best>,
 }
 
 impl Settings {
@@ -83,6 +85,8 @@ mod tests {
             view_panel: Some(false),
             themes_open: Some(false),
             video: Default::default(),
+            best: [("hexagon;9x11;kruskal;seed=4".to_owned(), super::super::play::Best { seconds: 12.5, score: 0.75 })]
+                .into(),
         };
         settings.set_window([900.0, 700.0]);
         save(&file, &settings).unwrap();

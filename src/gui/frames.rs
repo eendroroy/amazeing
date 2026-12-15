@@ -1588,3 +1588,40 @@ fn the_build_tab_lists_only_the_effects_a_build_shows() {
     go(&mut app, Tab::Solve);
     assert_eq!(listed(&mut window, &mut app), [true; 4]);
 }
+
+#[test]
+fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    app.tool = Tool::Start;
+    window.settle(&mut app, 2);
+    let texts = window.texts(&mut app);
+    assert!(texts.iter().any(|(text, ..)| text == "Play"), "Solve offers Play");
+    app.start_play(window.time);
+    let start = app.game.as_ref().unwrap().play.position();
+
+    // W would pick the Wall tool; while playing it walks up, if there is a way.
+    for key in [egui::Key::W, egui::Key::A, egui::Key::S, egui::Key::D, egui::Key::ArrowRight] {
+        window.press(&mut app, key, egui::Modifiers::NONE);
+    }
+    assert_eq!(app.tool, Tool::Start, "letters walk instead of choosing tools");
+    let moved = app.game.as_ref().unwrap().play.moves;
+
+    // A click on a neighbour steps there; the start stays picked where it was.
+    let next = {
+        let (game, session) = (app.game.as_ref().unwrap(), app.session.as_ref().unwrap());
+        game.play.clone().hint(&session.canvas.maze).unwrap()
+    };
+    let at = app.session.as_ref().unwrap().canvas.screen_of(app.snapshot.area.min, next);
+    window.click(&mut app, at, egui::Modifiers::NONE);
+    let game = app.game.as_ref().unwrap();
+    assert_eq!(game.play.position(), next);
+    assert_eq!(game.play.moves, moved + 1);
+    assert_eq!(app.session.as_ref().unwrap().selection.source(), Some(start));
+    let texts = window.texts(&mut app);
+    assert!(texts.iter().any(|(text, ..)| text == "Moves"), "the play panel stands in for the form");
+
+    window.press(&mut app, egui::Key::Escape, egui::Modifiers::NONE);
+    assert!(app.game.is_none());
+}

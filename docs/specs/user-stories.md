@@ -48,6 +48,10 @@ Each story reads: *As a …, I want …, so that …*. Acceptance criteria use *
 - [US-11. Respect terrain](stories/US-11-respect-terrain.md)
 - [US-12. Read the numbers](stories/US-12-read-the-numbers.md)
 
+### Playing
+
+- [US-29. Walk the maze myself](stories/US-29-walk-the-maze-myself.md)
+
 ### Comparing
 
 - [US-13. Race solvers](stories/US-13-race-solvers.md)

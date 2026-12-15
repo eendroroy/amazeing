@@ -233,7 +233,8 @@ Main buttons: **Generate**, **Watch**.
 Solver (grouped picker), Heuristic and Weight when the solver takes them · **+ Compare another** (up to nine solvers)
 · **Paths** (Show every path, Path limit) · results table (Path, Visited, time, a column per compared solver,
 `…` while a watched run has not ended) · **More statistics** · Overlay picker when comparing. Main buttons:
-**Solve**, **Watch**.
+**Solve**, **Watch**, then **Play** on its own row. While playing, a play panel (Time, Moves, Shortest, Hints, Score,
+Best, Fog) stands in for the form and the buttons are **Hint**, **Again**, **Stop**.
 
 ### 5.3 View panel or View tab
 
@@ -300,7 +301,9 @@ Planned for phones (not built): windows as bottom sheets with **Done**, the menu
 
 ### 7.2 Keyboard
 
-Keys as in [the guide](../gui.md#shortcuts). Shortcuts are ignored while a text box has focus. In a browser
+Keys as in [the guide](../gui.md#shortcuts). Shortcuts are ignored while a text box has focus. While playing, the
+arrows, `W` `A` `S` `D`, `H`, `F`, `N` and `Esc` belong to the game and every other shortcut waits; a click or tap on
+the canvas steps instead of using the tool. In a browser
 `Ctrl`/`Cmd`+`R` reloads the page, so `R` stops a recording there.
 
 ### 7.3 Touch

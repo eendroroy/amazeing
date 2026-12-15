@@ -230,6 +230,23 @@ reached its route colour, and cells both reached the trail's peak colour. A lege
 the first count plus the last equals the chosen solver's **Visited**. **Watch** turns it off, so a race ends on its
 lanes' routes; pick it again afterwards.
 
+## Play a maze
+
+On **Solve**, with a made maze and a start and goal set, **Play** lets you walk it yourself from the start to the
+goal; the Solve form gives way to the game until you stop.
+
+- Step with the arrow keys or `W` `A` `S` `D`. A key goes to the open neighbour nearest its direction; two held
+  together go between them, for shapes with slanted sides. Click or tap a cell next to you to step there, which
+  reaches every neighbour on every shape.
+- **Hint** (`H`) lights the next cell of a shortest route from where you stand; each hint counts as 5 moves.
+- **Fog** (`F`) hides all but where you have been, the cells next to it, and the goal.
+- **Again** (`N`) starts over from the start; **Stop** (`Esc`) ends the game.
+
+The panel shows the time, your moves, the shortest route, hints and a **Score**: the shortest route over your moves
+plus hints, 100% for a perfect walk. A maze with a [maze code](#maze-code) keeps its best result (higher score, then
+less time) between runs, in the settings file or the browser's storage. Play ends if the maze, its goal or the tab
+changes. It never changes the maze or the picked ends.
+
 ## Animations
 
 **Pause** / **Resume** (`Space`) holds a run, **Step** (`.`) advances a held run by one step, **Back** (`,`) takes the
@@ -409,5 +426,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | `Ctrl`/`Cmd`+`S` | Save the maze |
 | `Ctrl`/`Cmd`+`I` | Save a PNG of the canvas |
 | `Ctrl`/`Cmd`+`Z`, with `Shift` | Undo, redo |
+| Arrows or `W` `A` `S` `D` while playing | Step towards that side |
+| `H`, `F`, `N`, `Esc` while playing | Hint, fog, again, stop |
 
-Shortcuts are ignored while you type in a text box.
+Shortcuts are ignored while you type in a text box. While playing, only the play keys work.

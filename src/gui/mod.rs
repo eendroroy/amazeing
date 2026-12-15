@@ -18,6 +18,7 @@ mod maze_code;
 mod menus;
 mod panels;
 mod pickers;
+mod play;
 mod presets;
 mod race;
 mod recorder;
@@ -384,6 +385,8 @@ struct App {
     tab: Tab,
     session: Option<Session>,
     race: Option<Race>,
+    /// A walk through the maze by the user, while playing.
+    game: Option<play::Game>,
     tool: Tool,
     window: Option<Window>,
     settings: settings::Settings,
@@ -433,6 +436,7 @@ impl App {
             tab: Tab::Build,
             session: None,
             race: None,
+            game: None,
             tool: Tool::Start,
             window: None,
             settings,
@@ -1067,6 +1071,11 @@ impl App {
         if ui.ctx().egui_wants_keyboard_input() {
             return;
         }
+        // Play takes the arrows and letters; the rest wait until it stops.
+        if self.game.is_some() {
+            self.play_keys(ui);
+            return;
+        }
         let pressed = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.is_none());
         let command = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.command);
         if command(egui::Key::I) {
@@ -1226,7 +1235,7 @@ impl App {
 
     /// Whether the primary button acts on cells instead of panning.
     fn drags_cells(&self) -> bool {
-        self.tool.edits() && !self.build_watched()
+        self.tool.edits() && !self.build_watched() && self.game.is_none()
     }
 
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
@@ -1377,6 +1386,11 @@ impl App {
     /// One frame of the whole window.
     fn frame(&mut self, ui: &mut egui::Ui) {
         self.fill_start_grid(ui.ctx());
+        self.tick_play(ui.input(|i| i.time));
+        if self.game.as_ref().is_some_and(|game| !game.play.won()) {
+            // The clock shows whole seconds.
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+        }
         // A refusal made while a build was watched is stale once it ends.
         if self.prompts.error.as_deref() == Some(panels::LOCKED) && !self.build_watched() {
             self.prompts.error = None;
@@ -1595,6 +1609,7 @@ impl App {
         {
             let shift = ui.input(|i| i.modifiers.shift);
             match self.tool {
+                _ if self.game.is_some() => self.play_click(cell),
                 Tool::Start => self.pick_end(cell, shift),
                 Tool::Goal => self.pick_end(cell, true),
                 _ => {}
@@ -1604,6 +1619,7 @@ impl App {
 
         // Holding F drags the source, or with Shift the destination, along with the pointer.
         if self.tab == Tab::Solve
+            && self.game.is_none()
             && !ui.ctx().egui_wants_keyboard_input()
             && ui.input(|i| i.key_down(egui::Key::F))
             && let Some(cell) = pointed.hovered

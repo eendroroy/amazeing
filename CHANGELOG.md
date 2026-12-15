@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Play** on the Solve tab: walk the maze from the start to the goal with the arrow keys or `W` `A` `S` `D`, or click
+  or tap a neighbouring cell, on every shape. **Hint** (`H`) lights the next cell of a shortest route and counts as 5
+  moves; **Fog** (`F`) hides what you have not seen. The panel shows time, moves, shortest route and a score; a maze
+  with a maze code keeps its best result between runs.
 - `scripts/check.sh` runs the CI checks locally: format, clippy for the native and browser builds, tests and a
   benchmark run, and names every step that failed. It warns when the local clippy is older than the latest stable.
   `--fast` skips the tests and benchmarks.
