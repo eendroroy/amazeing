@@ -91,6 +91,7 @@ presets and recording file names keep too.
    gets a little over twice the columns, to cover the same area.
    **Wrap** joins the grid's edges for square, hexagon and triangle grids: **Cylinder** joins left and right,
    **Torus** all four, so passages leave one edge and come back at the other ([wrapped grids](algorithms.md#wrapped-grids)).
+   Each passage across an edge has a short coloured bar on both sides; the two bars of one colour are its two ends.
    A size that cannot wrap is refused with a message, and generators that need a flat grid are greyed out.
 2. Choose a **Method**. The list is grouped, and those that cannot work on the grid are greyed, with the reason:
 
@@ -344,6 +345,7 @@ The view panel holds these, in four sections:
   **Light**; `custom`, when you start with `--colors`, leads its group. With a light theme the panels and menus turn
   light too. [Themes](themes.md) shows each one.
 - **Walls ▸ Perimeter** draws the maze's border.
+- **Walls ▸ Seam marks** shows or hides the coloured bars that pair up passages across a [wrapped grid](algorithms.md#wrapped-grids)'s edges; it is off for a flat grid, shown by default, kept in presets, and the SVG, PNG and GIF exports follow it.
 - **Walls ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
   theme's wall colour; wall cells are left out. Clicks still pick cells, wall cells included. The SVG, GIF and PNG
   exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 in the

@@ -140,6 +140,7 @@ Draws a maze as a picture. The extension of `--output` picks the format: `.svg` 
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | Ends of a shortest route to draw; they go together |
 | `--thin-walls` | Draw passages as cells grown until they meet, leave wall cells out, and draw walls as lines |
 | `--wall-width <PIXELS>` | How thick thin walls are, from 0.5 to 10 (default 3); needs `--thin-walls` |
+| `--no-seam-marks` | Leave out the coloured bars that pair up passages across a [wrapped grid](algorithms.md#wrapped-grids)'s edges |
 | `--effects <EFFECTS>` | Effects to draw into a GIF, comma-separated (see below); only with a `.gif` output |
 | `--strength <AMOUNT>` | How far the effects reach and how strong they are, from 0.5 to 2.0 (default 1); needs `--effects` |
 

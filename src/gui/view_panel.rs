@@ -182,6 +182,13 @@ impl App {
             ui.checkbox(&mut self.style.thin_walls, "Thin walls")
                 .on_hover_text("Draw passages as cells and walls as lines between them");
         });
+        let wrapped = self
+            .session
+            .as_ref()
+            .is_some_and(|s| s.canvas.maze.wrap() != crate::maze::Wrap::None);
+        ui.add_enabled(wrapped, egui::Checkbox::new(&mut self.style.seam_marks, "Seam marks"))
+            .on_hover_text("Mark each passage across a wrapped grid's edges, a colour per passage, on both sides")
+            .on_disabled_hover_text("Only a wrapped grid has seams");
         ui.add_enabled(
             self.style.thin_walls,
             egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)

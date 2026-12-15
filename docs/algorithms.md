@@ -36,8 +36,9 @@ edge as a neighbour, so passages leave one side and come back on the other. A to
   wrapped one.
 - Distances on the plane say nothing across a joined edge, so only `dijkstra`, `auto`, `geometric` and `landmarks`
   are safe there; `auto` and `geometric` count steps, as `dijkstra` does.
-- Thin walls stay open where a passage crosses the edge, and the drawing does not repeat across it: a passage over the
-  seam shows as open cells on both edges.
+- Thin walls stay open where a passage crosses the edge. Each such passage is marked by a short coloured bar across
+  the edge on both sides, one colour per passage, so the two openings that lead into each other match; the window,
+  SVG, PNG and GIF exports all show them, unless **Seam marks** is off (`export --no-seam-marks`). The drawing itself does not repeat across the edge.
 
 ## Generators
 

@@ -135,6 +135,7 @@ calm\:"Calm\: keeps the effects that only change colours and leaves out the ripp
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '--thin-walls[Draw passages as cells and walls as lines between them]' \
+'--no-seam-marks[Leave out the bars that mark passages across a wrapped grid'\''s joined edges]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':maze -- Maze file to draw:_files' \

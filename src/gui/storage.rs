@@ -122,6 +122,7 @@ impl App {
         let look = crate::svg::Look {
             zoom: 1.0,
             perimeter: self.style.show_perimeter,
+            seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
             wall_width: self.style.wall_width,
         };
@@ -147,6 +148,7 @@ impl App {
             return;
         }
         let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
+        let seam_marks = self.style.seam_marks;
         let (thin_walls, wall_width) = (self.style.thin_walls, self.style.wall_width);
         let lanes = self.race.as_ref().map(Race::lane_options);
         let (options, done) = (self.forms.solve.options(), self.snapshot.saved.0.clone());
@@ -159,6 +161,7 @@ impl App {
                 // Lanes side by side share the width one maze would have.
                 zoom: (gif_zoom(&maze) / columns as f32).max(0.1),
                 perimeter,
+                seam_marks,
                 thin_walls,
                 wall_width,
                 frames: 200,
@@ -194,6 +197,7 @@ impl App {
                 scheme: &scheme,
                 zoom: gif_zoom(&maze),
                 perimeter,
+                seam_marks: false,
                 thin_walls: false,
                 wall_width: 0.0,
                 frames: 200,
@@ -347,6 +351,7 @@ impl App {
             effect_strength: self.style.effect_strength,
             speed: self.forms.speed,
             perimeter: self.style.show_perimeter,
+            seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
             wall_width: self.style.wall_width,
         }
@@ -374,6 +379,7 @@ impl App {
                 self.style.effect_strength = look.effect_strength;
                 self.forms.speed = look.speed;
                 self.style.show_perimeter = look.perimeter;
+                self.style.seam_marks = look.seam_marks;
                 self.style.thin_walls = look.thin_walls;
                 self.style.wall_width = look.wall_width;
                 self.prompts.error = None;

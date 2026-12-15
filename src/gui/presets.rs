@@ -23,8 +23,13 @@ pub(super) struct Look {
     pub(super) effect_strength: f32,
     pub(super) speed: f32,
     pub(super) perimeter: bool,
+    pub(super) seam_marks: bool,
     pub(super) thin_walls: bool,
     pub(super) wall_width: f32,
+}
+
+fn shown() -> bool {
+    true
 }
 
 #[derive(Serialize, Deserialize)]
@@ -63,6 +68,9 @@ struct Preset {
     effect_strength: Option<f32>,
     speed: f32,
     perimeter: bool,
+    // Missing from presets saved before wrapped grids: shown.
+    #[serde(default = "shown")]
+    seam_marks: bool,
     // Missing from presets saved before thin walls.
     #[serde(default)]
     thin_walls: bool,
@@ -198,6 +206,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         effect_strength: Some(look.effect_strength),
         speed: look.speed,
         perimeter: look.perimeter,
+        seam_marks: look.seam_marks,
         thin_walls: look.thin_walls,
         wall_width: look.wall_width,
         seed: create.seed,
@@ -281,6 +290,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
             .unwrap_or(1.0),
         speed: if preset.speed.is_finite() { preset.speed } else { 200.0 },
         perimeter: preset.perimeter,
+        seam_marks: preset.seam_marks,
         thin_walls: preset.thin_walls,
         wall_width: if WALL_WIDTHS.contains(&preset.wall_width) {
             preset.wall_width
@@ -337,6 +347,7 @@ mod tests {
             effect_strength: 1.5,
             speed: 50.0,
             perimeter: true,
+            seam_marks: false,
             thin_walls: true,
             wall_width: 6.5,
         };
@@ -367,6 +378,7 @@ mod tests {
         assert_eq!((create_old.seed, create_old.keep_seed), (0, false));
         assert_eq!((solve_read.solver, solve_read.all_paths), (SolverKind::GreedyBestFirst, true));
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment-night", 50.0, true));
+        assert!(!look_read.seam_marks, "hidden seam marks are kept");
         assert_eq!(look_read.effects, look.effects);
         assert!(saved.contains("effects = [\"torch\", \"trail\", \"flow\", \"calm\"]"), "{saved}");
         let with_effects = |names: &str| -> String {

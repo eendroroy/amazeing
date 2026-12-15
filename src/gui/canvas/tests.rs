@@ -128,6 +128,7 @@ fn view() -> View {
         locked: false,
         margin: None,
         perimeter: false,
+        seam_marks: true,
         thin_walls: true,
         wall_width: walls::WALL_WIDTH,
         painting: false,

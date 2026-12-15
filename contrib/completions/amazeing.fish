@@ -221,6 +221,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l start -d 'Z
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l goal -d 'Zero-based ROW,COL cell to reach' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l thin-walls -d 'Draw passages as cells and walls as lines between them'
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l no-seam-marks -d 'Leave out the bars that mark passages across a wrapped grid\'s joined edges'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export help" -f -a "build" -d 'Open the window on Build'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export help" -f -a "solve" -d 'Open the window on Solve'

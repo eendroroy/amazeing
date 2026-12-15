@@ -39,6 +39,19 @@ impl Canvas {
     }
 
     /// Where a point of the maze is on screen.
+    /// Marks each passage across a joined edge with a bar on both sides, a colour per passage,
+    /// so the two openings that lead into each other can be matched.
+    pub(super) fn draw_seam_stubs(&self, painter: &egui::Painter, origin: Pos2) {
+        for stub in crate::geometry::centres::seam_stubs(&self.maze, &self.polygons) {
+            let rgb = crate::geometry::centres::pair_color(stub.pair);
+            let paint = Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
+            let (from, to) = (self.to_screen(origin, stub.from), self.to_screen(origin, stub.to));
+            let width = ((to - from).length() * 0.45).clamp(1.5, 8.0);
+            painter.line_segment([from, to], egui::Stroke::new(width, paint));
+            painter.circle_filled(to, width * 0.8, paint);
+        }
+    }
+
     pub(super) fn to_screen(&self, origin: Pos2, (x, y): Point) -> Pos2 {
         origin + self.view.offset + vec2(x, y) * self.view.scale
     }

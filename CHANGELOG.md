@@ -18,8 +18,10 @@
 - Tests that open mangled maze files, random maze codes and presets with extreme values on every shape: each is
   refused with a message or opens, draws and solves.
 - **Wrap**: square, hexagon and triangle grids can join their left and right edges (a cylinder) or all four (a torus),
-  from the Build form's **Wrap**, `build --wrap` and `generate --wrap`. Passages cross the seam; thin walls stay open
-  there and play and turn counts take the short way round. The maze file keeps `wrap=` beside the shape, and maze codes
+  from the Build form's **Wrap**, `build --wrap` and `generate --wrap`. Passages cross the seam, each marked on both edges by a short bar in a
+  colour of its own, in the window and in SVG, PNG and GIF exports (**View ▸ Seam marks** or
+  `export --no-seam-marks` hides them); thin walls stay open there, and play and turn counts
+  take the short way round. The maze file keeps `wrap=` beside the shape, and maze codes
   and presets keep it. Generators with a limit (the room generators, such as binary tree and sidewinder, and the
   labyrinths) are greyed out on a wrapped one, and only heuristics that count steps (`dijkstra`, `auto`, `geometric`,
   `landmarks`) are safe there; `auto` and `geometric` fall back to `dijkstra`.

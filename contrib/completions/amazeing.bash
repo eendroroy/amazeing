@@ -139,7 +139,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__export)
-            opts="-o -C -h --output --thin-walls --wall-width --effects --strength --start --goal --colors --help"
+            opts="-o -C -h --output --thin-walls --wall-width --no-seam-marks --effects --strength --start --goal --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

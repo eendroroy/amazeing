@@ -205,6 +205,10 @@ pub struct ExportArgs {
     #[clap(long, value_name = "PIXELS", default_value_t = 3.0, value_parser = wall_width, requires = "thin_walls")]
     pub wall_width: f32,
 
+    /// Leave out the bars that mark passages across a wrapped grid's joined edges
+    #[clap(long)]
+    pub no_seam_marks: bool,
+
     /// Effects to draw into a GIF, comma-separated: torch, ripple (as colour), trail, reveal, flow, frontier,
     /// backtrack, beacon, calm; pop moves cells and is left out
     #[clap(long, value_enum, value_delimiter = ',', value_name = "EFFECTS")]

@@ -33,6 +33,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
             scheme: &scheme,
             zoom: ZOOM,
             perimeter: false,
+            seam_marks: !args.no_seam_marks,
             thin_walls: args.thin_walls,
             wall_width: args.wall_width,
             frames: FRAMES,
@@ -59,6 +60,9 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     let written = if format == Format::Png {
         let mut painter =
             Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM).unwrap_or_else(|error| exit_with(&error));
+        if !args.no_seam_marks {
+            painter = painter.with_seam_stubs(&maze);
+        }
         if args.thin_walls {
             painter = painter.with_thin_walls(&maze, scheme.color_block, args.wall_width);
         }
@@ -74,6 +78,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
         let look = Look {
             zoom: ZOOM,
             perimeter: false,
+            seam_marks: !args.no_seam_marks,
             thin_walls: args.thin_walls,
             wall_width: args.wall_width,
         };

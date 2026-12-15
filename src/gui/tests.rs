@@ -365,6 +365,7 @@ fn a_race_starts_draws_and_closes_with_its_maze() {
     assert_eq!(app.race.as_ref().unwrap().lanes.len(), 4);
     let view = canvas::View {
         perimeter: true,
+        seam_marks: true,
         thin_walls: true,
         wall_width: crate::geometry::walls::WALL_WIDTH,
         painting: false,
@@ -408,6 +409,7 @@ fn an_overlay_replaces_the_lanes_once_a_race_ends_and_follows_its_solver() {
     assert_eq!(race.overlay.as_ref().map(|overlay| race.lanes[overlay.with].contender.solver), Some(SolverKind::AStar));
     let view = canvas::View {
         perimeter: true,
+        seam_marks: true,
         thin_walls: false,
         wall_width: crate::geometry::walls::WALL_WIDTH,
         painting: false,

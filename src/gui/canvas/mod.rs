@@ -55,6 +55,8 @@ pub(super) struct Pointed {
 #[derive(Clone)]
 pub(super) struct View {
     pub(super) perimeter: bool,
+    /// Bars marking passages across a wrapped grid's joined edges.
+    pub(super) seam_marks: bool,
     /// Passages drawn grown until they meet, and walls as lines.
     pub(super) thin_walls: bool,
     /// How thick thin walls are, in maze units.
@@ -812,6 +814,9 @@ impl Canvas {
         }));
         if let Some(walls) = self.walls_shape(area.min, options, lit.as_ref()) {
             painter.add(Shape::Mesh(walls));
+        }
+        if options.seam_marks {
+            self.draw_seam_stubs(&painter, area.min);
         }
         if options.perimeter {
             let inset = Vec2::splat(perimeter_inset(1.0));

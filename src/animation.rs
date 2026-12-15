@@ -25,6 +25,8 @@ pub(crate) struct Style<'a> {
     pub(crate) scheme: &'a ColorScheme,
     pub(crate) zoom: f32,
     pub(crate) perimeter: bool,
+    /// Bars marking passages across a wrapped grid's joined edges.
+    pub(crate) seam_marks: bool,
     pub(crate) thin_walls: bool,
     /// How thick thin walls are, in pixels at zoom 1.
     pub(crate) wall_width: f32,
@@ -474,6 +476,9 @@ fn lanes_gif(
 ) -> Result<(), String> {
     let scheme = style.scheme;
     let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?;
+    if style.seam_marks {
+        painter = painter.with_seam_stubs(maze);
+    }
     if style.thin_walls {
         painter = painter.with_thin_walls(maze, scheme.color_block, style.wall_width);
     }
@@ -711,6 +716,7 @@ mod tests {
             scheme: &scheme,
             zoom: 0.25,
             perimeter: false,
+            seam_marks: false,
             thin_walls: false,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             frames: 8,
@@ -767,6 +773,7 @@ mod tests {
             scheme: &scheme,
             zoom: 0.25,
             perimeter: true,
+            seam_marks: true,
             thin_walls: false,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             frames: 6,
@@ -877,6 +884,7 @@ mod tests {
                 scheme: &scheme,
                 zoom: 0.5,
                 perimeter: false,
+                seam_marks: false,
                 thin_walls: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 frames: 40,
@@ -958,6 +966,7 @@ mod tests {
                 scheme: &scheme,
                 zoom: 0.5,
                 perimeter: false,
+                seam_marks: false,
                 thin_walls: true,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 frames: 20,
@@ -999,6 +1008,7 @@ mod tests {
                 scheme: &scheme,
                 zoom: 0.5,
                 perimeter: false,
+                seam_marks: false,
                 thin_walls: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 frames: 20,

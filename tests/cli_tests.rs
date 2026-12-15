@@ -242,6 +242,16 @@ fn generate_wraps_a_grid_and_report_solves_it() {
     let reported = folder.run(&["report", "a.maze", "--start", "4,4", "--goal", &goal, "--solver", "a-star"]);
     assert!(reported.status.success(), "{}", text(&reported.stderr));
     assert!(!text(&reported.stderr).contains("overestimate"), "auto is safe on a torus");
+    // Exports mark passages over the seam, unless told not to.
+    assert!(folder.run(&["export", "a.maze", "-o", "a.svg"]).status.success());
+    assert!(folder.read("a.svg").contains("<line "));
+    assert!(
+        folder
+            .run(&["export", "a.maze", "--no-seam-marks", "-o", "b.svg"])
+            .status
+            .success()
+    );
+    assert!(!folder.read("b.svg").contains("<line "));
     let refused = run("circular", "both");
     assert!(!refused.status.success() && text(&refused.stderr).contains("--wrap both"));
     let binary = folder.run(&[

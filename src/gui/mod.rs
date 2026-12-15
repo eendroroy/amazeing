@@ -329,6 +329,8 @@ struct Style {
     /// How large and strong the effects are; 1 is as designed.
     effect_strength: f32,
     show_perimeter: bool,
+    /// Bars marking passages across a wrapped grid's joined edges.
+    seam_marks: bool,
     /// Passages drawn as cells and walls as lines between them.
     thin_walls: bool,
     /// How thick thin walls are, in pixels at zoom 1.
@@ -465,6 +467,7 @@ impl App {
                 effects_mode: launch_effects(),
                 effect_strength: 1.0,
                 show_perimeter: false,
+                seam_marks: true,
                 thin_walls: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 // A phone's settings start folded, so the maze gets the screen.
@@ -830,6 +833,7 @@ impl App {
         let (effects, light) = self.lighting();
         let view = canvas::View {
             perimeter: self.style.show_perimeter,
+            seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
             wall_width: self.style.wall_width,
             painting: self.drags_cells(),

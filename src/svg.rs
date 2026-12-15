@@ -2,8 +2,9 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::Heat;
+use crate::geometry::centres::{Stub, pair_color, seam_stubs};
 use crate::geometry::walls::{WALL_WIDTH, maze_walls, outlines};
-use crate::geometry::{corner_samples, factory_for, perimeter_inset, rounded};
+use crate::geometry::{Point, corner_samples, factory_for, perimeter_inset, rounded};
 use crate::maze::{BLOCK, Maze, Node, OPEN, Terrain};
 use std::fmt::Write;
 
@@ -56,6 +57,8 @@ pub(crate) fn cell_colors(maze: &Maze, scheme: &ColorScheme, path: &[Node], heat
 pub(crate) struct Look {
     pub(crate) zoom: f32,
     pub(crate) perimeter: bool,
+    /// Bars marking passages across a wrapped grid's joined edges.
+    pub(crate) seam_marks: bool,
     /// Passages grown until they meet, wall cells left out, and walls drawn as lines.
     pub(crate) thin_walls: bool,
     /// How thick thin walls are, in pixels at zoom 1.
@@ -67,6 +70,7 @@ impl Default for Look {
         Self {
             zoom: 1.0,
             perimeter: false,
+            seam_marks: true,
             thin_walls: false,
             wall_width: WALL_WIDTH,
         }
@@ -79,6 +83,7 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
     let Look {
         zoom,
         perimeter,
+        seam_marks,
         thin_walls,
         wall_width,
     } = look;
@@ -127,6 +132,23 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
                 wall_width * zoom
             );
         }
+    }
+    // Each passage across a joined edge gets a bar on both sides, in a colour of its own.
+    let polygons: Vec<Vec<Point>> = (0..maze.rows() * maze.cols())
+        .map(|i| factory.polygon_in(i / maze.cols(), i % maze.cols(), maze.rows(), maze.cols()))
+        .collect();
+    let stubs = if seam_marks { seam_stubs(maze, &polygons) } else { vec![] };
+    for Stub { pair, from, to } in stubs {
+        let width = ((to.0 - from.0).hypot(to.1 - from.1) * 0.45).max(1.0);
+        let _ = writeln!(
+            svg,
+            "<line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#{:06x}\" stroke-width=\"{width:.2}\" stroke-linecap=\"round\"/>",
+            from.0,
+            from.1,
+            to.0,
+            to.1,
+            pair_color(pair)
+        );
     }
     if perimeter {
         let inset = perimeter_inset(zoom);
@@ -188,6 +210,7 @@ mod tests {
 
             let look = Look {
                 perimeter: true,
+                seam_marks: true,
                 ..Look::default()
             };
             let svg = to_svg(&maze, &scheme, look, &path, &vec![]);
@@ -226,5 +249,24 @@ mod tests {
         assert_eq!(svg.matches(&format!("{:06x}", scheme.color_heat_high)).count(), 2);
         assert_eq!(svg.matches(&format!("{:06x}", scheme.color_heat_low)).count(), 0);
         assert_eq!(blend(0x000000, 0xff8000, 128), 0x804000);
+    }
+
+    #[test]
+    fn passages_across_a_joined_edge_are_marked_in_matching_colours() {
+        let mut maze =
+            crate::engine::wrapped_blank(UnitShape::Square, 5, 6, crate::maze::Wrap::Horizontal, 1.0).unwrap();
+        maze.data.iter_mut().flatten().for_each(|cell| *cell = OPEN);
+        let svg = to_svg(&maze, &ColorScheme::default(), Look::default(), &[], &vec![]);
+        // Five rows cross the edge, each marked on both sides.
+        assert_eq!(svg.matches("<line ").count(), 10);
+        assert_eq!(svg.matches(&format!("stroke=\"#{:06x}\"", pair_color(0))).count(), 2);
+        let hidden = Look {
+            seam_marks: false,
+            ..Look::default()
+        };
+        assert!(!to_svg(&maze, &ColorScheme::default(), hidden, &[], &vec![]).contains("<line "));
+        let flat =
+            to_svg(&Maze::new(UnitShape::Square, 5, 6, OPEN), &ColorScheme::default(), Look::default(), &[], &vec![]);
+        assert!(!flat.contains("<line "));
     }
 }

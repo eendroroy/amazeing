@@ -95,6 +95,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --thin-walls 'Draw passages as cells and walls as lines between them'
+            cand --no-seam-marks 'Leave out the bars that mark passages across a wrapped grid''s joined edges'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
         }

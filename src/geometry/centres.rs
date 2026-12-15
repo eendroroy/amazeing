@@ -89,6 +89,83 @@ impl Centres {
     }
 }
 
+/// One side of a passage across a joined edge: a short bar across where the cell meets the edge,
+/// pointing straight out over it. Both sides of a passage share `pair`, so they can share a colour.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Stub {
+    pub(crate) pair: usize,
+    pub(crate) from: Point,
+    pub(crate) to: Point,
+}
+
+/// How long a stub is, as a share of the step between the two cells' centres.
+const STUB_REACH: f32 = 0.5;
+
+/// The stubs of every passage of `maze` that crosses a joined edge, from the cells' `polygons`.
+/// Pairs are numbered along the left edge, then the top.
+pub(crate) fn seam_stubs(maze: &Maze, polygons: &[Vec<Point>]) -> Vec<Stub> {
+    let wrap = maze.wrap();
+    if wrap == Wrap::None {
+        return vec![];
+    }
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let (seam, factory) = (Seam::of(maze, polygons), maze.factory());
+    let mid = |index: usize| centre(&polygons[index]);
+    // Every crossing has a cell in the first column or, on a torus, the first row.
+    let left = (0..rows).map(|row| (row, 0));
+    let top = (0..cols).filter(|_| wrap.rows()).map(|col| (0, col));
+    let mut seen = std::collections::HashSet::new();
+    let mut stubs = vec![];
+    for node in left.chain(top).filter_map(|(row, col)| factory.at(row, col)) {
+        if maze[node] != crate::maze::OPEN {
+            continue;
+        }
+        let here = node.row * cols + node.col;
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            let there = next.row * cols + next.col;
+            let (a, b) = (mid(here), mid(there));
+            let (dx, dy) = seam.fold(a, b);
+            let crosses = (a.0 + dx - b.0).abs() + (a.1 + dy - b.1).abs() > 0.01;
+            if !crosses || !seen.insert((here.min(there), here.max(there))) {
+                continue;
+            }
+            let pair = seen.len() - 1;
+            // Straight out across the edge crossed, however slanted the step itself is.
+            let (across, down) = ((a.0 + dx - b.0).abs() > 0.01, (a.1 + dy - b.1).abs() > 0.01);
+            let reach = dx.hypot(dy) * STUB_REACH;
+            for (from, (dx, dy)) in [(a, (dx, dy)), (b, seam.fold(b, a))] {
+                let edge = (from.0 + dx / 2.0, from.1 + dy / 2.0);
+                let out = (if across { dx.signum() } else { 0.0 }, if down { dy.signum() } else { 0.0 });
+                let length = out.0.hypot(out.1);
+                // Half inside, half out, so it shows even where the picture ends at the edge.
+                let half = (out.0 / length * reach / 2.0, out.1 / length * reach / 2.0);
+                let (from, to) = ((edge.0 - half.0, edge.1 - half.1), (edge.0 + half.0, edge.1 + half.1));
+                stubs.push(Stub { pair, from, to });
+            }
+        }
+    }
+    stubs
+}
+
+/// The colour of pair `pair`'s stubs, as `0xRRGGBB`: hues spread by the golden ratio, so pairs
+/// numbered close together differ, bright enough to read on light and dark themes.
+pub(crate) fn pair_color(pair: usize) -> u32 {
+    let hue = (pair as f32 * 0.618_034).fract() * 6.0;
+    let (value, saturation) = (0.9, 0.8);
+    let chroma = value * saturation;
+    let x = chroma * (1.0 - (hue % 2.0 - 1.0).abs());
+    let (r, g, b) = match hue as u32 {
+        0 => (chroma, x, 0.0),
+        1 => (x, chroma, 0.0),
+        2 => (0.0, chroma, x),
+        3 => (0.0, x, chroma),
+        4 => (x, 0.0, chroma),
+        _ => (chroma, 0.0, x),
+    };
+    let byte = |channel: f32| ((channel + value - chroma) * 255.0).round() as u32;
+    (byte(r) << 16) | (byte(g) << 8) | byte(b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,10 +174,54 @@ mod tests {
     use crate::maze::{OPEN, UnitShape};
     use std::f32::consts::PI;
 
+    fn contains(corners: &[Point], (x, y): Point) -> bool {
+        let mut inside = false;
+        for i in 0..corners.len() {
+            let ((ax, ay), (bx, by)) = (corners[i], corners[(i + 1) % corners.len()]);
+            if (ay > y) != (by > y) && x < ax + (y - ay) / (by - ay) * (bx - ax) {
+                inside = !inside;
+            }
+        }
+        inside
+    }
+
     fn open(shape: UnitShape, wrap: Wrap) -> Maze {
         let mut maze = wrapped_blank(shape, 8, 9, wrap, 1.0).unwrap();
         maze.data.iter_mut().flatten().for_each(|cell| *cell = OPEN);
         maze
+    }
+
+    #[test]
+    fn each_passage_over_the_seam_has_two_stubs_pointing_out() {
+        assert!(seam_stubs(&open(UnitShape::Square, Wrap::None), &[]).is_empty());
+        for shape in [UnitShape::Square, UnitShape::Hexagon, UnitShape::Triangle] {
+            for wrap in [Wrap::Horizontal, Wrap::Both] {
+                let maze = open(shape, wrap);
+                let (_, polygons) = cell_layout(shape, maze.rows(), maze.cols(), 1.0);
+                let stubs = seam_stubs(&maze, &polygons);
+                assert!(!stubs.is_empty() && stubs.len().is_multiple_of(2), "{shape} {wrap}");
+                for pair in stubs.chunks(2) {
+                    assert_eq!(pair[0].pair, pair[1].pair);
+                    for stub in pair {
+                        // Each reaches out past the grid's edge.
+                        // It starts beside the cell and ends in no cell at all.
+                        let within = |p: Point| polygons.iter().any(|corners| contains(corners, p));
+                        assert!(!within(stub.to), "{shape} {wrap} {stub:?}");
+                        let step = (stub.to.0 - stub.from.0).hypot(stub.to.1 - stub.from.1);
+                        assert!(step > 1.0, "{shape} {wrap} {stub:?}");
+                    }
+                }
+            }
+        }
+        // A closed cell has no passage to mark.
+        let mut maze = open(UnitShape::Square, Wrap::Horizontal);
+        let (_, polygons) = cell_layout(UnitShape::Square, maze.rows(), maze.cols(), 1.0);
+        let before = seam_stubs(&maze, &polygons).len();
+        maze.data[3][0] = crate::maze::BLOCK;
+        assert_eq!(seam_stubs(&maze, &polygons).len(), before - 2);
+        let colors: std::collections::HashSet<u32> = (0..12).map(pair_color).collect();
+        assert_eq!(colors.len(), 12, "neighbouring pairs differ");
+        assert_eq!(pair_color(0), 0xe52e2e);
     }
 
     #[test]

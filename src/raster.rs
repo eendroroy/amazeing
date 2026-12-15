@@ -1,5 +1,6 @@
 //! Maze pictures as pixels, drawn without a window.
 
+use crate::geometry::centres::{pair_color, seam_stubs};
 use crate::geometry::walls::{Segment, maze_walls, outlines};
 use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset, soften};
 use crate::maze::{Maze, OPEN, UnitShape};
@@ -78,6 +79,8 @@ pub(crate) struct Painter {
     polygons: Vec<Vec<Point>>,
     /// Set when walls are drawn thin.
     thin: Option<Thin>,
+    /// Bars marking passages across joined edges, with their colours, in sample coordinates.
+    stubs: Vec<(Point, Point, u32)>,
 }
 
 /// What a maze with thin walls adds to its picture, in sample coordinates.
@@ -124,6 +127,7 @@ impl Painter {
             cols,
             polygons,
             thin: None,
+            stubs: vec![],
         })
     }
 
@@ -141,6 +145,18 @@ impl Painter {
             width: (width * self.zoom).max(1.0) * SAMPLES as f32,
             color,
         });
+        self
+    }
+
+    /// Marks each of `maze`'s passages across a joined edge with a bar on both sides, a colour per
+    /// passage, as the window does.
+    pub(crate) fn with_seam_stubs(mut self, maze: &Maze) -> Self {
+        let (_, polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), self.zoom);
+        let scale = |(x, y): Point| (x * SAMPLES as f32, y * SAMPLES as f32);
+        self.stubs = seam_stubs(maze, &polygons)
+            .into_iter()
+            .map(|stub| (scale(stub.from), scale(stub.to), pair_color(stub.pair)))
+            .collect();
         self
     }
 
@@ -201,6 +217,10 @@ impl Painter {
                 let middle = ((a.0 + b.0) / 2.0 / samples, (a.1 + b.1) / 2.0 / samples);
                 fill(&mut large, &bar(a, b, thin.width), rgb(wall(middle, thin.color)));
             }
+        }
+        for &(from, to, color) in &self.stubs {
+            let width = (to.0 - from.0).hypot(to.1 - from.1) * 0.45;
+            fill(&mut large, &bar(from, to, width), rgb(color));
         }
         if let Some(color) = perimeter {
             let inset = perimeter_inset(self.zoom) * SAMPLES as f32;
@@ -335,5 +355,18 @@ mod tests {
             .collect();
         assert!(!reds.is_empty() && reds.iter().all(|&x| x < width / 2 + 4), "only walls on the left are red");
         assert!(painter.draw(&colors, 0, None).pixels().all(|pixel| *pixel != red));
+    }
+
+    #[test]
+    fn a_wrapped_maze_picture_shows_its_seam_marks() {
+        let mut maze = crate::engine::wrapped_blank(UnitShape::Square, 5, 6, crate::maze::Wrap::Both, 1.0).unwrap();
+        maze.data.iter_mut().flatten().for_each(|cell| *cell = OPEN);
+        let colors = vec![vec![0x00ff_ffff; 6]; 5];
+        let painter = Painter::new(UnitShape::Square, 5, 6, 1.0).unwrap();
+        let plain = painter.draw(&colors, 0, None);
+        let marked = painter.with_seam_stubs(&maze).draw(&colors, 0, None);
+        let first = rgb(pair_color(0));
+        assert!(!plain.pixels().any(|&p| p == first));
+        assert!(marked.pixels().any(|&p| p == first));
     }
 }
