@@ -41,12 +41,15 @@ everything else is internal.
 | `examples/` | `theme_previews`, which draws the theme previews in `docs/images/themes/` |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
+| `scripts/` | `check.sh`: the CI checks, run locally |
 | `web/` | The Trunk page; `trunk build --release` writes `web/dist` |
 
 ## Checks
 
 CI (`.github/workflows/ci.yml`) runs only when started by hand from GitHub, so run the same checks locally before
-committing:
+committing. `scripts/check.sh` runs them all, goes on past a failure and names every failed step at the end; it
+warns when the local clippy is older than the latest stable or the `wasm32-unknown-unknown` target is missing.
+`scripts/check.sh --fast` skips the tests and the benchmark run. Coverage stays a separate step. The script runs:
 
 ```sh
 cargo fmt --check
@@ -57,8 +60,8 @@ cargo bench --bench benchmarks -- --test
 cargo cov                      # lines must stay at 90% or more
 ```
 
-- CI installs the latest stable Rust. An older local toolchain can pass while CI fails on a new clippy lint; compare
-  `cargo clippy --version` with the current stable.
+- CI installs the latest stable Rust. An older local toolchain can pass while CI fails on a new clippy lint;
+  `scripts/check.sh` compares `cargo clippy --version` with the current stable (via `rustup check`).
 - Tests build with `opt-level = 2` (`[profile.test]`), since the suite runs every algorithm on every shape. Debug
   assertions and overflow checks stay on. Do not set `panic = "abort"`: playback relies on `catch_unwind`.
 - Run one test with `cargo test --lib NAME`.

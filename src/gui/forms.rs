@@ -371,7 +371,8 @@ impl CreateForm {
                         self.mask.clear();
                     }
                     // A long name is cut short to the room left, so it never widens the panel.
-                    ui.add(egui::Label::new(format!("Outline: {name}")).truncate()).on_hover_text(&path);
+                    ui.add(egui::Label::new(format!("Outline: {name}")).truncate())
+                        .on_hover_text(&path);
                 }
                 None => {
                     ui.weak("Outline");

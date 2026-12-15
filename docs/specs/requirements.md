@@ -199,7 +199,7 @@ line tool and a Rust library.
 | NFR-8 | **Safe**: no action discards unsaved work without asking. | Must | T |
 | NFR-9 | **Offline**: the app needs no network. | Must | D |
 | NFR-10 | **Portable**: it runs on macOS, Windows, Linux and current browsers. | Must | M |
-| NFR-11 | **Quality**: code passes `cargo clippy -- -D warnings` and the test suite. | Must | T |
+| NFR-11 | **Quality**: code passes `cargo fmt --check`, `cargo clippy -- -D warnings` for the native and browser builds, the test suite and a benchmark run; `scripts/check.sh` runs these as CI does and exits non-zero if any fails. | Must | T |
 | NFR-12 | **Documented**: user-facing changes are reflected in the guides and the changelog. | Should | D |
 
 ## 5. Traceability

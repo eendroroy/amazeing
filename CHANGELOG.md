@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `scripts/check.sh` runs the CI checks locally: format, clippy for the native and browser builds, tests and a
+  benchmark run, and names every step that failed. It warns when the local clippy is older than the latest stable.
+  `--fast` skips the tests and benchmarks.
+
 ## 0.14.5
 
 ### Added
