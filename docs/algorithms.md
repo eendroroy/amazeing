@@ -28,7 +28,7 @@ edge as a neighbour, so passages leave one side and come back on the other. A to
 
 - Columns wrap at any width of 4 or more. Rows wrap only in whole repeats of the shape's row pattern: 2 for hexagons
   and 4 for triangles, counted on the grid as laid out (triangles lay out about twice the rows asked for, and a torus
-  keeps the largest multiple of 4 below that), with at least 4 rows.
+  keeps the largest multiple of 4 below that), with at least 4 rows, and at least two repeats (8 rows of triangles).
 - On a flat grid every cell keeps its neighbours in the same order as before wrapping existed, so seeds keep their
   mazes.
 - Every generator with a limit in the [table below](#generators), such as the room generators (`binary-tree`,

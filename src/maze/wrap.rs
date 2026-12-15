@@ -63,12 +63,14 @@ impl Wrap {
             return Some(format!("a wrapped grid needs at least {LEAST_WRAPPED} columns"));
         }
         let period = Self::row_period(shape);
-        if self.rows() && (rows < LEAST_WRAPPED || !rows.is_multiple_of(period)) {
+        // At least two repeats, so the layout shows how far one reaches.
+        let least = LEAST_WRAPPED.max(2 * period);
+        if self.rows() && (rows < least || !rows.is_multiple_of(period)) {
             return Some(match period {
-                1 => format!("a grid wrapped top to bottom needs at least {LEAST_WRAPPED} rows"),
-                _ => format!(
-                    "a {shape} grid wrapped top to bottom needs a multiple of {period} rows, at least {LEAST_WRAPPED}"
-                ),
+                1 => format!("a grid wrapped top to bottom needs at least {least} rows"),
+                _ => {
+                    format!("a {shape} grid wrapped top to bottom needs a multiple of {period} rows, at least {least}")
+                }
             });
         }
         None
@@ -122,6 +124,8 @@ mod tests {
         assert_eq!(Wrap::Both.refusal(Hexagon, 8, 9), None);
         assert!(Wrap::Both.refusal(Triangle, 10, 9).is_some());
         assert_eq!(Wrap::Both.refusal(Triangle, 12, 9), None);
+        assert!(Wrap::Both.refusal(Triangle, 4, 9).is_some(), "one repeat does not show its own span");
+        assert_eq!(Wrap::Both.refusal(Triangle, 8, 9), None);
     }
 
     #[test]

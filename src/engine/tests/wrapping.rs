@@ -28,7 +28,7 @@ fn wrapped_grids_have_mutual_neighbours_and_no_edge() {
             assert_eq!(distinct.len(), next.len(), "{shape} {wrap} {node:?} has a neighbour twice");
             assert!(next.iter().all(|n| n.neighbours_iter(&shape).any(|back| back == node)), "{shape} {wrap}");
             // On a torus no cell lies on an edge; on a cylinder only the top and bottom rows do.
-            let inner = (1..maze.rows() - 1).contains(&row) && shape != UnitShape::Triangle;
+            let inner = (1..maze.rows() - 1).contains(&row);
             if wrap == Wrap::Both || inner {
                 assert_eq!(next.len(), shape.sides(node), "{shape} {wrap} {node:?} lies on an edge");
             }
@@ -141,6 +141,9 @@ fn a_bad_wrap_is_refused_and_a_hand_edited_one_ignored() {
     // Triangles lay out twice the rows, then keep whole repeats of four.
     let triangle = wrapped_blank(UnitShape::Triangle, 9, 9, Wrap::Both, 1.0).unwrap();
     assert_eq!((triangle.rows() % 4, triangle.wrap()), (0, Wrap::Both));
+    // Four rows asked lay out as seven, one repeat of four: too few; five lay out as nine, two repeats.
+    assert!(wrapped_blank(UnitShape::Triangle, 4, 9, Wrap::Both, 1.0).is_err());
+    assert!(wrapped_blank(UnitShape::Triangle, 5, 9, Wrap::Both, 1.0).is_ok());
     let mut maze = Maze::new(UnitShape::Hexagon, 7, 9, OPEN);
     for value in ["both", "sideways"] {
         maze.settings.insert("wrap".to_owned(), value.to_owned());
@@ -158,4 +161,70 @@ fn a_wrapped_maze_file_reads_back_wrapped() {
     let text = crate::file::maze_text(&maze);
     let back = crate::file::parse_maze(&text).unwrap();
     assert_eq!((back.wrap(), &back.data), (Wrap::Both, &maze.data));
+}
+
+/// Whether some open cell on a joined edge opens onto its neighbour across it.
+fn crosses_the_seam(maze: &Maze) -> bool {
+    let factory = maze.factory();
+    (0..maze.rows() * maze.cols())
+        .filter_map(|i| factory.at(i / maze.cols(), i % maze.cols()))
+        .filter(|&node| maze[node] == OPEN)
+        .any(|node| {
+            node.neighbours_open_iter(maze, &maze.unit_shape).any(|next| {
+                let across = node.col.abs_diff(next.col) > 1;
+                let down = maze.wrap() == Wrap::Both && node.row.abs_diff(next.row) > 1;
+                across || down
+            })
+        })
+}
+
+#[test]
+fn generators_carve_across_the_seam() {
+    for (shape, wrap) in WRAPPED {
+        for generator in [GeneratorKind::Dfs, GeneratorKind::Prim, GeneratorKind::Kruskal] {
+            let mut maze = wrapped_blank(shape, 12, 13, wrap, 1.0).unwrap();
+            let source = maze.factory().at(maze.rows() / 2, maze.cols() / 2).unwrap();
+            generate_maze(&mut maze, &[source], None, &generate_options(generator));
+            assert!(crosses_the_seam(&maze), "{shape} {wrap} {generator}");
+        }
+    }
+}
+
+#[test]
+fn every_solver_returns_on_open_and_looped_wrapped_grids() {
+    for (shape, wrap) in WRAPPED {
+        let mut open = wrapped_blank(shape, 8, 9, wrap, 1.0).unwrap();
+        open.data.iter_mut().flatten().for_each(|cell| *cell = OPEN);
+        let mut braided = wrapped_blank(shape, 8, 9, wrap, 1.0).unwrap();
+        let source = braided.factory().at(4, 4).unwrap();
+        let looped = GenerateOptions {
+            braid: 80,
+            max_extra_cycles: 6,
+            ..generate_options(GeneratorKind::Dfs)
+        };
+        generate_maze(&mut braided, &[source], None, &looped);
+        for (ground, maze) in [("open", &open), ("braided", &braided)] {
+            let factory = maze.factory();
+            let goal = (0..maze.rows() * maze.cols())
+                .rev()
+                .filter_map(|i| factory.at(i / maze.cols(), i % maze.cols()))
+                .find(|&node| maze[node] == OPEN && node != source)
+                .unwrap();
+            let shortest = solver::bfs(maze, source, goal, &mut None).len();
+            for &kind in SolverKind::value_variants() {
+                let case = format!("{shape} {wrap} {ground} {kind}");
+                let options = SolveOptions {
+                    heuristic: Heuristic::Auto,
+                    ..solve_options(kind)
+                };
+                let path = solve_maze(maze, source, goal, &options);
+                if !path.is_empty() {
+                    assert_route(maze, &path, source, goal, &case);
+                }
+                if matches!(kind, SolverKind::Bfs | SolverKind::AStar | SolverKind::Dijkstra) {
+                    assert_eq!(path.len(), shortest, "{case}");
+                }
+            }
+        }
+    }
 }

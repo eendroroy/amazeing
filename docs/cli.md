@@ -186,8 +186,10 @@ of rows and columns holds one repeat of the pattern, so the outline need not be 
 and `basketweave` cells that share part of an edge are neighbours. `circular`, `voronoi` and `penrose` do not offer the
 room-based generators, `cellular` or `mazectric`. The `voronoi` layout seed is separate from the generator's seed.
 
-The first line may carry settings after the name, as `name=value` words; they are kept when the maze is saved, and no
-release so far gives any of them a meaning. Each further line is a row of cells separated by spaces:
+The first line may carry settings after the name, as `name=value` words; they are kept when the maze is saved.
+`wrap=horizontal` or `wrap=both` makes a square, hexagon or triangle grid [wrap](algorithms.md#wrapped-grids), as
+`square wrap=both`; a value that is unknown or does not fit the shape and size opens the grid flat. No other setting
+has a meaning yet. Each further line is a row of cells separated by spaces:
 `1` open, `0` blocked, `-1` outside the maze. `2` (mud) and `3` (water) are open cells that cost 5 and 10 to
 enter; see [weighted terrain](terrain.md).
 

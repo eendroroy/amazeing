@@ -10,4 +10,4 @@ As a puzzle maker, I want a maze whose edges join, so that a walk can leave one 
 - Given a size that cannot wrap, or another shape, then I am told why, or Wrap is off.
 - When I share its maze code or save it, then the wrap goes with it.
 - From the command line, `build --wrap` and `generate --wrap` do the same.
-- Requirements: FR-MOD-9, FR-GEN-18.
+- Requirements: FR-MOD-9, FR-GEN-18, FR-CLI-9.

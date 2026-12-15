@@ -82,8 +82,8 @@ line tool and a Rust library.
 | FR-GEN-14 | While a build is watched, playing or paused, its settings lock: the Build form, **Generate**, presets, opening a maze or code, and the drawing tools are disabled, with the reason, until the build ends or **Reset**. A build drawn with **Generate** never locks them. | Should | T |
 | FR-GEN-15 | The app shows shapes, generators, solvers and heuristics by title (`Octagon Square`, `A Star`, `BFS`, `IDA Star`); the CLI, maze codes, presets and file names keep the ids. | Should | T |
 | FR-GEN-16 | A **Labyrinths** group offers historic labyrinths, each one path with no junctions from the edge to the centre: `classical` (square and circular grids), `chartres` (circular grids, 26 rings or more) and `roman` (square grids). Each says which shape and least size it needs when greyed out. A start off the path is joined to it by a short spur. | Should | T |
-| FR-GEN-18 | **Wrap** (None, Cylinder, Torus) on Build, enabled for square, hexagon and triangle grids, makes the new grid wrapped, refuses sizes that cannot wrap (fewer than 4 columns; on a torus fewer than 4 rows or not a whole row pattern) with a message, and goes into the maze code (`wrap=`) and presets. Generators that need a flat grid are greyed out with the reason. | Should | T |
 | FR-GEN-17 | **Difficulty** (Any, Easy, Medium, Hard, Expert) tries up to 32 seeds for a maze of that level from the start to the goal or farthest cell, keeps the closest with a notice when none reaches it, and puts the seed found in **Seed** and the maze code. It is off while **Keep** is ticked, and kept in presets. | Should | T |
+| FR-GEN-18 | **Wrap** (None, Cylinder, Torus) on Build, enabled for square, hexagon and triangle grids, makes the new grid wrapped, refuses sizes that cannot wrap (fewer than 4 columns; on a torus fewer than 4 rows or not a whole row pattern) with a message, and goes into the maze code (`wrap=`) and presets. Generators that need a flat grid are greyed out with the reason. | Should | T |
 
 ### 3.3 Drawing and editing
 
@@ -180,6 +180,7 @@ line tool and a Rust library.
 | FR-CLI-6 | Every command exits non-zero with a message for an invalid argument, an unreadable file, a closed cell, no route, or an output that is the maze itself. | Must | T |
 | FR-CLI-7 | Shell completions can be generated. | May | D |
 | FR-CLI-8 | `report` prints the difficulty; `generate --difficulty LEVEL` seeks a maze of that level and prints its seed and difficulty. | Should | T |
+| FR-CLI-9 | `build --wrap` and `generate --wrap` (`none`, `horizontal`, `both`) make a wrapped grid; `generate` refuses a shape or size that cannot wrap, and a generator that needs a flat grid, with the reason. | Should | T |
 
 ### 3.10 Browser version
 

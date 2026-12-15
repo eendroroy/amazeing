@@ -734,13 +734,13 @@ impl Canvas {
     pub(super) fn neighbours_reach(&self, node: Node) -> f32 {
         let index = node.row * self.maze.cols() + node.col;
         let middle = centre(&self.polygons[index]);
-        let far = self
-            .maze
-            .grid()
-            .neighbours(index)
-            .into_iter()
-            .flat_map(|cell| self.polygons[cell].iter());
-        far.map(|c| (c.0 - middle.0).hypot(c.1 - middle.1)).fold(0.0, f32::max) * self.view.scale
+        // A neighbour across a joined edge is drawn on the far side; it reaches as if beside.
+        let seam = crate::geometry::centres::Seam::of(&self.maze, &self.polygons);
+        let far = self.maze.grid().neighbours(index).into_iter().flat_map(|cell| {
+            let (dx, dy) = seam.shift(middle, centre(&self.polygons[cell]));
+            self.polygons[cell].iter().map(move |c| (c.0 + dx, c.1 + dy))
+        });
+        far.map(|c: Point| (c.0 - middle.0).hypot(c.1 - middle.1)).fold(0.0, f32::max) * self.view.scale
     }
 
     /// How far a cell reaches from its middle to its nearest side on screen, in points.

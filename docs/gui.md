@@ -154,6 +154,7 @@ those options that differ from their defaults and that the method uses:
 | `weighting=` | `forward` or `backward`, for methods that weigh cells |
 | `mix=` | For growing-tree and growing-forest, 0 to 100 |
 | `loops=`, `braid=`, `routes=`, `sparse=`, `terrain=` | Extra loops, braid, alternate routes, sparse, terrain |
+| `wrap=` | `horizontal` or `both`, for a [wrapped grid](algorithms.md#wrapped-grids); read before `start=` and `goal=`, which count the cells of the wrapped grid |
 
 **Copy** puts it on the clipboard to share. Edit it and **Update** appears; it or `Enter` makes the maze the code
 describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline, drawn walls, or edits since it

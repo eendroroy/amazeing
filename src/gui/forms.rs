@@ -330,7 +330,8 @@ impl CreateForm {
             .filter(|h| h.for_generators())
             .cloned()
             .collect();
-        heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, Some((self.shape, self.wrap)));
+        let ground = Some((self.shape, self.wrap_here()));
+        heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, ground);
     }
 
     /// The generator's own settings, under its picker: Jumble with a heuristic, Weighting with a
