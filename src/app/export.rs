@@ -65,6 +65,8 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
         }
         if args.thin_walls {
             painter = painter.with_thin_walls(&maze, scheme.color_block, args.wall_width);
+        } else {
+            painter = painter.with_bridges(&maze, scheme.color_block);
         }
         let colors = cell_colors(&maze, &scheme, &path, &vec![]);
         let perimeter = false.then_some(scheme.color_perimeter);

@@ -11,6 +11,8 @@ pub struct Maze {
     terrain: Vec<Terrain>,
     /// Named settings of the topology, kept with the maze in its file.
     pub settings: BTreeMap<String, String>,
+    /// Bridges, by (row, column), and the way the tunnel under each runs.
+    crossings: BTreeMap<(usize, usize), crate::maze::weave::Axis>,
 }
 
 impl Maze {
@@ -47,6 +49,14 @@ impl Maze {
         }
     }
 
+    pub(crate) fn crossings_map(&self) -> &BTreeMap<(usize, usize), crate::maze::weave::Axis> {
+        &self.crossings
+    }
+
+    pub(crate) fn crossings_mut(&mut self) -> &mut BTreeMap<(usize, usize), crate::maze::weave::Axis> {
+        &mut self.crossings
+    }
+
     /// `node` as this maze makes it, so its steps cross the maze's joined edges.
     pub fn own(&self, node: Node) -> Node {
         self.factory().at(node.row, node.col).unwrap_or(node)
@@ -68,6 +78,7 @@ impl Maze {
             data: vec![vec![default; cols]; rows],
             terrain: Vec::new(),
             settings: BTreeMap::new(),
+            crossings: BTreeMap::new(),
         }
     }
     pub fn new_void(unit_shape: UnitShape, rows: usize, cols: usize) -> Self {
@@ -80,6 +91,7 @@ impl Maze {
             data,
             terrain: Vec::new(),
             settings: BTreeMap::new(),
+            crossings: BTreeMap::new(),
         }
     }
 

@@ -89,6 +89,9 @@ struct Preset {
     /// Which edges of new grids join; missing from presets saved before it, and for none.
     #[serde(default)]
     wrap: Option<String>,
+    /// Share of straight passages woven under; missing from presets saved before it.
+    #[serde(default)]
+    weave: u8,
     /// The mask image itself, in hexadecimal, so a preset is complete on its own.
     #[serde(default)]
     mask_png: Option<String>,
@@ -214,6 +217,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         heatmap: solve.heatmap.as_ref().map(name_of),
         difficulty: create.difficulty.as_ref().map(name_of),
         wrap: (create.wrap != crate::maze::Wrap::None).then(|| name_of(&create.wrap)),
+        weave: create.weave,
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
     write_bytes(path, text.as_bytes()).map_err(|e| format!("could not save '{}': {e}", path.display()))
@@ -255,6 +259,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
             .transpose()
             .map_err(invalid)?
             .unwrap_or_default(),
+        weave: preset.weave.min(100),
     };
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,
@@ -321,6 +326,7 @@ mod tests {
             mix: 80,
             difficulty: Some(crate::engine::Level::Hard),
             wrap: crate::maze::Wrap::Both,
+            weave: 30,
             seed: u32::MAX,
             keep_seed: true,
             ..Default::default()

@@ -222,13 +222,29 @@ pub(crate) fn cell_walls(
 
 /// Every wall of the maze: the stretches of each open cell's outline that meet no open cell.
 pub(crate) fn maze_walls(maze: &Maze, outlines: &[Vec<Point>], zoom: f32) -> Vec<Segment> {
-    let grid = maze.grid();
     let cols = maze.cols();
     let open = |index: usize| maze.data[index / cols][index % cols] == OPEN && !outlines[index].is_empty();
     let seam = Seam::of(maze, outlines);
     (0..outlines.len())
         .filter(|&index| open(index))
-        .flat_map(|index| cell_walls(outlines, &grid.neighbours(index), index, open, &seam, zoom))
+        .flat_map(|index| cell_walls(outlines, &touching(maze, index), index, open, &seam, zoom))
+        .collect()
+}
+
+/// The cells beside `cell` that a step from it reaches directly: a bridge and the ends of the
+/// tunnel under it are beside each other, but walled off.
+pub(crate) fn touching(maze: &Maze, cell: usize) -> Vec<usize> {
+    let cols = maze.cols();
+    let neighbours = maze.grid().neighbours(cell);
+    let Some(node) = maze.factory().at(cell / cols, cell % cols) else {
+        return neighbours;
+    };
+    neighbours
+        .into_iter()
+        .filter(|&next| {
+            let beside = maze.factory().at(next / cols, next % cols);
+            beside.is_some_and(|beside| maze.step_through(node, beside) == Some(beside))
+        })
         .collect()
 }
 

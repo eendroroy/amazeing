@@ -28,6 +28,7 @@ fn both_generation_modes_apply_and_persist_sparse_cycles() {
         max_extra_cycles: 1,
         braid: 0,
         sparse: 0,
+        weave: 0,
         terrain: 0,
         mix: 50,
         ..generate_options(GeneratorKind::Bfs)
@@ -438,6 +439,7 @@ fn a_seed_repeats_the_maze_in_both_modes_on_every_shape() {
                 max_extra_cycles: 3,
                 braid: 25,
                 sparse: 0,
+                weave: 0,
                 terrain: 0,
                 mix: 50,
                 ..generate_options(generator)

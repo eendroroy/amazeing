@@ -12,7 +12,7 @@ use crate::gui::effects::{
 };
 use crate::maze::Terrain;
 use crate::maze::steps::SHOWN_DEPTH;
-use crate::maze::{Maze, Node, OPEN, Topology};
+use crate::maze::{Maze, Node, OPEN};
 use crate::raster::{Painter, rgb};
 use crate::svg::{cell_colors, on_ground};
 use image::codecs::gif::{GifEncoder, Repeat};
@@ -211,10 +211,20 @@ impl<'a> Lane<'a> {
         scheme: &'a ColorScheme,
     ) -> Self {
         let mut colors = cell_colors(maze, scheme, &[], &vec![]);
-        let (grid, cols) = (maze.grid(), maze.cols());
+        let (factory, cols) = (maze.factory(), maze.cols());
         let open = |cell: usize| maze.data[cell / cols][cell % cols] == OPEN;
+        // Tunnels taken, as the solvers take them.
         let neighbours: Vec<Vec<usize>> = (0..maze.rows() * cols)
-            .map(|cell| grid.neighbours(cell).into_iter().filter(|&next| open(next)).collect())
+            .map(|cell| {
+                let linked = factory
+                    .at(cell / cols, cell % cols)
+                    .into_iter()
+                    .flat_map(|node| maze.linked(node));
+                linked
+                    .map(|next| next.row * cols + next.col)
+                    .filter(|&next| open(next))
+                    .collect()
+            })
             .collect();
         let ends = [source.row * cols + source.col, destination.row * cols + destination.col];
         let halo = effects::halo(neighbours.len(), &ends, |cell| neighbours[cell].clone());
@@ -481,6 +491,8 @@ fn lanes_gif(
     }
     if style.thin_walls {
         painter = painter.with_thin_walls(maze, scheme.color_block, style.wall_width);
+    } else {
+        painter = painter.with_bridges(maze, scheme.color_block);
     }
     let perimeter = style.perimeter.then_some(scheme.color_perimeter);
     let total = runs.iter().map(|(steps, _)| steps.len()).max().unwrap_or(0);
@@ -621,9 +633,12 @@ pub(crate) fn generation_gif(
     pin(&mut finished, ends.0, ends.1);
     let total = steps.len();
     let count = total.min(style.frames).max(1);
+    // Bridges are laid once the maze is carved, so only the last frame shows them.
+    let woven = Painter::new(blank.unit_shape, blank.rows(), blank.cols(), style.zoom)?
+        .with_bridges(&made.maze, scheme.color_block);
     encode(path, count, |index| {
         if index == count {
-            return painter.draw(&finished, scheme.color_bg, perimeter);
+            return woven.draw(&finished, scheme.color_bg, perimeter);
         }
         for marks in &steps[group(total, count, index)] {
             for &(node, mark) in marks {
@@ -732,6 +747,7 @@ mod tests {
             max_extra_cycles: 0,
             braid: 0,
             sparse: 0,
+            weave: 0,
             terrain: 0,
             mix: 50,
             seed: 7,
@@ -789,6 +805,7 @@ mod tests {
             max_extra_cycles: 1,
             braid: 0,
             sparse: 0,
+            weave: 0,
             terrain: 0,
             mix: 50,
             seed: 4,
@@ -855,6 +872,7 @@ mod tests {
             max_extra_cycles: 1,
             braid: 0,
             sparse: 0,
+            weave: 0,
             terrain: 0,
             mix: 50,
             seed: 7,

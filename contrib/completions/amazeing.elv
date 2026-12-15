@@ -34,6 +34,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;build'= {
             cand --shape 'A cell shape, such as square, hexagon or deltoidal'
             cand --wrap 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle'
+            cand --weave 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)'
             cand --rows 'Rows of the area to cover'
             cand --cols 'Columns of the area to cover'
             cand --generator 'generator'
@@ -64,6 +65,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --output 'Maze file to write'
             cand --shape 'A cell shape, such as square, hexagon or deltoidal'
             cand --wrap 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle'
+            cand --weave 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)'
             cand --rows 'Rows of the area to cover'
             cand --cols 'Columns of the area to cover'
             cand --generator 'generator'

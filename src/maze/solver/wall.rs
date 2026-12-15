@@ -81,7 +81,8 @@ pub(crate) async fn wall_follower_impl(
         if !state_seen.insert((current, back)) {
             return Vec::new();
         }
-        let ring: Vec<Node> = current.neighbours_iter(&maze.unit_shape).collect();
+        // Tunnels take the place of the bridge they pass under.
+        let ring: Vec<Node> = maze.linked(current).collect();
         let start = back.and_then(|b| ring.iter().position(|n| *n == b)).unwrap_or(0);
         let next = (1..=ring.len())
             .map(|step| match hand {

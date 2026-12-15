@@ -553,8 +553,10 @@ pub fn thin(maze: &mut Maze, random: &mut Random, percent: u8, protected: &[Node
         .collect();
     let mut wanted = open.len() * usize::from(percent.min(100)) / 100;
     let is_tip = |maze: &Maze, node: Node| {
+        // A bridge stays: closing it would cut the tunnel under it.
         maze[node] == OPEN
             && !protected.contains(&node)
+            && maze.live(node).is_none()
             && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1
     };
     let mut tips: Vec<Node> = open.into_iter().filter(|&node| is_tip(maze, node)).collect();

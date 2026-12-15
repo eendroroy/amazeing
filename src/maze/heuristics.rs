@@ -115,15 +115,17 @@ impl Heuristic {
     }
 
     /// Whether the heuristic never overestimates on `maze`: as [`Heuristic::safe_on`] its shape,
-    /// except that across joined edges only those that measure steps (`dijkstra`, `landmarks`) or
-    /// fall back to them (`auto`, `geometric`) stay safe.
+    /// except that across joined edges, or through tunnels that cover two cells in a step, only
+    /// those that count steps (`dijkstra`, `landmarks`) or fall back to them (`auto`, `geometric`)
+    /// stay safe.
     pub fn safe_for(self, maze: &Maze) -> bool {
-        self.safe_with(&maze.unit_shape, maze.wrap())
+        self.safe_with(&maze.unit_shape, maze.wrap(), maze.is_woven())
     }
 
-    /// As [`Heuristic::safe_for`], for a grid of `shape` whose edges join as `wrap` says.
-    pub fn safe_with(self, shape: &UnitShape, wrap: crate::maze::Wrap) -> bool {
-        if wrap == crate::maze::Wrap::None {
+    /// As [`Heuristic::safe_for`], for a grid of `shape` whose edges join as `wrap` says, and that
+    /// has tunnels if `woven`.
+    pub fn safe_with(self, shape: &UnitShape, wrap: crate::maze::Wrap, woven: bool) -> bool {
+        if wrap == crate::maze::Wrap::None && !woven {
             self.safe_on(shape)
         } else {
             matches!(self, Heuristic::Dijkstra | Heuristic::Geometric | Heuristic::Auto | Heuristic::Landmarks)
@@ -136,7 +138,7 @@ impl Heuristic {
     pub fn estimate(self, maze: &Maze) -> Estimate {
         let plain = |heu: NodeHeuFn| Estimate(Kind::Plain(heu));
         // Distances on the plane say nothing across joined edges.
-        let wrapped = maze.wrap() != crate::maze::Wrap::None;
+        let wrapped = maze.wrap() != crate::maze::Wrap::None || maze.is_woven();
         match self {
             Heuristic::Geometric | Heuristic::Auto if wrapped => plain(dijkstra_heuristic),
             Heuristic::Manhattan => plain(manhattan_heuristic),

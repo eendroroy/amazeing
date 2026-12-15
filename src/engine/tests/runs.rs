@@ -101,6 +101,7 @@ fn every_algorithm_runs_on(shape: UnitShape) {
             max_extra_cycles: 0,
             braid: 0,
             sparse: 0,
+            weave: 0,
             terrain: 10,
             mix: 50,
             seed: 5,

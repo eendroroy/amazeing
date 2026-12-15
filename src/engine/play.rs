@@ -242,6 +242,7 @@ mod tests {
                 max_extra_cycles: 0,
                 braid: 0,
                 sparse: 0,
+                weave: 0,
                 terrain: 0,
                 mix: 50,
                 seed: 3,

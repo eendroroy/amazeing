@@ -265,7 +265,10 @@ impl Node {
     }
 
     pub fn neighbours_open_iter<'a>(self, maze: &'a Maze, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'a {
-        self.neighbours_iter(unit_shape).filter(move |node| maze[*node] == OPEN)
+        // Tunnels lead under bridges to the cell beyond.
+        self.neighbours_iter(unit_shape)
+            .filter_map(move |next| maze.step_through(self, next))
+            .filter(move |node| maze[*node] == OPEN)
     }
 
     pub fn neighbours_block_iter<'a>(self, maze: &'a Maze, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'a {

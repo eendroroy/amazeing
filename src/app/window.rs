@@ -48,6 +48,7 @@ fn prepare_build(args: BuildArgs) -> Prepared {
     let launch = BuildLaunch {
         shape: args.shape,
         wrap: args.wrap,
+        weave: args.weave,
         rows,
         cols,
         generator: args.generator,

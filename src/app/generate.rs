@@ -19,6 +19,11 @@ pub(super) fn run(args: GenerateArgs) {
     if let Some(reason) = args.generator.refusal(&maze, 1) {
         exit_with(&format!("--generator {} {reason}", args.generator));
     }
+    if args.weave > 0
+        && let Some(reason) = crate::maze::weave::refusal(&maze)
+    {
+        exit_with(&format!("--weave: {reason}"));
+    }
     let options = GenerateOptions {
         generator: args.generator,
         heuristic: Heuristic::Dijkstra,
@@ -27,6 +32,7 @@ pub(super) fn run(args: GenerateArgs) {
         max_extra_cycles: 0,
         braid: 0,
         sparse: 0,
+        weave: args.weave,
         terrain: 0,
         mix: 50,
         seed,

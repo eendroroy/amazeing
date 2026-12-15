@@ -25,11 +25,19 @@
   and presets keep it. Generators with a limit (the room generators, such as binary tree and sidewinder, and the
   labyrinths) are greyed out on a wrapped one, and only heuristics that count steps (`dijkstra`, `auto`, `geometric`,
   `landmarks`) are safe there; `auto` and `geometric` fall back to `dijkstra`.
+- **Weave**: on flat square grids passages cross over and under each other. Build's **Weave** slider,
+  `build --weave` and `generate --weave` lay tunnels under about that share of the places where one fits, after any
+  generator; a maze without loops keeps none. Solvers, play and effects step through tunnels; thin walls close the
+  bridge's sides, block walls get rails across it, in the window and in SVG, PNG and GIF exports. The maze file keeps
+  the bridges as `weave=` beside the shape (old files open unchanged); maze codes and presets keep the slider. Only
+  heuristics that count steps are safe on a woven maze, as on a wrapped one.
 
 ### Breaking
 
 - `Grid` and `NodeFactory` gained a public `wrap` field, so code that builds them field by field must name it; use
   `NodeFactory::new` or `Maze::factory`, which make nodes that step across a maze's joined edges.
+- `Heuristic::safe_with` takes a third argument, whether the maze has tunnels; `Heuristic::safe_for` reads it from
+  the maze.
 
 ## 0.14.5
 

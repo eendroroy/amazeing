@@ -61,6 +61,7 @@ line tool and a Rust library.
 | FR-MOD-7 | Built-in sample mazes are part of the program and listed in **File ▸ Library…**, however the app is started. | Should | M |
 | FR-MOD-8 | Files, maze codes and presets that name `octagon`, a shape through 0.14, open as `square`. | Should | T |
 | FR-MOD-9 | Square, hexagon and triangle grids may wrap: `wrap=horizontal` joins the left and right edges (a cylinder), `wrap=both` all four (a torus). Neighbours cross the joined edges; a flat grid keeps its neighbours in the same order, so seeds keep their mazes. A file whose `wrap=` is unknown or does not fit its shape and size opens flat. | Should | T |
+| FR-MOD-10 | Square flat grids may weave: a bridge cell carries one straight passage over, and a tunnel under it joins the cells on its two other sides as one step. Every step a solver, player or effect takes goes through tunnels, never from a bridge into its tunnel. A bridge stands while its cell is open. The maze file keeps bridges as `weave=row,col` plus `a` or `d`, split by `/`; old files open unchanged, and bridges that do not fit are left out. | Should | T |
 
 ### 3.2 Building mazes
 
@@ -84,6 +85,7 @@ line tool and a Rust library.
 | FR-GEN-16 | A **Labyrinths** group offers historic labyrinths, each one path with no junctions from the edge to the centre: `classical` (square and circular grids), `chartres` (circular grids, 26 rings or more) and `roman` (square grids). Each says which shape and least size it needs when greyed out. A start off the path is joined to it by a short spur. | Should | T |
 | FR-GEN-17 | **Difficulty** (Any, Easy, Medium, Hard, Expert) tries up to 32 seeds for a maze of that level from the start to the goal or farthest cell, keeps the closest with a notice when none reaches it, and puts the seed found in **Seed** and the maze code. It is off while **Keep** is ticked, and kept in presets. | Should | T |
 | FR-GEN-18 | **Wrap** (None, Cylinder, Torus) on Build, enabled for square, hexagon and triangle grids, makes the new grid wrapped, refuses sizes that cannot wrap (fewer than 4 columns; on a torus fewer than 4 rows or not a whole row pattern) with a message, and goes into the maze code (`wrap=`) and presets. Generators that need a flat grid are greyed out with the reason. Each passage across a joined edge is marked on both edges in a colour of its own, on screen and in exports. | Should | T |
+| FR-GEN-19 | **Weave** (0–100%) in Routes and loops, enabled for flat square grids, lays tunnels under about that share of the places where one fits, after any generator and before loops, braid and sparse. A maze without loops keeps none, nothing is cut apart, sources and the goal stay, and 0 leaves seeds' mazes unchanged. It goes into the maze code (`weave=`) and presets. | Should | T |
 
 ### 3.3 Drawing and editing
 
@@ -103,7 +105,7 @@ line tool and a Rust library.
 |---|---|---|---|
 | FR-SOL-1 | The user picks a solver from a grouped list of every solver in [Algorithms](../algorithms.md#solvers). | Must | T |
 | FR-SOL-2 | Entering **Solve** shows no route. **Solve** shows it at once; from then on it follows the ends and later changes to the settings until the tab is left. | Must | T |
-| FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. On a wrapped grid only `dijkstra`, `auto`, `geometric` and `landmarks` count as safe; `auto` and `geometric` count steps there. | Must | T |
+| FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. On a wrapped or woven grid only `dijkstra`, `auto`, `geometric` and `landmarks` count as safe; `auto` and `geometric` count steps there. | Must | T |
 | FR-SOL-4 | The default heuristic is `auto`, the strongest safe estimate for the shape. | Should | T |
 | FR-SOL-5 | Solvers that weigh terrain (`a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`, `jump-search`) find the cheapest route over mud and water. | Must | T |
 | FR-SOL-6 | Ends can be dragged with `F` (start) and `Shift`+`F` (goal). | May | T |
@@ -148,6 +150,7 @@ line tool and a Rust library.
 | FR-VIS-5 | `--colors` loads a custom scheme file, offered as the theme `custom`. | Should | T |
 | FR-VIS-6 | **Perimeter** draws the border; **Thin walls** draws walls as lines, 0.5 to 10 pixels thick, and stay open where a passage crosses a wrapped grid's joined edge. | Should | T |
 | FR-VIS-13 | **Seam marks**, on by default and enabled only for a wrapped grid, shows or hides a short coloured bar across the edge on both sides of each passage that crosses a joined edge, one colour per passage, so its two ends match. Presets keep it; exported SVG, PNG and solve GIFs follow it. | Should | T |
+| FR-VIS-14 | A bridge's sides that face its tunnel are closed: by wall lines with thin walls, by two rails across the bridge tile with block walls; on screen and in SVG, PNG and GIF exports. A watched build shows bridges once the maze is done. | Should | T |
 | FR-VIS-7 | **Fit** or `0` fits the maze to the window. Drag pans; scroll or pinch zooms. | Must | M |
 | FR-VIS-8 | The menu bar shows **File** and **Edit** on the left, **View**, **Fit** and **?** on the right, all as raised buttons. **View** stays pressed while the panel is open. | Should | M |
 | FR-VIS-9 | The status row shows maze facts, run facts and the cell under the pointer. The least useful pieces give way when space is short. | Should | T |
@@ -182,6 +185,7 @@ line tool and a Rust library.
 | FR-CLI-7 | Shell completions can be generated. | May | D |
 | FR-CLI-8 | `report` prints the difficulty; `generate --difficulty LEVEL` seeks a maze of that level and prints its seed and difficulty. | Should | T |
 | FR-CLI-9 | `build --wrap` and `generate --wrap` (`none`, `horizontal`, `both`) make a wrapped grid; `generate` refuses a shape or size that cannot wrap, and a generator that needs a flat grid, with the reason. | Should | T |
+| FR-CLI-10 | `build --weave` and `generate --weave` (0–100) lay tunnels; `generate` refuses a weave on a grid that is not flat and square, with the reason. | Should | T |
 
 ### 3.10 Browser version
 

@@ -248,12 +248,11 @@ impl Canvas {
             return;
         }
         self.thin = on.then(|| {
-            let grid = self.maze.grid();
             let outlines = walls::outlines(&self.maze, 1.0);
             Thin {
                 seam: crate::geometry::centres::Seam::of(&self.maze, &outlines),
                 outlines,
-                neighbours: (0..self.polygons.len()).map(|cell| grid.neighbours(cell)).collect(),
+                neighbours: (0..self.polygons.len()).map(|cell| walls::touching(&self.maze, cell)).collect(),
                 walls: vec![vec![]; self.polygons.len()],
             }
         });
@@ -387,18 +386,26 @@ impl Canvas {
         }
     }
 
+    /// The cells a step from `cell` reaches, tunnels taken, by index.
+    pub(super) fn links(&self, cell: usize) -> Vec<usize> {
+        let cols = self.maze.cols();
+        let Some(node) = self.maze.factory().at(cell / cols, cell % cols) else {
+            return vec![];
+        };
+        self.maze.linked(node).map(|next| next.row * cols + next.col).collect()
+    }
+
     /// How far each open cell lies from `start`, in steps through open cells, as a share of the
     /// farthest; NaN for the rest.
     fn distances_from(&self, start: Node) -> Vec<f32> {
         let cols = self.maze.cols();
         let open = |cell: usize| self.maze.data[cell / cols][cell % cols] != BLOCK;
-        let grid = self.maze.grid();
         let mut steps = vec![f32::NAN; self.marks.len()];
         let first = start.row * cols + start.col;
         steps[first] = 0.0;
         let mut queue = std::collections::VecDeque::from([first]);
         while let Some(cell) = queue.pop_front() {
-            for next in grid.neighbours(cell) {
+            for next in self.links(cell) {
                 if steps[next].is_nan() && open(next) {
                     steps[next] = steps[cell] + 1.0;
                     queue.push_back(next);
@@ -815,6 +822,7 @@ impl Canvas {
         if let Some(walls) = self.walls_shape(area.min, options, lit.as_ref()) {
             painter.add(Shape::Mesh(walls));
         }
+        self.draw_bridges(&painter, area.min);
         if options.seam_marks {
             self.draw_seam_stubs(&painter, area.min);
         }

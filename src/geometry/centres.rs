@@ -166,6 +166,50 @@ pub(crate) fn pair_color(pair: usize) -> u32 {
     (byte(r) << 16) | (byte(g) << 8) | byte(b)
 }
 
+/// How thick the lines across a bridge's sides are, as a share of a cell.
+pub(crate) const BRIDGE_WIDTH: f32 = 0.12;
+
+/// How far in from a bridge's sides its rails lie when walls are blocks, as a share of the way to
+/// its middle: the gaps between block cells would hide them on the sides.
+pub(crate) const BRIDGE_INSET: f32 = 0.3;
+
+/// The two sides of each standing bridge that face its tunnel, from the cells' `polygons` (or
+/// outlines), drawn as walls so the passage over the bridge reads as closed to the one under it;
+/// moved `inset` of the way toward the bridge's middle.
+pub(crate) fn bridge_sides(maze: &Maze, polygons: &[Vec<Point>], inset: f32) -> Vec<(Point, Point)> {
+    let cols = maze.cols();
+    let mut sides = vec![];
+    for (bridge, axis) in maze.crossings() {
+        if maze.live(bridge).is_none() {
+            continue;
+        }
+        let corners = &polygons[bridge.row * cols + bridge.col];
+        if corners.len() < 3 {
+            continue;
+        }
+        let middle = centre(corners);
+        let (dr, dc) = axis.step();
+        // The sides whose middles lie farthest along the tunnel, one each way.
+        for sign in [-1.0f32, 1.0] {
+            let toward = (dc as f32 * sign, dr as f32 * sign);
+            let side = (0..corners.len())
+                .map(|i| (corners[i], corners[(i + 1) % corners.len()]))
+                .max_by(|a, b| {
+                    let reach = |(p, q): &(Point, Point)| {
+                        ((p.0 + q.0) / 2.0 - middle.0) * toward.0 + ((p.1 + q.1) / 2.0 - middle.1) * toward.1
+                    };
+                    reach(a).total_cmp(&reach(b))
+                });
+            sides.extend(side.map(|(p, q)| {
+                let (mx, my) = ((p.0 + q.0) / 2.0, (p.1 + q.1) / 2.0);
+                let (dx, dy) = ((middle.0 - mx) * inset, (middle.1 - my) * inset);
+                ((p.0 + dx, p.1 + dy), (q.0 + dx, q.1 + dy))
+            }));
+        }
+    }
+    sides
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -52,6 +52,22 @@ impl Canvas {
         }
     }
 
+    /// Lines across the sides of each bridge that face the tunnel under it, when walls are blocks.
+    pub(super) fn draw_bridges(&self, painter: &egui::Painter, origin: Pos2) {
+        if self.thin.is_some() {
+            return;
+        }
+        let sides =
+            crate::geometry::centres::bridge_sides(&self.maze, &self.polygons, crate::geometry::centres::BRIDGE_INSET);
+        let Some(&(a, b)) = sides.first() else { return };
+        let cell = (b.0 - a.0).hypot(b.1 - a.1) * self.view.scale;
+        let stroke =
+            egui::Stroke::new((cell * crate::geometry::centres::BRIDGE_WIDTH).max(1.0), color(self.scheme.color_block));
+        for (from, to) in sides {
+            painter.line_segment([self.to_screen(origin, from), self.to_screen(origin, to)], stroke);
+        }
+    }
+
     pub(super) fn to_screen(&self, origin: Pos2, (x, y): Point) -> Pos2 {
         origin + self.view.offset + vec2(x, y) * self.view.scale
     }

@@ -1,6 +1,6 @@
 //! Maze pictures as pixels, drawn without a window.
 
-use crate::geometry::centres::{pair_color, seam_stubs};
+use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, bridge_sides, pair_color, seam_stubs};
 use crate::geometry::walls::{Segment, maze_walls, outlines};
 use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset, soften};
 use crate::maze::{Maze, OPEN, UnitShape};
@@ -81,6 +81,8 @@ pub(crate) struct Painter {
     thin: Option<Thin>,
     /// Bars marking passages across joined edges, with their colours, in sample coordinates.
     stubs: Vec<(Point, Point, u32)>,
+    /// Lines across the sides of bridges, with their width and colour, in sample coordinates.
+    bridges: Vec<(Point, Point, f32, u32)>,
 }
 
 /// What a maze with thin walls adds to its picture, in sample coordinates.
@@ -128,6 +130,7 @@ impl Painter {
             polygons,
             thin: None,
             stubs: vec![],
+            bridges: vec![],
         })
     }
 
@@ -156,6 +159,19 @@ impl Painter {
         self.stubs = seam_stubs(maze, &polygons)
             .into_iter()
             .map(|stub| (scale(stub.from), scale(stub.to), pair_color(stub.pair)))
+            .collect();
+        self
+    }
+
+    /// Closes off the sides of each of `maze`'s bridges that face the tunnel under it, in `color`,
+    /// as the window does when walls are blocks; thin walls close them off already.
+    pub(crate) fn with_bridges(mut self, maze: &Maze, color: u32) -> Self {
+        let (_, polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), self.zoom);
+        let scale = |(x, y): Point| (x * SAMPLES as f32, y * SAMPLES as f32);
+        let width = self.cell_size() * BRIDGE_WIDTH * SAMPLES as f32;
+        self.bridges = bridge_sides(maze, &polygons, BRIDGE_INSET)
+            .into_iter()
+            .map(|(from, to)| (scale(from), scale(to), width.max(SAMPLES as f32), color))
             .collect();
         self
     }
@@ -217,6 +233,9 @@ impl Painter {
                 let middle = ((a.0 + b.0) / 2.0 / samples, (a.1 + b.1) / 2.0 / samples);
                 fill(&mut large, &bar(a, b, thin.width), rgb(wall(middle, thin.color)));
             }
+        }
+        for &(from, to, width, color) in &self.bridges {
+            fill(&mut large, &bar(from, to, width), rgb(color));
         }
         for &(from, to, color) in &self.stubs {
             let width = (to.0 - from.0).hypot(to.1 - from.1) * 0.45;

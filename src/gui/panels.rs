@@ -538,7 +538,10 @@ impl App {
     }
 
     pub(super) fn solve_tab(&mut self, ui: &mut egui::Ui) {
-        let shape = self.session.as_ref().map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap()));
+        let shape = self
+            .session
+            .as_ref()
+            .map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap(), s.canvas.maze.is_woven()));
         let mut changed = self.forms.solve.solver_ui(ui, shape);
         let mut removed = None;
         for (index, contender) in self.forms.compare.iter_mut().enumerate() {

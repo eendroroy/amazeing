@@ -143,6 +143,8 @@ pub(super) struct CreateForm {
     pub(super) difficulty: Option<Level>,
     /// Which edges of new grids join.
     pub(super) wrap: Wrap,
+    /// Percentage of straight passages a tunnel is laid under, on flat square grids.
+    pub(super) weave: u8,
 }
 
 impl Default for CreateForm {
@@ -159,6 +161,7 @@ impl Default for CreateForm {
             braid: 0,
             alternates: 0,
             sparse: 0,
+            weave: 0,
             terrain: 0,
             mix: 50,
             seed: 0,
@@ -181,6 +184,7 @@ impl CreateForm {
             max_extra_cycles: self.extra_cycles,
             braid: self.braid,
             sparse: self.sparse,
+            weave: self.weave_here(),
             terrain: self.terrain,
             mix: self.mix,
             seed: self.seed,
@@ -272,6 +276,15 @@ impl CreateForm {
         if Wrap::allows(self.shape) { self.wrap } else { Wrap::None }
     }
 
+    /// The weave for new mazes: none where the grid cannot weave.
+    pub(super) fn weave_here(&self) -> u8 {
+        if crate::maze::weave::allows(self.shape, self.wrap_here()) {
+            self.weave
+        } else {
+            0
+        }
+    }
+
     pub(super) fn seed_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             // Typing a seed means it should be used.
@@ -330,7 +343,7 @@ impl CreateForm {
             .filter(|h| h.for_generators())
             .cloned()
             .collect();
-        let ground = Some((self.shape, self.wrap_here()));
+        let ground = Some((self.shape, self.wrap_here(), false));
         heuristic_picker(ui, "build heuristic", &mut self.heuristic, &offered, ground);
     }
 
@@ -352,17 +365,17 @@ impl CreateForm {
         }
     }
 
-    /// Whether Alternate routes, Extra loops, Braid or Sparse differ from their defaults.
+    /// Whether Alternate routes, Extra loops, Braid, Sparse or Weave differ from their defaults.
     pub(super) fn routes_loops_changed(&self) -> bool {
         let usual = Self::default();
-        (self.alternates, self.extra_cycles, self.braid, self.sparse)
-            != (usual.alternates, usual.extra_cycles, usual.braid, usual.sparse)
+        (self.alternates, self.extra_cycles, self.braid, self.sparse, self.weave)
+            != (usual.alternates, usual.extra_cycles, usual.braid, usual.sparse, usual.weave)
     }
 
     pub(super) fn reset_routes_loops(&mut self) {
         let usual = Self::default();
-        (self.alternates, self.extra_cycles, self.braid, self.sparse) =
-            (usual.alternates, usual.extra_cycles, usual.braid, usual.sparse);
+        (self.alternates, self.extra_cycles, self.braid, self.sparse, self.weave) =
+            (usual.alternates, usual.extra_cycles, usual.braid, usual.sparse, usual.weave);
     }
 
     /// Whether Terrain or the outline differ from their defaults.
@@ -376,7 +389,7 @@ impl CreateForm {
         self.mask_data = None;
     }
 
-    /// Alternate routes, Extra loops, Braid and Sparse.
+    /// Alternate routes, Extra loops, Braid, Sparse and Weave.
     pub(super) fn routes_loops_ui(&mut self, ui: &mut egui::Ui) {
         self.routes_ui(ui);
         ui.horizontal(|ui| {
@@ -387,6 +400,10 @@ impl CreateForm {
             .on_hover_text("Removes about this share of dead ends, adding loops");
         ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"))
             .on_hover_text("Takes back open cells from dead ends, leaving more wall");
+        let weaves = crate::maze::weave::allows(self.shape, self.wrap_here());
+        ui.add_enabled(weaves, egui::Slider::new(&mut self.weave, 0..=100).suffix("%").text("Weave"))
+            .on_hover_text("Lays tunnels under about this share of straight passages: passages cross over and under")
+            .on_disabled_hover_text("Weaves flat square grids only");
     }
 
     /// Terrain and the outline mask.
@@ -493,7 +510,7 @@ impl SolveForm {
     }
 
     /// The solver drop-down, with its heuristic below when it takes one. Returns whether either changed.
-    pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui, shape: Option<(UnitShape, Wrap)>) -> bool {
+    pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui, shape: Option<(UnitShape, Wrap, bool)>) -> bool {
         let mut changed = pickers::solver(ui, egui::ComboBox::from_label("Solver"), &mut self.solver);
         if self.solver.row().heuristic {
             ui.indent("solve heuristic", |ui| {
@@ -585,7 +602,7 @@ pub(super) fn heuristic_ui(
     ui: &mut egui::Ui,
     id: impl std::hash::Hash + std::fmt::Debug,
     heuristic: &mut ArgHeuristic,
-    shape: Option<(UnitShape, Wrap)>,
+    shape: Option<(UnitShape, Wrap, bool)>,
 ) -> bool {
     heuristic_picker(ui, id, heuristic, ArgHeuristic::value_variants(), shape)
 }
@@ -597,12 +614,12 @@ fn heuristic_picker(
     id: impl std::hash::Hash + std::fmt::Debug,
     heuristic: &mut ArgHeuristic,
     offered: &[ArgHeuristic],
-    shape: Option<(UnitShape, Wrap)>,
+    shape: Option<(UnitShape, Wrap, bool)>,
 ) -> bool {
     let before = heuristic.clone();
     let (safe, unsafe_here): (Vec<_>, Vec<_>) = offered
         .iter()
-        .partition(|option| shape.is_none_or(|(shape, wrap)| option.safe_with(&shape, wrap)));
+        .partition(|option| shape.is_none_or(|(shape, wrap, woven)| option.safe_with(&shape, wrap, woven)));
     egui::ComboBox::new(id, "Heuristic")
         .selected_text(heuristic.title())
         .height(LIST_HEIGHT)
@@ -610,36 +627,37 @@ fn heuristic_picker(
             for option in safe {
                 ui.selectable_value(heuristic, option.clone(), option.title());
             }
-            if let (Some((shape, wrap)), false) = (shape, unsafe_here.is_empty()) {
+            if let (Some((shape, wrap, woven)), false) = (shape, unsafe_here.is_empty()) {
                 ui.separator();
-                ui.weak(format!("May overestimate on {}", ground(shape, wrap)));
+                ui.weak(format!("May overestimate on {}", ground(shape, wrap, woven)));
                 for option in unsafe_here {
                     ui.selectable_value(heuristic, option.clone(), option.title());
                 }
             }
         });
-    if let Some((shape, wrap)) = shape {
-        unsafe_note(ui, heuristic, shape, wrap);
+    if let Some((shape, wrap, woven)) = shape {
+        unsafe_note(ui, heuristic, shape, wrap, woven);
     }
     *heuristic != before
 }
 
 /// Says when `heuristic` may overestimate on `shape`, so routes it guides may not be the cheapest.
-fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: UnitShape, wrap: Wrap) {
-    if !heuristic.safe_with(&shape, wrap) {
+fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: UnitShape, wrap: Wrap, woven: bool) {
+    if !heuristic.safe_with(&shape, wrap, woven) {
         let name = heuristic.title();
-        let ground = ground(shape, wrap);
+        let ground = ground(shape, wrap, woven);
         ui.weak(format!("{name} may overestimate on {ground}: routes may not be the cheapest."));
     }
 }
 
-/// The shape as the heuristic notes name it, with its joined edges.
-fn ground(shape: UnitShape, wrap: Wrap) -> String {
-    match wrap {
+/// The shape as the heuristic notes name it, with its joined edges and tunnels.
+fn ground(shape: UnitShape, wrap: Wrap, woven: bool) -> String {
+    let joined = match wrap {
         Wrap::None => shape.to_string(),
         Wrap::Horizontal => format!("{shape} wrapped left to right"),
         Wrap::Both => format!("{shape} wrapped both ways"),
-    }
+    };
+    if woven { format!("{joined} with tunnels") } else { joined }
 }
 
 #[cfg(test)]

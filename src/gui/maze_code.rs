@@ -42,6 +42,7 @@ pub(super) struct MazeCode {
     sparse: u8,
     terrain: u8,
     wrap: Wrap,
+    weave: u8,
     /// None draws a new seed.
     seed: Option<u32>,
     pub(super) starts: Vec<Cell>,
@@ -65,6 +66,7 @@ impl MazeCode {
         form.sparse = self.sparse;
         form.terrain = self.terrain;
         form.wrap = self.wrap;
+        form.weave = self.weave;
         form.mask.clear();
         form.mask_data = None;
         form.keep_seed = self.seed.is_some();
@@ -122,7 +124,7 @@ impl App {
             ui.strong("Maze code");
             ui.weak(
                 "shape; rows x columns; method; then any of seed= start=row,col goal=row,col heuristic= \
-                 jumble= weighting= mix= loops= braid= routes= sparse= terrain= wrap=",
+                 jumble= weighting= mix= loops= braid= routes= sparse= terrain= wrap= weave=",
             );
             if current.is_empty() {
                 ui.weak("This maze has no code: it was opened, drawn or changed by hand. Type one to make a maze.");
@@ -233,6 +235,7 @@ pub(super) fn encode(form: &CreateForm, starts: &[Cell], goal: Option<Cell>) -> 
     add("sparse", form.sparse.to_string(), form.sparse != usual.sparse);
     add("terrain", form.terrain.to_string(), form.terrain != usual.terrain);
     add("wrap", form.wrap_here().to_string(), form.wrap_here() != Wrap::None);
+    add("weave", form.weave_here().to_string(), form.weave_here() != 0);
     parts.join(";")
 }
 
@@ -269,6 +272,7 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
         sparse: usual.sparse,
         terrain: usual.terrain,
         wrap: Wrap::None,
+        weave: 0,
         seed: None,
         starts: vec![],
         goal: None,
@@ -309,6 +313,10 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
             "sparse" => code.sparse = number(100)? as u8,
             "terrain" => code.terrain = number(50)? as u8,
             "wrap" => {}
+            "weave" if !crate::maze::weave::allows(code.shape, code.wrap) => {
+                return Err("Only flat square grids weave.".to_owned());
+            }
+            "weave" => code.weave = number(100)? as u8,
             _ => return Err(format!("“{key}” is not a setting of a maze code.")),
         }
     }

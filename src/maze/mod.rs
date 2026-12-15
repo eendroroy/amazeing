@@ -23,6 +23,7 @@ pub(crate) mod types;
 pub mod unit_shape;
 pub mod voronoi;
 pub mod walkers;
+pub mod weave;
 pub mod wrap;
 
 pub use constants::{BLOCK, OPEN, VOID};

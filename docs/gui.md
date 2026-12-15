@@ -111,7 +111,9 @@ presets and recording file names keep too.
    something in it differs, which sets that group back. **Extra loops** opens some alternative routes (the
    message row says so when the maze has room for fewer), and **Braid** removes about that share of the dead ends, which
    also adds loops. A few dead ends have no cell that can be opened and stay. **Sparse** takes back about that share of
-   the open cells from the ends of dead ends, leaving more wall. **Terrain** turns about that share of the open cells
+   the open cells from the ends of dead ends, leaving more wall. **Weave**, on flat square grids, lays tunnels under
+   about that share of the places where one fits, so passages cross over and under each other
+   ([weave crossings](algorithms.md#weave-crossings)). **Terrain** turns about that share of the open cells
    into [mud or water](terrain.md) once the maze is made, the same way each time for a seed. During an animation it
    appears at the end. **Outline** ▸ **Choose…** picks a PNG (not in the browser app): dark pixels are inside the
    maze, light or transparent ones outside. The picture is stretched over the grid, only the largest connected part is kept, and strokes thinner than
@@ -156,6 +158,7 @@ those options that differ from their defaults and that the method uses:
 | `mix=` | For growing-tree and growing-forest, 0 to 100 |
 | `loops=`, `braid=`, `routes=`, `sparse=`, `terrain=` | Extra loops, braid, alternate routes, sparse, terrain |
 | `wrap=` | `horizontal` or `both`, for a [wrapped grid](algorithms.md#wrapped-grids); read before `start=` and `goal=`, which count the cells of the wrapped grid |
+| `weave=` | 0 to 100, for [weave crossings](algorithms.md#weave-crossings) on a flat square grid |
 
 **Copy** puts it on the clipboard to share. Edit it and **Update** appears; it or `Enter` makes the maze the code
 describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline, drawn walls, or edits since it

@@ -33,6 +33,8 @@ pub(crate) struct GenerateOptions {
     pub(crate) braid: u8,
     /// Percentage of open cells to take back from the ends of dead ends afterwards.
     pub(crate) sparse: u8,
+    /// Percentage of straight passages a tunnel is laid under, on a flat square grid.
+    pub(crate) weave: u8,
     /// Percentage of open cells given mud or water at the end.
     pub(crate) terrain: u8,
     /// How often growing-tree and growing-forest take the newest candidate, in percent.
@@ -255,6 +257,11 @@ async fn generate_with(
         steps,
     };
     (options.generator.row().run)(carving).await;
+    // Tunnels before loops and braiding, which then see them; no draws without, so seeds hold.
+    if options.weave > 0 {
+        let ends: Vec<Node> = sources.iter().copied().chain(destination).collect();
+        crate::maze::weave::weave(maze, random, options.weave, &ends);
+    }
     let destination = destination.or_else(|| match options.routes {
         Routes::AsMade => None,
         Routes::UpTo(_) => sources.first().and_then(|&source| farthest_from(maze, source)),

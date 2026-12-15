@@ -2,7 +2,7 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::Heat;
-use crate::geometry::centres::{Stub, pair_color, seam_stubs};
+use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, Stub, bridge_sides, pair_color, seam_stubs};
 use crate::geometry::walls::{WALL_WIDTH, maze_walls, outlines};
 use crate::geometry::{Point, corner_samples, factory_for, perimeter_inset, rounded};
 use crate::maze::{BLOCK, Maze, Node, OPEN, Terrain};
@@ -137,6 +137,25 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
     let polygons: Vec<Vec<Point>> = (0..maze.rows() * maze.cols())
         .map(|i| factory.polygon_in(i / maze.cols(), i % maze.cols(), maze.rows(), maze.cols()))
         .collect();
+    // Thin walls already close the bridges' sides off; block walls need a line across each.
+    if tiles.is_none() {
+        let cell = polygons.iter().find(|p| !p.is_empty()).map_or(1.0, |p| {
+            let xs = p.iter().map(|q| q.0);
+            xs.clone().fold(f32::MIN, f32::max) - xs.fold(f32::MAX, f32::min)
+        });
+        for (from, to) in bridge_sides(maze, &polygons, BRIDGE_INSET) {
+            let _ = writeln!(
+                svg,
+                "<line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#{:06x}\" stroke-width=\"{:.2}\"/>",
+                from.0,
+                from.1,
+                to.0,
+                to.1,
+                scheme.color_block,
+                (cell * BRIDGE_WIDTH).max(1.0)
+            );
+        }
+    }
     let stubs = if seam_marks { seam_stubs(maze, &polygons) } else { vec![] };
     for Stub { pair, from, to } in stubs {
         let width = ((to.0 - from.0).hypot(to.1 - from.1) * 0.45).max(1.0);

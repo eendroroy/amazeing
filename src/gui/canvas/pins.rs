@@ -22,9 +22,8 @@ impl Canvas {
     /// Works out the cells around the start and the goal that Beacon's halo covers.
     pub(super) fn refresh_halo(&mut self, ends: Vec<usize>) {
         let cols = self.maze.cols();
-        let grid = self.maze.grid();
         let open = |cell: usize| {
-            grid.neighbours(cell)
+            self.links(cell)
                 .into_iter()
                 .filter(|&next| self.maze.data[next / cols][next % cols] != BLOCK)
                 .collect()

@@ -40,8 +40,13 @@ impl<'a> Distances<'a> {
 
     fn around(&self, node: Node) -> impl Iterator<Item = Node> + 'static {
         let (rows, cols) = (self.maze.rows(), self.maze.cols());
-        node.neighbours_iter(&self.maze.unit_shape)
+        // Collected, so the caller may change the distances while it goes through them.
+        let around: Vec<Node> = self
+            .maze
+            .linked(node)
             .filter(move |next| next.row < rows && next.col < cols)
+            .collect();
+        around.into_iter()
     }
 
     /// Lowers distances outwards from the cells in `queue`.

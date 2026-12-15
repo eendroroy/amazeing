@@ -53,6 +53,9 @@ pub(crate) fn maze_text(maze: &Maze) -> String {
     for (key, value) in &maze.settings {
         let _ = write!(text, " {key}={value}");
     }
+    if let Some(crossings) = maze.crossings_text() {
+        let _ = write!(text, " {}={crossings}", crate::maze::weave::WEAVE_KEY);
+    }
     text.push('\n');
     let node_factory = maze.factory();
 
@@ -137,6 +140,10 @@ pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, String> {
     }
     let mut maze = Maze::from(unit_shape, data);
     maze.settings = settings;
+    // Bridges live beside the cells, as terrain does; the setting is only how the file keeps them.
+    if let Some(crossings) = maze.settings.remove(crate::maze::weave::WEAVE_KEY) {
+        maze.read_crossings(&crossings);
+    }
     for (row, col, kind) in terrain {
         maze.set_terrain(row, col, kind);
     }

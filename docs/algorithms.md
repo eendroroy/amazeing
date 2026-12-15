@@ -40,6 +40,26 @@ edge as a neighbour, so passages leave one side and come back on the other. A to
   the edge on both sides, one colour per passage, so the two openings that lead into each other match; the window,
   SVG, PNG and GIF exports all show them, unless **Seam marks** is off (`export --no-seam-marks`). The drawing itself does not repeat across the edge.
 
+### Weave crossings
+
+On a flat square grid a passage can run **under** another. The cell where they cross is a **bridge**: it carries one
+straight passage over, and the cells on its two other sides are joined to each other by a **tunnel** under it, as one
+step. The bridge and the tunnel do not meet.
+
+- `weave` (0–100%) runs once the generator is done, on every generator: it finds blocked cells on both sides of a
+  straight open cell, opens them as the tunnel's ends, and closes cells on the way the tunnel short-cuts, so a maze
+  without loops keeps none and nothing is cut apart. `0` draws nothing extra, so seeds keep their mazes.
+- Solvers, play, hints and the effects step through tunnels with no change of their own. A tunnel covers two cells
+  in one step, so distances on the plane overestimate across it: as on a wrapped grid, only `dijkstra`, `auto`,
+  `geometric` and `landmarks` stay safe, and `auto` and `geometric` count steps.
+- Drawn with thin walls, a wall line closes each side of the bridge that faces the tunnel; with block walls the
+  bridge tile gets two rails along the passage it carries. A watched build shows the bridges once the maze is done.
+- A bridge stands while its cell is open: blocking it by hand takes its tunnel away, and opening it again brings
+  both back. A tunnel end blocked by hand just ends the tunnel.
+- The maze file keeps the bridges in the first line, as `weave=row,col` and `a` (the tunnel runs across) or `d`
+  (down), split by `/`: `square weave=4,7a/9,2d`. Old files open unchanged, and bridges on another shape, on the
+  edge, or malformed are left out.
+
 ## Generators
 
 | Name | Alias | Texture or method | Limits |
@@ -324,9 +344,11 @@ the closest if none is. The maze and its code keep the seed found, so it makes t
 - **Braid** (0–100%) removes that share of dead ends by opening a cell beside each. It never joins separate areas,
   leaves sources and the destination alone, and a few dead ends with no suitable cell remain.
 - **Sparse** (0–100%) turns that share of the open cells back into walls, a tip of a dead end at a time. Nothing is cut
-  apart, and sources and the destination stay.
+  apart, and sources and the destination stay. It never takes a bridge.
+- **Weave** (0–100%), on flat square grids, lays a tunnel under about that share of the places where one fits, so
+  passages cross; see [weave crossings](#weave-crossings).
 
-Braid runs after extra loops, and sparse last. A maze without loops has exactly one path between two connected cells.
+Weave runs first, right after the generator, then extra loops and braid, and sparse last. A maze without loops has exactly one path between two connected cells.
 
 ## Solvers
 

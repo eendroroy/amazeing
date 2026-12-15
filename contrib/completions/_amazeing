@@ -37,6 +37,7 @@ _arguments "${_arguments_options[@]}" : \
 '--wrap=[Join the left and right edges (horizontal\: a cylinder) or all four (both\: a torus); square, hexagon and triangle]:WRAP:((none\:"A flat grid"
 horizontal\:"The left and right edges join\: a cylinder"
 both\:"Left to right and top to bottom\: a torus"))' \
+'--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)]:PERCENT:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
@@ -82,6 +83,7 @@ _arguments "${_arguments_options[@]}" : \
 '--wrap=[Join the left and right edges (horizontal\: a cylinder) or all four (both\: a torus); square, hexagon and triangle]:WRAP:((none\:"A flat grid"
 horizontal\:"The left and right edges join\: a cylinder"
 both\:"Left to right and top to bottom\: a torus"))' \
+'--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)]:PERCENT:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
