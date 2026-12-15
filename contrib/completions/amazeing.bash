@@ -185,7 +185,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -h --output --shape --rows --cols --generator --seed --mask --map --map-kind --road-style --road-color --tolerance --coverage --no-water --no-parks --colors --help"
+            opts="-o -C -h --output --shape --rows --cols --generator --seed --mask --map --osm-bbox --osm-place --map-kind --road-style --road-color --tolerance --coverage --no-water --no-parks --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -224,6 +224,14 @@ _amazeing() {
                     return 0
                     ;;
                 --map)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --osm-bbox)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --osm-place)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

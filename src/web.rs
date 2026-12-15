@@ -61,6 +61,41 @@ pub(crate) fn pick_file(accept: &str, done: impl FnOnce(String, Vec<u8>) + 'stat
     ask().map_err(|error| format!("the browser would not open a file: {error:?}"))
 }
 
+/// Fetches `url` as text, posting `form` (url-encoded) when given, and calls `done` with the text
+/// or why it failed.
+pub(crate) fn fetch_text(url: &str, form: Option<String>, done: impl FnOnce(Result<String, String>) + 'static) {
+    let url = url.to_owned();
+    wasm_bindgen_futures::spawn_local(async move {
+        let fetch = async {
+            let window = web_sys::window().ok_or("no browser window".to_owned())?;
+            let init = web_sys::RequestInit::new();
+            if let Some(form) = form {
+                init.set_method("POST");
+                init.set_body(&JsValue::from_str(&form));
+                let headers = web_sys::Headers::new().map_err(|e| format!("{e:?}"))?;
+                headers
+                    .set("Content-Type", "application/x-www-form-urlencoded")
+                    .map_err(|e| format!("{e:?}"))?;
+                init.set_headers(&headers);
+            }
+            let request = web_sys::Request::new_with_str_and_init(&url, &init).map_err(|e| format!("{e:?}"))?;
+            let answer = wasm_bindgen_futures::JsFuture::from(window.fetch_with_request(&request))
+                .await
+                .map_err(|_| "could not reach the server: check the connection".to_owned())?;
+            let response: web_sys::Response = answer.dyn_into().map_err(|e| format!("{e:?}"))?;
+            match response.status() {
+                200..=299 => {}
+                429 => return Err("the server is busy: try again in a minute".to_owned()),
+                code => return Err(format!("the server answered with error {code}")),
+            }
+            let text = response.text().map_err(|e| format!("{e:?}"))?;
+            let text = wasm_bindgen_futures::JsFuture::from(text).await.map_err(|e| format!("{e:?}"))?;
+            text.as_string().ok_or("the answer was not text".to_owned())
+        };
+        done(fetch.await);
+    });
+}
+
 /// The name the settings are kept under in the browser's storage.
 const STORAGE_KEY: &str = "amazeing-settings";
 

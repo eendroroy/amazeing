@@ -9,6 +9,7 @@ mod map;
 mod mark;
 mod mask;
 mod order;
+mod osm;
 mod playback;
 mod procedure;
 mod reach;
@@ -32,6 +33,9 @@ pub(crate) use map::{
 pub(crate) use mark::{Mark, Marks, Share};
 pub(crate) use mask::{apply_mask, load_mask};
 pub(crate) use order::{step_heads, visit_order};
+#[cfg(test)]
+pub(crate) use osm::tests::fixture as osm_fixture;
+pub(crate) use osm::{Bbox, CREDIT, OVERPASS, OsmMap, Place, overpass_form, parse_places, place_url};
 pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind, title_case};
 pub(crate) use reach::farthest_from;

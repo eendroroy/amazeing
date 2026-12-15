@@ -17,6 +17,7 @@ exclude = ["target", "make-dmg.sh", "assets/*", "!assets/scheme", "!assets/maze"
 [dependencies]
 toml = "1"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 clap = { version = "4", features = ["color", "derive"] }
 rand = "0.10"
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
@@ -40,11 +41,15 @@ web-sys = { version = "0.3", features = [
     "HtmlCanvasElement",
     "HtmlElement",
     "HtmlInputElement",
+    "Headers",
     "ImageData",
     "MediaQueryList",
     "MediaRecorder",
     "MediaRecorderOptions",
     "MediaStream",
+    "Request",
+    "RequestInit",
+    "Response",
     "Storage",
     "Url",
     "Window",
@@ -52,6 +57,7 @@ web-sys = { version = "0.3", features = [
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rfd = "0.18.0"
+ureq = "3"
 openh264 = "0.9"
 
 [dev-dependencies]

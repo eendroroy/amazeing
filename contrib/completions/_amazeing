@@ -80,8 +80,10 @@ _arguments "${_arguments_options[@]}" : \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
-'(--map)--mask=[Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)]:PICTURE:_files' \
+'(--map --osm-bbox --osm-place)--mask=[Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)]:PICTURE:_files' \
 '--map=[Make the maze from a picture of a map (PNG, JPEG or WebP)\: its streets, water and parks]:PICTURE:_files' \
+'--osm-bbox=[Make the maze from OpenStreetMap'\''s streets, water and parks in an area, given as south,west,north,east in degrees (at most 0.25° a side); needs the network]:S,W,N,E:_default' \
+'--osm-place=[Like --osm-bbox, for the place OpenStreetMap'\''s search finds first (its middle, at most 0.25° a side)]:PLACE:_default' \
 '--map-kind=[What the map becomes]:MAP_KIND:((streets\:"The street network itself, loops and all, ready to solve"
 in-streets\:"A perfect maze carved inside the streets"
 in-land\:"A maze over the land, everything but the water"))' \

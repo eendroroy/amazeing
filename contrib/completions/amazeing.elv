@@ -68,6 +68,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --seed 'Repeat a maze: the same seed and settings give the same result'
             cand --mask 'Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)'
             cand --map 'Make the maze from a picture of a map (PNG, JPEG or WebP): its streets, water and parks'
+            cand --osm-bbox 'Make the maze from OpenStreetMap''s streets, water and parks in an area, given as south,west,north,east in degrees (at most 0.25° a side); needs the network'
+            cand --osm-place 'Like --osm-bbox, for the place OpenStreetMap''s search finds first (its middle, at most 0.25° a side)'
             cand --map-kind 'What the map becomes'
             cand --road-style 'The colours the map draws its roads in'
             cand --road-color 'A road colour as #rrggbb, in place of the style; repeat for more'

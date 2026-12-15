@@ -17,4 +17,5 @@ they know.
 - When my map draws grey roads on near-white, then **Grey roads** finds them, and **Detail** leaves out the minor
   streets that would run together.
 - When I want to compare, then the picture shows faintly over the maze.
-- Requirements: FR-GEN-17, FR-GEN-18.
+- When I have no picture, then I can search my town on OpenStreetMap and fetch its streets instead.
+- Requirements: FR-GEN-17, FR-GEN-18, FR-GEN-19.

@@ -3,6 +3,7 @@
 mod canvas;
 mod capture;
 pub(crate) mod effects;
+mod fetch;
 mod files;
 mod forms;
 #[cfg(test)]
@@ -16,6 +17,7 @@ mod map_form;
 mod map_tune;
 mod maze_code;
 mod menus;
+mod osm_form;
 mod panels;
 mod pickers;
 mod presets;

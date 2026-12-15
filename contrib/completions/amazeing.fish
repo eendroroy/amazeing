@@ -154,6 +154,8 @@ roman\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l seed -d 'Repeat a maze: the same seed and settings give the same result' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l mask -d 'Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l map -d 'Make the maze from a picture of a map (PNG, JPEG or WebP): its streets, water and parks' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l osm-bbox -d 'Make the maze from OpenStreetMap\'s streets, water and parks in an area, given as south,west,north,east in degrees (at most 0.25° a side); needs the network' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l osm-place -d 'Like --osm-bbox, for the place OpenStreetMap\'s search finds first (its middle, at most 0.25° a side)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l map-kind -d 'What the map becomes' -r -f -a "streets\t'The street network itself, loops and all, ready to solve'
 in-streets\t'A perfect maze carved inside the streets'
 in-land\t'A maze over the land, everything but the water'"

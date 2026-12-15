@@ -1,4 +1,4 @@
-use crate::engine::{GeneratorKind, MapKind, RoadStyle, SolverKind};
+use crate::engine::{Bbox, GeneratorKind, MapKind, RoadStyle, SolverKind};
 use crate::maze::UnitShape;
 use clap::builder::Styles;
 use clap::builder::styling::Color::Ansi;
@@ -142,6 +142,7 @@ pub struct SolveArgs {
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]
+#[clap(group(clap::ArgGroup::new("source").args(["map", "osm_bbox", "osm_place"])))]
 pub struct GenerateArgs {
     /// Maze file to write
     #[clap(long, short)]
@@ -167,15 +168,24 @@ pub struct GenerateArgs {
     pub seed: Option<u32>,
 
     /// Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)
-    #[clap(long, value_name = "PICTURE", conflicts_with = "map")]
+    #[clap(long, value_name = "PICTURE", conflicts_with = "source")]
     pub mask: Option<PathBuf>,
 
     /// Make the maze from a picture of a map (PNG, JPEG or WebP): its streets, water and parks
     #[clap(long, value_name = "PICTURE")]
     pub map: Option<PathBuf>,
 
+    /// Make the maze from OpenStreetMap's streets, water and parks in an area, given as
+    /// south,west,north,east in degrees (at most 0.25° a side); needs the network
+    #[clap(long, value_name = "S,W,N,E", value_parser = osm_bbox)]
+    pub osm_bbox: Option<Bbox>,
+
+    /// Like --osm-bbox, for the place OpenStreetMap's search finds first (its middle, at most 0.25° a side)
+    #[clap(long, value_name = "PLACE")]
+    pub osm_place: Option<String>,
+
     /// What the map becomes
-    #[clap(long, value_enum, default_value_t, requires = "map")]
+    #[clap(long, value_enum, default_value_t, requires = "source")]
     pub map_kind: MapKind,
 
     /// The colours the map draws its roads in
@@ -191,15 +201,15 @@ pub struct GenerateArgs {
     pub tolerance: u8,
 
     /// The share of a cell, in percent, that must be road
-    #[clap(long, default_value_t = 25, value_parser = clap::value_parser!(u8).range(1..=100), requires = "map")]
+    #[clap(long, default_value_t = 25, value_parser = clap::value_parser!(u8).range(1..=100), requires = "source")]
     pub coverage: u8,
 
     /// Leave water out of the streets
-    #[clap(long, requires = "map")]
+    #[clap(long, requires = "source")]
     pub no_water: bool,
 
     /// Leave parks out of the streets
-    #[clap(long, requires = "map")]
+    #[clap(long, requires = "source")]
     pub no_parks: bool,
 }
 
@@ -400,6 +410,10 @@ impl Display for ArgEffect {
             ArgEffect::Calm => write!(f, "calm"),
         }
     }
+}
+
+fn osm_bbox(value: &str) -> Result<Bbox, String> {
+    Bbox::parse(value)
 }
 
 #[cfg(test)]

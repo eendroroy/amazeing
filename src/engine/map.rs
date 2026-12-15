@@ -326,7 +326,7 @@ pub(crate) struct GroundMap {
 }
 
 /// Pixels a cell is read at.
-const PER_CELL: usize = 4;
+pub(crate) const PER_CELL: usize = 4;
 /// Road groups smaller than this many cells are specks, such as icons, and are dropped.
 const SPECK_CELLS: usize = 3;
 
@@ -379,6 +379,15 @@ impl GroundMap {
             map.widen_roads();
         }
         Ok(map)
+    }
+
+    /// Ground drawn rather than read, such as from OpenStreetMap, widened by `widen` pixels.
+    pub(crate) fn from_cells(width: usize, height: usize, cells: Vec<Ground>, widen: u8) -> Self {
+        let mut map = Self { width, height, cells };
+        for _ in 0..widen {
+            map.widen_roads();
+        }
+        map
     }
 
     fn at(&self, x: usize, y: usize) -> Ground {

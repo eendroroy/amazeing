@@ -74,6 +74,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--seed', '--seed', [CompletionResultType]::ParameterName, 'Repeat a maze: the same seed and settings give the same result')
             [CompletionResult]::new('--mask', '--mask', [CompletionResultType]::ParameterName, 'Cut the grid to the dark parts of a picture (PNG, JPEG or WebP)')
             [CompletionResult]::new('--map', '--map', [CompletionResultType]::ParameterName, 'Make the maze from a picture of a map (PNG, JPEG or WebP): its streets, water and parks')
+            [CompletionResult]::new('--osm-bbox', '--osm-bbox', [CompletionResultType]::ParameterName, 'Make the maze from OpenStreetMap''s streets, water and parks in an area, given as south,west,north,east in degrees (at most 0.25° a side); needs the network')
+            [CompletionResult]::new('--osm-place', '--osm-place', [CompletionResultType]::ParameterName, 'Like --osm-bbox, for the place OpenStreetMap''s search finds first (its middle, at most 0.25° a side)')
             [CompletionResult]::new('--map-kind', '--map-kind', [CompletionResultType]::ParameterName, 'What the map becomes')
             [CompletionResult]::new('--road-style', '--road-style', [CompletionResultType]::ParameterName, 'The colours the map draws its roads in')
             [CompletionResult]::new('--road-color', '--road-color', [CompletionResultType]::ParameterName, 'A road colour as #rrggbb, in place of the style; repeat for more')

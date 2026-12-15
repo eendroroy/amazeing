@@ -12,6 +12,8 @@ pub(crate) mod cli;
 pub(crate) mod engine;
 pub(crate) mod file;
 pub(crate) mod gui;
+#[cfg(not(target_arch = "wasm32"))]
+mod net;
 pub(crate) mod samples;
 pub(crate) mod svg;
 pub(crate) mod util;

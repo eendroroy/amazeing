@@ -229,4 +229,15 @@ fn generate_reads_a_map_or_a_mask() {
     assert!(mask.status.success(), "{}", text(&mask.stderr));
     let both = folder.run(&["generate", "--rows", "9", "--cols", "9", "--mask", "a", "--map", "b", "-o", "m.maze"]);
     assert!(!both.status.success());
+    // OpenStreetMap areas are checked before anything is fetched, and take one source only.
+    let osm = |extra: &[&str]| {
+        let mut args = vec!["generate", "--rows", "9", "--cols", "9", "-o", "o.maze"];
+        args.extend_from_slice(extra);
+        folder.run(&args)
+    };
+    let big = osm(&["--osm-bbox", "0,0,1,1"]);
+    assert!(!big.status.success() && text(&big.stderr).contains("too big"), "{}", text(&big.stderr));
+    assert!(!osm(&["--osm-bbox", "0,0,0.01,0.01", "--map", "b"]).status.success());
+    assert!(!osm(&["--osm-place", "x", "--mask", "dark.png"]).status.success());
+    assert!(!osm(&["--map-kind", "in-land"]).status.success(), "a kind needs a source");
 }

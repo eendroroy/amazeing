@@ -97,6 +97,8 @@ goal, such as `a-star`, is made with `build`.
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
 | `--mask <PICTURE>` | Cut the grid to the dark parts of a PNG, JPEG or WebP, stretched over it, before carving |
 | `--map <PICTURE>` | Make the maze from a picture of a map (PNG, JPEG or WebP), stretched over the grid |
+| `--osm-bbox <S,W,N,E>` | Make the maze from [OpenStreetMap](https://www.openstreetmap.org/copyright)'s streets, water and parks in an area, in degrees, at most 0.25° a side; needs the network |
+| `--osm-place <PLACE>` | Like `--osm-bbox`, for the place OpenStreetMap's search finds first: its middle, at most 0.25° a side |
 | `--map-kind <KIND>` | `streets` (default): the street network itself, written as it is, loops and all; `in-streets`: a perfect maze carved inside the streets; `in-land`: a maze over everything but the water |
 | `--road-style <STYLE>` | `light` (default: pale yellow and orange roads), `grey` (blue-grey, pale blue and grey roads on near-white) or `dark` (grey roads on near-black); major and secondary roads count |
 | `--road-color <#RRGGBB>` | A road colour, in place of the style; repeat for more |
@@ -108,13 +110,17 @@ goal, such as `a-star`, is made with `build`.
 amazeing generate --shape hexagon --rows 41 --cols 61 --seed 42 --output hex.maze
 amazeing generate --shape square --rows 60 --cols 80 --map town.png --output town.maze
 amazeing generate --rows 60 --cols 80 --map town.png --map-kind in-streets --generator prim --output town-maze.maze
+amazeing generate --rows 120 --cols 120 --osm-place "Motijheel, Dhaka" --output motijheel.maze
 ```
 
-`--map` takes a screenshot or export of any map you may use; amazeing never fetches map pictures itself. Roads are
+`--osm-bbox` and `--osm-place` fetch the area's data from OpenStreetMap (© OpenStreetMap contributors, ODbL) and draw
+roads by their class, major and secondary ones counting, with no colours to read; `--map-kind`, `--coverage`,
+`--no-water` and `--no-parks` apply. `--map` takes a screenshot or export of any map you may use; amazeing never
+fetches map pictures. Roads are
 found by colour, small gaps such as labels are bridged, and specks such as icons are dropped. Only the largest
 connected part is kept; the program says how many parts it left out. `streets` writes the map as it is and prints
-the two cells farthest apart as `start ROW,COL goal ROW,COL`; the other kinds print the seed. `--mask` and `--map`
-cannot be used together.
+the two cells farthest apart as `start ROW,COL goal ROW,COL`; the other kinds print the seed. `--mask`, `--map`,
+`--osm-bbox` and `--osm-place` cannot be used together.
 
 ## `report`
 

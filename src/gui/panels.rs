@@ -297,7 +297,7 @@ impl App {
     pub(super) fn build_refusal(&self) -> Option<String> {
         let map = &self.forms.create.map;
         if map.on && !map.has_picture() {
-            return Some("Open a map picture first.".to_owned());
+            return Some(map.missing().to_owned());
         }
         if map.streets() {
             let running = self.session.as_ref().is_some_and(|session| session.is_running());
@@ -454,7 +454,7 @@ impl App {
             if create.map.on {
                 ui.add_space(GROUP_GAP);
                 look::heading(ui, "Map");
-                map_error = create.map.ui(ui, create.rows, create.cols);
+                map_error = create.map.ui(ui, &scheme, create.rows, create.cols);
                 create.fit_to_map(area);
                 if create.map.streets() {
                     return;

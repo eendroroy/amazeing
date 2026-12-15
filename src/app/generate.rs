@@ -14,7 +14,21 @@ use crate::maze::{Maze, Random};
 fn grid(args: &GenerateArgs) -> (Maze, bool) {
     let (rows, cols) = (args.rows as usize, args.cols as usize);
     let mut maze = blank_maze(args.shape, rows, cols, 1.0);
-    let dropped = if let Some(path) = &args.map {
+    let osm = osm_area(args).map(|bbox| crate::net::fetch_osm(bbox).unwrap_or_else(|error| exit_with(&error)));
+    let dropped = if let Some(osm) = &osm {
+        let settings = MapSettings {
+            kind: args.map_kind,
+            coverage: args.coverage,
+            water: !args.no_water,
+            parks: !args.no_parks,
+            ..MapSettings::default()
+        };
+        let made = map_maze(args.shape, rows, cols, &osm.ground(rows, cols, &settings), &settings)
+            .unwrap_or_else(|error| exit_with(&error));
+        eprintln!("{}", crate::engine::CREDIT);
+        maze = made.maze;
+        made.dropped
+    } else if let Some(path) = &args.map {
         let picture = load_mask(path).unwrap_or_else(|error| exit_with(&error));
         let settings = MapSettings {
             kind: args.map_kind,
@@ -50,10 +64,25 @@ fn grid(args: &GenerateArgs) -> (Maze, bool) {
         0
     };
     if dropped > 0 {
-        eprintln!("left out {dropped} unconnected part(s) of the picture");
+        eprintln!("left out {dropped} unconnected part(s) of the map or mask");
     }
-    let finished = args.map.is_some() && !args.map_kind.carves();
+    let finished = (args.map.is_some() || osm.is_some()) && !args.map_kind.carves();
     (maze, finished)
+}
+
+/// The OpenStreetMap area asked for, looking a place up first.
+fn osm_area(args: &GenerateArgs) -> Option<crate::engine::Bbox> {
+    if let Some(bbox) = args.osm_bbox {
+        return Some(bbox);
+    }
+    let place = args.osm_place.as_deref()?;
+    let found = crate::net::search(place).unwrap_or_else(|error| exit_with(&error));
+    let first = found
+        .first()
+        .unwrap_or_else(|| exit_with(&format!("no place found for '{place}'")));
+    let bbox = first.bbox.capped();
+    eprintln!("{}: {bbox}", first.name);
+    Some(bbox)
 }
 
 pub(super) fn run(args: GenerateArgs) {

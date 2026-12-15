@@ -13,6 +13,10 @@
   on squares. The picture can show faintly over the maze. Generate's **From map** outline carves a maze inside the
   map's streets or over its land. Presets keep the map settings, picks and picture. The app never fetches map
   pictures.
+- **OpenStreetMap** as a map source: search a place or type an area, fetch its streets, water and parks, and get the
+  street maze with roads by class and real width, no colours to read; private and unbuilt roads are left out,
+  and the Detail and grid size are chosen from how close the streets are. On desktop, in the browser and as `amazeing generate
+  --osm-bbox` or `--osm-place`.
 - `amazeing generate --map` with `--map-kind`, `--road-style`, `--road-color`, `--tolerance`, `--coverage`,
   `--no-water` and `--no-parks`, and `--mask` for an outline picture.
 - JPEG and WebP pictures are read as well as PNG, for maps and outlines.

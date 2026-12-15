@@ -1,6 +1,8 @@
 //! The Map side of the Build tab: a picture of a map, read into streets, water and parks.
 
+use super::look;
 use super::map_tune::MapTune;
+use super::osm_form::OsmForm;
 use crate::cli::ColorScheme;
 use crate::engine::{Detail, GroundMap, MOST_WIDEN, MapKind, MapMaze, MapSettings, RoadStyle, map_maze};
 use crate::maze::UnitShape;
@@ -23,6 +25,11 @@ const THUMB_HEIGHT: f32 = 180.0;
 #[cfg(target_arch = "wasm32")]
 type Opened = std::rc::Rc<std::cell::RefCell<Option<(String, Vec<u8>)>>>;
 
+/// The most columns or rows OpenStreetMap's streets get on their own, so live rebuilds stay quick.
+pub(super) const AUTO_SIDE: usize = 320;
+/// The fewest columns they get, however far apart the streets.
+const FEWEST_AUTO: usize = 24;
+
 pub(super) struct MapForm {
     /// Whether Build makes mazes from the map rather than a blank grid.
     pub(super) on: bool,
@@ -36,6 +43,10 @@ pub(super) struct MapForm {
     /// Set by a new picture until the grid is fitted to it.
     fresh: bool,
     pub(super) settings: MapSettings,
+    /// Where the map comes from.
+    pub(super) source: Source,
+    /// The OpenStreetMap source.
+    pub(super) osm: OsmForm,
     /// The outline Generate cuts from the map, when Map is off: streets or land.
     pub(super) outline: Option<MapKind>,
     /// Whether the thumbnail shows what was read, rather than the picture.
@@ -64,6 +75,8 @@ impl Default for MapForm {
             revision: 0,
             fresh: false,
             settings: MapSettings::default(),
+            source: Source::default(),
+            osm: OsmForm::default(),
             outline: None,
             classified: false,
             tune: MapTune::default(),
@@ -77,7 +90,34 @@ impl Default for MapForm {
     }
 }
 
+/// Where Map's map comes from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Source {
+    /// A picture of a map, opened or dropped.
+    #[default]
+    Picture,
+    /// Streets, water and parks fetched from OpenStreetMap.
+    Osm,
+}
+
 impl MapForm {
+    /// The picture the map shows as: the picture itself, or the OpenStreetMap data drawn.
+    fn shown(&self) -> Option<&RgbaImage> {
+        match self.source {
+            Source::Picture => self.picture.as_ref(),
+            Source::Osm => self.osm.view.as_ref(),
+        }
+    }
+
+    /// Tells the maps shown apart.
+    fn revision(&self) -> u64 {
+        match self.source {
+            Source::Picture => self.revision,
+            Source::Osm => self.osm.revision,
+        }
+    }
+
     /// Takes a new picture; nothing changes if it cannot be read.
     pub(super) fn set_picture(&mut self, name: &str, data: Vec<u8>) -> Result<(), String> {
         let picture = image::load_from_memory(&data)
@@ -92,23 +132,44 @@ impl MapForm {
         self.picture = Some(picture);
         self.data = Some(data);
         self.tune = MapTune::default();
+        self.source = Source::Picture;
         self.fresh = true;
         Ok(())
     }
 
     /// Asks for the grid to be laid out to the picture again, as on entering Map or a new shape.
     pub(super) fn refit(&mut self) {
-        self.fresh = self.picture.is_some();
+        self.fresh = self.shown().is_some();
     }
 
     /// The size of a picture taken since last asked, to fit the grid to.
     pub(super) fn take_fresh_size(&mut self) -> Option<egui::Vec2> {
-        let picture = self.picture.as_ref().filter(|_| std::mem::take(&mut self.fresh))?;
+        if !std::mem::take(&mut self.fresh) {
+            return None;
+        }
+        let picture = self.shown()?;
         Some(egui::vec2(picture.width() as f32, picture.height() as f32))
     }
 
+    /// The columns OpenStreetMap's streets want at the chosen Detail, between [`FEWEST_AUTO`]
+    /// and [`AUTO_SIDE`]; none for a picture, which is fitted to the canvas instead.
+    pub(super) fn wanted_cols(&self) -> Option<usize> {
+        let map = self.osm.map.as_ref().filter(|_| self.source == Source::Osm)?;
+        let cols = map.needed_cols(self.settings.detail)?;
+        Some(cols.clamp(FEWEST_AUTO, AUTO_SIDE))
+    }
+
+    /// What to do first when there is no map.
+    pub(super) fn missing(&self) -> &'static str {
+        match self.source {
+            Source::Picture => "Open a map picture first.",
+            Source::Osm => "Fetch an area from OpenStreetMap first.",
+        }
+    }
+
+    /// Whether there is a map to read: a picture, or fetched data.
     pub(super) fn has_picture(&self) -> bool {
-        self.picture.is_some()
+        self.shown().is_some()
     }
 
     fn clear_picture(&mut self) {
@@ -130,7 +191,7 @@ impl MapForm {
         if self.on {
             Some(MapKind::Streets)
         } else {
-            self.outline.filter(|_| self.picture.is_some())
+            self.outline.filter(|_| self.has_picture())
         }
     }
 
@@ -144,18 +205,26 @@ impl MapForm {
     pub(super) fn key(&self) -> u64 {
         let Some(kind) = self.kind() else { return 0 };
         let mut hasher = DefaultHasher::new();
-        (self.revision, kind, &self.settings).hash(&mut hasher);
+        (self.revision(), kind, &self.settings).hash(&mut hasher);
         hasher.finish() | 1
     }
 
     /// The grid from the map: a finished street map, or a blank grid cut to it.
     pub(super) fn grid(&self, shape: UnitShape, rows: usize, cols: usize) -> Result<MapMaze, String> {
-        let picture = self.picture.as_ref().ok_or("Open a map picture first.")?;
         let settings = MapSettings {
             kind: self.kind().unwrap_or_default(),
             ..self.settings.clone()
         };
-        let ground = GroundMap::read(picture, rows, cols, &settings)?;
+        let ground = match self.source {
+            Source::Picture => {
+                let picture = self.picture.as_ref().ok_or("Open a map picture first.")?;
+                GroundMap::read(picture, rows, cols, &settings)?
+            }
+            Source::Osm => {
+                let map = self.osm.map.as_ref().ok_or("Fetch an area from OpenStreetMap first.")?;
+                map.ground(rows, cols, &settings)
+            }
+        };
         map_maze(shape, rows, cols, &ground, &settings)
     }
 
@@ -169,8 +238,9 @@ impl MapForm {
 
     /// The picture as a texture, at most [`UNDER_SIDE`] across.
     fn picture_texture(&mut self, ctx: &egui::Context) -> Option<egui::TextureId> {
-        let picture = self.picture.as_ref()?;
-        if self.under_texture.as_ref().is_none_or(|(made, _)| *made != self.revision) {
+        let revision = self.revision();
+        let picture = self.shown()?;
+        if self.under_texture.as_ref().is_none_or(|(made, _)| *made != revision) {
             let shown = if picture.width().max(picture.height()) > UNDER_SIDE {
                 image::imageops::thumbnail(picture, UNDER_SIDE, UNDER_SIDE)
             } else {
@@ -178,15 +248,14 @@ impl MapForm {
             };
             let size = [shown.width() as usize, shown.height() as usize];
             let color = egui::ColorImage::from_rgba_unmultiplied(size, shown.as_raw());
-            self.under_texture =
-                Some((self.revision, ctx.load_texture("map under", color, egui::TextureOptions::LINEAR)));
+            self.under_texture = Some((revision, ctx.load_texture("map under", color, egui::TextureOptions::LINEAR)));
         }
         self.under_texture.as_ref().map(|(_, texture)| texture.id())
     }
 
     /// Shows Tune while it is open; applying it changes the settings, and so the maze.
     pub(super) fn tune_ui(&mut self, ctx: &egui::Context, scheme: &ColorScheme, rows: usize, cols: usize) {
-        if !self.tune.is_open() {
+        if !self.tune.is_open() || self.source != Source::Picture {
             return;
         }
         let Some(texture) = self.picture_texture(ctx) else {
@@ -201,14 +270,35 @@ impl MapForm {
 
     /// The picture's source, its thumbnail and how it is read. Rows and columns set how finely
     /// the classified thumbnail is read.
-    pub(super) fn ui(&mut self, ui: &mut egui::Ui, rows: usize, cols: usize) -> Option<String> {
+    pub(super) fn ui(&mut self, ui: &mut egui::Ui, scheme: &ColorScheme, rows: usize, cols: usize) -> Option<String> {
         let mut error = None;
-        self.picture_ui(ui, &mut error);
-        if self.picture.is_some() {
+        let sources = [Source::Picture, Source::Osm];
+        let chosen = usize::from(self.source == Source::Osm);
+        if let Some(chosen) = look::segmented_small(ui, scheme, &["Picture", "OpenStreetMap"], chosen) {
+            self.source = sources[chosen];
+            self.fresh = self.has_picture();
+        }
+        match self.source {
+            Source::Picture => self.picture_ui(ui, &mut error),
+            Source::Osm => {
+                error = self.osm.ui(ui);
+                if self.osm.take_fetched() {
+                    // The most detail whose streets fit a grid that rebuilds quickly.
+                    if let Some(map) = &self.osm.map {
+                        self.settings.detail = map.suggested_detail(AUTO_SIDE);
+                    }
+                    self.fresh = true;
+                }
+            }
+        }
+        if self.has_picture() {
             self.thumbnail_ui(ui, rows, cols);
         }
         ui.add_space(4.0);
-        self.roads_ui(ui, cols);
+        match self.source {
+            Source::Picture => self.roads_ui(ui, cols),
+            Source::Osm => self.osm_roads_ui(ui, cols),
+        }
         {
             ui.horizontal(|ui| {
                 ui.checkbox(&mut self.settings.water, "Water")
@@ -281,17 +371,23 @@ impl MapForm {
     }
 
     fn thumbnail_ui(&mut self, ui: &mut egui::Ui, rows: usize, cols: usize) {
-        let Some(picture) = &self.picture else { return };
+        let revision = self.revision();
+        let Some(picture) = self.shown() else { return };
         let mut hasher = DefaultHasher::new();
-        (self.revision, self.classified).hash(&mut hasher);
+        (revision, self.classified).hash(&mut hasher);
         if self.classified {
             (&self.settings, rows, cols).hash(&mut hasher);
         }
         let key = hasher.finish();
+        let aspect = picture.width() as f32 / picture.height() as f32;
         if self.thumb.as_ref().is_none_or(|(made, _)| *made != key) {
+            let read = || match self.source {
+                Source::Picture => GroundMap::read(picture, rows, cols, &self.settings).ok(),
+                Source::Osm => self.osm.map.as_ref().map(|map| map.ground(rows, cols, &self.settings)),
+            };
             let shown = self
                 .classified
-                .then(|| GroundMap::read(picture, rows, cols, &self.settings).ok())
+                .then(read)
                 .flatten()
                 .map_or_else(|| image::imageops::thumbnail(picture, THUMB_SIDE, THUMB_SIDE), |map| map.picture());
             let size = [shown.width() as usize, shown.height() as usize];
@@ -300,7 +396,6 @@ impl MapForm {
             self.thumb = Some((key, texture));
         }
         let Some((_, texture)) = &self.thumb else { return };
-        let aspect = picture.width() as f32 / picture.height() as f32;
         let width = ui.available_width().min(THUMB_HEIGHT * aspect);
         let image = egui::Image::new((texture.id(), egui::vec2(width, width / aspect)));
         self.thumb_rect = Some(ui.add(image).rect);
@@ -366,5 +461,46 @@ impl MapForm {
             .on_hover_text("Widens roads by quarter cells, so thin streets still make cells");
         ui.checkbox(&mut self.classified, "Show what was read")
             .on_hover_text("Roads white, water blue, parks and mud green, walls red");
+    }
+
+    /// Which roads count, and how they make cells, for OpenStreetMap data: its classes need no
+    /// colours.
+    fn osm_roads_ui(&mut self, ui: &mut egui::Ui, cols: usize) {
+        let detail = self.settings.detail;
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("osm detail")
+                .selected_text(self.settings.detail.title())
+                .show_ui(ui, |ui| {
+                    for detail in Detail::ALL {
+                        ui.selectable_value(&mut self.settings.detail, detail, detail.title());
+                    }
+                });
+            ui.label("Detail").on_hover_text(
+                "Which roads count: major (motorway to primary), secondary (and tertiary), or all, down to paths",
+            );
+        });
+        // A new Detail lays the grid out again for its streets.
+        if self.settings.detail != detail {
+            self.fresh = true;
+        }
+        if let Some(needed) = self.osm.map.as_ref().and_then(|map| map.needed_cols(self.settings.detail)) {
+            let text = format!("These streets want about {needed} columns");
+            if needed > cols {
+                ui.colored_label(ui.visuals().warn_fg_color, text)
+                    .on_hover_text("Fewer columns run streets together; less Detail needs fewer");
+            } else {
+                ui.weak(text);
+            }
+        }
+        ui.add(
+            egui::Slider::new(&mut self.settings.coverage, 1..=100)
+                .suffix("%")
+                .text("Coverage"),
+        )
+        .on_hover_text("How much of a cell must be road for it to be road");
+        ui.add(egui::Slider::new(&mut self.settings.widen, 0..=MOST_WIDEN).text("Road width"))
+            .on_hover_text("Widens roads by quarter cells, so thin streets still make cells");
+        ui.checkbox(&mut self.classified, "Show what was read")
+            .on_hover_text("Roads white, water blue, parks green");
     }
 }

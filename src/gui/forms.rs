@@ -248,6 +248,17 @@ impl CreateForm {
     /// fits a canvas of `canvas` at [`MAP_ZOOM`]; with no canvas yet, about as many cells as now.
     pub(super) fn fit_to_map(&mut self, canvas: egui::Vec2) {
         let Some(size) = self.map.take_fresh_size() else { return };
+        // OpenStreetMap's streets set the size themselves: enough columns to keep blocks between them.
+        if let Some(cols) = self.map.wanted_cols() {
+            let rows = ((cols as f32 * size.y / size.x).round() as usize).clamp(1, super::map_form::AUTO_SIDE);
+            if let Some((fit_rows, fit_cols)) = filling(self.shape, rows, cols, size) {
+                // Tiles that are not square lay out fewer columns: grow both back to the columns wanted.
+                let grow = (cols as f32 / fit_cols.max(1) as f32).max(1.0);
+                let side = |n: usize| ((n as f32 * grow).ceil() as usize).min(MAX_SIDE);
+                (self.rows, self.cols) = (side(fit_rows), side(fit_cols));
+            }
+            return;
+        }
         // From a fixed start when there is a canvas, so the same picture always fits the same way.
         let (from_rows, from_cols) = if canvas.min_elem() >= 1.0 { (60, 60) } else { (self.rows, self.cols) };
         let Some((mut rows, mut cols)) = filling(self.shape, from_rows, from_cols, size) else {

@@ -9,7 +9,7 @@ use crate::geometry::walls::{WALL_WIDTH, WALL_WIDTHS};
 use crate::gui::effects::STRENGTHS;
 use crate::gui::forms::{CreateForm, MAX_SIDE, SolveForm};
 use crate::gui::lighting::Effects;
-use crate::gui::map_form::MapForm;
+use crate::gui::map_form::{MapForm, Source};
 use crate::maze::UnitShape;
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
@@ -113,6 +113,14 @@ struct MapPreset {
     /// The picture itself, in hexadecimal.
     #[serde(default)]
     picture: Option<String>,
+    /// Where the map comes from.
+    #[serde(default)]
+    source: Source,
+    /// The OpenStreetMap place and area; the data is fetched again.
+    #[serde(default)]
+    osm_place: String,
+    #[serde(default)]
+    osm_bbox: String,
 }
 
 fn shown() -> bool {
@@ -123,7 +131,8 @@ impl MapPreset {
     fn of(map: &MapForm) -> Option<Self> {
         let settings = &map.settings;
         // Nothing to keep for a form never used.
-        (map.on || map.data.is_some() || *settings != MapSettings::default()).then(|| Self {
+        let osm_used = map.source == Source::Osm || !map.osm.bbox.is_empty();
+        (map.on || map.data.is_some() || osm_used || *settings != MapSettings::default()).then(|| Self {
             on: map.on,
             // The outline Generate cuts, if any.
             kind: map.outline.unwrap_or_default(),
@@ -139,6 +148,9 @@ impl MapPreset {
             parks: settings.parks,
             name: map.name.clone(),
             picture: map.data.as_deref().map(to_hex),
+            source: map.source,
+            osm_place: map.osm.place.clone(),
+            osm_bbox: map.osm.bbox.clone(),
         })
     }
 
@@ -170,6 +182,8 @@ impl MapPreset {
         if let Some(picture) = self.picture {
             map.set_picture(&self.name, from_hex(&picture)?)?;
         }
+        map.source = self.source;
+        (map.osm.place, map.osm.bbox) = (self.osm_place, self.osm_bbox);
         Ok(map)
     }
 }
@@ -517,11 +531,13 @@ mod tests {
             .write_to(&mut png, image::ImageFormat::Png)
             .unwrap();
         mapped.map.set_picture("town.png", png.into_inner()).unwrap();
+        (mapped.map.osm.place, mapped.map.osm.bbox) = ("Dhaka".to_owned(), "23.7,90.35,23.8,90.45".to_owned());
         save(&folder, "mapped", &mapped, &solve, &look).unwrap();
         let (carried, ..) = load(&folder, "mapped").unwrap();
         assert!(carried.map.on && carried.map.has_picture() && carried.map.name == "town.png");
         assert_eq!(carried.map.settings, mapped.map.settings);
         assert_eq!(carried.map.outline, mapped.map.outline);
+        assert_eq!((carried.map.osm.place.as_str(), carried.map.osm.bbox.as_str()), ("Dhaka", "23.7,90.35,23.8,90.45"));
         assert!(!carried.map.under);
         fs::remove_file(folder.join("mapped.toml")).unwrap();
 

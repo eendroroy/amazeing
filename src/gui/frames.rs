@@ -1855,3 +1855,52 @@ fn generate_cuts_its_maze_to_the_map_streets_or_land() {
     app.forms.create.reset_ground();
     assert!(app.forms.create.map.outline.is_none() && app.forms.create.map.key() == 0);
 }
+
+#[test]
+fn map_builds_streets_from_openstreetmap_data() {
+    use crate::engine::{CREDIT, OsmMap};
+    use crate::gui::map_form::Source;
+    let mut window = Window_::new();
+    let mut app = app();
+    app.forms.create.shape = UnitShape::Square;
+    app.forms.create.set_map_mode(true);
+    window.settle(&mut app, 2);
+    app.forms.create.map.source = Source::Osm;
+    window.settle(&mut app, 2);
+    assert_eq!(app.build_refusal().as_deref(), Some("Fetch an area from OpenStreetMap first."));
+    let texts: Vec<String> = window.texts(&mut app).into_iter().map(|(text, ..)| text).collect();
+    for shown in ["Search", "Fetch", "OpenStreetMap"] {
+        assert!(texts.iter().any(|text| text == shown), "no {shown}");
+    }
+    assert!(!texts.iter().any(|text| text.starts_with("Tune")), "no Tune for OpenStreetMap");
+    // Data as a fetch gives it: streets at once, with the credit, at the most Detail that fits
+    // and sized to keep blocks between the streets (about 20 columns here, so the fewest, 24).
+    let (json, bbox) = crate::engine::osm_fixture();
+    app.forms.create.map.osm.set_map(OsmMap::parse(&json, bbox).unwrap());
+    window.settle(&mut app, 3);
+    let session = app.session.as_ref().expect("streets");
+    assert!(!session.draft && session.selection.endpoints().is_some());
+    assert_eq!(app.forms.create.map.settings.detail, crate::engine::Detail::All);
+    assert!((24..=28).contains(&app.forms.create.cols), "{}", app.forms.create.cols);
+    assert_eq!(app.forms.shown_grid, Some(app.grid_key()));
+    // Hexagons lay out fewer columns to the same width; they still get the columns wanted.
+    app.forms.create.shape = UnitShape::Hexagon;
+    app.forms.create.map.refit();
+    window.settle(&mut app, 2);
+    assert!(app.forms.create.cols >= 24, "{}", app.forms.create.cols);
+    // A typed size stays, until Detail changes.
+    app.forms.create.cols = 60;
+    window.settle(&mut app, 2);
+    assert_eq!(app.forms.create.cols, 60);
+    let texts: Vec<String> = window.texts(&mut app).into_iter().map(|(text, ..)| text).collect();
+    assert!(texts.iter().any(|text| text.starts_with("These streets want about")));
+    app.forms.create.map.settings.detail = crate::engine::Detail::Major;
+    app.forms.create.map.refit();
+    window.settle(&mut app, 2);
+    assert!(app.forms.create.cols >= 24, "{}", app.forms.create.cols);
+    let texts: Vec<String> = window.texts(&mut app).into_iter().map(|(text, ..)| text).collect();
+    assert!(texts.iter().any(|text| text == CREDIT));
+    // Back to the picture side: nothing there yet, so nothing to build.
+    app.forms.create.map.source = Source::Picture;
+    assert!(app.build_refusal().is_some());
+}

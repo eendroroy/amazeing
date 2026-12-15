@@ -134,9 +134,21 @@ See [Algorithms](algorithms.md) for how the generators differ.
 
 ### Build from a map
 
-The **Generate | Map** switch at the top of **Build** turns a picture of part of a map into a maze. Take a screenshot
-or export of any map you may use; amazeing never fetches map pictures itself, and the picture never leaves your
-machine.
+The **Generate | Map** switch at the top of **Build** turns part of a map into a maze: a picture of it, or its data
+from OpenStreetMap. For a picture, take a screenshot or export of any map you may use; amazeing never fetches map
+pictures, and the picture never leaves your machine.
+
+**Picture | OpenStreetMap** at the top of the Map group chooses. On **OpenStreetMap**, type a place and press
+**Search** (or `Enter`): the first place found fills the area, and the others are listed to pick from. The area is
+`south,west,north,east` in degrees, at most 0.25° a side, and can be typed. **Fetch** asks OpenStreetMap for its
+streets, water and parks. Roads are drawn by their class at their real width (from their width or lanes where the map
+has them, and never under a cell), so there are no colours to tell; private, unbuilt and driveway roads are left
+out, and pedestrian squares are filled. A fetch picks the most **Detail** whose streets fit about 320 columns, and lays
+the grid out with enough cells to keep blocks between them; the panel says how many columns the chosen Detail wants.
+A size you type stays until the next fetch, shape or Detail. **Coverage**, **Road width**, **Water** and **Parks**
+work as below. The data is © OpenStreetMap contributors, credited under the
+thumbnail. Presets keep the place and the area; press **Fetch** again after loading one. The steps below are for a
+picture.
 
 1. Choose a **Shape**; square, hexagon and voronoi suit streets best. Entering Map, a new picture and a new shape
    each lay the grid out to the picture's proportions, with cells small enough that it fits the canvas at 20% zoom;
