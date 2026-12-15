@@ -7,6 +7,8 @@
 - `scripts/check.sh` runs the CI checks locally: format, clippy for the native and browser builds, tests and a
   benchmark run, and names every step that failed. It warns when the local clippy is older than the latest stable.
   `--fast` skips the tests and benchmarks.
+- Tests that open mangled maze files, random maze codes and presets with extreme values on every shape: each is
+  refused with a message or opens, draws and solves.
 
 ## 0.14.5
 

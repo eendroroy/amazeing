@@ -90,6 +90,10 @@ date. How users install them is in the [command line guide](cli.md#shell-complet
 
 ## Rules that are easy to break
 
+- **No panic on input.** Maze files, maze codes, presets and outline pictures come from users. Code reading them
+  returns an error for the message row; `unwrap`/`expect` stay for invariants the program itself keeps.
+  `src/gui/fuzz.rs` opens mangled files, codes and presets of every shape, seeded so a failure repeats; add a case
+  there when a new input or setting is read.
 - **Seeds.** A maze is whatever the generator draws from its seed. A change to a generator that reorders its random
   draws changes the maze behind every seed already used. Compare generated mazes for fixed seeds before and after any generator change.
   `Random` (`src/maze/random.rs`) is kept in the project rather than taken from `rand` for the same reason.

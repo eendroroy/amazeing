@@ -201,6 +201,7 @@ line tool and a Rust library.
 | NFR-10 | **Portable**: it runs on macOS, Windows, Linux and current browsers. | Must | M |
 | NFR-11 | **Quality**: code passes `cargo fmt --check`, `cargo clippy -- -D warnings` for the native and browser builds, the test suite and a benchmark run; `scripts/check.sh` runs these as CI does and exits non-zero if any fails. | Must | T |
 | NFR-12 | **Documented**: user-facing changes are reflected in the guides and the changelog. | Should | D |
+| NFR-13 | **Robust**: a damaged or hand-edited maze file, maze code or preset is refused with a message, or opens, draws and solves; none ends the program. Seeded tests open thousands of mangled inputs on every shape. | Must | T |
 
 ## 5. Traceability
 

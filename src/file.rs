@@ -48,7 +48,7 @@ pub(crate) fn write_atomically(path: &Path, write: impl FnOnce(&Path) -> io::Res
 }
 
 /// The contents of a maze file.
-fn maze_text(maze: &Maze) -> String {
+pub(crate) fn maze_text(maze: &Maze) -> String {
     let mut text = maze.unit_shape.to_string();
     for (key, value) in &maze.settings {
         let _ = write!(text, " {key}={value}");

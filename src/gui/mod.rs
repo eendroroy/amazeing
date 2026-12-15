@@ -7,6 +7,8 @@ mod files;
 mod forms;
 #[cfg(test)]
 mod frames;
+#[cfg(test)]
+mod fuzz;
 mod history;
 mod hit_grid;
 mod launch;
