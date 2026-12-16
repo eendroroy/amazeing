@@ -52,6 +52,8 @@ Security problems go through the [security policy](SECURITY.md), not a public is
   `UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`.
 - **Old files**: `tests/fixtures/compat/` keeps files, codes and presets of released versions; never edit one,
   and rewrite `golden.txt` (`UPDATE_GOLDEN=1 cargo test --lib compat`) only for a change the changelog names.
+- **Seeds** keep their mazes: `tests/fixtures/seeds/golden.txt` fails a change that alters one; name it in a
+  `- **Seeds**` changelog entry, then `UPDATE_GOLDEN=1 cargo test --lib seeds_keep`.
 - **A changelog entry** at the top of [CHANGELOG.md](CHANGELOG.md), under **Added**, **Changed**, **Fixed** or
   **Removed**, written for users.
 

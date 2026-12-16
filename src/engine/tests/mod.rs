@@ -8,6 +8,7 @@ use clap::ValueEnum;
 
 mod generating;
 mod runs;
+mod seeds;
 mod solving;
 mod stacking;
 mod weaving;

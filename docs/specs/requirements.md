@@ -70,7 +70,7 @@ line tool and a Rust library.
 |---|---|---|---|
 | FR-GEN-1 | The user picks a shape and a size of 1 to 500 rows and columns in the app (1 to 1000 on the command line). A blank grid shows at once. The grid shown at start fills the canvas. **Fill** lays any shape but the circle out to the canvas's proportions, keeping about as many cells. | Must | T |
 | FR-GEN-2 | The user picks a generator from a grouped list. Generators that cannot work on the grid are greyed out, with the reason. | Must | M |
-| FR-GEN-3 | The same shape, size, mask, starts, settings and seed always give the same maze. | Must | T |
+| FR-GEN-3 | The same shape, size, mask, starts, settings and seed always give the same maze, from one version to the next unless the changelog names the change under **Seeds**; golden hashes of each generator on each shape guard it. | Must | T |
 | FR-GEN-4 | **Seed** shows the number behind the last maze. **Keep** reuses it. | Must | T |
 | FR-GEN-5 | Without a start, the maze grows from the cell nearest the middle. Without a goal, the goal is the cell farthest from the start. | Must | T |
 | FR-GEN-6 | Generators that head for a goal (`a-star`) ask for one first. | Must | T |

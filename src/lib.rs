@@ -11,6 +11,8 @@ mod video;
 pub(crate) mod cli;
 pub(crate) mod engine;
 pub(crate) mod file;
+#[cfg(test)]
+mod golden;
 pub(crate) mod gui;
 pub(crate) mod samples;
 pub(crate) mod svg;

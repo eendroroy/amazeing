@@ -114,6 +114,14 @@ FNV hash with `golden.txt`. When a format changes, add a fixture of the new one;
 meant to alter what an old fixture makes is rewritten with `UPDATE_GOLDEN=1 cargo test --lib compat` and noted in
 the changelog.
 
+### Seed stability
+
+`src/engine/tests/seeds.rs` hashes the maze file of every generator on every shape for two seeds, and of each
+finishing step (jumble, loops, braid, sparse, terrain, weave, floors, wrap), into `tests/fixtures/seeds/golden.txt`.
+A change that alters one fails `cargo test`. If it is meant, add a `- **Seeds**` entry under Unreleased in the
+changelog naming the generators and shapes that change; only then does `UPDATE_GOLDEN=1 cargo test --lib seeds_keep`
+rewrite the file.
+
 ## Rules that are easy to break
 
 - **No panic on input.** Maze files, maze codes, presets and outline pictures come from users. Code reading them

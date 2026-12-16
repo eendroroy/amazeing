@@ -17,6 +17,8 @@
   `--fast` skips the tests and benchmarks.
 - Tests that open mangled maze files, random maze codes and presets with extreme values on every shape: each is
   refused with a message or opens, draws and solves.
+- A seed guard: every generator on every shape, and each finishing step, is checked to make the same maze for a
+  seed as before; a release that changes one says so here under **Seeds**.
 - **Wrap**: square, hexagon and triangle grids can join their left and right edges (a cylinder) or all four (a torus),
   from the Build form's **Wrap**, `build --wrap` and `generate --wrap`. Passages cross the seam, each marked on both edges by a short bar in a
   colour of its own, in the window and in SVG, PNG and GIF exports (**View ▸ Seam marks** or
