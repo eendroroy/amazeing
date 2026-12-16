@@ -2,7 +2,7 @@
 
 use super::canvas::{self, PIN_RADIUS};
 use super::menus::{Tool, Window};
-use super::{App, Launch, Options, Tab, panels, settings};
+use super::{App, Launch, Options, Tab, settings};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind, farthest_from};
 use crate::geometry::walls;
 use crate::gui::lighting::{self, EffectMode};

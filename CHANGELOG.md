@@ -4,8 +4,15 @@
 
 ### Added
 
+- **Languages**: the window's text can be shown in Bangla (বাংলা) as well as English, from Edit → Language; the choice
+  is remembered. Each language is a TOML file in `assets/languages/`, built into the program; a new file there shows in
+  the menu after a rebuild. Generator, solver and shape names and maze codes stay in English.
 - **`theme-preview`** command: draws a theme preview as SVG, for one scheme file or every built-in theme, into
   `docs/images/themes/`, a folder given with `-o`, or the current folder with `--here`.
+
+### Changed
+
+- Every piece of text the window shows is kept in one place, ready for translation.
 
 ### Removed
 

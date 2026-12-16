@@ -1,6 +1,7 @@
 //! What the window is working on: the maze, the picked cells and any run in progress.
 //! Holds no widgets, so it can be tested without a window.
 
+use super::text;
 use crate::cli::ColorScheme;
 use crate::engine::{
     Difficulty, GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Outcome, Progress, Selection,
@@ -177,7 +178,7 @@ impl Session {
         let dropped = apply_mask(&mut maze, mask)?;
         let mut session = Self::new(Canvas::new(maze, scheme), None, true);
         if dropped > 0 {
-            session.message = Some(format!("Left out {dropped} unconnected part(s) of the mask."));
+            session.message = Some(text::mask_parts_dropped(dropped));
         }
         Ok(session)
     }
@@ -541,7 +542,7 @@ impl Session {
         let marks = self.view.live.solve(&self.canvas.maze, &self.selection, options);
         self.canvas.apply(&marks);
         if self.view.live.path_len() == 0 {
-            self.message = Some("No path found.".to_owned());
+            self.message = Some(text::no_path().to_owned());
         }
         self.describe_solve(options);
     }
@@ -625,13 +626,13 @@ impl Session {
         self.selection.destination = goal;
         let mut notes = outcome.notes;
         if start_dropped {
-            notes.push("A start could not be opened, so it was dropped.".to_owned());
+            notes.push(text::start_dropped().to_owned());
         }
         if goal_dropped {
             notes.push(if goal.is_some() {
-                "The goal could not be opened, so the cell farthest from the start is the goal instead.".to_owned()
+                text::goal_moved().to_owned()
             } else {
-                "The goal could not be opened, so it was dropped.".to_owned()
+                text::goal_dropped().to_owned()
             });
         }
         self.message = (!notes.is_empty()).then(|| notes.join(" "));
@@ -704,7 +705,7 @@ impl Session {
                             break;
                         }
                         Progress::Failed => {
-                            self.message = Some("Generation stopped unexpectedly.".to_owned());
+                            self.message = Some(text::generation_failed().to_owned());
                             break;
                         }
                     }
@@ -735,9 +736,9 @@ impl Session {
                             self.view.history.clear();
                             solved = true;
                             self.message = Some(if path.is_empty() {
-                                "No path found.".to_owned()
+                                text::no_path().to_owned()
                             } else {
-                                format!("Path of {} cells.", path.len())
+                                text::path_of(path.len())
                             });
                             if !path.is_empty() {
                                 self.view.finale = Some(Finale::Burst(self.canvas.motion()));
@@ -746,7 +747,7 @@ impl Session {
                             break;
                         }
                         Progress::Failed => {
-                            self.message = Some("Solving stopped unexpectedly.".to_owned());
+                            self.message = Some(text::solving_failed().to_owned());
                             break;
                         }
                     }
@@ -759,8 +760,7 @@ impl Session {
     }
 
     pub(super) fn save(&mut self, path: &Path) -> Result<(), String> {
-        dump_maze_to_file(path, &self.canvas.maze)
-            .map_err(|error| format!("could not save '{}': {error}", path.display()))?;
+        dump_maze_to_file(path, &self.canvas.maze).map_err(|error| text::could_not_save(path, &error))?;
         self.path = Some(path.to_owned());
         self.unsaved = false;
         self.editor.edited = false;

@@ -1,5 +1,6 @@
 //! Several solvers on one maze, advanced in step.
 
+use super::text;
 use crate::cli::ColorScheme;
 use crate::engine::{LiveSolve, Mark, Progress, Selection, Share, SolveOptions, Solving, visit_order};
 use crate::gui::canvas::Canvas;
@@ -70,10 +71,10 @@ impl Race {
         scheme: &ColorScheme,
     ) -> Result<Self, String> {
         if !(MIN_LANES..=MAX_LANES).contains(&solvers.len()) {
-            return Err(format!("Choose {MIN_LANES} to {MAX_LANES} solvers."));
+            return Err(text::race_lanes(MIN_LANES, MAX_LANES));
         }
         if selection.endpoints().is_none() {
-            return Err("Set a start and a goal first.".to_owned());
+            return Err(text::race_needs_ends().to_owned());
         }
         let lanes = solvers
             .iter()

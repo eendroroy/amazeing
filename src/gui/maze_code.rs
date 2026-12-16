@@ -5,6 +5,7 @@
 //! `hexagon;49x50;dfs;seed=1392627385;start=24,25;goal=3,7;braid=10`
 
 use super::forms::{CreateForm, MAX_ALTERNATES, MAX_SIDE};
+use super::text;
 use super::{App, Discard};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::outline::{Outline, Silhouette, outlined_blank};
@@ -93,12 +94,12 @@ impl App {
     /// The button that opens the maze code.
     pub(super) fn code_button(&mut self, ui: &mut egui::Ui) {
         let tip = if self.maze_code().is_some() {
-            "Show the code that makes this maze again, or type another"
+            text::code_show_hint()
         } else {
-            "Type a maze code to make a maze"
+            text::code_type_hint()
         };
         let scheme = self.style.scheme.clone();
-        if super::menus::wide_bar_button(ui, &scheme, "Maze code")
+        if super::menus::wide_bar_button(ui, &scheme, text::maze_code())
             .on_hover_text(tip)
             .clicked()
         {
@@ -128,13 +129,13 @@ impl App {
         let mut close = false;
         let modal = egui::Modal::new(egui::Id::unique("maze code")).show(ctx, |ui| {
             ui.set_width(440.0);
-            ui.strong("Maze code");
+            ui.strong(text::maze_code());
             ui.weak(
                 "shape; rows x columns; method; then any of seed= start=row,col goal=row,col heuristic= \
                  jumble= weighting= mix= loops= braid= routes= sparse= terrain= wrap= weave= floors= stairs= outline= text=",
             );
             if current.is_empty() {
-                ui.weak("This maze has no code: it was opened, drawn or changed by hand. Type one to make a maze.");
+                ui.weak(text::code_none());
             }
             let field = egui::TextEdit::multiline(&mut text)
                 .hint_text("hexagon; 41x61; dfs; seed=42")
@@ -153,17 +154,17 @@ impl App {
                 ui.colored_label(ui.visuals().error_fg_color, error);
             }
             if !free {
-                ui.weak("Wait for the run or the recording to end.");
+                ui.weak(text::code_wait());
             }
             ui.horizontal(|ui| {
                 if self.code_box.draft.is_some() {
-                    let button = ui.add_enabled(free, egui::Button::new("Update"));
-                    update |= button.on_hover_text("Make the maze this code describes").clicked();
+                    let button = ui.add_enabled(free, egui::Button::new(text::code_update()));
+                    update |= button.on_hover_text(text::code_update_hint()).clicked();
                 }
-                if ui.button("Copy").clicked() {
+                if ui.button(text::copy()).clicked() {
                     ui.ctx().copy_text(text.clone());
                 }
-                close |= ui.button("Close").clicked();
+                close |= ui.button(text::close()).clicked();
             });
         });
         if update
@@ -285,20 +286,16 @@ pub(crate) fn printed(
 pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
     let usual = CreateForm::default();
     let mut words = text.split(';').map(str::trim).filter(|word| !word.is_empty());
-    let word = words.next().ok_or("The maze code is empty.")?;
-    let shape: UnitShape = word.parse().map_err(|_| format!("“{word}” is not a shape."))?;
-    let word = words
-        .next()
-        .ok_or("The maze code needs a size, such as 41x61, after the shape.")?;
+    let word = words.next().ok_or(text::code_empty())?;
+    let shape: UnitShape = word.parse().map_err(|_| text::code_not_shape(word))?;
+    let word = words.next().ok_or(text::code_needs_size())?;
     let (rows, cols) = word
         .split_once(['x', 'X', '×'])
         .and_then(|(rows, cols)| Some((rows.parse().ok()?, cols.parse().ok()?)))
         .filter(|&(rows, cols)| (1..=MAX_SIDE).contains(&rows) && (1..=MAX_SIDE).contains(&cols))
-        .ok_or_else(|| format!("“{word}” is not a size: rows x columns, each 1 to {MAX_SIDE}."))?;
-    let word = words
-        .next()
-        .ok_or("The maze code needs a method, such as dfs, after the size.")?;
-    let generator = GeneratorKind::from_str(word, true).map_err(|_| format!("“{word}” is not a method."))?;
+        .ok_or_else(|| text::code_not_size(word, MAX_SIDE))?;
+    let word = words.next().ok_or(text::code_needs_method())?;
+    let generator = GeneratorKind::from_str(word, true).map_err(|_| text::code_not_method(word))?;
     let mut code = MazeCode {
         shape,
         rows,
@@ -328,12 +325,12 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
         .map(|word| {
             word.split_once('=')
                 .map(|(key, value)| (key.trim(), value.trim()))
-                .ok_or_else(|| format!("“{word}” should be a setting, such as seed=42."))
+                .ok_or_else(|| text::code_not_setting_form(word))
         })
         .collect::<Result<_, _>>()?;
     // Ends are read on the grid as laid out, which a wrap can trim; so the wrap comes first.
     if let Some(&(_, value)) = settings.iter().find(|(key, _)| *key == "wrap") {
-        code.wrap = Wrap::from_str(value, true).map_err(|_| format!("“{value}” is not a value for wrap."))?;
+        code.wrap = Wrap::from_str(value, true).map_err(|_| text::code_bad_wrap(value))?;
     }
     // And the floors, which stack the grid.
     if let Some(&(_, value)) = settings.iter().find(|(key, _)| *key == "floors") {
@@ -342,14 +339,13 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
             .parse::<usize>()
             .ok()
             .filter(|n| (1..=most).contains(n))
-            .ok_or_else(|| format!("“{value}” is not a value for floors: 1 to {most}."))? as u8;
+            .ok_or_else(|| text::code_bad_floors(value, most))? as u8;
     }
     // And the outline, which cuts it.
     for &(key, value) in &settings {
         match key {
             "outline" => {
-                let silhouette = Silhouette::named(value)
-                    .ok_or_else(|| format!("“{value}” is not an outline: heart, star or circle."))?;
+                let silhouette = Silhouette::named(value).ok_or_else(|| text::code_bad_outline(value))?;
                 code.outline = Some(Outline::Shape(silhouette));
             }
             "text" => code.outline = Some(Outline::Text(value.to_owned())),
@@ -358,26 +354,26 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
     }
     let blank = match &code.outline {
         Some(_) if code.wrap != Wrap::None || code.floors > 1 => {
-            return Err("An outline cuts a flat grid of one floor.".to_owned());
+            return Err(text::code_outline_flat().to_owned());
         }
         Some(outline) => {
             outlined_blank(shape, rows, cols, outline)
-                .map_err(|refusal| format!("Cannot cut the outline: {refusal}."))?
+                .map_err(|refusal| text::code_cannot_cut(&refusal))?
                 .0
         }
         None => {
             stacked_blank(shape, rows, cols, code.wrap, usize::from(code.floors), 1.0).map_err(|refusal| match code
                 .floors
             {
-                1 => format!("Cannot wrap: {refusal}."),
-                _ => format!("Cannot stack floors: {refusal}."),
+                1 => text::code_cannot_wrap(&refusal),
+                _ => text::code_cannot_stack(&refusal),
             })?
         }
     };
     let grid = (blank.rows(), blank.cols());
     let inside = |cells: &[Cell]| cells.iter().all(|&(row, col)| blank.data[row][col] != crate::maze::VOID);
     for (key, value) in settings {
-        let bad = || format!("“{value}” is not a value for {key}.");
+        let bad = || text::code_bad_value(value, key);
         let number = |most: usize| value.parse::<usize>().ok().filter(|&n| n <= most).ok_or_else(bad);
         match key {
             "seed" => code.seed = Some(value.parse().map_err(|_| bad())?),
@@ -400,10 +396,10 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
             "wrap" | "floors" | "outline" | "text" => {}
             "stairs" => code.stairs = number(20)?.max(1) as u8,
             "weave" if !crate::maze::weave::allows(code.shape, code.wrap) => {
-                return Err("Only flat square grids weave.".to_owned());
+                return Err(text::code_weave_flat().to_owned());
             }
             "weave" => code.weave = number(100)? as u8,
-            _ => return Err(format!("“{key}” is not a setting of a maze code.")),
+            _ => return Err(text::code_unknown_setting(key)),
         }
     }
     Ok(code)

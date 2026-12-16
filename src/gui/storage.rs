@@ -8,7 +8,7 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn open_dialog(&mut self, ctx: &egui::Context) {
         let dialog = rfd::FileDialog::new()
-            .add_filter("Maze", &["maze"])
+            .add_filter(text::filter_maze(), &["maze"])
             .set_directory(&self.library.folder);
         if let Some(path) = dialog.pick_file() {
             self.request(ctx, Discard::Load(path));
@@ -24,7 +24,7 @@ impl App {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let dialog = rfd::FileDialog::new()
-            .add_filter("Maze", &["maze"])
+            .add_filter(text::filter_maze(), &["maze"])
             .set_directory(&self.library.folder)
             .set_file_name(name);
         if let Some(path) = dialog.save_file() {
@@ -37,11 +37,13 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn export_preset_dialog(&mut self) {
         let name = format!("{}.toml", self.library.preset_name.trim());
-        let dialog = rfd::FileDialog::new().add_filter("Preset", &["toml"]).set_file_name(name);
+        let dialog = rfd::FileDialog::new()
+            .add_filter(text::filter_preset(), &["toml"])
+            .set_file_name(name);
         if let Some(path) = dialog.save_file() {
             let look = self.look();
             match presets::save_to(&path, &self.forms.create, &self.forms.solve, &look) {
-                Ok(()) => self.prompts.notice = Some(format!("Exported {}", path.display())),
+                Ok(()) => self.prompts.notice = Some(text::exported(&path)),
                 Err(error) => self.prompts.error = Some(error),
             }
         }
@@ -49,7 +51,7 @@ impl App {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn import_preset_dialog(&mut self) {
-        if let Some(path) = rfd::FileDialog::new().add_filter("Preset", &["toml"]).pick_file() {
+        if let Some(path) = rfd::FileDialog::new().add_filter(text::filter_preset(), &["toml"]).pick_file() {
             let read = presets::load_from(&path);
             self.apply_preset(read);
         }
@@ -97,14 +99,14 @@ impl App {
                 self.show(PathBuf::from(name), maze);
                 self.library.save_as = Path::new(&self.library.folder).join(name).display().to_string();
             }
-            Err(error) => self.prompts.error = Some(format!("invalid sample '{name}': {error}")),
+            Err(error) => self.prompts.error = Some(text::invalid_sample(name, &error)),
         }
     }
 
     /// Whether `path` may be written; an existing other file needs a second request.
     pub(super) fn may_write(&mut self, path: &Path, own: bool) -> bool {
         if path.exists() && !own && self.library.overwrite.as_deref() != Some(path) {
-            self.prompts.error = Some(format!("'{}' exists. Press again to overwrite it.", path.display()));
+            self.prompts.error = Some(text::exists_press_again(path));
             self.library.overwrite = Some(path.to_owned());
             return false;
         }
@@ -128,8 +130,8 @@ impl App {
         };
         let svg = to_svg(&session.canvas.maze, &self.style.scheme, look, session.route(), &session.view.heat);
         match write_bytes(&path, svg.as_bytes()) {
-            Ok(()) => self.prompts.notice = Some(format!("Exported {}", path.display())),
-            Err(error) => self.prompts.error = Some(format!("could not write '{}': {error}", path.display())),
+            Ok(()) => self.prompts.notice = Some(text::exported(&path)),
+            Err(error) => self.prompts.error = Some(text::could_not_write(&path, &error)),
         }
     }
 
@@ -153,7 +155,7 @@ impl App {
         let lanes = self.race.as_ref().map(Race::lane_options);
         let (options, done) = (self.forms.solve.options(), self.snapshot.saved.0.clone());
         let effects = self.gif_effects();
-        self.prompts.notice = Some("Writing the GIF…".to_owned());
+        self.prompts.notice = Some(text::writing_gif().to_owned());
         in_background(move || {
             let columns = animation::columns(lanes.as_ref().map_or(1, Vec::len));
             let style = animation::Style {
@@ -191,7 +193,7 @@ impl App {
         }
         let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
         let done = self.snapshot.saved.0.clone();
-        self.prompts.notice = Some("Writing the GIF…".to_owned());
+        self.prompts.notice = Some(text::writing_gif().to_owned());
         in_background(move || {
             let style = animation::Style {
                 scheme: &scheme,
@@ -266,8 +268,8 @@ impl App {
         let floors = self.forms.create.floors_here();
         let session = match self.forms.create.mask_image() {
             Ok(None) => Session::wrapped(shape, rows, cols, wrap, floors, &self.style.scheme),
-            Ok(Some(_)) if wrap != crate::maze::Wrap::None => Err("a wrapped grid takes no outline".to_owned()),
-            Ok(Some(_)) if floors > 1 => Err("a grid of floors takes no outline".to_owned()),
+            Ok(Some(_)) if wrap != crate::maze::Wrap::None => Err(text::wrapped_no_outline().to_owned()),
+            Ok(Some(_)) if floors > 1 => Err(text::floors_no_outline().to_owned()),
             Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.style.scheme),
             Err(error) => Err(error),
         };
@@ -300,7 +302,7 @@ impl App {
         let Some(session) = &mut self.session else { return };
         match session.save(&path) {
             Ok(()) => {
-                self.prompts.notice = Some(format!("Saved {}", path.display()));
+                self.prompts.notice = Some(text::saved(&path));
                 self.list_files();
             }
             Err(error) => self.prompts.error = Some(error),
@@ -332,7 +334,7 @@ impl App {
 
     pub(super) fn save_preset(&mut self) {
         let Some(folder) = presets::folder() else {
-            self.prompts.error = Some("No configuration folder is available for presets.".to_owned());
+            self.prompts.error = Some(text::no_preset_folder().to_owned());
             return;
         };
         let look = self.look();
@@ -368,7 +370,7 @@ impl App {
 
     pub(super) fn apply_preset(&mut self, read: Result<(CreateForm, SolveForm, Look), String>) -> bool {
         if self.build_watched() {
-            self.prompts.error = Some(panels::LOCKED.to_owned());
+            self.prompts.error = Some(text::locked().to_owned());
             return false;
         }
         match read {

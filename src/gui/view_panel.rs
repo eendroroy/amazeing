@@ -3,6 +3,7 @@
 
 use super::canvas::color;
 use super::look::heading;
+use super::text;
 use super::{App, Tab, look, themes};
 use crate::cli::ColorScheme;
 use crate::engine::HeatKind;
@@ -61,22 +62,22 @@ impl App {
         ui.add_space(3.0);
         self.theme_part(ui);
         ui.add_space(6.0);
-        egui::CollapsingHeader::new(egui::RichText::new("Effects").strong())
+        egui::CollapsingHeader::new(egui::RichText::new(text::effects()).strong())
             .id_salt("view-effects")
             .default_open(true)
             .show_unindented(ui, |ui| self.effects_section(ui))
             .header_response
-            .on_hover_text("Shown while a run is watched, and not while comparing solvers");
+            .on_hover_text(text::effects_hint());
         if self.session.as_ref().is_some_and(|s| s.canvas.maze.floors() > 1) {
             ui.add_space(6.0);
-            heading(ui, "Floors");
+            heading(ui, text::floors());
             self.floors_section(ui);
         }
         ui.add_space(6.0);
-        heading(ui, "Walls");
+        heading(ui, text::walls());
         self.walls_section(ui);
         ui.add_space(6.0);
-        heading(ui, "Heatmap");
+        heading(ui, text::heatmap());
         self.heatmap_section(ui);
     }
 
@@ -91,7 +92,7 @@ impl App {
         let theme = self.style.theme.clone();
         let (toggle, title, _) = state
             .show_header(ui, |ui| {
-                let title = ui.add(egui::Label::new(egui::RichText::new("Theme").strong()).sense(Sense::click()));
+                let title = ui.add(egui::Label::new(egui::RichText::new(text::theme()).strong()).sense(Sense::click()));
                 let mut clicked = title.clicked();
                 if !open {
                     let size = vec2(HEADER_STRIP_WIDTH, STRIP_HEIGHT - 4.0);
@@ -140,7 +141,7 @@ impl App {
                     let width =
                         ((ui.available_width() - gap.x * (STRIP_COLUMNS - 1) as f32) / STRIP_COLUMNS as f32).floor();
                     let (light, dark): (Vec<_>, Vec<_>) = cards.iter().partition(|(_, scheme)| scheme.is_light());
-                    for (heading, group) in [("Dark", dark), ("Light", light)] {
+                    for (heading, group) in [(text::themes_dark(), dark), (text::themes_light(), light)] {
                         if group.is_empty() {
                             continue;
                         }
@@ -170,8 +171,8 @@ impl App {
                 });
             });
         if ui
-            .small_button("Colours…")
-            .on_hover_text("Every colour of this theme and what it paints")
+            .small_button(text::colours_button())
+            .on_hover_text(text::colours_hint())
             .clicked()
         {
             self.window = Some(super::menus::Window::Colours);
@@ -187,8 +188,8 @@ impl App {
         let floors = session.canvas.maze.floors();
         let mut shown = session.canvas.floor();
         let title = |floor: Option<usize>| match floor {
-            None => "All floors".to_owned(),
-            Some(floor) => format!("Floor {}", floor + 1),
+            None => text::all_floors().to_owned(),
+            Some(floor) => text::floor(floor + 1),
         };
         egui::ComboBox::from_id_salt("floor shown")
             .selected_text(title(shown))
@@ -199,38 +200,43 @@ impl App {
                 }
             })
             .response
-            .on_hover_text("Show one floor, the floor below it faint underneath (Page Up and Page Down), or all");
+            .on_hover_text(text::floor_hint());
         session.canvas.show_floor(shown);
     }
 
     fn walls_section(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.style.show_perimeter, "Perimeter");
-            ui.checkbox(&mut self.style.thin_walls, "Thin walls")
-                .on_hover_text("Draw passages as cells and walls as lines between them");
+            ui.checkbox(&mut self.style.show_perimeter, text::perimeter());
+            ui.checkbox(&mut self.style.thin_walls, text::thin_walls())
+                .on_hover_text(text::thin_walls_hint());
         });
         let wrapped = self
             .session
             .as_ref()
             .is_some_and(|s| s.canvas.maze.wrap() != crate::maze::Wrap::None);
-        ui.add_enabled(wrapped, egui::Checkbox::new(&mut self.style.seam_marks, "Seam marks"))
-            .on_hover_text("Mark each passage across a wrapped grid's edges, a colour per passage, on both sides")
-            .on_disabled_hover_text("Only a wrapped grid has seams");
+        ui.add_enabled(wrapped, egui::Checkbox::new(&mut self.style.seam_marks, text::seam_marks()))
+            .on_hover_text(text::seam_marks_hint())
+            .on_disabled_hover_text(text::seam_marks_needs_wrap());
         ui.add_enabled(
             self.style.thin_walls,
             egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
                 .step_by(0.5)
-                .text("Thickness"),
+                .text(text::thickness()),
         )
-        .on_hover_text("How thick thin walls are, as exports draw them")
-        .on_disabled_hover_text("Needs thin walls");
+        .on_hover_text(text::thickness_hint())
+        .on_disabled_hover_text(text::thickness_needs_thin());
     }
 
     /// Off, visit order or distance; a change solves again to colour the cells.
     fn heatmap_section(&mut self, ui: &mut egui::Ui) {
         const KINDS: [Option<HeatKind>; 3] = [None, Some(HeatKind::Order), Some(HeatKind::Distance)];
         let chosen = KINDS.iter().position(|kind| *kind == self.forms.solve.heatmap).unwrap_or(0);
-        let clicked = look::segmented(ui, &self.style.scheme, &["Off", "Order", "Distance"], chosen);
+        let clicked = look::segmented(
+            ui,
+            &self.style.scheme,
+            &[text::heat_off(), text::heat_order(), text::heat_distance()],
+            chosen,
+        );
         if let Some(index) = clicked.filter(|index| *index != chosen) {
             self.forms.solve.heatmap = KINDS[index];
             self.resolve();
@@ -271,12 +277,9 @@ impl App {
             mode != EffectMode::None,
             egui::Slider::new(&mut self.style.effect_strength, STRENGTHS)
                 .step_by(0.1)
-                .text("Strength"),
+                .text(text::strength()),
         )
-        .on_hover_text(
-            "How far the effects reach and how strong they are. Their size follows the canvas, not the cells; \
-                 with very many cells in reach, the ones that move cells pause",
-        );
+        .on_hover_text(text::strength_hint());
         let before = self.style.effects;
         let effects = &mut self.style.effects;
         ui.add_space(4.0);
@@ -295,9 +298,9 @@ impl App {
         .and(listed);
         let (torch_open, ripple_open) = (allowed.light, allowed.moving);
         let why = if mode == EffectMode::None {
-            "None turns every effect off"
+            text::effects_off_by_none()
         } else {
-            "Calm leaves out the effects that move"
+            text::effects_off_by_calm()
         };
         let on = effects.along.and(open).count()
             + usize::from(torch_open && effects.torch)
@@ -305,53 +308,15 @@ impl App {
         let total = open.count() + usize::from(torch_open) + usize::from(ripple_open);
         let along = &mut effects.along;
         let toggles = [
-            (&mut effects.torch, "Torch", "Cells fade toward the background away from the newest cell", torch_open),
-            (
-                &mut effects.ripple,
-                "Ripple",
-                "Each newly reached cell starts a ring of light that pushes cells gently aside. When a watched solve \
-                 finds the goal a burst runs back along the route",
-                ripple_open,
-            ),
-            (
-                &mut along.trail,
-                "Trail",
-                "Newly reached cells keep a fading glow in the accent, like a comet's tail",
-                open.trail,
-            ),
-            (&mut along.pop, "Pop", "Newly carved or visited cells grow to full size", open.pop),
-            (
-                &mut along.reveal,
-                "Reveal",
-                "Cells the run has not reached yet sit dimmed, as under fog, until it ends",
-                open.reveal,
-            ),
-            (
-                &mut along.flow,
-                "Flow",
-                "A bright band travels along the found route, start to goal, at the run's speed; after a build, one wave floods the maze from the start",
-                open.flow,
-            ),
-            (
-                &mut along.frontier,
-                "Frontier",
-                "Cells a solve is done with that still have an unreached open cell beside them show a breathing door, \
-                 lighter or darker than the cells around it: the open doors it left behind. Only while solving; \
-                 breadth-first solves leave few",
-                open.frontier,
-            ),
-            (
-                &mut along.backtrack,
-                "Backtrack",
-                "Cells the run steps back past turn a muted grey, so dead ends stand out",
-                open.backtrack,
-            ),
-            (
-                &mut along.beacon,
-                "Beacon",
-                "A soft halo around the start and the goal, so they are found at a glance",
-                open.beacon,
-            ),
+            (&mut effects.torch, text::torch(), text::torch_about(), torch_open),
+            (&mut effects.ripple, text::ripple(), text::ripple_about(), ripple_open),
+            (&mut along.trail, text::trail(), text::trail_about(), open.trail),
+            (&mut along.pop, text::pop(), text::pop_about(), open.pop),
+            (&mut along.reveal, text::reveal(), text::reveal_about(), open.reveal),
+            (&mut along.flow, text::flow(), text::flow_about(), open.flow),
+            (&mut along.frontier, text::frontier(), text::frontier_about(), open.frontier),
+            (&mut along.backtrack, text::backtrack(), text::backtrack_about(), open.backtrack),
+            (&mut along.beacon, text::beacon(), text::beacon_about(), open.beacon),
         ];
         let listed = [
             true,
@@ -372,10 +337,10 @@ impl App {
         let mut all_changed = false;
         // All, then the effects listed, two to a row.
         egui::Grid::new("effects").num_columns(2).show(ui, |ui| {
-            let all = egui::Checkbox::new(&mut every, "All").indeterminate(on > 0 && on < total);
+            let all = egui::Checkbox::new(&mut every, text::all_effects()).indeterminate(on > 0 && on < total);
             all_changed = ui
                 .add_enabled(total > 0, all)
-                .on_hover_text("Switch every enabled effect on, or off")
+                .on_hover_text(text::all_effects_hint())
                 .on_disabled_hover_text(why)
                 .changed();
             for (index, (on, name, hint, enabled)) in toggles.enumerate() {

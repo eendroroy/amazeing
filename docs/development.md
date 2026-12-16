@@ -49,6 +49,17 @@ splits the canvas the same way: `mod.rs` (state, marks, viewport, input), `pins.
 `paint.rs` (colours and mesh pieces) and `tests.rs`. A method shared across these files is `pub(super)`; one used
 elsewhere in `gui` is `pub(in crate::gui)`.
 
+Every piece of text the window shows is looked up through `src/gui/text.rs`: a function per key, named for what it does
+(the cell tool **Open** and opening a file are apart), that returns the text in the language chosen. The text is in
+`assets/languages/`, one TOML file per language; `build.rs` builds in every `.toml` there (English first) and every
+`.ttf`/`.otf` font, which is added after the usual fonts. English needs no font file there: it is drawn with egui's
+built-in fonts (Ubuntu Light, and Hack for monospace), which every other script falls back from. Adding a language is
+adding a file (and a font if its script needs one) and rebuilding: the Language menu (Edit menu) lists it. A key a
+language lacks shows in English; the tests in `text.rs` check that every language has English's keys and `{name}`s and
+that the bundled fonts draw every character. To add window text, add a key to `English.toml` and every other language,
+and a function to `text.rs`. Names that are kept or typed (theme and effect names, maze-code keys, file names, widget
+ids, key glyphs) stay where they are, and so do the engine's names and descriptions shared with the command line.
+
 `App.session` is `None` until a grid or maze is shown, so app code takes it with `let Some(session) = … else`. Tests
 use `app.session()` and `app.session_mut()` (test-only, in `gui/mod.rs`), which fail with a message when no grid is
 shown, rather than `session.as_ref().unwrap()`.

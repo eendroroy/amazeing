@@ -7,6 +7,7 @@ use super::maze_code;
 use super::menus::Window;
 use super::pickers;
 use super::race::{MAX_LANES, Race};
+use super::text;
 use super::{App, Discard, Tab};
 use crate::engine::{SolveReport, SolverKind, TRIES, ratio, seek, solve_report, start_cell};
 use crate::maze::Node;
@@ -18,7 +19,6 @@ const SHEET_SHARE: f32 = 0.6;
 
 /// Shown instead of a number while the run that it describes is still being watched.
 const WATCHED: &str = "…";
-const WATCHED_HINT: &str = "Shown when this solver's run ends";
 
 /// What makes one blank grid differ from another.
 pub(super) type GridKey = (
@@ -76,7 +76,7 @@ impl App {
     fn phone_settings(&mut self, ui: &mut egui::Ui) {
         if self.style.sheet_video && self.recorder.on {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                if ui.button("Done").clicked() {
+                if ui.button(text::done()).clicked() {
                     self.close_video_page();
                 }
             });
@@ -93,9 +93,9 @@ impl App {
     /// Shows or hides the settings over the maze. Locked while recording, so nothing covers it.
     fn settings_toggle(&mut self, ui: &mut egui::Ui) {
         let locked = self.view_locked();
-        let shown = ui.add_enabled(!locked, egui::Button::selectable(!self.style.folded, "Settings"));
-        let shown = shown.on_disabled_hover_text("Locked while recording");
-        if shown.on_hover_text("Show or hide the settings").clicked() {
+        let shown = ui.add_enabled(!locked, egui::Button::selectable(!self.style.folded, text::settings()));
+        let shown = shown.on_disabled_hover_text(text::locked_recording());
+        if shown.on_hover_text(text::settings_hint()).clicked() {
             self.style.folded = !self.style.folded;
             self.style.sheet_video = false;
         }
@@ -178,7 +178,11 @@ impl App {
     /// The Build and Solve tabs, and with `view` a third for the view settings.
     pub(super) fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
         let tabs = [Tab::Build, Tab::Solve];
-        let names: &[&str] = if view { &["Build", "Solve", "View"] } else { &["Build", "Solve"] };
+        let names: &[&str] = if view {
+            &[text::tab_build(), text::tab_solve(), text::tab_view()]
+        } else {
+            &[text::tab_build(), text::tab_solve()]
+        };
         let chosen = match tabs.iter().position(|tab| *tab == self.tab) {
             _ if view && self.style.sheet_view => 2,
             at => at.unwrap_or(0),
@@ -315,29 +319,23 @@ impl App {
             .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         if let Some(session) = session {
             if session.is_running() {
-                return Some("A run is in progress; Reset stops it.".to_owned());
+                return Some(text::run_in_progress().to_owned());
             }
             let sources = session.selection.sources.len().max(1);
             if let Some(reason) = options.generator.refusal(&session.canvas.maze, sources) {
-                return Some(format!("{generator} {reason}."));
+                return Some(text::generator_refused(&generator, &reason));
             }
         }
         // The picks belong to the grid made from these settings.
         let Some(session) = session else {
             let needs = options.generator.needs_destination();
-            return needs.then(|| {
-                format!("{generator} heads for a goal: change the shape or size for a blank grid, then pick one.")
-            });
+            return needs.then(|| text::generator_needs_goal_grid(&generator));
         };
         let Some(goal) = session.selection.destination else {
             let needs = options.generator.needs_destination();
-            return needs.then(|| format!("{generator} heads for a goal: pick one with the Goal tool."));
+            return needs.then(|| text::generator_needs_goal(&generator));
         };
-        session
-            .selection
-            .sources
-            .contains(&goal)
-            .then(|| "Pick a goal apart from the start.".to_owned())
+        session.selection.sources.contains(&goal).then(|| text::goal_apart().to_owned())
     }
 
     /// Where Generate will start and end when nothing is picked.
@@ -350,9 +348,9 @@ impl App {
         let started = selection.is_some_and(|selection| !selection.sources.is_empty());
         let aimed = selection.is_some_and(|selection| selection.destination.is_some());
         match (started, aimed) {
-            (false, false) => Some("Starts near the middle and ends at the farthest cell, unless you pick the ends."),
-            (false, true) => Some("Starts near the middle, unless you pick a start."),
-            (true, false) => Some("Ends at the cell farthest from the start, unless you pick a goal."),
+            (false, false) => Some(text::ends_both_auto()),
+            (false, true) => Some(text::ends_start_auto()),
+            (true, false) => Some(text::ends_goal_auto()),
             (true, true) => None,
         }
     }
@@ -402,11 +400,11 @@ impl App {
             if let Some(sought) = seek(&session.canvas.maze, sources, goal, &options, level, TRIES) {
                 (options.seed, self.forms.create.seed) = (sought.seed, sought.seed);
                 if !sought.hit {
-                    self.prompts.notice = Some(format!(
-                        "No {} maze in {TRIES} seeds with these settings; this one is {} {}.",
-                        level.title().to_lowercase(),
+                    self.prompts.notice = Some(text::difficulty_missed(
+                        &level.title().to_lowercase(),
+                        TRIES,
                         sought.difficulty.level.title(),
-                        sought.difficulty.score
+                        sought.difficulty.score,
                     ));
                 }
             }
@@ -438,7 +436,7 @@ impl App {
             maze_code::encode(create, &starts, goal)
         });
         if let Some(reason) = options.generator.refusal(&session.canvas.maze, session.selection.sources.len()) {
-            self.prompts.error = Some(format!("{} {reason}.", options.generator.title()));
+            self.prompts.error = Some(text::generator_refused(&options.generator.title(), &reason));
         } else if animate {
             session.animate_generate(options, code);
         } else {
@@ -462,10 +460,10 @@ impl App {
         let area = self.snapshot.area.size();
         let create = &mut self.forms.create;
         let form = ui.add_enabled_ui(!locked, |ui| {
-            look::heading(ui, "Maze");
+            look::heading(ui, text::maze());
             create.shape_ui(ui, area);
             ui.add_space(GROUP_GAP);
-            look::heading(ui, "Method");
+            look::heading(ui, text::group_method());
             pickers::generator(ui, &mut create.generator, maze);
             // The generator's own settings sit under it, as Solve shows the solver's heuristic.
             let row = create.generator.row();
@@ -477,12 +475,12 @@ impl App {
             }
             create.seed_ui(ui);
             ui.add_space(GROUP_GAP);
-            if group_heading(ui, "Routes and loops", create.routes_loops_changed()) {
+            if group_heading(ui, text::routes_and_loops(), create.routes_loops_changed()) {
                 create.reset_routes_loops();
             }
             create.routes_loops_ui(ui);
             ui.add_space(GROUP_GAP);
-            if group_heading(ui, "Ground", create.ground_changed()) {
+            if group_heading(ui, text::ground(), create.ground_changed()) {
                 create.reset_ground();
             }
             create.ground_ui(ui);
@@ -490,11 +488,11 @@ impl App {
         if locked {
             // A disabled block does not sense the pointer, so the reason hovers over its whole area.
             ui.interact(form.response.rect, egui::Id::unique("build locked"), egui::Sense::hover())
-                .on_hover_text(LOCKED);
+                .on_hover_text(text::locked());
         }
         ui.add_space(GROUP_GAP);
         if locked {
-            ui.weak(LOCKED);
+            ui.weak(text::locked());
         } else if let Some(reason) = self.build_refusal() {
             ui.label(reason);
         } else if let Some(hint) = self.build_hint() {
@@ -515,13 +513,18 @@ impl App {
             let scheme = &self.style.scheme;
             let watch_width = 88.0;
             let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
-            let generate = look::button(ui, scheme, strong("Generate"), true, ready, egui::vec2(wide, ACTION_HEIGHT));
-            let generate = if locked { generate.on_disabled_hover_text(LOCKED) } else { generate };
+            let generate =
+                look::button(ui, scheme, strong(text::generate()), true, ready, egui::vec2(wide, ACTION_HEIGHT));
+            let generate = if locked {
+                generate.on_disabled_hover_text(text::locked())
+            } else {
+                generate
+            };
             if generate.clicked() {
                 animate = Some(false);
             }
-            let watch = look::button(ui, scheme, "Watch", false, ready, egui::vec2(watch_width, ACTION_HEIGHT));
-            if watch.on_hover_text("Watch it being made (Space)").clicked() {
+            let watch = look::button(ui, scheme, text::watch(), false, ready, egui::vec2(watch_width, ACTION_HEIGHT));
+            if watch.on_hover_text(text::watch_build_hint()).clicked() {
                 animate = Some(true);
             }
         });
@@ -575,7 +578,7 @@ impl App {
                 let picker = egui::ComboBox::from_id_salt(("compare", index));
                 changed |= pickers::solver(ui, picker, &mut contender.solver);
                 let stop = look::button(ui, &self.style.scheme, "×", false, true, egui::vec2(28.0, 24.0));
-                if stop.on_hover_text("Stop comparing this one").clicked() {
+                if stop.on_hover_text(text::stop_comparing_hint()).clicked() {
                     removed = Some(index);
                 }
             });
@@ -596,7 +599,7 @@ impl App {
             changed = true;
         }
         let room = self.forms.compare.len() + 1 < MAX_LANES;
-        if side_button(ui, &self.style.scheme, "+ Compare another", room).clicked() {
+        if side_button(ui, &self.style.scheme, text::compare_another(), room).clicked() {
             let used = self.solvers();
             let next = SolverKind::value_variants()
                 .iter()
@@ -630,16 +633,16 @@ impl App {
         let solvers = self.solvers();
         let options = self.forms.solve.options();
         let Some(session) = self.session.as_mut().filter(|session| !session.draft) else {
-            ui.weak("Generate or open a maze to solve it.");
+            ui.weak(text::solve_needs_maze());
             return;
         };
         let Some((source, destination)) = session.selection.endpoints() else {
-            ui.weak("Set a start and a goal with the tools beside the maze.");
+            ui.weak(text::solve_needs_ends());
             return;
         };
         // The numbers would give the route away before it is asked for.
         if !self.route_asked {
-            ui.weak("Press Solve to see the route, or Watch to see the search.");
+            ui.weak(text::solve_how());
             return;
         }
         if !session.view.compared.iter().map(|(contender, _)| contender).eq(solvers.iter()) {
@@ -657,20 +660,20 @@ impl App {
         // Big mazes have long numbers, which scroll rather than widen the panel.
         egui::ScrollArea::horizontal().id_salt("results").show(ui, |ui| {
             egui::Grid::new("summary").striped(true).show(ui, |ui| {
-                for heading in ["", "Path", "Visited", "ms"] {
+                for heading in ["", text::summary_path(), text::summary_visited(), text::summary_ms()] {
                     ui.strong(heading);
                 }
                 ui.end_row();
                 for (index, (solver, report)) in session.view.compared.iter().enumerate() {
                     let place = race.and_then(|race| race.lanes.get(index)?.place);
                     let title = solver.title();
-                    let name = place.map_or(title.clone(), |place| format!("{place}. {title}"));
+                    let name = place.map_or(title.clone(), |place| text::status_place(place, &title));
                     // Long solver names must not widen the panel.
                     ui.add_sized([80.0, 18.0], egui::Label::new(&name).truncate())
                         .on_hover_text(name);
                     if watched.get(index) == Some(&true) {
                         for _ in 0..3 {
-                            ui.weak(WATCHED).on_hover_text(WATCHED_HINT);
+                            ui.weak(WATCHED).on_hover_text(text::watched_result_hint());
                         }
                     } else {
                         ui.label(length(report));
@@ -681,7 +684,7 @@ impl App {
                 }
             });
         });
-        if side_button(ui, &self.style.scheme, "More statistics", true).clicked() {
+        if side_button(ui, &self.style.scheme, text::more_statistics(), true).clicked() {
             self.window = Some(Window::Statistics);
         }
         self.overlay_ui(ui, &solvers, watched.contains(&true));
@@ -693,7 +696,7 @@ impl App {
             return;
         }
         if watched || self.race.as_ref().is_some_and(Race::is_running) {
-            ui.weak("Overlay: once the race ends.");
+            ui.weak(text::overlay_after_race());
             return;
         }
         // A rebuilt race has no overlay until it is laid again; lay it now so the legend stays put.
@@ -701,18 +704,18 @@ impl App {
         let mut choice = self.forms.overlay.filter(|&with| with < solvers.len());
         let first = &solvers[0];
         ui.horizontal(|ui| {
-            ui.label("Overlay");
-            let shown = choice.map_or("Off".to_owned(), |with| solvers[with].title());
+            ui.label(text::overlay());
+            let shown = choice.map_or(text::overlay_off().to_owned(), |with| solvers[with].title());
             egui::ComboBox::from_id_salt("overlay")
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut choice, None, "Off");
+                    ui.selectable_value(&mut choice, None, text::overlay_off());
                     for (with, solver) in solvers.iter().enumerate().skip(1) {
                         ui.selectable_value(&mut choice, Some(with), solver.title());
                     }
                 })
                 .response
-                .on_hover_text(format!("Lay another solver's visited cells over {first}'s"));
+                .on_hover_text(text::overlay_hint(first));
         });
         if choice != self.forms.overlay {
             self.forms.overlay = choice;
@@ -724,9 +727,9 @@ impl App {
         let scheme = &self.style.scheme;
         let second = &solvers[overlay.with];
         let rows = [
-            (scheme.color_visiting, format!("{first} only")),
-            (scheme.color_path, format!("{second} only")),
-            (scheme.color_visiting_peak, "Both".to_owned()),
+            (scheme.color_visiting, text::only(first)),
+            (scheme.color_path, text::only(second)),
+            (scheme.color_visiting_peak, text::both().to_owned()),
         ];
         // Count first, so a long solver name is what gets cut short.
         for ((color, name), count) in rows.into_iter().zip(overlay.counts) {
@@ -746,7 +749,7 @@ impl App {
         let Some(session) = &mut self.session else { return };
         let stats = session.maze_stats();
         if session.view.compared.is_empty() {
-            ui.weak("Pick a start and a goal on Solve to see how the solvers do.");
+            ui.weak(text::statistics_need_ends());
         } else {
             let open = stats.map_or(0, |stats| stats.open);
             let terrain = session.canvas.maze.has_terrain();
@@ -769,7 +772,7 @@ impl App {
                             ui.label(name);
                             for (index, (_, report)) in session.view.compared.iter().enumerate() {
                                 if run && watched.get(index) == Some(&true) {
-                                    ui.weak(WATCHED).on_hover_text(WATCHED_HINT);
+                                    ui.weak(WATCHED).on_hover_text(text::watched_result_hint());
                                 } else {
                                     ui.label(value(index, report));
                                 }
@@ -782,32 +785,34 @@ impl App {
                             _ => value,
                         };
                         if let Some(race) = race {
-                            row("Place", false, &|i, _| {
+                            row(text::stat_place(), false, &|i, _| {
                                 let place = race.lanes.get(i).and_then(|lane| lane.place);
                                 place.map_or("-".to_owned(), |p| p.to_string())
                             });
                         }
-                        row("Path", true, &|_, r| length(r));
-                        row("Shortest", false, &|_, r| r.shortest.to_string());
-                        row("Longer than shortest", true, &|_, r| {
+                        row(text::stat_path(), true, &|_, r| length(r));
+                        row(text::stat_shortest(), false, &|_, r| r.shortest.to_string());
+                        row(text::stat_longer(), true, &|_, r| {
                             let extra = r.path.len().saturating_sub(r.shortest);
                             found(r, percent(extra, r.shortest))
                         });
-                        row("Visited", true, &|_, r| r.visited.to_string());
-                        row("Share of maze visited", true, &|_, r| percent(r.visited, open));
-                        row("Path per visited cell", true, &|_, r| found(r, percent(r.path.len(), r.visited)));
-                        row("Turns", true, &|_, r| found(r, r.route.turns.to_string()));
-                        row("Branches passed", true, &|_, r| found(r, r.route.branches.to_string()));
+                        row(text::stat_visited(), true, &|_, r| r.visited.to_string());
+                        row(text::stat_share_visited(), true, &|_, r| percent(r.visited, open));
+                        row(text::stat_path_per_visited(), true, &|_, r| found(r, percent(r.path.len(), r.visited)));
+                        row(text::stat_turns(), true, &|_, r| found(r, r.route.turns.to_string()));
+                        row(text::stat_branches_passed(), true, &|_, r| found(r, r.route.branches.to_string()));
                         if terrain {
-                            row("Cost", true, &|_, r| r.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string()));
-                            row("Cheapest cost", false, &|_, r| {
+                            row(text::stat_cost(), true, &|_, r| {
+                                r.cost.map_or("-".to_owned(), |(cost, _)| cost.to_string())
+                            });
+                            row(text::stat_cheapest(), false, &|_, r| {
                                 r.cost.map_or("-".to_owned(), |(_, best)| best.to_string())
                             });
                         }
-                        row("Time (ms)", true, &|_, r| milliseconds(r));
+                        row(text::stat_time(), true, &|_, r| milliseconds(r));
                         if session.view.compared.iter().any(|(_, r)| r.prepared.is_some()) {
                             // Part of the time above, done before the first step and not shown in a watched run.
-                            row("Making the heuristic (ms)", false, &|_, r| {
+                            row(text::stat_heuristic_time(), false, &|_, r| {
                                 r.prepared
                                     .map_or("-".to_owned(), |time| format!("{:.2}", time.as_secs_f64() * 1000.0))
                             });
@@ -824,22 +829,22 @@ impl App {
         let Some(stats) = stats else { return };
         let solution = session.view.report.as_ref().map(|report| report.solution);
         ui.separator();
-        ui.strong("About this maze");
+        ui.strong(text::about_maze());
         egui::Grid::new("about").striped(true).show(ui, |ui| {
             let mut row = |name: &str, value: String| {
                 ui.label(name);
                 ui.label(value);
                 ui.end_row();
             };
-            row("Open cells", stats.open.to_string());
-            row("Dead ends", stats.dead_ends.to_string());
-            row("Junctions", stats.junctions.to_string());
-            row("Loops", stats.loops.to_string());
-            row("Corridor length", format!("{:.1}", stats.corridor_length()));
+            row(text::about_open(), stats.open.to_string());
+            row(text::about_dead_ends(), stats.dead_ends.to_string());
+            row(text::about_junctions(), stats.junctions.to_string());
+            row(text::about_loops(), stats.loops.to_string());
+            row(text::about_corridor(), format!("{:.1}", stats.corridor_length()));
             if let Some(solution) = solution.filter(|solution| solution.cells > 0) {
-                row("Route share", format!("{:.1}%", 100.0 * ratio(solution.cells, stats.open)));
-                row("Turns", solution.turns.to_string());
-                row("Branches", solution.branches.to_string());
+                row(text::about_route_share(), format!("{:.1}%", 100.0 * ratio(solution.cells, stats.open)));
+                row(text::about_turns(), solution.turns.to_string());
+                row(text::about_branches(), solution.branches.to_string());
             }
         });
     }
@@ -859,15 +864,15 @@ impl App {
             let scheme = self.style.scheme.clone();
             let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
             let size = egui::vec2(third, ACTION_HEIGHT);
-            let button = look::button(ui, &scheme, strong("Solve"), true, ready, size);
+            let button = look::button(ui, &scheme, strong(text::solve()), true, ready, size);
             solve = button
-                .on_hover_text("Show the route at once")
-                .on_disabled_hover_text("Set a start and a goal first")
+                .on_hover_text(text::solve_hint())
+                .on_disabled_hover_text(text::needs_ends())
                 .clicked();
-            let button = look::button(ui, &scheme, "Watch", false, ready, size);
+            let button = look::button(ui, &scheme, text::watch(), false, ready, size);
             watch = button
-                .on_hover_text("Watch the search (Space)")
-                .on_disabled_hover_text("Set a start and a goal first")
+                .on_hover_text(text::watch_solve_hint())
+                .on_disabled_hover_text(text::needs_ends())
                 .clicked();
             self.play_button(ui, size);
         });
@@ -909,7 +914,7 @@ impl App {
 
 fn length(report: &SolveReport) -> String {
     match report.path.len() {
-        0 => "none".to_owned(),
+        0 => text::no_route().to_owned(),
         cells => cells.to_string(),
     }
 }
@@ -928,8 +933,8 @@ fn group_heading(ui: &mut egui::Ui, title: &str, changed: bool) -> bool {
         changed
             && ui
                 .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.link(egui::RichText::new("Defaults").small())
-                        .on_hover_text("Set this group back to its defaults")
+                    ui.link(egui::RichText::new(text::defaults()).small())
+                        .on_hover_text(text::defaults_hint())
                         .clicked()
                 })
                 .inner
@@ -938,7 +943,6 @@ fn group_heading(ui: &mut egui::Ui, title: &str, changed: bool) -> bool {
 }
 
 /// Why the maze settings cannot change while a build is watched.
-pub(super) const LOCKED: &str = "Locked while the build is watched: press Reset or let it finish";
 
 /// Space between headed groups, as in the View panel.
 const GROUP_GAP: f32 = 6.0;

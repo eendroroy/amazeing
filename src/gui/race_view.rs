@@ -1,5 +1,6 @@
 //! Drawing a race: its lanes side by side, or one overlay.
 
+use super::text;
 use super::*;
 
 impl App {
@@ -55,7 +56,7 @@ impl App {
         let Some(mut race) = self.race.take() else { return pointed };
         if let Some(overlay) = &mut race.overlay {
             let title =
-                format!("{} and {}", race.lanes[0].contender.title(), race.lanes[overlay.with].contender.title());
+                text::race_overlay(&race.lanes[0].contender.title(), &race.lanes[overlay.with].contender.title());
             let width = ui.available_width();
             self.lane_title(ui, width, &title);
             pointed = overlay.canvas.show(ui, view);

@@ -2,6 +2,7 @@
 //! lead-in, capturing the screen, locking the view, the controls and the settings window.
 
 use super::recorder::{self, Area, Phase, Quality, Resolution, Shape, sink};
+use super::text;
 use super::{App, Session, lighting};
 use eframe::egui::{self, Rect};
 
@@ -167,39 +168,35 @@ impl App {
         if held {
             self.hold_run(false);
         }
-        self.prompts.notice = Some("Recording aborted".to_owned());
+        self.prompts.notice = Some(text::recording_aborted().to_owned());
     }
 
     /// Offers the finished video for saving.
     fn keep_video(&mut self, done: recorder::Finished) {
         let dropped = self.recorder.dropped();
-        let note = if dropped > 0 {
-            format!(" ({dropped} frames repeated: the encoder fell behind)")
-        } else {
-            String::new()
-        };
+        let note = if dropped > 0 { text::frames_repeated(dropped) } else { String::new() };
         match done {
             #[cfg(not(target_arch = "wasm32"))]
             Ok(file) => {
                 let mut dialog = rfd::FileDialog::new()
-                    .add_filter("MP4 video", &["mp4"])
+                    .add_filter(text::filter_video(), &["mp4"])
                     .set_file_name(format!("{}.mp4", self.recorder.name));
                 if let Some(folder) = self.recorder.folder.as_ref().filter(|folder| folder.is_dir()) {
                     dialog = dialog.set_directory(folder);
                 }
                 match dialog.save_file() {
                     Some(path) => match sink::keep(&file, &path) {
-                        Ok(()) => self.prompts.notice = Some(format!("Saved {}{note}", path.display())),
+                        Ok(()) => self.prompts.notice = Some(text::video_saved(&path, &note)),
                         Err(error) => self.prompts.error = Some(error),
                     },
                     None => {
                         let _ = std::fs::remove_file(&file);
-                        self.prompts.notice = Some("Video not saved".to_owned());
+                        self.prompts.notice = Some(text::video_not_saved().to_owned());
                     }
                 }
             }
             #[cfg(target_arch = "wasm32")]
-            Ok(file) => self.prompts.notice = Some(format!("Downloaded {}{note}", file.display())),
+            Ok(file) => self.prompts.notice = Some(text::video_downloaded(&file.display(), &note)),
             Err(error) => self.prompts.error = Some(error),
         }
     }
@@ -212,16 +209,16 @@ impl App {
         let compact = self.style.layout.compact();
         let button = recorder::record_button(ui, self.recorder.on, recording, enabled, compact);
         let tip = if self.recorder.on && compact {
-            "Recorder on: Watch records the run; the chip beside opens its settings"
+            text::recorder_on_compact()
         } else if self.recorder.on {
-            "Recorder on: Watch records the run; its settings are in the side panel"
+            text::recorder_on()
         } else {
-            "Record watched runs as videos"
+            text::recorder_off()
         };
         let button = button.on_hover_text(tip).on_disabled_hover_text(if self.session.is_none() {
-            "Make or open a maze first"
+            text::recorder_needs_maze()
         } else {
-            "Stop or abort the recording first"
+            text::recorder_busy()
         });
         if button.clicked() {
             self.recorder.on = !self.recorder.on;
@@ -235,29 +232,29 @@ impl App {
             let name = format!("{} · {}", settings.resolution.label(), settings.shape.label());
             let chip = egui::Button::selectable(self.video_page_shown(), name);
             let chip = ui.add_enabled(!self.recorder.is_busy(), chip);
-            if chip.on_hover_text("Video settings").clicked() {
+            if chip.on_hover_text(text::video_settings()).clicked() {
                 self.toggle_video_page();
             }
         }
         if recording {
-            if recorder::icon_button(ui, "Stop", false)
-                .on_hover_text("Stop and save the video (Ctrl+R)")
+            if recorder::icon_button(ui, text::recording_stop(), false)
+                .on_hover_text(text::recording_stop_hint())
                 .clicked()
             {
                 self.stop_recording();
             }
-            if recorder::icon_button(ui, "Abort", true)
-                .on_hover_text("Stop and throw the video away (Esc)")
+            if recorder::icon_button(ui, text::recording_abort(), true)
+                .on_hover_text(text::recording_abort_hint())
                 .clicked()
             {
                 self.abort_recording();
             }
             match phase {
-                Phase::LeadIn(left) => ui.label(format!("Starting in {}", left.ceil() as u32)),
-                _ => ui.label(format!("REC {}", super::status::clock(self.recorder.clock() as f32))),
+                Phase::LeadIn(left) => ui.label(text::starting_in(left.ceil() as u32)),
+                _ => ui.label(text::recording_for(&super::status::clock(self.recorder.clock() as f32))),
             };
         } else if phase == Phase::Finishing {
-            ui.label("Finishing the video…");
+            ui.label(text::finishing_video());
         }
         if !compact {
             ui.separator();
@@ -275,12 +272,12 @@ impl App {
         }
         let mut answer = None;
         let modal = egui::Modal::new(egui::Id::unique("abort recording")).show(ctx, |ui| {
-            ui.label("Abort the recording? It will not be saved.");
+            ui.label(text::abort_ask());
             ui.horizontal(|ui| {
-                if ui.button("Abort").clicked() {
+                if ui.button(text::recording_abort()).clicked() {
                     answer = Some(true);
                 }
-                if ui.button("Keep recording").clicked() {
+                if ui.button(text::keep_recording()).clicked() {
                     answer = Some(false);
                 }
             });
@@ -333,7 +330,7 @@ impl App {
         let before = self.recorder.settings;
         let area = self.record_area().size() * ui.ctx().pixels_per_point();
         let fade = self.fade_seconds();
-        ui.strong("Video");
+        ui.strong(text::video());
         ui.separator();
         ui.add_enabled_ui(!busy, |ui| {
             let settings = &mut self.recorder.settings;
@@ -368,61 +365,58 @@ impl App {
             }
             // Two settings side by side, each name above its choice.
             ui.columns(2, |columns| {
-                columns[0].label("Size");
+                columns[0].label(text::video_size_label());
                 pick(&mut columns[0], "video size", &mut settings.resolution, &Resolution::ALL, Resolution::label);
-                columns[1].label("Quality");
+                columns[1].label(text::video_quality());
                 pick(&mut columns[1], "video quality", &mut settings.quality, &Quality::ALL, Quality::label);
             });
             ui.separator();
             ui.columns(2, |columns| {
-                columns[0].label("Frame");
+                columns[0].label(text::video_frame());
                 pick(&mut columns[0], "video frame", &mut settings.shape, &Shape::ALL, Shape::label);
-                columns[1].label("Frame rate");
+                columns[1].label(text::video_frame_rate());
                 columns[1].horizontal(|ui| {
                     ui.selectable_value(&mut settings.fps, 30, "30");
                     ui.selectable_value(&mut settings.fps, 60, "60");
                 });
             });
             ui.separator();
-            ui.label("Area");
+            ui.label(text::video_area());
             ui.horizontal(|ui| {
                 for choice in [Area::Maze, Area::Canvas] {
                     ui.selectable_value(&mut settings.area, choice, choice.label());
                 }
             });
             ui.separator();
-            ui.label("Margin");
+            ui.label(text::video_margin());
             let mut percent = settings.margin * 100.0;
             slide(ui, &mut percent, 0.0..=20.0, 1.0, "%");
             settings.margin = percent / 100.0;
             ui.separator();
-            ui.label("Lead-in pause");
+            ui.label(text::video_lead_in());
             slide(ui, &mut settings.lead_in, 0.0..=recorder::MAX_PAUSE, 0.5, " s");
             ui.separator();
-            ui.label("End pause");
+            ui.label(text::video_end_pause());
             slide(ui, &mut settings.end_pause, 0.0..=recorder::MAX_PAUSE, 0.5, " s");
         });
         let settings = self.recorder.settings;
         let (width, height) = settings.frame_size(area);
         let rate = self.recorder.format(area, 0).bit_rate() as f32 / 1e6;
-        ui.weak(format!("{:.0}×{:.0} px into {width}×{height}, {rate} Mbps", area.x, area.y));
+        ui.weak(text::video_size(area.x, area.y, width, height, rate));
         if settings.enlargement(area) > recorder::SOFT_ENLARGEMENT {
-            ui.colored_label(
-                ui.visuals().warn_fg_color,
-                "Soft: the area is much smaller than the video. Enlarge the window or pick a smaller size.",
-            );
+            ui.colored_label(ui.visuals().warn_fg_color, text::video_soft());
         }
         if settings.resolution == Resolution::P2160 && settings.fps == 60 {
-            ui.weak("4K at 60 fps may repeat frames on a slower computer; 30 fps is safer.");
+            ui.weak(text::video_4k_60());
         }
         if self.race.is_some() && settings.area == Area::Maze {
-            ui.weak("A race records the whole canvas, with every lane.");
+            ui.weak(text::video_race_area());
         }
         if fade > 0.0 && f64::from(settings.end_pause) < fade {
-            ui.weak(format!("The effects take {fade:.0} s to fade; a shorter end pause cuts them off."));
+            ui.weak(text::video_fade(fade));
         }
         if busy {
-            ui.weak("Settings wait until the recording ends.");
+            ui.weak(text::video_settings_wait());
         }
         if self.recorder.settings != before {
             #[cfg(target_arch = "wasm32")]

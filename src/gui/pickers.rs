@@ -1,5 +1,6 @@
 //! Drop-downs that group the many shapes, generators and solvers, with a picture of each shape.
 
+use super::text;
 use crate::engine::{GeneratorKind, SolverKind, generator_groups, solver_groups};
 use crate::maze::{Maze, ShapeFamily, UnitShape, VOID};
 use eframe::egui;
@@ -103,7 +104,7 @@ fn picture(ui: &mut egui::Ui, shape: UnitShape) {
 pub(super) fn shape(ui: &mut egui::Ui, value: &mut UnitShape) {
     // A layout seed does not make another kind of shape.
     let same = |a: UnitShape, b: UnitShape| std::mem::discriminant(&a) == std::mem::discriminant(&b);
-    egui::ComboBox::from_label("Shape")
+    egui::ComboBox::from_label(text::shape())
         .selected_text(shape_title(*value))
         .height(LIST_HEIGHT)
         .show_ui(ui, |ui| {
@@ -124,7 +125,7 @@ pub(super) fn shape(ui: &mut egui::Ui, value: &mut UnitShape) {
 
 /// The generators; those that cannot work on `maze` are greyed, with the reason.
 pub(super) fn generator(ui: &mut egui::Ui, value: &mut GeneratorKind, maze: Option<(&Maze, usize)>) {
-    let combo = egui::ComboBox::from_label("Method");
+    let combo = egui::ComboBox::from_label(text::method());
     grouped(ui, combo, value, &generators(), |ui, kind, chosen| {
         let refusal = maze.and_then(|(maze, sources)| kind.refusal(maze, sources));
         let button = egui::Button::selectable(chosen, kind.title());

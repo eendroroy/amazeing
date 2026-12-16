@@ -1,5 +1,6 @@
 //! Play: walk the maze from the start to the goal by keys, clicks or taps, against the clock.
 
+use super::text;
 use super::{App, Tab, look};
 use crate::engine::{HINT_COST, Mark, Play};
 use crate::maze::Node;
@@ -70,11 +71,11 @@ impl App {
     pub(super) fn play_refusal(&self) -> Option<&'static str> {
         let session = self.session.as_ref()?;
         if session.draft {
-            Some("Make the maze first")
+            Some(text::play_needs_maze())
         } else if session.is_running() || self.build_watched() {
-            Some("Wait for the run to finish")
+            Some(text::play_needs_still())
         } else if session.selection.endpoints().is_none() {
-            Some("Set a start and a goal first")
+            Some(text::play_needs_ends())
         } else {
             None
         }
@@ -254,11 +255,7 @@ impl App {
     pub(super) fn play_panel(&mut self, ui: &mut egui::Ui) {
         let Some(game) = &self.game else { return };
         let play = &game.play;
-        ui.label(if play.won() {
-            "Reached the goal."
-        } else {
-            "Walk from the start to the goal: arrow keys or WASD, or click a cell next to you."
-        });
+        ui.label(if play.won() { text::play_reached() } else { text::play_how() });
         ui.add_space(6.0);
         egui::Grid::new("play stats").num_columns(2).show(ui, |ui| {
             let mut row = |name: &str, value: String| {
@@ -266,32 +263,32 @@ impl App {
                 ui.label(value);
                 ui.end_row();
             };
-            row("Time", super::status::clock(game.seconds() as f32));
-            row("Moves", play.moves.to_string());
-            row("Shortest", play.optimal.to_string());
-            row("Hints", play.hints.to_string());
+            row(text::play_time(), super::status::clock(game.seconds() as f32));
+            row(text::play_moves(), play.moves.to_string());
+            row(text::play_shortest(), play.optimal.to_string());
+            row(text::play_hints(), play.hints.to_string());
             if play.moves > 0 {
-                row("Score", format!("{:.0}%", 100.0 * play.score()));
+                row(text::play_score(), format!("{:.0}%", 100.0 * play.score()));
             }
             if let Some(best) = game.code.as_ref().and_then(|code| self.settings.best.get(code)) {
-                row("Best", format!("{:.0}% in {}", 100.0 * best.score, super::status::clock(best.seconds)));
+                row(text::play_best_label(), text::play_best(100.0 * best.score, &super::status::clock(best.seconds)));
             }
         });
         if game.record {
-            ui.strong("A new best for this maze.");
+            ui.strong(text::play_new_best());
         } else if game.code.is_none() {
-            ui.weak("Only mazes with a maze code keep a best.");
+            ui.weak(text::play_best_needs_code());
         }
         ui.add_space(6.0);
         let mut fog = game.fog;
         if ui
-            .checkbox(&mut fog, "Fog")
-            .on_hover_text("See only where you have been and next to it (F)")
+            .checkbox(&mut fog, text::play_fog())
+            .on_hover_text(text::play_fog_hint())
             .changed()
         {
             self.toggle_fog();
         }
-        ui.weak(format!("H shows the next cell and counts as {HINT_COST} moves. N starts again, Esc stops."));
+        ui.weak(text::play_keys(HINT_COST));
     }
 
     /// Hint, Again and Stop, in place of Solve, Watch and Play while playing.
@@ -302,14 +299,14 @@ impl App {
             ui.horizontal(|ui| {
                 let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
                 let size = egui::vec2(third, height);
-                hint = look::button(ui, &scheme, "Hint", false, true, size)
-                    .on_hover_text("Show the next cell (H)")
+                hint = look::button(ui, &scheme, text::play_hint(), false, true, size)
+                    .on_hover_text(text::play_hint_hint())
                     .clicked();
-                again = look::button(ui, &scheme, "Again", false, true, size)
-                    .on_hover_text("Start again (N)")
+                again = look::button(ui, &scheme, text::play_again(), false, true, size)
+                    .on_hover_text(text::play_again_hint())
                     .clicked();
-                stop = look::button(ui, &scheme, "Stop", true, true, size)
-                    .on_hover_text("Stop playing (Esc)")
+                stop = look::button(ui, &scheme, text::play_stop(), true, true, size)
+                    .on_hover_text(text::play_stop_hint())
                     .clicked();
             });
             if hint {
@@ -328,9 +325,9 @@ impl App {
     pub(super) fn play_button(&mut self, ui: &mut egui::Ui, size: egui::Vec2) {
         let refusal = self.play_refusal();
         let enabled = self.session.is_some() && refusal.is_none();
-        let button = look::button(ui, &self.style.scheme, "Play", false, enabled, size)
-            .on_hover_text("Walk the maze yourself, against the clock")
-            .on_disabled_hover_text(refusal.unwrap_or("Open or make a maze first"));
+        let button = look::button(ui, &self.style.scheme, text::play(), false, enabled, size)
+            .on_hover_text(text::play_about())
+            .on_disabled_hover_text(refusal.unwrap_or(text::play_needs_a_maze()));
         if button.clicked() {
             self.start_play(ui.input(|i| i.time));
         }

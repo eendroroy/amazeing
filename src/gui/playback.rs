@@ -1,5 +1,6 @@
 //! The playback row: run buttons, speed and messages.
 
+use super::text;
 use super::*;
 
 impl App {
@@ -61,18 +62,20 @@ impl App {
             self.recorder_controls(ui);
             if let Some(race) = &mut self.race {
                 let pause = if race.paused {
-                    ("Resume", look::Icon::Play)
+                    (text::resume(), look::Icon::Play)
                 } else {
-                    ("Pause", look::Icon::Pause)
+                    (text::pause(), look::Icon::Pause)
                 };
                 if press(ui, pause.0, pause.1, race.is_running() && !held)
-                    .on_hover_text(KEY_PAUSE)
-                    .on_disabled_hover_text(KEY_PAUSE)
+                    .on_hover_text(text::key_pause())
+                    .on_disabled_hover_text(text::key_pause())
                     .clicked()
                 {
                     race.paused = !race.paused;
                 }
-                let pressed = press(ui, "Reset", look::Icon::Reset, true).on_hover_text(KEY_RESET).clicked();
+                let pressed = press(ui, text::reset(), look::Icon::Reset, true)
+                    .on_hover_text(text::key_reset())
+                    .clicked();
                 speed_slider(ui, &mut self.forms.speed, compact);
                 if pressed {
                     reset = true;
@@ -87,13 +90,13 @@ impl App {
             };
             let running = session.is_running();
             let pause = if session.is_paused() {
-                ("Resume", look::Icon::Play)
+                (text::resume(), look::Icon::Play)
             } else {
-                ("Pause", look::Icon::Pause)
+                (text::pause(), look::Icon::Pause)
             };
             if press(ui, pause.0, pause.1, running && !held)
-                .on_hover_text(KEY_PAUSE)
-                .on_disabled_hover_text(KEY_PAUSE)
+                .on_hover_text(text::key_pause())
+                .on_disabled_hover_text(text::key_pause())
                 .clicked()
             {
                 session.toggle_pause();
@@ -104,16 +107,27 @@ impl App {
             if recording {
                 return;
             }
-            let back = press(ui, "< Back", look::Icon::Back, session.can_step_back() && !held);
-            if back.on_hover_text(KEY_BACK).on_disabled_hover_text(KEY_BACK).clicked() {
+            let back = press(ui, text::back(), look::Icon::Back, session.can_step_back() && !held);
+            if back
+                .on_hover_text(text::key_back())
+                .on_disabled_hover_text(text::key_back())
+                .clicked()
+            {
                 session.step_back();
             }
-            let step = press(ui, "Step >", look::Icon::Step, stepping);
-            if step.on_hover_text(KEY_STEP).on_disabled_hover_text(KEY_STEP).clicked() {
+            let step = press(ui, text::step(), look::Icon::Step, stepping);
+            if step
+                .on_hover_text(text::key_step())
+                .on_disabled_hover_text(text::key_step())
+                .clicked()
+            {
                 session.step();
                 ui.ctx().request_repaint();
             }
-            if press(ui, "Reset", look::Icon::Reset, true).on_hover_text(KEY_RESET).clicked() {
+            if press(ui, text::reset(), look::Icon::Reset, true)
+                .on_hover_text(text::key_reset())
+                .clicked()
+            {
                 session.stop();
                 reset = true;
             }
@@ -122,8 +136,7 @@ impl App {
                 return;
             }
             if session.view.steps > 0 {
-                ui.weak(status::clock(session.view.watched))
-                    .on_hover_text("How long the run has been watched, pauses left out");
+                ui.weak(status::clock(session.view.watched)).on_hover_text(text::watched_hint());
             }
             if let Some(message) = &session.message {
                 ui.label(message);

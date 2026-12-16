@@ -122,7 +122,7 @@ fn watching() -> (Window_, App) {
 fn a_watched_build_locks_the_maze_settings_until_it_ends_or_is_reset() {
     let (mut window, mut app) = watching();
     let texts = window.texts(&mut app);
-    assert!(texts.iter().any(|(text, ..)| text == panels::LOCKED), "the hint row says why");
+    assert!(texts.iter().any(|(text, ..)| text == crate::gui::text::locked()), "the hint row says why");
     // A click on the shape picker opens nothing.
     let shape = texts.iter().find(|(text, ..)| text == "Square").unwrap().1.center();
     window.click(&mut app, shape, egui::Modifiers::NONE);
@@ -150,7 +150,12 @@ fn a_watched_build_locks_the_maze_settings_until_it_ends_or_is_reset() {
     // The refused sample's reason goes with the lock.
     window.settle(&mut app, 1);
     assert_eq!(app.prompts.error, None);
-    assert!(!window.texts(&mut app).iter().any(|(text, ..)| text == panels::LOCKED));
+    assert!(
+        !window
+            .texts(&mut app)
+            .iter()
+            .any(|(text, ..)| text == crate::gui::text::locked())
+    );
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! The menu bar, the tools beside the maze and the small windows the menus open.
 
+use super::text;
 use super::{App, Discard, Tab, look};
 use crate::cli::ColorScheme;
 use crate::maze::{BLOCK, OPEN, Terrain};
@@ -69,14 +70,15 @@ pub(super) enum Tool {
 }
 
 impl Tool {
-    pub(super) const ALL: [(Tool, &str, egui::Key); 7] = [
-        (Tool::Start, "Start", egui::Key::S),
-        (Tool::Goal, "Goal", egui::Key::G),
-        (Tool::Open, "Open", egui::Key::O),
-        (Tool::Wall, "Wall", egui::Key::W),
-        (Tool::Mud, "Mud", egui::Key::M),
-        (Tool::Water, "Water", egui::Key::A),
-        (Tool::Erase, "Erase", egui::Key::E),
+    /// Each tool with its name, looked up when shown, and its key.
+    pub(super) const ALL: [(Tool, fn() -> &'static str, egui::Key); 7] = [
+        (Tool::Start, text::tool_start, egui::Key::S),
+        (Tool::Goal, text::tool_goal, egui::Key::G),
+        (Tool::Open, text::tool_open, egui::Key::O),
+        (Tool::Wall, text::tool_wall, egui::Key::W),
+        (Tool::Mud, text::tool_mud, egui::Key::M),
+        (Tool::Water, text::tool_water, egui::Key::A),
+        (Tool::Erase, text::tool_erase, egui::Key::E),
     ];
 
     pub(super) fn edits(self) -> bool {
@@ -109,19 +111,22 @@ pub(super) enum Window {
 /// How wide the buttons at the right of the menu bar are at least, in points.
 const BAR_BUTTON_WIDTH: f32 = 24.0;
 
-const SHORTCUTS: [(&str, &str); 11] = [
-    ("S G", "Start and goal tools"),
-    ("O W M A E", "Open, wall, mud, water and erase tools"),
-    ("Shift+click", "Set the goal"),
-    ("F, Shift+F", "Drag the start or goal (Solve)"),
-    ("Space", "Watch, pause or resume"),
-    (". ,", "Step on or back while paused"),
-    ("R", "Reset"),
-    ("0", "Fit the maze to the window"),
-    ("V", "Show or hide the view settings"),
-    ("Ctrl/Cmd+S", "Save"),
-    ("Ctrl/Cmd+Z", "Undo; with Shift, redo"),
-];
+/// Each shortcut's keys and what they do.
+fn shortcuts() -> [(&'static str, &'static str); 11] {
+    [
+        ("S G", text::keys_ends()),
+        ("O W M A E", text::keys_tools()),
+        ("Shift+click", text::keys_shift_click()),
+        ("F, Shift+F", text::keys_drag()),
+        ("Space", text::keys_space()),
+        (". ,", text::keys_step()),
+        ("R", text::keys_reset()),
+        ("0", text::keys_fit()),
+        ("V", text::keys_view()),
+        ("Ctrl/Cmd+S", text::keys_save()),
+        ("Ctrl/Cmd+Z", text::keys_undo()),
+    ]
+}
 
 impl App {
     /// Whether there is a maze that can be saved.
@@ -145,8 +150,8 @@ impl App {
         }
         egui::MenuBar::new().ui(ui, |ui| {
             let scheme = self.style.scheme.clone();
-            bar_menu(ui, &scheme, "File", |ui| self.file_menu(ui));
-            bar_menu(ui, &scheme, "Edit", |ui| self.edit_menu(ui));
+            bar_menu(ui, &scheme, text::menu_file(), |ui| self.file_menu(ui));
+            bar_menu(ui, &scheme, text::menu_edit(), |ui| self.edit_menu(ui));
             ui.separator();
             if let Some(title) = self.title() {
                 let label = ui.label(title);
@@ -155,18 +160,21 @@ impl App {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if bar_button(ui, &scheme, "?", false, true).on_hover_text("Shortcuts").clicked() {
+                if bar_button(ui, &scheme, "?", false, true)
+                    .on_hover_text(text::shortcuts())
+                    .clicked()
+                {
                     self.window = Some(Window::Help);
                 }
                 let locked = self.view_locked();
-                let fit = bar_button(ui, &scheme, "Fit", false, self.session.is_some() && !locked);
-                let fit = fit.on_disabled_hover_text(if locked { "Locked while recording" } else { "No maze yet" });
-                if fit.on_hover_text("Fit the maze to the window (0)").clicked() {
+                let fit = bar_button(ui, &scheme, text::fit(), false, self.session.is_some() && !locked);
+                let fit = fit.on_disabled_hover_text(if locked { text::locked_recording() } else { text::no_maze() });
+                if fit.on_hover_text(text::fit_hint()).clicked() {
                     self.fit();
                 }
-                let view = bar_button(ui, &scheme, "View", self.view_shown(), !locked);
-                let view = view.on_disabled_hover_text("Locked while recording");
-                if view.on_hover_text("Show or hide the view settings (V)").clicked() {
+                let view = bar_button(ui, &scheme, text::menu_view(), self.view_shown(), !locked);
+                let view = view.on_disabled_hover_text(text::locked_recording());
+                if view.on_hover_text(text::view_hint()).clicked() {
                     self.toggle_view();
                 }
                 self.code_button(ui);
@@ -180,12 +188,12 @@ impl App {
         let landscape = self.style.layout == super::Layout::Landscape;
         egui::MenuBar::new().ui(ui, |ui| {
             let scheme = self.style.scheme.clone();
-            bar_menu(ui, &scheme, "Menu", |ui| {
-                ui.menu_button("File", |ui| self.file_menu(ui));
-                ui.menu_button("Edit", |ui| self.edit_menu(ui));
+            bar_menu(ui, &scheme, text::menu(), |ui| {
+                ui.menu_button(text::menu_file(), |ui| self.file_menu(ui));
+                ui.menu_button(text::menu_edit(), |ui| self.edit_menu(ui));
                 let locked = self.view_locked();
-                let view = ui.add_enabled(!locked, egui::Button::selectable(self.view_shown(), "View settings"));
-                if view.on_disabled_hover_text("Locked while recording").clicked() {
+                let view = ui.add_enabled(!locked, egui::Button::selectable(self.view_shown(), text::view_settings()));
+                if view.on_disabled_hover_text(text::locked_recording()).clicked() {
                     self.toggle_view();
                 }
             });
@@ -193,12 +201,15 @@ impl App {
                 self.tool_strip(ui);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if bar_button(ui, &scheme, "?", false, true).on_hover_text("Shortcuts").clicked() {
+                if bar_button(ui, &scheme, "?", false, true)
+                    .on_hover_text(text::shortcuts())
+                    .clicked()
+                {
                     self.window = Some(Window::Help);
                 }
                 let locked = self.view_locked();
-                let fit = bar_button(ui, &scheme, "Fit", false, self.session.is_some() && !locked);
-                if fit.on_hover_text("Fit the maze to the screen").clicked() {
+                let fit = bar_button(ui, &scheme, text::fit(), false, self.session.is_some() && !locked);
+                if fit.on_hover_text(text::fit_screen_hint()).clicked() {
                     self.fit();
                 }
                 if !landscape && let Some(title) = self.title() {
@@ -212,8 +223,8 @@ impl App {
     pub(super) fn title(&self) -> Option<String> {
         let session = self.session.as_ref()?;
         let name = session.path.as_ref().and_then(|path| path.file_name());
-        let name = name.map_or_else(|| "Untitled".to_owned(), |name| name.to_string_lossy().into_owned());
-        let mark = if session.unsaved { "  (unsaved)" } else { "" };
+        let name = name.map_or_else(|| text::untitled().to_owned(), |name| name.to_string_lossy().into_owned());
+        let mark = if session.unsaved { text::unsaved_mark() } else { "" };
         Some(format!("{name}{mark}"))
     }
 
@@ -229,56 +240,55 @@ impl App {
 
     pub(super) fn file_menu(&mut self, ui: &mut egui::Ui) {
         #[cfg(not(target_arch = "wasm32"))]
-        if ui.button("Open…").clicked() {
+        if ui.button(text::open_file()).clicked() {
             self.open_dialog(ui.ctx());
         }
-        if ui.button("Library…").clicked() {
+        if ui.button(text::library_menu()).clicked() {
             self.list_files();
             self.window = Some(Window::Library);
         }
         ui.separator();
         let savable = self.savable();
-        if ui.add_enabled(savable, egui::Button::new("Save")).clicked() {
+        if ui.add_enabled(savable, egui::Button::new(text::save())).clicked() {
             self.save_or_ask();
         }
-        if ui.add_enabled(savable, egui::Button::new("Save as…")).clicked() {
+        if ui.add_enabled(savable, egui::Button::new(text::save_as_menu())).clicked() {
             self.window = Some(Window::Save);
         }
         ui.add_enabled_ui(self.session.is_some(), |ui| {
-            ui.menu_button("Export", |ui| {
-                if ui.add_enabled(savable, egui::Button::new("SVG drawing")).clicked() {
+            ui.menu_button(text::export(), |ui| {
+                if ui.add_enabled(savable, egui::Button::new(text::export_svg())).clicked() {
                     self.export_svg();
                 }
-                if ui.button("PNG of the view").clicked() {
+                if ui.button(text::export_png()).clicked() {
                     self.save_image(ui.ctx());
                 }
                 let ends = savable && self.session.as_ref().is_some_and(|s| s.selection.endpoints().is_some());
-                let what = if self.race.is_some() { "GIF of the race" } else { "GIF of the solve" };
+                let what = if self.race.is_some() {
+                    text::export_gif_race()
+                } else {
+                    text::export_gif_solve()
+                };
                 let gif = ui.add_enabled(ends, egui::Button::new(what));
-                if gif.on_disabled_hover_text("Set a start and a goal first").clicked() {
+                if gif.on_disabled_hover_text(text::needs_ends()).clicked() {
                     self.export_gif();
                 }
                 let made = savable && self.session.as_ref().is_some_and(|s| s.recipe.is_some());
-                let generation = ui.add_enabled(made, egui::Button::new("GIF of the generation"));
-                if generation
-                    .on_disabled_hover_text(
-                        "Generate a maze first; a maze opened or changed by hand cannot be made again",
-                    )
-                    .clicked()
-                {
+                let generation = ui.add_enabled(made, egui::Button::new(text::export_gif_generation()));
+                if generation.on_disabled_hover_text(text::generation_needs_recipe()).clicked() {
                     self.export_generation_gif();
                 }
                 ui.separator();
                 let mut on = self.recorder.on;
                 let record =
-                    ui.add_enabled(!self.recorder.is_busy(), egui::Checkbox::new(&mut on, "Record watched runs"));
-                if record.on_disabled_hover_text("Stop or abort the recording first").changed() {
+                    ui.add_enabled(!self.recorder.is_busy(), egui::Checkbox::new(&mut on, text::record_watched()));
+                if record.on_disabled_hover_text(text::recorder_busy()).changed() {
                     self.recorder.on = on;
                 }
             });
         });
         ui.separator();
-        if ui.button("Presets…").clicked() {
+        if ui.button(text::presets_menu()).clicked() {
             self.window = Some(Window::Presets);
         }
     }
@@ -286,31 +296,40 @@ impl App {
     pub(super) fn edit_menu(&mut self, ui: &mut egui::Ui) {
         let undo = self.session.as_ref().is_some_and(|s| s.can_undo());
         let redo = self.session.as_ref().is_some_and(|s| s.can_redo());
-        if ui.add_enabled(undo, egui::Button::new("Undo")).clicked()
+        if ui.add_enabled(undo, egui::Button::new(text::undo())).clicked()
             && let Some(session) = &mut self.session
         {
             session.undo();
             self.refresh_comparison();
         }
-        if ui.add_enabled(redo, egui::Button::new("Redo")).clicked()
+        if ui.add_enabled(redo, egui::Button::new(text::redo())).clicked()
             && let Some(session) = &mut self.session
         {
             session.redo();
             self.refresh_comparison();
         }
-        if ui.button("Maze code…").clicked() {
+        if ui.button(text::maze_code_menu()).clicked() {
             self.open_code();
         }
         let picked = self
             .session
             .as_ref()
             .is_some_and(|s| !s.selection.sources.is_empty() || s.selection.destination.is_some());
-        if ui.add_enabled(picked, egui::Button::new("Clear start and goal")).clicked()
+        if ui.add_enabled(picked, egui::Button::new(text::clear_ends())).clicked()
             && let Some(session) = &mut self.session
         {
             session.clear_selection();
             self.race = None;
         }
+        ui.separator();
+        ui.menu_button(text::language_menu(), |ui| {
+            for (id, name) in text::languages() {
+                if ui.add(egui::Button::selectable(text::language() == id, name)).clicked() && text::set_language(id) {
+                    self.settings.language = Some(id.to_owned());
+                    ui.ctx().request_repaint();
+                }
+            }
+        });
     }
 
     /// The tools of the tab. Only Build changes cells.
@@ -319,6 +338,7 @@ impl App {
         Tool::ALL
             .into_iter()
             .filter(move |(tool, ..)| tab == Tab::Build || !tool.edits())
+            .map(|(tool, name, key)| (tool, name(), key))
     }
 
     pub(super) fn tool_strip(&mut self, ui: &mut egui::Ui) {
@@ -381,7 +401,7 @@ impl App {
                             .frame_when_inactive(false)
                             .min_size(egui::vec2(height, height)),
                     )
-                    .on_hover_text("Other drawing tools");
+                    .on_hover_text(text::other_tools());
                 let colour = ui.style().interact(&more).fg_stroke.color;
                 look::draw_icon(ui.painter(), more.rect.center(), height * 0.3, look::Icon::More, colour);
                 egui::Popup::menu(&more).gap(MENU_GAP).show(|ui| {
@@ -418,7 +438,7 @@ impl App {
         } else {
             lay(ui, button.frame_when_inactive(false))
         }
-        .on_hover_text(format!("{name} ({key:?})"));
+        .on_hover_text(text::tool_hint(name, &key));
         if response.clicked() {
             self.tool = tool;
         }
@@ -454,55 +474,49 @@ impl App {
     /// with no keys, Shift or right-drag.
     pub(super) fn hint(&self, narrow: bool) -> &'static str {
         let Some(session) = &self.session else {
-            return if narrow {
-                "Tap Generate, or open a maze from File."
-            } else {
-                "Press Generate, or open a maze from the File menu."
-            };
+            return if narrow { text::hint_empty_narrow() } else { text::hint_empty() };
         };
         if let Some(race) = &self.race {
             return match (race.instant, narrow) {
-                (true, false) => "Comparing solvers. Watch (Space) races them.",
-                (true, true) => "Comparing solvers. Watch races them.",
-                (false, false) => "Racing the solvers. Reset (R) stops.",
-                (false, true) => "Racing the solvers. Reset stops.",
+                (true, false) => text::hint_comparing(),
+                (true, true) => text::hint_comparing_narrow(),
+                (false, false) => text::hint_racing(),
+                (false, true) => text::hint_racing_narrow(),
             };
         }
         if narrow {
             return match self.tool {
-                Tool::Start if self.tab == Tab::Build && session.draft => "Tap to pick the start; again to remove it.",
-                Tool::Start => "Tap a cell to set the start.",
-                Tool::Goal => "Tap a cell to set the goal.",
-                Tool::Open => "Drag to open cells.",
-                Tool::Wall => "Drag to block cells.",
-                Tool::Mud => "Drag to paint mud (cost 5).",
-                Tool::Water => "Drag to paint water (cost 10).",
-                Tool::Erase => "Drag to remove mud and water.",
+                Tool::Start if self.tab == Tab::Build && session.draft => text::hint_pick_start_narrow(),
+                Tool::Start => text::hint_start_narrow(),
+                Tool::Goal => text::hint_goal_narrow(),
+                Tool::Open => text::hint_open_narrow(),
+                Tool::Wall => text::hint_wall_narrow(),
+                Tool::Mud => text::hint_mud_narrow(),
+                Tool::Water => text::hint_water_narrow(),
+                Tool::Erase => text::hint_erase_narrow(),
             };
         }
         match self.tool {
-            Tool::Start if self.tab == Tab::Build && session.draft => {
-                "Click to pick the start; click again to remove it. Shift-click sets the goal."
-            }
-            Tool::Start => "Click a cell to set the start. Shift-click sets the goal.",
-            Tool::Goal => "Click a cell to set the goal.",
-            Tool::Open => "Drag to open cells; with Shift, block them. Right-drag pans.",
-            Tool::Wall => "Drag to block cells. Right-drag pans.",
-            Tool::Mud => "Drag to paint mud (cost 5). Right-drag pans.",
-            Tool::Water => "Drag to paint water (cost 10). Right-drag pans.",
-            Tool::Erase => "Drag to remove mud and water. Right-drag pans.",
+            Tool::Start if self.tab == Tab::Build && session.draft => text::hint_pick_start(),
+            Tool::Start => text::hint_start(),
+            Tool::Goal => text::hint_goal(),
+            Tool::Open => text::hint_open(),
+            Tool::Wall => text::hint_wall(),
+            Tool::Mud => text::hint_mud(),
+            Tool::Water => text::hint_water(),
+            Tool::Erase => text::hint_erase(),
         }
     }
 
     pub(super) fn windows(&mut self, ctx: &egui::Context) {
         let Some(window) = self.window else { return };
         let title = match window {
-            Window::Library => "Library",
-            Window::Save => "Save as",
-            Window::Presets => "Presets",
-            Window::Statistics => "Statistics",
-            Window::Help => "Shortcuts",
-            Window::Colours => "Theme colours",
+            Window::Library => text::window_library(),
+            Window::Save => text::window_save(),
+            Window::Presets => text::window_presets(),
+            Window::Statistics => text::window_statistics(),
+            Window::Help => text::shortcuts(),
+            Window::Colours => text::window_colours(),
         };
         let mut open = true;
         let mut done = false;
@@ -525,7 +539,7 @@ impl App {
                 Window::Colours => self.colours_ui(ui),
                 Window::Help => {
                     egui::Grid::new("shortcuts").striped(true).show(ui, |ui| {
-                        for (keys, action) in SHORTCUTS {
+                        for (keys, action) in shortcuts() {
                             ui.strong(keys);
                             ui.label(action);
                             ui.end_row();
@@ -556,7 +570,7 @@ impl App {
     }
 
     fn library_ui(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label("Folder");
+        ui.label(text::folder());
         let edited = ui.text_edit_singleline(&mut self.library.folder).lost_focus();
         if edited && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             self.list_files();
@@ -566,7 +580,7 @@ impl App {
         let current = self.session.as_ref().and_then(|session| session.path.as_ref());
         egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
             if self.library.files.is_empty() {
-                ui.weak("No .maze files here. You can also drop a file on the window.");
+                ui.weak(text::no_maze_files());
             }
             for path in &self.library.files {
                 let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -589,12 +603,12 @@ impl App {
         ui.add(egui::TextEdit::singleline(&mut self.library.save_as).desired_width(f32::INFINITY));
         let mut saved = false;
         ui.horizontal(|ui| {
-            if ui.add_enabled(self.savable(), egui::Button::new("Save")).clicked() {
+            if ui.add_enabled(self.savable(), egui::Button::new(text::save())).clicked() {
                 self.save();
                 saved = self.prompts.error.is_none();
             }
             #[cfg(not(target_arch = "wasm32"))]
-            if ui.button("Choose…").clicked() {
+            if ui.button(text::choose()).clicked() {
                 self.save_dialog();
                 saved = self.prompts.error.is_none();
             }
@@ -616,23 +630,23 @@ impl App {
             }
         });
         if locked {
-            ui.weak(super::panels::LOCKED);
+            ui.weak(text::locked());
         }
         if let Some(name) = chosen {
             self.load_preset(&name);
         }
-        ui.add(egui::TextEdit::singleline(&mut self.library.preset_name).hint_text("Preset name"));
+        ui.add(egui::TextEdit::singleline(&mut self.library.preset_name).hint_text(text::preset_name()));
         let named = !self.library.preset_name.trim().is_empty();
-        if ui.add_enabled(named, egui::Button::new("Save preset")).clicked() {
+        if ui.add_enabled(named, egui::Button::new(text::save_preset())).clicked() {
             self.save_preset();
         }
-        ui.weak("Saves the Build, Solve and View settings. The same name is replaced.");
+        ui.weak(text::preset_about());
         #[cfg(not(target_arch = "wasm32"))]
         ui.horizontal(|ui| {
-            if ui.button("Export…").clicked() {
+            if ui.button(text::export_preset()).clicked() {
                 self.export_preset_dialog();
             }
-            if ui.button("Import…").clicked() {
+            if ui.button(text::import_preset()).clicked() {
                 self.import_preset_dialog();
             }
         });
@@ -643,7 +657,7 @@ impl App {
 #[cfg(not(target_arch = "wasm32"))]
 fn samples_ui(ui: &mut egui::Ui, current: Option<&std::path::PathBuf>) -> Option<&'static str> {
     ui.separator();
-    ui.label("Samples");
+    ui.label(text::samples());
     let mut clicked = None;
     for name in crate::samples::names() {
         let path = std::path::Path::new(name);

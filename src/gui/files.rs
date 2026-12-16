@@ -1,4 +1,6 @@
 #[cfg(not(target_arch = "wasm32"))]
+use super::text;
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -8,7 +10,7 @@ const BUNDLED_MAZES: &str = "assets/maze";
 /// The `.maze` files directly inside `folder`, sorted by name.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn maze_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
-    let entries = fs::read_dir(folder).map_err(|e| format!("could not list '{}': {e}", folder.display()))?;
+    let entries = fs::read_dir(folder).map_err(|e| text::could_not_list(folder, &e))?;
     let mut files: Vec<PathBuf> = entries
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.extension().is_some_and(|e| e == "maze") && path.is_file())

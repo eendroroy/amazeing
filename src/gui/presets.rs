@@ -1,5 +1,6 @@
 //! Named sets of settings, kept as TOML files in the user's configuration folder.
 
+use super::text;
 use crate::cli::ArgEffect;
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::file::write_bytes;
@@ -136,7 +137,7 @@ pub(super) fn folder() -> Option<PathBuf> {
 fn file(folder: &Path, name: &str) -> Result<PathBuf, String> {
     let valid = |c: char| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_');
     if name.is_empty() || !name.chars().all(valid) {
-        return Err("A preset name may use letters, digits, spaces, '-' and '_'.".to_owned());
+        return Err(text::preset_name_rule().to_owned());
     }
     Ok(folder.join(format!("{name}.toml")))
 }
@@ -159,7 +160,7 @@ pub(super) fn name_of(value: &impl ValueEnum) -> String {
 }
 
 pub(super) fn parse<T: ValueEnum>(value: &str) -> Result<T, String> {
-    T::from_str(value, true).map_err(|_| format!("unknown value '{value}'"))
+    T::from_str(value, true).map_err(|_| text::unknown_value(value))
 }
 
 pub(super) fn save(
@@ -170,7 +171,7 @@ pub(super) fn save(
     look: &Look,
 ) -> Result<(), String> {
     let path = file(folder, name)?;
-    fs::create_dir_all(folder).map_err(|e| format!("could not save '{}': {e}", path.display()))?;
+    fs::create_dir_all(folder).map_err(|e| text::could_not_save(&path, &e))?;
     save_to(&path, create, solve, look)
 }
 
@@ -179,7 +180,7 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 fn from_hex(text: &str) -> Result<Vec<u8>, String> {
-    let invalid = || "the mask is not hexadecimal".to_owned();
+    let invalid = || text::mask_not_hex().to_owned();
     if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(invalid());
     }
@@ -195,7 +196,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
     let mask_data = if mask.is_empty() {
         create.mask_data.clone()
     } else {
-        Some(fs::read(mask).map_err(|e| format!("could not read mask image '{mask}': {e}"))?)
+        Some(fs::read(mask).map_err(|e| text::could_not_read_mask(mask, &e))?)
     };
     let preset = Preset {
         mask_png: mask_data.as_deref().map(to_hex),
@@ -235,8 +236,8 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         stairs: create.stairs,
         outline: create.outline.as_ref().map(crate::engine::outline::Outline::stored),
     };
-    let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
-    write_bytes(path, text.as_bytes()).map_err(|e| format!("could not save '{}': {e}", path.display()))
+    let text = toml::to_string(&preset).map_err(|e| text::could_not_encode_preset(&e))?;
+    write_bytes(path, text.as_bytes()).map_err(|e| text::could_not_save(path, &e))
 }
 
 /// Reads a preset. Nothing is changed by the caller unless the whole file is valid.
@@ -245,8 +246,8 @@ pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, 
 }
 
 pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), String> {
-    let invalid = |e: String| format!("invalid preset '{}': {e}", path.display());
-    let text = fs::read_to_string(path).map_err(|e| format!("could not read '{}': {e}", path.display()))?;
+    let invalid = |e: String| text::invalid_preset(path, &e);
+    let text = fs::read_to_string(path).map_err(|e| text::could_not_read(path, &e))?;
     let preset: Preset = toml::from_str(&text).map_err(|e| invalid(e.to_string()))?;
 
     let create = CreateForm {
@@ -283,7 +284,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
             .as_deref()
             .map(|stored| {
                 crate::engine::outline::Outline::from_stored(stored)
-                    .ok_or_else(|| invalid(format!("unknown outline '{stored}'")))
+                    .ok_or_else(|| invalid(text::unknown_outline(stored)))
             })
             .transpose()?,
     };
@@ -308,7 +309,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
                 .iter()
                 .find(|effect| effect.to_string() == *name)
                 .copied()
-                .ok_or_else(|| format!("unknown effect '{name}'"))
+                .ok_or_else(|| text::unknown_effect(name))
         })
         .collect::<Result<_, _>>()
         .map_err(invalid)?;

@@ -33,6 +33,7 @@ mod session;
 mod settings;
 mod status;
 mod storage;
+mod text;
 pub(crate) mod themes;
 mod view_panel;
 mod viewport;
@@ -90,9 +91,19 @@ pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Resul
         .start(
             canvas,
             eframe::WebOptions::default(),
-            Box::new(|_| Ok(Box::new(App::new(options, settings::load_stored())))),
+            Box::new(|cc| {
+                set_fonts(&cc.egui_ctx);
+                Ok(Box::new(App::new(options, settings::load_stored())))
+            }),
         )
         .await
+}
+
+/// The usual fonts, then those that came with the languages, so that the text of any of them can be drawn.
+fn set_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    text::add_fonts(&mut fonts);
+    ctx.set_fonts(fonts);
 }
 
 /// The theme's accent as `0xRRGGBB`, as the window takes it: for pictures drawn outside the window.
@@ -117,7 +128,8 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
     eframe::run_native(
         "amazeing",
         native,
-        Box::new(move |_| {
+        Box::new(move |cc| {
+            set_fonts(&cc.egui_ctx);
             let mut app = App::new(options, settings);
             app.settings_file = stored;
             Ok(Box::new(app))
@@ -237,10 +249,6 @@ fn hint_ui(ui: &mut egui::Ui, hint: Option<&str>) {
 const HINT_LEAST_WIDTH: f32 = 160.0;
 
 /// The playback buttons' keys, which their tooltips give.
-const KEY_PAUSE: &str = "Pause or resume (Space). Pausing holds the run; effects in motion finish or keep moving";
-const KEY_BACK: &str = "Take back the latest step (,)";
-const KEY_STEP: &str = "Advance a paused run by one step (.)";
-const KEY_RESET: &str = "Stop and remove the run's traces (R)";
 
 /// About how much wider the speed slider is than its track, with its value and name.
 const SPEED_LABELS_WIDTH: f32 = 210.0;
@@ -259,9 +267,9 @@ fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool) {
         let valued = room >= SPEED_VALUE_WIDTH + 60.0;
         let track = if valued { room - SPEED_VALUE_WIDTH } else { room - 8.0 };
         ui.spacing_mut().slider_width = track.max(24.0);
-        ui.add(slider.show_value(valued)).on_hover_text("Steps per second");
+        ui.add(slider.show_value(valued)).on_hover_text(text::speed_hint());
     } else {
-        ui.add(slider.text("steps per second"));
+        ui.add(slider.text(text::speed()));
     }
 }
 
@@ -438,6 +446,10 @@ impl App {
         {
             folder = last;
         }
+        let language = settings.language.as_deref().unwrap_or(text::ENGLISH);
+        if !text::set_language(language) {
+            text::set_language(text::ENGLISH);
+        }
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
         let view_open = settings.view_panel.unwrap_or(false);
         let themes_open = settings.themes_open.unwrap_or(true);
@@ -555,16 +567,16 @@ impl App {
         }
         if let Ok((path, bytes)) = self.library.dropped.1.try_recv() {
             if self.build_watched() {
-                self.prompts.error = Some(panels::LOCKED.to_owned());
+                self.prompts.error = Some(text::locked().to_owned());
                 return;
             }
             if self.session.as_ref().is_some_and(|session| session.unsaved) {
-                self.prompts.error = Some("Save the current maze before dropping another.".to_owned());
+                self.prompts.error = Some(text::save_before_drop().to_owned());
                 return;
             }
             match crate::file::parse_maze(&String::from_utf8_lossy(&bytes)) {
                 Ok(maze) => self.show(path, maze),
-                Err(error) => self.prompts.error = Some(format!("invalid maze file '{}': {error}", path.display())),
+                Err(error) => self.prompts.error = Some(text::invalid_maze_file(&path, &error)),
             }
         }
     }
@@ -682,7 +694,7 @@ impl App {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
         }
         // A refusal made while a build was watched is stale once it ends.
-        if self.prompts.error.as_deref() == Some(panels::LOCKED) && !self.build_watched() {
+        if self.prompts.error.as_deref() == Some(text::locked()) && !self.build_watched() {
             self.prompts.error = None;
         }
         // Panels follow the maze: light ones around a light scheme, dark ones otherwise.
@@ -731,12 +743,12 @@ impl App {
             self.prompts.confirm = Some(Discard::Close);
         }
         // A GIF being written has no input to wake the window with.
-        if self.prompts.notice.as_deref() == Some("Writing the GIF…") {
+        if self.prompts.notice.as_deref() == Some(text::writing_gif()) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
         }
         if let Ok(saved) = self.snapshot.saved.1.try_recv() {
             match saved {
-                Ok(path) => self.prompts.notice = Some(format!("Saved {}", path.display())),
+                Ok(path) => self.prompts.notice = Some(text::saved(&path)),
                 Err(error) => self.prompts.error = Some(error),
             }
         }
@@ -897,7 +909,7 @@ impl App {
                 None => {
                     ui.painter()
                         .rect_filled(ui.max_rect(), 0.0, canvas::color(self.style.scheme.color_bg));
-                    ui.centered_and_justified(|ui| ui.label("No maze yet."));
+                    ui.centered_and_justified(|ui| ui.label(text::no_maze_yet()));
                 }
             });
         let mut bar_ui = ui.new_child(

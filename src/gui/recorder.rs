@@ -5,6 +5,7 @@
 //! captured from the screen, so the video shows exactly what the window shows. On the desktop the
 //! pictures go to an MP4 encoder on its own thread; in a browser, to the browser's MediaRecorder.
 
+use super::text;
 use crate::cli::ColorScheme;
 use crate::video::{Format, Picture};
 use eframe::egui::{self, Color32, Rect, Stroke, StrokeKind, Vec2};
@@ -38,7 +39,7 @@ impl Resolution {
             Self::P1080 => "1080p",
             Self::P1440 => "1440p",
             Self::P2160 => "4K",
-            Self::Canvas => "Canvas size",
+            Self::Canvas => text::video_canvas_size(),
         }
     }
 
@@ -66,9 +67,9 @@ impl Quality {
 
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Low => "Low",
-            Self::Standard => "Standard",
-            Self::High => "High",
+            Self::Low => text::quality_low(),
+            Self::Standard => text::quality_standard(),
+            Self::High => text::quality_high(),
         }
     }
 
@@ -100,7 +101,7 @@ impl Shape {
         match self {
             Self::Landscape => "16:9",
             Self::Portrait => "9:16",
-            Self::Area => "Area",
+            Self::Area => text::frame_area(),
         }
     }
 }
@@ -115,8 +116,8 @@ pub(super) enum Area {
 impl Area {
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Canvas => "Canvas",
-            Self::Maze => "Maze",
+            Self::Canvas => text::area_canvas(),
+            Self::Maze => text::area_maze(),
         }
     }
 }
@@ -589,7 +590,7 @@ pub(super) fn record_button(
         let button = egui::Button::new("").selected(on).min_size(egui::vec2(side * 1.25, side));
         ui.add_enabled(enabled, button)
     } else {
-        ui.add_enabled(enabled, egui::Button::new("    Record").selected(on))
+        ui.add_enabled(enabled, egui::Button::new(text::record()).selected(on))
     };
     let red = Color32::from_rgb(0xe0, 0x30, 0x30);
     let centre = if compact {
@@ -729,7 +730,7 @@ pub(super) mod sink {
             match self.done.try_recv() {
                 Ok(result) => Some(result),
                 Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Err("the video encoder stopped".to_owned())),
+                Err(TryRecvError::Disconnected) => Some(Err(crate::gui::text::encoder_stopped().to_owned())),
             }
         }
 
@@ -749,7 +750,7 @@ pub(super) mod sink {
         }
         let copied = std::fs::copy(from, to).map(|_| ());
         let _ = std::fs::remove_file(from);
-        copied.map_err(|error| format!("could not save the video: {error}"))
+        copied.map_err(|error| crate::gui::text::could_not_save_video(&error))
     }
 }
 
@@ -813,7 +814,7 @@ pub(super) mod sink {
                     .into_iter()
                     .find(|mime| web_sys::MediaRecorder::is_type_supported(mime))
                     .map(|mime| (mime, if mime.starts_with("video/mp4") { "mp4" } else { "webm" }))
-                    .ok_or(JsValue::from_str("this browser cannot record video"))?;
+                    .ok_or(JsValue::from_str(crate::gui::text::browser_cannot_record()))?;
                 let options = web_sys::MediaRecorderOptions::new();
                 options.set_mime_type(mime);
                 options.set_video_bits_per_second(format.bit_rate());
@@ -861,7 +862,7 @@ pub(super) mod sink {
                     _on_stop: on_stop,
                 })
             };
-            start().map_err(|error| format!("could not start recording: {error:?}"))
+            start().map_err(|error| crate::gui::text::could_not_start_recording(&error))
         }
 
         /// Copies `seen`, the part of the recorded `area` on the canvas (both in points), into the

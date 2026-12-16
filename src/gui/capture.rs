@@ -1,5 +1,6 @@
 //! Saving the maze as it appears on screen to a PNG file.
 
+use super::text;
 use crate::file::write_bytes;
 use eframe::egui::{self, Rect};
 use std::path::PathBuf;
@@ -37,7 +38,7 @@ pub(super) fn save_png(ctx: &egui::Context, area: Rect, path: PathBuf, done: Sen
             .map_err(|error| error.to_string())
             .and_then(|()| write_bytes(&path, png.get_ref()).map_err(|error| error.to_string()))
             .map(|()| path)
-            .map_err(|error| format!("could not save the image: {error}"));
+            .map_err(|error| text::could_not_save_image(&error));
         let _ = done.send(saved);
         context.request_repaint();
     });

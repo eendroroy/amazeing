@@ -1,5 +1,6 @@
 //! The settings shown in the Build and Solve tabs.
 
+use super::text;
 use super::{look, pickers};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::outline::{Outline, Silhouette};
@@ -13,6 +14,9 @@ use clap::ValueEnum;
 use eframe::egui;
 use std::fmt::Display;
 use std::path::Path;
+
+/// The words a text outline starts with: drawn into the maze and kept in presets and codes, so not translated.
+const OUTLINE_TEXT_DEFAULT: &str = "MAZE";
 
 /// Largest grid side offered; bigger mazes can still be opened from files.
 pub(super) const MAX_SIDE: usize = 500;
@@ -228,7 +232,7 @@ impl CreateForm {
         let decode = |data: &Vec<u8>| {
             image::load_from_memory(data)
                 .map(|image| image.to_rgba8())
-                .map_err(|error| format!("could not read the preset's mask: {error}"))
+                .map_err(|error| text::could_not_read_preset_mask(&error))
         };
         self.mask_data.as_ref().map(decode).transpose()
     }
@@ -239,19 +243,18 @@ impl CreateForm {
         if let UnitShape::Voronoi(seed) = &mut self.shape {
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(seed));
-                ui.label("Layout seed");
+                ui.label(text::layout_seed());
             });
         }
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.rows).range(1..=MAX_SIDE));
             ui.label("×");
             ui.add(egui::DragValue::new(&mut self.cols).range(1..=MAX_SIDE));
-            ui.label("Size")
-                .on_hover_text("Rows × columns. A circle is as wide as the smaller one.");
-            let fill = ui.add_enabled(can_fill(self.shape) && area.min_elem() >= 1.0, egui::Button::new("Fill"));
+            ui.label(text::size()).on_hover_text(text::size_hint());
+            let fill = ui.add_enabled(can_fill(self.shape) && area.min_elem() >= 1.0, egui::Button::new(text::fill()));
             let fill = fill
-                .on_hover_text("Keep about as many cells, laid out to fill the canvas")
-                .on_disabled_hover_text("This shape keeps its own outline");
+                .on_hover_text(text::fill_hint())
+                .on_disabled_hover_text(text::fill_keeps_outline());
             // Laying out the candidates takes a moment, so only when asked.
             if fill.clicked()
                 && let Some((rows, cols)) = filling(self.shape, self.rows, self.cols, area)
@@ -269,15 +272,15 @@ impl CreateForm {
         let most = crate::maze::floors::MOST_FLOORS as u8;
         ui.horizontal(|ui| {
             ui.add_enabled(stacks, egui::DragValue::new(&mut self.floors).range(1..=most))
-                .on_hover_text("Stacks this many mazes of the size above, one under the other, joined by stairs")
-                .on_disabled_hover_text("Flat square and hexagon grids have floors");
-            ui.label("Floors");
+                .on_hover_text(text::floors_hint())
+                .on_disabled_hover_text(text::floors_shapes());
+            ui.label(text::floors_label());
         });
         if stacks && self.floors > 1 {
             ui.horizontal(|ui| {
                 ui.add(egui::DragValue::new(&mut self.stairs).range(1..=20))
-                    .on_hover_text("Stairs between each floor and the next; more than one makes loops");
-                ui.label("Stairs per floor");
+                    .on_hover_text(text::stairs_hint());
+                ui.label(text::stairs());
             });
         }
     }
@@ -285,9 +288,9 @@ impl CreateForm {
     /// Which edges of the grid join, for the shapes that can.
     fn wrap_ui(&mut self, ui: &mut egui::Ui) {
         let title = |wrap: Wrap| match wrap {
-            Wrap::None => "None",
-            Wrap::Horizontal => "Cylinder",
-            Wrap::Both => "Torus",
+            Wrap::None => text::wrap_none(),
+            Wrap::Horizontal => text::wrap_cylinder(),
+            Wrap::Both => text::wrap_torus(),
         };
         ui.horizontal(|ui| {
             ui.add_enabled_ui(Wrap::allows(self.shape), |ui| {
@@ -299,10 +302,10 @@ impl CreateForm {
                         }
                     })
                     .response
-                    .on_hover_text("Join the left and right edges (cylinder), or the top and bottom too (torus)")
-                    .on_disabled_hover_text("Square, hexagon and triangle grids wrap");
+                    .on_hover_text(text::wrap_hint())
+                    .on_disabled_hover_text(text::wrap_shapes());
             });
-            ui.label("Wrap");
+            ui.label(text::wrap());
         });
     }
 
@@ -335,11 +338,11 @@ impl CreateForm {
             if ui.add(egui::DragValue::new(&mut self.seed).speed(1.0)).changed() {
                 self.keep_seed = true;
             }
-            ui.label("Seed");
-            ui.checkbox(&mut self.keep_seed, "Keep");
+            ui.label(text::seed());
+            ui.checkbox(&mut self.keep_seed, text::keep_seed());
         });
         ui.horizontal(|ui| {
-            let title = |level: Option<Level>| level.map_or("Any", Level::title);
+            let title = |level: Option<Level>| level.map_or(text::difficulty_any(), Level::title);
             ui.add_enabled_ui(!self.keep_seed, |ui| {
                 egui::ComboBox::from_id_salt("difficulty")
                     .selected_text(title(self.difficulty))
@@ -351,12 +354,10 @@ impl CreateForm {
                         }
                     })
                     .response
-                    .on_hover_text(format!(
-                        "Tries up to {TRIES} seeds for a maze this hard to walk from the start to the goal"
-                    ))
-                    .on_disabled_hover_text("Keep uses the seed as it is");
+                    .on_hover_text(text::difficulty_hint(TRIES))
+                    .on_disabled_hover_text(text::difficulty_keeps_seed());
             });
-            ui.label("Difficulty");
+            ui.label(text::difficulty());
         });
     }
 
@@ -370,10 +371,7 @@ impl CreateForm {
     fn routes_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.alternates).range(0..=MAX_ALTERNATES));
-            ui.label("Alternate routes").on_hover_text(
-                "Up to this many routes besides the first, where the maze has room. 0 leaves one, or no limit with \
-                 Extra loops or Braid. Extra loops and Braid keep off these routes",
-            );
+            ui.label(text::alternate_routes()).on_hover_text(text::alternate_routes_hint());
         });
     }
 
@@ -396,10 +394,10 @@ impl CreateForm {
     pub(super) fn method_extras_ui(&mut self, ui: &mut egui::Ui) {
         let row = self.generator.row();
         if row.heuristic {
-            ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text("Jumble"));
+            ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text(text::jumble()));
         }
         if row.direction {
-            choose(ui, "Weighting", &mut self.direction, ArgWeightDirection::value_variants());
+            choose(ui, text::weighting(), &mut self.direction, ArgWeightDirection::value_variants());
         }
         if let Some(mix) = row.mix {
             let slider = ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text(mix.label));
@@ -442,30 +440,30 @@ impl CreateForm {
         self.routes_ui(ui);
         ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
-            ui.label("Extra loops").on_hover_text("Opens some alternative routes");
+            ui.label(text::extra_loops()).on_hover_text(text::extra_loops_hint());
         });
-        ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text("Braid"))
-            .on_hover_text("Removes about this share of dead ends, adding loops");
-        ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text("Sparse"))
-            .on_hover_text("Takes back open cells from dead ends, leaving more wall");
+        ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text(text::braid()))
+            .on_hover_text(text::braid_hint());
+        ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text(text::sparse()))
+            .on_hover_text(text::sparse_hint());
         let weaves = crate::maze::weave::allows(self.shape, self.wrap_here());
-        ui.add_enabled(weaves, egui::Slider::new(&mut self.weave, 0..=100).suffix("%").text("Weave"))
-            .on_hover_text("Lays tunnels under about this share of straight passages: passages cross over and under")
-            .on_disabled_hover_text("Weaves flat square grids only");
+        ui.add_enabled(weaves, egui::Slider::new(&mut self.weave, 0..=100).suffix("%").text(text::weave()))
+            .on_hover_text(text::weave_hint())
+            .on_disabled_hover_text(text::weave_shapes());
     }
 
     /// Which outline cuts new grids: a picture, a built-in silhouette or typed text.
     fn outline_ui(&mut self, ui: &mut egui::Ui) {
         let title = |outline: &Option<Outline>| match outline {
-            None => "Picture",
-            Some(Outline::Shape(Silhouette::Heart)) => "Heart",
-            Some(Outline::Shape(Silhouette::Star)) => "Star",
-            Some(Outline::Shape(Silhouette::Circle)) => "Circle",
-            Some(Outline::Text(_)) => "Text",
+            None => text::outline_picture(),
+            Some(Outline::Shape(Silhouette::Heart)) => text::outline_heart(),
+            Some(Outline::Shape(Silhouette::Star)) => text::outline_star(),
+            Some(Outline::Shape(Silhouette::Circle)) => text::outline_circle(),
+            Some(Outline::Text(_)) => text::outline_text(),
         };
         let text = match &self.outline {
             Some(Outline::Text(text)) => text.clone(),
-            _ => "MAZE".to_owned(),
+            _ => OUTLINE_TEXT_DEFAULT.to_owned(),
         };
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("outline kind")
@@ -487,14 +485,14 @@ impl CreateForm {
                     }
                 })
                 .response
-                .on_hover_text("Cut new grids to a picture, a built-in shape or typed text");
-            ui.label("Outline");
+                .on_hover_text(text::outline_hint());
+            ui.label(text::outline());
         });
         if let Some(Outline::Text(text)) = &mut self.outline {
             ui.add(
                 egui::TextEdit::singleline(text)
                     .char_limit(crate::engine::outline::MOST_LETTERS)
-                    .hint_text("Letters to cut the grid to"),
+                    .hint_text(text::outline_letters_hint()),
             );
             // A `;` would split the maze code.
             text.retain(|letter| letter != ';');
@@ -503,8 +501,8 @@ impl CreateForm {
 
     /// Terrain and the outline mask.
     pub(super) fn ground_ui(&mut self, ui: &mut egui::Ui) {
-        ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"))
-            .on_hover_text("Turns this share of open cells into mud or water");
+        ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text(text::terrain()))
+            .on_hover_text(text::terrain_hint());
         self.outline_ui(ui);
         if self.outline.is_some() {
             return;
@@ -514,8 +512,8 @@ impl CreateForm {
         self.mask_ui(ui);
         if self.mask.trim().is_empty() && self.mask_data.is_some() {
             ui.horizontal(|ui| {
-                ui.label("Using the preset's mask.");
-                if ui.button("Remove").clicked() {
+                ui.label(text::preset_mask());
+                if ui.button(text::remove()).clicked() {
                     self.mask_data = None;
                 }
             });
@@ -530,25 +528,22 @@ impl CreateForm {
         ui.horizontal(|ui| {
             let path = self.mask.trim().to_owned();
             let name = Path::new(&path).file_name().map(|name| name.to_string_lossy().into_owned());
-            if ui
-                .button("Choose…")
-                .on_hover_text("Pick a PNG: dark pixels are inside the maze")
-                .clicked()
-                && let Some(picked) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_file()
+            if ui.button(text::choose()).on_hover_text(text::choose_mask_hint()).clicked()
+                && let Some(picked) = rfd::FileDialog::new().add_filter(text::filter_png(), &["png"]).pick_file()
             {
                 self.mask = picked.display().to_string();
             }
             match name {
                 Some(name) => {
-                    if ui.button("Remove").clicked() {
+                    if ui.button(text::remove()).clicked() {
                         self.mask.clear();
                     }
                     // A long name is cut short to the room left, so it never widens the panel.
-                    ui.add(egui::Label::new(format!("Outline: {name}")).truncate())
+                    ui.add(egui::Label::new(text::outline_named(&name)).truncate())
                         .on_hover_text(&path);
                 }
                 None => {
-                    ui.weak("Outline");
+                    ui.weak(text::outline());
                 }
             }
         });
@@ -589,10 +584,10 @@ impl SolveForm {
     /// The weight as a control of its own, for a race that includes weighted-a-star. `unguided` says that every
     /// weighted solver uses the dijkstra heuristic, so the weight does nothing.
     pub(super) fn weight_ui(&mut self, ui: &mut egui::Ui, unguided: bool) -> bool {
-        let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT).text("Weight");
+        let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT).text(text::weight());
         let changed = ui.add(slider).changed();
         if unguided {
-            ui.weak("No effect with the Dijkstra heuristic.");
+            ui.weak(text::weight_unguided());
         }
         changed
     }
@@ -610,7 +605,7 @@ impl SolveForm {
 
     /// The solver drop-down, with its heuristic below when it takes one. Returns whether either changed.
     pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui, shape: Option<(UnitShape, Wrap, bool)>) -> bool {
-        let mut changed = pickers::solver(ui, egui::ComboBox::from_label("Solver"), &mut self.solver);
+        let mut changed = pickers::solver(ui, egui::ComboBox::from_label(text::solver()), &mut self.solver);
         if self.solver.row().heuristic {
             ui.indent("solve heuristic", |ui| {
                 changed |= heuristic_ui(ui, "solve heuristic", &mut self.heuristic, shape);
@@ -632,13 +627,13 @@ impl SolveForm {
             changed |= self.weight_ui(ui, unguided);
         }
         ui.add_space(6.0);
-        look::heading(ui, "Paths");
-        changed |= ui.checkbox(&mut self.all_paths, "Show every path").changed();
+        look::heading(ui, text::paths());
+        changed |= ui.checkbox(&mut self.all_paths, text::show_every_path()).changed();
         ui.add_enabled_ui(self.all_paths, |ui| {
             ui.horizontal(|ui| {
                 let limit = egui::DragValue::new(&mut self.max_paths).range(1..=10_000);
                 changed |= ui.add(limit).changed();
-                ui.label("Path limit");
+                ui.label(text::path_limit());
             });
         });
         changed
@@ -719,7 +714,7 @@ fn heuristic_picker(
     let (safe, unsafe_here): (Vec<_>, Vec<_>) = offered
         .iter()
         .partition(|option| shape.is_none_or(|(shape, wrap, woven)| option.safe_with(&shape, wrap, woven)));
-    egui::ComboBox::new(id, "Heuristic")
+    egui::ComboBox::new(id, text::heuristic())
         .selected_text(heuristic.title())
         .height(LIST_HEIGHT)
         .show_ui(ui, |ui| {
@@ -728,7 +723,7 @@ fn heuristic_picker(
             }
             if let (Some((shape, wrap, woven)), false) = (shape, unsafe_here.is_empty()) {
                 ui.separator();
-                ui.weak(format!("May overestimate on {}", ground(shape, wrap, woven)));
+                ui.weak(text::may_overestimate_on(&ground(shape, wrap, woven)));
                 for option in unsafe_here {
                     ui.selectable_value(heuristic, option.clone(), option.title());
                 }
@@ -745,7 +740,7 @@ fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: UnitShape, wr
     if !heuristic.safe_with(&shape, wrap, woven) {
         let name = heuristic.title();
         let ground = ground(shape, wrap, woven);
-        ui.weak(format!("{name} may overestimate on {ground}: routes may not be the cheapest."));
+        ui.weak(text::heuristic_overestimates(&name, &ground));
     }
 }
 
@@ -753,10 +748,10 @@ fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: UnitShape, wr
 fn ground(shape: UnitShape, wrap: Wrap, shortcuts: bool) -> String {
     let joined = match wrap {
         Wrap::None => shape.to_string(),
-        Wrap::Horizontal => format!("{shape} wrapped left to right"),
-        Wrap::Both => format!("{shape} wrapped both ways"),
+        Wrap::Horizontal => text::ground_cylinder(&shape),
+        Wrap::Both => text::ground_torus(&shape),
     };
-    if shortcuts { format!("{joined} with tunnels or stairs") } else { joined }
+    if shortcuts { text::ground_shortcuts(&joined) } else { joined }
 }
 
 #[cfg(test)]

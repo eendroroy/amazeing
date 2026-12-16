@@ -433,6 +433,12 @@ its Theme section are open in
 Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.config/amazeing/presets`), or
 `%APPDATA%\amazeing\presets` on Windows.
 
+## Language
+
+**Edit ▸ Language** shows the window in English or Bangla (বাংলা); the choice is remembered. Names of generators,
+solvers and shapes, and maze codes, stay in English. Each language is a file in `assets/languages/`; see
+[development.md](development.md) to add one.
+
 ## Accessibility
 
 - **Keyboard:** Tab moves through every control in reading order: the menu, the view panel when it is open, the tools,

@@ -1,5 +1,6 @@
 //! The colour schemes built into the interface.
 
+use super::text;
 use crate::cli::ColorScheme;
 
 /// Name used for the scheme passed with `--colors`.
@@ -59,20 +60,20 @@ pub(super) fn bundled(name: &str) -> Option<ColorScheme> {
 /// Every colour of `scheme`, with its name and what it paints, in the order the colours window lists them.
 pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str); 14] {
     [
-        (scheme.color_bg, "Background", "Behind the maze and around it."),
-        (scheme.color_open, "Open", "Passages: cells a run can enter."),
-        (scheme.color_block, "Wall", "Walls: cells no run can enter."),
-        (scheme.color_perimeter, "Perimeter", "The outline around the maze, when Perimeter is on."),
-        (scheme.color_source, "Start", "Where a run starts."),
-        (scheme.color_destination, "Goal", "Where a solve heads for."),
-        (scheme.color_visiting_peak, "Newest", "Cells a run has just reached; they fade toward Visiting."),
-        (scheme.color_visiting, "Visiting", "Cells a run has reached and still works from."),
-        (scheme.color_traversed, "Traversed", "Cells a run is done with."),
-        (scheme.color_path, "Route", "The route found from start to goal."),
-        (scheme.color_heat_low, "Heat low", "The low end of the heatmap: reached first or near."),
-        (scheme.color_heat_high, "Heat high", "The high end of the heatmap: reached last or far."),
-        (scheme.color_mud, "Mud", "Ground that costs 5 to cross."),
-        (scheme.color_water, "Water", "Ground that costs 10 to cross."),
+        (scheme.color_bg, text::colour_background(), text::colour_background_about()),
+        (scheme.color_open, text::colour_open(), text::colour_open_about()),
+        (scheme.color_block, text::colour_wall(), text::colour_wall_about()),
+        (scheme.color_perimeter, text::colour_perimeter(), text::colour_perimeter_about()),
+        (scheme.color_source, text::colour_start(), text::colour_start_about()),
+        (scheme.color_destination, text::colour_goal(), text::colour_goal_about()),
+        (scheme.color_visiting_peak, text::colour_newest(), text::colour_newest_about()),
+        (scheme.color_visiting, text::colour_visiting(), text::colour_visiting_about()),
+        (scheme.color_traversed, text::colour_traversed(), text::colour_traversed_about()),
+        (scheme.color_path, text::colour_route(), text::colour_route_about()),
+        (scheme.color_heat_low, text::colour_heat_low(), text::colour_heat_low_about()),
+        (scheme.color_heat_high, text::colour_heat_high(), text::colour_heat_high_about()),
+        (scheme.color_mud, text::colour_mud(), text::colour_mud_about()),
+        (scheme.color_water, text::colour_water(), text::colour_water_about()),
     ]
 }
 

@@ -3,6 +3,7 @@
 //! pieces give way first; hovering any piece says what it is.
 
 use super::App;
+use super::text;
 use crate::engine::{Difficulty, MazeStats};
 use crate::maze::{BLOCK, OPEN, Terrain};
 use eframe::egui;
@@ -193,36 +194,30 @@ impl App {
             Maze,
             0,
             "",
-            format!("{} {} x {}", super::pickers::shape_title(maze.unit_shape), maze.rows(), maze.cols()),
-            "The grid's shape, rows and columns",
+            text::status_size(&super::pickers::shape_title(maze.unit_shape), maze.rows(), maze.cols()),
+            text::status_size_hint(),
         )];
         if let Some(seed) = session.seed {
-            pieces.push(Piece::new(Maze, 4, "seed", seed.to_string(), "The seed that made this maze"));
+            pieces.push(Piece::new(Maze, 4, text::status_seed(), seed.to_string(), text::status_seed_hint()));
         }
         if let Some(difficulty) = difficulty {
             pieces.push(Piece::new(
                 Maze,
                 3,
-                "difficulty",
+                text::status_difficulty(),
                 format!("{} {}", difficulty.level.title(), difficulty.score),
-                "How hard the walk from the start to the goal is, from 0 to 100",
+                text::status_difficulty_hint(),
             ));
         }
         if let Some(stats) = stats {
             pieces.push(Piece::new(
                 Maze,
                 5,
-                "dead ends",
+                text::status_dead_ends(),
                 grouped(stats.dead_ends),
-                "Open cells with one open neighbour",
+                text::status_dead_ends_hint(),
             ));
-            pieces.push(Piece::new(
-                Maze,
-                6,
-                "loops",
-                grouped(stats.loops),
-                "Independent loops: links beyond what a tree needs",
-            ));
+            pieces.push(Piece::new(Maze, 6, text::status_loops(), grouped(stats.loops), text::status_loops_hint()));
         }
 
         let race = self.race.as_ref().filter(|race| !race.instant);
@@ -236,11 +231,11 @@ impl App {
             let order = placed
                 .iter()
                 .take(3)
-                .map(|(place, solver)| format!("{place}. {}", solver.title()))
+                .map(|(place, solver)| text::status_place(*place, &solver.title()))
                 .collect::<Vec<_>>();
-            pieces.push(Piece::new(Run, 2, "", order.join("  "), "Where the solvers finished"));
+            pieces.push(Piece::new(Run, 2, "", order.join("  "), text::status_places_hint()));
         } else if session.view.steps > 0 {
-            pieces.push(Piece::new(Run, 2, "step", grouped(session.view.steps), "Steps taken in the watched run"));
+            pieces.push(Piece::new(Run, 2, text::status_step(), grouped(session.view.steps), text::status_step_hint()));
         }
         if let Some(report) = session
             .view
@@ -249,59 +244,59 @@ impl App {
             .filter(|_| self.race.is_none() && !session.is_running())
         {
             let route = match report.path.len() {
-                0 => "none".to_owned(),
+                0 => text::status_no_route().to_owned(),
                 cells => grouped(cells),
             };
-            pieces.push(Piece::new(Run, 2, "route", route, "Cells on the route the solver found"));
-            pieces.push(Piece::new(Run, 3, "visited", grouped(report.visited), "Cells the solver reached"));
+            pieces.push(Piece::new(Run, 2, text::status_route(), route, text::status_route_hint()));
+            pieces.push(Piece::new(
+                Run,
+                3,
+                text::status_visited(),
+                grouped(report.visited),
+                text::status_visited_hint(),
+            ));
             if let Some((cost, cheapest)) = report.cost {
                 let value = format!("{} / {}", grouped(cost as usize), grouped(cheapest as usize));
-                pieces.push(Piece::new(Run, 3, "cost", value, "The route's cost, and the cheapest route's"));
+                pieces.push(Piece::new(Run, 3, text::status_cost(), value, text::status_cost_hint()));
             }
-            let ms = format!("{:.2} ms", report.elapsed.as_secs_f64() * 1000.0);
-            pieces.push(Piece::new(Run, 4, "", ms, "How long one solve takes"));
+            let ms = text::status_ms(report.elapsed.as_secs_f64() * 1000.0);
+            pieces.push(Piece::new(Run, 4, "", ms, text::status_time_hint()));
         }
 
         if let Some((row, col)) = cell {
-            pieces.push(Piece::new(
-                Pointer,
-                1,
-                "cell",
-                format!("{row},{col}"),
-                "The cell under the pointer, as row,column",
-            ));
+            pieces.push(Piece::new(Pointer, 1, text::status_cell(), format!("{row},{col}"), text::status_cell_hint()));
             let kind = match (maze.data[row][col], maze.terrain(row, col)) {
-                (OPEN, Terrain::Mud) => format!("mud ×{}", Terrain::Mud.cost()),
-                (OPEN, Terrain::Water) => format!("water ×{}", Terrain::Water.cost()),
-                (OPEN, _) => "open".to_owned(),
-                (BLOCK, _) => "wall".to_owned(),
-                _ => "outside".to_owned(),
+                (OPEN, Terrain::Mud) => text::status_mud(Terrain::Mud.cost()),
+                (OPEN, Terrain::Water) => text::status_water(Terrain::Water.cost()),
+                (OPEN, _) => text::status_open().to_owned(),
+                (BLOCK, _) => text::status_wall().to_owned(),
+                _ => text::status_outside().to_owned(),
             };
-            pieces.push(Piece::new(Pointer, 2, "", kind, "What the cell is; mud and water cost more to cross"));
+            pieces.push(Piece::new(Pointer, 2, "", kind, text::status_kind_hint()));
             let selection = &session.selection;
             let at = |node: &crate::maze::Node| (node.row, node.col) == (row, col);
             let role = match selection.sources.iter().position(at) {
-                Some(0) => Some("start".to_owned()),
-                Some(index) => Some(format!("start {}", index + 1)),
+                Some(0) => Some(text::status_start_word().to_owned()),
+                Some(index) => Some(text::status_start(index + 1)),
                 None => selection
                     .destination
                     .as_ref()
                     .filter(|node| at(node))
-                    .map(|_| "goal".to_owned()),
+                    .map(|_| text::status_goal().to_owned()),
             };
             if let Some(role) = role {
-                pieces.push(Piece::new(Pointer, 2, "", role, "The end picked in this cell"));
+                pieces.push(Piece::new(Pointer, 2, "", role, text::status_end_hint()));
             }
             let route = session.route();
             if !session.is_running()
                 && let Some(index) = route.iter().position(at)
             {
                 let value = format!("{} / {}", grouped(index + 1), grouped(route.len()));
-                pieces.push(Piece::new(Pointer, 3, "route", value, "How far along the route the cell is"));
+                pieces.push(Piece::new(Pointer, 3, text::status_route(), value, text::status_along_hint()));
             }
         }
         let zoom = format!("{:.0}%", session.canvas.zoom() * 100.0);
-        pieces.push(Piece::new(Pointer, 0, "", zoom, "Zoom"));
+        pieces.push(Piece::new(Pointer, 0, "", zoom, text::status_zoom_hint()));
         pieces
     }
 }

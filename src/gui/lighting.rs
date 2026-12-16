@@ -1,5 +1,6 @@
 //! The visual effects around the newest visited cell of an animation.
 
+use super::text;
 use crate::cli::ArgEffect;
 use crate::geometry::Point;
 use crate::gui::effects::{FINALE_SECONDS, Sizes, Tints, ambient, bright, color_effect, mix, ring, ring_reach};
@@ -89,20 +90,20 @@ impl EffectMode {
 
     pub(super) fn name(self) -> &'static str {
         match self {
-            Self::None => "None",
-            Self::Calm => "Calm",
-            Self::All => "All",
-            Self::Custom => "Custom",
+            Self::None => text::effects_none(),
+            Self::Calm => text::effects_calm(),
+            Self::All => text::effects_all(),
+            Self::Custom => text::effects_custom(),
         }
     }
 
     /// What the mode does, in a few words.
     pub(super) fn summary(self) -> &'static str {
         match self {
-            Self::None => "Every effect off.",
-            Self::Calm => "Only effects that change colours; ripples, pop and flow, which move, are off.",
-            Self::All => "Every effect on; any can be turned off.",
-            Self::Custom => "Each effect as you set it.",
+            Self::None => text::effects_none_about(),
+            Self::Calm => text::effects_calm_about(),
+            Self::All => text::effects_all_about(),
+            Self::Custom => text::effects_custom_about(),
         }
     }
 

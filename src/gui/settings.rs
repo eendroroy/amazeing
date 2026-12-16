@@ -1,6 +1,7 @@
-//! What is remembered between runs: the window size, the listed folder, the theme, and whether the
+//! What is remembered between runs: the window size, the listed folder, the theme, the language, and whether the
 //! view panel and its Theme section are open.
 
+use super::text;
 use crate::file::write_bytes;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -18,6 +19,8 @@ pub(super) struct Settings {
     pub(super) themes_open: Option<bool>,
     /// How videos are recorded.
     pub(super) video: super::recorder::VideoSettings,
+    /// The language shown, by its file's name in `assets/languages`; English when never set or not there.
+    pub(super) language: Option<String>,
     /// The best walk of each maze played, by its maze code.
     pub(super) best: std::collections::BTreeMap<String, super::play::Best>,
 }
@@ -65,7 +68,7 @@ pub(super) fn save(path: &Path, settings: &Settings) -> Result<(), String> {
     path.parent()
         .map_or(Ok(()), fs::create_dir_all)
         .and_then(|()| write_bytes(path, text.as_bytes()))
-        .map_err(|e| format!("could not save '{}': {e}", path.display()))
+        .map_err(|e| text::could_not_save(path, &e))
 }
 
 #[cfg(test)]
@@ -85,6 +88,7 @@ mod tests {
             view_panel: Some(false),
             themes_open: Some(false),
             video: Default::default(),
+            language: Some("Bangla".to_owned()),
             best: [("hexagon;9x11;kruskal;seed=4".to_owned(), super::super::play::Best { seconds: 12.5, score: 0.75 })]
                 .into(),
         };

@@ -5,6 +5,7 @@ use crate::geometry::{BORDER, Point, perimeter_inset, soften};
 use crate::gui::effects::{self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, fade};
 use crate::gui::hit_grid::{HitGrid, distance_to};
 use crate::gui::lighting::{EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse};
+use crate::gui::text;
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::svg::{GROUND_SHOWS, blend, open_color};
@@ -912,28 +913,24 @@ impl Canvas {
         let (rows, cols) = (self.maze.rows(), self.maze.cols());
         let floors = self.maze.floors();
         let mut said = match floors {
-            1 => format!("Maze, {} grid, {rows} rows by {cols} columns", self.maze.unit_shape),
-            _ => format!(
-                "Maze, {} grid, {floors} floors of {} rows by {cols} columns",
-                self.maze.unit_shape,
-                self.maze.floor_height()
-            ),
+            1 => text::canvas_one_floor(&self.maze.unit_shape, rows, cols),
+            _ => text::canvas_floors(&self.maze.unit_shape, floors, self.maze.floor_height(), cols),
         };
         if let Some(floor) = self.floor() {
-            said.push_str(&format!(", floor {} shown", floor + 1));
+            said.push_str(&text::canvas_floor_shown(floor + 1));
         }
         for &(node, pin) in pins {
             let name = match pin {
-                Pin::Start => "start",
-                Pin::Goal => "goal",
+                Pin::Start => text::canvas_start(),
+                Pin::Goal => text::canvas_goal(),
             };
             match floors {
-                1 => said.push_str(&format!(", {name} at row {}, column {}", node.row, node.col)),
-                _ => said.push_str(&format!(
-                    ", {name} on floor {} at row {}, column {}",
+                1 => said.push_str(&text::canvas_end(name, node.row, node.col)),
+                _ => said.push_str(&text::canvas_end_on_floor(
+                    name,
                     self.maze.floor_of(node) + 1,
                     node.row % self.maze.floor_band(),
-                    node.col
+                    node.col,
                 )),
             }
         }
