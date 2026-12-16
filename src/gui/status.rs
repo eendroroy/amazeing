@@ -234,8 +234,17 @@ impl App {
                 .map(|(place, solver)| text::status_place(*place, &solver.title()))
                 .collect::<Vec<_>>();
             pieces.push(Piece::new(Run, 2, "", order.join("  "), text::status_places_hint()));
-        } else if session.view.steps > 0 {
-            pieces.push(Piece::new(Run, 2, text::status_step(), grouped(session.view.steps), text::status_step_hint()));
+        } else if let Some((picked, of)) = session.preparing() {
+            let value = format!("{picked}/{of}");
+            pieces.push(Piece::new(Run, 2, text::status_landmark(), value, text::status_landmark_hint()));
+        } else if session.search_steps() > 0 {
+            pieces.push(Piece::new(
+                Run,
+                2,
+                text::status_step(),
+                grouped(session.search_steps()),
+                text::status_step_hint(),
+            ));
         }
         if let Some(report) = session
             .view

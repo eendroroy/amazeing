@@ -269,6 +269,22 @@ impl Session {
         }
     }
 
+    /// While a solve shows its landmarks getting ready: which one, of how many.
+    pub(super) fn preparing(&self) -> Option<(u8, u8)> {
+        match &self.view.run {
+            Run::Solving(run) if run.is_running() => run.preparing(),
+            _ => None,
+        }
+    }
+
+    /// Steps of the watched run's search, leaving out those that showed landmarks getting ready.
+    pub(super) fn search_steps(&self) -> usize {
+        match &self.view.run {
+            Run::Solving(run) => self.view.steps.saturating_sub(run.asides()),
+            _ => self.view.steps,
+        }
+    }
+
     /// The cell that visual effects should centre on.
     pub(super) fn focus(&self) -> Option<Node> {
         match &self.view.run {
@@ -783,6 +799,7 @@ mod tests {
         all_paths: false,
         max_paths: 10,
         heatmap: None,
+        show_landmarks: false,
     };
 
     fn generate_options() -> GenerateOptions {

@@ -164,5 +164,6 @@ fn route_options() -> SolveOptions {
         all_paths: false,
         max_paths: 0,
         heatmap: None,
+        show_landmarks: false,
     }
 }

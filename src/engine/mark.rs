@@ -15,6 +15,10 @@ pub(crate) enum Mark {
     Heat(u8),
     /// A cell reached by one or both of two compared solvers.
     Reached(Share),
+    /// A landmark picked while getting the `landmarks` estimate ready.
+    Landmark,
+    /// A cell a landmark has measured, from 0 (nearest) to 255 (farthest).
+    Measured(u8),
 }
 
 /// Which of two compared solvers reached a cell.

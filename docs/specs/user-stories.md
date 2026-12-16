@@ -51,6 +51,7 @@ Each story reads: *As a …, I want …, so that …*. Acceptance criteria use *
 
 - [US-9. See the route at once](stories/US-9-see-the-route-at-once.md)
 - [US-10. Understand heuristics](stories/US-10-understand-heuristics.md)
+- [US-37. See landmarks get ready](stories/US-37-see-landmarks-get-ready.md)
 - [US-11. Respect terrain](stories/US-11-respect-terrain.md)
 - [US-12. Read the numbers](stories/US-12-read-the-numbers.md)
 

@@ -268,6 +268,8 @@ fixed! {
     status_places_hint,
     status_step,
     status_step_hint,
+    status_landmark,
+    status_landmark_hint,
     status_no_route,
     status_route,
     status_route_hint,
@@ -792,6 +794,8 @@ fixed! {
     paths,
     show_every_path,
     path_limit,
+    show_landmarks,
+    show_landmarks_hint,
     heuristic,
 }
 /// Heading over heuristics that may overestimate here.

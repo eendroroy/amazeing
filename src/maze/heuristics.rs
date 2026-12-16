@@ -235,6 +235,14 @@ impl Estimate {
         }
     }
 
+    /// The landmarks the estimate measures from, for `landmarks`.
+    pub(crate) fn landmarks(&self) -> Option<&Landmarks> {
+        match &self.0 {
+            Kind::Landmarks { landmarks, .. } => Some(landmarks),
+            _ => None,
+        }
+    }
+
     fn geometric(maze: &Maze, floor: NodeHeuFn) -> Self {
         let centres = Centres::of(maze);
         Estimate(Kind::Geometric { floor, centres })

@@ -2,7 +2,7 @@ pub mod automaton;
 pub mod circular;
 pub mod constants;
 pub mod cycles;
-mod estimates;
+pub(crate) mod estimates;
 pub mod extra;
 pub mod fillers;
 pub mod floors;
@@ -33,7 +33,7 @@ pub use random::Random;
 pub use structure::Maze;
 pub use terrain::Terrain;
 pub use topology::{Grid, Topology};
-pub use types::{MazeData, NodeHeuFn, Rank, Trace, Tracer};
+pub use types::{MazeData, NodeHeuFn, Phase, Rank, Trace, Tracer};
 pub use unit_shape::{ShapeFamily, UnitShape, UnitShapeKind};
 pub use wrap::Wrap;
 

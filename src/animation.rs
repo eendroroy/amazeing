@@ -896,6 +896,7 @@ mod tests {
             all_paths: false,
             max_paths: 0,
             heatmap: None,
+            show_landmarks: false,
         };
         solve_gif(&a, &maze, open[0], open[open.len() - 1], &solve, &style).unwrap();
         let drawn = frames(&a);
@@ -961,6 +962,7 @@ mod tests {
             all_paths: false,
             max_paths: 0,
             heatmap: None,
+            show_landmarks: false,
         };
         (maze, open[0], open[open.len() - 1], solve)
     }

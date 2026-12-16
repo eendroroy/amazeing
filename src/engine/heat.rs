@@ -70,6 +70,7 @@ mod tests {
             all_paths: false,
             max_paths: 0,
             heatmap: None,
+            show_landmarks: false,
         };
         for kind in [HeatKind::Order, HeatKind::Distance] {
             let levels = heat(&maze, at(0), at(3), &options, kind);

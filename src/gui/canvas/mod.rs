@@ -694,7 +694,8 @@ impl Canvas {
                 | Mark::Path
                 | Mark::BestPath
                 | Mark::Heat(_)
-                | Mark::Reached(_)),
+                | Mark::Reached(_)
+                | Mark::Measured(_)),
             ) if cell == OPEN && self.maze.terrain(row, col) != Terrain::Plain => {
                 let ground = color(open_color(&self.scheme, self.maze.terrain(row, col)));
                 mix(fill(&self.scheme, cell, Some(mark)), ground, f32::from(GROUND_SHOWS) / 255.0)

@@ -24,6 +24,19 @@ pub struct Trace {
     pub shown: Vec<(Node, Rank)>,
     /// Cells a generator closed again, so they are walls once more.
     pub blocked: Vec<Node>,
+    /// Which part of the run this step shows.
+    pub phase: Phase,
+}
+
+/// Which part of a run a step belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Phase {
+    /// The algorithm's own work.
+    #[default]
+    Search,
+    /// Getting `landmarks` ready before the search: the head is the `picked`-th landmark of `of` (from 1), and `shown`
+    /// is a band of cells it has measured, ranked by band from 0, nearest first, up to `bands - 1`.
+    Landmarks { picked: u8, of: u8, bands: u8 },
 }
 pub type Tracer = Vec<Trace>;
 

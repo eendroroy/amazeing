@@ -1,7 +1,7 @@
 use crate::engine::catalog::{Carving, Search};
 use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind, farthest_from};
-use crate::maze::Trace;
 use crate::maze::cycles::RouteGuard;
+use crate::maze::estimates::Landmarks;
 use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
@@ -10,6 +10,7 @@ use crate::maze::random::Random;
 use crate::maze::steps::streamed_per_root;
 use crate::maze::steps::{Emitter, Run, finished, heads, streamed};
 use crate::maze::{Maze, Node, OPEN, Terrain, paths, solver};
+use crate::maze::{Phase, Rank, Trace};
 
 /// How many routes a maze should leave between its start and its goal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -109,6 +110,8 @@ pub(crate) struct SolveOptions {
     pub(crate) all_paths: bool,
     pub(crate) max_paths: usize,
     pub(crate) heatmap: Option<HeatKind>,
+    /// Whether a watched solve first shows how `landmarks` got ready.
+    pub(crate) show_landmarks: bool,
 }
 
 /// Adds up to `limit` loops, saying so when the maze has room for fewer.
@@ -134,11 +137,54 @@ fn add_requested_cycles(
     (added < limit).then(|| format!("Added {added} of {limit} extra loops; {why}."))
 }
 
-/// Solves, showing each step to `steps`.
-async fn solve_with(maze: &Maze, source: Node, destination: Node, options: SolveOptions, steps: &Emitter) -> Vec<Node> {
+/// The most bands one landmark's measuring is shown in, so a big maze's preparation stays short.
+const LANDMARK_BANDS: usize = 30;
+
+/// Shows how the estimate's landmarks were made: each picked in turn, then measuring the maze outwards in bands.
+async fn show_landmarks(maze: &Maze, landmarks: &Landmarks, steps: &Emitter) {
+    let (cols, factory) = (maze.cols(), maze.factory());
+    let node = |cell: usize| factory.at(cell / cols, cell % cols).map(|node| maze.own(node));
+    let of = landmarks.count() as u8;
+    for k in 0..landmarks.count() {
+        let Some(head) = node(landmarks.cell_of(k)) else { continue };
+        let waves = landmarks.waves(k, LANDMARK_BANDS);
+        let phase = Phase::Landmarks {
+            picked: k as u8 + 1,
+            of,
+            bands: waves.len() as u8,
+        };
+        steps.emit_aside(head, vec![], phase).await;
+        for (band, wave) in waves.iter().enumerate() {
+            let shown = wave
+                .iter()
+                .filter_map(|&cell| node(cell))
+                .map(|node| (node, band as Rank))
+                .collect();
+            steps.emit_aside(head, shown, phase).await;
+        }
+    }
+}
+
+/// Solves, showing each step to `steps`, after how the estimate was made when `preamble` asks for it.
+async fn solve_with(
+    maze: &Maze,
+    source: Node,
+    destination: Node,
+    options: SolveOptions,
+    steps: &Emitter,
+    preamble: bool,
+) -> Vec<Node> {
     // Ends made by another factory would not step across the maze's joined edges.
     let (source, destination) = (maze.own(source), maze.own(destination));
     let heuristic = &options.heuristic.estimate(maze);
+    if preamble
+        && options.show_landmarks
+        && steps.wants_more()
+        && options.solver.row().heuristic
+        && let Some(landmarks) = heuristic.landmarks()
+    {
+        show_landmarks(maze, landmarks, steps).await;
+    }
     let search = Search {
         maze,
         source,
@@ -151,12 +197,12 @@ async fn solve_with(maze: &Maze, source: Node, destination: Node, options: Solve
 }
 
 pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: &SolveOptions) -> Vec<Node> {
-    finished(async |steps| solve_with(maze, source, destination, *options, steps).await)
+    finished(async |steps| solve_with(maze, source, destination, *options, steps, false).await)
 }
 
-/// A solve of `maze` that goes one step further each time it is asked.
+/// A solve of `maze` that goes one step further each time it is asked, first showing how `landmarks` got ready.
 pub(super) fn solve_run(maze: Maze, source: Node, destination: Node, options: SolveOptions) -> Run<Vec<Node>> {
-    Run::new(async move |steps| solve_with(&maze, source, destination, options, steps).await)
+    Run::new(async move |steps| solve_with(&maze, source, destination, options, steps, true).await)
 }
 
 /// Solves in one go, handing each step to `emit`.
@@ -167,7 +213,7 @@ pub(super) fn solve_maze_stream(
     options: &SolveOptions,
     emit: &mut dyn FnMut(Trace),
 ) -> Vec<Node> {
-    streamed(emit, async |steps| solve_with(maze, source, destination, *options, steps).await)
+    streamed(emit, async |steps| solve_with(maze, source, destination, *options, steps, false).await)
 }
 
 /// Solves in one go, handing `reached` the cell each step reaches.
@@ -178,7 +224,7 @@ pub(super) fn solve_maze_heads(
     options: &SolveOptions,
     reached: &mut dyn FnMut(Node),
 ) -> Vec<Node> {
-    heads(reached, async |steps| solve_with(maze, source, destination, *options, steps).await)
+    heads(reached, async |steps| solve_with(maze, source, destination, *options, steps, false).await)
 }
 
 /// Every simple route from `source` to `destination`, shortest first.

@@ -2,7 +2,7 @@ use crate::engine::dispatch::{SolveOptions, solve_maze, solve_run, spawn_all_pat
 use crate::engine::playback::{Playback, Progress};
 use crate::engine::{Mark, Marks, Selection, SolverKind};
 use crate::maze::paths::AllPaths;
-use crate::maze::{Maze, Node, fillers};
+use crate::maze::{Maze, Node, Phase, Rank, fillers};
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -57,6 +57,29 @@ pub(crate) struct Solving {
     /// The most recently visited cell, used as the centre of visual effects.
     focus: Option<Node>,
     finished: bool,
+    /// While `landmarks` gets ready: the landmarks shown so far, the cells the newest has measured, and which
+    /// landmark of how many it is.
+    preparing: Option<Preparing>,
+    /// Whether the last step taken was part of getting ready rather than the search.
+    aside: bool,
+    /// How many steps taken were part of getting ready.
+    asides: usize,
+}
+
+/// Landmarks shown before a search.
+#[derive(Default)]
+struct Preparing {
+    landmarks: Vec<Node>,
+    measured: Vec<Node>,
+    picked: u8,
+    of: u8,
+}
+
+impl Preparing {
+    /// Marks that put every cell shown back as it was.
+    fn cleared(self, selection: &Selection) -> Marks {
+        marks_for(self.landmarks.iter().chain(&self.measured), Mark::Open, selection)
+    }
 }
 
 impl Solving {
@@ -77,6 +100,21 @@ impl Solving {
         self.playback.is_paused()
     }
 
+    /// While landmarks are shown before the search: which one, of how many.
+    pub(crate) fn preparing(&self) -> Option<(u8, u8)> {
+        self.preparing.as_ref().map(|preparing| (preparing.picked, preparing.of))
+    }
+
+    /// Whether the last step taken showed landmarks getting ready, which is no step of the search.
+    pub(crate) fn last_was_aside(&self) -> bool {
+        self.aside
+    }
+
+    /// How many steps taken showed landmarks getting ready.
+    pub(crate) fn asides(&self) -> usize {
+        self.asides
+    }
+
     pub(crate) fn toggle_pause(&mut self) {
         self.playback.toggle_pause();
     }
@@ -88,6 +126,9 @@ impl Solving {
         };
         self.visiting.clear();
         self.focus = Some(source);
+        self.preparing = None;
+        self.aside = false;
+        self.asides = 0;
         self.playback.start(solve_run(maze, source, destination, options));
         true
     }
@@ -101,6 +142,30 @@ impl Solving {
     ) -> (Marks, Progress<Vec<Node>>) {
         let mut marks = vec![];
         let progress = self.playback.poll(max_steps, |step| {
+            if let Phase::Landmarks { picked, of, bands } = step.phase {
+                self.aside = true;
+                self.asides += 1;
+                let preparing = self.preparing.get_or_insert_default();
+                if picked != preparing.picked {
+                    // A new landmark: the last one's measuring makes way for it.
+                    marks.extend(marks_for(&preparing.measured, Mark::Open, selection));
+                    preparing.measured.clear();
+                    preparing.landmarks.push(step.head);
+                    (preparing.picked, preparing.of) = (picked, of);
+                    if !selection.is_pinned(step.head) {
+                        marks.push((step.head, Mark::Landmark));
+                    }
+                }
+                let level = |band: Rank| (band as usize * 255 / usize::from(bands.max(2) - 1)).min(255) as u8;
+                let shown = step.shown.iter().filter(|(node, _)| !selection.is_pinned(*node));
+                marks.extend(shown.map(|&(node, band)| (node, Mark::Measured(level(band)))));
+                preparing.measured.extend(step.shown.iter().map(|(node, _)| *node));
+                return;
+            }
+            self.aside = false;
+            if let Some(preparing) = self.preparing.take() {
+                marks.extend(preparing.cleared(selection));
+            }
             for node in &step.removed {
                 self.visiting.remove(node);
             }
@@ -110,6 +175,12 @@ impl Solving {
             marks.extend(shown.map(|&(node, rank)| (node, Mark::Visiting(rank))));
             self.focus = Some(step.head);
         });
+        if !matches!(progress, Progress::Running)
+            && let Some(preparing) = self.preparing.take()
+        {
+            // A search that showed no step of its own.
+            marks.extend(preparing.cleared(selection));
+        }
         let progress = match progress {
             Progress::Running => return (marks, Progress::Running),
             Progress::Finished(solution) => {
@@ -264,6 +335,7 @@ mod tests {
             all_paths,
             max_paths: 10,
             heatmap: None,
+            show_landmarks: false,
         };
         (Maze::new(UnitShape::Square, 3, 3, OPEN), selection, options)
     }
@@ -315,6 +387,43 @@ mod tests {
             std::thread::yield_now();
         };
         assert!(others.iter().any(|(_, mark)| *mark == Mark::BestPath));
+    }
+
+    #[test]
+    fn a_landmarks_run_shows_them_before_its_first_visit_and_clears_them() {
+        let factory = NodeFactory::new(9, 9);
+        let selection = Selection::new(factory.at(0, 0), factory.at(8, 8));
+        let maze = Maze::new(UnitShape::Square, 9, 9, OPEN);
+        let options = SolveOptions {
+            solver: SolverKind::AStar,
+            heuristic: crate::maze::heuristics::Heuristic::Landmarks,
+            show_landmarks: true,
+            ..setup(false).2
+        };
+        let mut run = Solving::default();
+        assert!(run.start(maze.clone(), &selection, options));
+        let mut marks = vec![];
+        let (mut prepared, mut counted) = (false, 0);
+        loop {
+            let (new, progress) = run.poll(1, &maze, &selection, options);
+            prepared |= run.preparing().is_some();
+            counted += usize::from(run.last_was_aside());
+            marks.extend(new);
+            if !matches!(progress, Progress::Running) {
+                break;
+            }
+        }
+        assert!(prepared && counted == run.asides() && counted > 0);
+        assert!(run.preparing().is_none());
+        let first = |wanted: fn(&Mark) -> bool| marks.iter().position(|(_, mark)| wanted(mark));
+        let landmark = first(|mark| *mark == Mark::Landmark).expect("a landmark is shown");
+        let measured = first(|mark| matches!(mark, Mark::Measured(_))).expect("measuring is shown");
+        let visiting = first(|mark| matches!(mark, Mark::Visiting(_))).expect("the search is shown");
+        assert!(landmark < visiting && measured < visiting);
+        // Nothing of the preparation is left once the search has begun.
+        let mut last = std::collections::HashMap::new();
+        last.extend(marks.iter().copied());
+        assert!(last.values().all(|mark| !matches!(mark, Mark::Landmark | Mark::Measured(_))));
     }
 
     #[test]

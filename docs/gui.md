@@ -202,7 +202,7 @@ The panel sums up each solver's route length, the cells it visited (for `dead-en
 the time of one solve. **More statistics** opens a window that adds the shortest length and how much longer the route
 is, the share of the maze visited, the path per visited cell, turns and branches passed, on a maze with terrain the
 cost and cheapest cost, and for solvers using `landmarks` how long making it ready took (once per maze; it is kept
-for later solves and not shown in a watched run). Under **About this maze** it gives the open cells, dead ends, junctions, loops and average
+for later solves, so a watched run does not wait for it). Under **About this maze** it gives the open cells, dead ends, junctions, loops and average
 corridor length, then the shortest route's share of the open cells, its turns and the branches off it
 ([what these mean](algorithms.md#texture)).
 
@@ -215,7 +215,10 @@ Under **Paths**, **Show every path** draws all routes that do not repeat a cell,
 Solvers that use a heuristic show a **Heuristic** picker below them. It starts at `auto`, the strongest safe estimate for the maze's shape; `geometric` and `dijkstra` are
 safe on every shape too. `landmarks` also sees the walls and terrain and usually visits far fewer cells; it measures
 the maze the first time it is solved with it, which takes a few milliseconds, and keeps the result until the maze
-changes. The list shows the heuristics safe on the maze's shape
+changes. With **Show landmarks getting ready** ticked (off at first; it appears while a solver uses `landmarks`), a
+watched solve with `landmarks` first shows how it got ready: each landmark is marked in turn in the
+trail's peak colour and the maze fills outwards from it in heatmap colours, near cells first, while the status row shows
+**landmark** *3/8*. The search then starts on a cleared maze; these steps are not counted as its steps. The list shows the heuristics safe on the maze's shape
 first and the rest under **May overestimate on …**, and the form says when the chosen one may overestimate. The Build form offers none of `auto`, `geometric` and `landmarks`, so a seed always makes the same
 maze.
 
@@ -242,7 +245,8 @@ tall one, such as a phone held upright), with a column for
 each in the results table; removing them all returns to the single maze. **Watch** races them, each taking the same
 number of steps, and the table then shows the finishing place. `Space` pauses and `R` stops the race. Each solver that uses a heuristic has its own picker, so one solver can race itself: add
 `a-star` twice and give one `dijkstra` and the other `landmarks`. Such solvers are named with their heuristic, as in
-**A Star (Landmarks)**. They share the weight. Each lane has its own light around its solver's newest cell, with the
+**A Star (Landmarks)**. They share the weight. With **Show landmarks getting ready** ticked, a lane using `landmarks` first shows its landmarks getting ready, and
+the other lanes wait for it, so the race stays even. Each lane has its own light around its solver's newest cell, with the
 chosen effects except **Frontier**, which would cost every lane its own search each frame.
 
 **Overlay**, under the results table, lays one compared solver's visited cells over the chosen solver's on a single

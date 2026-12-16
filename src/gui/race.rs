@@ -228,8 +228,9 @@ impl Race {
                 }
                 let options = lane.options(self.options);
                 let (marks, progress) = lane.run.poll(1, &lane.canvas.maze, selection, options);
+                // Showing landmarks get ready is no step of the search, so it does not count against the lane.
                 if !marks.is_empty() {
-                    lane.steps += 1;
+                    lane.steps += usize::from(!lane.run.last_was_aside());
                     lane.canvas.apply(&marks);
                 }
                 if matches!(progress, Progress::Finished(_) | Progress::Failed) {
@@ -257,6 +258,7 @@ mod tests {
         all_paths: true,
         max_paths: 10,
         heatmap: None,
+        show_landmarks: false,
     };
 
     fn setup() -> (Maze, Selection) {

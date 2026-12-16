@@ -8,7 +8,7 @@
 //! hands on only how that route changed since the walker's last one, so a long route costs only
 //! what changed to show.
 
-use crate::maze::{Node, Rank, Trace, Tracer};
+use crate::maze::{Node, Phase, Rank, Trace, Tracer};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::{Future, poll_fn};
@@ -274,6 +274,28 @@ impl Emitter {
             root: head,
             head,
             blocked: cells.to_vec(),
+            ..Trace::default()
+        };
+        self.show(step).await;
+    }
+
+    /// Whether steps that are not part of any walker's route are wanted: someone looks at every step, not only the
+    /// cells reached.
+    pub(crate) fn wants_more(&self) -> bool {
+        self.0.as_ref().is_some_and(|shared| shared.walkers != Walkers::Heads)
+    }
+
+    /// Shows a step that is no walker's, such as getting ready to search, and waits. Shows nothing unless
+    /// [`wants_more`](Self::wants_more).
+    pub(crate) async fn emit_aside(&self, head: Node, shown: Vec<(Node, Rank)>, phase: Phase) {
+        if !self.wants_more() {
+            return;
+        }
+        let step = Trace {
+            root: head,
+            head,
+            shown,
+            phase,
             ..Trace::default()
         };
         self.show(step).await;

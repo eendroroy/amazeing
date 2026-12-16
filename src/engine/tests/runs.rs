@@ -43,6 +43,49 @@ fn stepped_runs_show_what_streamed_ones_do_on_every_shape() {
 }
 
 #[test]
+fn a_landmarks_run_first_shows_them_getting_ready_then_searches_as_streamed() {
+    use crate::maze::Phase;
+    use crate::maze::heuristics::Heuristic;
+    for shape in [UnitShape::Square, UnitShape::Hexagon] {
+        let (maze, source, destination) = looped(shape, 3, 15);
+        for (solver, heuristic, wanted, shows) in [
+            (SolverKind::AStar, Heuristic::Landmarks, true, true),
+            (SolverKind::AStar, Heuristic::Landmarks, false, false),
+            (SolverKind::Bfs, Heuristic::Landmarks, true, false),
+            (SolverKind::AStar, Heuristic::Manhattan, true, false),
+        ] {
+            let options = SolveOptions {
+                heuristic,
+                show_landmarks: wanted,
+                ..solve_options(solver)
+            };
+            let mut traces = vec![];
+            let path = solve_maze_stream(&maze, source, destination, &options, &mut |t| traces.push(t));
+            assert!(traces.iter().all(|t| t.phase == Phase::Search), "streamed runs show no preparation");
+            let (steps, stepped_path) = stepped(solve_run(maze.clone(), source, destination, options));
+            assert_eq!(stepped_path, path, "{shape} {solver}");
+            let ready = steps.iter().take_while(|t| t.phase != Phase::Search).count();
+            assert_eq!(ready > 0, shows, "{shape} {solver} {heuristic:?} {wanted}");
+            // Every preparing step comes first; the search after it is the streamed one.
+            assert!(steps[ready..] == traces, "{shape} {solver}");
+            let picked: Vec<u8> = steps[..ready]
+                .iter()
+                .filter_map(|t| match t.phase {
+                    Phase::Landmarks { picked, .. } => Some(picked),
+                    Phase::Search => None,
+                })
+                .collect();
+            assert!(picked.windows(2).all(|pair| pair[0] <= pair[1]));
+            if let Some(&last) = picked.last()
+                && let Phase::Landmarks { of, .. } = steps[0].phase
+            {
+                assert!(last == of && picked[0] == 1);
+            }
+        }
+    }
+}
+
+#[test]
 fn the_penrose_grid_draws_and_braids() {
     let blank = crate::engine::blank_maze(UnitShape::Penrose, 21, 21, 1.0);
     let cells = blank.data.iter().flatten().filter(|&&c| c == BLOCK).count();
@@ -127,6 +170,7 @@ fn every_algorithm_runs_on(shape: UnitShape) {
                 all_paths: false,
                 max_paths: 10,
                 heatmap: None,
+                show_landmarks: false,
             };
             let path = solve_maze(&maze, from, to, &options);
             // Some solvers give up honestly on a maze with loops, but a route given must be one.

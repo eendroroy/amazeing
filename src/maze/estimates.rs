@@ -221,6 +221,38 @@ impl Landmarks {
         self.made_in
     }
 
+    /// How many landmarks were picked.
+    pub(crate) fn count(&self) -> usize {
+        self.from.len()
+    }
+
+    /// The cell (row by row) of the `k`-th landmark picked: the one it costs nothing to reach from it, since every
+    /// cell costs at least one to enter.
+    pub(crate) fn cell_of(&self, k: usize) -> usize {
+        self.from[k]
+            .iter()
+            .position(|&cost| cost == 0)
+            .expect("a landmark reaches itself")
+    }
+
+    /// The cells (row by row) the `k`-th landmark reaches, nearest first, in at most `most` bands of about equal
+    /// spans of cost, none empty. The landmark itself is in none.
+    pub(crate) fn waves(&self, k: usize, most: usize) -> Vec<Vec<usize>> {
+        let table = &self.from[k];
+        let reached = || table.iter().enumerate().filter(|&(_, &cost)| cost != 0 && cost != u32::MAX);
+        let Some(far) = reached().map(|(_, &cost)| cost).max() else {
+            return vec![];
+        };
+        let bands = (far as usize).min(most.max(1));
+        let mut waves = vec![Vec::new(); bands];
+        for (cell, &cost) in reached() {
+            // Costs `1..=far` spread over the bands, nearest in the first.
+            waves[(cost as usize - 1) * bands / far as usize].push(cell);
+        }
+        waves.retain(|wave| !wave.is_empty());
+        waves
+    }
+
     /// Picks the landmarks and measures the maze from each. Each landmark is the open cell costliest to reach from
     /// those already picked, so they spread to the maze's far ends.
     fn make(maze: &Maze, cells: Vec<i8>, costs: Vec<u32>) -> Option<Landmarks> {
@@ -404,5 +436,28 @@ mod tests {
         }
         assert_eq!(kept.len(), KEPT);
         assert!(!kept.iter().any(|landmarks| Arc::ptr_eq(landmarks, &first)));
+    }
+
+    #[test]
+    fn each_landmark_measures_every_reached_cell_once_nearest_first() {
+        let mut maze = Maze::new(UnitShape::Square, 40, 40, OPEN);
+        maze.data[20][5] = BLOCK;
+        let landmarks = Landmarks::make(&maze, maze.data.iter().flatten().copied().collect(), vec![1; 1600]).unwrap();
+        assert!(landmarks.count() > 1);
+        for k in 0..landmarks.count() {
+            let home = landmarks.cell_of(k);
+            assert_eq!(landmarks.from[k][home], 0);
+            let waves = landmarks.waves(k, 30);
+            assert!(!waves.is_empty() && waves.len() <= 30 && waves.iter().all(|wave| !wave.is_empty()));
+            let mut cells: Vec<usize> = waves.iter().flatten().copied().collect();
+            assert_eq!(cells.len(), 1600 - 2, "every open cell but the landmark itself");
+            assert!(!cells.contains(&home));
+            let farthest = |wave: &Vec<usize>| wave.iter().map(|&cell| landmarks.from[k][cell]).max().unwrap();
+            let nearest = |wave: &Vec<usize>| wave.iter().map(|&cell| landmarks.from[k][cell]).min().unwrap();
+            assert!(waves.windows(2).all(|pair| farthest(&pair[0]) < nearest(&pair[1])));
+            cells.sort_unstable();
+            cells.dedup();
+            assert_eq!(cells.len(), 1600 - 2);
+        }
     }
 }

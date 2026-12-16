@@ -557,6 +557,8 @@ pub(super) struct SolveForm {
     pub(super) all_paths: bool,
     pub(super) max_paths: usize,
     pub(super) heatmap: Option<HeatKind>,
+    /// Whether a watched solve first shows how `landmarks` got ready.
+    pub(super) show_landmarks: bool,
 }
 
 impl Default for SolveForm {
@@ -568,6 +570,7 @@ impl Default for SolveForm {
             all_paths: false,
             max_paths: 100,
             heatmap: None,
+            show_landmarks: false,
         }
     }
 }
@@ -600,6 +603,7 @@ impl SolveForm {
             all_paths: self.all_paths,
             max_paths: self.max_paths,
             heatmap: self.heatmap,
+            show_landmarks: self.show_landmarks,
         }
     }
 
@@ -625,6 +629,11 @@ impl SolveForm {
         if !weighted.is_empty() {
             let unguided = weighted.iter().all(|c| c.heuristic == ArgHeuristic::Dijkstra);
             changed |= self.weight_ui(ui, unguided);
+        }
+        let landmarks = |c: &Contender| c.solver.row().heuristic && c.heuristic == ArgHeuristic::Landmarks;
+        if landmarks(&chosen) || others.iter().any(landmarks) {
+            let show = ui.checkbox(&mut self.show_landmarks, text::show_landmarks());
+            changed |= show.on_hover_text(text::show_landmarks_hint()).changed();
         }
         ui.add_space(6.0);
         look::heading(ui, text::paths());

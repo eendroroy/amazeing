@@ -62,6 +62,9 @@ struct Preset {
     solver_weight: f32,
     all_paths: bool,
     max_paths: usize,
+    // Missing from presets saved before the setting.
+    #[serde(default)]
+    show_landmarks: bool,
     theme: String,
     effects: Vec<String>,
     // Missing from presets saved before effects had a strength.
@@ -218,6 +221,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         solver_weight: solve.weight,
         all_paths: solve.all_paths,
         max_paths: solve.max_paths,
+        show_landmarks: solve.show_landmarks,
         theme: look.theme.clone(),
         effects: look.effects.names().iter().map(name_of).collect(),
         effect_strength: Some(look.effect_strength),
@@ -299,6 +303,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         all_paths: preset.all_paths,
         max_paths: preset.max_paths.max(1),
         heatmap: preset.heatmap.as_deref().map(parse).transpose().map_err(invalid)?,
+        show_landmarks: preset.show_landmarks,
     };
     // Only the current names: an effect that is gone fails the preset rather than vanish from it.
     let effects: Vec<ArgEffect> = preset
@@ -364,6 +369,7 @@ mod tests {
             weight: 3.5,
             all_paths: true,
             heatmap: Some(HeatKind::Distance),
+            show_landmarks: true,
             ..Default::default()
         };
         let look = Look {
@@ -395,6 +401,7 @@ mod tests {
         assert_eq!(create_read.terrain, 20);
         assert_eq!(create_read.outline, create.outline);
         assert_eq!((solve_read.heatmap, solve_read.weight), (Some(HeatKind::Distance), 3.5));
+        assert!(solve_read.show_landmarks);
         assert_eq!((create_read.seed, create_read.keep_seed), (u32::MAX, true));
 
         let saved = fs::read_to_string(folder.join("my one.toml")).unwrap();

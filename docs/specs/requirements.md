@@ -117,6 +117,7 @@ line tool and a Rust library.
 | FR-SOL-9 | **Heatmap** colours cells by the order they were reached or by their distance from the start. | Should | T |
 | FR-SOL-10 | `ida-star` gives up after 100,000 steps instead of running on. | Should | T |
 | FR-SOL-11 | Once a made maze has both ends, the status row shows the walk's difficulty, 0 to 100 and Easy, Medium, Hard or Expert, from branching off a shortest route, dead-end depth, the share of cells off the route, size and turns. A corridor or labyrinth walked end to end is Easy. | Should | T |
+| FR-SOL-12 | With **Show landmarks getting ready** ticked (off by default, saved in presets), a watched solve or race lane using `landmarks` first shows its landmarks getting ready: each landmark picked in turn, then the maze measured outwards from it in at most 30 bands, while the status row shows **landmark** *k/n*. These steps are no steps of the search: the step count, a race's fairness and the command line's counts leave them out. | Should | T |
 
 ### 3.5 Comparing solvers
 

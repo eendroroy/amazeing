@@ -16,6 +16,7 @@ pub(super) fn run(args: ReportArgs) {
         all_paths: false,
         max_paths: 0,
         heatmap: None,
+        show_landmarks: false,
     };
     let report = solve_report(&maze, start, goal, &options);
     if report.path.is_empty() {

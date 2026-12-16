@@ -63,6 +63,9 @@ pub(super) fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color3
         Mark::Reached(Share::First) => color(scheme.color_visiting),
         Mark::Reached(Share::Second) => color(scheme.color_path),
         Mark::Reached(Share::Both) => color(scheme.color_visiting_peak),
+        // The trail's peak stands out from the heat scale the measured cells are drawn in.
+        Mark::Landmark => color(scheme.color_visiting_peak),
+        Mark::Measured(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
     }
 }
 

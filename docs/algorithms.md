@@ -547,7 +547,8 @@ no more than going there by way of the current cell, so how much nearer the goal
 from below; it is safe in every maze, terrain included, and in perfect mazes often close to exact. The tables cost one
 search per landmark: breadth-first without terrain, and with one bucket per cost with it. They are made the first time a maze is solved with `landmarks` and kept while its
 cells, terrain and shape stay the same, so a race, Statistics and the overlay share them; the last few mazes are
-kept. Making them is not part of the watched run; Statistics and `report` show how long it took.
+kept. Making them is not part of the search's steps; Statistics and `report` show how long it took. A watched run in the app
+can replay it first (**Show landmarks getting ready**, off by default): each landmark in the order picked, and the cells it reaches in up to 30 bands of cost, nearest first.
 
 On the sample mazes A* visits 50–75% fewer cells with `landmarks` than with `auto`. Making the tables costs more than
 one search saves, but only once per maze: on a 101×101 perfect square maze making them takes about 1.7 ms, and A*

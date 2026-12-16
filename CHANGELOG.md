@@ -13,6 +13,10 @@ What changed in each version of Amazeing, newest first.
   the whole maze in shades of one colour and now appears in the theme list with the other dark themes, making 30
   themes in all. Seven of them got slightly adjusted colours so that two solvers racing side by side stay easy to
   tell apart from the walls.
+- **See landmarks get ready**: tick **Show landmarks getting ready** (off at first; it appears when a solver uses the
+  `landmarks` heuristic), and when you watch that solver the app first shows how it prepares: each landmark lights up in turn and the maze fills outwards from it, nearest cells first, before the
+  search begins. The status row shows which landmark is being measured. In a race, the other solvers wait for it, so
+  the race stays fair. Solving at once and the command line are unchanged.
 - **Theme pictures from the command line**: `amazeing theme-preview` draws a small picture of every theme, or of your
   own theme file, to see how it looks before using it.
 
