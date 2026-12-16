@@ -38,8 +38,7 @@
   mazes, one seed each; each carries its maze code as text and as a QR code that opens it in the window.
 - **Accessibility**: Tab moves through the window in reading order (the bottom bar now after the side panel and
   the canvas), with a focus ring that keeps 3:1 in every theme; the canvas and status row are labelled for screen
-  readers through AccessKit (now built in), with run results and errors announced; **Reduce motion** turns every
-  effect off and is remembered.
+  readers through AccessKit (now built in), with run results and errors announced.
 
 - **Floors**: flat square and hexagon mazes stack up to 8 floors joined by stairs (`--floors`, `--stairs`, Build
   ▸ Maze, maze code and presets); stair ends are marked in matching colours, View ▸ **Floors** shows one floor with

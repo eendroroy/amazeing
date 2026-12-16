@@ -419,16 +419,14 @@ The view panel holds these, in four sections:
   **Strength** (0.5 to 2.0) makes them weaker or stronger. Presets keep the chosen effects, **Calm** and the
   strength, by the names `export --effects` takes; effects are off at each launch, and the web app starts the mode
   at **Calm**, still with every effect off, when the browser asks for reduced motion. When more than 20,000 cells are in
-  reach, cells stay still and only their colours change. **Reduce motion**, above the modes, turns every effect off
-  whatever the mode, a preset or a run asks, GIFs saved from the app included, and is remembered; switching it off
-  brings back the effects as they were set. It starts on in a browser that asks for reduced motion.
+  reach, cells stay still and only their colours change.
 - **File ▸ Presets…:** type a name and click **Save preset** to keep the Build, Solve and view settings; click a name to
   load it. Saving under the same name replaces it. Names may use letters, digits, spaces, `-` and `_`.
 
 **Export…** and **Import…** copy a preset to or from any file. A preset includes the mask image, so one file is enough
 to share the settings and, with **Keep** ticked, the seed.
 
-The app remembers the window size, the library folder, the theme, **Reduce motion** and whether the view panel and
+The app remembers the window size, the library folder, the theme and whether the view panel and
 its Theme section are open in
 `settings.toml`, next to the presets folder.
 
@@ -444,7 +442,8 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 - **Screen readers:** the app speaks through AccessKit. The canvas reads as the maze's shape and size and where its
   start and goal are. The status row reads every piece about the maze and the run, also those it has no room to
   show, and is read again when a run ends or its result changes; errors are read at once.
-- **Motion:** see **Reduce motion** under [Display and presets](#display-and-presets).
+- **Motion:** effects are off at each launch, and **None** keeps them off; in a browser that asks for reduced motion
+  the mode starts at **Calm**.
 
 ## Shortcuts
 

@@ -335,8 +335,6 @@ struct Style {
     seam_marks: bool,
     /// Keyboard focus came by the Tab key, so its ring shows; a click or touch hides it.
     keyboard_focus: bool,
-    /// Every effect is off whatever the mode, a preset or a run asks; remembered.
-    reduce_motion: bool,
     /// Passages drawn as cells and walls as lines between them.
     thin_walls: bool,
     /// How thick thin walls are, in pixels at zoom 1.
@@ -443,7 +441,6 @@ impl App {
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
         let view_open = settings.view_panel.unwrap_or(false);
         let themes_open = settings.themes_open.unwrap_or(true);
-        let reduce_motion = settings.reduce_motion.unwrap_or_else(reduced_motion);
         let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
         let scheme = options.scheme.clone().unwrap_or_default();
         let mut app = Self {
@@ -476,7 +473,6 @@ impl App {
                 show_perimeter: false,
                 seam_marks: true,
                 keyboard_focus: false,
-                reduce_motion,
                 thin_walls: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 // A phone's settings start folded, so the maze gets the screen.
@@ -643,13 +639,9 @@ impl App {
         .inner
     }
 
-    /// The effects drawn: none while Reduce motion is on.
+    /// The effects drawn.
     fn effects_shown(&self) -> Effects {
-        if self.style.reduce_motion {
-            Effects::default()
-        } else {
-            self.style.effects.shown()
-        }
+        self.style.effects.shown()
     }
 
     fn current_settings(&self) -> settings::Settings {
@@ -657,7 +649,6 @@ impl App {
         settings.folder = Some(self.library.folder.clone());
         settings.view_panel = Some(self.style.view_open);
         settings.themes_open = Some(self.style.themes_open);
-        settings.reduce_motion = Some(self.style.reduce_motion);
         settings.video = self.recorder.settings;
         if self.style.theme != themes::CUSTOM {
             settings.theme = Some(self.style.theme.clone());

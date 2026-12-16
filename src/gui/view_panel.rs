@@ -258,16 +258,6 @@ impl App {
     /// The four modes, then every control, each enabled as the mode allows. A control the mode
     /// disables is off.
     fn effects_section(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(&mut self.style.reduce_motion, "Reduce motion").on_hover_text(
-            "Turns every effect off, whatever the mode, a preset or a run asks, and keeps it off; remembered",
-        );
-        if self.style.reduce_motion {
-            ui.add(
-                egui::Label::new(egui::RichText::new("Effects are off while Reduce motion is on").small().weak())
-                    .wrap(),
-            );
-            return;
-        }
         let names = EffectMode::ALL.map(EffectMode::name);
         let chosen = EffectMode::ALL.iter().position(|m| *m == self.style.effects_mode).unwrap_or(0);
         if let Some(index) = look::segmented(ui, &self.style.scheme, &names, chosen) {

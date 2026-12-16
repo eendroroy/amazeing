@@ -94,29 +94,3 @@ fn a_screen_reader_hears_the_maze_its_ends_and_the_whole_status() {
     let maze = app.session().canvas.maze.rows();
     assert!(!status.is_empty() && maze == 11, "{status}");
 }
-
-#[test]
-fn reduce_motion_turns_every_effect_off_and_is_remembered() {
-    let mut window = Window_::new();
-    let mut app = solved(UnitShape::Square);
-    app.set_effect_mode(lighting::EffectMode::All);
-    assert!(app.effects_shown().any());
-    app.style.reduce_motion = true;
-    assert!(!app.effects_shown().any());
-    assert!(!app.gif_effects().any());
-    // The mode the user chose comes back when it is switched off.
-    assert_eq!(app.effect_mode(), lighting::EffectMode::All);
-    window.settle(&mut app, 2);
-    assert_eq!(app.current_settings().reduce_motion, Some(true));
-    let again = App::new(
-        Options {
-            maze: None,
-            scheme: None,
-            launch: Launch::Open,
-        },
-        app.current_settings(),
-    );
-    assert!(again.style.reduce_motion);
-    app.style.reduce_motion = false;
-    assert!(app.effects_shown().any());
-}
