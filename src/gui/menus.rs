@@ -337,7 +337,10 @@ impl App {
     /// the list of languages, each by its own name.
     fn language_menu(&mut self, ui: &mut egui::Ui, scheme: &ColorScheme) {
         let languages = text::languages();
-        let shown = languages.iter().find(|(id, _)| *id == text::language()).map_or("", |(_, name)| *name);
+        let shown = languages
+            .iter()
+            .find(|(id, _)| *id == text::language())
+            .map_or("", |(_, name)| *name);
         let response = wide_bar_button(ui, scheme, shown).on_hover_text(text::language_menu());
         bar_menu_from(ui, response, |ui| {
             for (id, name) in languages {
