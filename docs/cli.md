@@ -221,7 +221,9 @@ The first line may carry settings after the name, as `name=value` words; they ar
 `square wrap=both`; a value that is unknown or does not fit the shape and size opens the grid flat.
 `weave=4,7a/9,2d` lists the [bridges](algorithms.md#weave-crossings) of a square grid; ones that do not fit are left
 out. `floors=3` stacks the rows into three [floors](algorithms.md#floors), and
-`stairs=2,5/13,11` lists their stairs. No other setting has a meaning yet. Each further line is a row of cells separated by spaces:
+`stairs=2,5/13,11` lists their stairs. No other setting has a meaning yet. Files from 0.7 and before carry
+the maze's outline (`rectangle`, `triangle`, `hexagon` or `circle`) on a line of its own before the shape; it is
+read past, as the cells already hold the outline. Each further line is a row of cells separated by spaces:
 `1` open, `0` blocked, `-1` outside the maze. `2` (mud) and `3` (water) are open cells that cost 5 and 10 to
 enter; see [weighted terrain](terrain.md).
 

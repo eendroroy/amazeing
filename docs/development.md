@@ -106,6 +106,14 @@ The scripts in `contrib/completions/` are committed. After changing command-line
 `UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`; `cargo test` fails while they are out of
 date. How users install them is in the [command line guide](cli.md#shell-completions).
 
+### Old files
+
+`tests/fixtures/compat/` holds maze files, maze codes (`codes.txt`) and presets as released versions wrote them,
+from 0.7.6 on, with `octagon` among them. `src/gui/compat.rs` opens each, makes its maze or picture, and compares an
+FNV hash with `golden.txt`. When a format changes, add a fixture of the new one; never edit an old one. A change
+meant to alter what an old fixture makes is rewritten with `UPDATE_GOLDEN=1 cargo test --lib compat` and noted in
+the changelog.
+
 ## Rules that are easy to break
 
 - **No panic on input.** Maze files, maze codes, presets and outline pictures come from users. Code reading them

@@ -61,6 +61,10 @@
 - `Heuristic::safe_with` takes a third argument, whether the maze has tunnels; `Heuristic::safe_for` reads it from
   the maze.
 
+### Fixed
+
+- Maze files from 0.7 and before, which name the outline on a line before the shape, open again.
+
 ## 0.14.5
 
 ### Added

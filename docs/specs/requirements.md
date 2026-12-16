@@ -175,6 +175,7 @@ line tool and a Rust library.
 | FR-FIL-7 | Window size, library folder, theme and panel state are kept in `settings.toml` (local storage in a browser). | Should | T |
 | FR-FIL-8 | With **Record** on, **Watch** records the run as an MP4 for YouTube: from a lead-in pause before it to an end pause after it, then offers to save it under a name made from the run. **Stop** saves early, **Abort** discards; pan, zoom, Fit, the View panel and the video settings are locked while recording. | Should | M |
 | FR-FIL-9 | The video settings show while the recorder is on: size (720p to 4K, or the canvas), quality, frame rate, frame shape, area (maze or canvas), margin and both pauses. With the recorder on, **Fit** keeps the margin around the maze; with it off, the maze fills the canvas. | Should | T |
+| FR-FIL-10 | Maze files, maze codes and presets written by every released version open, and make the same maze or picture as before; fixtures of each format and a golden hash guard it, and a change to them is named in the changelog. Files from 0.7 and before, which name the outline on a line before the shape, open too. Presets naming removed effects are refused by name. | Should | T |
 
 ### 3.9 Command line
 

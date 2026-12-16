@@ -1,0 +1,6 @@
+# Maze codes as released versions wrote them, one per line.
+hexagon;49x50;dfs;seed=1392627385;start=24,25;braid=10
+octagon;21x21;kruskal;seed=5;start=10,10
+square;31x31;prim;seed=9;start=1,1;goal=29,29;loops=5;terrain=20
+triangle;15x15;dfs;seed=3;start=2,3/5,1;routes=2;sparse=10
+square;21x21;a-star;seed=11;start=0,0;goal=20,20;heuristic=euclidean;jumble=4;weighting=forward;mix=30

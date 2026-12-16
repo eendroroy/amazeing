@@ -2,6 +2,8 @@
 
 pub(crate) mod canvas;
 mod capture;
+#[cfg(test)]
+mod compat;
 pub(crate) mod effects;
 mod files;
 mod forms;

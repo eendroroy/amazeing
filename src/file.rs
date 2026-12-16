@@ -100,9 +100,21 @@ pub(crate) fn load_maze_from_file(path: &Path) -> Result<Maze, String> {
     parse_maze(&file_data).map_err(|e| format!("invalid maze file '{}': {e}", path.display()))
 }
 
+/// The outlines a first line named in files from 0.7 and before.
+const OLD_OUTLINES: [&str; 4] = ["triangle", "rectangle", "hexagon", "circle"];
+
 pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, String> {
-    let mut lines = file_data.lines().enumerate();
-    let (_, header) = lines.next().ok_or("the file is empty")?;
+    let mut lines = file_data.lines().enumerate().peekable();
+    let (_, mut header) = lines.next().ok_or("the file is empty")?;
+    // Files from 0.7 and before name the maze's outline on a line of its own before the shape;
+    // the cells already hold it.
+    if OLD_OUTLINES.contains(&header.trim())
+        && let Some(&(_, shape)) = lines.peek()
+        && UnitShape::from_str(shape.trim()).is_ok()
+    {
+        header = shape;
+        lines.next();
+    }
     // The shape, then any settings of it.
     let mut words = header.split_whitespace();
     let unit_shape = UnitShape::from_str(words.next().unwrap_or_default())?;
