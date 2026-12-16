@@ -34,6 +34,11 @@
 - **Printable sheets**: a `.pdf` output of `export` or `generate` lays mazes out on A4 or Letter (`--paper`), one or
   more to a page (`--per-page 2x3`), with solution pages after them (`--solution`). `generate --count N` makes N
   mazes, one seed each; each carries its maze code as text and as a QR code that opens it in the window.
+- **Accessibility**: Tab moves through the window in reading order (the bottom bar now after the side panel and
+  the canvas), with a focus ring that keeps 3:1 in every theme; the canvas and status row are labelled for screen
+  readers through AccessKit (now built in), with run results and errors announced; **Reduce motion** turns every
+  effect off and is remembered.
+
 ### Changed
 
 - **Large mazes**: the canvas draws only the cells in sight, and keeps thin walls between frames, so panning a

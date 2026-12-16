@@ -435,7 +435,7 @@ impl App {
 
     /// How long the effects take to fade after a run, with the effects shown.
     fn fade_seconds(&self) -> f64 {
-        let shown = self.style.effects.shown();
+        let shown = self.effects_shown();
         if !shown.any() {
             return 0.0;
         }

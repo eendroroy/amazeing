@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// A run of mesh indices or vertices: where it starts and how many.
+type Span = (u32, u32);
+
 impl Canvas {
     /// Whether a cell is one of a circular maze's ring cells, which are not convex.
     pub(super) fn is_ring_cell(&self, index: usize) -> bool {
@@ -349,10 +352,10 @@ impl Canvas {
         &self,
         area: Rect,
         mesh: &Mesh,
-        (cells, triangles): (&[(u32, u32)], &[(u32, u32)]),
+        (cells, triangles): (&[Span], &[Span]),
         boxes: &Painted,
         extent: Rect,
-    ) -> (Mesh, Option<Vec<(u32, u32)>>) {
+    ) -> (Mesh, Option<Vec<Span>>) {
         let visible = self.visible(area);
         let place = |vertex: &epaint::Vertex| epaint::Vertex {
             pos: self.to_screen(area.min, (vertex.pos.x, vertex.pos.y)),

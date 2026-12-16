@@ -99,13 +99,15 @@ impl App {
     ) {
         if let Some(error) = &self.prompts.error {
             let text = egui::RichText::new(error).color(ui.visuals().error_fg_color);
-            ui.add(egui::Label::new(text).truncate()).on_hover_text(error);
+            let label = ui.add(egui::Label::new(text).truncate()).on_hover_text(error);
+            announce(ui, &label, error, egui::accesskit::Live::Assertive);
             return;
         }
         if let Some(notice) = &self.prompts.notice
             && cell.is_none()
         {
-            ui.add(egui::Label::new(notice).truncate()).on_hover_text(notice);
+            let label = ui.add(egui::Label::new(notice).truncate()).on_hover_text(notice);
+            announce(ui, &label, notice, egui::accesskit::Live::Polite);
             return;
         }
         // A phone has no room for these in the playback row: a run's message, or a new hint for a while.
@@ -151,7 +153,7 @@ impl App {
                 .map(|(piece, _)| piece)
                 .collect()
         };
-        ui.horizontal(|ui| {
+        let row = ui.horizontal(|ui| {
             let maze = shown(Zone::Maze);
             let run = shown(Zone::Run);
             pieces_ui(ui, &maze);
@@ -170,6 +172,11 @@ impl App {
                 }
             });
         });
+        // A screen reader hears every piece about the maze and the run, also those the row had no room for,
+        // and hears it again when it changes; the cell under the pointer is left out, as it changes all the time.
+        let spoken = spoken(&pieces);
+        let whole = ui.interact(row.response.rect, ui.scope_id().with("status, spoken"), egui::Sense::hover());
+        announce(ui, &whole, &spoken, egui::accesskit::Live::Polite);
     }
 
     /// Everything the status could show, in order within each zone.
@@ -300,6 +307,28 @@ impl App {
 }
 
 /// The pieces of a zone, left to right.
+/// The maze and run pieces as one sentence-like line: each name, then its value.
+fn spoken(pieces: &[Piece]) -> String {
+    let said: Vec<String> = pieces
+        .iter()
+        .filter(|piece| piece.zone != Zone::Pointer)
+        .map(|piece| {
+            if piece.name.is_empty() {
+                piece.value.clone()
+            } else {
+                format!("{} {}", piece.name, piece.value)
+            }
+        })
+        .collect();
+    said.join(", ")
+}
+
+/// Gives `response` the label `text` for screen readers, read out again as it changes, `live`.
+pub(super) fn announce(ui: &egui::Ui, response: &egui::Response, text: &str, live: egui::accesskit::Live) {
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+    ui.ctx().accesskit_node_builder(response.id, |node| node.set_live(live));
+}
+
 fn pieces_ui(ui: &mut egui::Ui, pieces: &[&Piece]) {
     for (index, piece) in pieces.iter().enumerate() {
         if index > 0 {

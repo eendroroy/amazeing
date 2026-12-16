@@ -212,7 +212,12 @@ impl App {
 
     /// The effects a GIF draws, from those chosen.
     pub(super) fn gif_effects(&self) -> animation::GifEffects {
-        let names = self.style.effects.names();
+        let effects = if self.style.reduce_motion {
+            Default::default()
+        } else {
+            self.style.effects
+        };
+        let names = effects.names();
         animation::GifEffects::from_names(&names, self.style.effect_strength, &self.style.scheme)
     }
 

@@ -69,7 +69,7 @@ const FOOTER: f32 = 46.0;
 const GAP: f32 = 14.0;
 const INK: u32 = 0x00_00_00;
 const START: u32 = 0x1e_9e_4a;
-const GOAL: u32 = 0xd6_32_32;
+const GOAL: u32 = 0x00d6_3232;
 const ROUTE: u32 = 0xe0_7b_1a;
 
 /// The sheets as the bytes of a PDF.

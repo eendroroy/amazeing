@@ -107,7 +107,7 @@ impl GifEffects {
         }
     }
 
-    fn any(&self) -> bool {
+    pub(crate) fn any(&self) -> bool {
         self.torch
             || self.ripple
             || self.trail

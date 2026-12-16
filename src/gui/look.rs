@@ -180,6 +180,49 @@ impl Density {
     }
 }
 
+/// The ring around the widget keyboard focus is on: the accent, or the text colour where the accent
+/// would fall under 3:1 against the panels or the pop-ups.
+pub(super) fn focus_ring(scheme: &ColorScheme) -> Color32 {
+    let (palette, accent) = look_of(scheme);
+    if ring_seen(accent, &palette) { accent } else { palette.text }
+}
+
+/// The least contrast the focus ring keeps against the panels and the pop-ups.
+#[cfg(test)]
+pub(super) fn ring_contrast(scheme: &ColorScheme) -> f32 {
+    let (palette, _) = look_of(scheme);
+    let ring = hex(focus_ring(scheme));
+    [palette.panel, palette.elevated]
+        .iter()
+        .map(|&behind| contrast(ring, hex(behind)))
+        .fold(f32::MAX, |least, each| least.min(each as f32))
+}
+
+fn ring_seen(colour: Color32, palette: &Palette) -> bool {
+    [palette.panel, palette.elevated]
+        .iter()
+        .all(|&behind| contrast(hex(colour), hex(behind)) >= 3.0)
+}
+
+/// How thick the focus ring is and how far outside its widget, in points.
+const FOCUS_RING: (f32, f32) = (2.0, 2.0);
+
+/// Rings the widget that has keyboard focus, over everything, when the keyboard moved it there.
+pub(super) fn ring_focus(ctx: &egui::Context, scheme: &ColorScheme, by_keyboard: bool) {
+    let Some(focused) = ctx.memory(|memory| memory.focused()).filter(|_| by_keyboard) else {
+        return;
+    };
+    let Some(response) = ctx.read_response(focused) else { return };
+    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("focus ring")));
+    let (width, gap) = FOCUS_RING;
+    painter.rect_stroke(
+        response.rect.expand(gap),
+        CornerRadius::same(4),
+        Stroke::new(width, focus_ring(scheme)),
+        egui::StrokeKind::Outside,
+    );
+}
+
 /// Styles every widget after `scheme`, packed for a narrow or a wide window, unless that is already done.
 pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
     let (palette, accent) = look_of(scheme);

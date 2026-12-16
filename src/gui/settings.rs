@@ -16,6 +16,8 @@ pub(super) struct Settings {
     pub(super) view_panel: Option<bool>,
     /// Whether the view panel's Theme section was open; open when never set.
     pub(super) themes_open: Option<bool>,
+    /// Every effect off, whatever else asks; when never set, as the browser asks.
+    pub(super) reduce_motion: Option<bool>,
     /// How videos are recorded.
     pub(super) video: super::recorder::VideoSettings,
     /// The best walk of each maze played, by its maze code.
@@ -84,6 +86,7 @@ mod tests {
             window: None,
             view_panel: Some(false),
             themes_open: Some(false),
+            reduce_motion: Some(true),
             video: Default::default(),
             best: [("hexagon;9x11;kruskal;seed=4".to_owned(), super::super::play::Best { seconds: 12.5, score: 0.75 })]
                 .into(),

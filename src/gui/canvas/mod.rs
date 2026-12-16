@@ -807,10 +807,26 @@ impl Canvas {
         matches!(self.maze.data[row][col], OPEN | BLOCK).then_some((row, col))
     }
 
+    /// What a screen reader says of the canvas: the maze's shape and size, and where its ends are.
+    pub(super) fn describe(&self, pins: &[(Node, Pin)]) -> String {
+        let (rows, cols) = (self.maze.rows(), self.maze.cols());
+        let mut said = format!("Maze, {} grid, {rows} rows by {cols} columns", self.maze.unit_shape);
+        for &(node, pin) in pins {
+            let name = match pin {
+                Pin::Start => "start",
+                Pin::Goal => "goal",
+            };
+            said.push_str(&format!(", {name} at row {}, column {}", node.row, node.col));
+        }
+        said
+    }
+
     /// Draws the maze into the remaining space, handling pan, zoom and painting.
     pub(super) fn show(&mut self, ui: &mut egui::Ui, options: &View) -> Pointed {
         self.set_thin(options.thin_walls);
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+        let described = self.describe(&options.pins);
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &described));
         // No room at all unless a video is being framed.
         let fitted = match options.margin {
             Some(margin) => Viewport::fit_with_margin(self.size, area.size(), margin),

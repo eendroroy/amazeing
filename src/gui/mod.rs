@@ -331,6 +331,10 @@ struct Style {
     show_perimeter: bool,
     /// Bars marking passages across a wrapped grid's joined edges.
     seam_marks: bool,
+    /// Keyboard focus came by the Tab key, so its ring shows; a click or touch hides it.
+    keyboard_focus: bool,
+    /// Every effect is off whatever the mode, a preset or a run asks; remembered.
+    reduce_motion: bool,
     /// Passages drawn as cells and walls as lines between them.
     thin_walls: bool,
     /// How thick thin walls are, in pixels at zoom 1.
@@ -437,6 +441,7 @@ impl App {
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
         let view_open = settings.view_panel.unwrap_or(false);
         let themes_open = settings.themes_open.unwrap_or(true);
+        let reduce_motion = settings.reduce_motion.unwrap_or_else(reduced_motion);
         let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
         let scheme = options.scheme.clone().unwrap_or_default();
         let mut app = Self {
@@ -468,6 +473,8 @@ impl App {
                 effect_strength: 1.0,
                 show_perimeter: false,
                 seam_marks: true,
+                keyboard_focus: false,
+                reduce_motion,
                 thin_walls: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 // A phone's settings start folded, so the maze gets the screen.
@@ -570,7 +577,7 @@ impl App {
     fn lighting(&self) -> (lighting::EffectOptions, Option<Light>) {
         let (time, motion, breath) = (self.run_time, self.motion_time, self.breath());
         let strength = self.style.effect_strength;
-        let chosen = self.style.effects.shown();
+        let chosen = self.effects_shown();
         let Some(session) = &self.session else {
             return (Effects::default().options(strength), None);
         };
@@ -616,11 +623,39 @@ impl App {
         }
     }
 
+    /// The bottom bar's controls, and where the status row goes: on a phone the playback and status
+    /// rows; otherwise the main buttons at the left end, as wide as the side panel, beside them.
+    fn bottom_bar(&mut self, ui: &mut egui::Ui, layout: Layout) -> egui::Rect {
+        if layout.compact() {
+            return self.bottom_rows(ui);
+        }
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(SIDE_WIDTH - 16.0, 2.0 * ui.spacing().interact_size.y),
+                egui::Layout::top_down(egui::Align::Min).with_main_align(egui::Align::Center),
+                |ui| self.tab_actions(ui),
+            );
+            ui.separator();
+            ui.vertical(|ui| self.bottom_rows(ui)).inner
+        })
+        .inner
+    }
+
+    /// The effects drawn: none while Reduce motion is on.
+    fn effects_shown(&self) -> Effects {
+        if self.style.reduce_motion {
+            Effects::default()
+        } else {
+            self.style.effects.shown()
+        }
+    }
+
     fn current_settings(&self) -> settings::Settings {
         let mut settings = self.settings.clone();
         settings.folder = Some(self.library.folder.clone());
         settings.view_panel = Some(self.style.view_open);
         settings.themes_open = Some(self.style.themes_open);
+        settings.reduce_motion = Some(self.style.reduce_motion);
         settings.video = self.recorder.settings;
         if self.style.theme != themes::CUSTOM {
             settings.theme = Some(self.style.theme.clone());
@@ -670,6 +705,21 @@ impl App {
         let layout = Layout::of(screen.size());
         let narrow = layout == Layout::Portrait;
         look::dress(ui.ctx(), &self.style.scheme, layout.compact());
+        self.style.keyboard_focus = ui.input(|input| {
+            input
+                .events
+                .iter()
+                .fold(self.style.keyboard_focus, |by_keyboard, event| match event {
+                    egui::Event::Key {
+                        key: egui::Key::Tab,
+                        pressed: true,
+                        ..
+                    } => true,
+                    egui::Event::PointerButton { pressed: true, .. } | egui::Event::Touch { .. } => false,
+                    _ => by_keyboard,
+                })
+        });
+        look::ring_focus(ui.ctx(), &self.style.scheme, self.style.keyboard_focus);
         self.take_dropped_file(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);
@@ -706,6 +756,7 @@ impl App {
 
         let options = self.forms.solve.options();
         let frozen = self.frozen();
+        let shown = self.effects_shown();
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
@@ -723,7 +774,6 @@ impl App {
             self.run_time += advance;
             // What moves keeps going while the run is paused.
             self.motion_time += elapsed;
-            let shown = self.style.effects.shown();
             if frozen {
                 let since = self.motion_time - *self.paused_at.get_or_insert(self.motion_time);
                 // For a while after pausing, the newest cell keeps pulsing.
@@ -804,25 +854,19 @@ impl App {
             });
         }
 
-        // The status row is filled after the canvas has reported the hovered cell.
-        let mut status = None;
-        egui::Panel::bottom("bottom").show(ui, |ui| {
-            if layout.compact() {
-                status = Some(self.bottom_rows(ui));
-                return;
-            }
-            // The main buttons at the left end, as wide as the side panel, beside the playback
-            // and status rows.
-            ui.horizontal(|ui| {
-                ui.allocate_ui_with_layout(
-                    egui::vec2(SIDE_WIDTH - 16.0, 2.0 * ui.spacing().interact_size.y),
-                    egui::Layout::top_down(egui::Align::Min).with_main_align(egui::Align::Center),
-                    |ui| self.tab_actions(ui),
-                );
-                ui.separator();
-                status = Some(ui.vertical(|ui| self.bottom_rows(ui)).inner);
-            });
-        });
+        // The bottom bar's room is kept here, so that it reaches the window's left edge under the side
+        // panel, but its controls are made after the side panel and the canvas, so the Tab key reaches
+        // them in reading order: the tools, the side panel, the canvas, then the bar.
+        let bar_height_id = egui::Id::unique("bottom bar height");
+        let bar_height: f32 = ui
+            .ctx()
+            .data(|data| data.get_temp(bar_height_id))
+            .unwrap_or(2.0 * ui.spacing().interact_size.y + ui.spacing().item_spacing.y);
+        let mut bar = egui::Rect::NOTHING;
+        egui::Panel::bottom("bottom")
+            .resizable(false)
+            .exact_size(bar_height + 2.0 * ui.spacing().window_margin.top as f32)
+            .show(ui, |ui| bar = ui.max_rect());
         if layout == Layout::Desktop {
             egui::Panel::left("side")
                 .default_size(SIDE_WIDTH)
@@ -863,6 +907,18 @@ impl App {
                     ui.centered_and_justified(|ui| ui.label("No maze yet."));
                 }
             });
+        let mut bar_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(bar)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        // The status row is filled after the canvas has reported the hovered cell.
+        let status = Some(self.bottom_bar(&mut bar_ui, layout));
+        let used = bar_ui.min_rect().height();
+        if (used - bar_height).abs() > 0.5 {
+            ui.ctx().data_mut(|data| data.insert_temp(bar_height_id, used));
+            ui.ctx().request_repaint();
+        }
         if narrow {
             self.sheet_settings(ui.ctx(), over);
         }

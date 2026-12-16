@@ -11,6 +11,7 @@ use clap::ValueEnum;
 use eframe::egui;
 use std::path::PathBuf;
 
+mod access;
 mod drawing;
 mod ends;
 mod forms;

@@ -226,6 +226,7 @@ line tool and a Rust library.
 | NFR-12 | **Documented**: user-facing changes are reflected in the guides and the changelog. | Should | D |
 | NFR-13 | **Robust**: a damaged or hand-edited maze file, maze code or preset is refused with a message, or opens, draws and solves; none ends the program. Seeded tests open thousands of mangled inputs on every shape. | Must | T |
 | NFR-14 | **Large mazes**: at 1000×1000 cells, a canvas frame after a pan, generation and a solve stay within the budgets in `benches/bench-config.toml`; the canvas draws only the cells in sight, and GIF frames hold only what changed. | Should | T |
+| NFR-15 | **Accessible**: Tab reaches every control in reading order with a focus ring of at least 3:1 in every theme; the canvas and the status row are labelled for screen readers through AccessKit, and run results and errors are announced; **Reduce motion** turns every effect off and is remembered. | Should | T |
 
 ## 5. Traceability
 

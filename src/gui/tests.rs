@@ -20,6 +20,7 @@ fn the_folder_and_theme_are_remembered() {
         theme: Some("parchment-night".to_owned()),
         view_panel: Some(true),
         themes_open: Some(false),
+        reduce_motion: Some(false),
         ..Default::default()
     };
     let options = Options {
