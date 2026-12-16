@@ -53,7 +53,7 @@ Every piece of text the window shows is looked up through `src/gui/text.rs`: a f
 `assets/languages/`, one TOML file per language; `build.rs` builds in every `.toml` there (English first) and every
 `.ttf`/`.otf` font, which is added after the usual fonts. English needs no font file there: it is drawn with egui's
 built-in fonts (Ubuntu Light, and Hack for monospace), which every other script falls back from. Adding a language is
-adding a file (and a font if its script needs one) and rebuilding: the Language menu (Edit menu) lists it. A key a
+adding a file (and a font if its script needs one) and rebuilding: the language button, right of **?** in the menu bar, lists it. A key a
 language lacks shows in English; the tests in `text.rs` check that every language has English's keys and `{name}`s and
 that the bundled fonts draw every character. To add window text, add a key to `English.toml` and every other language,
 and a function to `text.rs`. Names that are kept or typed (theme and effect names, maze-code keys, file names, widget

@@ -435,7 +435,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 
 ## Language
 
-**Edit ▸ Language** shows the window in English, Bangla (বাংলা), Chittagonian (চাটগাঁইয়া) or Sylheti (সিলেটি);
+The language button at the right end of the menu bar, right of **?**, shows the window in English, Bangla (বাংলা), Chittagonian (চাটগাঁইয়া) or Sylheti (সিলেটি);
 the choice is remembered. Chittagonian and Sylheti are written in Bengali script. Names of generators,
 solvers and shapes, and maze codes, stay in English. Each language is a file in `assets/languages/`; see
 [development.md](development.md) to add one.

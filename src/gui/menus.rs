@@ -30,9 +30,14 @@ pub(super) fn wide_bar_button(ui: &mut egui::Ui, scheme: &ColorScheme, name: &st
 /// A menu of the menu bar, opened a little below the bar rather than against it. Like egui's own
 /// menu buttons, hovering it while another menu of the bar is open switches to it.
 fn bar_menu(ui: &mut egui::Ui, scheme: &ColorScheme, name: &str, content: impl FnOnce(&mut egui::Ui)) {
+    let response = bar_button(ui, scheme, name, false, true);
+    bar_menu_from(ui, response, content);
+}
+
+/// Opens a menu of the menu bar under `response`, a button already drawn.
+fn bar_menu_from(ui: &mut egui::Ui, response: egui::Response, content: impl FnOnce(&mut egui::Ui)) {
     use egui::containers::menu::MenuConfig;
     let open_key = ui.scope_id().with("open bar menu");
-    let response = bar_button(ui, scheme, name, false, true);
     // The bar's own config, which marks it a bar, would make each menu a bar too.
     let config = MenuConfig::new();
     let mut menu = egui::Popup::menu(&response).gap(MENU_GAP);
@@ -163,6 +168,7 @@ impl App {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.language_menu(ui, &scheme);
                 if bar_button(ui, &scheme, "?", false, true)
                     .on_hover_text(text::shortcuts())
                     .clicked()
@@ -204,6 +210,7 @@ impl App {
                 self.tool_strip(ui);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.language_menu(ui, &scheme);
                 if bar_button(ui, &scheme, "?", false, true)
                     .on_hover_text(text::shortcuts())
                     .clicked()
@@ -324,9 +331,16 @@ impl App {
             session.clear_selection();
             self.race = None;
         }
-        ui.separator();
-        ui.menu_button(text::language_menu(), |ui| {
-            for (id, name) in text::languages() {
+    }
+
+    /// The language button at the right end of the menu bar: the shown language's own name, opening
+    /// the list of languages, each by its own name.
+    fn language_menu(&mut self, ui: &mut egui::Ui, scheme: &ColorScheme) {
+        let languages = text::languages();
+        let shown = languages.iter().find(|(id, _)| *id == text::language()).map_or("", |(_, name)| *name);
+        let response = wide_bar_button(ui, scheme, shown).on_hover_text(text::language_menu());
+        bar_menu_from(ui, response, |ui| {
+            for (id, name) in languages {
                 if ui.add(egui::Button::selectable(text::language() == id, name)).clicked() && text::set_language(id) {
                     self.settings.language = Some(id.to_owned());
                     ui.ctx().request_repaint();
