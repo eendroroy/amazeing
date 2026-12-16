@@ -39,6 +39,10 @@ pub struct AmazeingArgs {
     /// Color file (.toml) path
     #[clap(global = true, long, short = 'C', display_order = 100, value_name = "Colors.toml")]
     pub colors: Option<PathBuf>,
+
+    /// Print no notes, and no seed after `generate`; errors still show
+    #[clap(global = true, long, short = 'q', display_order = 101)]
+    pub quiet: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Subcommand)]
@@ -53,6 +57,28 @@ pub enum ArgCommand {
     Report(ReportArgs),
     /// Draw a maze as SVG, PNG or GIF, without opening a window
     Export(ExportArgs),
+    /// List the shapes, generators, solvers or themes, with what each is
+    List(ListArgs),
+}
+
+/// What `list` shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ListKind {
+    Shapes,
+    Generators,
+    Solvers,
+    Themes,
+}
+
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct ListArgs {
+    /// What to list
+    #[clap(value_enum)]
+    pub kind: ListKind,
+
+    /// Print JSON: an array of objects
+    #[clap(long)]
+    pub json: bool,
 }
 
 /// The two ends of a route, given together.
@@ -270,6 +296,10 @@ pub struct ReportArgs {
     /// Heuristic for a solver that uses one
     #[clap(long, value_enum, default_value_t = ArgHeuristic::Auto)]
     pub heuristic: ArgHeuristic,
+
+    /// Print JSON: one object with every figure
+    #[clap(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Parser)]

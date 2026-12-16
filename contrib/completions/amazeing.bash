@@ -28,6 +28,9 @@ _amazeing() {
             amazeing,help)
                 cmd="amazeing__subcmd__help"
                 ;;
+            amazeing,list)
+                cmd="amazeing__subcmd__list"
+                ;;
             amazeing,report)
                 cmd="amazeing__subcmd__report"
                 ;;
@@ -46,6 +49,9 @@ _amazeing() {
             amazeing__subcmd__help,help)
                 cmd="amazeing__subcmd__help__subcmd__help"
                 ;;
+            amazeing__subcmd__help,list)
+                cmd="amazeing__subcmd__help__subcmd__list"
+                ;;
             amazeing__subcmd__help,report)
                 cmd="amazeing__subcmd__help__subcmd__report"
                 ;;
@@ -59,7 +65,7 @@ _amazeing() {
 
     case "${cmd}" in
         amazeing)
-            opts="-C -h -V --colors --help --version build solve generate report export help"
+            opts="-C -q -h -V --colors --quiet --help --version build solve generate report export list help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -81,7 +87,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__build)
-            opts="-C -h --shape --wrap --weave --floors --outline --text --stairs --rows --cols --generator --seed --start --goal --routes --watch --colors --help"
+            opts="-C -q -h --shape --wrap --weave --floors --outline --text --stairs --rows --cols --generator --seed --start --goal --routes --watch --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -159,7 +165,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__export)
-            opts="-o -C -h --output --thin-walls --wall-width --no-seam-marks --effects --strength --start --goal --paper --per-page --solution --colors --help"
+            opts="-o -C -q -h --output --thin-walls --wall-width --no-seam-marks --effects --strength --start --goal --paper --per-page --solution --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -217,7 +223,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -h --output --shape --wrap --weave --floors --outline --text --stairs --rows --cols --generator --seed --difficulty --count --paper --per-page --solution --colors --help"
+            opts="-o -C -q -h --output --shape --wrap --weave --floors --outline --text --stairs --rows --cols --generator --seed --difficulty --count --paper --per-page --solution --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -307,7 +313,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__help)
-            opts="build solve generate report export help"
+            opts="build solve generate report export list help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -376,6 +382,20 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
+        amazeing__subcmd__help__subcmd__list)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
         amazeing__subcmd__help__subcmd__report)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
@@ -404,8 +424,30 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
+        amazeing__subcmd__list)
+            opts="-C -q -h --json --colors --quiet --help shapes generators solvers themes"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --colors)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                -C)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
         amazeing__subcmd__report)
-            opts="-C -h --start --goal --solver --heuristic --colors --help"
+            opts="-C -q -h --start --goal --solver --heuristic --json --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -443,7 +485,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__solve)
-            opts="-C -h --start --goal --solver --heuristic --watch --stats --colors --help"
+            opts="-C -q -h --start --goal --solver --heuristic --watch --stats --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

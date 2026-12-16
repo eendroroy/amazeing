@@ -23,6 +23,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing' {
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('-V', '-V ', [CompletionResultType]::ParameterName, 'Print version')
@@ -32,6 +34,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Write a new maze file, without opening a window')
             [CompletionResult]::new('report', 'report', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG or GIF, without opening a window')
+            [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List the shapes, generators, solvers or themes, with what each is')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -53,6 +56,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Watch the maze being made')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
@@ -66,6 +71,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Watch the run')
             [CompletionResult]::new('--stats', '--stats', [CompletionResultType]::ParameterName, 'Open the statistics window')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
@@ -91,6 +98,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--solution', '--solution', [CompletionResultType]::ParameterName, 'Add pages with each maze''s route from start to goal after the mazes of a .pdf output')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
@@ -102,6 +111,9 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--heuristic', '--heuristic', [CompletionResultType]::ParameterName, 'Heuristic for a solver that uses one')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterName, 'Print JSON: one object with every figure')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
@@ -121,8 +133,20 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--thin-walls', '--thin-walls', [CompletionResultType]::ParameterName, 'Draw passages as cells and walls as lines between them')
             [CompletionResult]::new('--no-seam-marks', '--no-seam-marks', [CompletionResultType]::ParameterName, 'Leave out the bars that mark passages across a wrapped grid''s joined edges')
             [CompletionResult]::new('--solution', '--solution', [CompletionResultType]::ParameterName, 'Add pages with each maze''s route from start to goal after the mazes of a .pdf output')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'amazeing;list' {
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterName, 'Print JSON: an array of objects')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
             break
         }
         'amazeing;help' {
@@ -131,6 +155,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Write a new maze file, without opening a window')
             [CompletionResult]::new('report', 'report', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG or GIF, without opening a window')
+            [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List the shapes, generators, solvers or themes, with what each is')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -147,6 +172,9 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;help;export' {
+            break
+        }
+        'amazeing;help;list' {
             break
         }
         'amazeing;help;help' {

@@ -5,4 +5,6 @@
 As a user, I want `generate`, `report` and `export`, so that I can run experiments in bulk.
 
 - Bad input exits non-zero with a clear message.
-- Requirements: FR-CLI-3 to FR-CLI-6.
+- `amazeing list generators --json` tells a script which names it may pass; `report --json` gives figures it can
+  read; `--quiet` keeps its output clean.
+- Requirements: FR-CLI-3 to FR-CLI-6, FR-CLI-13.

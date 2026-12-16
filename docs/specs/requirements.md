@@ -193,6 +193,7 @@ line tool and a Rust library.
 | FR-CLI-10 | `build --weave` and `generate --weave` (0–100) lay tunnels; `generate` refuses a weave on a grid that is not flat and square, with the reason. | Should | T |
 | FR-CLI-11 | A `.pdf` output of `export` or `generate` is a printable sheet: `--paper` (A4, Letter), `--per-page COLSxROWS` (1–6 each) and `--solution` (route pages after the mazes); `generate --count N` makes N mazes, one seed each, each with its maze code as text and QR that opens the same maze in the window. Sheet options and `--count` above 1 are refused for other outputs, and `--solution` without ends. | Should | T |
 | FR-CLI-12 | `build --floors/--stairs` and `generate --floors/--stairs` stack floors; `generate` refuses floors on a grid that cannot have them, or with a generator that cannot carve them, with the reason. | Could | T |
+| FR-CLI-13 | `list shapes|generators|solvers|themes` prints each with its group and description (from the catalog), `--json` as an array; `report --json` prints every figure as one object; `-q`/`--quiet` leaves out notes and the seed lines; refusals exit with 2 and success with 0, as `docs/cli.md` lists. | Could | T |
 
 ### 3.10 Browser version
 

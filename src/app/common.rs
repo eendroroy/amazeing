@@ -3,6 +3,25 @@ use crate::file::load_maze_from_file;
 use crate::maze::{Maze, Node, OPEN};
 use std::path::Path;
 
+static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Sets whether notes are left out (`--quiet`).
+pub(super) fn set_quiet(quiet: bool) {
+    QUIET.store(quiet, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether `--quiet` was given.
+pub(super) fn quiet() -> bool {
+    QUIET.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Prints a note on standard error, unless `--quiet`.
+pub(super) fn note(text: &str) {
+    if !quiet() {
+        eprintln!("{text}");
+    }
+}
+
 /// Load a maze, or exit with a readable message when the file is unusable.
 pub(super) fn load_maze(path: &Path) -> Maze {
     load_maze_from_file(path).unwrap_or_else(|message| exit_with(&message))

@@ -48,6 +48,9 @@
 - **Shape and text outlines**: Build ▸ Ground ▸ **Outline** cuts a grid to a heart, star, circle or typed letters
   (joined along their foot), with no picture needed; also `--outline` and `--text`, the maze code (`outline=`,
   `text=`) and presets.
+- `amazeing list shapes|generators|solvers|themes` prints what each is, and `--json` for scripts; `report --json`
+  prints every figure as one object; `-q`/`--quiet` leaves out notes and the seed line. Exit codes are listed in
+  the command line guide.
 
 ### Changed
 

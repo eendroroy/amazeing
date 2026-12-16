@@ -1,4 +1,4 @@
-use crate::app::common::exit_with;
+use crate::app::common::{exit_with, note, quiet};
 use crate::app::sheet::{Entry, Layout, sheets};
 use crate::cli::GenerateArgs;
 use crate::engine::{
@@ -40,7 +40,7 @@ pub(super) fn run(args: GenerateArgs) {
             let (blank, dropped) = crate::engine::outline::outlined_blank(args.shape, rows, cols, outline)
                 .unwrap_or_else(|refusal| exit_with(&format!("the outline: {refusal}")));
             if dropped > 0 {
-                eprintln!("note: left out {dropped} unconnected part(s) of the outline");
+                note(&format!("note: left out {dropped} unconnected part(s) of the outline"));
             }
             blank
         }
@@ -88,22 +88,24 @@ pub(super) fn run(args: GenerateArgs) {
                 exit_with("the maze has no goal to rate");
             };
             if !sought.hit {
-                eprintln!("note: no {level} maze in {TRIES} seeds; kept the closest");
+                note(&format!("note: no {level} maze in {TRIES} seeds; kept the closest"));
             }
             rated = Some(sought.difficulty);
             GenerateOptions { seed: sought.seed, ..options }
         }
         None => options,
     };
-    for note in generate_maze(&mut maze, &[source], None, &options).notes {
-        eprintln!("{note}");
+    for text in generate_maze(&mut maze, &[source], None, &options).notes {
+        note(&text);
     }
     if let Err(error) = dump_maze_to_file(&args.output, &maze) {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
     }
-    println!("seed {}", options.seed);
-    if let Some(difficulty) = rated {
-        println!("difficulty {difficulty}");
+    if !quiet() {
+        println!("seed {}", options.seed);
+        if let Some(difficulty) = rated {
+            println!("difficulty {difficulty}");
+        }
     }
 }
 
@@ -124,7 +126,7 @@ fn sheet(args: &GenerateArgs, blank: &Maze, source: Node, seed: u32) {
             let (_, options) = made(seed);
             if let Some(sought) = seek(blank, &[source], None, &options, level, TRIES) {
                 if !sought.hit {
-                    eprintln!("note: seed {seed}: no {level} maze in {TRIES} seeds; kept the closest");
+                    note(&format!("note: seed {seed}: no {level} maze in {TRIES} seeds; kept the closest"));
                 }
                 seed = sought.seed;
             }
@@ -132,12 +134,14 @@ fn sheet(args: &GenerateArgs, blank: &Maze, source: Node, seed: u32) {
         let (code, options) = made(seed);
         let mut maze = blank.clone();
         let outcome = generate_maze(&mut maze, &[source], None, &options);
-        outcome.notes.iter().for_each(|note| eprintln!("seed {seed}: {note}"));
+        outcome.notes.iter().for_each(|text| note(&format!("seed {seed}: {text}")));
         let goal = outcome.goal.or_else(|| farthest_from(&maze, source));
         let route = goal
             .map(|goal| solve_maze(&maze, source, goal, &route_options()))
             .unwrap_or_default();
-        println!("seed {seed}");
+        if !quiet() {
+            println!("seed {seed}");
+        }
         entries.push(Entry {
             caption: format!("{} {}x{} {}, seed {seed}", args.shape, args.rows, args.cols, args.generator),
             ends: goal.map(|goal| (source, goal)),

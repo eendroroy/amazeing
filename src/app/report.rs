@@ -1,6 +1,7 @@
-use crate::app::common::{exit_with, load_maze, resolve_node};
+use crate::app::common::{exit_with, load_maze, note, resolve_node};
 use crate::cli::ReportArgs;
 use crate::engine::{DEFAULT_WEIGHT, SolveOptions, SolveReport, maze_stats, rate, ratio, solve_report};
+use serde_json::json;
 
 pub(super) fn run(args: ReportArgs) {
     let maze = load_maze(&args.maze);
@@ -24,12 +25,47 @@ pub(super) fn run(args: ReportArgs) {
     }
     let guided = args.solver.row().heuristic;
     if guided && !args.heuristic.safe_for(&maze) {
-        eprintln!(
+        note(&format!(
             "note: {} may overestimate on {}, so the route may not be the cheapest",
             args.heuristic, maze.unit_shape
-        );
+        ));
     }
     let stats = maze_stats(&maze);
+    let solution = &report.solution;
+    let difficulty = rate(&maze, start, goal);
+    if args.json {
+        let mut object = json!({
+            "solver": args.solver.to_string(),
+            "path_cells": report.path.len(),
+            "shortest": report.shortest,
+            "cells_visited": report.visited,
+            "time_ms": report.elapsed.as_secs_f64() * 1000.0,
+            "open_cells": stats.open,
+            "dead_ends": stats.dead_ends,
+            "junctions": stats.junctions,
+            "loops": stats.loops,
+            "corridor": stats.corridor_length(),
+            "solution_share": 100.0 * ratio(solution.cells, stats.open),
+            "solution_turns": solution.turns,
+            "branches": solution.branches,
+        });
+        if guided {
+            object["heuristic"] = json!(args.heuristic.to_string());
+        }
+        if let Some(time) = report.prepared {
+            object["preparing_ms"] = json!(time.as_secs_f64() * 1000.0);
+        }
+        if let Some((route, cheapest)) = report.cost {
+            object["route_cost"] = json!(route);
+            object["cheapest_cost"] = json!(cheapest);
+        }
+        if let Some(difficulty) = &difficulty {
+            object["difficulty"] =
+                json!({ "level": difficulty.level.title().to_lowercase(), "score": difficulty.score });
+        }
+        println!("{object}");
+        return;
+    }
     if guided {
         println!("heuristic      {}", args.heuristic);
     }
@@ -39,11 +75,10 @@ pub(super) fn run(args: ReportArgs) {
     println!("junctions      {}", stats.junctions);
     println!("loops          {}", stats.loops);
     println!("corridor       {:.1}", stats.corridor_length());
-    let solution = report.solution;
     println!("solution share {:.1}%", 100.0 * ratio(solution.cells, stats.open));
     println!("solution turns {}", solution.turns);
     println!("branches       {}", solution.branches);
-    if let Some(difficulty) = rate(&maze, start, goal) {
+    if let Some(difficulty) = difficulty {
         println!("difficulty     {difficulty}");
     }
 }

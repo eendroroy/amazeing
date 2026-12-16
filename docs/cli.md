@@ -18,15 +18,24 @@ amazeing [OPTIONS] <COMMAND>
 | `generate` | no | Write a new maze file |
 | `report` | no | Solve a maze file and print statistics |
 | `export` | no | Draw a maze as SVG, PNG or GIF |
+| `list` | no | List the shapes, generators, solvers or themes, with what each is |
 | `help` | no | Show help; `amazeing <command> --help` also works |
 
 `-h`/`--help` and `-V`/`--version` are also available.
 
-## Option for every command
+## Options for every command
 
 | Option | Meaning |
 |---|---|
 | `-C`, `--colors <FILE>` | Colour scheme file (TOML); in the app it is offered as the theme `custom`, and `export` draws with it |
+| `-q`, `--quiet` | Print no notes on standard error, and no `seed` and `difficulty` lines after `generate`; errors still show |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Done; the window closed normally |
+| 2 | Refused: a bad option or value, a file that cannot be read or written, a grid or method that cannot be used, or a solver that found no route. The reason is on standard error |
 
 ## Open the app
 
@@ -131,6 +140,7 @@ these measures.
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | Open cells to join (required) |
 | `--solver <NAME>` | Solver (default `dfs`) |
 | `--heuristic <NAME>` | Heuristic for a solver that uses one (default `auto`); see [Heuristics](algorithms.md#heuristics) |
+| `--json` | Print one JSON object instead: `solver`, `path_cells`, `shortest`, `cells_visited`, `time_ms`, `open_cells`, `dead_ends`, `junctions`, `loops`, `corridor`, `solution_share` (percent), `solution_turns`, `branches`, and when they apply `heuristic`, `preparing_ms`, `route_cost`, `cheapest_cost` and `difficulty` (`level`, `score`) |
 
 A solver that uses a heuristic also prints its name and, for `landmarks`, how long making it ready took. That is not part
 of the time, which is a second solve that reuses it. A heuristic that may overestimate on the maze's shape gets a note on standard error.
@@ -138,6 +148,24 @@ of the time, which is a second solve that reuses it. A heuristic that may overes
 ```sh
 amazeing report hex.maze --start 0,0 --goal 40,60 --solver bfs
 amazeing report hex.maze --start 0,0 --goal 40,60 --solver a-star --heuristic landmarks
+amazeing report hex.maze --start 0,0 --goal 40,60 --json
+```
+
+## `list`
+
+Prints one kind of item a line: its name as the options take it, its group, and what it is.
+
+| Argument | Meaning |
+|---|---|
+| `shapes` | Cell shapes with their family |
+| `generators` | Generators with their group and the kind of maze they make, and whether they need a goal |
+| `solvers` | Solvers with their group and what they find |
+| `themes` | Built-in themes, light or dark |
+| `--json` | Print a JSON array of objects with `name`, `family`, `group` or `tone`, and `about` where there is one |
+
+```sh
+amazeing list generators
+amazeing list shapes --json
 ```
 
 ## `export`

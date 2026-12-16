@@ -7,8 +7,8 @@ mod conversions;
 // A browser has no command line; only the shared choices are used there.
 #[cfg_attr(target_arch = "wasm32", allow(unused_imports))]
 pub(crate) use args::{
-    AmazeingArgs, ArgCommand, ArgEffect, ArgHeuristic, ArgWeightDirection, BuildArgs, ExportArgs, GenerateArgs, Paper,
-    ReportArgs, SheetArgs, SolveArgs, SolveCoordinate, outline_of,
+    AmazeingArgs, ArgCommand, ArgEffect, ArgHeuristic, ArgWeightDirection, BuildArgs, ExportArgs, GenerateArgs,
+    ListArgs, ListKind, Paper, ReportArgs, SheetArgs, SolveArgs, SolveCoordinate, outline_of,
 };
 #[cfg(test)]
 pub(crate) use colors::light_example;

@@ -46,7 +46,7 @@ pub(super) fn names() -> impl Iterator<Item = &'static str> {
 }
 
 /// Every built-in theme with its colours, read once.
-pub(super) fn all() -> &'static [(&'static str, ColorScheme)] {
+pub(crate) fn all() -> &'static [(&'static str, ColorScheme)] {
     static ALL: std::sync::OnceLock<Vec<(&'static str, ColorScheme)>> = std::sync::OnceLock::new();
     ALL.get_or_init(|| names().filter_map(|name| Some((name, bundled(name)?))).collect())
 }

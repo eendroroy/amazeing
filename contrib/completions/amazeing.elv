@@ -20,6 +20,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing'= {
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
             cand -V 'Print version'
@@ -29,6 +31,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand generate 'Write a new maze file, without opening a window'
             cand report 'Solve a maze file and print statistics, without opening a window'
             cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
+            cand list 'List the shapes, generators, solvers or themes, with what each is'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;build'= {
@@ -49,6 +52,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --watch 'Watch the maze being made'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
         }
@@ -61,6 +66,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --colors 'Color file (.toml) path'
             cand --watch 'Watch the run'
             cand --stats 'Open the statistics window'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
         }
@@ -85,6 +92,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --solution 'Add pages with each maze''s route from start to goal after the mazes of a .pdf output'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
         }
@@ -95,6 +104,9 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --heuristic 'Heuristic for a solver that uses one'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
+            cand --json 'Print JSON: one object with every figure'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
         }
@@ -113,8 +125,19 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --thin-walls 'Draw passages as cells and walls as lines between them'
             cand --no-seam-marks 'Leave out the bars that mark passages across a wrapped grid''s joined edges'
             cand --solution 'Add pages with each maze''s route from start to goal after the mazes of a .pdf output'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
             cand -h 'Print help (see more with ''--help'')'
             cand --help 'Print help (see more with ''--help'')'
+        }
+        &'amazeing;list'= {
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand --json 'Print JSON: an array of objects'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
+            cand -h 'Print help'
+            cand --help 'Print help'
         }
         &'amazeing;help'= {
             cand build 'Open the window on Build'
@@ -122,6 +145,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand generate 'Write a new maze file, without opening a window'
             cand report 'Solve a maze file and print statistics, without opening a window'
             cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
+            cand list 'List the shapes, generators, solvers or themes, with what each is'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;help;build'= {
@@ -133,6 +157,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;help;report'= {
         }
         &'amazeing;help;export'= {
+        }
+        &'amazeing;help;list'= {
         }
         &'amazeing;help;help'= {
         }

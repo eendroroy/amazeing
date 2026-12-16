@@ -33,7 +33,7 @@ mod session;
 mod settings;
 mod status;
 mod storage;
-mod themes;
+pub(crate) mod themes;
 mod view_panel;
 mod viewport;
 

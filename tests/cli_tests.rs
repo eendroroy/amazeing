@@ -325,3 +325,39 @@ fn printable_sheets_lay_out_a_set_of_mazes_and_their_solutions() {
         );
     }
 }
+
+#[test]
+fn list_prints_each_kind_as_text_or_json() {
+    let folder = Folder::new("list");
+    for kind in ["shapes", "generators", "solvers", "themes"] {
+        let out = folder.run(&["list", kind]);
+        assert!(out.status.success(), "{kind}: {}", text(&out.stderr));
+        assert!(text(&out.stdout).lines().count() > 3, "{kind}");
+        let json = folder.run(&["list", kind, "--json"]);
+        let read: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+        assert!(
+            read.as_array()
+                .is_some_and(|items| items.iter().all(|item| item["name"].is_string())),
+            "{kind}"
+        );
+    }
+    assert!(text(&folder.run(&["list", "generators"]).stdout).contains("Long corridors"));
+    assert_eq!(folder.run(&["list", "colours"]).status.code(), Some(2));
+}
+
+#[test]
+fn quiet_leaves_out_the_seed_and_report_json_holds_every_figure() {
+    let folder = Folder::new("quiet");
+    let made = folder.run(&["-q", "generate", "--rows", "9", "--cols", "9", "--seed", "4", "-o", "m.maze"]);
+    assert!(made.status.success(), "{}", text(&made.stderr));
+    assert_eq!((text(&made.stdout), text(&made.stderr)), (String::new(), String::new()));
+    let (start, goal) = ends(&folder.read("m.maze"));
+    let out = folder.run(&["report", "m.maze", "--start", &start, "--goal", &goal, "--json"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let read: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    for key in ["path_cells", "shortest", "cells_visited", "open_cells", "dead_ends", "solution_share"] {
+        assert!(read[key].is_number(), "{key} in {read}");
+    }
+    let missing = folder.run(&["report", "nope.maze", "--start", "0,0", "--goal", "1,1"]);
+    assert_eq!(missing.status.code(), Some(2), "a refusal exits with 2");
+}

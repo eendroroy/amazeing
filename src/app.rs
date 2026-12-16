@@ -7,6 +7,8 @@ mod export;
 #[cfg(not(target_arch = "wasm32"))]
 mod generate;
 #[cfg(not(target_arch = "wasm32"))]
+mod list;
+#[cfg(not(target_arch = "wasm32"))]
 mod pdf;
 #[cfg(not(target_arch = "wasm32"))]
 mod report;
@@ -30,12 +32,14 @@ pub fn run() {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run() {
     let args = AmazeingArgs::parse();
+    common::set_quiet(args.quiet);
     match args.command.clone() {
         Some(ArgCommand::Build(command)) => window::build(&args, command),
         Some(ArgCommand::Solve(command)) => window::solve(&args, command),
         Some(ArgCommand::Generate(command)) => generate::run(command),
         Some(ArgCommand::Report(command)) => report::run(command),
         Some(ArgCommand::Export(command)) => export::run(&args, command),
+        Some(ArgCommand::List(command)) => list::run(command),
         None => window::open(&args),
     }
 }
