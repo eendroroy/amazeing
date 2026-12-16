@@ -3,7 +3,7 @@
 [Specs index](README.md) · [Requirements](requirements.md) · [User journeys and stories](user-stories.md)
 
 This document says how the app's window is laid out, how each part looks and behaves, and how that changes between a
-desktop, a tablet and a phone. It describes the app as of version 0.14.7 in the
+desktop, a tablet and a phone. It describes the app as of version 0.15.0 in the
 [changelog](../../CHANGELOG.md). The [app guide](../gui.md) tells a user what each setting does; this document
 gives the rules a change to the interface must keep. Rules have IDs (`UI-…`) so tests, reviews and requirements can
 point at them.
