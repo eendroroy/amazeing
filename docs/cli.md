@@ -19,6 +19,7 @@ amazeing [OPTIONS] <COMMAND>
 | `report` | no | Solve a maze file and print statistics |
 | `export` | no | Draw a maze as SVG, PNG or GIF |
 | `list` | no | List the shapes, generators, solvers or themes, with what each is |
+| `theme-preview` | no | Draw a theme preview as SVG |
 | `help` | no | Show help; `amazeing <command> --help` also works |
 
 `-h`/`--help` and `-V`/`--version` are also available.
@@ -166,6 +167,26 @@ Prints one kind of item a line: its name as the options take it, its group, and 
 ```sh
 amazeing list generators
 amazeing list shapes --json
+```
+
+## `theme-preview`
+
+Draws a theme preview as SVG: the sample maze `small-square-loops-31x31` solved, part way through a search and as a
+heatmap, with every colour key named below. Prints each file written.
+
+| Option | Meaning |
+|---|---|
+| `FILE` | A scheme file to preview, named by its file name; without it, every built-in theme |
+| `-o`, `--output <PATH>` | With `FILE`, the SVG to write; without it, the folder. Default: `docs/images/themes/` |
+| `--here` | Write into the current folder instead; not with `--output` |
+
+Folders are made when missing. A file that cannot be read or is not a valid scheme is refused, as with `--colors`.
+
+```sh
+amazeing theme-preview                               # every built-in theme -> docs/images/themes/<name>.svg
+amazeing theme-preview -o out/themes                 # every built-in theme -> out/themes/<name>.svg
+amazeing theme-preview my.toml --here                # -> ./my.svg
+amazeing theme-preview my.toml -o previews/mine.svg
 ```
 
 ## `export`

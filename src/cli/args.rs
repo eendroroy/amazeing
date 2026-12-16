@@ -59,6 +59,24 @@ pub enum ArgCommand {
     Export(ExportArgs),
     /// List the shapes, generators, solvers or themes, with what each is
     List(ListArgs),
+    /// Draw a theme preview as SVG, without opening a window
+    ThemePreview(ThemePreviewArgs),
+}
+
+/// `theme-preview`: one scheme file, or every built-in theme.
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct ThemePreviewArgs {
+    /// A scheme file to preview; every built-in theme when left out
+    #[clap(value_name = "FILE")]
+    pub file: Option<PathBuf>,
+
+    /// With FILE, the SVG to write; without it, the folder [default: docs/images/themes]
+    #[clap(short, long, value_name = "PATH")]
+    pub output: Option<PathBuf>,
+
+    /// Write into the current folder instead
+    #[clap(long, conflicts_with = "output")]
+    pub here: bool,
 }
 
 /// What `list` shows.
@@ -535,6 +553,25 @@ mod tests {
         assert!(parse(&["build", "--watch"]).is_err());
         assert!(parse(&["build", "--routes", "11"]).is_err());
         assert!(matches!(command(&["build", "--routes", "10"]), ArgCommand::Build(_)));
+    }
+
+    #[test]
+    fn theme_preview_takes_one_file_and_an_output_or_here() {
+        let ArgCommand::ThemePreview(all) = command(&["theme-preview"]) else {
+            panic!("theme-preview")
+        };
+        assert_eq!((all.file, all.output, all.here), (None, None, false));
+        let ArgCommand::ThemePreview(one) = command(&["theme-preview", "my.toml", "-o", "out/mine.svg"]) else {
+            panic!("theme-preview")
+        };
+        assert_eq!(one.file, Some(PathBuf::from("my.toml")));
+        assert_eq!(one.output, Some(PathBuf::from("out/mine.svg")));
+        let ArgCommand::ThemePreview(here) = command(&["theme-preview", "--here"]) else {
+            panic!("theme-preview")
+        };
+        assert!(here.here);
+        assert!(parse(&["theme-preview", "my.toml", "--here", "-o", "x.svg"]).is_err());
+        assert!(parse(&["theme-preview", "a.toml", "b.toml"]).is_err());
     }
 
     #[test]

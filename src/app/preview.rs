@@ -1,42 +1,22 @@
-//! Draws a preview of every built-in theme for `docs/themes.md`.
+//! `amazeing theme-preview`: a preview of a theme as SVG, for `docs/themes.md`.
 //!
 //! Each preview is a mock, not a screenshot: the sample maze `small-square-loops-31x31` solved, part
-//! way through a search and as a heatmap, with every colour key of the theme named below. Keys a theme
+//! way through a search and as a heatmap, with every colour key of the theme named below. Keys a scheme
 //! leaves out show their default.
-//!
-//! Run from the repository root, for every theme or only those named:
-//!
-//! ```sh
-//! cargo run --example theme_previews [NAME ...]
-//! ```
 
-use amazeing::maze::random::Random;
-use amazeing::maze::{Maze, OPEN, Terrain, UnitShape};
+use super::common::exit_with;
+use crate::cli::{ColorScheme, ThemePreviewArgs};
+use crate::file::parse_maze;
+use crate::maze::random::Random;
+use crate::maze::{Maze, OPEN, Terrain};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-const SCHEMES: &str = "assets/scheme";
-const MAZE: &str = "assets/maze/included/small-square-loops-31x31.maze";
+/// The sample maze every preview draws, built in so the command works anywhere.
+const MAZE: &str = include_str!("../../assets/maze/included/small-square-loops-31x31.maze");
+/// Where previews go unless told otherwise.
 const OUT: &str = "docs/images/themes";
-
-/// Every colour key, in the order the legend shows them. Each built-in theme sets all of them.
-const KEYS: [&str; 14] = [
-    "bg",
-    "block",
-    "open",
-    "perimeter",
-    "path",
-    "source",
-    "destination",
-    "traversed",
-    "visiting",
-    "visiting_peak",
-    "mud",
-    "water",
-    "heat_low",
-    "heat_high",
-];
 
 /// How much of mud's or water's own colour shows through a run's mark on it, as the app draws it.
 const GROUND_SHOWS: f32 = 90.0 / 255.0;
@@ -50,68 +30,64 @@ const FONT: &str = r#"font-family="Helvetica, Arial, sans-serif""#;
 
 type Cell = (usize, usize);
 
-fn main() {
-    let mut names: Vec<String> = std::env::args().skip(1).collect();
-    if names.is_empty() {
-        names = std::fs::read_dir(SCHEMES)
-            .expect("run from the repository root")
-            .filter_map(|entry| entry.ok()?.path().file_stem()?.to_str().map(str::to_owned))
-            .collect();
-        names.sort();
-    }
-    let maze = read_maze(Path::new(MAZE));
+/// Writes the preview of `FILE`, or of every built-in theme, and prints each path written.
+pub(super) fn run(args: ThemePreviewArgs) {
+    let maze = parse_maze(MAZE).unwrap_or_else(|message| exit_with(&message));
     let run = Run::new(&maze);
-    std::fs::create_dir_all(OUT).expect("the output folder can be made");
-    for name in names {
-        let text = std::fs::read_to_string(Path::new(SCHEMES).join(format!("{name}.toml")))
-            .unwrap_or_else(|error| panic!("no theme {name}: {error}"));
-        let colours = read_scheme(&text);
-        let out = Path::new(OUT).join(format!("{name}.svg"));
-        std::fs::write(&out, draw(&name, &colours, &maze, &run)).expect("the preview can be written");
+    let previews: Vec<(String, ColorScheme, PathBuf)> = match &args.file {
+        Some(file) => {
+            let scheme = ColorScheme::load(file).unwrap_or_else(|message| exit_with(&message));
+            let name = file
+                .file_stem()
+                .map_or_else(|| "theme".into(), |stem| stem.to_string_lossy().into_owned());
+            let out = match (&args.output, args.here) {
+                (_, true) => PathBuf::from(format!("{name}.svg")),
+                (Some(path), false) => path.clone(),
+                (None, false) => Path::new(OUT).join(format!("{name}.svg")),
+            };
+            vec![(name, scheme, out)]
+        }
+        None => {
+            let folder = match (&args.output, args.here) {
+                (_, true) => PathBuf::from("."),
+                (Some(path), false) => path.clone(),
+                (None, false) => PathBuf::from(OUT),
+            };
+            crate::gui::themes::all()
+                .iter()
+                .map(|(name, scheme)| ((*name).to_owned(), scheme.clone(), folder.join(format!("{name}.svg"))))
+                .collect()
+        }
+    };
+    for (name, scheme, out) in previews {
+        if let Some(folder) = out.parent().filter(|folder| !folder.as_os_str().is_empty()) {
+            std::fs::create_dir_all(folder)
+                .unwrap_or_else(|error| exit_with(&format!("could not make folder '{}': {error}", folder.display())));
+        }
+        std::fs::write(&out, draw(&name, &scheme, &maze, &run))
+            .unwrap_or_else(|error| exit_with(&format!("could not write '{}': {error}", out.display())));
         println!("{}", out.display());
     }
 }
 
-/// A `.maze` file: the shape's name, then one row of cell values per line, with `2` for mud and `3`
-/// for water.
-fn read_maze(path: &Path) -> Maze {
-    let text = std::fs::read_to_string(path).expect("the sample maze is there");
-    let rows: Vec<Vec<i8>> = text
-        .lines()
-        .skip(1)
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| {
-            line.split_whitespace()
-                .map(|value| value.parse().expect("a cell value"))
-                .collect()
-        })
-        .collect();
-    let data = rows
-        .iter()
-        .map(|row| row.iter().map(|&value| value.min(OPEN)).collect())
-        .collect();
-    let mut maze = Maze::from(UnitShape::Square, data);
-    for (r, row) in rows.iter().enumerate() {
-        for (c, &value) in row.iter().enumerate() {
-            match value {
-                2 => maze.set_terrain(r, c, Terrain::Mud),
-                3 => maze.set_terrain(r, c, Terrain::Water),
-                _ => {}
-            }
-        }
-    }
-    maze
-}
-
-/// The theme's colours by key without the `color_` prefix.
-fn read_scheme(text: &str) -> HashMap<&'static str, u32> {
-    let table: toml::Table = toml::from_str(text).expect("a valid scheme file");
-    KEYS.iter()
-        .map(|&key| {
-            let value = table.get(&format!("color_{key}")).and_then(toml::Value::as_integer);
-            (key, value.unwrap_or_else(|| panic!("the scheme has no color_{key}")) as u32)
-        })
-        .collect()
+/// Every colour key without the `color_` prefix, in the order the legend shows them.
+fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 14] {
+    [
+        ("bg", scheme.color_bg),
+        ("block", scheme.color_block),
+        ("open", scheme.color_open),
+        ("perimeter", scheme.color_perimeter),
+        ("path", scheme.color_path),
+        ("source", scheme.color_source),
+        ("destination", scheme.color_destination),
+        ("traversed", scheme.color_traversed),
+        ("visiting", scheme.color_visiting),
+        ("visiting_peak", scheme.color_visiting_peak),
+        ("mud", scheme.color_mud),
+        ("water", scheme.color_water),
+        ("heat_low", scheme.color_heat_low),
+        ("heat_high", scheme.color_heat_high),
+    ]
 }
 
 /// A breadth-first search from the first open cell: the order cells are reached, how far each is,
@@ -209,8 +185,9 @@ fn hex(colour: u32) -> String {
     format!("#{colour:06x}")
 }
 
-fn draw(name: &str, colours: &HashMap<&str, u32>, maze: &Maze, run: &Run) -> String {
-    let colour = |key: &str| colours[key];
+fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
+    let colours = colours(scheme);
+    let colour = |key: &str| colours.iter().find(|(name, _)| *name == key).map_or(0, |(_, value)| *value);
     let (rows, cols) = (maze.rows(), maze.cols());
     // A search stopped part way: the cells it has finished, those waiting, and the newest of those.
     let (done, waiting) = (run.order.len() * 45 / 100, run.order.len() * 52 / 100);
@@ -320,7 +297,7 @@ fn draw(name: &str, colours: &HashMap<&str, u32>, maze: &Maze, run: &Run) -> Str
         svg.push_str("</g>");
     }
     let swatch = (width - PAD * 2.0 - 6.0 * 10.0) / 7.0;
-    for (index, key) in KEYS.iter().enumerate() {
+    for (index, (key, _)) in colours.iter().enumerate() {
         let (row, column) = (index / 7, index % 7);
         let x = PAD + column as f32 * (swatch + 10.0);
         let y = legend_top + row as f32 * 62.0;
@@ -342,4 +319,22 @@ fn text(svg: &mut String, x: f32, y: f32, value: &str, size: u32, fill: &str, an
         svg,
         r#"<text x="{x}" y="{y}" {FONT} font-size="{size}" font-weight="{weight}" fill="{fill}" text-anchor="{anchor}">{value}</text>"#
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The checked-in previews are what the command draws, so they never drift from the themes.
+    #[test]
+    fn built_in_previews_match_the_checked_in_pictures() {
+        let maze = parse_maze(MAZE).unwrap();
+        let run = Run::new(&maze);
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join(OUT);
+        for (name, scheme) in crate::gui::themes::all() {
+            let drawn = draw(name, scheme, &maze, &run);
+            let kept = std::fs::read_to_string(folder.join(format!("{name}.svg"))).unwrap();
+            assert!(drawn == kept, "{name}.svg is out of date; run `cargo themes`");
+        }
+    }
 }

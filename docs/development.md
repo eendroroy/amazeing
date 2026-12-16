@@ -38,7 +38,6 @@ everything else is internal.
 | `assets/scheme/` | The bundled themes, one TOML file each |
 | `assets/maze/` | Sample mazes; see [their README](../assets/maze/README.md) |
 | `contrib/completions/` | Committed shell completions |
-| `examples/` | `theme_previews`, which draws the theme previews in `docs/images/themes/` |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
 | `scripts/` | `check.sh`: the CI checks, run locally |
@@ -162,7 +161,7 @@ and check that both give the same result, so a new row is covered at once.
    test checks that exactly those are light.
 3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
-4. Draw its preview with `cargo themes NAME`, which writes `docs/images/themes/NAME.svg`, and
+4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/images/themes/`, and
    add the picture and a row for the theme to [Themes](themes.md#built-in-themes).
 
 ## Adding a sample maze

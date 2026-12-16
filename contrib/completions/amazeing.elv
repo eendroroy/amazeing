@@ -32,6 +32,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand report 'Solve a maze file and print statistics, without opening a window'
             cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
             cand list 'List the shapes, generators, solvers or themes, with what each is'
+            cand theme-preview 'Draw a theme preview as SVG, without opening a window'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;build'= {
@@ -139,6 +140,17 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -h 'Print help'
             cand --help 'Print help'
         }
+        &'amazeing;theme-preview'= {
+            cand -o 'With FILE, the SVG to write; without it, the folder [default: docs/images/themes]'
+            cand --output 'With FILE, the SVG to write; without it, the folder [default: docs/images/themes]'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand --here 'Write into the current folder instead'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
+            cand -h 'Print help'
+            cand --help 'Print help'
+        }
         &'amazeing;help'= {
             cand build 'Open the window on Build'
             cand solve 'Open the window on Solve'
@@ -146,6 +158,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand report 'Solve a maze file and print statistics, without opening a window'
             cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
             cand list 'List the shapes, generators, solvers or themes, with what each is'
+            cand theme-preview 'Draw a theme preview as SVG, without opening a window'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;help;build'= {
@@ -159,6 +172,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;help;export'= {
         }
         &'amazeing;help;list'= {
+        }
+        &'amazeing;help;theme-preview'= {
         }
         &'amazeing;help;help'= {
         }

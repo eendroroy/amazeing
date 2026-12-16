@@ -22,7 +22,7 @@ Each picture is a mock that shows every colour a theme sets, on the library maze
 the route found (**Solved**), a search stopped part way, with visited cells, the frontier and its newest cells
 (**Searching**), and the heatmap's gradient, here by distance from the start (**Heatmap**). Mud and water are
 scattered over the maze, the route too; where a mark lies on them, their colour shows through it, as in the app.
-Below them every colour key is named with its value. The pictures come from `cargo themes`.
+Below them every colour key is named with its value. The pictures come from `amazeing theme-preview` (`cargo themes` in the repository).
 
 ### Dark themes
 
@@ -253,6 +253,11 @@ Load one with `--colors`, as with any custom scheme:
 amazeing --colors assets/scheme/grayscale.toml
 amazeing --colors assets/scheme/yellow-biased.toml assets/maze/included/demo-square-ring-5x5.maze
 ```
+
+Preview a scheme as SVG, in the same form as the previews above, with `amazeing theme-preview my.toml --here`. Run
+`amazeing theme-preview` from the repository to redraw every built-in preview in `docs/images/themes/`; the
+single-hue examples are redrawn one at a time, as `amazeing theme-preview assets/scheme/grayscale.toml`. See
+[`theme-preview`](cli.md#theme-preview).
 
 Custom schemes loaded with `--colors` are not checked against the rules. To add a built-in theme, see
 [Adding a theme](development.md#adding-a-theme).

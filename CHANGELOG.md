@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`theme-preview`** command: draws a theme preview as SVG, for one scheme file or every built-in theme, into
+  `docs/images/themes/`, a folder given with `-o`, or the current folder with `--here`.
+
+### Removed
+
+- The `theme_previews` example; `theme-preview` replaces it.
+
 ## 0.14.6
 
 ### Added

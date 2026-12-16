@@ -20,6 +20,11 @@ impl Folder {
             .unwrap()
     }
 
+    /// A copy of a bundled scheme, for tests that need a valid file.
+    fn read_scheme(&self) -> String {
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/scheme/ocean-night.toml")).unwrap()
+    }
+
     fn read(&self, name: &str) -> String {
         std::fs::read_to_string(self.0.join(name)).unwrap()
     }
@@ -360,4 +365,37 @@ fn quiet_leaves_out_the_seed_and_report_json_holds_every_figure() {
     }
     let missing = folder.run(&["report", "nope.maze", "--start", "0,0", "--goal", "1,1"]);
     assert_eq!(missing.status.code(), Some(2), "a refusal exits with 2");
+}
+
+#[test]
+fn theme_preview_draws_every_built_in_theme_or_one_file() {
+    let folder = Folder::new("theme-preview");
+    let all = folder.run(&["theme-preview", "-o", "themes"]);
+    assert!(all.status.success());
+    let written: Vec<String> = text(&all.stdout).lines().map(str::to_owned).collect();
+    assert_eq!(written.len(), 21);
+    assert!(written.iter().all(|path| path.starts_with("themes/") && path.ends_with(".svg")));
+    assert!(folder.read("themes/twilight-aurora.svg").starts_with("<svg"));
+
+    let scheme = folder.read_scheme();
+    std::fs::write(folder.0.join("my.toml"), scheme).unwrap();
+    let default = folder.run(&["theme-preview", "my.toml"]);
+    assert_eq!(text(&default.stdout).trim(), "docs/images/themes/my.svg");
+    assert!(folder.read("docs/images/themes/my.svg").contains(">my</text>"));
+    assert!(folder.run(&["theme-preview", "my.toml", "--here"]).status.success());
+    assert!(folder.read("my.svg").starts_with("<svg"));
+    assert!(folder.run(&["theme-preview", "my.toml", "-o", "a/b.svg"]).status.success());
+    assert!(folder.read("a/b.svg").starts_with("<svg"));
+
+    std::fs::write(folder.0.join("broken.toml"), "color_bg = \"x\"\n").unwrap();
+    for refused in [
+        &["theme-preview", "broken.toml"][..],
+        &["theme-preview", "missing.toml"],
+        &["theme-preview", "ocean-night"],
+        &["theme-preview", "my.toml", "--here", "-o", "x.svg"],
+    ] {
+        let out = folder.run(refused);
+        assert_eq!(out.status.code(), Some(2), "{refused:?}");
+        assert!(!out.stderr.is_empty(), "{refused:?}");
+    }
 }
