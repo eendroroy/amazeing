@@ -20,7 +20,9 @@ mod stats;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use blank::middle_cell;
 pub(crate) use blank::start_cell;
-pub(crate) use blank::{blank_maze, wrapped_blank};
+#[cfg(test)]
+pub(crate) use blank::wrapped_blank;
+pub(crate) use blank::{blank_maze, stacked_blank};
 pub(crate) use catalog::{generator_groups, solver_groups};
 pub(crate) use difficulty::{Difficulty, Level, TRIES, rate, seek};
 #[cfg(not(target_arch = "wasm32"))]

@@ -97,8 +97,11 @@ impl Play {
     /// a quarter turn down), if one lies within 80 degrees of it.
     pub(crate) fn step_toward(&mut self, maze: &Maze, angle: f32) -> bool {
         let here = self.position();
+        // A stair has no heading on the page; it is taken on its own key.
+        let stair = maze.stair_from(here);
         let best = here
             .neighbours_open_iter(maze, &maze.unit_shape)
+            .filter(|&next| Some(next) != stair)
             .map(|next| {
                 let heading = self.centres.heading(here, next);
                 let off = (heading - angle).rem_euclid(TAU);
@@ -107,6 +110,11 @@ impl Play {
             .filter(|&(_, off)| off <= REACH)
             .min_by(|a, b| a.1.total_cmp(&b.1));
         best.is_some_and(|(next, _)| self.step_to(maze, next))
+    }
+
+    /// Takes the stair the player stands on, to the other floor.
+    pub(crate) fn climb(&mut self, maze: &Maze) -> bool {
+        maze.stair_from(self.position()).is_some_and(|other| self.step_to(maze, other))
     }
 
     /// The next cell of a shortest route from where the player stands; counts as a hint.
@@ -243,6 +251,7 @@ mod tests {
                 braid: 0,
                 sparse: 0,
                 weave: 0,
+                stairs: 1,
                 terrain: 0,
                 mix: 50,
                 seed: 3,

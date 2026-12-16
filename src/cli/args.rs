@@ -81,6 +81,14 @@ pub struct BuildArgs {
     #[clap(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
     pub weave: Option<u8>,
 
+    /// Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)
+    #[clap(long, value_parser = clap::value_parser!(u8).range(1..=8))]
+    pub floors: Option<u8>,
+
+    /// Stairs between each floor and the next
+    #[clap(long, value_parser = clap::value_parser!(u8).range(1..=20))]
+    pub stairs: Option<u8>,
+
     /// Rows of the area to cover
     #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]
     pub rows: Option<u32>,
@@ -156,6 +164,14 @@ pub struct GenerateArgs {
     /// Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)
     #[clap(long, value_name = "PERCENT", default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=100))]
     pub weave: u8,
+
+    /// Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)
+    #[clap(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=8))]
+    pub floors: u8,
+
+    /// Stairs between each floor and the next
+    #[clap(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=20))]
+    pub stairs: u8,
 
     /// Rows of the area to cover
     #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]

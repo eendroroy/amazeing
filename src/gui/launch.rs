@@ -25,6 +25,8 @@ pub(crate) struct Build {
     pub(crate) shape: Option<UnitShape>,
     pub(crate) wrap: Option<crate::maze::Wrap>,
     pub(crate) weave: Option<u8>,
+    pub(crate) floors: Option<u8>,
+    pub(crate) stairs: Option<u8>,
     pub(crate) rows: Option<usize>,
     pub(crate) cols: Option<usize>,
     pub(crate) generator: Option<GeneratorKind>,
@@ -60,6 +62,8 @@ impl App {
         self.forms.create.shape = build.shape.unwrap_or(self.forms.create.shape);
         self.forms.create.wrap = build.wrap.unwrap_or(self.forms.create.wrap);
         self.forms.create.weave = build.weave.unwrap_or(self.forms.create.weave);
+        self.forms.create.floors = build.floors.unwrap_or(self.forms.create.floors);
+        self.forms.create.stairs = build.stairs.unwrap_or(self.forms.create.stairs);
         self.forms.create.rows = build.rows.unwrap_or(self.forms.create.rows);
         self.forms.create.cols = build.cols.unwrap_or(self.forms.create.cols);
         self.forms.create.generator = build.generator.unwrap_or(self.forms.create.generator);

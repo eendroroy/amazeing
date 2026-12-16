@@ -21,7 +21,7 @@ const WATCHED: &str = "…";
 const WATCHED_HINT: &str = "Shown when this solver's run ends";
 
 /// What makes one blank grid differ from another.
-pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize, crate::maze::Wrap);
+pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize, crate::maze::Wrap, usize);
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -281,6 +281,7 @@ impl App {
             self.forms.create.mask.trim().to_owned(),
             self.forms.create.mask_data.as_ref().map_or(0, Vec::len),
             self.forms.create.wrap_here(),
+            self.forms.create.floors_here(),
         )
     }
 
@@ -404,8 +405,15 @@ impl App {
         let create = &self.forms.create;
         let plain = create.mask.trim().is_empty()
             && create.mask_data.is_none()
-            && crate::engine::wrapped_blank(create.shape, create.rows, create.cols, create.wrap_here(), 1.0)
-                .is_ok_and(|blank| session.canvas.maze.data == blank.data);
+            && crate::engine::stacked_blank(
+                create.shape,
+                create.rows,
+                create.cols,
+                create.wrap_here(),
+                create.floors_here(),
+                1.0,
+            )
+            .is_ok_and(|blank| session.canvas.maze.data == blank.data);
         let code = plain.then(|| {
             let starts: Vec<_> = session.selection.sources.iter().map(|node| (node.row, node.col)).collect();
             let goal = session.selection.destination.map(|node| (node.row, node.col));
@@ -541,7 +549,7 @@ impl App {
         let shape = self
             .session
             .as_ref()
-            .map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap(), s.canvas.maze.is_woven()));
+            .map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap(), s.canvas.maze.has_shortcuts()));
         let mut changed = self.forms.solve.solver_ui(ui, shape);
         let mut removed = None;
         for (index, contender) in self.forms.compare.iter_mut().enumerate() {

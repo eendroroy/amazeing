@@ -38,6 +38,7 @@ Each story reads: *As a …, I want …, so that …*. Acceptance criteria use *
 - [US-32. Weave passages over and under](stories/US-32-weave-passages-over-and-under.md)
 - [US-33. Print a worksheet](stories/US-33-print-a-worksheet.md)
 - [US-34. Use the app without a mouse or motion](stories/US-34-use-the-app-without-a-mouse-or-motion.md)
+- [US-35. Climb a maze of floors](stories/US-35-climb-a-maze-of-floors.md)
 
 ### Drawing
 

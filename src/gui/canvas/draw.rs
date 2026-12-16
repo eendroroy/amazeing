@@ -55,6 +55,17 @@ impl Canvas {
         }
     }
 
+    /// A triangle at both ends of each stair, a colour per stair, pointing toward the floor it
+    /// leads to, so the two ends can be matched.
+    pub(super) fn draw_stairs(&self, painter: &egui::Painter, origin: Pos2) {
+        for mark in crate::geometry::centres::stair_marks(&self.maze, &self.polygons) {
+            let rgb = crate::geometry::centres::pair_color(mark.pair);
+            let paint = Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
+            let points = mark.points.iter().map(|&point| self.to_screen(origin, point)).collect();
+            painter.add(egui::Shape::convex_polygon(points, paint, egui::Stroke::NONE));
+        }
+    }
+
     /// Lines across the sides of each bridge that face the tunnel under it, when walls are blocks.
     pub(super) fn draw_bridges(&self, painter: &egui::Painter, origin: Pos2) {
         if self.thin.is_some() {

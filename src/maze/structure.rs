@@ -13,6 +13,8 @@ pub struct Maze {
     pub settings: BTreeMap<String, String>,
     /// Bridges, by (row, column), and the way the tunnel under each runs.
     crossings: BTreeMap<(usize, usize), crate::maze::weave::Axis>,
+    /// Stairs, by the (row, column) of their lower end; the upper end is one floor further down.
+    stairs: std::collections::BTreeSet<(usize, usize)>,
 }
 
 impl Maze {
@@ -57,6 +59,14 @@ impl Maze {
         &mut self.crossings
     }
 
+    pub(crate) fn stairs_set(&self) -> &std::collections::BTreeSet<(usize, usize)> {
+        &self.stairs
+    }
+
+    pub(crate) fn stairs_mut(&mut self) -> &mut std::collections::BTreeSet<(usize, usize)> {
+        &mut self.stairs
+    }
+
     /// `node` as this maze makes it, so its steps cross the maze's joined edges.
     pub fn own(&self, node: Node) -> Node {
         self.factory().at(node.row, node.col).unwrap_or(node)
@@ -79,6 +89,7 @@ impl Maze {
             terrain: Vec::new(),
             settings: BTreeMap::new(),
             crossings: BTreeMap::new(),
+            stairs: Default::default(),
         }
     }
     pub fn new_void(unit_shape: UnitShape, rows: usize, cols: usize) -> Self {
@@ -92,6 +103,7 @@ impl Maze {
             terrain: Vec::new(),
             settings: BTreeMap::new(),
             crossings: BTreeMap::new(),
+            stairs: Default::default(),
         }
     }
 

@@ -5,6 +5,7 @@ pub mod cycles;
 mod estimates;
 pub mod extra;
 pub mod fillers;
+pub mod floors;
 pub mod generator;
 pub(crate) mod helper;
 pub mod heuristics;

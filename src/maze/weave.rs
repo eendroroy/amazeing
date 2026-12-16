@@ -113,10 +113,11 @@ impl Maze {
         Some(to)
     }
 
-    /// The cells a step from `node` can reach, open or not, tunnels taken.
+    /// The cells a step from `node` can reach, open or not, tunnels taken; stairs only while open.
     pub fn linked(&self, node: Node) -> impl Iterator<Item = Node> + '_ {
         node.neighbours_iter(&self.unit_shape)
             .filter_map(move |next| self.step_through(node, next))
+            .chain(self.stair_from(node))
     }
 
     /// The bridges as the file keeps them: `row,col` and `a` or `d`, split by `/`.

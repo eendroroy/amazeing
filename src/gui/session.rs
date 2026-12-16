@@ -158,9 +158,10 @@ impl Session {
         rows: usize,
         cols: usize,
         wrap: crate::maze::Wrap,
+        floors: usize,
         scheme: &ColorScheme,
     ) -> Result<Self, String> {
-        let maze = crate::engine::wrapped_blank(shape, rows, cols, wrap, 1.0)?;
+        let maze = crate::engine::stacked_blank(shape, rows, cols, wrap, floors, 1.0)?;
         Ok(Self::new(Canvas::new(maze, scheme), None, true))
     }
 
@@ -794,6 +795,7 @@ mod tests {
             braid: 0,
             sparse: 0,
             weave: 0,
+            stairs: 1,
             terrain: 0,
             mix: 50,
             seed: 5,

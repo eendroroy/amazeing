@@ -7,7 +7,7 @@
 use super::forms::{CreateForm, MAX_ALTERNATES, MAX_SIDE};
 use super::{App, Discard};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
-use crate::engine::{GeneratorKind, wrapped_blank};
+use crate::engine::{GeneratorKind, stacked_blank};
 use crate::maze::{UnitShape, Wrap};
 use clap::ValueEnum;
 use eframe::egui;
@@ -43,6 +43,8 @@ pub(super) struct MazeCode {
     terrain: u8,
     wrap: Wrap,
     weave: u8,
+    floors: u8,
+    stairs: u8,
     /// None draws a new seed.
     seed: Option<u32>,
     pub(super) starts: Vec<Cell>,
@@ -67,6 +69,8 @@ impl MazeCode {
         form.terrain = self.terrain;
         form.wrap = self.wrap;
         form.weave = self.weave;
+        form.floors = self.floors;
+        form.stairs = self.stairs;
         form.mask.clear();
         form.mask_data = None;
         form.keep_seed = self.seed.is_some();
@@ -124,7 +128,7 @@ impl App {
             ui.strong("Maze code");
             ui.weak(
                 "shape; rows x columns; method; then any of seed= start=row,col goal=row,col heuristic= \
-                 jumble= weighting= mix= loops= braid= routes= sparse= terrain= wrap= weave=",
+                 jumble= weighting= mix= loops= braid= routes= sparse= terrain= wrap= weave= floors= stairs=",
             );
             if current.is_empty() {
                 ui.weak("This maze has no code: it was opened, drawn or changed by hand. Type one to make a maze.");
@@ -236,6 +240,9 @@ pub(super) fn encode(form: &CreateForm, starts: &[Cell], goal: Option<Cell>) -> 
     add("terrain", form.terrain.to_string(), form.terrain != usual.terrain);
     add("wrap", form.wrap_here().to_string(), form.wrap_here() != Wrap::None);
     add("weave", form.weave_here().to_string(), form.weave_here() != 0);
+    let floors = form.floors_here();
+    add("floors", floors.to_string(), floors > 1);
+    add("stairs", form.stairs.to_string(), floors > 1 && form.stairs != usual.stairs);
     parts.join(";")
 }
 
@@ -298,6 +305,8 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
         terrain: usual.terrain,
         wrap: Wrap::None,
         weave: 0,
+        floors: 1,
+        stairs: usual.stairs,
         seed: None,
         starts: vec![],
         goal: None,
@@ -315,8 +324,22 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
     if let Some(&(_, value)) = settings.iter().find(|(key, _)| *key == "wrap") {
         code.wrap = Wrap::from_str(value, true).map_err(|_| format!("“{value}” is not a value for wrap."))?;
     }
+    // And the floors, which stack the grid.
+    if let Some(&(_, value)) = settings.iter().find(|(key, _)| *key == "floors") {
+        let most = crate::maze::floors::MOST_FLOORS;
+        code.floors = value
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=most).contains(n))
+            .ok_or_else(|| format!("“{value}” is not a value for floors: 1 to {most}."))? as u8;
+    }
     let blank =
-        wrapped_blank(shape, rows, cols, code.wrap, 1.0).map_err(|refusal| format!("Cannot wrap: {refusal}."))?;
+        stacked_blank(shape, rows, cols, code.wrap, usize::from(code.floors), 1.0).map_err(|refusal| {
+            match code.floors {
+                1 => format!("Cannot wrap: {refusal}."),
+                _ => format!("Cannot stack floors: {refusal}."),
+            }
+        })?;
     let grid = (blank.rows(), blank.cols());
     for (key, value) in settings {
         let bad = || format!("“{value}” is not a value for {key}.");
@@ -337,7 +360,8 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
             "routes" => code.alternates = number(MAX_ALTERNATES.into())? as u8,
             "sparse" => code.sparse = number(100)? as u8,
             "terrain" => code.terrain = number(50)? as u8,
-            "wrap" => {}
+            "wrap" | "floors" => {}
+            "stairs" => code.stairs = number(20)?.max(1) as u8,
             "weave" if !crate::maze::weave::allows(code.shape, code.wrap) => {
                 return Err("Only flat square grids weave.".to_owned());
             }

@@ -92,9 +92,19 @@ struct Preset {
     /// Share of straight passages woven under; missing from presets saved before it.
     #[serde(default)]
     weave: u8,
+    /// Floors of new grids; missing from presets saved before them, and for one.
+    #[serde(default = "one")]
+    floors: u8,
+    /// Stairs between each floor and the next; missing from presets saved before them.
+    #[serde(default = "one")]
+    stairs: u8,
     /// The mask image itself, in hexadecimal, so a preset is complete on its own.
     #[serde(default)]
     mask_png: Option<String>,
+}
+
+fn one() -> u8 {
+    1
 }
 
 fn default_wall_width() -> f32 {
@@ -218,6 +228,8 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         difficulty: create.difficulty.as_ref().map(name_of),
         wrap: (create.wrap != crate::maze::Wrap::None).then(|| name_of(&create.wrap)),
         weave: create.weave,
+        floors: create.floors,
+        stairs: create.stairs,
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
     write_bytes(path, text.as_bytes()).map_err(|e| format!("could not save '{}': {e}", path.display()))
@@ -260,6 +272,8 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
             .map_err(invalid)?
             .unwrap_or_default(),
         weave: preset.weave.min(100),
+        floors: preset.floors.clamp(1, crate::maze::floors::MOST_FLOORS as u8),
+        stairs: preset.stairs.clamp(1, 20),
     };
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,

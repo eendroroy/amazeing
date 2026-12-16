@@ -268,6 +268,8 @@ impl Node {
         // Tunnels lead under bridges to the cell beyond.
         self.neighbours_iter(unit_shape)
             .filter_map(move |next| maze.step_through(self, next))
+            // Stairs lead to the same place on the next floor.
+            .chain(maze.stair_from(self))
             .filter(move |node| maze[*node] == OPEN)
     }
 

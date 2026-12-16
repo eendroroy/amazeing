@@ -103,3 +103,24 @@ pub(crate) fn middle_cell(maze: &Maze) -> Option<Node> {
         .min_by_key(|&(r, c)| r.abs_diff(row).pow(2) + c.abs_diff(col).pow(2))
         .and_then(|(r, c)| maze.factory().at(r, c))
 }
+
+/// An empty grid of `floors` floors of `rows` by `cols`, stacked top to bottom, each split from
+/// the next by a row outside the maze; one floor is [`wrapped_blank`].
+pub(crate) fn stacked_blank(
+    shape: UnitShape,
+    rows: usize,
+    cols: usize,
+    wrap: Wrap,
+    floors: usize,
+    zoom: f32,
+) -> Result<Maze, String> {
+    if floors <= 1 {
+        return wrapped_blank(shape, rows, cols, wrap, zoom);
+    }
+    if let Some(refusal) = crate::maze::floors::refusal(shape, wrap, floors) {
+        return Err(refusal);
+    }
+    let mut maze = wrapped_blank(shape, crate::maze::floors::stacked_rows(shape, rows, floors), cols, wrap, zoom)?;
+    maze.set_floors(floors);
+    Ok(maze)
+}

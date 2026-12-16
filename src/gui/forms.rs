@@ -145,6 +145,10 @@ pub(super) struct CreateForm {
     pub(super) wrap: Wrap,
     /// Percentage of straight passages a tunnel is laid under, on flat square grids.
     pub(super) weave: u8,
+    /// Floors of new grids, stacked and joined by stairs.
+    pub(super) floors: u8,
+    /// Stairs between each floor and the next.
+    pub(super) stairs: u8,
 }
 
 impl Default for CreateForm {
@@ -170,6 +174,8 @@ impl Default for CreateForm {
             mask_data: None,
             difficulty: None,
             wrap: Wrap::None,
+            floors: 1,
+            stairs: 1,
         }
     }
 }
@@ -185,6 +191,7 @@ impl CreateForm {
             braid: self.braid,
             sparse: self.sparse,
             weave: self.weave_here(),
+            stairs: self.stairs,
             terrain: self.terrain,
             mix: self.mix,
             seed: self.seed,
@@ -245,6 +252,26 @@ impl CreateForm {
             }
         });
         self.wrap_ui(ui);
+        self.floors_ui(ui);
+    }
+
+    /// How many floors to stack and how many stairs join each to the next.
+    fn floors_ui(&mut self, ui: &mut egui::Ui) {
+        let stacks = crate::maze::floors::allows(self.shape, self.wrap_here());
+        let most = crate::maze::floors::MOST_FLOORS as u8;
+        ui.horizontal(|ui| {
+            ui.add_enabled(stacks, egui::DragValue::new(&mut self.floors).range(1..=most))
+                .on_hover_text("Stacks this many mazes of the size above, one under the other, joined by stairs")
+                .on_disabled_hover_text("Flat square and hexagon grids have floors");
+            ui.label("Floors");
+        });
+        if stacks && self.floors > 1 {
+            ui.horizontal(|ui| {
+                ui.add(egui::DragValue::new(&mut self.stairs).range(1..=20))
+                    .on_hover_text("Stairs between each floor and the next; more than one makes loops");
+                ui.label("Stairs per floor");
+            });
+        }
     }
 
     /// Which edges of the grid join, for the shapes that can.
@@ -274,6 +301,15 @@ impl CreateForm {
     /// Which edges of a new grid join: none for a shape that cannot wrap.
     pub(super) fn wrap_here(&self) -> Wrap {
         if Wrap::allows(self.shape) { self.wrap } else { Wrap::None }
+    }
+
+    /// The floors of new mazes: one where the grid cannot stack.
+    pub(super) fn floors_here(&self) -> usize {
+        if crate::maze::floors::allows(self.shape, self.wrap_here()) {
+            usize::from(self.floors.max(1))
+        } else {
+            1
+        }
     }
 
     /// The weave for new mazes: none where the grid cannot weave.
@@ -651,13 +687,13 @@ fn unsafe_note(ui: &mut egui::Ui, heuristic: &ArgHeuristic, shape: UnitShape, wr
 }
 
 /// The shape as the heuristic notes name it, with its joined edges and tunnels.
-fn ground(shape: UnitShape, wrap: Wrap, woven: bool) -> String {
+fn ground(shape: UnitShape, wrap: Wrap, shortcuts: bool) -> String {
     let joined = match wrap {
         Wrap::None => shape.to_string(),
         Wrap::Horizontal => format!("{shape} wrapped left to right"),
         Wrap::Both => format!("{shape} wrapped both ways"),
     };
-    if woven { format!("{joined} with tunnels") } else { joined }
+    if shortcuts { format!("{joined} with tunnels or stairs") } else { joined }
 }
 
 #[cfg(test)]

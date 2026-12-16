@@ -46,6 +46,8 @@ made, as **Generate** does; with fewer, the window waits for you to pick them.
 | `--shape <NAME>` | Cell shape; without it the last one used |
 | `--wrap <WRAP>` | `none`, `horizontal` (left and right edges join: a cylinder) or `both` (a torus), for square, hexagon and triangle grids; without it the last one used. See [wrapped grids](algorithms.md#wrapped-grids) |
 | `--weave <PERCENT>` | 0 to 100: lay tunnels under about that share of the places where one fits, on a flat square grid; without it the last one used. See [weave crossings](algorithms.md#weave-crossings) |
+| `--floors <N>` | 1 to 8: stack that many floors joined by stairs, on a flat square or hexagon grid; without it the last one used. See [floors](algorithms.md#floors) |
+| `--stairs <N>` | 1 to 20 stairs between each floor and the next; without it the last one used |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 |
 | `--generator <NAME>` | `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk` ([limits](algorithms.md#generators)) |
 | `--seed <N>` | Repeat a maze: the same seed and settings give the same result |
@@ -97,6 +99,8 @@ goal, such as `a-star`, is made with `build`. A `.pdf` output is a [printable sh
 | `--shape <NAME>` | Cell shape (default `square`); for `circular` the smaller of rows and cols is about the width |
 | `--wrap <WRAP>` | `none` (default), `horizontal` (left and right edges join: a cylinder) or `both` (a torus); square, hexagon and triangle grids, at least 4 columns, and on a torus at least 4 rows, a whole number of the shape's row pattern (2 for hexagons, 4 for triangle rows as laid out). See [wrapped grids](algorithms.md#wrapped-grids) |
 | `--weave <PERCENT>` | 0 (default) to 100: lay tunnels under about that share of the places where one fits, so passages cross; flat square grids only, refused otherwise. See [weave crossings](algorithms.md#weave-crossings) |
+| `--floors <N>` | 1 (default) to 8: stack that many floors of `--rows` by `--cols`, joined by stairs; flat square and hexagon grids only, refused otherwise, as are generators that need a plain grid. See [floors](algorithms.md#floors) |
+| `--stairs <N>` | 1 (default) to 20 stairs between each floor and the next; more make loops |
 | `--generator <NAME>` | Generator (default `dfs`) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
 | `--difficulty <LEVEL>` | `easy`, `medium`, `hard` or `expert`: try up to 32 seeds, from `--seed` on, for a maze of that [difficulty](algorithms.md#difficulty), walked from the middle to the farthest cell; prints `difficulty <SCORE> (<LEVEL>)` after the seed, and a note on standard error when no seed reached it |
@@ -213,7 +217,8 @@ The first line may carry settings after the name, as `name=value` words; they ar
 `wrap=horizontal` or `wrap=both` makes a square, hexagon or triangle grid [wrap](algorithms.md#wrapped-grids), as
 `square wrap=both`; a value that is unknown or does not fit the shape and size opens the grid flat.
 `weave=4,7a/9,2d` lists the [bridges](algorithms.md#weave-crossings) of a square grid; ones that do not fit are left
-out. No other setting has a meaning yet. Each further line is a row of cells separated by spaces:
+out. `floors=3` stacks the rows into three [floors](algorithms.md#floors), and
+`stairs=2,5/13,11` lists their stairs. No other setting has a meaning yet. Each further line is a row of cells separated by spaces:
 `1` open, `0` blocked, `-1` outside the maze. `2` (mud) and `3` (water) are open cells that cost 5 and 10 to
 enter; see [weighted terrain](terrain.md).
 

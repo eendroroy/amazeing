@@ -2,7 +2,7 @@
 
 use crate::cli::ColorScheme;
 use crate::engine::Heat;
-use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, Stub, bridge_sides, pair_color, seam_stubs};
+use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, Stub, bridge_sides, pair_color, seam_stubs, stair_marks};
 use crate::geometry::walls::{WALL_WIDTH, maze_walls, outlines};
 use crate::geometry::{Point, corner_samples, factory_for, perimeter_inset, rounded};
 use crate::maze::{BLOCK, Maze, Node, OPEN, Terrain};
@@ -155,6 +155,10 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
                 (cell * BRIDGE_WIDTH).max(1.0)
             );
         }
+    }
+    for mark in stair_marks(maze, &polygons) {
+        let points: Vec<String> = mark.points.iter().map(|(x, y)| format!("{x:.2},{y:.2}")).collect();
+        let _ = writeln!(svg, "<polygon points=\"{}\" fill=\"#{:06x}\"/>", points.join(" "), pair_color(mark.pair));
     }
     let stubs = if seam_marks { seam_stubs(maze, &polygons) } else { vec![] };
     for Stub { pair, from, to } in stubs {

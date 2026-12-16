@@ -81,7 +81,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__build)
-            opts="-C -h --shape --wrap --weave --rows --cols --generator --seed --start --goal --routes --watch --colors --help"
+            opts="-C -h --shape --wrap --weave --floors --stairs --rows --cols --generator --seed --start --goal --routes --watch --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -96,6 +96,14 @@ _amazeing() {
                     return 0
                     ;;
                 --weave)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --floors)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --stairs)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
@@ -201,7 +209,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -h --output --shape --wrap --weave --rows --cols --generator --seed --difficulty --count --paper --per-page --solution --colors --help"
+            opts="-o -C -h --output --shape --wrap --weave --floors --stairs --rows --cols --generator --seed --difficulty --count --paper --per-page --solution --colors --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -224,6 +232,14 @@ _amazeing() {
                     return 0
                     ;;
                 --weave)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --floors)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --stairs)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

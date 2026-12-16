@@ -60,6 +60,27 @@ step. The bridge and the tunnel do not meet.
   (down), split by `/`: `square weave=4,7a/9,2d`. Old files open unchanged, and bridges on another shape, on the
   edge, or malformed are left out.
 
+## Floors
+
+A flat square or hexagon maze can have up to 8 **floors**: mazes of one size stacked in one grid, the first at the
+top, each split from the next by a row outside the maze. A **stair** joins a cell to the cell at the same place on
+the next floor, as one step.
+
+- Each floor is carved on its own by the chosen generator, from the source or, on a floor without one, from the
+  cell at the same place as the first source. Generators that need a plain grid or a goal are refused. A hexagon
+  floor gets an odd number of rows, so every floor lies the same way.
+- After any weave, `stairs` (default 1) are laid between each floor and the next on cells open on both, away from
+  the ends, bridges and each other. One stair per floor keeps a maze without loops without them; each further one
+  is a loop. Loops, braid, sparse and terrain follow and never close a stair.
+- Solvers, play, hints and the effects take stairs with no change of their own. A stair joins cells a floor apart,
+  so as with weave only `dijkstra`, `auto`, `geometric` and `landmarks` stay safe. Players take a stair with its own
+  key, never by an arrow.
+- Both ends of a stair carry a triangle in one colour per stair, pointing toward the floor it leads to, in the
+  window and in SVG, PNG and GIF exports.
+- The maze file keeps `floors=N` and the stairs as `stairs=row,col` of each end on the upper floor of the pair,
+  split by `/`: `square floors=3 stairs=2,5/13,11`. Floors that do not fit the rows, shape or edges count as one, and
+  stairs without a floor below are left out.
+
 ## Generators
 
 | Name | Alias | Texture or method | Limits |

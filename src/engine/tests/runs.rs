@@ -102,6 +102,7 @@ fn every_algorithm_runs_on(shape: UnitShape) {
             braid: 0,
             sparse: 0,
             weave: 0,
+            stairs: 1,
             terrain: 10,
             mix: 50,
             seed: 5,

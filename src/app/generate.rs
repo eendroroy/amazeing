@@ -3,7 +3,7 @@ use crate::app::sheet::{Entry, Layout, sheets};
 use crate::cli::GenerateArgs;
 use crate::engine::{
     DEFAULT_WEIGHT, GenerateOptions, SolveOptions, SolverKind, TRIES, farthest_from, generate_maze, middle_cell, seek,
-    solve_maze, wrapped_blank,
+    solve_maze, stacked_blank,
 };
 use crate::file::{dump_maze_to_file, write_atomically};
 use crate::gui::maze_code::printed;
@@ -26,7 +26,11 @@ pub(super) fn run(args: GenerateArgs) {
         }
     }
     let seed = args.seed.unwrap_or_else(Random::fresh_seed);
-    let blank = wrapped_blank(args.shape, args.rows as usize, args.cols as usize, args.wrap, 1.0)
+    let floors = usize::from(args.floors);
+    if let Some(refusal) = crate::maze::floors::refusal(args.shape, args.wrap, floors) {
+        exit_with(&format!("--floors {floors}: {refusal}"));
+    }
+    let blank = stacked_blank(args.shape, args.rows as usize, args.cols as usize, args.wrap, floors, 1.0)
         .unwrap_or_else(|refusal| exit_with(&format!("--wrap {}: {refusal}", args.wrap)));
     let Some(source) = middle_cell(&blank) else {
         exit_with("the grid is too small to hold a maze");
@@ -56,6 +60,7 @@ pub(super) fn run(args: GenerateArgs) {
         braid: 0,
         sparse: 0,
         weave: args.weave,
+        stairs: args.stairs,
         terrain: 0,
         mix: 50,
         seed,

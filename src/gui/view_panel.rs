@@ -67,6 +67,11 @@ impl App {
             .show_unindented(ui, |ui| self.effects_section(ui))
             .header_response
             .on_hover_text("Shown while a run is watched, and not while comparing solvers");
+        if self.session.as_ref().is_some_and(|s| s.canvas.maze.floors() > 1) {
+            ui.add_space(6.0);
+            heading(ui, "Floors");
+            self.floors_section(ui);
+        }
         ui.add_space(6.0);
         heading(ui, "Walls");
         self.walls_section(ui);
@@ -174,6 +179,28 @@ impl App {
         if let Some(name) = picked {
             self.set_theme(&name);
         }
+    }
+
+    /// Every floor at once, or one with the floor below it ghosted.
+    fn floors_section(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &mut self.session else { return };
+        let floors = session.canvas.maze.floors();
+        let mut shown = session.canvas.floor();
+        let title = |floor: Option<usize>| match floor {
+            None => "All floors".to_owned(),
+            Some(floor) => format!("Floor {}", floor + 1),
+        };
+        egui::ComboBox::from_id_salt("floor shown")
+            .selected_text(title(shown))
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut shown, None, title(None));
+                for floor in 0..floors {
+                    ui.selectable_value(&mut shown, Some(floor), title(Some(floor)));
+                }
+            })
+            .response
+            .on_hover_text("Show one floor, the floor below it faint underneath (Page Up and Page Down), or all");
+        session.canvas.show_floor(shown);
     }
 
     fn walls_section(&mut self, ui: &mut egui::Ui) {

@@ -99,6 +99,11 @@ const FLASH_REACH: f32 = 30.0;
 /// Room left between a cell's neighbours and that ring once it settles, in points.
 const RING_GAP: f32 = 1.5;
 
+/// The most cells of the floor below that are ghosted over the floor shown.
+const GHOST_CELLS: usize = 40_000;
+/// How strongly the floor below shows through.
+const GHOST_ALPHA: f32 = 0.3;
+
 /// A maze laid out for drawing, with the current pan and zoom.
 pub(super) struct Canvas {
     pub(super) maze: Maze,
@@ -119,6 +124,8 @@ pub(super) struct Canvas {
     view: Viewport,
     /// Keeps the maze fitted to the window until the user pans or zooms.
     follow_fit: bool,
+    /// The one floor shown of a maze of floors, the one below it ghosted; none shows them all.
+    floor: Option<usize>,
     /// The maze drawn in maze coordinates, kept until its cells come or go.
     world: Option<Painted>,
     /// The mesh last drawn, reused while nothing moves.
@@ -257,6 +264,7 @@ impl Canvas {
             hit_grid,
             view: Viewport { scale: 1.0, offset: Vec2::ZERO },
             follow_fit: true,
+            floor: None,
             world: None,
             mesh: None,
             thin: None,
@@ -751,6 +759,97 @@ impl Canvas {
         self.follow_fit = true;
     }
 
+    /// The floor shown alone, if one is.
+    pub(super) fn floor(&self) -> Option<usize> {
+        self.floor.filter(|&floor| floor < self.maze.floors() && self.maze.floors() > 1)
+    }
+
+    /// Shows only `floor`, fitted to the window, or every floor; a maze of one floor shows it all.
+    pub(super) fn show_floor(&mut self, floor: Option<usize>) {
+        let floor = floor.filter(|&floor| floor < self.maze.floors() && self.maze.floors() > 1);
+        if floor != self.floor() {
+            self.floor = floor;
+            self.follow_fit = true;
+        }
+    }
+
+    /// The part of the maze in view, in maze units: one floor's cells, or the whole maze.
+    fn focus(&self) -> Rect {
+        let whole = Rect::from_min_size(Pos2::ZERO, self.size);
+        let Some(floor) = self.floor() else { return whole };
+        let cols = self.maze.cols();
+        let points = self
+            .maze
+            .floor_rows(floor)
+            .flat_map(|row| (0..cols).map(move |col| row * cols + col))
+            .flat_map(|index| self.polygons[index].iter());
+        let mut rect = Rect::NOTHING;
+        for &(x, y) in points {
+            rect.extend_with(egui::pos2(x, y));
+        }
+        if rect.is_positive() { rect } else { whole }
+    }
+
+    /// How far the same cell lies from one floor to the next, in maze units.
+    fn floor_step(&self) -> Vec2 {
+        let cols = self.maze.cols();
+        let band = self.maze.floor_band();
+        let (a, b) = (0, band * cols);
+        match (self.centres.get(a), self.centres.get(b)) {
+            (Some(a), Some(b)) => vec2(b.0 - a.0, b.1 - a.1),
+            _ => Vec2::ZERO,
+        }
+    }
+
+    /// Covers every floor but the one shown, and lays the open cells of the floor below it in
+    /// the stack faintly over it.
+    fn draw_floor(&self, painter: &egui::Painter, area: Rect, floor: usize) {
+        let origin = area.min;
+        let focus = self.focus();
+        let shown = Rect::from_min_max(
+            self.to_screen(origin, (focus.min.x, focus.min.y)),
+            self.to_screen(origin, (focus.max.x, focus.max.y)),
+        );
+        let background = color(self.scheme.color_bg);
+        painter.rect_filled(Rect::from_min_max(area.min, egui::pos2(area.max.x, shown.min.y)), 0.0, background);
+        painter.rect_filled(Rect::from_min_max(egui::pos2(area.min.x, shown.max.y), area.max), 0.0, background);
+        painter.rect_filled(
+            Rect::from_min_max(egui::pos2(area.min.x, shown.min.y), egui::pos2(shown.min.x, shown.max.y)),
+            0.0,
+            background,
+        );
+        painter.rect_filled(
+            Rect::from_min_max(egui::pos2(shown.max.x, shown.min.y), egui::pos2(area.max.x, shown.max.y)),
+            0.0,
+            background,
+        );
+        let Some(below) = floor.checked_sub(1) else { return };
+        let cols = self.maze.cols();
+        let rows = self.maze.floor_rows(below);
+        if rows.len() * cols > GHOST_CELLS {
+            return;
+        }
+        let step = self.floor_step();
+        let ghost = color(self.scheme.color_open).gamma_multiply(GHOST_ALPHA);
+        let mut mesh = Mesh::default();
+        for row in rows {
+            for col in 0..cols {
+                if self.maze.data[row][col] != OPEN {
+                    continue;
+                }
+                let corners = &self.shapes[row * cols + col];
+                let first = mesh.vertices.len() as u32;
+                for &(x, y) in corners {
+                    mesh.colored_vertex(self.to_screen(origin, (x + step.x, y + step.y)), ghost);
+                }
+                for corner in 1..corners.len().saturating_sub(1) as u32 {
+                    mesh.add_triangle(first, first + corner, first + corner + 1);
+                }
+            }
+        }
+        painter.with_clip_rect(shown.intersect(area)).add(Shape::mesh(mesh));
+    }
+
     #[cfg(test)]
     pub(super) fn scale(&self) -> f32 {
         self.view.scale
@@ -804,19 +903,39 @@ impl Canvas {
     fn cell_at(&self, point: Point) -> Option<(usize, usize)> {
         let index = self.hit_grid.query(point, |i| self.polygons[i].as_slice())?;
         let (row, col) = (index / self.maze.cols(), index % self.maze.cols());
-        matches!(self.maze.data[row][col], OPEN | BLOCK).then_some((row, col))
+        let on_floor = self.floor().is_none_or(|floor| self.maze.floor_rows(floor).contains(&row));
+        (on_floor && matches!(self.maze.data[row][col], OPEN | BLOCK)).then_some((row, col))
     }
 
     /// What a screen reader says of the canvas: the maze's shape and size, and where its ends are.
     pub(super) fn describe(&self, pins: &[(Node, Pin)]) -> String {
         let (rows, cols) = (self.maze.rows(), self.maze.cols());
-        let mut said = format!("Maze, {} grid, {rows} rows by {cols} columns", self.maze.unit_shape);
+        let floors = self.maze.floors();
+        let mut said = match floors {
+            1 => format!("Maze, {} grid, {rows} rows by {cols} columns", self.maze.unit_shape),
+            _ => format!(
+                "Maze, {} grid, {floors} floors of {} rows by {cols} columns",
+                self.maze.unit_shape,
+                self.maze.floor_height()
+            ),
+        };
+        if let Some(floor) = self.floor() {
+            said.push_str(&format!(", floor {} shown", floor + 1));
+        }
         for &(node, pin) in pins {
             let name = match pin {
                 Pin::Start => "start",
                 Pin::Goal => "goal",
             };
-            said.push_str(&format!(", {name} at row {}, column {}", node.row, node.col));
+            match floors {
+                1 => said.push_str(&format!(", {name} at row {}, column {}", node.row, node.col)),
+                _ => said.push_str(&format!(
+                    ", {name} on floor {} at row {}, column {}",
+                    self.maze.floor_of(node) + 1,
+                    node.row % self.maze.floor_band(),
+                    node.col
+                )),
+            }
         }
         said
     }
@@ -828,10 +947,12 @@ impl Canvas {
         let described = self.describe(&options.pins);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &described));
         // No room at all unless a video is being framed.
-        let fitted = match options.margin {
-            Some(margin) => Viewport::fit_with_margin(self.size, area.size(), margin),
-            None => Viewport::fit(self.size, area.size()),
+        let focus = self.focus();
+        let mut fitted = match options.margin {
+            Some(margin) => Viewport::fit_with_margin(focus.size(), area.size(), margin),
+            None => Viewport::fit(focus.size(), area.size()),
         };
+        fitted.offset -= focus.min.to_vec2() * fitted.scale;
         if self.follow_fit {
             self.view = fitted;
         }
@@ -881,6 +1002,10 @@ impl Canvas {
             painter.add(Shape::Mesh(walls));
         }
         self.draw_bridges(&painter, area.min);
+        self.draw_stairs(&painter, area.min);
+        if let Some(floor) = self.floor() {
+            self.draw_floor(&painter, area, floor);
+        }
         if options.seam_marks {
             self.draw_seam_stubs(&painter, area.min);
         }

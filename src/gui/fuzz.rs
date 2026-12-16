@@ -104,8 +104,21 @@ fn mangle_file(text: &str, random: &mut Random) -> String {
             lines[at] = cells.join(" ");
         }
         4 => {
-            let settings =
-                ["seed=x", "seed=-1", "=", "a=", "sites=0", "rings=99999", "wrap=both", "wrap=horizontal", "wrap=x"];
+            let settings = [
+                "seed=x",
+                "seed=-1",
+                "=",
+                "a=",
+                "sites=0",
+                "rings=99999",
+                "wrap=both",
+                "wrap=horizontal",
+                "wrap=x",
+                "floors=2",
+                "floors=3 stairs=0,0/1,1/99,99",
+                "floors=99",
+                "stairs=0,0/x",
+            ];
             lines[0] = format!("{} {}", lines[0], settings[random.below(settings.len())]);
         }
         5 => lines.truncate(random.below(lines.len() + 1)),
@@ -163,6 +176,11 @@ fn random_maze_codes_are_refused_or_make_a_maze() {
         "wrap=horizontal",
         "wrap=none",
         "wrap=torus",
+        "floors=2",
+        "floors=8",
+        "floors=9",
+        "stairs=3",
+        "stairs=0",
     ];
     for round in 0..300u32 {
         let shape = shapes[random.below(shapes.len())];

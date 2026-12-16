@@ -93,6 +93,9 @@ presets and recording file names keep too.
    **Torus** all four, so passages leave one edge and come back at the other ([wrapped grids](algorithms.md#wrapped-grids)).
    Each passage across an edge has a short coloured bar on both sides; the two bars of one colour are its two ends.
    A size that cannot wrap is refused with a message, and generators that need a flat grid are greyed out.
+   **Floors**, on flat square and hexagon grids, stacks that many mazes of the size above, one under the other,
+   joined by **Stairs per floor** ([floors](algorithms.md#floors)). Methods that need a plain grid or a goal are greyed
+   out for more than one floor.
 2. Choose a **Method**. The list is grouped, and those that cannot work on the grid are greyed, with the reason:
 
    | Generator | Extra settings (indented under the generator in **Method**) |
@@ -159,6 +162,8 @@ those options that differ from their defaults and that the method uses:
 | `loops=`, `braid=`, `routes=`, `sparse=`, `terrain=` | Extra loops, braid, alternate routes, sparse, terrain |
 | `wrap=` | `horizontal` or `both`, for a [wrapped grid](algorithms.md#wrapped-grids); read before `start=` and `goal=`, which count the cells of the wrapped grid |
 | `weave=` | 0 to 100, for [weave crossings](algorithms.md#weave-crossings) on a flat square grid |
+| `floors=` | 1 to 8, for [floors](algorithms.md#floors) on a flat square or hexagon grid; read before the ends |
+| `stairs=` | 1 to 20 stairs between each floor and the next |
 
 **Copy** puts it on the clipboard to share. Edit it and **Update** appears; it or `Enter` makes the maze the code
 describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline, drawn walls, or edits since it
@@ -252,6 +257,8 @@ goal; the Solve form gives way to the game until you stop.
 - **Hint** (`H`) lights the next cell of a shortest route from where you stand; each hint counts as 5 moves.
 - **Fog** (`F`) hides all but where you have been, the cells next to it, and the goal.
 - **Again** (`N`) starts over from the start; **Stop** (`Esc`) ends the game.
+- On a maze of [floors](algorithms.md#floors), `Enter` takes the stair you stand on; the arrows never do. While one
+  floor is shown, the view follows you to the other floor.
 
 The panel shows the time, your moves, the shortest route, hints and a **Score**: the shortest route over your moves
 plus hints, 100% for a perfect walk. A maze with a [maze code](#maze-code) keeps its best result (higher score, then
@@ -347,6 +354,9 @@ The view panel holds these, in four sections:
   value. Closed, the section's title shows the chosen theme's strip and name. The 19 dark built-in themes come first under **Dark**, then the 2 light ones under
   **Light**; `custom`, when you start with `--colors`, leads its group. With a light theme the panels and menus turn
   light too. [Themes](themes.md) shows each one.
+- **Floors**, on a maze of floors, shows **All floors** or one floor (`Page Down` and `Page Up` step through them,
+  back to all past the first): it fills the canvas, the others are hidden, and the open cells of the floor below it
+  in the stack show faintly over it. Only that floor's cells can be picked.
 - **Walls ▸ Perimeter** draws the maze's border.
 - **Walls ▸ Seam marks** shows or hides the coloured bars that pair up passages across a [wrapped grid](algorithms.md#wrapped-grids)'s edges; it is off for a flat grid, shown by default, kept in presets, and the SVG, PNG and GIF exports follow it.
 - **Walls ▸ Thin walls** draws passages as cells grown until they meet and walls as lines between them, in the
@@ -438,6 +448,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | Drag (right or middle drag with a drawing tool) | Pan |
 | Scroll or pinch | Zoom |
 | `0` | Fit the maze to the window |
+| `Page Down`, `Page Up` | Show the next floor, the one before, or all (a maze of floors) |
 | `V` | Show or hide the view panel |
 | `S`, `G`, `O`, `W`, `M`, `A`, `E` | Pick a [tool](#tools) |
 | `Shift`+click with Start | Set the goal |
@@ -453,5 +464,6 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 | `Ctrl`/`Cmd`+`Z`, with `Shift` | Undo, redo |
 | Arrows or `W` `A` `S` `D` while playing | Step towards that side |
 | `H`, `F`, `N`, `Esc` while playing | Hint, fog, again, stop |
+| `Enter` while playing | Take the stair you stand on |
 
 Shortcuts are ignored while you type in a text box. While playing, only the play keys work.

@@ -39,6 +39,11 @@
   readers through AccessKit (now built in), with run results and errors announced; **Reduce motion** turns every
   effect off and is remembered.
 
+- **Floors**: flat square and hexagon mazes stack up to 8 floors joined by stairs (`--floors`, `--stairs`, Build
+  ▸ Maze, maze code and presets); stair ends are marked in matching colours, View ▸ **Floors** shows one floor with
+  the one below ghosted (`Page Up`/`Page Down`), and `Enter` takes a stair in play. Files keep `floors=` and
+  `stairs=`.
+
 ### Changed
 
 - **Large mazes**: the canvas draws only the cells in sight, and keeps thin walls between frames, so panning a

@@ -153,6 +153,9 @@ impl App {
         if let Some(angle) = ui.input(direction) {
             self.play_step(|play, maze| play.step_toward(maze, angle));
         }
+        if pressed(egui::Key::Enter) {
+            self.play_step(|play, maze| play.climb(maze));
+        }
     }
 
     /// A click or tap on a cell next to the player steps there.
@@ -169,6 +172,13 @@ impl App {
         };
         if !step(&mut game.play, &session.canvas.maze) {
             return;
+        }
+        // One floor shown follows the player up and down the stairs.
+        if let Some(session) = &mut self.session
+            && session.canvas.floor().is_some()
+        {
+            let floor = session.canvas.maze.floor_of(game.play.position());
+            session.canvas.show_floor(Some(floor));
         }
         game.hint = None;
         if game.play.won() {

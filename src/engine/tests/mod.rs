@@ -9,6 +9,7 @@ use clap::ValueEnum;
 mod generating;
 mod runs;
 mod solving;
+mod stacking;
 mod weaving;
 mod wrapping;
 
@@ -33,6 +34,7 @@ fn generate_options(generator: GeneratorKind) -> GenerateOptions {
         braid: 0,
         sparse: 0,
         weave: 0,
+        stairs: 1,
         terrain: 0,
         mix: 50,
         seed: 1,

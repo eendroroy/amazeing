@@ -38,6 +38,8 @@ _arguments "${_arguments_options[@]}" : \
 horizontal\:"The left and right edges join\: a cylinder"
 both\:"Left to right and top to bottom\: a torus"))' \
 '--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)]:PERCENT:_default' \
+'--floors=[Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)]:FLOORS:_default' \
+'--stairs=[Stairs between each floor and the next]:STAIRS:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
@@ -84,6 +86,8 @@ _arguments "${_arguments_options[@]}" : \
 horizontal\:"The left and right edges join\: a cylinder"
 both\:"Left to right and top to bottom\: a torus"))' \
 '--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)]:PERCENT:_default' \
+'--floors=[Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)]:FLOORS:_default' \
+'--stairs=[Stairs between each floor and the next]:STAIRS:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
 '--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \

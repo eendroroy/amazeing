@@ -526,7 +526,7 @@ fn lanes_gif(
     style: &Style,
 ) -> Result<(), String> {
     let scheme = style.scheme;
-    let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?;
+    let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?.with_stairs(maze);
     if style.seam_marks {
         painter = painter.with_seam_stubs(maze);
     }
@@ -819,6 +819,7 @@ mod tests {
             braid: 0,
             sparse: 0,
             weave: 0,
+            stairs: 1,
             terrain: 0,
             mix: 50,
             seed: 7,
@@ -877,6 +878,7 @@ mod tests {
             braid: 0,
             sparse: 0,
             weave: 0,
+            stairs: 1,
             terrain: 0,
             mix: 50,
             seed: 4,
@@ -944,6 +946,7 @@ mod tests {
             braid: 0,
             sparse: 0,
             weave: 0,
+            stairs: 1,
             terrain: 0,
             mix: 50,
             seed: 7,

@@ -240,6 +240,7 @@ mod tests {
             braid: 0,
             sparse: 0,
             weave: 0,
+            stairs: 1,
             terrain: 0,
             mix: 50,
             seed,

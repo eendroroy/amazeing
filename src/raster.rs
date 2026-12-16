@@ -1,6 +1,6 @@
 //! Maze pictures as pixels, drawn without a window.
 
-use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, bridge_sides, pair_color, seam_stubs};
+use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, bridge_sides, pair_color, seam_stubs, stair_marks};
 use crate::geometry::walls::{Segment, maze_walls, outlines};
 use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset, soften};
 use crate::maze::{Maze, OPEN, UnitShape};
@@ -81,6 +81,8 @@ pub(crate) struct Painter {
     thin: Option<Thin>,
     /// Bars marking passages across joined edges, with their colours, in sample coordinates.
     stubs: Vec<(Point, Point, u32)>,
+    /// Triangles at the ends of stairs, and their colours.
+    stairs: Vec<(Vec<Point>, u32)>,
     /// Lines across the sides of bridges, with their width and colour, in sample coordinates.
     bridges: Vec<(Point, Point, f32, u32)>,
 }
@@ -130,6 +132,7 @@ impl Painter {
             polygons,
             thin: None,
             stubs: vec![],
+            stairs: vec![],
             bridges: vec![],
         })
     }
@@ -159,6 +162,18 @@ impl Painter {
         self.stubs = seam_stubs(maze, &polygons)
             .into_iter()
             .map(|stub| (scale(stub.from), scale(stub.to), pair_color(stub.pair)))
+            .collect();
+        self
+    }
+
+    /// Marks both ends of each of `maze`'s stairs with a triangle, a colour per stair, as the
+    /// window does.
+    pub(crate) fn with_stairs(mut self, maze: &Maze) -> Self {
+        let (_, polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), self.zoom);
+        let scale = |(x, y): Point| (x * SAMPLES as f32, y * SAMPLES as f32);
+        self.stairs = stair_marks(maze, &polygons)
+            .into_iter()
+            .map(|mark| (mark.points.iter().map(|&point| scale(point)).collect(), pair_color(mark.pair)))
             .collect();
         self
     }
@@ -236,6 +251,9 @@ impl Painter {
         }
         for &(from, to, width, color) in &self.bridges {
             fill(&mut large, &bar(from, to, width), rgb(color));
+        }
+        for (points, color) in &self.stairs {
+            fill(&mut large, points, rgb(*color));
         }
         for &(from, to, color) in &self.stubs {
             let width = (to.0 - from.0).hypot(to.1 - from.1) * 0.45;

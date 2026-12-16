@@ -49,6 +49,8 @@ fn prepare_build(args: BuildArgs) -> Prepared {
         shape: args.shape,
         wrap: args.wrap,
         weave: args.weave,
+        floors: args.floors,
+        stairs: args.stairs,
         rows,
         cols,
         generator: args.generator,

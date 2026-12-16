@@ -38,6 +38,8 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l wrap -d 'Joi
 horizontal\t'The left and right edges join: a cylinder'
 both\t'Left to right and top to bottom: a torus'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l weave -d 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l floors -d 'Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l stairs -d 'Stairs between each floor and the next' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l rows -d 'Rows of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l cols -d 'Columns of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l generator -r -f -a "bfs\t''
@@ -126,6 +128,8 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l wrap -d '
 horizontal\t'The left and right edges join: a cylinder'
 both\t'Left to right and top to bottom: a torus'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l weave -d 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l floors -d 'Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l stairs -d 'Stairs between each floor and the next' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l rows -d 'Rows of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l cols -d 'Columns of the area to cover' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l generator -r -f -a "bfs\t''

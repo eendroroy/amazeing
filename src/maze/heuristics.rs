@@ -119,7 +119,7 @@ impl Heuristic {
     /// those that count steps (`dijkstra`, `landmarks`) or fall back to them (`auto`, `geometric`)
     /// stay safe.
     pub fn safe_for(self, maze: &Maze) -> bool {
-        self.safe_with(&maze.unit_shape, maze.wrap(), maze.is_woven())
+        self.safe_with(&maze.unit_shape, maze.wrap(), maze.has_shortcuts())
     }
 
     /// As [`Heuristic::safe_for`], for a grid of `shape` whose edges join as `wrap` says, and that
@@ -138,7 +138,7 @@ impl Heuristic {
     pub fn estimate(self, maze: &Maze) -> Estimate {
         let plain = |heu: NodeHeuFn| Estimate(Kind::Plain(heu));
         // Distances on the plane say nothing across joined edges.
-        let wrapped = maze.wrap() != crate::maze::Wrap::None || maze.is_woven();
+        let wrapped = maze.wrap() != crate::maze::Wrap::None || maze.has_shortcuts();
         match self {
             Heuristic::Geometric | Heuristic::Auto if wrapped => plain(dijkstra_heuristic),
             Heuristic::Manhattan => plain(manhattan_heuristic),

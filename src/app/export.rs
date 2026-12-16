@@ -83,6 +83,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     } else if format == Format::Png {
         let mut painter =
             Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM).unwrap_or_else(|error| exit_with(&error));
+        painter = painter.with_stairs(&maze);
         if !args.no_seam_marks {
             painter = painter.with_seam_stubs(&maze);
         }

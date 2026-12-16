@@ -89,6 +89,38 @@ impl Centres {
     }
 }
 
+/// One end of a stair: a triangle in the cell, pointing up the stack (toward the next floor, lower
+/// in the grid) at the end that climbs and down at the other. Both ends share `pair`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct StairMark {
+    pub(crate) pair: usize,
+    pub(crate) points: [Point; 3],
+}
+
+/// A mark at both ends of every stair of `maze` in use, from the cells' `polygons`.
+pub(crate) fn stair_marks(maze: &Maze, polygons: &[Vec<Point>]) -> Vec<StairMark> {
+    let cols = maze.cols();
+    let mut marks = vec![];
+    for (pair, (lower, upper)) in maze.live_stairs().enumerate() {
+        for (node, climbs) in [(lower, true), (upper, false)] {
+            let Some(polygon) = polygons.get(node.row * cols + node.col) else {
+                continue;
+            };
+            let (x, y) = centre(polygon);
+            let reach = polygon.iter().map(|p| (p.0 - x).hypot(p.1 - y)).fold(f32::MAX, f32::min) * 0.5;
+            // The next floor lies further down the grid: the climbing end points down the page.
+            let sign = if climbs { 1.0 } else { -1.0 };
+            let points = [
+                (x, y + sign * reach),
+                (x - reach * 0.87, y - sign * reach * 0.5),
+                (x + reach * 0.87, y - sign * reach * 0.5),
+            ];
+            marks.push(StairMark { pair, points });
+        }
+    }
+    marks
+}
+
 /// One side of a passage across a joined edge: a short bar across where the cell meets the edge,
 /// pointing straight out over it. Both sides of a passage share `pair`, so they can share a colour.
 #[derive(Debug, Clone, Copy, PartialEq)]

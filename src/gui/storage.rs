@@ -268,9 +268,11 @@ impl App {
     pub(super) fn new_grid(&mut self) -> bool {
         let (shape, rows, cols) = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
         let wrap = self.forms.create.wrap_here();
+        let floors = self.forms.create.floors_here();
         let session = match self.forms.create.mask_image() {
-            Ok(None) => Session::wrapped(shape, rows, cols, wrap, &self.style.scheme),
+            Ok(None) => Session::wrapped(shape, rows, cols, wrap, floors, &self.style.scheme),
             Ok(Some(_)) if wrap != crate::maze::Wrap::None => Err("a wrapped grid takes no mask".to_owned()),
+            Ok(Some(_)) if floors > 1 => Err("a grid of floors takes no mask".to_owned()),
             Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.style.scheme),
             Err(error) => Err(error),
         };

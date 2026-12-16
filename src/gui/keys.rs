@@ -75,6 +75,19 @@ impl App {
         if pressed(egui::Key::Num0) && !locked {
             session.canvas.fit();
         }
+        // One floor at a time, up the stack and back to all of them.
+        let floors = session.canvas.maze.floors();
+        if floors > 1 && !locked {
+            let shown = session.canvas.floor();
+            if pressed(egui::Key::PageDown) {
+                session
+                    .canvas
+                    .show_floor(Some(shown.map_or(0, |floor| (floor + 1).min(floors - 1))));
+            }
+            if pressed(egui::Key::PageUp) {
+                session.canvas.show_floor(shown.and_then(|floor| floor.checked_sub(1)));
+            }
+        }
         if pressed(egui::Key::R) {
             session.stop();
         }

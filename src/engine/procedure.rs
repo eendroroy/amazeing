@@ -88,6 +88,8 @@ impl GeneratorKind {
         let limits = self.row().limits;
         if limits != Limits::Any && maze.wrap() != crate::maze::Wrap::None {
             Some("needs a flat grid, not a wrapped one")
+        } else if maze.floors() > 1 && (limits != Limits::Any || self.needs_destination()) {
+            Some("works on one floor only")
         } else if let Limits::Labyrinth(labyrinth) = limits {
             labyrinth.refusal(maze, sources)
         } else if limits == Limits::Any {
