@@ -12,8 +12,10 @@ What changed in each version of Amazeing, newest first.
   while it moves and it changes course at once. **Random food** (or F) drops food on a random cell the snake can
   reach; tick **Keep dropping food** to have food drop by itself every few seconds, up to as many as you choose.
   The steps slider in the bottom row sets how fast it goes, 5 steps a second at first; Pause, Back and Step (Space,
-  comma and full stop) let you walk it one cell at a time and undo its steps. The snake and its food are drawn a
-  little bigger than a cell, and the snake's colour runs smoothly from its head to its tail. The passages are a little dimmer on
+  comma and full stop) let you walk it one cell at a time and undo its steps. The snake glides smoothly from cell
+  to cell as one rounded body, a little wider at the head and thinner at the tail, with eyes looking where it goes,
+  and its colour runs smoothly from its head to its tail. Food is drawn as round, shiny pieces nearly as wide as a
+  cell. The passages are a little dimmer on
   this tab, so the snake and its food stand out. The view panel's effects follow the head: light, ripples and a trail in the snake's
   colour that leaves the head as it is; the other effects and the heatmap are hidden there. Tick
   **Show the next path** or **Show all paths** to see where it is going: every path is drawn in the path colour,

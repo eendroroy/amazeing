@@ -135,6 +135,8 @@ pub(super) struct Canvas {
     thin: Option<Thin>,
     /// How far unmarked passages are dimmed toward the background, from 0 to 1.
     dim: f32,
+    /// The snake drawn gliding over its cells, which then show the ground beneath.
+    glide: Option<Glide>,
     /// The thin walls last drawn and how thick, reused while nothing moves.
     walls_mesh: Option<(Viewport, Rect, f32, Arc<Mesh>)>,
     /// The thin walls in maze coordinates, kept while they and their thickness stay.
@@ -223,6 +225,16 @@ struct Shown {
     cells: Option<Vec<(u32, u32)>>,
 }
 
+/// A snake drawn on its way from one step to the next.
+pub(crate) struct Glide {
+    /// Its body now, the head first.
+    pub(crate) body: Vec<Node>,
+    /// Its body before the last step, the head first; empty when it stands still.
+    pub(crate) before: Vec<Node>,
+    /// How far from `before` to `body`, from 0 to 1.
+    pub(crate) along: f32,
+}
+
 impl Shown {
     fn spot(&self, world: &Painted, index: usize) -> (u32, u32) {
         self.cells.as_ref().map_or(world.cells[index], |cells| cells[index])
@@ -232,12 +244,13 @@ impl Shown {
 impl Canvas {
     /// The snake and its food a point bigger than their cells, drawn over their neighbours: the body, then the food,
     /// then the head on top; each from its cell as drawn, so the effects still show.
-    fn draw_snake(&self, painter: &egui::Painter, mesh: &Mesh) {
+    fn draw_snake(&self, painter: &egui::Painter, mesh: &Mesh, origin: Pos2) {
         let (Some(world), Some(shown)) = (&self.world, &self.mesh) else { return };
+        let gliding = self.glide.is_some();
         let layer = |mark: &Option<Mark>| match mark {
-            Some(Mark::SnakeBody(_)) => Some(0),
-            Some(Mark::Food(_)) => Some(1),
-            Some(Mark::SnakeHead) => Some(2),
+            Some(Mark::SnakeBody(_)) if !gliding => Some(0),
+            Some(Mark::Food(_)) if !gliding => Some(1),
+            Some(Mark::SnakeHead) if !gliding => Some(2),
             _ => None,
         };
         let mut cells: Vec<(usize, u8)> = (self.marks.iter().enumerate())
@@ -272,6 +285,105 @@ impl Canvas {
             let factor = (inradius + grow) / inradius;
             let moved: Vec<Pos2> = points.iter().map(|&p| centre + (p - centre) * factor).collect();
             painter.add(Shape::convex_polygon(moved, cell[0].color, egui::Stroke::NONE));
+        }
+        if let Some(glide) = &self.glide {
+            self.draw_glide(painter, glide, origin);
+        }
+    }
+
+    /// The snake as one rounded body, each part slid from where it was toward where it is, the head's colour
+    /// turning to the body's along it and thinning to the tail; parts that jump, across a wrapped edge or a
+    /// shortcut, do not slide.
+    fn draw_glide(&self, painter: &egui::Painter, glide: &Glide, origin: Pos2) {
+        let cols = self.maze.cols();
+        let size = self.cell_size * self.view.scale;
+        let jump = size * 1.6;
+        let centre = |node: &Node| {
+            let at = self.centres.get(node.row * cols + node.col)?;
+            Some(self.to_screen(origin, *at))
+        };
+        let ease = {
+            let t = glide.along.clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let points: Vec<Option<Pos2>> = (glide.body.iter().enumerate())
+            .map(|(at, node)| {
+                let now = centre(node)?;
+                let was = glide.before.get(at).or(glide.before.last()).and_then(centre);
+                Some(match was {
+                    Some(was) if was.distance(now) <= jump => was.lerp(now, ease),
+                    _ => now,
+                })
+            })
+            .collect();
+        // The food as round pieces under the snake, with a shine, out-of-reach food faded as on its cell.
+        for (index, mark) in self.marks.iter().enumerate() {
+            let Some(mark @ Mark::Food(_)) = *mark else { continue };
+            let Some(&at) = self.centres.get(index) else { continue };
+            let (at, r) = (self.to_screen(origin, at), size * 0.42);
+            let paint = fill(&self.scheme, OPEN, Some(mark));
+            painter.circle_filled(at, r, paint);
+            painter.circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, mix(paint, Color32::WHITE, 0.55));
+        }
+        let last = points.len().saturating_sub(1).max(1) as f32;
+        let (head, body) = (self.scheme.color_snake_head, self.scheme.color_snake_body);
+        let colour = |at: usize| color(blend(head, body, (at as f32 * 255.0 / last) as u8));
+        let radius = |at: usize| size * (0.42 - 0.12 * at as f32 / last);
+        let mut tube = Mesh::default();
+        for at in (0..points.len()).rev() {
+            let Some(a) = points[at] else { continue };
+            painter.circle_filled(a, radius(at), colour(at));
+            let Some(b) = points.get(at + 1).copied().flatten() else { continue };
+            let along = b - a;
+            if along.length() > jump || along.length() < f32::EPSILON {
+                continue;
+            }
+            let side = along.normalized().rot90();
+            let base = tube.vertices.len() as u32;
+            let (ra, rb) = (radius(at), radius(at + 1));
+            tube.colored_vertex(a + side * ra, colour(at));
+            tube.colored_vertex(a - side * ra, colour(at));
+            tube.colored_vertex(b - side * rb, colour(at + 1));
+            tube.colored_vertex(b + side * rb, colour(at + 1));
+            tube.add_triangle(base, base + 1, base + 2);
+            tube.add_triangle(base, base + 2, base + 3);
+        }
+        painter.add(Shape::mesh(tube));
+        // The head a little bigger, over the body, with eyes looking where it goes.
+        let Some(Some(front)) = points.first() else { return };
+        let r = size * 0.48;
+        painter.circle_filled(*front, r, colour(0));
+        let toward = glide
+            .body
+            .first()
+            .and_then(centre)
+            .zip(glide.before.first().and_then(centre))
+            .map(|(now, was)| now - was)
+            .filter(|step| step.length() > f32::EPSILON && step.length() <= jump)
+            .or_else(|| points.get(1).copied().flatten().map(|next| *front - next))
+            .filter(|step| step.length() > f32::EPSILON);
+        if let Some(toward) = toward {
+            let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
+            for eye in [-1.0, 1.0] {
+                painter.circle_filled(
+                    *front + ahead * r * 0.35 + side * eye * r * 0.45,
+                    r * 0.18,
+                    color(self.scheme.color_bg),
+                );
+            }
+        }
+    }
+
+    /// Draws the snake gliding, or on its cells when given none; the cells it is on are recoloured when that changes.
+    pub(super) fn set_glide(&mut self, glide: Option<Glide>) {
+        let changed = self.glide.is_some() != glide.is_some();
+        self.glide = glide;
+        if changed {
+            let snake = (self.marks.iter().enumerate())
+                .filter(|(_, mark)| matches!(mark, Some(Mark::SnakeHead | Mark::SnakeBody(_) | Mark::Food(_))))
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>();
+            self.repaint(snake);
         }
     }
 }
@@ -319,6 +431,7 @@ impl Canvas {
             mesh: None,
             thin: None,
             dim: 0.0,
+            glide: None,
             walls_mesh: None,
             bars: None,
             ends: vec![],
@@ -753,6 +866,16 @@ impl Canvas {
         }
     }
 
+    /// Open ground's colour, dimmed as set.
+    fn ground(&self, row: usize, col: usize) -> Color32 {
+        let ground = color(open_color(&self.scheme, self.maze.terrain(row, col)));
+        if self.dim > 0.0 {
+            mix(ground, color(self.scheme.color_bg), self.dim)
+        } else {
+            ground
+        }
+    }
+
     /// A cell's colour from its kind, terrain and mark.
     fn own_fill(&self, index: usize) -> Color32 {
         let cols = self.maze.cols();
@@ -761,14 +884,10 @@ impl Canvas {
         match self.marks[index] {
             // Thin walls leave everything but the passages to the background.
             _ if self.thin.is_some() && !self.passage(index) => color(self.scheme.color_bg),
-            // Unmarked open ground shows its terrain.
-            None | Some(Mark::Open) if cell == OPEN => {
-                let ground = color(open_color(&self.scheme, self.maze.terrain(row, col)));
-                if self.dim > 0.0 {
-                    mix(ground, color(self.scheme.color_bg), self.dim)
-                } else {
-                    ground
-                }
+            // Unmarked open ground shows its terrain, as does ground under a gliding snake.
+            None | Some(Mark::Open) if cell == OPEN => self.ground(row, col),
+            Some(Mark::SnakeHead | Mark::SnakeBody(_) | Mark::Food(_)) if cell == OPEN && self.glide.is_some() => {
+                self.ground(row, col)
             }
             // A run's mark on mud or water lets the ground show through.
             Some(
@@ -1081,7 +1200,7 @@ impl Canvas {
             None => self.mesh(area),
         };
         painter.add(Shape::Mesh(mesh.clone()));
-        self.draw_snake(&painter, &mesh);
+        self.draw_snake(&painter, &mesh, area.min);
         if let Some(walls) = self.walls_shape(area, options.wall_width, lit.as_ref()) {
             painter.add(Shape::Mesh(walls));
         }

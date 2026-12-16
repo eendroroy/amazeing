@@ -294,8 +294,10 @@ grows by a cell, up to **Longest**. Food it cannot reach is faded and counted as
   pause has passed.
 - Making, generating or opening a maze starts a new snake from nothing; your settings stay.
 
-The head, body and food have colours of their own in every theme, the body fading from head to tail, and open ground is
-a little dimmer here. Effects follow the head; Pop, Flow and the heatmap are not offered on this tab.
+The snake glides from cell to cell as one rounded body, widest at the head and thinner to the tail, with eyes facing
+where it goes; Step and Back move it a whole cell at once, and it jumps rather than glides across a wrapped edge or a
+shortcut. Food is drawn as round, shiny pieces. The head, body and food have colours of their own in every theme, the
+body fading from head to tail, and open ground is a little dimmer here. Effects follow the head; Pop, Flow and the heatmap are not offered on this tab.
 
 ## Animations
 

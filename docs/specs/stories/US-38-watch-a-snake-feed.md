@@ -10,6 +10,7 @@ choose routes again and again as the goal moves.
   **Start**.
 - When I press **Start**, then the snake walks to the nearest food by my solver and heuristic, eats it and grows; with
   **Keep dropping food** on, new food keeps coming.
+- While it runs, then it glides smoothly from cell to cell as one rounded body, with round pieces of food ahead of it.
 - When I press **Stop**, then no more food comes, and the snake eats what is left and stays.
 - Given **Record** is on, when I press Start, then the video starts; after Stop it ends once the food is eaten and the
   end pause has passed.

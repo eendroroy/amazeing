@@ -781,6 +781,7 @@ impl App {
         let options = self.forms.solve.options();
         let frozen = self.frozen();
         let shown = self.effects_shown();
+        let glide = self.snake_glide(ui.input(|i| i.time));
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
@@ -791,6 +792,9 @@ impl App {
             session.canvas.set_clocks(self.run_time, self.motion_time);
             // The passages step back a little on Snake, so the snake and its food stand out.
             session.canvas.set_dim(if self.tab == Tab::Snake { SNAKE_DIM } else { 0.0 });
+            // On Snake the snake glides between cells rather than jumping.
+            let glide = glide.filter(|_| !session.is_running());
+            session.canvas.set_glide(glide);
             session.tick(self.forms.speed * elapsed, options);
             if let Some(race) = &mut self.race {
                 race.set_clocks(self.run_time, self.motion_time);

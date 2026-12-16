@@ -1,5 +1,6 @@
 //! Snake: drop food on a made maze and watch a snake go for the closest, by the solver picked.
 
+use super::canvas::Glide;
 use super::text;
 use super::{App, Tab, look, pickers};
 use crate::cli::ArgHeuristic;
@@ -84,6 +85,8 @@ pub(super) struct Run {
     cells: Vec<Vec<i8>>,
     /// When, on the app's clock, the last step was owed from; none while idle or away.
     since: Option<f64>,
+    /// The body before the last timed step, the head first, for gliding from it; empty while still.
+    before: Vec<Node>,
 }
 
 impl App {
@@ -145,6 +148,7 @@ impl App {
             snake: Snake::new(start, max_len),
             cells: maze.data.clone(),
             since: None,
+            before: vec![],
         });
         self.paint_snake();
     }
@@ -181,6 +185,7 @@ impl App {
         if self.tab != Tab::Snake {
             if let Some(run) = &mut self.snake.run {
                 run.since = None;
+                run.before.clear();
             }
             self.snake.dropped_at = None;
             return;
@@ -220,6 +225,7 @@ impl App {
         // A stopped snake walks on until it has eaten what it can reach.
         if !run.snake.moving() || self.snake.state == State::Ready || self.snake.paused {
             run.since = None;
+            run.before.clear();
             return;
         }
         let since = *run.since.get_or_insert(now);
@@ -230,6 +236,7 @@ impl App {
         for _ in 0..due as usize {
             let before = run.snake.clone();
             if run.snake.step(&session.canvas.maze, &options) {
+                run.before = before.body().collect();
                 keep(&mut self.snake.history, before);
                 moved = true;
             }
@@ -239,6 +246,18 @@ impl App {
             self.paint_snake();
         }
         ctx.request_repaint();
+    }
+
+    /// The snake as drawn now: gliding from where it was before its last step, by how far the next step is owed.
+    pub(super) fn snake_glide(&self, now: f64) -> Option<Glide> {
+        let run = self.snake.run.as_ref().filter(|_| self.tab == Tab::Snake)?;
+        let speed = f64::from(self.snake.speed).max(f64::MIN_POSITIVE);
+        let along = run.since.map_or(1.0, |since| ((now - since) * speed).clamp(0.0, 1.0));
+        Some(Glide {
+            body: run.snake.body().collect(),
+            before: run.before.clone(),
+            along: along as f32,
+        })
     }
 
     /// A click or tap on the Snake tab drops food on the cell.
@@ -317,6 +336,7 @@ impl App {
         };
         let before = run.snake.clone();
         if run.snake.step(&session.canvas.maze, &options) {
+            run.before.clear();
             keep(&mut self.snake.history, before);
             self.paint_snake();
         }
@@ -328,6 +348,7 @@ impl App {
         if let Some(run) = &mut self.snake.run {
             run.snake = before;
             run.since = None;
+            run.before.clear();
         }
         self.paint_snake();
     }

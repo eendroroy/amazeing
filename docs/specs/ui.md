@@ -243,7 +243,8 @@ Solver (grouped picker), Heuristic indented under it when the solver takes one �
 paths** · **Longest** (3–200) · **Keep dropping food**, with **Seconds** and **Up to** · Food, Eaten, Steps, Length,
 and how many foods are out of reach. Main buttons: **Start**, **Stop**, half each; Start is off while the snake runs,
 Stop until it does. The tool row's right end holds **Clear food** and **Random food** in place of the tools; Random
-food is off after Stop. The View panel offers no Pop, Flow or heatmap here.
+food is off after Stop. The View panel offers no Pop, Flow or heatmap here. On the canvas the snake is one rounded body
+that glides between cells, its head a little wider with eyes; food is round pieces with a shine.
 
 ### 5.3 View panel or View tab
 
