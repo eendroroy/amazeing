@@ -181,6 +181,12 @@ fn random_maze_codes_are_refused_or_make_a_maze() {
         "floors=9",
         "stairs=3",
         "stairs=0",
+        "outline=heart",
+        "outline=star",
+        "outline=moon",
+        "text=Hi",
+        "text=",
+        "text=ÄÖ✓",
     ];
     for round in 0..300u32 {
         let shape = shapes[random.below(shapes.len())];

@@ -43,6 +43,9 @@
   ▸ Maze, maze code and presets); stair ends are marked in matching colours, View ▸ **Floors** shows one floor with
   the one below ghosted (`Page Up`/`Page Down`), and `Enter` takes a stair in play. Files keep `floors=` and
   `stairs=`.
+- **Shape and text outlines**: Build ▸ Ground ▸ **Outline** cuts a grid to a heart, star, circle or typed letters
+  (joined along their foot), with no picture needed; also `--outline` and `--text`, the maze code (`outline=`,
+  `text=`) and presets.
 
 ### Changed
 

@@ -101,6 +101,9 @@ struct Preset {
     /// The mask image itself, in hexadecimal, so a preset is complete on its own.
     #[serde(default)]
     mask_png: Option<String>,
+    /// A built-in silhouette's name, or `text:` and the letters, used in place of a mask image.
+    #[serde(default)]
+    outline: Option<String>,
 }
 
 fn one() -> u8 {
@@ -230,6 +233,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         weave: create.weave,
         floors: create.floors,
         stairs: create.stairs,
+        outline: create.outline.as_ref().map(crate::engine::outline::Outline::stored),
     };
     let text = toml::to_string(&preset).map_err(|e| format!("could not encode the preset: {e}"))?;
     write_bytes(path, text.as_bytes()).map_err(|e| format!("could not save '{}': {e}", path.display()))
@@ -274,6 +278,14 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         weave: preset.weave.min(100),
         floors: preset.floors.clamp(1, crate::maze::floors::MOST_FLOORS as u8),
         stairs: preset.stairs.clamp(1, 20),
+        outline: preset
+            .outline
+            .as_deref()
+            .map(|stored| {
+                crate::engine::outline::Outline::from_stored(stored)
+                    .ok_or_else(|| invalid(format!("unknown outline '{stored}'")))
+            })
+            .transpose()?,
     };
     let solve = SolveForm {
         solver: parse(&preset.solver).map_err(invalid)?,
@@ -343,6 +355,7 @@ mod tests {
             weave: 30,
             seed: u32::MAX,
             keep_seed: true,
+            outline: Some(crate::engine::outline::Outline::Text("a=b".to_owned())),
             ..Default::default()
         };
         let solve = SolveForm {
@@ -379,6 +392,7 @@ mod tests {
         assert_eq!((create_read.generator, create_read.braid), (GeneratorKind::AStar, 40));
         assert_eq!((create_read.sparse, create_read.mix), (15, 80));
         assert_eq!(create_read.terrain, 20);
+        assert_eq!(create_read.outline, create.outline);
         assert_eq!((solve_read.heatmap, solve_read.weight), (Some(HeatKind::Distance), 3.5));
         assert_eq!((create_read.seed, create_read.keep_seed), (u32::MAX, true));
 

@@ -118,7 +118,10 @@ presets and recording file names keep too.
    about that share of the places where one fits, so passages cross over and under each other
    ([weave crossings](algorithms.md#weave-crossings)). **Terrain** turns about that share of the open cells
    into [mud or water](terrain.md) once the maze is made, the same way each time for a seed. During an animation it
-   appears at the end. **Outline** ▸ **Choose…** picks a PNG (not in the browser app): dark pixels are inside the
+   appears at the end. **Outline** cuts new grids to a shape: **Heart**, **Star**, **Circle**, or **Text**, typed
+   letters (up to 24, in the app's monospace font, joined by a bar along their foot so the maze stays in one piece),
+   each fitted to the grid with a small margin; flat grids of one floor only. **Picture** uses an image instead:
+   **Choose…** picks a PNG (not in the browser app): dark pixels are inside the
    maze, light or transparent ones outside. The picture is stretched over the grid, only the largest connected part is kept, and strokes thinner than
    about three cells may stay closed. It applies at the next **Generate**.
 
@@ -164,9 +167,11 @@ those options that differ from their defaults and that the method uses:
 | `weave=` | 0 to 100, for [weave crossings](algorithms.md#weave-crossings) on a flat square grid |
 | `floors=` | 1 to 8, for [floors](algorithms.md#floors) on a flat square or hexagon grid; read before the ends |
 | `stairs=` | 1 to 20 stairs between each floor and the next |
+| `outline=` | `heart`, `star` or `circle`: cut the grid to that shape; read before the ends, which must fall inside |
+| `text=` | Letters to cut the grid to, as **Outline** ▸ **Text** does (no `;`) |
 
 **Copy** puts it on the clipboard to share. Edit it and **Update** appears; it or `Enter` makes the maze the code
-describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline, drawn walls, or edits since it
+describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline picture, drawn walls, or edits since it
 was made has no code, but a typed code still makes a maze. On a phone the code is under **Menu** > **Edit**.
 
 ## Draw or edit a maze

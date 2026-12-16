@@ -9,6 +9,7 @@ mod heat;
 mod mark;
 mod mask;
 mod order;
+pub(crate) mod outline;
 mod play;
 mod playback;
 mod procedure;

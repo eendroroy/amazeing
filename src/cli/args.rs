@@ -85,6 +85,14 @@ pub struct BuildArgs {
     #[clap(long, value_parser = clap::value_parser!(u8).range(1..=8))]
     pub floors: Option<u8>,
 
+    /// Cut the grid to a built-in shape (flat grids of one floor)
+    #[clap(long, value_name = "SHAPE", conflicts_with = "text")]
+    pub outline: Option<crate::engine::outline::Silhouette>,
+
+    /// Cut the grid to these letters, at most 24 (flat grids of one floor)
+    #[clap(long, value_name = "LETTERS")]
+    pub text: Option<String>,
+
     /// Stairs between each floor and the next
     #[clap(long, value_parser = clap::value_parser!(u8).range(1..=20))]
     pub stairs: Option<u8>,
@@ -168,6 +176,14 @@ pub struct GenerateArgs {
     /// Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)
     #[clap(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=8))]
     pub floors: u8,
+
+    /// Cut the grid to a built-in shape (flat grids of one floor)
+    #[clap(long, value_name = "SHAPE", conflicts_with = "text")]
+    pub outline: Option<crate::engine::outline::Silhouette>,
+
+    /// Cut the grid to these letters, at most 24 (flat grids of one floor)
+    #[clap(long, value_name = "LETTERS")]
+    pub text: Option<String>,
 
     /// Stairs between each floor and the next
     #[clap(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=20))]
@@ -441,6 +457,15 @@ impl Display for ArgEffect {
             ArgEffect::Calm => write!(f, "calm"),
         }
     }
+}
+
+/// The outline `--outline` or `--text` asks for, if either.
+pub(crate) fn outline_of(
+    outline: Option<crate::engine::outline::Silhouette>,
+    text: &Option<String>,
+) -> Option<crate::engine::outline::Outline> {
+    use crate::engine::outline::Outline;
+    outline.map(Outline::Shape).or_else(|| text.clone().map(Outline::Text))
 }
 
 #[cfg(test)]

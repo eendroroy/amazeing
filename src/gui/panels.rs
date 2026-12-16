@@ -21,7 +21,16 @@ const WATCHED: &str = "…";
 const WATCHED_HINT: &str = "Shown when this solver's run ends";
 
 /// What makes one blank grid differ from another.
-pub(super) type GridKey = (crate::maze::UnitShape, usize, usize, String, usize, crate::maze::Wrap, usize);
+pub(super) type GridKey = (
+    crate::maze::UnitShape,
+    usize,
+    usize,
+    String,
+    usize,
+    crate::maze::Wrap,
+    usize,
+    Option<crate::engine::outline::Outline>,
+);
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -282,6 +291,7 @@ impl App {
             self.forms.create.mask_data.as_ref().map_or(0, Vec::len),
             self.forms.create.wrap_here(),
             self.forms.create.floors_here(),
+            self.forms.create.outline.clone(),
         )
     }
 
@@ -403,9 +413,13 @@ impl App {
         }
         // A code only for a plain grid: an outline or drawn walls are not in it.
         let create = &self.forms.create;
-        let plain = create.mask.trim().is_empty()
-            && create.mask_data.is_none()
-            && crate::engine::stacked_blank(
+        let blank = match &create.outline {
+            // A code cannot hold a `;`, which splits it.
+            Some(crate::engine::outline::Outline::Text(text)) if text.contains(';') => None,
+            Some(outline) => crate::engine::outline::outlined_blank(create.shape, create.rows, create.cols, outline)
+                .ok()
+                .map(|(blank, _)| blank),
+            None => crate::engine::stacked_blank(
                 create.shape,
                 create.rows,
                 create.cols,
@@ -413,7 +427,11 @@ impl App {
                 create.floors_here(),
                 1.0,
             )
-            .is_ok_and(|blank| session.canvas.maze.data == blank.data);
+            .ok(),
+        };
+        let plain = create.mask.trim().is_empty()
+            && create.mask_data.is_none()
+            && blank.is_some_and(|blank| session.canvas.maze.data == blank.data);
         let code = plain.then(|| {
             let starts: Vec<_> = session.selection.sources.iter().map(|node| (node.row, node.col)).collect();
             let goal = session.selection.destination.map(|node| (node.row, node.col));

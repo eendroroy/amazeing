@@ -30,8 +30,23 @@ pub(super) fn run(args: GenerateArgs) {
     if let Some(refusal) = crate::maze::floors::refusal(args.shape, args.wrap, floors) {
         exit_with(&format!("--floors {floors}: {refusal}"));
     }
-    let blank = stacked_blank(args.shape, args.rows as usize, args.cols as usize, args.wrap, floors, 1.0)
-        .unwrap_or_else(|refusal| exit_with(&format!("--wrap {}: {refusal}", args.wrap)));
+    let outline = crate::cli::outline_of(args.outline, &args.text);
+    let blank = match &outline {
+        Some(_) if args.wrap != crate::maze::Wrap::None || floors > 1 => {
+            exit_with("--outline and --text cut a flat grid of one floor; leave out --wrap and --floors")
+        }
+        Some(outline) => {
+            let (rows, cols) = (args.rows as usize, args.cols as usize);
+            let (blank, dropped) = crate::engine::outline::outlined_blank(args.shape, rows, cols, outline)
+                .unwrap_or_else(|refusal| exit_with(&format!("the outline: {refusal}")));
+            if dropped > 0 {
+                eprintln!("note: left out {dropped} unconnected part(s) of the outline");
+            }
+            blank
+        }
+        None => stacked_blank(args.shape, args.rows as usize, args.cols as usize, args.wrap, floors, 1.0)
+            .unwrap_or_else(|refusal| exit_with(&format!("--wrap {}: {refusal}", args.wrap))),
+    };
     let Some(source) = middle_cell(&blank) else {
         exit_with("the grid is too small to hold a maze");
     };
@@ -97,7 +112,11 @@ pub(super) fn run(args: GenerateArgs) {
 fn sheet(args: &GenerateArgs, blank: &Maze, source: Node, seed: u32) {
     let size = (args.rows as usize, args.cols as usize);
     let start = (source.row, source.col);
-    let made = |seed: u32| printed(args.shape, size, args.generator, seed, args.wrap, args.weave, start);
+    let outline = crate::cli::outline_of(args.outline, &args.text);
+    let made = |seed: u32| {
+        let (shape, generator) = (args.shape, args.generator);
+        printed(shape, size, generator, seed, args.wrap, args.weave, outline.clone(), start)
+    };
     let mut entries = vec![];
     for number in 0..args.count {
         let mut seed = seed.wrapping_add(number);

@@ -39,6 +39,8 @@ horizontal\:"The left and right edges join\: a cylinder"
 both\:"Left to right and top to bottom\: a torus"))' \
 '--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)]:PERCENT:_default' \
 '--floors=[Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)]:FLOORS:_default' \
+'(--text)--outline=[Cut the grid to a built-in shape (flat grids of one floor)]:SHAPE:(heart star circle)' \
+'--text=[Cut the grid to these letters, at most 24 (flat grids of one floor)]:LETTERS:_default' \
 '--stairs=[Stairs between each floor and the next]:STAIRS:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
@@ -87,6 +89,8 @@ horizontal\:"The left and right edges join\: a cylinder"
 both\:"Left to right and top to bottom\: a torus"))' \
 '--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)]:PERCENT:_default' \
 '--floors=[Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)]:FLOORS:_default' \
+'(--text)--outline=[Cut the grid to a built-in shape (flat grids of one floor)]:SHAPE:(heart star circle)' \
+'--text=[Cut the grid to these letters, at most 24 (flat grids of one floor)]:LETTERS:_default' \
 '--stairs=[Stairs between each floor and the next]:STAIRS:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \

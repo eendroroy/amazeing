@@ -2,6 +2,7 @@
 
 use super::{look, pickers};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
+use crate::engine::outline::{Outline, Silhouette};
 use crate::engine::{DEFAULT_WEIGHT, Level, MAX_WEIGHT, TRIES};
 use crate::engine::{
     GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, blank_maze, load_mask,
@@ -149,6 +150,8 @@ pub(super) struct CreateForm {
     pub(super) floors: u8,
     /// Stairs between each floor and the next.
     pub(super) stairs: u8,
+    /// A built-in silhouette or typed text to cut new grids to; none uses the picture, if any.
+    pub(super) outline: Option<Outline>,
 }
 
 impl Default for CreateForm {
@@ -176,6 +179,7 @@ impl Default for CreateForm {
             wrap: Wrap::None,
             floors: 1,
             stairs: 1,
+            outline: None,
         }
     }
 }
@@ -213,6 +217,10 @@ impl CreateForm {
 
     /// The mask for a new grid, from the path or else from a preset.
     pub(super) fn mask_image(&self) -> Result<Option<image::RgbaImage>, String> {
+        if let Some(outline) = &self.outline {
+            let aspect = crate::engine::outline::aspect(self.shape, self.rows, self.cols);
+            return outline.picture(aspect).map(Some);
+        }
         let path = self.mask.trim();
         if !path.is_empty() {
             return load_mask(Path::new(path)).map(Some);
@@ -416,13 +424,17 @@ impl CreateForm {
 
     /// Whether Terrain or the outline differ from their defaults.
     pub(super) fn ground_changed(&self) -> bool {
-        self.terrain != Self::default().terrain || !self.mask.trim().is_empty() || self.mask_data.is_some()
+        self.terrain != Self::default().terrain
+            || !self.mask.trim().is_empty()
+            || self.mask_data.is_some()
+            || self.outline.is_some()
     }
 
     pub(super) fn reset_ground(&mut self) {
         self.terrain = Self::default().terrain;
         self.mask.clear();
         self.mask_data = None;
+        self.outline = None;
     }
 
     /// Alternate routes, Extra loops, Braid, Sparse and Weave.
@@ -442,10 +454,61 @@ impl CreateForm {
             .on_disabled_hover_text("Weaves flat square grids only");
     }
 
+    /// Which outline cuts new grids: a picture, a built-in silhouette or typed text.
+    fn outline_ui(&mut self, ui: &mut egui::Ui) {
+        let title = |outline: &Option<Outline>| match outline {
+            None => "Picture",
+            Some(Outline::Shape(Silhouette::Heart)) => "Heart",
+            Some(Outline::Shape(Silhouette::Star)) => "Star",
+            Some(Outline::Shape(Silhouette::Circle)) => "Circle",
+            Some(Outline::Text(_)) => "Text",
+        };
+        let text = match &self.outline {
+            Some(Outline::Text(text)) => text.clone(),
+            _ => "MAZE".to_owned(),
+        };
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("outline kind")
+                .selected_text(title(&self.outline))
+                .show_ui(ui, |ui| {
+                    let choices = [
+                        None,
+                        Some(Outline::Shape(Silhouette::Heart)),
+                        Some(Outline::Shape(Silhouette::Star)),
+                        Some(Outline::Shape(Silhouette::Circle)),
+                        Some(Outline::Text(text.clone())),
+                    ];
+                    for choice in choices {
+                        let chosen = std::mem::discriminant(&self.outline) == std::mem::discriminant(&choice)
+                            && title(&self.outline) == title(&choice);
+                        if ui.selectable_label(chosen, title(&choice)).clicked() && !chosen {
+                            self.outline = choice;
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("Cut new grids to a picture, a built-in shape or typed text");
+            ui.label("Outline");
+        });
+        if let Some(Outline::Text(text)) = &mut self.outline {
+            ui.add(
+                egui::TextEdit::singleline(text)
+                    .char_limit(crate::engine::outline::MOST_LETTERS)
+                    .hint_text("Letters to cut the grid to"),
+            );
+            // A `;` would split the maze code.
+            text.retain(|letter| letter != ';');
+        }
+    }
+
     /// Terrain and the outline mask.
     pub(super) fn ground_ui(&mut self, ui: &mut egui::Ui) {
         ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text("Terrain"))
             .on_hover_text("Turns this share of open cells into mud or water");
+        self.outline_ui(ui);
+        if self.outline.is_some() {
+            return;
+        }
         // A browser cannot open a path.
         #[cfg(not(target_arch = "wasm32"))]
         self.mask_ui(ui);

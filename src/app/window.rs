@@ -51,6 +51,7 @@ fn prepare_build(args: BuildArgs) -> Prepared {
         weave: args.weave,
         floors: args.floors,
         stairs: args.stairs,
+        outline: crate::cli::outline_of(args.outline, &args.text),
         rows,
         cols,
         generator: args.generator,

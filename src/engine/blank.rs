@@ -4,12 +4,9 @@ use crate::maze::penrose::COLUMN;
 use crate::maze::{BLOCK, Maze, Node, UnitShape, VOID, Wrap};
 use crate::util::IsDivisible;
 
-/// An empty grid ready for generation. Cells whose centre falls inside the perimeter are
-/// blocked; the rest stay outside the maze.
-///
-/// Some shapes need a different grid than requested to cover a `rows` x `cols` area.
-pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> Maze {
-    let (rows, cols) = match shape {
+/// The rows and columns a grid of `shape` lays out to cover a `rows` x `cols` area.
+pub(crate) fn laid_out(shape: UnitShape, rows: usize, cols: usize) -> (usize, usize) {
+    match shape {
         UnitShape::Triangle | UnitShape::OctagonSquare => ((rows * 2).odd_floor(), cols),
         UnitShape::Herringbone => (rows, cols * 2),
         // Columns are narrower than the rows are high.
@@ -20,7 +17,15 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
             (rings, ring_cells(rings - 1))
         }
         _ => (rows, cols),
-    };
+    }
+}
+
+/// An empty grid ready for generation. Cells whose centre falls inside the perimeter are
+/// blocked; the rest stay outside the maze.
+///
+/// Some shapes need a different grid than requested to cover a `rows` x `cols` area.
+pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> Maze {
+    let (rows, cols) = laid_out(shape, rows, cols);
     let factory = factory_for(shape, zoom);
     let (width, height) = factory.wh_for(rows, cols);
     let inset = perimeter_inset(zoom);
