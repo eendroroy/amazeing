@@ -6,8 +6,9 @@ What changed in each version of Amazeing, newest first.
 
 ### Added
 
-- **Bangla**: the app's menus, buttons and messages can now be shown in Bangla (বাংলা) as well as English. Pick one
-  from Edit → Language; the app remembers your choice. Maze, generator and solver names stay in English.
+- **More languages**: the app's menus, buttons and messages can now be shown in Bangla (বাংলা), Chittagonian
+  (চাটগাঁইয়া) or Sylheti (সিলেটি) as well as English; the last two are written in Bengali script. Pick one from
+  Edit → Language; the app remembers your choice. Maze, generator and solver names stay in English.
 - **Nine single-colour themes**: Grayscale, plus Red, Green, Blue, Yellow, Orange, Cyan, Purple and Pink. Each draws
   the whole maze in shades of one colour and now appears in the theme list with the other dark themes, making 30
   themes in all. Seven of them got slightly adjusted colours so that two solvers racing side by side stay easy to
