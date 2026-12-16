@@ -1,11 +1,11 @@
 # Sample mazes
 
-Every maze in `included/` is built into the program (`build.rs` lists the folder for `src/samples.rs`) and shown under
-**File ▸ Library**, in the browser too. To add a sample, put its file there. The mazes in this folder itself are not
-built in.
+Every `.maze` file in this folder is built into the program (`build.rs` lists the folder for `src/samples.rs`) and shown under
+**File ▸ Library**, in the browser too. To add a sample, put its file here. The large mazes in
+`contrib/maze/` are not built in.
 
-Files in `included/` are named `tier-shape-kind-ROWSxCOLS.maze`, where ROWS × COLS is the file's grid; files here
-drop the tier. A test (`every_bundled_maze_loads_and_is_named_for_its_shape_and_size` in `src/file.rs`) holds every
+Files here are named `tier-shape-kind-ROWSxCOLS.maze`, where ROWS × COLS is the file's grid; files in
+`contrib/maze/` drop the tier. A test (`every_bundled_maze_loads_and_is_named_for_its_shape_and_size` in `src/file.rs`) holds every
 name to its shape and grid.
 
 Tiers go by open cells, so every shape has about the same amount of maze in each:
@@ -17,7 +17,7 @@ Tiers go by open cells, so every shape has about the same amount of maze in each
 | medium | about 1,500–4,500 | 70×70 |
 | large | about 6,000–15,000 | 120×120 |
 
-## `included/`
+## Built-in samples
 
 The start and goal are open cells far apart; `amazeing solve FILE --start S --goal G` opens the maze on that route.
 **Routes** says whether there is more than one route between them; at least one maze of each size has several.

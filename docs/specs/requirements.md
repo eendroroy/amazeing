@@ -160,7 +160,7 @@ line tool and a Rust library.
 | FR-VIS-9 | The status row shows maze facts, run facts and the cell under the pointer. The least useful pieces give way when space is short. | Should | T |
 | FR-VIS-10 | Mud and water stay visible under a run's marks (visited cells, frontier, route, heatmap), which mix in part of the ground's colour, in the app and in exported pictures, GIFs and videos. | Should | T |
 | FR-VIS-11 | The built-in themes include dark, high-contrast, e-ink and light families; the window follows a light theme with light panels. | Should | T |
-| FR-VIS-12 | `assets/scheme/` holds single-hue example schemes for `--colors`: `grayscale` and red, green, blue, yellow, orange, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
+| FR-VIS-12 | Single-hue built-in themes: `grayscale` and red, green, blue, yellow, orange, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
 
 ### 3.8 Files, export and presets
 

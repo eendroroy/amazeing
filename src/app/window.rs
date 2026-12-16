@@ -150,7 +150,7 @@ mod tests {
     }
 
     fn fixture(name: &str) -> String {
-        format!("{}/assets/maze/included/{name}", env!("CARGO_MANIFEST_DIR"))
+        format!("{}/assets/maze/{name}", env!("CARGO_MANIFEST_DIR"))
     }
 
     const SQUARE: &str = "demo-square-ring-5x5.maze";

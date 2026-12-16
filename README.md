@@ -9,9 +9,9 @@ A maze generator, solver and editor with animated visualization, for the desktop
 [![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](https://www.rust-lang.org)
 [![Try it online](https://img.shields.io/badge/try%20it-in%20your%20browser-brightgreen.svg)](https://eendroroy.github.io/amazeing/app/)
 
-![A maze being generated](assets/image/title_animation_1.gif)
-![A maze being solved](assets/image/title_animation_2.gif)
-![Effects during a solve](assets/image/title_animation_3.gif)
+![A maze being generated](contrib/image/title_animation_1.gif)
+![A maze being solved](contrib/image/title_animation_2.gif)
+![Effects during a solve](contrib/image/title_animation_3.gif)
 
 **[Try it in your browser](https://eendroroy.github.io/amazeing/app/)**: nothing to install.
 
@@ -43,7 +43,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Export** SVG and PNG pictures and animated GIFs of solves, races and generations.
 - **Record videos**: turn on **Record** and every watched run is saved as an MP4, ready for YouTube, in HD or 4K.
 - **Share a maze as one line**: its maze code makes the same maze again anywhere.
-- **21 themes**, 19 dark and 2 light, listed apart and all checked for contrast, including high-contrast, e-ink and
+- **30 themes**, 28 dark and 2 light, listed apart and all checked for contrast, including high-contrast, e-ink and
   one safe for red-green colour blindness.
 - **Script it**: generate, solve and draw mazes from the command line, without a window.
 - **Runs anywhere**: macOS, Windows, Linux, any modern browser, and phones.
@@ -144,10 +144,10 @@ around them. [Algorithms](docs/algorithms.md) explains how each one works, what 
 The default theme is **Twilight Aurora**. Pick another in the **View** panel, or load your own colours:
 
 ```sh
-amazeing --colors assets/scheme/parchment-night.toml
+amazeing --colors assets/theme/parchment-night.toml
 ```
 
-The 21 built-in themes, dark, high contrast, e-ink and light, all pass the same
+The 30 built-in themes, dark, high contrast, e-ink and light, all pass the same
 [contrast rules](docs/themes.md#contrast-rules), checked by the tests. `safe-night` suits red-green colour blindness,
 the high-contrast themes bright sunlight or low vision, and `paper-day` and `linen-day` daylight and print.
 **Colours…** in the **View** panel shows what each colour of a theme means.

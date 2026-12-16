@@ -1,7 +1,7 @@
 # Themes
 
-A theme colours the maze and the window around it. Amazeing has 21 built-in themes: 12 dark ones, 4 high
-contrast, 3 e-ink and 2 light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/scheme/`; the
+A theme colours the maze and the window around it. Amazeing has 30 built-in themes: 12 dark ones, 9
+single-hue, 4 high contrast, 3 e-ink and 2 light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/theme/`; the
 same file format loads custom themes.
 
 ## Choosing a theme
@@ -13,7 +13,7 @@ same file format loads custom themes.
   `custom`, and `export` draws with it:
 
   ```sh
-  amazeing --colors assets/scheme/parchment-night.toml assets/maze/included/demo-square-ring-5x5.maze
+  amazeing --colors assets/theme/parchment-night.toml assets/maze/demo-square-ring-5x5.maze
   ```
 
 ## Built-in themes
@@ -89,9 +89,9 @@ Near-white passages with dark walls and marks.
 - `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
   dark walls and marks on near-white passages, for daylight and print.
 
-### Single-hue custom examples
+### Single-hue themes
 
-These are not built-in themes; they are custom scheme files in `assets/scheme/` that can be loaded with `--colors`.
+Each uses shades of one hue only, listed with the dark themes in the app.
 
 | | |
 | --- | --- |
@@ -103,15 +103,15 @@ These are not built-in themes; they are custom scheme files in `assets/scheme/` 
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `grayscale` | `#0b0b0b` | `#212121` | `#dddddd` | `#2b2b2b` | `#9d9d9d` → `#2a2a2a` |
-| `red-biased` | `#000000` | `#450000` | `#edd8d8` | `#2a0a0a` | `#b06161` → `#3a0f0f` |
+| `grayscale` | `#0b0b0b` | `#212121` | `#dddddd` | `#3a3a3a` | `#848484` → `#2b2b2b` |
+| `red-biased` | `#000000` | `#450000` | `#edd8d8` | `#3a3636` | `#b06161` → `#3a0f0f` |
 | `green-biased` | `#030603` | `#0c250c` | `#cfe5cf` | `#0f8808` | `#6fb970` → `#0f3a0f` |
-| `blue-biased` | `#020203` | `#0c1d37` | `#d4dfed` | `#222c4c` | `#8795c4` → `#0f1f3a` |
-| `yellow-biased` | `#121005` | `#2a2408` | `#e3ddce` | `#322a15` | `#b49d6b` → `#3a300f` |
+| `blue-biased` | `#020203` | `#0c1d37` | `#d4dfed` | `#2c3654` | `#8795c4` → `#0f1f3a` |
+| `yellow-biased` | `#121005` | `#2a2408` | `#e3ddce` | `#493b14` | `#ab9b79` → `#3b300d` |
 | `orange-biased` | `#060403` | `#2a1d12` | `#e9dbd0` | `#ae460a` | `#bf9676` → `#3a220f` |
-| `cyan-biased` | `#030606` | `#0c2525` | `#c9e2e2` | `#00372f` | `#6baab2` → `#0f3a3a` |
-| `purple-biased` | `#040306` | `#241a31` | `#e4d8f1` | `#480888` | `#9d68df` → `#240f3a` |
-| `pink-biased` | `#030102` | `#360d20` | `#efd5e2` | `#510727` | `#c47a9f` → `#3a0f24` |
+| `cyan-biased` | `#030606` | `#0c2525` | `#c9e2e2` | `#054239` | `#8e9ea0` → `#0d3a3a` |
+| `purple-biased` | `#040306` | `#241a31` | `#e4d8f1` | `#4e0f91` | `#9d68df` → `#240f3a` |
+| `pink-biased` | `#030102` | `#360d20` | `#efd5e2` | `#6f0235` | `#c47a9f` → `#3a0f24` |
 
 - `grayscale` uses only greys.
 - `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and
@@ -193,7 +193,7 @@ headings 18 pt and small text 11 pt.
 
 ## Contrast rules
 
-Every shipped scheme, the built-in themes and the single-hue examples, passes these rules.
+Every built-in theme passes these rules.
 `bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs` checks them, and
 `cargo test -q theme_report -- --ignored --nocapture` prints every measurement, failures marked, while you make a
 theme. Ratios are WCAG contrast ratios; distances are in OKLab colour space, where 0.1 is a plainly visible
@@ -241,22 +241,18 @@ Small marks may be lighter than 0.90: a search stays bright against the passages
 
 ## Making a theme
 
-Copy a scheme from `assets/scheme/` and change its colours. **Colours…** in the view panel shows what each colour
+Copy a scheme from `assets/theme/` and change its colours. **Colours…** in the view panel shows what each colour
 paints, and [Colour keys](#colour-keys) lists every field.
 
-`assets/scheme/` also includes nine single-hue custom examples, listed in
-[Single-hue custom examples](#single-hue-custom-examples).
-
-Load one with `--colors`, as with any custom scheme:
+Load a scheme file with `--colors`:
 
 ```sh
-amazeing --colors assets/scheme/grayscale.toml
-amazeing --colors assets/scheme/yellow-biased.toml assets/maze/included/demo-square-ring-5x5.maze
+amazeing --colors my.toml
+amazeing --colors assets/theme/yellow-biased.toml assets/maze/demo-square-ring-5x5.maze
 ```
 
 Preview a scheme as SVG, in the same form as the previews above, with `amazeing theme-preview my.toml --here`. Run
-`amazeing theme-preview` from the repository to redraw every built-in preview in `docs/images/themes/`; the
-single-hue examples are redrawn one at a time, as `amazeing theme-preview assets/scheme/grayscale.toml`. See
+`amazeing theme-preview` from the repository to redraw every built-in preview in `docs/images/themes/`. See
 [`theme-preview`](cli.md#theme-preview).
 
 Custom schemes loaded with `--colors` are not checked against the rules. To add a built-in theme, see

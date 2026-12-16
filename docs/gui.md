@@ -6,8 +6,8 @@ The app creates, solves and edits mazes in one window.
 
 ```sh
 amazeing                                                                               # open the app
-amazeing assets/maze/included/demo-square-ring-5x5.maze                                # open it on a maze
-amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # open Solve on a route
+amazeing assets/maze/demo-square-ring-5x5.maze                                # open it on a maze
+amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # open Solve on a route
 ```
 
 ## The window
@@ -69,9 +69,9 @@ A click in a gap between cells picks the nearest cell.
 ## Open a maze
 
 Choose **File ▸ Open…** for the system dialog, or **File ▸ Library…** for the `.maze` files of one folder: the folder
-of the maze you started with, otherwise `assets/maze` (the large mazes that are not built in) if it exists, otherwise
+of the maze you started with, otherwise `contrib/maze` (the large mazes that are not built in) if it exists, otherwise
 the current directory. To list another, type its path in **Folder** and press `Enter`. Below the folder's files,
-**Samples** lists the mazes built into the app (those in `assets/maze/included`, listed in [its
+**Samples** lists the mazes built into the app (those in `assets/maze`, listed in [its
 README](../assets/maze/README.md)), so they are there however it was started; saving one asks where. You can also drop
 a maze file on the window. However it is opened, a maze opens on the **Solve** tab.
 

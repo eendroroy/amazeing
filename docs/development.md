@@ -35,9 +35,8 @@ everything else is internal.
 | `src/file.rs` | Reading and writing `.maze` files |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
-| `assets/scheme/` | The bundled themes, one TOML file each |
-| `assets/maze/` | Sample mazes; see [their README](../assets/maze/README.md) |
-| `contrib/completions/` | Committed shell completions |
+| `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [their README](../assets/maze/README.md)) and languages with their fonts (`languages/`) |
+| `contrib/` | Everything else, laid out as `assets/` is: large mazes (`maze/`), images and the icon (`image/`), and committed shell completions (`completions/`) |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
 | `scripts/` | `check.sh`: the CI checks, run locally |
@@ -166,7 +165,7 @@ and check that both give the same result, so a new row is covered at once.
 
 ## Adding a theme
 
-1. Add `assets/scheme/NAME.toml` with every field, including `color_mud`, `color_water`, `color_heat_low` and
+1. Add `assets/theme/NAME.toml` with every field, including `color_mud`, `color_water`, `color_heat_low` and
    `color_heat_high`.
 2. Add the name to `BUNDLED` in `src/gui/themes.rs`. A light theme (background luminance at least 0.4) also goes in `LIGHT`; a
    test checks that exactly those are light.
@@ -177,9 +176,9 @@ and check that both give the same result, so a new row is covered at once.
 
 ## Adding a sample maze
 
-Put the file in `assets/maze/included/`. `build.rs` builds every `.maze` file there into the program, ordered demo,
-small, medium, large, then by name; there is no list to edit. Mazes in `assets/maze/` itself are not built in and
-are left out of the crate.
+Put the file in `assets/maze/`. `build.rs` builds every `.maze` file there into the program, ordered demo,
+small, medium, large, then by name; there is no list to edit. Large mazes that should not be built in go in
+`contrib/maze/`, which is left out of the crate.
 
 - Name it `tier-shape-kind-ROWSxCOLS.maze`, with the file's real grid size; tiers go by open cells. A test checks
   the name against the file.
@@ -197,7 +196,7 @@ A `.maze` file is the shape's name on the first line, then one line of cell valu
 1. Set `version` in `Cargo.toml` and rename the CHANGELOG's top heading to that version.
 2. Run every check above.
 3. macOS: `./make-dmg.sh` builds `target/dmg/Amazeing-VERSION.dmg`, signed ad hoc and not notarized. It draws
-   the icon from `assets/image/icon.svg` with `rsvg-convert` (`brew install librsvg`); set `ICON` to a 1024×1024 PNG
+   the icon from `contrib/image/icon.svg` with `rsvg-convert` (`brew install librsvg`); set `ICON` to a 1024×1024 PNG
    to use another.
 4. Browser: start the Pages workflow (`.github/workflows/pages.yml`) by hand on GitHub; it publishes the app under
    `/app/`.

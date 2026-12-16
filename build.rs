@@ -1,4 +1,4 @@
-//! Builds the list of sample mazes from `assets/maze/included`, and the list of languages from `assets/languages`,
+//! Builds the list of sample mazes from `assets/maze`, and the list of languages from `assets/languages`,
 //! so that every maze and every language there is built into the program.
 
 use std::path::Path;
@@ -13,7 +13,7 @@ fn tier(name: &str) -> usize {
 }
 
 fn main() {
-    let folder = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("assets/maze/included");
+    let folder = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("assets/maze");
     println!("cargo:rerun-if-changed={}", folder.display());
     let mut names: Vec<String> = fs::read_dir(&folder)
         .unwrap()

@@ -942,8 +942,6 @@ fn group_heading(ui: &mut egui::Ui, title: &str, changed: bool) -> bool {
     .inner
 }
 
-/// Why the maze settings cannot change while a build is watched.
-
 /// Space between headed groups, as in the View panel.
 const GROUP_GAP: f32 = 6.0;
 

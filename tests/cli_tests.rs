@@ -22,7 +22,7 @@ impl Folder {
 
     /// A copy of a bundled scheme, for tests that need a valid file.
     fn read_scheme(&self) -> String {
-        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/scheme/ocean-night.toml")).unwrap()
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/theme/ocean-night.toml")).unwrap()
     }
 
     fn read(&self, name: &str) -> String {
@@ -373,7 +373,7 @@ fn theme_preview_draws_every_built_in_theme_or_one_file() {
     let all = folder.run(&["theme-preview", "-o", "themes"]);
     assert!(all.status.success());
     let written: Vec<String> = text(&all.stdout).lines().map(str::to_owned).collect();
-    assert_eq!(written.len(), 21);
+    assert_eq!(written.len(), 30);
     assert!(written.iter().all(|path| path.starts_with("themes/") && path.ends_with(".svg")));
     assert!(folder.read("themes/twilight-aurora.svg").starts_with("<svg"));
 

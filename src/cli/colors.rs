@@ -2,7 +2,7 @@ use serde::Deserialize;
 use std::fs;
 use std::path::Path;
 
-/// Deserialised representation of an `assets/scheme/*.toml` color-scheme file.
+/// Deserialised representation of an `assets/theme/*.toml` color-scheme file.
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct ColorScheme {
     pub(crate) color_bg: u32,
@@ -170,7 +170,7 @@ mod tests {
 
     fn example_scheme(name: &str) -> ColorScheme {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("assets/scheme")
+            .join("assets/theme")
             .join(format!("{name}.toml"));
         ColorScheme::load(&path).unwrap()
     }

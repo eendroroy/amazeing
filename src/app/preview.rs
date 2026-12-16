@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 /// The sample maze every preview draws, built in so the command works anywhere.
-const MAZE: &str = include_str!("../../assets/maze/included/small-square-loops-31x31.maze");
+const MAZE: &str = include_str!("../../assets/maze/small-square-loops-31x31.maze");
 /// Where previews go unless told otherwise.
 const OUT: &str = "docs/images/themes";
 

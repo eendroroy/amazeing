@@ -4,8 +4,8 @@ use super::text;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Where the file list starts when no maze was named, if it exists.
-const BUNDLED_MAZES: &str = "assets/maze";
+/// Where the file list starts when no maze was named, if it exists: the large mazes not built in.
+const EXTRA_MAZES: &str = "contrib/maze";
 
 /// The `.maze` files directly inside `folder`, sorted by name.
 #[cfg(not(target_arch = "wasm32"))]
@@ -23,7 +23,7 @@ pub(super) fn starting_folder(maze: Option<&Path>) -> PathBuf {
     match maze.and_then(Path::parent) {
         Some(parent) if !parent.as_os_str().is_empty() => parent.to_owned(),
         Some(_) => PathBuf::from("."),
-        None if Path::new(BUNDLED_MAZES).is_dir() => PathBuf::from(BUNDLED_MAZES),
+        None if Path::new(EXTRA_MAZES).is_dir() => PathBuf::from(EXTRA_MAZES),
         None => PathBuf::from("."),
     }
 }

@@ -262,12 +262,13 @@ mod tests {
         }
     }
 
-    /// Files are named `tier-shape-kind-ROWSxCOLS.maze` in `included/`, and `shape-kind-ROWSxCOLS.maze` beside it.
+    /// Files are named `tier-shape-kind-ROWSxCOLS.maze` in `assets/maze/`, and `shape-kind-ROWSxCOLS.maze` in
+    /// `contrib/maze/`.
     #[test]
     fn every_bundled_maze_loads_and_is_named_for_its_shape_and_size() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/maze");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut seen = 0;
-        for (directory, tiered) in [(root.join("included"), true), (root.clone(), false)] {
+        for (directory, tiered) in [(root.join("assets/maze"), true), (root.join("contrib/maze"), false)] {
             for entry in fs::read_dir(directory).unwrap() {
                 let path = entry.unwrap().path();
                 // The folder may also hold files such as `.DS_Store`.

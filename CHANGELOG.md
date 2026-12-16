@@ -12,6 +12,12 @@
 
 ### Changed
 
+- `assets/` holds only what is built into the program; the large mazes and the images moved to `contrib/maze/` and
+  `contrib/image/`.
+- The sample mazes moved from `assets/maze/included/` to `assets/maze/`, and the theme files from `assets/scheme/` to
+  `assets/theme/`.
+- The nine single-hue schemes (`grayscale` and the `-biased` ones) are built-in themes now, listed with the dark
+  themes; 30 in all.
 - Every piece of text the window shows is kept in one place, ready for translation.
 
 ### Removed

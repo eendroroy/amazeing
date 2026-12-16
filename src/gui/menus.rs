@@ -69,9 +69,12 @@ pub(super) enum Tool {
     Erase,
 }
 
+/// A tool's name in the language shown.
+type Name = fn() -> &'static str;
+
 impl Tool {
     /// Each tool with its name, looked up when shown, and its key.
-    pub(super) const ALL: [(Tool, fn() -> &'static str, egui::Key); 7] = [
+    pub(super) const ALL: [(Tool, Name, egui::Key); 7] = [
         (Tool::Start, text::tool_start, egui::Key::S),
         (Tool::Goal, text::tool_goal, egui::Key::G),
         (Tool::Open, text::tool_open, egui::Key::O),

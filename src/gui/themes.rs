@@ -9,12 +9,12 @@ pub(super) const DEFAULT: &str = "twilight-aurora";
 
 macro_rules! bundled {
     ($($name:literal),*) => {
-        [$(($name, include_str!(concat!("../../assets/scheme/", $name, ".toml")))),*]
+        [$(($name, include_str!(concat!("../../assets/theme/", $name, ".toml")))),*]
     };
 }
 
-/// In the order the theme menu lists them: the dark themes, then high contrast, e-ink and light.
-const BUNDLED: [(&str, &str); 21] = bundled!(
+/// In the order the theme menu lists them: the dark themes, the single-hue ones, then high contrast, e-ink and light.
+const BUNDLED: [(&str, &str); 30] = bundled!(
     "twilight-aurora",
     "ocean-night",
     "ember-night",
@@ -27,6 +27,15 @@ const BUNDLED: [(&str, &str); 21] = bundled!(
     "evergreen-night",
     "fjord",
     "safe-night",
+    "grayscale",
+    "red-biased",
+    "green-biased",
+    "blue-biased",
+    "yellow-biased",
+    "orange-biased",
+    "cyan-biased",
+    "purple-biased",
+    "pink-biased",
     "high-contrast",
     "contrast-ember",
     "contrast-aurora",
@@ -126,9 +135,9 @@ pub(super) mod rules {
         }
     }
 
-    /// Every scheme file shipped: the built-in themes and the single-hue examples.
+    /// Every scheme file shipped, each a built-in theme.
     pub(in crate::gui) fn every_scheme_file() -> Vec<(String, ColorScheme)> {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/scheme");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/theme");
         let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|entry| entry.unwrap().path()).collect();
         files.retain(|path| path.extension().is_some_and(|ext| ext == "toml"));
         files.sort();

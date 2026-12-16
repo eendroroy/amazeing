@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds target/dmg/Amazeing-<version>.dmg on macOS.
-# The icon is drawn from assets/image/icon.svg with rsvg-convert (brew install librsvg);
+# The icon is drawn from contrib/image/icon.svg with rsvg-convert (brew install librsvg);
 # set $ICON to a 1024x1024 PNG to use that instead.
 set -eu
 
@@ -20,7 +20,7 @@ if [ -z "${ICON:-}" ]; then
         echo "rsvg-convert not found: install librsvg, or set ICON to a 1024x1024 PNG" >&2
         exit 1
     fi
-    rsvg-convert -w 1024 -h 1024 assets/image/icon.svg -o "$icon"
+    rsvg-convert -w 1024 -h 1024 contrib/image/icon.svg -o "$icon"
 elif [ ! -f "$icon" ]; then
     echo "icon not found: $icon (a 1024x1024 PNG is needed)" >&2
     exit 1

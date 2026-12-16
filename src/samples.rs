@@ -1,5 +1,5 @@
 //! Sample mazes built into the program, so they are there wherever it is started from: every
-//! `.maze` file in `assets/maze/included`, by tier (demo, small, medium, large), then name.
+//! `.maze` file in `assets/maze`, by tier (demo, small, medium, large), then name.
 
 use std::path::Path;
 
@@ -35,7 +35,7 @@ mod tests {
 
     #[test]
     fn every_maze_in_the_folder_is_a_sample_in_tier_order() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/maze/included");
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/maze");
         let mut files: Vec<String> = std::fs::read_dir(folder)
             .unwrap()
             .map(|entry| entry.unwrap().path())

@@ -739,7 +739,7 @@ mod tests {
 
     #[test]
     fn a_gif_tints_with_the_same_accent_as_the_window() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/scheme/red-biased.toml");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/theme/red-biased.toml");
         for scheme in [ColorScheme::default(), ColorScheme::load(&path).unwrap()] {
             let effects = GifEffects::from_names(&[ArgEffect::Trail], 1.0, &scheme);
             assert_eq!(effects.accent, crate::gui::accent_hex(&scheme));

@@ -248,8 +248,6 @@ fn hint_ui(ui: &mut egui::Ui, hint: Option<&str>) {
 /// of its own.
 const HINT_LEAST_WIDTH: f32 = 160.0;
 
-/// The playback buttons' keys, which their tooltips give.
-
 /// About how much wider the speed slider is than its track, with its value and name.
 const SPEED_LABELS_WIDTH: f32 = 210.0;
 

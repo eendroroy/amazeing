@@ -42,8 +42,8 @@ amazeing [OPTIONS] <COMMAND>
 
 ```sh
 amazeing
-amazeing assets/maze/included/medium-hexagon-perfect-50x70.maze
-amazeing --colors assets/scheme/parchment-night.toml assets/maze/included/demo-square-ring-5x5.maze
+amazeing assets/maze/medium-hexagon-perfect-50x70.maze
+amazeing --colors assets/theme/parchment-night.toml assets/maze/demo-square-ring-5x5.maze
 ```
 
 ## `build`
@@ -91,8 +91,8 @@ The solvers are `dfs`, `bfs`, `greedy-best-first`, `beam-search`, `a-star`, `dea
 `flood-all-shortest`, `fringe-search`, `dijkstra`, `lee`, `iterative-deepening`, `jump-search`, `swarm` and `ant-colony`; [Algorithms](algorithms.md) describes them.
 
 ```sh
-amazeing solve assets/maze/included/demo-square-ring-5x5.maze --start 0,0 --goal 4,4
-amazeing solve assets/maze/included/medium-hexagon-perfect-50x70.maze --start 1,1 --goal 48,68 --solver a-star,bfs,dfs
+amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4
+amazeing solve assets/maze/medium-hexagon-perfect-50x70.maze --start 1,1 --goal 48,68 --solver a-star,bfs,dfs
 amazeing solve maze.maze --start 0,0 --goal 40,60 --solver a-star --watch
 amazeing solve maze.maze --start 0,0 --goal 40,60 --solver a-star,a-star --heuristic dijkstra,landmarks
 amazeing solve maze.maze --start 0,0 --goal 40,60 --stats
@@ -228,7 +228,7 @@ from the picture's shorter side, and time follows the frames, so the same maze a
 Export every maze in a folder (POSIX shell):
 
 ```sh
-for maze in assets/maze/included/*.maze; do amazeing export "$maze" -o "$(basename "$maze" .maze).svg"; done
+for maze in assets/maze/*.maze; do amazeing export "$maze" -o "$(basename "$maze" .maze).svg"; done
 ```
 
 ### Printable sheets
@@ -283,12 +283,12 @@ square
  1  1  1
 ```
 
-`assets/maze/included` holds ready-made mazes of every size and most shapes, the ones the app has built in;
+`assets/maze` holds ready-made mazes of every size and most shapes, the ones the app has built in;
 [its README](../assets/maze/README.md) gives a start and goal for each.
 
 ## Colour scheme files
 
-[Themes](themes.md) describes each key, the built-in themes and the rules they follow. All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. Thin walls take `color_block`; `color_perimeter` is the outline around the maze. A scheme whose background has a relative luminance of at least 0.4 is light, and the app's panels turn light with it. The files in `assets/scheme/` are ready to use or copy; this is `parchment-night.toml`:
+[Themes](themes.md) describes each key, the built-in themes and the rules they follow. All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. Thin walls take `color_block`; `color_perimeter` is the outline around the maze. A scheme whose background has a relative luminance of at least 0.4 is light, and the app's panels turn light with it. The files in `assets/theme/` are ready to use or copy; this is `parchment-night.toml`:
 
 ```toml
 color_bg = 0x14110d
