@@ -47,7 +47,7 @@ fn the_folder_and_theme_are_remembered() {
 
 /// Lays out every panel once, without a window.
 fn draw(app: &mut App) {
-    for tab in [Tab::Build, Tab::Solve] {
+    for tab in [Tab::Build, Tab::Solve, Tab::Snake] {
         app.tab = tab;
         egui::__run_test_ui(|ui| {
             app.menu_bar(ui);
@@ -602,7 +602,7 @@ fn no_tab_makes_the_side_panel_wider() {
             assert!(width <= CONTENT_WIDTH + 0.5, "tab {} is {width} wide", tab as u8);
         }
     };
-    check(&mut app, &[Tab::Build, Tab::Solve]);
+    check(&mut app, &[Tab::Build, Tab::Solve, Tab::Snake]);
     draft(&mut app);
     check(&mut app, &[Tab::Build]);
     // However long the outline picture's name.
@@ -647,7 +647,7 @@ fn generate_works_again_and_again_and_asks_only_after_drawing() {
 #[test]
 fn only_build_offers_drawing_tools() {
     let mut app = app();
-    for (tab, count) in [(Tab::Build, 7), (Tab::Solve, 2)] {
+    for (tab, count) in [(Tab::Build, 7), (Tab::Solve, 2), (Tab::Snake, 0)] {
         (app.tab, app.tool) = (tab, Tool::Wall);
         assert_eq!(app.tools().count(), count);
         egui::__run_test_ui(|ui| app.tool_strip(ui));

@@ -15,6 +15,7 @@ mod playback;
 mod procedure;
 mod reach;
 mod selection;
+mod snake;
 mod solving;
 mod stats;
 
@@ -41,5 +42,6 @@ pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind, title_case};
 pub(crate) use reach::farthest_from;
 pub(crate) use selection::Selection;
+pub(crate) use snake::{MAX_FOOD, Refusal, Snake};
 pub(crate) use solving::{LiveSolve, Solving};
 pub(crate) use stats::{MazeStats, SolveReport, maze_stats, ratio, solve_report};

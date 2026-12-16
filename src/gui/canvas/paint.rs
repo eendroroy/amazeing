@@ -66,6 +66,12 @@ pub(super) fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color3
         // The trail's peak stands out from the heat scale the measured cells are drawn in.
         Mark::Landmark => color(scheme.color_visiting_peak),
         Mark::Measured(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
+        Mark::SnakeHead => color(scheme.color_snake_head),
+        Mark::SnakeBody(level) => color(blend(scheme.color_snake_head, scheme.color_snake_body, level)),
+        Mark::Food(true) => color(scheme.color_food),
+        // Out of reach: faded most of the way into the passages.
+        Mark::Food(false) => mix(color(scheme.color_food), color(scheme.color_open), 0.6),
+        Mark::Leg(rank) => mix(color(scheme.color_path), color(scheme.color_open), leg_fade(rank)),
     }
 }
 
@@ -172,6 +178,12 @@ pub(in crate::gui) fn contrast(background: Color32) -> Color32 {
     } else {
         Color32::WHITE
     }
+}
+
+/// How far a leg of the snake's way fades into the passages: the leg walked now not at all, the next 0.15,
+/// and 0.05 more for each after it.
+pub(super) fn leg_fade(rank: u8) -> f32 {
+    if rank == 0 { 0.0 } else { 0.15 + 0.05 * f32::from(rank - 1) }
 }
 
 pub(super) fn mix(from: Color32, to: Color32, amount: f32) -> Color32 {

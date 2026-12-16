@@ -133,6 +133,8 @@ pub(super) struct Canvas {
     mesh: Option<Shown>,
     /// Kept while walls are drawn thin.
     thin: Option<Thin>,
+    /// How far unmarked passages are dimmed toward the background, from 0 to 1.
+    dim: f32,
     /// The thin walls last drawn and how thick, reused while nothing moves.
     walls_mesh: Option<(Viewport, Rect, f32, Arc<Mesh>)>,
     /// The thin walls in maze coordinates, kept while they and their thickness stay.
@@ -227,6 +229,53 @@ impl Shown {
     }
 }
 
+impl Canvas {
+    /// The snake and its food a point bigger than their cells, drawn over their neighbours: the body, then the food,
+    /// then the head on top; each from its cell as drawn, so the effects still show.
+    fn draw_snake(&self, painter: &egui::Painter, mesh: &Mesh) {
+        let (Some(world), Some(shown)) = (&self.world, &self.mesh) else { return };
+        let layer = |mark: &Option<Mark>| match mark {
+            Some(Mark::SnakeBody(_)) => Some(0),
+            Some(Mark::Food(_)) => Some(1),
+            Some(Mark::SnakeHead) => Some(2),
+            _ => None,
+        };
+        let mut cells: Vec<(usize, u8)> = (self.marks.iter().enumerate())
+            .filter_map(|(index, mark)| Some((index, layer(mark)?)))
+            .collect();
+        cells.sort_by_key(|&(_, layer)| layer);
+        let grow = 1.0;
+        for (index, _) in cells {
+            let (start, count) = shown.spot(world, index);
+            let Some(cell) = mesh.vertices.get(start as usize..(start + count) as usize) else {
+                continue;
+            };
+            if cell.len() < 3 {
+                continue;
+            }
+            let points: Vec<Pos2> = cell.iter().map(|vertex| vertex.pos).collect();
+            let centre = points.iter().fold(Vec2::ZERO, |sum, p| sum + p.to_vec2()) / points.len() as f32;
+            let centre = centre.to_pos2();
+            // How far the nearest side is from the middle: moving every corner by grow / inradius of the way
+            // moves each side about a point.
+            let inradius = points
+                .iter()
+                .zip(points.iter().cycle().skip(1))
+                .map(|(&a, &b)| {
+                    let side = b - a;
+                    ((centre - a).x * side.y - (centre - a).y * side.x).abs() / side.length().max(f32::EPSILON)
+                })
+                .fold(f32::INFINITY, f32::min);
+            if !inradius.is_finite() || inradius <= 1.0 {
+                continue;
+            }
+            let factor = (inradius + grow) / inradius;
+            let moved: Vec<Pos2> = points.iter().map(|&p| centre + (p - centre) * factor).collect();
+            painter.add(Shape::convex_polygon(moved, cell[0].color, egui::Stroke::NONE));
+        }
+    }
+}
+
 impl Painted {
     fn paint(&mut self, index: usize, fill: Color32) {
         paint(&mut self.mesh, self.cells[index], fill);
@@ -269,6 +318,7 @@ impl Canvas {
             world: None,
             mesh: None,
             thin: None,
+            dim: 0.0,
             walls_mesh: None,
             bars: None,
             ends: vec![],
@@ -395,7 +445,8 @@ impl Canvas {
 
     /// Notes a cell's mark changing from `old` to `new`, for the effects along the run.
     fn note_change(&mut self, index: usize, old: Option<Mark>, new: Option<Mark>) {
-        let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_)));
+        // The snake's head reaches cells as a search does, for the same effects.
+        let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_) | Mark::SnakeHead));
         if visiting(new) && !visiting(old) {
             self.reached[index] = self.clock;
             self.born[index] = self.motion;
@@ -597,6 +648,11 @@ impl Canvas {
         self.left.is_some() || self.marks.iter().any(Option::is_some)
     }
 
+    /// The mark on one cell, if any.
+    pub(super) fn mark_of(&self, node: Node) -> Option<Mark> {
+        self.marks[node.row * self.maze.cols() + node.col]
+    }
+
     #[cfg(test)]
     pub(super) fn marks(&self) -> &[Option<Mark>] {
         &self.marks
@@ -652,6 +708,26 @@ impl Canvas {
         self.refresh_walls(marks.iter().map(|(node, _)| node.row * cols + node.col));
     }
 
+    /// Takes the marks off `nodes`, keeping what the effects remember.
+    pub(super) fn unmark(&mut self, nodes: &[Node]) {
+        let cols = self.maze.cols();
+        for node in nodes {
+            let index = node.row * cols + node.col;
+            let old = self.marks[index].take();
+            self.note_change(index, old, None);
+        }
+        self.repaint(nodes.iter().map(|node| node.row * cols + node.col));
+        self.refresh_walls(nodes.iter().map(|node| node.row * cols + node.col));
+    }
+
+    /// Dims unmarked passages `dim` of the way toward the background, repainting them if it changed.
+    pub(super) fn set_dim(&mut self, dim: f32) {
+        if self.dim != dim {
+            self.dim = dim;
+            self.repaint_all();
+        }
+    }
+
     /// Changes one cell of the maze itself.
     pub(super) fn set_cell(&mut self, (row, col): (usize, usize), value: i8) {
         let drawn = |cell| matches!(cell, OPEN | BLOCK);
@@ -686,7 +762,14 @@ impl Canvas {
             // Thin walls leave everything but the passages to the background.
             _ if self.thin.is_some() && !self.passage(index) => color(self.scheme.color_bg),
             // Unmarked open ground shows its terrain.
-            None | Some(Mark::Open) if cell == OPEN => color(open_color(&self.scheme, self.maze.terrain(row, col))),
+            None | Some(Mark::Open) if cell == OPEN => {
+                let ground = color(open_color(&self.scheme, self.maze.terrain(row, col)));
+                if self.dim > 0.0 {
+                    mix(ground, color(self.scheme.color_bg), self.dim)
+                } else {
+                    ground
+                }
+            }
             // A run's mark on mud or water lets the ground show through.
             Some(
                 mark @ (Mark::Visiting(_)
@@ -695,7 +778,8 @@ impl Canvas {
                 | Mark::BestPath
                 | Mark::Heat(_)
                 | Mark::Reached(_)
-                | Mark::Measured(_)),
+                | Mark::Measured(_)
+                | Mark::Leg(_)),
             ) if cell == OPEN && self.maze.terrain(row, col) != Terrain::Plain => {
                 let ground = color(open_color(&self.scheme, self.maze.terrain(row, col)));
                 mix(fill(&self.scheme, cell, Some(mark)), ground, f32::from(GROUND_SHOWS) / 255.0)
@@ -992,10 +1076,12 @@ impl Canvas {
         let painter = ui.painter_at(area);
         painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
         let lit = options.light.map(|light| self.lit(&options.effects, light, area.size()));
-        painter.add(Shape::Mesh(match &lit {
+        let mesh = match &lit {
             Some(lit) => self.lit_mesh(area, lit),
             None => self.mesh(area),
-        }));
+        };
+        painter.add(Shape::Mesh(mesh.clone()));
+        self.draw_snake(&painter, &mesh);
         if let Some(walls) = self.walls_shape(area, options.wall_width, lit.as_ref()) {
             painter.add(Shape::Mesh(walls));
         }

@@ -19,6 +19,13 @@ pub(crate) enum Mark {
     Landmark,
     /// A cell a landmark has measured, from 0 (nearest) to 255 (farthest).
     Measured(u8),
+    SnakeHead,
+    /// A cell of the snake's body, from 0 (the head's colour) to 255 (the body's).
+    SnakeBody(u8),
+    /// Food for the snake; false when no route reaches it.
+    Food(bool),
+    /// A cell of the snake's way through its food, by the leg's place: 0 is the leg walked now.
+    Leg(u8),
 }
 
 /// Which of two compared solvers reached a cell.

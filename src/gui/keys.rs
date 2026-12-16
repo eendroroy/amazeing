@@ -15,6 +15,27 @@ impl App {
         }
         let pressed = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.is_none());
         let command = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.command);
+        if self.tab == Tab::Snake && pressed(egui::Key::Escape) {
+            self.clear_snake_food();
+        }
+        if self.tab == Tab::Snake && pressed(egui::Key::F) {
+            self.drop_random_food();
+        }
+        // The playback keys move the snake on Snake, unless a run started from a menu is going.
+        if self.tab == Tab::Snake && !self.session.as_ref().is_some_and(Session::is_running) {
+            if pressed(egui::Key::Space) {
+                self.toggle_snake_pause();
+            }
+            if pressed(egui::Key::Period) {
+                self.step_snake();
+            }
+            if pressed(egui::Key::Comma) {
+                self.step_snake_back();
+            }
+            if pressed(egui::Key::R) {
+                self.reset_snake();
+            }
+        }
         if command(egui::Key::I) {
             self.save_image(ui.ctx());
         }
@@ -54,6 +75,7 @@ impl App {
                 }
                 Tab::Build => {}
                 Tab::Solve => self.watch_solve(),
+                Tab::Snake => {}
             }
             return;
         }

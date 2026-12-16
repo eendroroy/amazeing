@@ -72,6 +72,7 @@ impl App {
 
     pub(super) fn show(&mut self, path: PathBuf, maze: Maze) {
         self.stop_recording();
+        self.forget_snake();
         self.library.save_as = path.display().to_string();
         self.session = Some(Session::open(path, maze, &self.style.scheme));
         self.forms.shown_grid = None;
@@ -263,6 +264,7 @@ impl App {
 
     /// Shows a blank grid from the Build settings. Returns whether it could.
     pub(super) fn new_grid(&mut self) -> bool {
+        self.forget_snake();
         let (shape, rows, cols) = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
         let wrap = self.forms.create.wrap_here();
         let floors = self.forms.create.floors_here();

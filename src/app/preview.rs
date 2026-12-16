@@ -71,7 +71,7 @@ pub(super) fn run(args: ThemePreviewArgs) {
 }
 
 /// Every colour key without the `color_` prefix, in the order the legend shows them.
-fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 14] {
+fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 17] {
     [
         ("bg", scheme.color_bg),
         ("block", scheme.color_block),
@@ -87,6 +87,9 @@ fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 14] {
         ("water", scheme.color_water),
         ("heat_low", scheme.color_heat_low),
         ("heat_high", scheme.color_heat_high),
+        ("snake_head", scheme.color_snake_head),
+        ("snake_body", scheme.color_snake_body),
+        ("food", scheme.color_food),
     ]
 }
 
@@ -247,7 +250,9 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
     let panel_top = PAD + 66.0;
     let width = PAD * 2.0 + side * 3.0 + GAP * 2.0;
     let legend_top = panel_top + rows as f32 * PITCH + 30.0;
-    let height = legend_top + 2.0 * 62.0 + PAD - 10.0;
+    // Seven swatches a row, as many rows as there are colours.
+    let legend_rows = colours.len().div_ceil(7) as f32;
+    let height = legend_top + legend_rows * 62.0 + PAD - 10.0;
     // Text toward white on a dark background and toward black on a light one, as the app's panels go.
     let ink = if luminance(colour("bg")) >= 0.4 { 0x000000 } else { 0xffffff };
     let label = hex(mix(colour("bg"), ink, 0.85));

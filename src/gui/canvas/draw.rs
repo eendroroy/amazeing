@@ -288,13 +288,15 @@ impl Canvas {
         };
         let mut scale = 1.0;
         // The trail holds while the run is paused; a cell still growing finishes.
-        let trail = if along.trail {
+        // The snake's head keeps its own colour.
+        let trail = if along.trail && mark != Some(Mark::SnakeHead) {
             effects::trail(lit.light.time - self.reached[index], sizes)
         } else {
             0.0
         };
         if trail > 0.0 {
-            fill = Some(effects::mix(own(fill), bright, trail));
+            let toward = lit.light.trail.map_or(bright, rgb);
+            fill = Some(effects::mix(own(fill), toward, trail));
         }
         if along.pop {
             scale = effects::pop(lit.light.motion - self.born[index], sizes);

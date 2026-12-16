@@ -76,9 +76,12 @@ impl App {
         ui.add_space(6.0);
         heading(ui, text::walls());
         self.walls_section(ui);
-        ui.add_space(6.0);
-        heading(ui, text::heatmap());
-        self.heatmap_section(ui);
+        // The snake walks no search, so it has no heatmap.
+        if self.tab != Tab::Snake {
+            ui.add_space(6.0);
+            heading(ui, text::heatmap());
+            self.heatmap_section(ui);
+        }
     }
 
     /// The Theme section, which opens and closes like the others. Closed, its title shows the chosen
@@ -285,10 +288,10 @@ impl App {
         ui.add_space(4.0);
         // Which toggles the mode leaves enabled, and why the others are not.
         // The Build tab lists only the effects a build shows; the others keep their state.
-        let listed = if self.tab == Tab::Build {
-            Along::for_build()
-        } else {
-            Along::every(true)
+        let listed = match self.tab {
+            Tab::Build => Along::for_build(),
+            Tab::Snake => Along::for_snake(),
+            Tab::Solve => Along::every(true),
         };
         let open = Along {
             pop: allowed.moving,

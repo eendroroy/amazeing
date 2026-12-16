@@ -24,6 +24,25 @@ pub(crate) struct ColorScheme {
     pub(crate) color_mud: u32,
     #[serde(default = "default_water")]
     pub(crate) color_water: u32,
+    /// The snake of the Snake tab and its food; schemes may leave them out.
+    #[serde(default = "default_snake_head")]
+    pub(crate) color_snake_head: u32,
+    #[serde(default = "default_snake_body")]
+    pub(crate) color_snake_body: u32,
+    #[serde(default = "default_food")]
+    pub(crate) color_food: u32,
+}
+
+fn default_snake_head() -> u32 {
+    0xec5a63
+}
+
+fn default_snake_body() -> u32 {
+    0x3d9028
+}
+
+fn default_food() -> u32 {
+    0x8e48bb
 }
 
 fn default_mud() -> u32 {
@@ -60,6 +79,9 @@ impl Default for ColorScheme {
             color_heat_high: 0x8adbbf,
             color_mud: 0x916230,
             color_water: 0x2772b7,
+            color_snake_head: default_snake_head(),
+            color_snake_body: default_snake_body(),
+            color_food: default_food(),
         }
     }
 }

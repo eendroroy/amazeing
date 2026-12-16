@@ -11,6 +11,7 @@ impl App {
     fn run_going(&self) -> bool {
         self.race.as_ref().is_some_and(|race| race.is_running())
             || self.session.as_ref().is_some_and(Session::is_running)
+            || self.snake_started()
     }
 
     /// Whether pan, zoom, Fit, the View panel and the side panels' sizes are locked.
@@ -20,7 +21,9 @@ impl App {
 
     /// Pauses or plays the run on screen, for the lead-in.
     fn hold_run(&mut self, hold: bool) {
-        if let Some(race) = &mut self.race {
+        if self.snake_started() {
+            self.snake.paused = hold;
+        } else if let Some(race) = &mut self.race {
             race.paused = hold;
         } else if let Some(session) = &mut self.session
             && session.is_running()
@@ -91,6 +94,9 @@ impl App {
         let Some(session) = &self.session else { return "amazeing".to_owned() };
         let maze = &session.canvas.maze;
         let grid = format!("{} {}x{}", maze.unit_shape, maze.rows(), maze.cols());
+        if self.snake_started() {
+            return format!("snake {} {grid}", self.snake.solver);
+        }
         if self.race.is_some() {
             let solvers: Vec<String> = std::iter::once(self.forms.solve.contender())
                 .chain(self.forms.compare.iter().cloned())

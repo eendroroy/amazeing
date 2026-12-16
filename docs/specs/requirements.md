@@ -216,6 +216,21 @@ line tool and a Rust library.
 | FR-PLY-5 | The best result of a maze with a maze code (higher score, then less time) is kept between runs. | Could | T |
 | FR-PLY-6 | Play never changes the maze, its ends or its saved state; it ends when the maze, goal or tab changes. | Must | T |
 
+### 3.12 Snake
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-SNK-1 | A **Snake** tab, after Build and Solve, is enabled for a made maze; on a blank grid or while drawing it says why. It puts a snake of 3 cells on the start (or the first open cell) and hides the start and goal pins. | Should | T |
+| FR-SNK-2 | A click or tap on an open cell, **Random food** or `F` drops food, at most 10 at a time; a cell that is a wall, taken by the snake or already food is refused with a message. Random food lands only where the snake can reach. **Keep dropping food** drops one every 0.5–30 seconds (default 2) up to a chosen count (default 5) while the snake runs. | Should | T |
+| FR-SNK-3 | The snake waits until **Start**. Then it walks at the speed slider's steps a second (default 5) to the nearest food by the chosen solver, with its heuristic when it takes one, eats it and grows by one cell up to **Longest** (3–200). Food it cannot reach is shown faded and counted as out of reach. | Should | T |
+| FR-SNK-4 | **Stop** ends the food: no clicks, Random food or Keep dropping until Start again. The snake walks on until it has eaten all food it can reach, then stays. | Should | T |
+| FR-SNK-5 | **Show the next path** and **Show all paths** draw the way to the next food and on through the rest, nearest first, in the path colour, each later leg a little fainter. | Should | T |
+| FR-SNK-6 | Pause (`Space`), **< Back** (`,`) and **Step >** (`.`) work on a started snake; **Reset** (`R`) puts a new snake down that waits for Start. **Clear food** (`Esc`) takes all food away. Leaving the tab pauses the snake. | Should | T |
+| FR-SNK-7 | Each theme has a snake head, body and food colour; the body fades smoothly from the head colour to the body colour. Head, body and food are drawn slightly larger than a cell; open ground is a little dimmer on this tab. | Should | T |
+| FR-SNK-8 | Effects follow the head; Pop and Flow are not offered and the heatmap is hidden. Trail uses the snake's colours and never recolours the head. | Could | T |
+| FR-SNK-9 | Generating, opening or making a new maze resets the snake, its food, history and timers completely; the tab's settings stay. | Must | T |
+| FR-SNK-10 | With **Record** on, Start begins the recording and the lead-in holds the snake. After Stop, once the last reachable food is eaten, the end pause passes and the video is offered as `snake <solver> <shape> <rows>x<cols>`. | Should | T |
+
 ## 4. Non-functional requirements
 
 | ID | Requirement | Priority | Check |

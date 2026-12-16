@@ -2,6 +2,29 @@
 
 What changed in each version of Amazeing, newest first.
 
+## Unreleased
+
+### Added
+
+- **Snake tab**: a third tab after Solve, open once a maze is made. A short snake waits on the start; click or tap
+  open cells to drop food (up to 10 at a time), press **Start**, and it heads straight for the closest one, using the solver (and heuristic) you pick,
+  growing by one cell for each food it eats (up to a length you choose, 3 at first, remembered). Drop more food
+  while it moves and it changes course at once. **Random food** (or F) drops food on a random cell the snake can
+  reach; tick **Keep dropping food** to have food drop by itself every few seconds, up to as many as you choose.
+  The steps slider in the bottom row sets how fast it goes, 5 steps a second at first; Pause, Back and Step (Space,
+  comma and full stop) let you walk it one cell at a time and undo its steps. The snake and its food are drawn a
+  little bigger than a cell, and the snake's colour runs smoothly from its head to its tail. The passages are a little dimmer on
+  this tab, so the snake and its food stand out. The view panel's effects follow the head: light, ripples and a trail in the snake's
+  colour that leaves the head as it is; the other effects and the heatmap are hidden there. Tick
+  **Show the next path** or **Show all paths** to see where it is going: every path is drawn in the path colour,
+  each later one a little more faded. Food it cannot reach is drawn faded.
+- **Snake colours in every theme**: each theme has its own colours for the snake's head, its body and the food,
+  chosen to stand apart from each other, the passages and the path. Theme files may set them with
+  `color_snake_head`, `color_snake_body` and `color_food`; the Colours window lists them. **Stop** ends the food (no more by click, Random food or by itself) while the
+  snake goes on until it has eaten what is left; Start brings the food back.
+  **Clear food** (or Esc) takes all food away; Reset in the bottom row starts a new snake. With **Record** on, Start
+  begins the video, and after Stop it ends once the last food is eaten and the video's end pause has passed. Leaving the tab pauses it; changing the maze, or making or opening a new one, starts a new snake from scratch.
+
 ## 0.14.7
 
 ### Added

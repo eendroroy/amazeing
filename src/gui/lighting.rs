@@ -175,6 +175,15 @@ impl Along {
         }
     }
 
+    /// The effects along the run that show around the snake: the trail alone. Reveal, Frontier, Backtrack and
+    /// Beacon need a search and its ends; Pop and Flow are left out by choice.
+    pub(super) fn for_snake() -> Self {
+        Self {
+            trail: true,
+            ..Self::every(false)
+        }
+    }
+
     /// Those on in both.
     pub(super) fn and(self, other: Self) -> Self {
         Self {
@@ -330,6 +339,11 @@ impl Effects {
         self
     }
 
+    pub(super) fn for_snake(mut self) -> Self {
+        self.along = self.along.and(Along::for_snake());
+        self
+    }
+
     /// Without Frontier, which only a solve has.
     pub(super) fn without_frontier(mut self) -> Self {
         self.along.frontier = false;
@@ -450,6 +464,8 @@ pub(super) struct Light {
     pub(super) motion: f32,
     /// The theme accent, which the effects along the run tint toward.
     pub(super) accent: Color32,
+    /// What the trail tints toward instead of the bright accent: the snake's colour on Snake.
+    pub(super) trail: Option<Color32>,
     /// The theme background, which the torch fades toward.
     pub(super) background: Color32,
     /// The band crossing the maze because a watched run just ended.

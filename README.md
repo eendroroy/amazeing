@@ -83,7 +83,7 @@ amazeing                     # open the app
 amazeing FILE.maze           # open the app on a maze
 ```
 
-The [app guide](docs/gui.md) covers building, drawing, solving, comparing, effects, exporting and every shortcut.
+The [app guide](docs/gui.md) covers building, drawing, solving, comparing, the Snake tab, effects, exporting and every shortcut.
 
 ### The command line
 

@@ -352,12 +352,12 @@ impl App {
         });
     }
 
-    /// The tools of the tab. Only Build changes cells.
+    /// The tools of the tab. Only Build changes cells; Snake takes clicks for food.
     pub(super) fn tools(&self) -> impl Iterator<Item = (Tool, &'static str, egui::Key)> + use<> {
         let tab = self.tab;
         Tool::ALL
             .into_iter()
-            .filter(move |(tool, ..)| tab == Tab::Build || !tool.edits())
+            .filter(move |(tool, ..)| tab == Tab::Build || (tab == Tab::Solve && !tool.edits()))
             .map(|(tool, name, key)| (tool, name(), key))
     }
 
@@ -368,6 +368,37 @@ impl App {
         }
         // A thin strip for a mouse; fingers on a narrow screen get taller buttons.
         let height = if self.style.layout.compact() { 32.0 } else { 24.0 };
+        // Snake has no tools; its strip drops food at random.
+        if self.tab == Tab::Snake {
+            ui.spacing_mut().interact_size.y = height + 6.0;
+            look::segment_frame(&self.style.scheme).show(ui, |ui| {
+                ui.spacing_mut().interact_size.y = height;
+                let button = |name: &str| {
+                    egui::Button::new(name)
+                        .corner_radius(look::RAISED_ROUNDING)
+                        .frame_when_inactive(false)
+                        .min_size(egui::vec2(0.0, height))
+                };
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    let clear = ui
+                        .add_enabled(self.snake.run.is_some(), button(text::snake_clear()))
+                        .on_hover_text(text::snake_clear_hint())
+                        .clicked();
+                    let random = ui
+                        .add_enabled(self.snake_takes_food(), button(text::snake_random()))
+                        .on_hover_text(text::snake_random_hint())
+                        .clicked();
+                    if clear {
+                        self.clear_snake_food();
+                    }
+                    if random {
+                        self.drop_random_food();
+                    }
+                });
+            });
+            return;
+        }
         // Picking the ends and drawing are two groups, each drawn like the Build and Solve tabs.
         let (ends, drawing): (Vec<_>, Vec<_>) = self.tools().partition(|(tool, ..)| !tool.edits());
         // Rows as tall as the groups, which a wrapping row would otherwise line up off centre:
@@ -503,6 +534,9 @@ impl App {
                 (false, false) => text::hint_racing(),
                 (false, true) => text::hint_racing_narrow(),
             };
+        }
+        if self.tab == Tab::Snake {
+            return text::hint_snake();
         }
         if narrow {
             return match self.tool {

@@ -15,9 +15,10 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
 - **Menu bar** (top): the **File** and **Edit** menus and the maze's file name (`Untitled` until it is saved, marked
   `(unsaved)` while it has changes) on the left; **Maze code**, **View**, **Fit** and **?** (shortcuts) on the right.
   **View** stays pressed while the view panel is open.
-- **Tool row** (under the menu bar, from the window's left edge): the **Build** and **Solve**
-  tabs, and at the right end what a click or drag on the maze does, in two groups: **Start** and
-  **Goal**, then the drawing tools on Build. The chosen tool is lit.
+- **Tool row** (under the menu bar, from the window's left edge): the **Build**, **Solve** and
+  **Snake** tabs, and at the right end what a click or drag on the maze does, in two groups: **Start** and
+  **Goal**, then the drawing tools on Build. The chosen tool is lit. On Snake the right end holds **Clear food** and
+  **Random food** instead.
 - **Side panel** (left): the chosen tab's settings.
 - **Canvas** (centre): the maze.
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
@@ -274,6 +275,28 @@ plus hints, 100% for a perfect walk. A maze with a [maze code](#maze-code) keeps
 less time) between runs, in the settings file or the browser's storage. Play ends if the maze, its goal or the tab
 changes. It never changes the maze or the picked ends.
 
+## Snake
+
+On **Snake**, with a made maze, a snake 3 cells long waits on the start. Drop food by clicking or tapping open cells,
+with **Random food** or `F` (it lands only where the snake can reach), up to 10 at a time. Press **Start** and the
+snake heads for the closest food by the **Solver** you pick (and its **Heuristic**, when it takes one), eats it and
+grows by a cell, up to **Longest**. Food it cannot reach is faded and counted as out of reach.
+
+- **Show the next path** draws its way to the next food; **Show all paths** draws on through every food, nearest
+  first, each later leg a little fainter.
+- **Keep dropping food** drops one every few **Seconds**, **Up to** the count you set, while the snake runs.
+- **Stop** stops the food: no clicks, Random food or Keep dropping until you press Start again. The snake eats what
+  is left, then stays.
+- The speed slider sets its steps a second (5 at first). Pause (`Space`), **< Back** (`,`) and **Step >** (`.`) work
+  once it has started; **Reset** (`R`) puts down a new snake that waits for Start. **Clear food** (`Esc`) takes all
+  food away. Leaving the tab pauses it.
+- With [Record](#record-videos) on, Start begins the video; after Stop it ends once the last food is eaten and the end
+  pause has passed.
+- Making, generating or opening a maze starts a new snake from nothing; your settings stay.
+
+The head, body and food have colours of their own in every theme, the body fading from head to tail, and open ground is
+a little dimmer here. Effects follow the head; Pop, Flow and the heatmap are not offered on this tab.
+
 ## Animations
 
 **Pause** / **Resume** (`Space`) holds a run, **Step** (`.`) advances a held run by one step, **Back** (`,`) takes the
@@ -317,6 +340,7 @@ races included.
    settings show at the foot of the side panel while it is on.
 2. Press **Watch** on **Build** or **Solve**. Recording starts at once; the run waits through the **lead-in pause**
    ("Starting in 2"), then plays. The dot pulses and the border turns solid while recording.
+   On **Snake**, **Start** starts it the same way; after **Stop**, the run ends once the snake has eaten the last food.
 3. When the run ends, recording goes on through the **end pause**, then stops by itself.
 4. A save dialog opens with a name made from the run, for example `solve-astar-manhattan-square-21x21.mp4` or
    `generate-dfs-square-31x31-seed-42.mp4`. **Cancel** throws the video away. A browser downloads it instead.
@@ -480,5 +504,6 @@ solvers and shapes, and maze codes, stay in English. Each language is a file in 
 | Arrows or `W` `A` `S` `D` while playing | Step towards that side |
 | `H`, `F`, `N`, `Esc` while playing | Hint, fog, again, stop |
 | `Enter` while playing | Take the stair you stand on |
+| `F`, `Esc` on Snake | Drop random food, clear food |
 
 Shortcuts are ignored while you type in a text box. While playing, only the play keys work.

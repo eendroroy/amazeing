@@ -31,6 +31,7 @@ mod recording;
 mod requests;
 mod session;
 mod settings;
+mod snake;
 mod status;
 mod storage;
 mod text;
@@ -286,10 +287,14 @@ fn race_fit(race: Option<&mut Race>) {
     }
 }
 
+/// How far the passages dim toward the background on Snake.
+const SNAKE_DIM: f32 = 0.2;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Tab {
     Build,
     Solve,
+    Snake,
 }
 
 /// Something that would throw away unsaved changes, waiting for the user to agree.
@@ -404,6 +409,8 @@ struct App {
     race: Option<Race>,
     /// A walk through the maze by the user, while playing.
     game: Option<play::Game>,
+    /// The snake of the Snake tab, and how it is shown.
+    snake: snake::SnakeTab,
     tool: Tool,
     window: Option<Window>,
     settings: settings::Settings,
@@ -458,6 +465,7 @@ impl App {
             session: None,
             race: None,
             game: None,
+            snake: snake::SnakeTab::default(),
             tool: Tool::Start,
             window: None,
             settings,
@@ -595,11 +603,23 @@ impl App {
             time,
             motion,
             accent: look::accent(&self.style.scheme),
+            trail: (self.tab == Tab::Snake).then(|| canvas::color(self.style.scheme.color_snake_body)),
             background: canvas::color(self.style.scheme.color_bg),
             finale,
             fade,
             breath,
         };
+        // On Snake the light goes with the head.
+        if self.tab == Tab::Snake
+            && !session.is_running()
+            && let Some(run) = &self.snake.run
+        {
+            let effects = chosen.for_snake();
+            if !effects.any() {
+                return (Effects::default().options(strength), None);
+            }
+            return (effects.options(strength), Some(light(run.snake.head(), self.fade.level)));
+        }
         if session.is_running()
             && chosen.any()
             && let Some(cell) = session.focus()
@@ -687,6 +707,7 @@ impl App {
     fn frame(&mut self, ui: &mut egui::Ui) {
         self.fill_start_grid(ui.ctx());
         self.tick_play(ui.input(|i| i.time));
+        self.tick_snake(ui.ctx(), ui.input(|i| i.time));
         if self.game.as_ref().is_some_and(|game| !game.play.won()) {
             // The clock shows whole seconds.
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
@@ -768,6 +789,8 @@ impl App {
                 session.view.watched += elapsed;
             }
             session.canvas.set_clocks(self.run_time, self.motion_time);
+            // The passages step back a little on Snake, so the snake and its food stand out.
+            session.canvas.set_dim(if self.tab == Tab::Snake { SNAKE_DIM } else { 0.0 });
             session.tick(self.forms.speed * elapsed, options);
             if let Some(race) = &mut self.race {
                 race.set_clocks(self.run_time, self.motion_time);
@@ -792,10 +815,21 @@ impl App {
             } else {
                 self.paused_at = None;
             }
-            session.follow_route();
-            session.canvas.advance_flow(elapsed, self.forms.speed);
-            let focus = session.focus().filter(|_| session.is_running() && shown.any());
-            self.fade.follow(focus, session.is_solving(), elapsed);
+            // On Snake the light follows the snake's head; there is no band along a route.
+            let snake = self
+                .snake
+                .run
+                .as_ref()
+                .filter(|_| self.tab == Tab::Snake && !session.is_running());
+            let focus = if let Some(run) = snake {
+                session.canvas.set_flow(&[]);
+                (run.snake.moving() && shown.any()).then_some(run.snake.head())
+            } else {
+                session.follow_route();
+                session.canvas.advance_flow(elapsed, self.forms.speed);
+                session.focus().filter(|_| session.is_running() && shown.any())
+            };
+            self.fade.follow(focus, session.is_solving() || snake.is_some(), elapsed);
             if let Some(race) = &mut self.race {
                 race.follow_lights(shown.any(), elapsed);
             }
@@ -889,7 +923,11 @@ impl App {
             margin: self.recorder.on.then_some(self.recorder.settings.margin),
             effects,
             light,
-            pins: self.session.as_ref().map(Session::pins).unwrap_or_default(),
+            // The snake and its food stand in for the start and goal on Snake.
+            pins: (self.tab != Tab::Snake)
+                .then(|| self.session.as_ref().map(Session::pins))
+                .flatten()
+                .unwrap_or_default(),
         };
         let mut pointed = canvas::Pointed::default();
         let over = ui.available_rect_before_wrap();
@@ -931,6 +969,7 @@ impl App {
         {
             let shift = ui.input(|i| i.modifiers.shift);
             match self.tool {
+                _ if self.tab == Tab::Snake => self.snake_click(cell),
                 _ if self.game.is_some() => self.play_click(cell),
                 Tool::Start => self.pick_end(cell, shift),
                 Tool::Goal => self.pick_end(cell, true),
@@ -1028,7 +1067,8 @@ impl App {
             .session
             .as_ref()
             .is_some_and(|session| session.is_running() && session.is_paused());
-        session || self.race.as_ref().is_some_and(|race| race.is_running() && race.paused)
+        let snake = self.snake_started() && self.snake.paused;
+        session || snake || self.race.as_ref().is_some_and(|race| race.is_running() && race.paused)
     }
 }
 

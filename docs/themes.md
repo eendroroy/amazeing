@@ -120,7 +120,7 @@ Each uses shades of one hue only, listed with the dark themes in the app.
 
 ## Colour keys
 
-Values are RGB numbers written as hex, for example `0xc3bbaa`. A scheme file needs the first ten keys; the last four
+Values are RGB numbers written as hex, for example `0xc3bbaa`. A scheme file needs the first ten keys; the last seven
 are optional.
 
 | Key | Colours | Required |
@@ -139,6 +139,9 @@ are optional.
 | `color_water` | Water cells, and a little of every mark on them | no (`0x2f6fb0`) |
 | `color_heat_low` | Low end of the heatmap gradient | no (`0x4b2e83`) |
 | `color_heat_high` | High end of the heatmap gradient | no (`0x4fd1a5`) |
+| `color_snake_head` | The snake's head on the Snake tab | no (`0xec5a63`) |
+| `color_snake_body` | The rest of the snake | no (`0x3d9028`) |
+| `color_food` | Food dropped for the snake; faded when out of reach | no (`0x8e48bb`) |
 
 This is `parchment-night.toml`:
 
@@ -223,6 +226,10 @@ difference.
 | Mud / water | 0.15 apart |
 | Heatmap low end / walls | 2.5:1 |
 | Heatmap high end / low end | 3:1 |
+| Snake head, snake body, food / passages | 2:1 or 0.2 apart |
+| Snake head, snake body, food / walls | 2:1 |
+| Snake head, snake body, food / path | 0.1 apart |
+| Snake head / snake body, food / snake head, food / snake body | 0.1 apart |
 
 Dark themes also need a background with a relative luminance of at most 0.006 and walls of at most 0.02. Light
 themes need passages of at least 0.75 and walls of at most 0.15.
@@ -235,7 +242,7 @@ themes too, which sit near the 15:1 ceiling while the others sit nearer the floo
 | Lightest large area (background, passages, walls, visited cells, perimeter) in a dark theme | OKLab L ≤ 0.90 |
 | Darkest large area in a light theme | OKLab L ≥ 0.20 |
 | Chroma of large areas | ≤ 0.12 |
-| Chroma of marks (path, start, goal, frontier, mud, water, heatmap) | ≤ 0.20 |
+| Chroma of marks (path, start, goal, frontier, mud, water, heatmap, snake, food) | ≤ 0.20 |
 
 Small marks may be lighter than 0.90: a search stays bright against the passages.
 

@@ -36,6 +36,7 @@ impl App {
             time: self.run_time,
             motion: self.motion_time,
             accent: look::accent(&self.style.scheme),
+            trail: None,
             background: canvas::color(self.style.scheme.color_bg),
             finale: None,
             fade: lane.fade.level,

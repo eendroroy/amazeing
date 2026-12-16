@@ -177,27 +177,34 @@ impl App {
 
     /// The Build and Solve tabs, and with `view` a third for the view settings.
     pub(super) fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
-        let tabs = [Tab::Build, Tab::Solve];
+        let tabs = [Tab::Build, Tab::Solve, Tab::Snake];
         let names: &[&str] = if view {
-            &[text::tab_build(), text::tab_solve(), text::tab_view()]
+            &[text::tab_build(), text::tab_solve(), text::tab_snake(), text::tab_view()]
         } else {
-            &[text::tab_build(), text::tab_solve()]
+            &[text::tab_build(), text::tab_solve(), text::tab_snake()]
         };
         let chosen = match tabs.iter().position(|tab| *tab == self.tab) {
-            _ if view && self.style.sheet_view => 2,
+            _ if view && self.style.sheet_view => tabs.len(),
             at => at.unwrap_or(0),
         };
         let Some(index) = look::segmented(ui, &self.style.scheme, names, chosen) else {
             return;
         };
         self.style.sheet_video = false;
-        if index == 2 {
+        if index == tabs.len() {
             self.style.sheet_view = true;
             // Nothing opens over the maze while it is recorded.
             self.style.folded = self.style.folded && self.view_locked();
             return;
         }
         self.style.sheet_view = false;
+        // Snake needs a made maze to walk.
+        if tabs[index] == Tab::Snake
+            && let Some(refusal) = self.snake_refusal()
+        {
+            self.prompts.error = Some(refusal.to_owned());
+            return;
+        }
         if tabs[index] != self.tab {
             self.tab = tabs[index];
             self.enter_tab();
@@ -208,6 +215,7 @@ impl App {
         match self.tab {
             Tab::Build => self.build_actions(ui),
             Tab::Solve => self.solve_actions(ui),
+            Tab::Snake => self.snake_actions(ui, ACTION_HEIGHT),
         }
     }
 
@@ -218,6 +226,7 @@ impl App {
             Tab::Build => self.build_tab(ui),
             Tab::Solve if self.game.is_some() => self.play_panel(ui),
             Tab::Solve => self.solve_tab(ui),
+            Tab::Snake => self.snake_tab(ui),
         }
     }
 
@@ -226,6 +235,7 @@ impl App {
         self.race = None;
         // The route waits for Solve or Watch.
         self.route_asked = false;
+        self.enter_snake_tab();
         let Some(session) = &mut self.session else { return };
         if self.tab == Tab::Solve && !session.is_running() {
             session.stop();
@@ -358,6 +368,7 @@ impl App {
     /// Makes a maze from the settings, making the blank grid first if need be.
     pub(super) fn generate_maze(&mut self, animate: bool) {
         self.prompts.notice = None;
+        self.forget_snake();
         let reuse =
             self.forms.shown_grid.as_ref() == Some(&self.grid_key()) && self.session.as_ref().is_some_and(|s| s.draft);
         if !reuse {

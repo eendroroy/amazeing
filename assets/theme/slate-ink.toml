@@ -12,3 +12,6 @@ color_mud = 0x8f6e4e
 color_water = 0x397aaa
 color_heat_low = 0x5f6680
 color_heat_high = 0xdfe4ea
+color_snake_head = 0xd44f13
+color_snake_body = 0x309210
+color_food = 0xac43a5

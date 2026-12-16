@@ -6,7 +6,7 @@ use super::*;
 impl App {
     /// Whether the primary button acts on cells instead of panning.
     pub(super) fn drags_cells(&self) -> bool {
-        self.tool.edits() && !self.build_watched() && self.game.is_none()
+        self.tool.edits() && !self.build_watched() && self.game.is_none() && self.tab != Tab::Snake
     }
 
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
@@ -81,6 +81,47 @@ impl App {
                     reset = true;
                     self.resolve();
                 }
+                hint_ui(ui, hint);
+                return;
+            }
+            // On Snake the buttons move the snake, unless a run started from a menu is going.
+            if self.tab == Tab::Snake && !self.session.as_ref().is_some_and(Session::is_running) {
+                let ready = self.snake.run.is_some();
+                let started = self.snake_started();
+                let pause = if self.snake.paused {
+                    (text::resume(), look::Icon::Play)
+                } else {
+                    (text::pause(), look::Icon::Pause)
+                };
+                if press(ui, pause.0, pause.1, started && !held)
+                    .on_hover_text(text::key_pause())
+                    .on_disabled_hover_text(text::key_pause())
+                    .clicked()
+                {
+                    self.toggle_snake_pause();
+                }
+                if press(ui, text::back(), look::Icon::Back, self.can_step_snake_back())
+                    .on_hover_text(text::key_back())
+                    .on_disabled_hover_text(text::key_back())
+                    .clicked()
+                {
+                    self.step_snake_back();
+                }
+                if press(ui, text::step(), look::Icon::Step, started && self.snake.paused && !held)
+                    .on_hover_text(text::key_step())
+                    .on_disabled_hover_text(text::key_step())
+                    .clicked()
+                {
+                    self.step_snake();
+                    ui.ctx().request_repaint();
+                }
+                if press(ui, text::reset(), look::Icon::Reset, ready)
+                    .on_hover_text(text::key_reset())
+                    .clicked()
+                {
+                    self.reset_snake();
+                }
+                speed_slider(ui, &mut self.snake.speed, compact);
                 hint_ui(ui, hint);
                 return;
             }

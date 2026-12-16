@@ -642,6 +642,12 @@ fixed! {
     colour_mud_about,
     colour_water,
     colour_water_about,
+    colour_snake_head,
+    colour_snake_head_about,
+    colour_snake_body,
+    colour_snake_body_about,
+    colour_food,
+    colour_food_about,
 }
 
 // ── Maze codes ───────────────────────────────────────────────────────────────────────────────────
@@ -830,7 +836,46 @@ fixed! {
     tab_build,
     tab_solve,
     tab_view,
+    tab_snake,
     run_in_progress,
+}
+
+// ── Snake ────────────────────────────────────────────────────────────────────────────────────────
+
+fixed! {
+    snake_how,
+    snake_length,
+    snake_length_hint,
+    snake_next_path,
+    snake_all_paths,
+    snake_all_paths_hint,
+    snake_food,
+    snake_eaten,
+    snake_steps,
+    snake_long,
+    snake_clear,
+    snake_clear_hint,
+    snake_start,
+    snake_start_hint,
+    snake_stop,
+    snake_stop_hint,
+    hint_snake,
+    snake_random,
+    snake_random_hint,
+    snake_auto,
+    snake_auto_hint,
+    snake_every,
+    snake_every_hint,
+    snake_keep,
+    snake_keep_hint,
+}
+/// Food refused past the most the maze holds.
+pub(super) fn snake_full(most: usize) -> String {
+    fill_in("snake_full", &[("most", &most)])
+}
+/// Food no route reaches.
+pub(super) fn snake_stranded(count: usize) -> String {
+    fill_in("snake_stranded", &[("count", &count)])
 }
 /// A generator that cannot work here, and why.
 pub(super) fn generator_refused(generator: &dyn Display, reason: &dyn Display) -> String {

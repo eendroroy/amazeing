@@ -237,6 +237,14 @@ Solver (grouped picker), Heuristic and Weight when the solver takes them · **+ 
 Score, Best, Fog) stands in for the form and the row is **Hint**, **Again**, **Stop**. Either way the row is one line,
 so the maze keeps its size from tab to tab.
 
+### 5.2a Snake tab
+
+Solver (grouped picker), Heuristic indented under it when the solver takes one · **Show the next path**, **Show all
+paths** · **Longest** (3–200) · **Keep dropping food**, with **Seconds** and **Up to** · Food, Eaten, Steps, Length,
+and how many foods are out of reach. Main buttons: **Start**, **Stop**, half each; Start is off while the snake runs,
+Stop until it does. The tool row's right end holds **Clear food** and **Random food** in place of the tools; Random
+food is off after Stop. The View panel offers no Pop, Flow or heatmap here.
+
 ### 5.3 View panel or View tab
 
 Theme · Effects · Floors (on a maze of floors: All floors or Floor 1…N; `Page Up`/`Page Down`) · Walls (Perimeter, Thin walls, then Seam marks on its own row, enabled only on a wrapped grid, then Thickness) · Heatmap (Off, Order, Distance).
@@ -307,7 +315,8 @@ Planned for phones (not built): windows as bottom sheets with **Done**, the menu
 Keys as in [the guide](../gui.md#shortcuts). Shortcuts are ignored while a text box has focus. While playing, the
 arrows, `W` `A` `S` `D`, `H`, `F`, `N` and `Esc` belong to the game and every other shortcut waits; a click or tap on
 the canvas steps instead of using the tool. In a browser
-`Ctrl`/`Cmd`+`R` reloads the page, so `R` stops a recording there.
+`Ctrl`/`Cmd`+`R` reloads the page, so `R` stops a recording there. On Snake, `F` drops random food and `Esc` clears
+food; `Space`, `.`, `,` and `R` work the snake.
 
 ### 7.3 Touch
 
