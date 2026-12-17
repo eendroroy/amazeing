@@ -646,6 +646,8 @@ fixed! {
     colour_snake_head_about,
     colour_snake_body,
     colour_snake_body_about,
+    colour_snake_tail,
+    colour_snake_tail_about,
     colour_food,
     colour_food_about,
 }

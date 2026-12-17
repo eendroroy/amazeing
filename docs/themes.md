@@ -43,25 +43,25 @@ Dark backgrounds with light marks: 19 themes, among them four high contrast and 
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `twilight-aurora` | `#040508` | `#171d27` | `#7a96b4` | `#ffbf80` | `#81d083` → `#7adff7` |
-| `ocean-night` | `#040606` | `#171e1e` | `#6d9b9d` | `#ffbcaa` | `#65e5c7` → `#cac258` |
-| `ember-night` | `#060504` | `#1e1d12` | `#929670` | `#e5ce77` | `#a5e098` → `#c8b0f6` |
-| `parchment-night` | `#070504` | `#201c16` | `#9a9284` | `#9ee493` | `#c2c0ff` → `#ffba72` |
-| `sage-night` | `#040504` | `#181e18` | `#8c9684` | `#a2d0f9` | `#72dfdf` → `#ecc163` |
-| `mocha-pastel` | `#05050d` | `#1c1c25` | `#8a92b2` | `#fbbd97` | `#9ad296` → `#ff699c` |
-| `rose-dusk` | `#04030a` | `#1c192e` | `#929293` | `#f6c177` | `#236882` → `#ff6ba8` |
-| `wave-ink` | `#010102` | `#191a1e` | `#929280` | `#ffb689` | `#b3d787` → `#ffa8b8` |
-| `city-night` | `#08080c` | `#1a1d2f` | `#8c93b3` | `#ffb68b` | `#9ece6a` → `#78deff` |
-| `evergreen-night` | `#020202` | `#191b1c` | `#86958b` | `#b2d8d3` | `#9dddad` → `#ffa4ac` |
-| `fjord` | `#07080c` | `#1b1e27` | `#8595b2` | `#eac3b7` | `#eac1e3` → `#ddb96f` |
-| `safe-night` | `#050609` | `#171e24` | `#8396a4` | `#7edfb6` | `#216c68` → `#d0c05e` |
-| `high-contrast` | `#0b0b0d` | `#222226` | `#dddddd` | `#3667b9` | `#75ac55` → `#e1a03b` |
-| `contrast-ember` | `#000000` | `#1c1c1c` | `#dddddd` | `#c2410c` | `#16a34a` → `#e3ac00` |
-| `contrast-aurora` | `#000000` | `#1c1c1c` | `#d7dfe7` | `#783bb9` | `#15803d` → `#d97706` |
-| `contrast-neon` | `#000000` | `#1c1c1c` | `#939393` | `#ffd60a` | `#80f472` → `#f982ef` |
-| `ink-night` | `#040404` | `#1c1c1c` | `#939393` | `#f3c078` | `#a3d88d` → `#ffb6b5` |
-| `slate-ink` | `#040405` | `#1a1c20` | `#8d939c` | `#78dfc8` | `#9fdbaa` → `#ffb091` |
-| `kaleido-night` | `#080807` | `#1e1e1d` | `#959491` | `#ecc865` | `#a1dc9b` → `#ffb8bb` |
+| `twilight-aurora` | `#010306` | `#101d2a` | `#7e95ad` | `#ffb964` | `#93e195` → `#146a7b` |
+| `ocean-night` | `#000404` | `#051f20` | `#729b9d` | `#ff987d` | `#5be8c8` → `#decc60` |
+| `ember-night` | `#020300` | `#1c1d0b` | `#929576` | `#e7cb60` | `#9ee18f` → `#eeadfe` |
+| `parchment-night` | `#030201` | `#201b12` | `#9c9383` | `#a8de8f` | `#c7c5ff` → `#fbc36f` |
+| `sage-night` | `#020301` | `#171d12` | `#8c9683` | `#98d2fd` | `#65e1e1` → `#edc775` |
+| `mocha-pastel` | `#020206` | `#171b2b` | `#8b92b0` | `#ffb98d` | `#a4dca0` → `#ffb6b8` |
+| `rose-dusk` | `#020204` | `#1b1b22` | `#91919e` | `#f9bf6d` | `#5ddefd` → `#feb9bb` |
+| `wave-ink` | `#030301` | `#1d1c13` | `#949482` | `#ffbb71` | `#b5db85` → `#feb9ba` |
+| `city-night` | `#020207` | `#171a2c` | `#8b92b3` | `#feb554` | `#acdd78` → `#29e2fe` |
+| `evergreen-night` | `#010302` | `#151e18` | `#86978c` | `#6be4d8` | `#96e3aa` → `#ffaeb5` |
+| `fjord` | `#010206` | `#131b29` | `#8393ae` | `#ffaf97` | `#f3b4e9` → `#e9c57d` |
+| `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#6de5b5` | `#44e5dd` → `#decc61` |
+| `high-contrast` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3165be` | `#61a039` → `#db940d` |
+| `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#05aa4b` → `#cd9c0e` |
+| `contrast-aurora` | `#0a0b0d` | `#1f2226` | `#d6dde4` | `#7e46bd` | `#04a84e` → `#f87e09` |
+| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd406` | `#82ef75` → `#ff8af5` |
+| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#ebca9c` | `#b9d9ac` → `#855151` |
+| `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#9edfcf` | `#aedbb6` → `#845442` |
+| `kaleido-night` | `#030202` | `#1b1b19` | `#93928f` | `#e5cc89` | `#b4dea4` → `#feb4c8` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
 - `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
@@ -83,8 +83,8 @@ Near-white passages with dark walls and marks.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `paper-day` | `#cecdc3` | `#1c1b1a` | `#f2efe5` | `#bc5215` | `#66800b` → `#205ea6` |
-| `linen-day` | `#c9d1db` | `#1c2330` | `#f7f9fc` | `#2452cc` | `#15803d` → `#784dd5` |
+| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#ad4600` | `#38830f` → `#1b6ec8` |
+| `linen-day` | `#cfd1d4` | `#1f2226` | `#f0f6fd` | `#305ac2` | `#038824` → `#7555c6` |
 
 - `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
   dark walls and marks on near-white passages, for daylight and print.
@@ -103,15 +103,15 @@ Each uses shades of one hue only, listed with the dark themes in the app.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `grayscale` | `#0b0b0b` | `#212121` | `#dddddd` | `#3a3a3a` | `#848484` → `#2b2b2b` |
-| `red-biased` | `#000000` | `#450000` | `#edd8d8` | `#3a3636` | `#b06161` → `#3a0f0f` |
-| `green-biased` | `#030603` | `#0c250c` | `#cfe5cf` | `#0f8808` | `#6fb970` → `#0f3a0f` |
-| `blue-biased` | `#020203` | `#0c1d37` | `#d4dfed` | `#2c3654` | `#8795c4` → `#0f1f3a` |
-| `yellow-biased` | `#121005` | `#2a2408` | `#e3ddce` | `#493b14` | `#ab9b79` → `#3b300d` |
-| `orange-biased` | `#060403` | `#2a1d12` | `#e9dbd0` | `#ae460a` | `#bf9676` → `#3a220f` |
-| `cyan-biased` | `#030606` | `#0c2525` | `#c9e2e2` | `#054239` | `#8e9ea0` → `#0d3a3a` |
-| `purple-biased` | `#040306` | `#241a31` | `#e4d8f1` | `#4e0f91` | `#9d68df` → `#240f3a` |
-| `pink-biased` | `#030102` | `#360d20` | `#efd5e2` | `#6f0235` | `#c47a9f` → `#3a0f24` |
+| `grayscale` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3c3c3c` | `#4c4c4c` → `#242424` |
+| `red-biased` | `#100908` | `#2b1e1c` | `#f1d7d3` | `#3d3939` | `#ac5e53` → `#3f140f` |
+| `green-biased` | `#080d08` | `#1c241b` | `#d1e2d0` | `#014506` | `#448c44` → `#012e03` |
+| `blue-biased` | `#080b10` | `#1c222c` | `#d2dff2` | `#293b57` | `#5f7aa3` → `#12243f` |
+| `yellow-biased` | `#0c0b06` | `#242216` | `#e2ddc7` | `#433a12` | `#877f5c` → `#2b2401` |
+| `orange-biased` | `#0f0a06` | `#291f17` | `#eddacb` | `#593003` | `#644122` → `#321c07` |
+| `cyan-biased` | `#060d0d` | `#152525` | `#c7e3e3` | `#004444` | `#738282` → `#032a2a` |
+| `purple-biased` | `#0c0a0f` | `#241f2a` | `#e0d8ed` | `#570d8f` | `#9159ce` → `#2c1843` |
+| `pink-biased` | `#0f090b` | `#2a1e22` | `#efd6df` | `#730e43` | `#aa5f7d` → `#3d1226` |
 
 - `grayscale` uses only greys.
 - `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and
@@ -139,9 +139,10 @@ are optional.
 | `color_water` | Water cells, and a little of every mark on them | no (`0x2f6fb0`) |
 | `color_heat_low` | Low end of the heatmap gradient | no (`0x4b2e83`) |
 | `color_heat_high` | High end of the heatmap gradient | no (`0x4fd1a5`) |
-| `color_snake_head` | The snake's head on the Snake tab | no (`0xec5a63`) |
-| `color_snake_body` | The rest of the snake | no (`0x3d9028`) |
-| `color_food` | Food dropped for the snake; faded when out of reach | no (`0x8e48bb`) |
+| `color_snake_head` | The snake's head on the Snake tab | no (`0x3cd895`) |
+| `color_snake_body` | The snake just behind its head; the body fades from it to the tail colour | no (`0xeaecba`) |
+| `color_snake_tail` | The end of the snake's tail | no (`0xeb8f13`) |
+| `color_food` | Food dropped for the snake; faded when out of reach | no (`0xebaafa`) |
 
 This is `parchment-night.toml`:
 
@@ -226,10 +227,23 @@ difference.
 | Mud / water | 0.15 apart |
 | Heatmap low end / walls | 2.5:1 |
 | Heatmap high end / low end | 3:1 |
-| Snake head, snake body, food / passages | 2:1 or 0.2 apart |
-| Snake head, snake body, food / walls | 2:1 |
-| Snake head, snake body, food / path | 0.1 apart |
-| Snake head / snake body, food / snake head, food / snake body | 0.1 apart |
+| Snake head, body, tail, food / passages | 2:1 or 0.2 apart |
+| Snake head, body, tail, food / walls | 2:1 |
+| Snake head, body, tail, food / path | 0.1 apart |
+| Snake head / body, snake head / tail, food / head, body and tail | 0.1 apart |
+
+Past these rules, every bundled theme's colours come from one formula, worked out in the OKLCH colour space by
+`scripts/theme-colours.py` (run it with `--write` to rebuild the theme files):
+
+- Large areas (background, walls, passages, visited cells, edge) are near-neutral, tinted with the theme's own hue,
+  so the coloured marks on them stand out.
+- The marks of a family of themes share one lightness and one chroma and differ by hue, so they read as one set.
+  Each theme keeps the hues it is known by: its path, its start and goal, its search, mud and water.
+- The snake and the food take the two hues furthest from the path, the search and the passages, across the wheel from
+  each other. The body is pale and fades into a vivid tail a turn further round the wheel; the head stands apart
+  from both. Grayscale and a few single-hue themes have no lightness left for the fade, so body and tail match there.
+- Single-hue themes keep their one hue and tell marks apart by lightness, and grayscale stays grey.
+- Each colour is placed in turn as near its target as the rules above allow.
 
 Dark themes also need a background with a relative luminance of at most 0.006 and walls of at most 0.02. Light
 themes need passages of at least 0.75 and walls of at most 0.15.

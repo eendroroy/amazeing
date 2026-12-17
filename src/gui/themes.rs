@@ -67,7 +67,7 @@ pub(super) fn bundled(name: &str) -> Option<ColorScheme> {
 }
 
 /// Every colour of `scheme`, with its name and what it paints, in the order the colours window lists them.
-pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str); 17] {
+pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str); 18] {
     [
         (scheme.color_bg, text::colour_background(), text::colour_background_about()),
         (scheme.color_open, text::colour_open(), text::colour_open_about()),
@@ -85,6 +85,7 @@ pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str);
         (scheme.color_water, text::colour_water(), text::colour_water_about()),
         (scheme.color_snake_head, text::colour_snake_head(), text::colour_snake_head_about()),
         (scheme.color_snake_body, text::colour_snake_body(), text::colour_snake_body_about()),
+        (scheme.color_snake_tail, text::colour_snake_tail(), text::colour_snake_tail_about()),
         (scheme.color_food, text::colour_food(), text::colour_food_about()),
     ]
 }
@@ -228,9 +229,12 @@ pub(super) mod rules {
             checks.push(Check::max(&format!("{what} chroma"), chroma(c), 0.12));
         }
         // The snake and its food, apart from each other, the passages and the path they walk.
-        for (c, what) in
-            [(s.color_snake_head, "snake head"), (s.color_snake_body, "snake body"), (s.color_food, "food")]
-        {
+        for (c, what) in [
+            (s.color_snake_head, "snake head"),
+            (s.color_snake_body, "snake body"),
+            (s.color_snake_tail, "snake tail"),
+            (s.color_food, "food"),
+        ] {
             checks.push(Check::either(&format!("{what}/open"), c, s.color_open, 2.0, 0.2));
             checks.push(Check::min(&format!("{what}/block"), contrast(c, s.color_block), 2.0));
             checks.push(Check::min(&format!("{what}~path"), apart(c, s.color_path), 0.1));
@@ -239,12 +243,15 @@ pub(super) mod rules {
             (s.color_snake_head, s.color_snake_body, "snake head~snake body"),
             (s.color_food, s.color_snake_head, "food~snake head"),
             (s.color_food, s.color_snake_body, "food~snake body"),
+            (s.color_snake_head, s.color_snake_tail, "snake head~snake tail"),
+            (s.color_food, s.color_snake_tail, "food~snake tail"),
         ] {
             checks.push(Check::min(what, apart(a, b), 0.1));
         }
         for (c, what) in [
             (s.color_snake_head, "snake head"),
             (s.color_snake_body, "snake body"),
+            (s.color_snake_tail, "snake tail"),
             (s.color_food, "food"),
             (s.color_path, "path"),
             (s.color_source, "source"),

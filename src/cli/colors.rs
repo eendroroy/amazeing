@@ -29,20 +29,26 @@ pub(crate) struct ColorScheme {
     pub(crate) color_snake_head: u32,
     #[serde(default = "default_snake_body")]
     pub(crate) color_snake_body: u32,
+    #[serde(default = "default_snake_tail")]
+    pub(crate) color_snake_tail: u32,
     #[serde(default = "default_food")]
     pub(crate) color_food: u32,
 }
 
 fn default_snake_head() -> u32 {
-    0xec5a63
+    0x3cd895
 }
 
 fn default_snake_body() -> u32 {
-    0x3d9028
+    0xeaecba
+}
+
+fn default_snake_tail() -> u32 {
+    0xeb8f13
 }
 
 fn default_food() -> u32 {
-    0x8e48bb
+    0xebaafa
 }
 
 fn default_mud() -> u32 {
@@ -65,22 +71,23 @@ fn default_heat_high() -> u32 {
 impl Default for ColorScheme {
     fn default() -> Self {
         Self {
-            color_bg: 0x040508,
-            color_block: 0x171d27,
-            color_open: 0x7a96b4,
-            color_visiting: 0xfdb1cd,
-            color_path: 0xffbf80,
-            color_visiting_peak: 0xfffef1,
-            color_source: 0x81d083,
-            color_destination: 0x7adff7,
-            color_traversed: 0x3c4c5d,
-            color_perimeter: 0x6a7e93,
-            color_heat_low: 0x735f97,
-            color_heat_high: 0x8adbbf,
-            color_mud: 0x916230,
-            color_water: 0x2772b7,
+            color_bg: 0x010306,
+            color_block: 0x101d2a,
+            color_open: 0x7e95ad,
+            color_visiting: 0xfeabea,
+            color_path: 0xffb964,
+            color_visiting_peak: 0xffffff,
+            color_source: 0x93e195,
+            color_destination: 0x146a7b,
+            color_traversed: 0x384c62,
+            color_perimeter: 0x677d95,
+            color_heat_low: 0x725a9c,
+            color_heat_high: 0x86e7c7,
+            color_mud: 0x9a6425,
+            color_water: 0x3e75ac,
             color_snake_head: default_snake_head(),
             color_snake_body: default_snake_body(),
+            color_snake_tail: default_snake_tail(),
             color_food: default_food(),
         }
     }

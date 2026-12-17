@@ -71,7 +71,7 @@ pub(super) fn run(args: ThemePreviewArgs) {
 }
 
 /// Every colour key without the `color_` prefix, in the order the legend shows them.
-fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 17] {
+fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 18] {
     [
         ("bg", scheme.color_bg),
         ("block", scheme.color_block),
@@ -89,6 +89,7 @@ fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 17] {
         ("heat_high", scheme.color_heat_high),
         ("snake_head", scheme.color_snake_head),
         ("snake_body", scheme.color_snake_body),
+        ("snake_tail", scheme.color_snake_tail),
         ("food", scheme.color_food),
     ]
 }

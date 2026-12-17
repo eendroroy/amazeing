@@ -24,7 +24,7 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
   edge resizes or closes it. It starts closed; the app remembers whether you left it open.
 - **Playback and status** (bottom, from the window's left edge): the tab's main buttons (**Generate** and **Watch**,
-  or **Solve** and **Watch**) at the left end, then pause, **< Back**, **Step >**, reset, speed, how long the run has been watched and messages
+  or **Solve** and **Watch**) at the left end, then pause, **Back**, **Step**, reset, speed, how long the run has been watched and messages
   (each button's key is in its tooltip), ending with the hint, what the current tool will do; when the row is short
   the hint is cut, and hovering it shows it whole. The status row below gives the shape and size, the seed behind a
   generated maze, the [difficulty](algorithms.md#difficulty) of the walk between the picked ends, its dead ends and loops, then the step of a watched run or the solve's route, visited cells, cost
@@ -287,21 +287,23 @@ grows by a cell, up to **Longest**. Food it cannot reach is faded and counted as
 - **Keep dropping food** drops one every few **Seconds**, **Up to** the count you set, while the snake runs.
 - **Stop** stops the food: no clicks, Random food or Keep dropping until you press Start again. The snake eats what
   is left, then stays.
-- The speed slider sets its steps a second (5 at first). Pause (`Space`), **< Back** (`,`) and **Step >** (`.`) work
-  once it has started; **Reset** (`R`) puts down a new snake that waits for Start. **Clear food** (`Esc`) takes all
-  food away. Leaving the tab pauses it.
+- The speed slider sets its steps a second (5 at first). Pause (`Space`) works once it has started; **Back** (`,`)
+  and **Step** (`.`) work only while it is paused. **Reset** (`R`) puts down a new snake that waits for Start.
+  **Clear food** (`Esc`) takes all food away. Leaving the tab pauses it.
 - With [Record](#record-videos) on, Start begins the video; after Stop it ends once the last food is eaten and the end
   pause has passed.
 - Making, generating or opening a maze starts a new snake from nothing; your settings stay.
 
 The snake glides from cell to cell as one rounded body, widest at the head and thinner to the tail, with eyes facing
 where it goes; Step and Back move it a whole cell at once, and it jumps rather than glides across a wrapped edge or a
-shortcut. Food is drawn as round, shiny pieces. The head, body and food have colours of their own in every theme, the
-body fading from head to tail, and open ground is a little dimmer here. Effects follow the head; Pop, Flow and the heatmap are not offered on this tab.
+shortcut. Food is drawn as round, shiny pieces. Every theme gives the snake three colours: the head
+has its own, and behind it the body fades from the body colour to the tail colour at its tip. Food has a colour of
+its own too, and open ground is a little dimmer here. Effects follow the head; Pop, Flow and the heatmap are not offered on this tab.
 
 ## Animations
 
-**Pause** / **Resume** (`Space`) holds a run, **Step** (`.`) advances a held run by one step, **Back** (`,`) takes the
+**Pause** / **Resume** (`Space`) holds a run. **Back** and **Step** work only while a run is paused, in every mode, and
+are greyed out otherwise: **Step** (`.`) advances a held run by one step, **Back** (`,`) takes the
 latest step off again (very long runs forget their oldest steps; a finished run cannot be gone back over), **Reset**
 (`R`) stops it and removes its traces, and the slider sets the speed in steps per second. Resetting an unfinished
 generation brings back the blank grid.

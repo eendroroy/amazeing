@@ -344,6 +344,9 @@ impl App {
 
     /// The snake as it was before its last step, its food too.
     pub(super) fn step_snake_back(&mut self) {
+        if !self.can_step_snake_back() {
+            return;
+        }
         let Some(before) = self.snake.history.pop() else { return };
         if let Some(run) = &mut self.snake.run {
             run.snake = before;
@@ -353,8 +356,9 @@ impl App {
         self.paint_snake();
     }
 
+    /// Only while paused, as Step.
     pub(super) fn can_step_snake_back(&self) -> bool {
-        !self.snake.history.is_empty()
+        self.snake.paused && self.snake_started() && !self.snake.history.is_empty()
     }
 
     /// Drops food on a random cell the snake can reach.
@@ -438,10 +442,10 @@ impl App {
                 .iter()
                 .map(|food| (*food, Mark::Food(!snake.stranded().contains(food)))),
         );
-        // The body turns from the head's colour to its own, the tail wholly the body's.
-        let last = snake.body().count().saturating_sub(1).max(1);
+        // Behind the head, the body fades from its own colour to the tail's.
+        let last = snake.body().count().saturating_sub(2).max(1);
         marks.extend(snake.body().enumerate().skip(1).map(|(at, node)| {
-            let level = u8::try_from(at * 255 / last).unwrap_or(u8::MAX);
+            let level = u8::try_from((at - 1) * 255 / last).unwrap_or(u8::MAX);
             (node, Mark::SnakeBody(level))
         }));
         marks.push((snake.head(), Mark::SnakeHead));
@@ -737,7 +741,22 @@ mod tests {
     }
 
     #[test]
-    fn the_body_turns_from_the_head_colour_to_its_own() {
+    fn a_running_snake_cannot_step_back() {
+        let mut app = ready();
+        app.snake_click(*open_cells(&app).last().unwrap());
+        app.toggle_snake_pause();
+        app.step_snake();
+        app.toggle_snake_pause();
+        assert!(!app.snake.paused && !app.can_step_snake_back(), "Back waits for a pause");
+        let steps = app.snake.run.as_ref().unwrap().snake.steps;
+        app.step_snake_back();
+        assert_eq!(app.snake.run.as_ref().unwrap().snake.steps, steps);
+        app.toggle_snake_pause();
+        assert!(app.can_step_snake_back());
+    }
+
+    #[test]
+    fn the_body_fades_from_its_own_colour_to_the_tail_colour() {
         let mut app = ready();
         app.snake_click(*open_cells(&app).last().unwrap());
         app.toggle_snake_pause();
@@ -752,8 +771,8 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(levels.iter().copied().max(), Some(255), "the tail is the body colour");
-        assert!(levels.iter().any(|&level| level > 0 && level < 255), "between at the neck: {levels:?}");
+        assert_eq!(levels.iter().copied().min(), Some(0), "the neck is the body colour: {levels:?}");
+        assert_eq!(levels.iter().copied().max(), Some(255), "the tip is the tail colour: {levels:?}");
     }
 
     #[test]

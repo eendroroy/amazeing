@@ -55,7 +55,7 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 │ video (when  │                                                │  heatmap)    │
 │ recorder on) │                                                │              │
 ├──────────────┴────────────────────────────────────────────────┴──────────────┤
-│ [Generate][Watch] │ ● Record  Pause  < Back  Step >  Reset  ──●── 100 …  hint │  playback row
+│ [Generate][Watch] │ ● Record  Pause  Back  Step      Reset  ──●── 100 …  hint │  playback row
 │                   │ hexagon 43 × 59 · seed … · steps …          12,4 · 31%   │  status row
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -244,7 +244,8 @@ paths** · **Longest** (3–200) · **Keep dropping food**, with **Seconds** and
 and how many foods are out of reach. Main buttons: **Start**, **Stop**, half each; Start is off while the snake runs,
 Stop until it does. The tool row's right end holds **Clear food** and **Random food** in place of the tools; Random
 food is off after Stop. The View panel offers no Pop, Flow or heatmap here. On the canvas the snake is one rounded body
-that glides between cells, its head a little wider with eyes; food is round pieces with a shine.
+that glides between cells, its head a little wider with eyes and in its own colour, the body fading from the body
+colour to the tail colour; food is round pieces with a shine.
 
 ### 5.3 View panel or View tab
 
@@ -282,7 +283,7 @@ Effects, top to bottom:
 
 | ID | Rule |
 |---|---|
-| UI-B1 | Desktop playback row: record toggle, separator, Pause/Resume, `< Back`, `Step >`, Reset, speed slider (1–20,000 steps per second, logarithmic), watched time, message, hint right-aligned and truncated. It wraps; the hint takes its own line when under 160 points are left. |
+| UI-B1 | Desktop playback row: record toggle, separator, Pause/Resume, `Back`, `Step`, Reset, speed slider (1–20,000 steps per second, logarithmic), watched time, message, hint right-aligned and truncated. It wraps; the hint takes its own line when under 160 points are left. |
 | UI-B2 | Phone playback row: record dot, video chip (recorder on), Pause/Resume, Back, Step, Reset as icons, speed slider. No watched time, message or hint; those go to the status row. |
 | UI-B3 | Every playback button's tooltip names its key. Disabled ones say why. |
 | UI-B4 | Status row: an error in the error colour, or a notice, takes the whole row; otherwise pieces by rank, the least useful giving way first when short. |
@@ -332,8 +333,8 @@ food; `Space`, `.`, `,` and `R` work the snake.
 
 | State | What changes |
 |---|---|
-| Running | Pause enabled; Step disabled; settings overlay folds on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the hint row reads "Locked while the build is watched: press Reset or let it finish". |
-| Paused | Build stays locked as when running. Step and Back enabled; the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple and a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
+| Running | Pause enabled; Step and Back disabled; settings overlay folds on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the hint row reads "Locked while the build is watched: press Reset or let it finish". |
+| Paused | Build stays locked as when running. Step and Back enabled (only here, in every mode, Snake included); the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple and a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
 | Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows. |
 | Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
 | Lead-in | `Starting in N`; Pause and Step disabled; run held. |

@@ -67,7 +67,7 @@ pub(super) fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color3
         Mark::Landmark => color(scheme.color_visiting_peak),
         Mark::Measured(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
         Mark::SnakeHead => color(scheme.color_snake_head),
-        Mark::SnakeBody(level) => color(blend(scheme.color_snake_head, scheme.color_snake_body, level)),
+        Mark::SnakeBody(level) => color(blend(scheme.color_snake_body, scheme.color_snake_tail, level)),
         Mark::Food(true) => color(scheme.color_food),
         // Out of reach: faded most of the way into the passages.
         Mark::Food(false) => mix(color(scheme.color_food), color(scheme.color_open), 0.6),

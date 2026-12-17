@@ -100,7 +100,7 @@ impl App {
                 {
                     self.toggle_snake_pause();
                 }
-                if press(ui, text::back(), look::Icon::Back, self.can_step_snake_back())
+                if press(ui, text::back(), look::Icon::Back, self.can_step_snake_back() && !held)
                     .on_hover_text(text::key_back())
                     .on_disabled_hover_text(text::key_back())
                     .clicked()

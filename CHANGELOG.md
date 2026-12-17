@@ -2,6 +2,22 @@
 
 What changed in each version of Amazeing, newest first.
 
+## Unreleased
+
+### Changed
+
+- **Snake moves steadily**: the snake now slides at an even pace and its body stays on the cells it has passed
+  through, bending only there, so it no longer wobbles or cuts corners as it goes.
+- **Fresh theme colours**: every theme's colours are reworked by one recipe. Walls and passages are calmer and
+  lightly tinted, the path, search and ends share one brightness so they look like a set, and each theme keeps its
+  familiar colours. The snake and food take colours far from the path and the passages, so they stand out on every
+  theme; the snake's body is a paler shade of its head.
+- **Back and Step only while paused**: on every tab, including Snake, the Back and Step buttons are greyed out
+  until you pause, and their labels no longer carry arrows.
+- **Three-colour snake**: the snake's head now has its own colour, and its body fades from one colour to another
+  down to the tip of its tail. Themes have a new snake tail colour; a theme file without one still loads.
+- **Bigger food**: food on the Snake tab is now a little wider than a cell, so it is easier to spot.
+
 ## 0.15.0
 
 ### Added
