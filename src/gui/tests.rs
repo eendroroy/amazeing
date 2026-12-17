@@ -31,11 +31,11 @@ fn the_folder_and_theme_are_remembered() {
     assert_eq!((app.library.folder.as_str(), app.style.theme.as_str()), (folder.as_str(), "parchment-night"));
     assert!(!app.style.themes_open);
     assert_eq!(app.current_settings(), remembered);
-    app.set_theme("sage-night");
-    assert_eq!(app.current_settings().theme.as_deref(), Some("sage-night"));
+    app.set_theme("parchment-night");
+    assert_eq!(app.current_settings().theme.as_deref(), Some("parchment-night"));
     // A theme no longer bundled leaves the current one in place.
     app.set_theme("rose-day");
-    assert_eq!(app.current_settings().theme.as_deref(), Some("sage-night"));
+    assert_eq!(app.current_settings().theme.as_deref(), Some("parchment-night"));
 
     let given = Options {
         maze: None,
@@ -747,7 +747,7 @@ fn the_chosen_themes_group_is_the_open_one() {
     assert_eq!(custom.style.theme_group, Some(Category::Custom));
     assert_eq!(custom.theme_groups()[0].0, Category::Custom);
     assert!(app.theme_groups().iter().all(|(category, _)| *category != Category::Custom));
-    assert_eq!(app.theme_groups().iter().map(|(_, group)| group.len()).sum::<usize>(), 30);
+    assert_eq!(app.theme_groups().iter().map(|(_, group)| group.len()).sum::<usize>(), 24);
 }
 
 #[test]

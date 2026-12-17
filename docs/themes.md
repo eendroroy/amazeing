@@ -1,7 +1,7 @@
 # Themes
 
-A theme colours the maze and the window around it. Amazeing has 30 built-in themes in five groups: 12 Night, 9
-Single Hue, 4 High Contrast, 3 E Ink and 2 Light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/theme/`; the
+A theme colours the maze and the window around it. Amazeing has 24 built-in themes in five groups: 9 Night, 8
+Single Hue, 3 High Contrast, 2 E Ink and 2 Light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/theme/`; the
 same file format loads custom themes.
 
 ## Choosing a theme
@@ -26,16 +26,15 @@ Below them every colour key is named with its value. The pictures come from `ama
 
 ### Night
 
-Dark backgrounds with light marks: 12 themes.
+Dark backgrounds with light marks: 9 themes.
 
 | | |
 | --- | --- |
 | ![twilight_aurora](images/themes/twilight_aurora.svg) | ![ocean_night](images/themes/ocean_night.svg) |
 | ![ember_night](images/themes/ember_night.svg) | ![parchment_night](images/themes/parchment_night.svg) |
-| ![sage_night](images/themes/sage_night.svg) | ![mocha_pastel](images/themes/mocha_pastel.svg) |
-| ![rose_dusk](images/themes/rose_dusk.svg) | ![wave_ink](images/themes/wave_ink.svg) |
-| ![city_night](images/themes/city_night.svg) | ![evergreen_night](images/themes/evergreen_night.svg) |
-| ![fjord](images/themes/fjord.svg) | ![safe_night](images/themes/safe_night.svg) |
+| ![rose_dusk](images/themes/rose_dusk.svg) | ![city_night](images/themes/city_night.svg) |
+| ![evergreen_night](images/themes/evergreen_night.svg) | ![fjord](images/themes/fjord.svg) |
+| ![safe_night](images/themes/safe_night.svg) |  |
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -43,29 +42,25 @@ Dark backgrounds with light marks: 12 themes.
 | `ocean-night` | `#000404` | `#051f20` | `#729b9d` | `#ff987d` | `#5be8c8` → `#decc60` |
 | `ember-night` | `#020300` | `#1c1d0b` | `#929576` | `#e7cb60` | `#9ee18f` → `#eeadfe` |
 | `parchment-night` | `#030201` | `#201b12` | `#9c9383` | `#a8de8f` | `#c7c5ff` → `#fbc36f` |
-| `sage-night` | `#020301` | `#171d12` | `#8c9683` | `#98d2fd` | `#65e1e1` → `#edc775` |
-| `mocha-pastel` | `#020206` | `#171b2b` | `#8b92b0` | `#ffb98d` | `#a4dca0` → `#ffb6b8` |
 | `rose-dusk` | `#020204` | `#1b1b22` | `#91919e` | `#f9bf6d` | `#5ddefd` → `#feb9bb` |
-| `wave-ink` | `#030301` | `#1d1c13` | `#949482` | `#ffbb71` | `#b5db85` → `#feb9ba` |
 | `city-night` | `#020207` | `#171a2c` | `#8b92b3` | `#feb554` | `#acdd78` → `#29e2fe` |
 | `evergreen-night` | `#010302` | `#151e18` | `#86978c` | `#6be4d8` | `#96e3aa` → `#ffaeb5` |
 | `fjord` | `#010206` | `#131b29` | `#8393ae` | `#ffaf97` | `#f3b4e9` → `#e9c57d` |
 | `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#6de5b5` | `#44e5dd` → `#decc61` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
-- `parchment-night` is warm brown with a green path; `sage-night` is soft green with a blue path.
+- `parchment-night` is warm brown with a green path.
 
 ### Single Hue
 
-9 themes, each in shades of one hue only.
+8 themes, each in shades of one hue only.
 
 | | |
 | --- | --- |
 | ![grayscale](images/themes/grayscale.svg) | ![red_biased](images/themes/red_biased.svg) |
 | ![green_biased](images/themes/green_biased.svg) | ![blue_biased](images/themes/blue_biased.svg) |
-| ![yellow_biased](images/themes/yellow_biased.svg) | ![orange_biased](images/themes/orange_biased.svg) |
-| ![cyan_biased](images/themes/cyan_biased.svg) | ![purple_biased](images/themes/purple_biased.svg) |
-| ![pink_biased](images/themes/pink_biased.svg) |  |
+| ![yellow_biased](images/themes/yellow_biased.svg) | ![cyan_biased](images/themes/cyan_biased.svg) |
+| ![purple_biased](images/themes/purple_biased.svg) | ![pink_biased](images/themes/pink_biased.svg) |
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -74,55 +69,49 @@ Dark backgrounds with light marks: 12 themes.
 | `green-biased` | `#080d08` | `#1c241b` | `#d1e2d0` | `#014506` | `#448c44` → `#012e03` |
 | `blue-biased` | `#080b10` | `#1c222c` | `#d2dff2` | `#293b57` | `#5f7aa3` → `#12243f` |
 | `yellow-biased` | `#0c0b06` | `#242216` | `#e2ddc7` | `#433a12` | `#877f5c` → `#2b2401` |
-| `orange-biased` | `#0f0a06` | `#291f17` | `#eddacb` | `#593003` | `#644122` → `#321c07` |
 | `cyan-biased` | `#060d0d` | `#152525` | `#c7e3e3` | `#004444` | `#738282` → `#032a2a` |
 | `purple-biased` | `#0c0a0f` | `#241f2a` | `#e0d8ed` | `#570d8f` | `#9159ce` → `#2c1843` |
 | `pink-biased` | `#0f090b` | `#2a1e22` | `#efd6df` | `#730e43` | `#aa5f7d` → `#3d1226` |
 
 - `grayscale` uses only greys.
-- `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and
+- `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `cyan-biased`, `purple-biased` and
   `pink-biased` each use only shades of one hue.
-- All nine pass the [contrast rules](#contrast-rules) the built-in themes follow.
+- All eight pass the [contrast rules](#contrast-rules) the built-in themes follow.
 
 ### High Contrast
 
-Near-white passages or bright marks on black: 4 themes.
+Near-white passages or bright marks on black: 3 themes.
 
 | | |
 | --- | --- |
 | ![high_contrast](images/themes/high_contrast.svg) | ![contrast_ember](images/themes/contrast_ember.svg) |
-| ![contrast_aurora](images/themes/contrast_aurora.svg) | ![contrast_neon](images/themes/contrast_neon.svg) |
+| ![contrast_neon](images/themes/contrast_neon.svg) |  |
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
 | `high-contrast` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3165be` | `#61a039` → `#db940d` |
 | `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#05aa4b` → `#cd9c0e` |
-| `contrast-aurora` | `#0a0b0d` | `#1f2226` | `#d6dde4` | `#7e46bd` | `#04a84e` → `#f87e09` |
 | `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd406` | `#82ef75` → `#ff8af5` |
 
 - `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
-- `contrast-ember` (orange route, teal search) and `contrast-aurora` (purple route, sky-blue
-  search) draw near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
+- `contrast-ember` (orange route, teal search) draws near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
   marks: a yellow route, a cyan search and white newest cells.
 
 ### E Ink
 
-Mostly grey with a few soft accents: 3 themes.
+Mostly grey with a few soft accents: 2 themes.
 
 | | |
 | --- | --- |
 | ![ink_night](images/themes/ink_night.svg) | ![slate_ink](images/themes/slate_ink.svg) |
-| ![kaleido_night](images/themes/kaleido_night.svg) |  |
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
 | `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#ebca9c` | `#b9d9ac` → `#855151` |
 | `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#9edfcf` | `#aedbb6` → `#845442` |
-| `kaleido-night` | `#030202` | `#1b1b19` | `#93928f` | `#e5cc89` | `#b4dea4` → `#feb4c8` |
 
-- `ink-night` (neutral, sepia route), `slate-ink` (cool, aqua route) and `kaleido-night` (warm, with the
-  muted colours of colour e-paper) are mostly grey with a few soft accents, calm for long sessions and e-paper
-  monitors.
+- `ink-night` (neutral, sepia route) and `slate-ink` (cool, aqua route) are mostly grey with a few soft
+  accents, calm for long sessions and e-paper monitors.
 
 ### Light
 

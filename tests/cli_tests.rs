@@ -373,7 +373,7 @@ fn theme_preview_draws_every_built_in_theme_or_one_file() {
     let all = folder.run(&["theme-preview", "-o", "themes"]);
     assert!(all.status.success());
     let written: Vec<String> = text(&all.stdout).lines().map(str::to_owned).collect();
-    assert_eq!(written.len(), 30);
+    assert_eq!(written.len(), 24);
     assert!(written.iter().all(|path| path.starts_with("themes/") && path.ends_with(".svg")));
     assert!(folder.read("themes/twilight_aurora.svg").starts_with("<svg"));
 

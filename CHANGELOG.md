@@ -6,6 +6,9 @@ What changed in each version of Amazeing, newest first.
 
 ### Changed
 
+- **Fewer, more distinct themes**: six themes that looked almost the same as another one are gone: Sage Night,
+  Mocha Pastel, Wave Ink, Orange Biased, Contrast Aurora and Kaleido Night, leaving 24. If you used one of them,
+  the app switches to the default theme; pick a new one from the theme list.
 - **Themes in groups**: the theme list is sorted into Night, Single Hue, High Contrast, E Ink and Light, with only
   one group open at a time. Theme names now show in your language, and `amazeing list themes` shows each theme's
   group and name. Theme files now have a `[metadata]` section with their name and group and a
