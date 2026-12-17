@@ -3,6 +3,8 @@
 
 [language]
 name = "বাংলা"
+# The digits zero to nine; numbers the program fills in are written with them.
+digits = "০১২৩৪৫৬৭৮৯"
 
 [text]
 
@@ -284,7 +286,7 @@ video_end_pause = "শেষের বিরতি"
 # What is recorded into what, and at what bit rate.
 video_size = "{area_x}×{area_y} px থেকে {width}×{height}, {rate} Mbps"
 video_soft = "ঝাপসা: এলাকাটি ভিডিওর চেয়ে অনেক ছোট। জানালা বড় করুন বা ছোট মাপ বেছে নিন।"
-video_4k_60 = "ধীর কম্পিউটারে 60 fps-এ 4K ফ্রেম পুনরাবৃত্তি করতে পারে; 30 fps নিরাপদ।"
+video_4k_60 = "ধীর কম্পিউটারে ৬০ fps-এ 4K ফ্রেম পুনরাবৃত্তি করতে পারে; ৩০ fps নিরাপদ।"
 video_race_area = "দৌড় পুরো ক্যানভাস রেকর্ড করে, সব লেনসহ।"
 # Effects that outlast the end pause.
 video_fade = "প্রভাবগুলো মিলিয়ে যেতে {seconds} সে. লাগে; ছোট শেষের বিরতি সেগুলো কেটে দেয়।"

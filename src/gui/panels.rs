@@ -688,7 +688,7 @@ impl App {
                         }
                     } else {
                         ui.label(length(report));
-                        ui.label(report.visited.to_string());
+                        ui.label(text::number(&report.visited.to_string()));
                         ui.label(milliseconds(report));
                     }
                     ui.end_row();
@@ -747,7 +747,7 @@ impl App {
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
                 ui.painter().rect_filled(rect, 2.0, canvas::color(color));
-                ui.add_sized([44.0, 14.0], egui::Label::new(count.to_string()));
+                ui.add_sized([44.0, 14.0], egui::Label::new(text::number(&count.to_string())));
                 ui.add(egui::Label::new(&name).truncate()).on_hover_text(name);
             });
         }
@@ -785,7 +785,7 @@ impl App {
                                 if run && watched.get(index) == Some(&true) {
                                     ui.weak(WATCHED).on_hover_text(text::watched_result_hint());
                                 } else {
-                                    ui.label(value(index, report));
+                                    ui.label(text::number(&value(index, report)));
                                 }
                             }
                             ui.end_row();
@@ -844,7 +844,7 @@ impl App {
         egui::Grid::new("about").striped(true).show(ui, |ui| {
             let mut row = |name: &str, value: String| {
                 ui.label(name);
-                ui.label(value);
+                ui.label(text::number(&value));
                 ui.end_row();
             };
             row(text::about_open(), stats.open.to_string());
@@ -926,12 +926,12 @@ impl App {
 fn length(report: &SolveReport) -> String {
     match report.path.len() {
         0 => text::no_route().to_owned(),
-        cells => cells.to_string(),
+        cells => text::number(&cells.to_string()),
     }
 }
 
 fn milliseconds(report: &SolveReport) -> String {
-    format!("{:.2}", report.elapsed.as_secs_f64() * 1000.0)
+    text::number(&format!("{:.2}", report.elapsed.as_secs_f64() * 1000.0))
 }
 
 /// The space above the first field of a tab, in points.

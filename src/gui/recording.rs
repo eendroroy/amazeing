@@ -2,7 +2,7 @@
 //! lead-in, capturing the screen, locking the view, the controls and the settings window.
 
 use super::recorder::{self, Area, Phase, Quality, Resolution, Shape, sink};
-use super::text;
+use super::text::{self, Digits};
 use super::{App, Session, lighting};
 use eframe::egui::{self, Rect};
 
@@ -367,7 +367,7 @@ impl App {
                 suffix: &str,
             ) {
                 ui.spacing_mut().slider_width = (ui.available_width() - 64.0).max(40.0);
-                ui.add(egui::Slider::new(value, range).step_by(step).suffix(suffix));
+                ui.add(egui::Slider::new(value, range).digits().step_by(step).suffix(suffix));
             }
             // Two settings side by side, each name above its choice.
             ui.columns(2, |columns| {

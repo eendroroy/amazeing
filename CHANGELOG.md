@@ -6,6 +6,8 @@ What changed in each version of Amazeing, newest first.
 
 ### Changed
 
+- **Numbers in your language**: in Bangla, Chittagonian and Sylheti, numbers in messages, the status bar,
+  statistics, game and snake panels, sliders and number fields are now written in Bengali digits (১২৩), and number fields accept them when you type. The seed stays in English digits so you can type it back in.
 - **Fewer, more distinct themes**: six themes that looked almost the same as another one are gone: Sage Night,
   Mocha Pastel, Wave Ink, Orange Biased, Contrast Aurora and Kaleido Night, leaving 24. If you used one of them,
   the app switches to the default theme; pick a new one from the theme list.

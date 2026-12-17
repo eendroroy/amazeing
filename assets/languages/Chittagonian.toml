@@ -4,6 +4,8 @@
 
 [language]
 name = "চাটগাঁইয়া"
+# The digits zero to nine; numbers the program fills in are written with them.
+digits = "০১২৩৪৫৬৭৮৯"
 
 [text]
 
@@ -285,7 +287,7 @@ video_end_pause = "শেষর থামা"
 # What is recorded into what, and at what bit rate.
 video_size = "{area_x}×{area_y} px তুন {width}×{height}, {rate} Mbps"
 video_soft = "ঝাপসা অইবো: জাগাগান ভিডিওর তুন বউত ছোড। জানালা ডঅর গরন বা ছোড মাপ বাছি লন।"
-video_4k_60 = "ধীর কম্পিউটারত 60 fps-এ 4K ফ্রেম দুইবার অইত পারে; 30 fps ভালা।"
+video_4k_60 = "ধীর কম্পিউটারত ৬০ fps-এ 4K ফ্রেম দুইবার অইত পারে; ৩০ fps ভালা।"
 video_race_area = "দৌড়ত পুরা ক্যানভাস রেকর্ড অয়, বেয়াক লেন সুদ্ধা।"
 # Effects that outlast the end pause.
 video_fade = "ইফেক্ট মিলাই যাইতে {seconds} সে. লাগে; শেষর থামা ছোড অইলে হিগিন কাডা পড়ে।"

@@ -31,12 +31,13 @@ struct Piece {
 }
 
 impl Piece {
+    /// A piece whose value's digits are written in the language shown.
     fn new(zone: Zone, rank: u8, name: &'static str, value: impl Into<String>, tip: &'static str) -> Self {
         Self {
             zone,
             rank,
             name,
-            value: value.into(),
+            value: text::number(&value.into()),
             tip,
         }
     }
@@ -198,7 +199,10 @@ impl App {
             text::status_size_hint(),
         )];
         if let Some(seed) = session.seed {
-            pieces.push(Piece::new(Maze, 4, text::status_seed(), seed.to_string(), text::status_seed_hint()));
+            // The seed is typed back in (`seed=42`), so it keeps ASCII digits.
+            let mut piece = Piece::new(Maze, 4, text::status_seed(), "", text::status_seed_hint());
+            piece.value = seed.to_string();
+            pieces.push(piece);
         }
         if let Some(difficulty) = difficulty {
             pieces.push(Piece::new(

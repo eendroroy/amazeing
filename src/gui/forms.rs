@@ -1,6 +1,6 @@
 //! The settings shown in the Build and Solve tabs.
 
-use super::text;
+use super::text::{self, Digits};
 use super::{look, pickers};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::outline::{Outline, Silhouette};
@@ -247,9 +247,9 @@ impl CreateForm {
             });
         }
         ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.rows).range(1..=MAX_SIDE));
+            ui.add(egui::DragValue::new(&mut self.rows).digits().range(1..=MAX_SIDE));
             ui.label("×");
-            ui.add(egui::DragValue::new(&mut self.cols).range(1..=MAX_SIDE));
+            ui.add(egui::DragValue::new(&mut self.cols).digits().range(1..=MAX_SIDE));
             ui.label(text::size()).on_hover_text(text::size_hint());
             let fill = ui.add_enabled(can_fill(self.shape) && area.min_elem() >= 1.0, egui::Button::new(text::fill()));
             let fill = fill
@@ -271,14 +271,14 @@ impl CreateForm {
         let stacks = crate::maze::floors::allows(self.shape, self.wrap_here());
         let most = crate::maze::floors::MOST_FLOORS as u8;
         ui.horizontal(|ui| {
-            ui.add_enabled(stacks, egui::DragValue::new(&mut self.floors).range(1..=most))
+            ui.add_enabled(stacks, egui::DragValue::new(&mut self.floors).digits().range(1..=most))
                 .on_hover_text(text::floors_hint())
                 .on_disabled_hover_text(text::floors_shapes());
             ui.label(text::floors_label());
         });
         if stacks && self.floors > 1 {
             ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.stairs).range(1..=20))
+                ui.add(egui::DragValue::new(&mut self.stairs).digits().range(1..=20))
                     .on_hover_text(text::stairs_hint());
                 ui.label(text::stairs());
             });
@@ -370,7 +370,7 @@ impl CreateForm {
 
     fn routes_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.alternates).range(0..=MAX_ALTERNATES));
+            ui.add(egui::DragValue::new(&mut self.alternates).digits().range(0..=MAX_ALTERNATES));
             ui.label(text::alternate_routes()).on_hover_text(text::alternate_routes_hint());
         });
     }
@@ -394,13 +394,13 @@ impl CreateForm {
     pub(super) fn method_extras_ui(&mut self, ui: &mut egui::Ui) {
         let row = self.generator.row();
         if row.heuristic {
-            ui.add(egui::Slider::new(&mut self.jumble, 0..=20).text(text::jumble()));
+            ui.add(egui::Slider::new(&mut self.jumble, 0..=20).digits().text(text::jumble()));
         }
         if row.direction {
             choose(ui, text::weighting(), &mut self.direction, ArgWeightDirection::value_variants());
         }
         if let Some(mix) = row.mix {
-            let slider = ui.add(egui::Slider::new(&mut self.mix, 0..=100).suffix("%").text(mix.label));
+            let slider = ui.add(egui::Slider::new(&mut self.mix, 0..=100).digits().suffix("%").text(mix.label));
             if let Some(hint) = mix.hint {
                 slider.on_hover_text(hint);
             }
@@ -439,17 +439,33 @@ impl CreateForm {
     pub(super) fn routes_loops_ui(&mut self, ui: &mut egui::Ui) {
         self.routes_ui(ui);
         ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.extra_cycles).range(0..=10_000));
+            ui.add(egui::DragValue::new(&mut self.extra_cycles).digits().range(0..=10_000));
             ui.label(text::extra_loops()).on_hover_text(text::extra_loops_hint());
         });
-        ui.add(egui::Slider::new(&mut self.braid, 0..=100).suffix("%").text(text::braid()))
-            .on_hover_text(text::braid_hint());
-        ui.add(egui::Slider::new(&mut self.sparse, 0..=100).suffix("%").text(text::sparse()))
-            .on_hover_text(text::sparse_hint());
+        ui.add(
+            egui::Slider::new(&mut self.braid, 0..=100)
+                .digits()
+                .suffix("%")
+                .text(text::braid()),
+        )
+        .on_hover_text(text::braid_hint());
+        ui.add(
+            egui::Slider::new(&mut self.sparse, 0..=100)
+                .digits()
+                .suffix("%")
+                .text(text::sparse()),
+        )
+        .on_hover_text(text::sparse_hint());
         let weaves = crate::maze::weave::allows(self.shape, self.wrap_here());
-        ui.add_enabled(weaves, egui::Slider::new(&mut self.weave, 0..=100).suffix("%").text(text::weave()))
-            .on_hover_text(text::weave_hint())
-            .on_disabled_hover_text(text::weave_shapes());
+        ui.add_enabled(
+            weaves,
+            egui::Slider::new(&mut self.weave, 0..=100)
+                .digits()
+                .suffix("%")
+                .text(text::weave()),
+        )
+        .on_hover_text(text::weave_hint())
+        .on_disabled_hover_text(text::weave_shapes());
     }
 
     /// Which outline cuts new grids: a picture, a built-in silhouette or typed text.
@@ -501,8 +517,13 @@ impl CreateForm {
 
     /// Terrain and the outline mask.
     pub(super) fn ground_ui(&mut self, ui: &mut egui::Ui) {
-        ui.add(egui::Slider::new(&mut self.terrain, 0..=50).suffix("%").text(text::terrain()))
-            .on_hover_text(text::terrain_hint());
+        ui.add(
+            egui::Slider::new(&mut self.terrain, 0..=50)
+                .digits()
+                .suffix("%")
+                .text(text::terrain()),
+        )
+        .on_hover_text(text::terrain_hint());
         self.outline_ui(ui);
         if self.outline.is_some() {
             return;
@@ -587,7 +608,9 @@ impl SolveForm {
     /// The weight as a control of its own, for a race that includes weighted-a-star. `unguided` says that every
     /// weighted solver uses the dijkstra heuristic, so the weight does nothing.
     pub(super) fn weight_ui(&mut self, ui: &mut egui::Ui, unguided: bool) -> bool {
-        let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT).text(text::weight());
+        let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT)
+            .digits()
+            .text(text::weight());
         let changed = ui.add(slider).changed();
         if unguided {
             ui.weak(text::weight_unguided());
@@ -640,7 +663,7 @@ impl SolveForm {
         changed |= ui.checkbox(&mut self.all_paths, text::show_every_path()).changed();
         ui.add_enabled_ui(self.all_paths, |ui| {
             ui.horizontal(|ui| {
-                let limit = egui::DragValue::new(&mut self.max_paths).range(1..=10_000);
+                let limit = egui::DragValue::new(&mut self.max_paths).digits().range(1..=10_000);
                 changed |= ui.add(limit).changed();
                 ui.label(text::path_limit());
             });

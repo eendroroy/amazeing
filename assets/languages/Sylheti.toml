@@ -4,6 +4,8 @@
 
 [language]
 name = "সিলেটি"
+# The digits zero to nine; numbers the program fills in are written with them.
+digits = "০১২৩৪৫৬৭৮৯"
 
 [text]
 
@@ -285,7 +287,7 @@ video_end_pause = "হেষর থামা"
 # What is recorded into what, and at what bit rate.
 video_size = "{area_x}×{area_y} px থাকি {width}×{height}, {rate} Mbps"
 video_soft = "ঝাপসা অইবো: জাগাটা ভিডিওর থাকি বাক্কা ছোটো। জানালা ডাঙর করইন বা ছোটো মাপ বাছিয়া লইন।"
-video_4k_60 = "ধীর কম্পিউটারো 60 fps-এ 4K ফ্রেম দুইবার অইতে ফারে; 30 fps বালা।"
+video_4k_60 = "ধীর কম্পিউটারো ৬০ fps-এ 4K ফ্রেম দুইবার অইতে ফারে; ৩০ fps বালা।"
 video_race_area = "দৌড়ো ফুরা ক্যানভাস রেকর্ড অয়, হকল লেন সহ।"
 # Effects that outlast the end pause.
 video_fade = "ইফেক্ট মিলাই যাইতে {seconds} সে. লাগে; হেষর থামা ছোটো অইলে অতা কাটা ফড়ে।"

@@ -1,7 +1,7 @@
 //! Snake: drop food on a made maze and watch a snake go for the closest, by the solver picked.
 
 use super::canvas::Glide;
-use super::text;
+use super::text::{self, Digits};
 use super::{App, Tab, look, pickers};
 use crate::cli::ArgHeuristic;
 use crate::engine::{MAX_FOOD, Mark, Refusal, Snake, SolveOptions, SolverKind};
@@ -481,7 +481,7 @@ impl App {
             self.retarget_snake();
         }
         let mut length = self.settings.snake_length.unwrap_or(DEFAULT_LENGTH);
-        let slider = egui::Slider::new(&mut length, LENGTHS).text(text::snake_length());
+        let slider = egui::Slider::new(&mut length, LENGTHS).digits().text(text::snake_length());
         if ui.add(slider).on_hover_text(text::snake_length_hint()).changed() {
             self.settings.snake_length = Some(length);
             if let Some(run) = &mut self.snake.run {
@@ -505,10 +505,13 @@ impl App {
             .on_hover_text(text::snake_auto_hint());
         ui.add_enabled_ui(self.snake.auto, |ui| {
             let every = egui::Slider::new(&mut self.snake.every, EVERY_RANGE)
+                .digits()
                 .step_by(0.5)
                 .text(text::snake_every());
             ui.add(every).on_hover_text(text::snake_every_hint());
-            let keep = egui::Slider::new(&mut self.snake.keep, 1..=MAX_FOOD).text(text::snake_keep());
+            let keep = egui::Slider::new(&mut self.snake.keep, 1..=MAX_FOOD)
+                .digits()
+                .text(text::snake_keep());
             ui.add(keep).on_hover_text(text::snake_keep_hint());
         });
         ui.add_space(6.0);
@@ -517,7 +520,7 @@ impl App {
         egui::Grid::new("snake stats").num_columns(2).show(ui, |ui| {
             let mut row = |name: &str, value: String| {
                 ui.label(name);
-                ui.label(value);
+                ui.label(text::number(&value));
                 ui.end_row();
             };
             row(text::snake_food(), format!("{}/{MAX_FOOD}", snake.foods().len()));

@@ -60,6 +60,7 @@ use std::path::{Path, PathBuf};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use text::Digits;
 
 /// The most solvers the window compares at once.
 pub(crate) const MAX_COMPARED: usize = race::MAX_LANES;
@@ -259,7 +260,7 @@ fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool) {
     if ui.layout().main_wrap && ui.available_size_before_wrap().x < needed {
         ui.end_row();
     }
-    let slider = egui::Slider::new(speed, 1.0..=20_000.0).logarithmic(true).integer();
+    let slider = egui::Slider::new(speed, 1.0..=20_000.0).digits().logarithmic(true).integer();
     if compact {
         // The track takes what the buttons leave, beside its value while there is room for both.
         let room = ui.available_width();

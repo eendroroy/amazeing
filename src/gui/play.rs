@@ -260,7 +260,7 @@ impl App {
         egui::Grid::new("play stats").num_columns(2).show(ui, |ui| {
             let mut row = |name: &str, value: String| {
                 ui.label(name);
-                ui.label(value);
+                ui.label(text::number(&value));
                 ui.end_row();
             };
             row(text::play_time(), super::status::clock(game.seconds() as f32));

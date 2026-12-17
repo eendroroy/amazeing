@@ -9,7 +9,7 @@
 
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::fmt::{Display, Write};
+use std::fmt::Display;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -23,6 +23,8 @@ pub(super) const ENGLISH: &str = "English";
 struct Language {
     id: &'static str,
     name: &'static str,
+    /// The language's own digits, zero to nine; ASCII digits when it sets none.
+    digits: [char; 10],
     text: HashMap<&'static str, &'static str>,
     /// Theme names by their name key.
     theme_names: HashMap<&'static str, &'static str>,
@@ -44,6 +46,8 @@ struct File {
 #[derive(Deserialize)]
 struct About {
     name: String,
+    #[serde(default)]
+    digits: Option<String>,
 }
 
 /// The bundled languages, read once and kept for the life of the program.
@@ -55,9 +59,18 @@ static TABLES: LazyLock<Vec<Language>> = LazyLock::new(|| {
             let file: File = toml::from_str(source).unwrap_or_else(|error| panic!("{id}.toml: {error}"));
             let table =
                 |map: HashMap<String, String>| map.into_iter().map(|(key, value)| (leak(key), leak(value))).collect();
+            let digits = match file.language.digits {
+                Some(digits) => digits
+                    .chars()
+                    .collect::<Vec<_>>()
+                    .try_into()
+                    .unwrap_or_else(|_| panic!("{id}.toml: digits must be ten characters, zero to nine")),
+                None => std::array::from_fn(|digit| char::from(b'0' + digit as u8)),
+            };
             Language {
                 id,
                 name: leak(file.language.name),
+                digits,
                 text: table(file.text),
                 theme_names: table(file.theme_names),
                 theme_categories: table(file.theme_categories),
@@ -128,7 +141,64 @@ pub(super) fn theme_category(category: crate::cli::Category) -> &'static str {
     lookup_in(|language| &language.theme_categories, category.key())
 }
 
-/// The text of a key with each `{name}` in it filled in.
+/// `text` with its ASCII digits written in the shown language's own.
+pub(super) fn number(text: &str) -> String {
+    with_digits(text, &TABLES[CURRENT.load(Ordering::Relaxed)].digits)
+}
+
+/// `text` with the shown language's digits read back as ASCII ones.
+fn ascii_number(text: &str) -> String {
+    let digits = &TABLES[CURRENT.load(Ordering::Relaxed)].digits;
+    text.chars()
+        .map(|c| {
+            digits
+                .iter()
+                .position(|&digit| digit == c)
+                .map_or(c, |digit| char::from(b'0' + digit as u8))
+        })
+        .collect()
+}
+
+/// A slider or number field that shows and reads its value in the language's own digits.
+pub(super) trait Digits {
+    fn digits(self) -> Self;
+}
+
+fn format_number(value: f64, decimals: std::ops::RangeInclusive<usize>) -> String {
+    number(&eframe::egui::emath::format_with_decimals_in_range(value, decimals))
+}
+
+fn parse_number(text: &str) -> Option<f64> {
+    ascii_number(text).trim().parse().ok()
+}
+
+impl Digits for eframe::egui::Slider<'_> {
+    fn digits(self) -> Self {
+        self.custom_formatter(format_number).custom_parser(parse_number)
+    }
+}
+
+impl Digits for eframe::egui::DragValue<'_> {
+    fn digits(self) -> Self {
+        self.custom_formatter(format_number).custom_parser(parse_number)
+    }
+}
+
+fn with_digits(text: &str, digits: &[char; 10]) -> String {
+    text.chars()
+        .map(|c| c.to_digit(10).map_or(c, |digit| digits[digit as usize]))
+        .collect()
+}
+
+/// Whether a filled-in value reads as a number (a count, a measure, a time), not a name or path with digits in it.
+fn is_number(value: &str) -> bool {
+    value.chars().any(|c| c.is_ascii_digit())
+        && value
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | ':' | '/' | '%' | ' '))
+}
+
+/// The text of a key with each `{name}` in it filled in; numbers take the language's own digits.
 fn fill_in(key: &'static str, values: &[(&str, &dyn Display)]) -> String {
     let mut out = String::new();
     let mut rest = lookup(key);
@@ -139,7 +209,14 @@ fn fill_in(key: &'static str, values: &[(&str, &dyn Display)]) -> String {
         };
         let name = &rest[open + 1..close];
         match values.iter().find(|(wanted, _)| *wanted == name) {
-            Some((_, value)) => write!(out, "{value}").expect("writing to a string"),
+            Some((_, value)) => {
+                let value = value.to_string();
+                if is_number(&value) {
+                    out.push_str(&number(&value));
+                } else {
+                    out.push_str(&value);
+                }
+            }
             None => out.push_str(&rest[open..=close]),
         }
         rest = &rest[close + 1..];
@@ -1167,6 +1244,22 @@ mod tests {
             assert_eq!(language.theme_names.keys().copied().collect::<BTreeSet<_>>(), names, "{}", language.id);
             assert_eq!(language.theme_categories.keys().copied().collect::<BTreeSet<_>>(), groups, "{}", language.id);
         }
+    }
+
+    #[test]
+    fn numbers_take_the_language_digits_and_names_do_not() {
+        let bangla = TABLES.iter().find(|language| language.id == "Bangla").unwrap();
+        assert_eq!(with_digits("1,204 / 3:05.2", &bangla.digits), "১,২০৪ / ৩:০৫.২");
+        assert_eq!(with_digits("42", &TABLES[0].digits), "42");
+        assert!(is_number("12.50") && is_number("3 / 7") && is_number("-4%"));
+        assert!(!is_number("maze-41x61.toml") && !is_number("Hard 7") && !is_number(""));
+    }
+
+    #[test]
+    fn number_fields_read_back_what_they_show() {
+        assert_eq!(parse_number(&format_number(1204.0, 0..=0)), Some(1204.0));
+        assert_eq!(parse_number(" 2.5 "), Some(2.5));
+        assert_eq!(parse_number("x"), None);
     }
 
     #[test]

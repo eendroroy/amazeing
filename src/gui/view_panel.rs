@@ -3,7 +3,7 @@
 
 use super::canvas::color;
 use super::look::heading;
-use super::text;
+use super::text::{self, Digits};
 use super::{App, Tab, look, themes};
 use crate::cli::ColorScheme;
 use crate::engine::HeatKind;
@@ -279,6 +279,7 @@ impl App {
         ui.add_enabled(
             self.style.thin_walls,
             egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
+                .digits()
                 .step_by(0.5)
                 .text(text::thickness()),
         )
@@ -335,6 +336,7 @@ impl App {
         ui.add_enabled(
             mode != EffectMode::None,
             egui::Slider::new(&mut self.style.effect_strength, STRENGTHS)
+                .digits()
                 .step_by(0.1)
                 .text(text::strength()),
         )
