@@ -362,6 +362,8 @@ struct Style {
     themes_open: bool,
     /// Whether the Theme section should scroll the chosen theme into view at its next frame.
     scroll_to_theme: bool,
+    /// The one theme group open in the Theme section, if any.
+    theme_group: Option<themes::Category>,
     /// How the window was laid out at the last frame.
     layout: Layout,
     /// The drawing tool a phone's tool row shows while an end is picked instead.
@@ -500,6 +502,7 @@ impl App {
                 sheet_video: false,
                 themes_open,
                 scroll_to_theme: true,
+                theme_group: themes::category(theme),
                 layout: Layout::Desktop,
                 paint: menus::Tool::Wall,
                 hint: (String::new(), f64::NEG_INFINITY),

@@ -1,3 +1,8 @@
+[metadata]
+name = "paper_day"
+category = "light"
+
+[colors]
 color_bg = 0xd2d1cd
 color_block = 0x23221d
 color_open = 0xf8f5ec

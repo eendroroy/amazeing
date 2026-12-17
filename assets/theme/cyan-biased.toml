@@ -1,3 +1,8 @@
+[metadata]
+name = "cyan_biased"
+category = "single_hue"
+
+[colors]
 color_bg = 0x060d0d
 color_block = 0x152525
 color_open = 0xc7e3e3

@@ -35,10 +35,7 @@ fn rows(kind: ListKind) -> Vec<(String, String, String)> {
             .collect(),
         ListKind::Themes => crate::gui::themes::all()
             .iter()
-            .map(|(name, scheme)| {
-                let tone = if scheme.is_light() { "light" } else { "dark" };
-                ((*name).to_owned(), tone.to_owned(), String::new())
-            })
+            .map(|(id, scheme)| ((*id).to_owned(), scheme.category().key().to_owned(), scheme.name_key().to_owned()))
             .collect(),
     }
 }
@@ -47,12 +44,20 @@ fn rows(kind: ListKind) -> Vec<(String, String, String)> {
 fn as_json(kind: ListKind, rows: &[(String, String, String)]) -> Value {
     let group = match kind {
         ListKind::Shapes => "family",
-        ListKind::Themes => "tone",
+        ListKind::Themes => "category",
         ListKind::Generators | ListKind::Solvers => "group",
     };
     Value::Array(
         rows.iter()
             .map(|(name, kin, about)| {
+                if kind == ListKind::Themes {
+                    // A theme's id is what `--theme` and the settings take; its name is the key the app translates.
+                    let light = crate::gui::themes::all()
+                        .iter()
+                        .any(|(theme, scheme)| theme == name && scheme.is_light());
+                    let tone = if light { "light" } else { "dark" };
+                    return json!({ "id": name, "name": about, group: kin, "tone": tone });
+                }
                 let mut object = json!({ "name": name, group: kin });
                 if !about.is_empty() {
                     object["about"] = json!(about);
@@ -97,5 +102,21 @@ mod tests {
         let generators = rows(ListKind::Generators);
         assert!(generators.iter().all(|row| !row.2.is_empty()), "each generator says what it makes");
         assert!(rows(ListKind::Shapes).iter().any(|row| row.0 == "square"));
+    }
+
+    #[test]
+    fn themes_list_their_category_and_tone() {
+        let rows = rows(ListKind::Themes);
+        let row = |name: &str| rows.iter().find(|row| row.0 == name).unwrap().1.clone();
+        assert_eq!(row("twilight-aurora"), "night");
+        assert_eq!(row("grayscale"), "single_hue");
+        assert_eq!(row("paper-day"), "light");
+        assert!(rows.iter().any(|row| row.0 == "ink-night" && row.2 == "ink_night"));
+        let json = as_json(ListKind::Themes, &rows);
+        let paper = json.as_array().unwrap().iter().find(|o| o["id"] == "paper-day").unwrap();
+        assert_eq!(
+            (&paper["name"], &paper["category"], &paper["tone"]),
+            (&json!("paper_day"), &json!("light"), &json!("light"))
+        );
     }
 }

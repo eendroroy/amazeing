@@ -6,6 +6,11 @@ What changed in each version of Amazeing, newest first.
 
 ### Changed
 
+- **Themes in groups**: the theme list is sorted into Night, Single Hue, High Contrast, E Ink and Light, with only
+  one group open at a time. Theme names now show in your language, and `amazeing list themes` shows each theme's
+  group and name. Theme files now have a `[metadata]` section with their name and group and a
+  `[colors]` section with their colours; a file without `[colors]` no longer loads, so add the section line to
+  your own themes.
 - **Snake moves steadily**: the snake now slides at an even pace and its body stays on the cells it has passed
   through, bending only there, so it no longer wobbles or cuts corners as it goes.
 - **Fresh theme colours**: every theme's colours are reworked by one recipe. Walls and passages are calmer and

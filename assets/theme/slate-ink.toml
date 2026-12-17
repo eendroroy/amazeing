@@ -1,3 +1,8 @@
+[metadata]
+name = "slate_ink"
+category = "e_ink"
+
+[colors]
 color_bg = 0x020204
 color_block = 0x181b20
 color_open = 0x8d939c

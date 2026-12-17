@@ -92,7 +92,7 @@ impl App {
         let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, open);
         state.set_open(open);
         let scheme = self.style.scheme.clone();
-        let theme = self.style.theme.clone();
+        let theme = text::theme_name(scheme.name_key()).to_owned();
         let (toggle, title, _) = state
             .show_header(ui, |ui| {
                 let title = ui.add(egui::Label::new(egui::RichText::new(text::theme()).strong()).sense(Sense::click()));
@@ -107,32 +107,59 @@ impl App {
             })
             .body_unindented(|ui| self.theme_section(ui));
         if toggle.clicked() || title.inner {
-            self.style.themes_open = !open;
-            // Opening shows the chosen theme, wherever it sits in the list.
-            self.style.scroll_to_theme = !open;
-            #[cfg(target_arch = "wasm32")]
-            if let Err(error) = super::settings::store(&self.current_settings()) {
-                self.prompts.error = Some(error);
-            }
+            self.toggle_themes();
         }
     }
 
-    /// A named strip of colours per theme, `custom` first when there is one, in a box that shows a few rows
-    /// and scrolls through the rest.
-    fn theme_section(&mut self, ui: &mut egui::Ui) {
+    /// Opens or closes the Theme section. Opening opens the chosen theme's group and shows its strip.
+    pub(super) fn toggle_themes(&mut self) {
+        let open = !self.style.themes_open;
+        self.style.themes_open = open;
+        self.style.scroll_to_theme = open;
+        if open {
+            self.style.theme_group = themes::category(&self.style.theme);
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Err(error) = super::settings::store(&self.current_settings()) {
+            self.prompts.error = Some(error);
+        }
+    }
+
+    /// The theme groups that have themes, in menu order, each with its themes: `custom` only with `--colors`.
+    pub(super) fn theme_groups(&self) -> Vec<(themes::Category, Vec<(&str, &ColorScheme)>)> {
         let custom = self.style.custom.as_ref().map(|scheme| (themes::CUSTOM, scheme));
         let cards: Vec<(&str, &ColorScheme)> = custom
             .into_iter()
             .chain(themes::all().iter().map(|(name, scheme)| (*name, scheme)))
             .collect();
+        themes::Category::ALL
+            .into_iter()
+            .map(|category| {
+                let group = cards
+                    .iter()
+                    .copied()
+                    .filter(|(name, _)| themes::category(name) == Some(category));
+                (category, group.collect::<Vec<_>>())
+            })
+            .filter(|(_, group)| !group.is_empty())
+            .collect()
+    }
+
+    /// The themes in groups, one open at a time, each a named strip of colours per theme, in a box that
+    /// shows a few rows and scrolls through the rest. The chosen theme's group shows its strip while closed.
+    fn theme_section(&mut self, ui: &mut egui::Ui) {
         let accent = look::accent(&self.style.scheme);
         let gap = ui.spacing().item_spacing;
         let margin = f32::from(STRIP_MARGIN);
         // A card is its name in small type over its strip.
         let card = ui.text_style_height(&egui::TextStyle::Small) + gap.y + STRIP_HEIGHT;
-        let shown = STRIP_ROWS_SHOWN * card + (STRIP_ROWS_SHOWN - 1.0) * gap.y + 2.0 * margin;
         let scroll = std::mem::take(&mut self.style.scroll_to_theme);
+        let groups = self.theme_groups();
+        let header = ui.text_style_height(&egui::TextStyle::Body).max(STRIP_HEIGHT) + gap.y;
+        let shown =
+            STRIP_ROWS_SHOWN * card + (STRIP_ROWS_SHOWN - 1.0) * gap.y + groups.len() as f32 * header + 2.0 * margin;
         let mut picked = None;
+        let mut toggled = None;
         egui::ScrollArea::vertical()
             .id_salt("themes")
             .max_height(shown)
@@ -143,36 +170,65 @@ impl App {
                     ui.spacing_mut().interact_size.y = STRIP_HEIGHT;
                     let width =
                         ((ui.available_width() - gap.x * (STRIP_COLUMNS - 1) as f32) / STRIP_COLUMNS as f32).floor();
-                    let (light, dark): (Vec<_>, Vec<_>) = cards.iter().partition(|(_, scheme)| scheme.is_light());
-                    for (heading, group) in [(text::themes_dark(), dark), (text::themes_light(), light)] {
-                        if group.is_empty() {
-                            continue;
-                        }
-                        subheading(ui, heading);
-                        for row in group.chunks(STRIP_COLUMNS) {
-                            ui.horizontal(|ui| {
-                                for &&(name, scheme) in row {
-                                    let chosen = name == self.style.theme;
-                                    let layout = egui::Layout::top_down(egui::Align::Min);
-                                    ui.allocate_ui_with_layout(vec2(width, card), layout, |ui| {
-                                        ui.set_width(width);
-                                        let mut text = egui::RichText::new(name).small();
-                                        text = if chosen { text.color(accent) } else { text.weak() };
-                                        let label = ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
-                                        let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, STRIP_HEIGHT));
-                                        if chosen && scroll {
-                                            strip.scroll_to_me(Some(egui::Align::Center));
-                                        }
-                                        if label.clicked() || strip.on_hover_text(name).clicked() {
-                                            picked = Some(name.to_owned());
+                    for (category, group) in &groups {
+                        let open = self.style.theme_group == Some(*category);
+                        let id = ui.make_persistent_id(("theme-category", *category));
+                        let mut state =
+                            egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, open);
+                        state.set_open(open);
+                        let holds_chosen = group.iter().any(|(name, _)| *name == self.style.theme);
+                        let (toggle, title, _) = state
+                            .show_header(ui, |ui| {
+                                let heading = format!("{} · {}", text::theme_category(*category), group.len());
+                                let label =
+                                    egui::Label::new(egui::RichText::new(heading).strong()).sense(Sense::click());
+                                let mut clicked = ui.add(label).clicked();
+                                if !open && holds_chosen {
+                                    let size = vec2(HEADER_STRIP_WIDTH, STRIP_HEIGHT - 4.0);
+                                    let strip = theme_strip(ui, &self.style.scheme, false, accent, size);
+                                    let name =
+                                        egui::RichText::new(text::theme_name(self.style.scheme.name_key())).small();
+                                    let name = ui.add(egui::Label::new(name).truncate().sense(Sense::click()));
+                                    clicked |= strip.clicked() || name.clicked();
+                                }
+                                clicked
+                            })
+                            .body_unindented(|ui| {
+                                for row in group.chunks(STRIP_COLUMNS) {
+                                    ui.horizontal(|ui| {
+                                        for &(name, scheme) in row {
+                                            let chosen = name == self.style.theme;
+                                            let layout = egui::Layout::top_down(egui::Align::Min);
+                                            ui.allocate_ui_with_layout(vec2(width, card), layout, |ui| {
+                                                ui.set_width(width);
+                                                let shown = text::theme_name(scheme.name_key());
+                                                let mut text = egui::RichText::new(shown).small();
+                                                text = if chosen { text.color(accent) } else { text.weak() };
+                                                let label =
+                                                    ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
+                                                let size = vec2(width, STRIP_HEIGHT);
+                                                let strip = theme_strip(ui, scheme, chosen, accent, size);
+                                                if chosen && scroll {
+                                                    strip.scroll_to_me(Some(egui::Align::Center));
+                                                }
+                                                if label.clicked() || strip.on_hover_text(shown).clicked() {
+                                                    picked = Some(name.to_owned());
+                                                }
+                                            });
                                         }
                                     });
                                 }
                             });
+                        if toggle.clicked() || title.inner {
+                            toggled = Some(if open { None } else { Some(*category) });
                         }
                     }
                 });
             });
+        // Opening a group only changes what shows; the theme stays.
+        if let Some(group) = toggled {
+            self.style.theme_group = group;
+        }
         if ui
             .small_button(text::colours_button())
             .on_hover_text(text::colours_hint())
@@ -375,11 +431,6 @@ impl App {
             self.style.effects.calm = false;
         }
     }
-}
-
-/// A group's name within a section: smaller and quieter than the section's.
-fn subheading(ui: &mut egui::Ui, text: &str) {
-    ui.label(egui::RichText::new(text).small().weak());
 }
 
 /// A theme's colours side by side on its background: open, wall, start, goal, route and the cells

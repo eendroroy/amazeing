@@ -1,3 +1,8 @@
+[metadata]
+name = "mocha_pastel"
+category = "night"
+
+[colors]
 color_bg = 0x020206
 color_block = 0x171b2b
 color_open = 0x8b92b0

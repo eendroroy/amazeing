@@ -4,7 +4,8 @@
 //!
 //! Text is named for what it does, not for its words: the cell tool **Open** and opening a file are apart. Text with
 //! values in it is a function that fills them into the whole sentence. Names a file, preset, setting or option keeps
-//! (theme and effect names, file extensions, key glyphs) are not here: they are not display text.
+//! (effect names, file extensions, key glyphs) are not here: they are not display text. Theme names and groups
+//! are keys too, looked up in their own tables, `[theme_names]` and `[theme_categories]`.
 
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -23,6 +24,10 @@ struct Language {
     id: &'static str,
     name: &'static str,
     text: HashMap<&'static str, &'static str>,
+    /// Theme names by their name key.
+    theme_names: HashMap<&'static str, &'static str>,
+    /// Theme groups by their category key.
+    theme_categories: HashMap<&'static str, &'static str>,
 }
 
 #[derive(Deserialize)]
@@ -30,6 +35,10 @@ struct File {
     language: About,
     #[serde(default)]
     text: HashMap<String, String>,
+    #[serde(default)]
+    theme_names: HashMap<String, String>,
+    #[serde(default)]
+    theme_categories: HashMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -44,11 +53,14 @@ static TABLES: LazyLock<Vec<Language>> = LazyLock::new(|| {
         .iter()
         .map(|(id, source)| {
             let file: File = toml::from_str(source).unwrap_or_else(|error| panic!("{id}.toml: {error}"));
-            let text = file.text.into_iter().map(|(key, value)| (leak(key), leak(value))).collect();
+            let table =
+                |map: HashMap<String, String>| map.into_iter().map(|(key, value)| (leak(key), leak(value))).collect();
             Language {
                 id,
                 name: leak(file.language.name),
-                text,
+                text: table(file.text),
+                theme_names: table(file.theme_names),
+                theme_categories: table(file.theme_categories),
             }
         })
         .collect()
@@ -93,6 +105,27 @@ fn lookup(key: &'static str) -> &'static str {
     let tables = &*TABLES;
     let shown = &tables[CURRENT.load(Ordering::Relaxed)];
     shown.text.get(key).or_else(|| tables[0].text.get(key)).copied().unwrap_or(key)
+}
+
+/// A key looked up in one table of the language shown, else of English, else the key itself.
+fn lookup_in(table: fn(&Language) -> &HashMap<&'static str, &'static str>, key: &str) -> &str {
+    let tables = &*TABLES;
+    let shown = &tables[CURRENT.load(Ordering::Relaxed)];
+    table(shown)
+        .get(key)
+        .or_else(|| table(&tables[0]).get(key))
+        .copied()
+        .unwrap_or(key)
+}
+
+/// A theme's name, by its name key. A custom file's name is in no table, so it shows as written.
+pub(super) fn theme_name(key: &str) -> &str {
+    lookup_in(|language| &language.theme_names, key)
+}
+
+/// A theme group's heading.
+pub(super) fn theme_category(category: crate::cli::Category) -> &'static str {
+    lookup_in(|language| &language.theme_categories, category.key())
 }
 
 /// The text of a key with each `{name}` in it filled in.
@@ -561,8 +594,6 @@ fixed! {
     walls,
     heatmap,
     theme,
-    themes_dark,
-    themes_light,
     colours_button,
     colours_hint,
     all_floors,
@@ -1129,6 +1160,24 @@ mod tests {
     }
 
     #[test]
+    fn every_language_names_every_bundled_theme_and_group_and_no_other() {
+        let names: BTreeSet<&str> = crate::gui::themes::all().iter().map(|(_, scheme)| scheme.name_key()).collect();
+        let groups: BTreeSet<&str> = crate::cli::Category::ALL.iter().map(|category| category.key()).collect();
+        for language in TABLES.iter() {
+            assert_eq!(language.theme_names.keys().copied().collect::<BTreeSet<_>>(), names, "{}", language.id);
+            assert_eq!(language.theme_categories.keys().copied().collect::<BTreeSet<_>>(), groups, "{}", language.id);
+        }
+    }
+
+    #[test]
+    fn theme_text_falls_back_to_english_then_the_key() {
+        assert!(set_language(ENGLISH));
+        assert_eq!(theme_name("twilight_aurora"), "Twilight Aurora");
+        assert_eq!(theme_name("my_own"), "my_own");
+        assert_eq!(theme_category(crate::cli::Category::Eink), "E Ink");
+    }
+
+    #[test]
     fn filling_in_puts_each_value_in_its_place() {
         assert_eq!(path_of(12), "Path of 12 cells.");
         assert_eq!(status_ms(1.234_5), "1.23 ms");
@@ -1156,6 +1205,8 @@ mod tests {
             let chars: BTreeSet<char> = language
                 .text
                 .values()
+                .chain(language.theme_names.values())
+                .chain(language.theme_categories.values())
                 .chain([&language.name])
                 .flat_map(|text| text.chars())
                 .collect();

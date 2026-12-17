@@ -165,13 +165,14 @@ and check that both give the same result, so a new row is covered at once.
 
 ## Adding a theme
 
-1. Add `assets/theme/NAME.toml` with every field, including `color_mud`, `color_water`, `color_heat_low` and
-   `color_heat_high`.
-2. Add the name to `BUNDLED` in `src/gui/themes.rs`. A light theme (background luminance at least 0.4) also goes in `LIGHT`; a
-   test checks that exactly those are light.
+1. Add `assets/theme/NAME.toml` with `name` (the id in snake case, `twilight_aurora`), `category` and every colour
+   field, including `color_mud`, `color_water`, `color_heat_low` and `color_heat_high`. Only a light theme (background
+   luminance at least 0.4) may be `Light`; a test checks it.
+2. Add the id to `BUNDLED` in `src/gui/themes.rs`, beside the others of its category, and the name key with its text to
+   `[theme_names]` in every `assets/languages/*.toml`.
 3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
-4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/images/themes/`, and
+4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/images/themes/<name_key>.svg`, and
    add the picture and a row for the theme to [Themes](themes.md#built-in-themes).
 
 ## Adding a sample maze

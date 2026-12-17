@@ -1,3 +1,8 @@
+[metadata]
+name = "ink_night"
+category = "e_ink"
+
+[colors]
 color_bg = 0x020202
 color_block = 0x1b1b1b
 color_open = 0x929292

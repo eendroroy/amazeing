@@ -1,3 +1,8 @@
+[metadata]
+name = "orange_biased"
+category = "single_hue"
+
+[colors]
 color_bg = 0x0f0a06
 color_block = 0x291f17
 color_open = 0xeddacb

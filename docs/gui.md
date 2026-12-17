@@ -388,8 +388,9 @@ The view panel holds these, in four sections:
 - **Theme:** a strip per theme, two to a row, showing on its background its open, wall, start, goal, route and
   visited colours, with its name above; click one to use it. Four rows show at a time and the rest scroll.
   **Colours…** below opens a window listing every colour of the chosen theme, what it paints and, on hover, its hex
-  value. Closed, the section's title shows the chosen theme's strip and name. The 19 dark built-in themes come first under **Dark**, then the 2 light ones under
-  **Light**; `custom`, when you start with `--colors`, leads its group. With a light theme the panels and menus turn
+  value. Closed, the section's title shows the chosen theme's strip and name. The themes sit in groups, **Night**, **Single Hue**, **High Contrast**, **E Ink** and
+  **Light**, one open at a time, with names in the language chosen; a closed group holding the chosen theme shows its strip and name. `custom`, when you
+  start with `--colors`, has its own group first. With a light theme the panels and menus turn
   light too. [Themes](themes.md) shows each one.
 - **Floors**, on a maze of floors, shows **All floors** or one floor (`Page Down` and `Page Up` step through them,
   back to all past the first): it fills the canvas, the others are hidden, and the open cells of the floor below it

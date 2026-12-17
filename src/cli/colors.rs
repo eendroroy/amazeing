@@ -1,10 +1,51 @@
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::Error as _};
 use std::fs;
 use std::path::Path;
 
-/// Deserialised representation of an `assets/theme/*.toml` color-scheme file.
+/// The groups themes sit in, in the order the theme menu shows them. A theme file names its group by key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Category {
+    /// The scheme passed with `--colors`; no file may name it.
+    #[serde(skip_deserializing)]
+    Custom,
+    Night,
+    SingleHue,
+    HighContrast,
+    #[serde(rename = "e_ink")]
+    Eink,
+    Light,
+}
+
+impl Category {
+    /// Every group, in the order the theme menu shows them.
+    pub(crate) const ALL: [Self; 6] =
+        [Self::Custom, Self::Night, Self::SingleHue, Self::HighContrast, Self::Eink, Self::Light];
+
+    /// The group's key, in snake case: its name in theme files, on the command line and in the language files.
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Custom => "custom",
+            Self::Night => "night",
+            Self::SingleHue => "single_hue",
+            Self::HighContrast => "high_contrast",
+            Self::Eink => "e_ink",
+            Self::Light => "light",
+        }
+    }
+}
+
+/// Deserialised representation of an `assets/theme/*.toml` color-scheme file: `[metadata]` with its name and
+/// category, `[colors]` with its colours.
 #[derive(Debug, Clone, Deserialize)]
+#[serde(remote = "Self")]
 pub(crate) struct ColorScheme {
+    /// The theme's name key, in snake case, which the language files translate; a file without one takes its file name.
+    #[serde(default)]
+    pub(crate) name: Option<String>,
+    /// The theme's group; a file without one is Night when dark and Light when light.
+    #[serde(default)]
+    pub(crate) category: Option<Category>,
     pub(crate) color_bg: u32,
     pub(crate) color_block: u32,
     pub(crate) color_open: u32,
@@ -67,10 +108,44 @@ fn default_heat_high() -> u32 {
     0x4fd1a5
 }
 
+/// The sections the theme files are written in.
+const SECTIONS: [&str; 2] = ["metadata", "colors"];
+
+impl<'de> Deserialize<'de> for ColorScheme {
+    /// Reads `[metadata]` (optional, `name` and `category`) and `[colors]` (the `color_*` keys) as one table.
+    /// Anything outside them, or a key in the wrong one, is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut file = toml::Table::deserialize(deserializer)?;
+        let mut table = toml::Table::new();
+        for section in SECTIONS {
+            let keys = match file.remove(section) {
+                Some(toml::Value::Table(keys)) => keys,
+                Some(_) => return Err(D::Error::custom(format!("`{section}` must be a section, `[{section}]`"))),
+                None if section == "metadata" => toml::Table::new(),
+                None => return Err(D::Error::custom(format!("missing section `[{section}]`"))),
+            };
+            let belongs = |key: &str| match section {
+                "metadata" => matches!(key, "name" | "category"),
+                _ => key.starts_with("color_"),
+            };
+            if let Some(key) = keys.keys().find(|key| !belongs(key)) {
+                return Err(D::Error::custom(format!("unknown key `{key}` in `[{section}]`")));
+            }
+            table.extend(keys);
+        }
+        if let Some(key) = file.keys().next() {
+            return Err(D::Error::custom(format!("`{key}` is outside `[metadata]` and `[colors]`")));
+        }
+        Self::deserialize(toml::Value::Table(table)).map_err(D::Error::custom)
+    }
+}
+
 /// Twilight Aurora.
 impl Default for ColorScheme {
     fn default() -> Self {
         Self {
+            name: Some("twilight_aurora".to_owned()),
+            category: Some(Category::Night),
             color_bg: 0x010306,
             color_block: 0x101d2a,
             color_open: 0x7e95ad,
@@ -170,7 +245,7 @@ pub(crate) fn chroma(rgb: u32) -> f64 {
 #[cfg(test)]
 pub(crate) fn light_example() -> ColorScheme {
     toml::from_str(
-        "color_bg = 0xc3bbaa\ncolor_block = 0x3f2611\ncolor_open = 0xf4eee2\ncolor_visiting = 0x66b7b2\n\
+        "[colors]\ncolor_bg = 0xc3bbaa\ncolor_block = 0x3f2611\ncolor_open = 0xf4eee2\ncolor_visiting = 0x66b7b2\n\
          color_visiting_peak = 0x84437f\ncolor_path = 0x59915b\ncolor_source = 0xa5a3e9\n\
          color_destination = 0xefa464\ncolor_traversed = 0xd6be8d\ncolor_perimeter = 0x6a4f39\n",
     )
@@ -182,7 +257,23 @@ impl ColorScheme {
     pub(crate) fn load(path: &Path) -> Result<Self, String> {
         let content = fs::read_to_string(path)
             .map_err(|e| format!("could not read color scheme file '{}': {e}", path.display()))?;
-        toml::from_str(&content).map_err(|e| format!("invalid color scheme file '{}': {e}", path.display()))
+        let mut scheme: Self =
+            toml::from_str(&content).map_err(|e| format!("invalid color scheme file '{}': {e}", path.display()))?;
+        if scheme.name.is_none() {
+            scheme.name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned());
+        }
+        Ok(scheme)
+    }
+
+    /// The theme's name key: its `name`, else the file name it was loaded from, else nothing.
+    pub(crate) fn name_key(&self) -> &str {
+        self.name.as_deref().unwrap_or_default()
+    }
+
+    /// The theme's group: its `category`, else Night when dark and Light when light.
+    pub(crate) fn category(&self) -> Category {
+        self.category
+            .unwrap_or(if self.is_light() { Category::Light } else { Category::Night })
     }
 
     /// Whether the scheme is drawn on a light background, which wants light panels around it.
@@ -205,7 +296,7 @@ mod tests {
     }
 
     /// The ten fields every scheme file needs.
-    const PLAIN: &str = "color_bg = 0x050608\ncolor_block = 0x162028\ncolor_open = 0x658ea9\n\
+    const PLAIN: &str = "[colors]\ncolor_bg = 0x050608\ncolor_block = 0x162028\ncolor_open = 0x658ea9\n\
         color_visiting = 0xeca6c3\ncolor_visiting_peak = 0xfff9b1\ncolor_path = 0xfcb980\n\
         color_source = 0x66c322\ncolor_destination = 0x1dbfce\ncolor_traversed = 0x2d485c\n\
         color_perimeter = 0x588992\n";
@@ -217,6 +308,48 @@ mod tests {
         assert_eq!((plain.color_mud, plain.color_water), (default_mud(), default_water()));
         let own: ColorScheme = toml::from_str(&format!("{PLAIN}color_heat_low = 0x010203\n")).unwrap();
         assert_eq!(own.color_heat_low, 0x010203);
+    }
+
+    #[test]
+    fn name_and_category_fall_back_to_the_file_name_and_the_tone() {
+        let plain: ColorScheme = toml::from_str(PLAIN).unwrap();
+        assert_eq!((plain.name_key(), plain.category()), ("", Category::Night));
+        assert_eq!(light_example().category(), Category::Light);
+        let keyed: ColorScheme =
+            toml::from_str(&format!("[metadata]\nname = \"my_theme\"\ncategory = \"e_ink\"\n{PLAIN}")).unwrap();
+        assert_eq!((keyed.name_key(), keyed.category()), ("my_theme", Category::Eink));
+        let path = std::env::temp_dir().join(format!("amazeing_stem_{}.toml", std::process::id()));
+        std::fs::write(&path, PLAIN).unwrap();
+        assert_eq!(ColorScheme::load(&path).unwrap().name_key(), path.file_stem().unwrap().to_str().unwrap());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn keys_outside_their_section_are_refused() {
+        let flat = PLAIN.replace("[colors]\n", "");
+        let stray = format!("[metadata]\ncolor_bg = 0x000000\n{PLAIN}");
+        let unknown = format!("{PLAIN}name = \"A\"\n");
+        for (bad, says) in [
+            (flat.as_str(), "missing section `[colors]`"),
+            (stray.as_str(), "unknown key `color_bg` in `[metadata]`"),
+            (unknown.as_str(), "unknown key `name` in `[colors]`"),
+            ("colors = 1\n", "must be a section"),
+        ] {
+            let error = toml::from_str::<ColorScheme>(bad).unwrap_err().to_string();
+            assert!(error.contains(says), "{error}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_or_custom_category_is_refused_with_the_valid_keys() {
+        for bad in ["custom", "dusk", "Night"] {
+            let error = toml::from_str::<ColorScheme>(&format!("[metadata]\ncategory = \"{bad}\"\n{PLAIN}"))
+                .unwrap_err()
+                .to_string();
+            for key in ["night", "single_hue", "high_contrast", "e_ink", "light"] {
+                assert!(error.contains(key), "{bad}: {error}");
+            }
+        }
     }
 
     #[test]
@@ -260,6 +393,7 @@ mod tests {
         ));
 
         let mut f = std::fs::File::create(&path).unwrap();
+        writeln!(f, "[colors]").unwrap();
         writeln!(f, "color_bg=0x000000").unwrap();
         writeln!(f, "color_block=0x111111").unwrap();
         writeln!(f, "color_open=0x222222").unwrap();

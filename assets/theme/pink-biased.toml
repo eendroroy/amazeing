@@ -1,3 +1,8 @@
+[metadata]
+name = "pink_biased"
+category = "single_hue"
+
+[colors]
 color_bg = 0x0f090b
 color_block = 0x2a1e22
 color_open = 0xefd6df

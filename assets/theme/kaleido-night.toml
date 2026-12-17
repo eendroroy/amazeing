@@ -1,3 +1,8 @@
+[metadata]
+name = "kaleido_night"
+category = "e_ink"
+
+[colors]
 color_bg = 0x030202
 color_block = 0x1b1b19
 color_open = 0x93928f

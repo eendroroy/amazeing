@@ -13,7 +13,9 @@ macro_rules! bundled {
     };
 }
 
-/// In the order the theme menu lists them: the dark themes, the single-hue ones, then high contrast, e-ink and light.
+pub(crate) use crate::cli::Category;
+
+/// In the order the theme menu lists them, grouped by category.
 const BUNDLED: [(&str, &str); 30] = bundled!(
     "twilight-aurora",
     "ocean-night",
@@ -47,12 +49,16 @@ const BUNDLED: [(&str, &str); 30] = bundled!(
     "linen-day"
 );
 
-/// The built-in themes drawn on a light background.
-#[cfg(test)]
-const LIGHT: [&str; 2] = ["paper-day", "linen-day"];
-
 pub(super) fn names() -> impl Iterator<Item = &'static str> {
     BUNDLED.iter().map(|(name, _)| *name)
+}
+
+/// The group a theme sits in: `custom` its own, a built-in one its category.
+pub(crate) fn category(name: &str) -> Option<Category> {
+    if name == CUSTOM {
+        return Some(Category::Custom);
+    }
+    all().iter().find(|(id, _)| *id == name).map(|(_, scheme)| scheme.category())
 }
 
 /// Every built-in theme with its colours, read once.
@@ -295,8 +301,48 @@ mod tests {
     #[test]
     fn only_the_light_themes_are_light() {
         for name in names() {
-            assert_eq!(bundled(name).unwrap().is_light(), LIGHT.contains(&name), "{name}");
+            let light = category(name) == Some(Category::Light);
+            assert_eq!(bundled(name).unwrap().is_light(), light, "{name}");
         }
+    }
+
+    #[test]
+    fn every_bundled_file_is_in_metadata_and_colors_sections() {
+        for (id, text) in BUNDLED {
+            let table: toml::Table = toml::from_str(text).unwrap();
+            let keys: Vec<_> = table.keys().map(String::as_str).collect();
+            assert_eq!(keys, ["colors", "metadata"], "{id}");
+            assert!(table["colors"].as_table().unwrap().keys().all(|key| key.starts_with("color_")), "{id}");
+        }
+    }
+
+    #[test]
+    fn every_bundled_file_names_itself_and_its_category() {
+        for (id, scheme) in all() {
+            assert_eq!(scheme.name.as_deref(), Some(id.replace('-', "_").as_str()), "{id}");
+            assert!(scheme.category.is_some(), "{id} names no category");
+        }
+        let mut keys: Vec<_> = all().iter().map(|(_, scheme)| scheme.name_key()).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), BUNDLED.len());
+    }
+
+    #[test]
+    fn the_categories_come_in_menu_order_and_custom_is_its_own() {
+        let order: Vec<_> = all().iter().map(|(_, scheme)| scheme.category()).collect();
+        let mut seen = vec![order[0]];
+        for pair in order.windows(2) {
+            if pair[0] != pair[1] {
+                assert!(!seen.contains(&pair[1]), "{:?} shows up twice", pair[1]);
+                seen.push(pair[1]);
+            }
+        }
+        let rank = |category| Category::ALL.iter().position(|c| *c == category);
+        assert!(seen.windows(2).all(|pair| rank(pair[0]) < rank(pair[1])));
+        assert!(!seen.contains(&Category::Custom));
+        assert_eq!(category(CUSTOM), Some(Category::Custom));
+        assert_eq!(category("nope"), None);
     }
 
     /// The contrast rules that `docs/themes.md` lists, over every shipped scheme file.

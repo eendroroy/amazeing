@@ -1,3 +1,8 @@
+[metadata]
+name = "safe_night"
+category = "night"
+
+[colors]
 color_bg = 0x010305
 color_block = 0x131d25
 color_open = 0x8295a3

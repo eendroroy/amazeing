@@ -727,3 +727,42 @@ fn a_wrapped_grid_is_built_coded_and_kept_only_for_shapes_that_wrap() {
     assert!(!app.new_grid());
     assert!(app.prompts.error.as_deref().is_some_and(|error| error.contains("columns")));
 }
+
+#[test]
+fn the_chosen_themes_group_is_the_open_one() {
+    use themes::Category;
+    let mut app = app();
+    assert_eq!(app.style.theme_group, Some(Category::Night));
+    app.set_theme("paper-day");
+    assert_eq!(app.style.theme_group, Some(Category::Light));
+    // Closing every group keeps the theme.
+    app.style.theme_group = None;
+    assert_eq!(app.style.theme, "paper-day");
+    let options = Options {
+        maze: None,
+        scheme: themes::bundled("grayscale"),
+        launch: Launch::Open,
+    };
+    let custom = App::new(options, settings::Settings::default());
+    assert_eq!(custom.style.theme_group, Some(Category::Custom));
+    assert_eq!(custom.theme_groups()[0].0, Category::Custom);
+    assert!(app.theme_groups().iter().all(|(category, _)| *category != Category::Custom));
+    assert_eq!(app.theme_groups().iter().map(|(_, group)| group.len()).sum::<usize>(), 30);
+}
+
+#[test]
+fn opening_the_theme_section_opens_the_chosen_themes_group() {
+    use themes::Category;
+    let mut app = app();
+    app.style.themes_open = false;
+    app.set_theme("grayscale");
+    app.style.theme_group = Some(Category::Light);
+    app.toggle_themes();
+    assert!(app.style.themes_open && app.style.scroll_to_theme);
+    assert_eq!(app.style.theme_group, Some(Category::SingleHue));
+    // Closing leaves the group as it was.
+    app.style.theme_group = None;
+    app.toggle_themes();
+    assert!(!app.style.themes_open);
+    assert_eq!((app.style.theme_group, app.style.theme.as_str()), (None, "grayscale"));
+}

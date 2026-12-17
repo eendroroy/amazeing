@@ -1,3 +1,8 @@
+[metadata]
+name = "wave_ink"
+category = "night"
+
+[colors]
 color_bg = 0x030301
 color_block = 0x1d1c13
 color_open = 0x949482

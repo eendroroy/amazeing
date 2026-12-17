@@ -37,9 +37,11 @@ pub(super) fn run(args: ThemePreviewArgs) {
     let previews: Vec<(String, ColorScheme, PathBuf)> = match &args.file {
         Some(file) => {
             let scheme = ColorScheme::load(file).unwrap_or_else(|message| exit_with(&message));
-            let name = file
-                .file_stem()
-                .map_or_else(|| "theme".into(), |stem| stem.to_string_lossy().into_owned());
+            // The theme's name key, or the file's name when it sets none.
+            let name = Some(scheme.name_key())
+                .filter(|key| !key.is_empty())
+                .unwrap_or("theme")
+                .to_owned();
             let out = match (&args.output, args.here) {
                 (_, true) => PathBuf::from(format!("{name}.svg")),
                 (Some(path), false) => path.clone(),
@@ -55,7 +57,11 @@ pub(super) fn run(args: ThemePreviewArgs) {
             };
             crate::gui::themes::all()
                 .iter()
-                .map(|(name, scheme)| ((*name).to_owned(), scheme.clone(), folder.join(format!("{name}.svg"))))
+                .map(|(_, scheme)| {
+                    let name = scheme.name_key().to_owned();
+                    let out = folder.join(format!("{name}.svg"));
+                    (name, scheme.clone(), out)
+                })
                 .collect()
         }
     };
@@ -337,10 +343,41 @@ mod tests {
         let maze = parse_maze(MAZE).unwrap();
         let run = Run::new(&maze);
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join(OUT);
-        for (name, scheme) in crate::gui::themes::all() {
+        let mut wanted = Vec::new();
+        for (_, scheme) in crate::gui::themes::all() {
+            let name = scheme.name_key();
             let drawn = draw(name, scheme, &maze, &run);
             let kept = std::fs::read_to_string(folder.join(format!("{name}.svg"))).unwrap();
             assert!(drawn == kept, "{name}.svg is out of date; run `cargo themes`");
+            wanted.push(format!("{name}.svg"));
         }
+        let mut found: Vec<String> = std::fs::read_dir(&folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|file| file.ends_with(".svg"))
+            .collect();
+        wanted.sort();
+        found.sort();
+        assert_eq!(found, wanted, "stale or missing previews in {OUT}");
+    }
+
+    /// A file without a name key is drawn under its own file name.
+    #[test]
+    fn a_file_without_a_name_is_named_after_itself() {
+        let folder = std::env::temp_dir().join(format!("amazeing_preview_{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("my-scheme.toml");
+        let theme =
+            std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/theme/fjord.toml")).unwrap();
+        let plain: String = theme
+            .lines()
+            .filter(|line| line.starts_with("color_") || *line == "[colors]")
+            .map(|line| format!("{line}\n"))
+            .collect();
+        std::fs::write(&file, plain).unwrap();
+        assert_eq!(ColorScheme::load(&file).unwrap().name_key(), "my-scheme");
+        std::fs::write(&file, theme).unwrap();
+        assert_eq!(ColorScheme::load(&file).unwrap().name_key(), "fjord");
+        std::fs::remove_dir_all(folder).unwrap();
     }
 }

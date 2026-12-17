@@ -1,12 +1,12 @@
 # Themes
 
-A theme colours the maze and the window around it. Amazeing has 30 built-in themes: 12 dark ones, 9
-single-hue, 4 high contrast, 3 e-ink and 2 light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/theme/`; the
+A theme colours the maze and the window around it. Amazeing has 30 built-in themes in five groups: 12 Night, 9
+Single Hue, 4 High Contrast, 3 E Ink and 2 Light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/theme/`; the
 same file format loads custom themes.
 
 ## Choosing a theme
 
-- **In the app:** the view panel's **Theme** section shows each theme as a named strip of colours, dark and light under their own headings; **Colours…** below
+- **In the app:** the view panel's **Theme** section shows each theme as a named strip of colours, in groups (Night, Single Hue, High Contrast, E Ink, Light) that open one at a time, with names in the language chosen; **Colours…** below
   it lists every colour of the chosen theme and what it paints. The choice is saved in `settings.toml`
   (in a browser, in local storage) and used next time. A saved theme that is no longer built in is ignored, and the default is used.
 - **From the command line:** `--colors <FILE>` (`-C`) loads a scheme file. In the app it shows as the theme
@@ -24,22 +24,18 @@ the route found (**Solved**), a search stopped part way, with visited cells, the
 scattered over the maze, the route too; where a mark lies on them, their colour shows through it, as in the app.
 Below them every colour key is named with its value. The pictures come from `amazeing theme-preview` (`cargo themes` in the repository).
 
-### Dark themes
+### Night
 
-Dark backgrounds with light marks: 19 themes, among them four high contrast and three e-ink.
+Dark backgrounds with light marks: 12 themes.
 
 | | |
 | --- | --- |
-| ![twilight-aurora](images/themes/twilight-aurora.svg) | ![ocean-night](images/themes/ocean-night.svg) |
-| ![ember-night](images/themes/ember-night.svg) | ![parchment-night](images/themes/parchment-night.svg) |
-| ![sage-night](images/themes/sage-night.svg) | ![mocha-pastel](images/themes/mocha-pastel.svg) |
-| ![rose-dusk](images/themes/rose-dusk.svg) | ![wave-ink](images/themes/wave-ink.svg) |
-| ![city-night](images/themes/city-night.svg) | ![evergreen-night](images/themes/evergreen-night.svg) |
-| ![fjord](images/themes/fjord.svg) | ![safe-night](images/themes/safe-night.svg) |
-| ![high-contrast](images/themes/high-contrast.svg) | ![contrast-ember](images/themes/contrast-ember.svg) |
-| ![contrast-aurora](images/themes/contrast-aurora.svg) | ![contrast-neon](images/themes/contrast-neon.svg) |
-| ![ink-night](images/themes/ink-night.svg) | ![slate-ink](images/themes/slate-ink.svg) |
-| ![kaleido-night](images/themes/kaleido-night.svg) |  |
+| ![twilight_aurora](images/themes/twilight_aurora.svg) | ![ocean_night](images/themes/ocean_night.svg) |
+| ![ember_night](images/themes/ember_night.svg) | ![parchment_night](images/themes/parchment_night.svg) |
+| ![sage_night](images/themes/sage_night.svg) | ![mocha_pastel](images/themes/mocha_pastel.svg) |
+| ![rose_dusk](images/themes/rose_dusk.svg) | ![wave_ink](images/themes/wave_ink.svg) |
+| ![city_night](images/themes/city_night.svg) | ![evergreen_night](images/themes/evergreen_night.svg) |
+| ![fjord](images/themes/fjord.svg) | ![safe_night](images/themes/safe_night.svg) |
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -55,51 +51,21 @@ Dark backgrounds with light marks: 19 themes, among them four high contrast and 
 | `evergreen-night` | `#010302` | `#151e18` | `#86978c` | `#6be4d8` | `#96e3aa` → `#ffaeb5` |
 | `fjord` | `#010206` | `#131b29` | `#8393ae` | `#ffaf97` | `#f3b4e9` → `#e9c57d` |
 | `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#6de5b5` | `#44e5dd` → `#decc61` |
-| `high-contrast` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3165be` | `#61a039` → `#db940d` |
-| `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#05aa4b` → `#cd9c0e` |
-| `contrast-aurora` | `#0a0b0d` | `#1f2226` | `#d6dde4` | `#7e46bd` | `#04a84e` → `#f87e09` |
-| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd406` | `#82ef75` → `#ff8af5` |
-| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#ebca9c` | `#b9d9ac` → `#855151` |
-| `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#9edfcf` | `#aedbb6` → `#845442` |
-| `kaleido-night` | `#030202` | `#1b1b19` | `#93928f` | `#e5cc89` | `#b4dea4` → `#feb4c8` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
-- `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
 - `parchment-night` is warm brown with a green path; `sage-night` is soft green with a blue path.
-- **High contrast**: `contrast-ember` (orange route, teal search) and `contrast-aurora` (purple route, sky-blue
-  search) draw near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
-  marks: a yellow route, a cyan search and white newest cells.
-- **E-ink**: `ink-night` (neutral, sepia route), `slate-ink` (cool, aqua route) and `kaleido-night` (warm, with the
-  muted colours of colour e-paper) are mostly grey with a few soft accents, calm for long sessions and e-paper
-  monitors.
 
-### Light themes
+### Single Hue
 
-Near-white passages with dark walls and marks.
+9 themes, each in shades of one hue only.
 
 | | |
 | --- | --- |
-| ![paper-day](images/themes/paper-day.svg) | ![linen-day](images/themes/linen-day.svg) |
-
-| Theme | Background | Walls | Passages | Path | Start → goal |
-| --- | --- | --- | --- | --- | --- |
-| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#ad4600` | `#38830f` → `#1b6ec8` |
-| `linen-day` | `#cfd1d4` | `#1f2226` | `#f0f6fd` | `#305ac2` | `#038824` → `#7555c6` |
-
-- `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
-  dark walls and marks on near-white passages, for daylight and print.
-
-### Single-hue themes
-
-Each uses shades of one hue only, listed with the dark themes in the app.
-
-| | |
-| --- | --- |
-| ![grayscale](images/themes/grayscale.svg) | ![red-biased](images/themes/red-biased.svg) |
-| ![green-biased](images/themes/green-biased.svg) | ![blue-biased](images/themes/blue-biased.svg) |
-| ![yellow-biased](images/themes/yellow-biased.svg) | ![orange-biased](images/themes/orange-biased.svg) |
-| ![cyan-biased](images/themes/cyan-biased.svg) | ![purple-biased](images/themes/purple-biased.svg) |
-| ![pink-biased](images/themes/pink-biased.svg) |  |
+| ![grayscale](images/themes/grayscale.svg) | ![red_biased](images/themes/red_biased.svg) |
+| ![green_biased](images/themes/green_biased.svg) | ![blue_biased](images/themes/blue_biased.svg) |
+| ![yellow_biased](images/themes/yellow_biased.svg) | ![orange_biased](images/themes/orange_biased.svg) |
+| ![cyan_biased](images/themes/cyan_biased.svg) | ![purple_biased](images/themes/purple_biased.svg) |
+| ![pink_biased](images/themes/pink_biased.svg) |  |
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -117,6 +83,85 @@ Each uses shades of one hue only, listed with the dark themes in the app.
 - `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `orange-biased`, `cyan-biased`, `purple-biased` and
   `pink-biased` each use only shades of one hue.
 - All nine pass the [contrast rules](#contrast-rules) the built-in themes follow.
+
+### High Contrast
+
+Near-white passages or bright marks on black: 4 themes.
+
+| | |
+| --- | --- |
+| ![high_contrast](images/themes/high_contrast.svg) | ![contrast_ember](images/themes/contrast_ember.svg) |
+| ![contrast_aurora](images/themes/contrast_aurora.svg) | ![contrast_neon](images/themes/contrast_neon.svg) |
+
+| Theme | Background | Walls | Passages | Path | Start → goal |
+| --- | --- | --- | --- | --- | --- |
+| `high-contrast` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3165be` | `#61a039` → `#db940d` |
+| `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#05aa4b` → `#cd9c0e` |
+| `contrast-aurora` | `#0a0b0d` | `#1f2226` | `#d6dde4` | `#7e46bd` | `#04a84e` → `#f87e09` |
+| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd406` | `#82ef75` → `#ff8af5` |
+
+- `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
+- `contrast-ember` (orange route, teal search) and `contrast-aurora` (purple route, sky-blue
+  search) draw near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
+  marks: a yellow route, a cyan search and white newest cells.
+
+### E Ink
+
+Mostly grey with a few soft accents: 3 themes.
+
+| | |
+| --- | --- |
+| ![ink_night](images/themes/ink_night.svg) | ![slate_ink](images/themes/slate_ink.svg) |
+| ![kaleido_night](images/themes/kaleido_night.svg) |  |
+
+| Theme | Background | Walls | Passages | Path | Start → goal |
+| --- | --- | --- | --- | --- | --- |
+| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#ebca9c` | `#b9d9ac` → `#855151` |
+| `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#9edfcf` | `#aedbb6` → `#845442` |
+| `kaleido-night` | `#030202` | `#1b1b19` | `#93928f` | `#e5cc89` | `#b4dea4` → `#feb4c8` |
+
+- `ink-night` (neutral, sepia route), `slate-ink` (cool, aqua route) and `kaleido-night` (warm, with the
+  muted colours of colour e-paper) are mostly grey with a few soft accents, calm for long sessions and e-paper
+  monitors.
+
+### Light
+
+Near-white passages with dark walls and marks: 2 themes.
+
+| | |
+| --- | --- |
+| ![paper_day](images/themes/paper_day.svg) | ![linen_day](images/themes/linen_day.svg) |
+
+| Theme | Background | Walls | Passages | Path | Start → goal |
+| --- | --- | --- | --- | --- | --- |
+| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#ad4600` | `#38830f` → `#1b6ec8` |
+| `linen-day` | `#cfd1d4` | `#1f2226` | `#f0f6fd` | `#305ac2` | `#038824` → `#7555c6` |
+
+- `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
+  dark walls and marks on near-white passages, for daylight and print.
+
+## Name and category
+
+A scheme file has two sections: `[metadata]` with its name and category, both keys in snake case, and `[colors]` with its [colour keys](#colour-keys):
+
+```toml
+[metadata]
+name = "twilight_aurora"
+category = "night"
+
+[colors]
+color_bg = 0x010306
+color_block = 0x101d2a
+```
+
+`[colors]` is required and `[metadata]` optional. A key outside both sections, or in the wrong one, is refused.
+
+- `name` is the theme's name key. The app shows its text from `[theme_names]` in the language files
+  (`twilight_aurora` → Twilight Aurora); a key no language file lists shows as written. Without `name`, the file's name is used. The theme's id, which settings and `list` use,
+  stays the file name (`twilight-aurora`).
+- `category` is its group key: `night`, `single_hue`, `high_contrast`, `e_ink` or `light`, shown with its text from
+  `[theme_categories]`. Without it, a dark scheme is `night` and a light one `light`. Any other value, `custom` included, is refused, and the error lists the valid keys.
+  The `--colors` scheme always shows in its own **Custom** group.
 
 ## Colour keys
 
@@ -147,20 +192,29 @@ are optional.
 This is `parchment-night.toml`:
 
 ```toml
-color_bg = 0x14110d
-color_block = 0x2b241b
-color_open = 0x938b7d
-color_visiting = 0x7fd6cf
-color_visiting_peak = 0xfff8eb
-color_path = 0x9ee493
-color_source = 0xa5a3e9
-color_destination = 0xefa464
-color_traversed = 0x4c4133
-color_perimeter = 0x8a6f55
-color_mud = 0x8f6648
-color_water = 0x8bc2e9
-color_heat_low = 0xa34a3d
-color_heat_high = 0xe0cb7e
+[metadata]
+name = "parchment_night"
+category = "night"
+
+[colors]
+color_bg = 0x030201
+color_block = 0x201b12
+color_open = 0x9c9383
+color_visiting = 0x55e0d7
+color_visiting_peak = 0xffffff
+color_path = 0xa8de8f
+color_source = 0xc7c5ff
+color_destination = 0xfbc36f
+color_traversed = 0x51493b
+color_perimeter = 0x82796a
+color_mud = 0x9c6235
+color_water = 0x3578a4
+color_heat_low = 0x985247
+color_heat_high = 0xe5d187
+color_snake_head = 0xdf9bfc
+color_snake_body = 0xdbe6fe
+color_snake_tail = 0x07d2fe
+color_food = 0xffc48a
 ```
 
 ## How the window follows the theme

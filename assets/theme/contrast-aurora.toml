@@ -1,3 +1,8 @@
+[metadata]
+name = "contrast_aurora"
+category = "high_contrast"
+
+[colors]
 color_bg = 0x0a0b0d
 color_block = 0x1f2226
 color_open = 0xd6dde4

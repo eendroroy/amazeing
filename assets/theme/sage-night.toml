@@ -1,3 +1,8 @@
+[metadata]
+name = "sage_night"
+category = "night"
+
+[colors]
 color_bg = 0x020301
 color_block = 0x171d12
 color_open = 0x8c9683

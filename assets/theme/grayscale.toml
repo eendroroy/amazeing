@@ -1,3 +1,8 @@
+[metadata]
+name = "grayscale"
+category = "single_hue"
+
+[colors]
 color_bg = 0x0b0b0b
 color_block = 0x222222
 color_open = 0xdcdcdc

@@ -1,3 +1,8 @@
+[metadata]
+name = "twilight_aurora"
+category = "night"
+
+[colors]
 color_bg = 0x010306
 color_block = 0x101d2a
 color_open = 0x7e95ad

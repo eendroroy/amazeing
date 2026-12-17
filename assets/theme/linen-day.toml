@@ -1,3 +1,8 @@
+[metadata]
+name = "linen_day"
+category = "light"
+
+[colors]
 color_bg = 0xcfd1d4
 color_block = 0x1f2226
 color_open = 0xf0f6fd

@@ -1,3 +1,8 @@
+[metadata]
+name = "parchment_night"
+category = "night"
+
+[colors]
 color_bg = 0x030201
 color_block = 0x201b12
 color_open = 0x9c9383

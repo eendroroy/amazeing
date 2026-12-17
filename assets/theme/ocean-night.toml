@@ -1,3 +1,8 @@
+[metadata]
+name = "ocean_night"
+category = "night"
+
+[colors]
 color_bg = 0x000404
 color_block = 0x051f20
 color_open = 0x729b9d

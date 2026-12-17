@@ -1,3 +1,8 @@
+[metadata]
+name = "purple_biased"
+category = "single_hue"
+
+[colors]
 color_bg = 0x0c0a0f
 color_block = 0x241f2a
 color_open = 0xe0d8ed

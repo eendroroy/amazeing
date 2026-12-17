@@ -1,3 +1,8 @@
+[metadata]
+name = "green_biased"
+category = "single_hue"
+
+[colors]
 color_bg = 0x080d08
 color_block = 0x1c241b
 color_open = 0xd1e2d0

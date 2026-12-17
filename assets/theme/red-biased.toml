@@ -1,3 +1,8 @@
+[metadata]
+name = "red_biased"
+category = "single_hue"
+
+[colors]
 color_bg = 0x100908
 color_block = 0x2b1e1c
 color_open = 0xf1d7d3

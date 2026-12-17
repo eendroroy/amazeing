@@ -1,3 +1,8 @@
+[metadata]
+name = "ember_night"
+category = "night"
+
+[colors]
 color_bg = 0x020300
 color_block = 0x1c1d0b
 color_open = 0x929576

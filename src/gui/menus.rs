@@ -609,7 +609,7 @@ impl App {
 
     /// Every colour of the theme in use: a swatch, its name, what it paints and its hex value.
     fn colours_ui(&mut self, ui: &mut egui::Ui) {
-        ui.strong(&self.style.theme);
+        ui.strong(super::text::theme_name(self.style.scheme.name_key()));
         egui::Grid::new("theme colours").striped(true).num_columns(3).show(ui, |ui| {
             for (hex, name, what) in super::themes::roles(&self.style.scheme) {
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(28.0, 16.0), egui::Sense::hover());

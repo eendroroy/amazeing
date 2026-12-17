@@ -326,6 +326,7 @@ impl App {
         }
         self.style.scheme = scheme;
         self.style.theme = name.to_owned();
+        self.style.theme_group = themes::category(name);
         self.style.scroll_to_theme = true;
         // A browser never closes the app, so it keeps the theme as soon as it changes.
         #[cfg(target_arch = "wasm32")]

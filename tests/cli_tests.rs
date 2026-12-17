@@ -375,10 +375,19 @@ fn theme_preview_draws_every_built_in_theme_or_one_file() {
     let written: Vec<String> = text(&all.stdout).lines().map(str::to_owned).collect();
     assert_eq!(written.len(), 30);
     assert!(written.iter().all(|path| path.starts_with("themes/") && path.ends_with(".svg")));
-    assert!(folder.read("themes/twilight-aurora.svg").starts_with("<svg"));
+    assert!(folder.read("themes/twilight_aurora.svg").starts_with("<svg"));
 
+    // A file with a name key is drawn under it; one without, under its file name.
     let scheme = folder.read_scheme();
-    std::fs::write(folder.0.join("my.toml"), scheme).unwrap();
+    std::fs::write(folder.0.join("named.toml"), &scheme).unwrap();
+    let named = folder.run(&["theme-preview", "named.toml", "--here"]);
+    assert_eq!(text(&named.stdout).trim(), "ocean_night.svg");
+    let plain: String = scheme
+        .lines()
+        .filter(|line| !line.starts_with("name"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    std::fs::write(folder.0.join("my.toml"), plain).unwrap();
     let default = folder.run(&["theme-preview", "my.toml"]);
     assert_eq!(text(&default.stdout).trim(), "docs/images/themes/my.svg");
     assert!(folder.read("docs/images/themes/my.svg").contains(">my</text>"));
