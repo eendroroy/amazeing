@@ -9,4 +9,5 @@ As any user, I want the app in a browser and on a phone, so that I need not inst
 - Two fingers pan and pinch; a stroke that turns into a pinch is taken back.
 - With the recorder on, a chip opens the video settings, and Stop and Abort stay on screen while recording.
 - Saving downloads the file; the theme is remembered.
-- Requirements: FR-WEB-1 to FR-WEB-4, NFR-7, NFR-10.
+- The window can show in Bangla, Chittagonian or Sylheti, numbers in Bengali digits included.
+- Requirements: FR-WEB-1 to FR-WEB-4, NFR-7, NFR-10, NFR-16.

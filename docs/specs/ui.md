@@ -3,7 +3,7 @@
 [Specs index](README.md) · [Requirements](requirements.md) · [User journeys and stories](user-stories.md)
 
 This document says how the app's window is laid out, how each part looks and behaves, and how that changes between a
-desktop, a tablet and a phone. It describes the app as of version 0.15.0 in the
+desktop, a tablet and a phone. It describes the app as of version 0.15.1 in the
 [changelog](../../CHANGELOG.md). The [app guide](../gui.md) tells a user what each setting does; this document
 gives the rules a change to the interface must keep. Rules have IDs (`UI-…`) so tests, reviews and requirements can
 point at them.
@@ -62,7 +62,7 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 
 | ID | Rule |
 |---|---|
-| UI-D1 | Menu bar across the top. Left: **File**, **Edit**, a separator, the title (`Untitled` or the file name, with `(unsaved)`), hovering it shows the full path. Right, from the edge inward: **?**, **Fit**, **View** (pressed while the view panel shows), **Maze code**. |
+| UI-D1 | Menu bar across the top. Left: **File**, **Edit**, a separator, the title (`Untitled` or the file name, with `(unsaved)`), hovering it shows the full path. Right, from the edge inward: the language button, **?**, **Fit**, **View** (pressed while the view panel shows), **Maze code**. |
 | UI-D2 | Tool row under it, from the window's left edge: the Build/Solve tabs as a segmented control, then, pushed to the right end, the tool groups (ends, then drawing tools on Build). |
 | UI-D3 | Side panel at the left, 220 wide to start, resizable by dragging its edge except while recording. It scrolls; the video settings, when the recorder is on, sit at its foot outside the scroll. |
 | UI-D4 | View panel at the right, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |

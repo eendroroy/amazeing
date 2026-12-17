@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes the product as of version 0.15.0 in the [changelog](../../CHANGELOG.md). The
+requirements). It describes the product as of version 0.15.1 in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -148,7 +148,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-VIS-1 | The view panel holds theme, effects, walls and heatmap. **View** or `V` opens and closes it. It starts closed and the app remembers the choice. | Must | T |
-| FR-VIS-2 | The theme grid shows four rows of named colour strips, dark and light themes under their own headings; the rest scroll. | Should | M |
+| FR-VIS-2 | The theme grid shows four rows of named colour strips in category groups (Night, Single Hue, High Contrast, E Ink, Light, and Custom for a loaded file), one group open at a time; the rest scroll. | Should | M |
 | FR-VIS-3 | **Colours…** lists every colour of the chosen theme with a swatch, a name and what it paints. | Should | T |
 | FR-VIS-4 | The whole window takes its colours from the theme. | Should | M |
 | FR-VIS-5 | `--colors` loads a custom scheme file, offered as the theme `custom`. | Should | T |
@@ -157,11 +157,11 @@ line tool and a Rust library.
 | FR-VIS-14 | A bridge's sides that face its tunnel are closed: by wall lines with thin walls, by two rails across the bridge tile with block walls; on screen and in SVG, PNG and GIF exports. A watched build shows bridges once the maze is done. | Should | T |
 | FR-VIS-15 | Both ends of each stair carry a triangle in a colour of its own, pointing toward the floor it leads to, in the window and SVG, PNG and GIF exports. View ▸ **Floors** shows all floors or one, fitted to the canvas, with the open cells of the floor below it faint over it; `Page Up`/`Page Down` step through them, and play follows the player. | Could | T |
 | FR-VIS-7 | **Fit** or `0` fits the maze to the window. Drag pans; scroll or pinch zooms. | Must | M |
-| FR-VIS-8 | The menu bar shows **File** and **Edit** on the left, **View**, **Fit** and **?** on the right, all as raised buttons. **View** stays pressed while the panel is open. | Should | M |
+| FR-VIS-8 | The menu bar shows **File** and **Edit** on the left, **View**, **Fit**, **?** and the language button on the right, all as raised buttons. **View** stays pressed while the panel is open. | Should | M |
 | FR-VIS-9 | The status row shows maze facts, run facts and the cell under the pointer. The least useful pieces give way when space is short. | Should | T |
 | FR-VIS-10 | Mud and water stay visible under a run's marks (visited cells, frontier, route, heatmap), which mix in part of the ground's colour, in the app and in exported pictures, GIFs and videos. | Should | T |
-| FR-VIS-11 | The built-in themes include dark, high-contrast, e-ink and light families; the window follows a light theme with light panels. | Should | T |
-| FR-VIS-12 | Single-hue built-in themes: `grayscale` and red, green, blue, yellow, orange, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
+| FR-VIS-11 | 24 built-in themes in five groups: 9 Night, 8 Single Hue, 3 High Contrast, 2 E Ink and 2 Light; no two look almost alike; the window follows a light theme with light panels. | Should | T |
+| FR-VIS-12 | Single-hue built-in themes: `grayscale` and red, green, blue, yellow, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
 
 ### 3.8 Files, export and presets
 
@@ -250,6 +250,7 @@ line tool and a Rust library.
 | NFR-13 | **Robust**: a damaged or hand-edited maze file, maze code or preset is refused with a message, or opens, draws and solves; none ends the program. Seeded tests open thousands of mangled inputs on every shape. | Must | T |
 | NFR-14 | **Large mazes**: at 1000×1000 cells, a canvas frame after a pan, generation and a solve stay within the budgets in `benches/bench-config.toml`; the canvas draws only the cells in sight, and GIF frames hold only what changed. | Should | T |
 | NFR-15 | **Accessible**: Tab reaches every control in reading order with a focus ring of at least 3:1 in every theme; the canvas and the status row are labelled for screen readers through AccessKit, and run results and errors are announced. | Should | T |
+| NFR-16 | **Localized**: the window shows in English, Bangla, Chittagonian or Sylheti, one file each in `assets/languages/`; a key a language lacks shows in English. Numbers in text, the status row, statistics, the Play and Snake panels, sliders and number fields use the language's own digits, and number fields read them back; the seed and maze codes keep ASCII digits. | Should | T |
 
 ## 5. Traceability
 
