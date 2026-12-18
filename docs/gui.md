@@ -472,7 +472,7 @@ The language button at the right end of the menu bar, right of **?**, shows the 
 the choice is remembered. Chittagonian and Sylheti are written in Bengali script. Names of generators,
 solvers and shapes, and maze codes, stay in English. Numbers in text, the status bar, statistics, the Play and Snake panels, sliders and number fields use the language's own digits (Bangla, Chittagonian
 and Sylheti: ০১২৩৪৫৬৭৮৯); the seed keeps ASCII digits, since it is typed back in.
-A number field also reads back what you type in either digits. Each language is a file in `assets/languages/`; see
+A number field also reads back what you type in either digits. Each language is a file in `assets/language/`; see
 [development.md](development.md) to add one.
 
 ## Accessibility

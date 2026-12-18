@@ -35,11 +35,11 @@ everything else is internal.
 | `src/file.rs` | Reading and writing `.maze` files |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
-| `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [docs/maze.md](maze.md)) and languages with their fonts (`languages/`) |
+| `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [docs/maze.md](maze.md)) languages (`language/`) and their fonts (`font/`); also the theme colour rules (`rule/`) the tests and `cargo colours` read |
 | `contrib/` | Everything else, laid out as `assets/` is: large mazes (`maze/`), images and the icon (`image/`), and committed shell completions (`completions/`) |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
-| `scripts/` | `check.sh`: the CI checks, run locally |
+| `scripts/` | `scripts` package, helper programs: `check-ci` (the CI checks, run locally: `cargo check-ci`) and `theme-colours` (theme colour generator: `cargo colours`) |
 
 In `src/gui/`, `mod.rs` holds the `App` state, its start-up and the frame; its other parts are `impl App` blocks by
 concern: `storage.rs` (open, save, export, presets, themes, new grids), `requests.rs` (asking before losing work),
@@ -50,8 +50,8 @@ elsewhere in `gui` is `pub(in crate::gui)`.
 
 Every piece of text the window shows is looked up through `src/gui/text.rs`: a function per key, named for what it does
 (the cell tool **Open** and opening a file are apart), that returns the text in the language chosen. The text is in
-`assets/languages/`, one TOML file per language; `build.rs` builds in every `.toml` there (English first) and every
-`.ttf`/`.otf` font, which is added after the usual fonts. English needs no font file there: it is drawn with egui's
+`assets/language/`, one TOML file per language; `build.rs` builds in every `.toml` there (English first) and every
+`.ttf`/`.otf` font in `assets/font/`, which is added after the usual fonts. English needs no font file: it is drawn with egui's
 built-in fonts (Ubuntu Light, and Hack for monospace), which every other script falls back from. Adding a language is
 adding a file (and a font if its script needs one) and rebuilding: the language button, right of **?** in the menu bar, lists it. A language's `[language]`
 section may set `digits`, its ten digits zero to nine, which numbers filled into its text, the status bar and sliders and number fields (`.digits()` from `text::Digits`) use. A key a
@@ -68,9 +68,9 @@ shown, rather than `session.as_ref().unwrap()`.
 ## Checks
 
 CI (`.github/workflows/ci.yml`) runs only when started by hand from GitHub, so run the same checks locally before
-committing. `scripts/check.sh` runs them all, goes on past a failure and names every failed step at the end; it
+committing. `cargo check-ci` (`scripts/src/bin/check-ci.rs`, in the small `scripts` package) runs them all, goes on past a failure and names every failed step at the end; it
 warns when the local clippy is older than the latest stable or the `wasm32-unknown-unknown` target is missing.
-`scripts/check.sh --fast` skips the tests and the benchmark run. Coverage stays a separate step. The script runs:
+`cargo check-ci --fast` skips the tests and the benchmark run. Coverage stays a separate step. The script runs:
 
 ```sh
 cargo fmt --check
@@ -82,7 +82,7 @@ cargo cov                      # lines must stay at 90% or more
 ```
 
 - CI installs the latest stable Rust. An older local toolchain can pass while CI fails on a new clippy lint;
-  `scripts/check.sh` compares `cargo clippy --version` with the current stable (via `rustup check`).
+  `cargo check-ci` compares `cargo clippy --version` with the current stable (via `rustup check`).
 - Tests build with `opt-level = 2` (`[profile.test]`), since the suite runs every algorithm on every shape. Debug
   assertions and overflow checks stay on. Do not set `panic = "abort"`: playback relies on `catch_unwind`.
 - Run one test with `cargo test --lib NAME`.
@@ -170,7 +170,7 @@ and check that both give the same result, so a new row is covered at once.
    field, including `color_mud`, `color_water`, `color_heat_low` and `color_heat_high`. Only a light theme (background
    luminance at least 0.4) may be `Light`; a test checks it.
 2. Add the id to `BUNDLED` in `src/gui/themes.rs`, beside the others of its category, and the name key with its text to
-   `[theme_names]` in every `assets/languages/*.toml`.
+   `[theme_names]` in every `assets/language/*.toml`.
 3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
 4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/images/themes/<name_key>.svg`, and

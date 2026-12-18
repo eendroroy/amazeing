@@ -91,6 +91,7 @@ pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str);
 #[cfg(test)]
 pub(super) mod rules {
     use crate::cli::{ColorScheme, apart, chroma, contrast, luminance, oklab};
+    use std::collections::BTreeMap;
     use std::fmt;
 
     /// One measured rule: what was measured, its value, the bound, and whether it passes.
@@ -148,56 +149,41 @@ pub(super) mod rules {
             .collect()
     }
 
-    /// The hand-editable rules in `scripts/theme-rules.toml`, which `scripts/theme-colours.py` reads too.
+    /// The hand-editable rules in `assets/rule/theme.toml`, which `cargo colours`
+    /// (`scripts/src/bin/theme-colours.rs`) reads too.
+    /// Pairs are keyed `"a/b"` (contrast ratio) or `"a~b"` (OKLab distance).
     #[derive(serde::Deserialize)]
     struct Rules {
         large: Vec<String>,
         dark: Dark,
         light: Light,
-        ceiling: Ceiling,
+        open_block_ratio_max: f64,
         chroma: Chroma,
-        ratio: Vec<Pair>,
-        apart: Vec<Pair>,
-        either: Vec<Either>,
+        ratio: BTreeMap<String, f64>,
+        apart: BTreeMap<String, f64>,
+        either: BTreeMap<String, (f64, f64)>,
     }
     #[derive(serde::Deserialize)]
     struct Dark {
-        bg_luminance_max: f64,
-        block_luminance_max: f64,
+        bg_max: f64,
+        block_max: f64,
         block_bg_ratio_min: f64,
         large_lightness_max: f64,
     }
     #[derive(serde::Deserialize)]
     struct Light {
-        open_luminance_min: f64,
-        block_luminance_max: f64,
+        open_min: f64,
+        block_max: f64,
         large_lightness_min: f64,
-    }
-    #[derive(serde::Deserialize)]
-    struct Ceiling {
-        open_block_ratio_max: f64,
     }
     #[derive(serde::Deserialize)]
     struct Chroma {
         large_max: f64,
         marks_max: f64,
     }
-    #[derive(serde::Deserialize)]
-    struct Pair {
-        a: String,
-        b: String,
-        min: f64,
-    }
-    #[derive(serde::Deserialize)]
-    struct Either {
-        a: String,
-        b: String,
-        min: f64,
-        apart: f64,
-    }
 
     fn rules() -> Rules {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/theme-rules.toml");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/rule/theme.toml");
         toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
     }
 
@@ -225,7 +211,7 @@ pub(super) mod rules {
         ]
     }
 
-    /// Every maze colour rule of `scripts/theme-rules.toml`, measured on `s`.
+    /// Every maze colour rule of `assets/rule/theme.toml`, measured on `s`.
     pub(in crate::gui) fn maze_checks(s: &ColorScheme) -> Vec<Check> {
         let r = rules();
         let colours = keyed(s);
@@ -236,26 +222,33 @@ pub(super) mod rules {
                 .map(|(_, c)| *c)
                 .unwrap_or_else(|| panic!("no colour {key}"))
         };
+        let pair = |key: &str, sep: char| {
+            let (a, b) = key.split_once(sep).unwrap_or_else(|| panic!("{key}: not a{sep}b"));
+            (c(a), c(b))
+        };
         let mut checks = Vec::new();
         if s.is_light() {
-            checks.push(Check::min("open luminance (light)", luminance(s.color_open), r.light.open_luminance_min));
-            checks.push(Check::max("block luminance (light)", luminance(s.color_block), r.light.block_luminance_max));
+            checks.push(Check::min("open luminance (light)", luminance(s.color_open), r.light.open_min));
+            checks.push(Check::max("block luminance (light)", luminance(s.color_block), r.light.block_max));
         } else {
-            checks.push(Check::max("background luminance (dark)", luminance(s.color_bg), r.dark.bg_luminance_max));
-            checks.push(Check::max("block luminance (dark)", luminance(s.color_block), r.dark.block_luminance_max));
+            checks.push(Check::max("background luminance (dark)", luminance(s.color_bg), r.dark.bg_max));
+            checks.push(Check::max("block luminance (dark)", luminance(s.color_block), r.dark.block_max));
             let ratio = contrast(s.color_block, s.color_bg);
             checks.push(Check::min("block/bg", ratio, r.dark.block_bg_ratio_min));
         }
-        for p in &r.ratio {
-            checks.push(Check::min(&format!("{}/{}", p.a, p.b), contrast(c(&p.a), c(&p.b)), p.min));
+        for (key, &min) in &r.ratio {
+            let (a, b) = pair(key, '/');
+            checks.push(Check::min(key, contrast(a, b), min));
         }
         let ceiling = contrast(s.color_open, s.color_block);
-        checks.push(Check::max("open/block ceiling", ceiling, r.ceiling.open_block_ratio_max));
-        for p in &r.apart {
-            checks.push(Check::min(&format!("{}~{}", p.a, p.b), apart(c(&p.a), c(&p.b)), p.min));
+        checks.push(Check::max("open/block ceiling", ceiling, r.open_block_ratio_max));
+        for (key, &min) in &r.apart {
+            let (a, b) = pair(key, '~');
+            checks.push(Check::min(key, apart(a, b), min));
         }
-        for e in &r.either {
-            checks.push(Check::either(&format!("{}/{}", e.a, e.b), c(&e.a), c(&e.b), e.min, e.apart));
+        for (key, &(min, distance)) in &r.either {
+            let (a, b) = pair(key, '/');
+            checks.push(Check::either(key, a, b, min, distance));
         }
         // Large areas only: small marks may be brighter, which keeps a search bright against the passages.
         let lightness = r.large.iter().map(|key| (oklab(c(key))[0], key.as_str()));

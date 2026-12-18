@@ -14,6 +14,12 @@ keywords = ["maze"]
 categories = ["algorithms", "visualization"]
 exclude = ["target", "make-dmg.sh", "contrib/image", "contrib/maze"]
 
+# Helper programs in scripts/ (`cargo check-ci`, `cargo colours`); plain `cargo build`, `test` and `clippy` act
+# on the app alone.
+[workspace]
+members = ["scripts"]
+default-members = ["."]
+
 [dependencies]
 toml = "1"
 serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,94 @@
+# Colour rules every built-in theme must pass. Edit by hand.
+#
+# Read by the tests (`bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs`) and by
+# `cargo colours` (`scripts/theme-colours/`). After a change: `cargo colours` shows which themes
+# break, `cargo colours --write` rebuilds them, then `cargo test -q theme`.
+#
+# Keys are theme colours without `color_`: bg block open traversed perimeter visiting visiting_peak path source
+# destination mud water heat_low heat_high snake_head snake_body snake_tail food.
+#
+#   "a/b" = 2.0          contrast ratio of a against b, at least 2.0 (1 = same, 21 = black on white)
+#   "a~b" = 0.1          a and b at least 0.1 apart in OKLab (0.1 clear, 0.2 strong)
+#   "a/b" = [2.0, 0.2]   ratio at least 2.0, or failing that, at least 0.2 apart
+
+# Large areas: they fill most of the picture, so they stay calm.
+large = ["bg", "open", "block", "traversed", "perimeter"]
+
+# Luminance: 0 black, 1 white. Lightness: OKLab L of the lightest (dark) or darkest (light) large area.
+dark  = { bg_max = 0.006, block_max = 0.02, block_bg_ratio_min = 1.2, large_lightness_max = 0.90 }
+light = { open_min = 0.75, block_max = 0.15, large_lightness_min = 0.20 }
+
+open_block_ratio_max = 15.0                       # no glare
+chroma = { large_max = 0.12, marks_max = 0.20 }   # OKLCH chroma; marks: every colour not in `large`
+
+[ratio]
+# ground
+"open/block"                = 5.5
+"open/bg"                   = 1.2
+"perimeter/bg"              = 3.0
+"traversed/block"           = 1.5
+"traversed/open"            = 1.5
+# search
+"visiting/open"             = 1.9   # was 1.8; times visiting_peak/visiting must stay under ~3.0 on dark themes
+"visiting/block"            = 3.0
+"visiting_peak/open"        = 3.0
+"visiting_peak/traversed"   = 2.0
+"visiting_peak/visiting"    = 1.6   # white peak over the search: see visiting/open
+# route; race overlays paint it over walls and passages
+"path/traversed"            = 2.0
+"path/block"                = 1.4
+"path/open"                 = 1.4
+# terrain and heatmap
+"mud/open"                  = 1.25
+"water/open"                = 1.25
+"mud/block"                 = 3.0
+"water/block"               = 3.0
+"heat_low/block"            = 3.0   # was 2.5, for improved heatmap visibility
+"heat_high/heat_low"        = 3.0
+# snake
+"snake_head/block"          = 2.0
+"snake_body/block"          = 2.0
+"snake_tail/block"          = 2.0
+"food/block"                = 2.0
+
+[apart]
+# search and route
+"visiting_peak~visiting"    = 0.15
+"visiting_peak~path"        = 0.15
+"visiting~open"             = 0.1
+"visiting~path"             = 0.1
+"visiting~source"           = 0.1
+"visiting~destination"      = 0.1
+"source~destination"        = 0.15
+# terrain
+"mud~open"                  = 0.1
+"water~open"                = 0.1
+"mud~water"                 = 0.15
+# snake
+"snake_head~path"           = 0.1
+"snake_body~path"           = 0.1
+"snake_tail~path"           = 0.1
+"food~path"                 = 0.1
+"snake_head~snake_body"     = 0.1
+"snake_head~snake_tail"     = 0.1
+"food~snake_head"           = 0.1
+"food~snake_body"           = 0.1
+"food~snake_tail"           = 0.1
+
+[either]
+"path/open"                 = [2.5, 0.2]
+"source/open"               = [2.0, 0.2]
+"destination/open"          = [2.0, 0.2]
+"visiting_peak/block"       = [2.0, 0.25]
+"visiting_peak/source"      = [1.5, 0.2]
+"visiting_peak/destination" = [1.5, 0.2]
+"snake_head/open"           = [2.0, 0.2]
+"snake_body/open"           = [2.0, 0.2]
+"snake_tail/open"           = [2.0, 0.2]
+"food/open"                 = [2.0, 0.2]
+
+# Only for `cargo colours`, never tested.
+[generator]
+margin_ratio = 1.0                              # placed colours keep this much over each rule,
+margin_apart = 0.005                            # so a theme does not sit on its edge
+goals = { "snake_body~snake_tail" = 0.12 }      # wishes, dropped for a colour that cannot meet them

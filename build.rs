@@ -1,4 +1,4 @@
-//! Builds the list of sample mazes from `assets/maze`, and the list of languages from `assets/languages`,
+//! Builds the list of sample mazes from `assets/maze`, and the list of languages from `assets/language`,
 //! so that every maze and every language there is built into the program.
 
 use std::path::Path;
@@ -30,33 +30,34 @@ fn main() {
     languages();
 }
 
-/// Every `.toml` in `assets/languages` is a language, named by its file, English first; every font there is drawn with.
+/// Every `.toml` in `assets/language` is a language, named by its file, English first; every font in `assets/font`
+/// is drawn with.
 fn languages() {
-    let folder = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("assets/languages");
-    println!("cargo:rerun-if-changed={}", folder.display());
-    let mut files: Vec<String> = fs::read_dir(&folder)
-        .unwrap()
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| folder.join(name).is_file())
-        .collect();
-    files.sort();
-    let with = |extensions: &[&str]| -> Vec<&String> {
-        files
-            .iter()
+    let root = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).to_path_buf();
+    let (folder, font_folder) = (root.join("assets/language"), root.join("assets/font"));
+    // The files in `folder` whose names end in one of `extensions`, sorted.
+    let with = |folder: &Path, extensions: &[&str]| -> Vec<String> {
+        println!("cargo:rerun-if-changed={}", folder.display());
+        let mut files: Vec<String> = fs::read_dir(folder)
+            .unwrap()
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter(|name| folder.join(name).is_file())
             .filter(|name| extensions.iter().any(|ext| name.to_lowercase().ends_with(ext)))
-            .collect()
+            .collect();
+        files.sort();
+        files
     };
-    let mut tables = with(&[".toml"]);
-    tables.sort_by_key(|name| *name != "English.toml");
-    assert!(tables.first().is_some_and(|name| *name == "English.toml"), "assets/languages has no English.toml");
+    let mut tables = with(&folder, &[".toml"]);
+    tables.sort_by_key(|name| name != "English.toml");
+    assert!(tables.first().is_some_and(|name| name == "English.toml"), "assets/language has no English.toml");
     let rows: String = tables
         .iter()
         .map(|name| format!("    ({:?}, include_str!({:?})),\n", &name[..name.len() - 5], folder.join(name)))
         .collect();
-    let fonts = with(&[".ttf", ".otf"]);
+    let fonts = with(&font_folder, &[".ttf", ".otf"]);
     let font_rows: String = fonts
         .iter()
-        .map(|name| format!("    ({name:?}, include_bytes!({:?})),\n", folder.join(name)))
+        .map(|name| format!("    ({name:?}, include_bytes!({:?})),\n", font_folder.join(name)))
         .collect();
     let code = format!(
         "const LANGUAGES: [(&str, &str); {}] = [\n{rows}];\nconst FONTS: [(&str, &[u8]); {}] = [\n{font_rows}];\n",

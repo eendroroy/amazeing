@@ -6,11 +6,17 @@ What changed in each version of Amazeing, newest first.
 
 ### Changed
 
+- **Clearer search and heatmap colours**: in every built-in theme the cells a search is visiting stand out a
+  little more from the passages, and the cool end of the heatmap stands out more from the walls. Some snake colours
+  changed with them.
 - **Three fewer look-alike themes**: City Night and Rose Dusk looked almost the same as Twilight Aurora, and
   Evergreen Night almost the same as Safe Night, so they are gone, leaving 21. If you used one of them, the app
   switches to the default theme; pick a new one from the theme list.
 - **New icon colours**: the app icon now shows a route from blue to amber on navy, in the colours of the
   default theme, instead of shades of red and orange.
+- **For developers**: `cargo check-ci` now runs the project's checks on your own computer, replacing
+  `scripts/check.sh`; add `--fast` to skip the tests. `cargo colours` works out the built-in themes'
+  colours from the rules in `assets/rule/theme.toml` in under a second. Neither builds the app first.
 
 ## 0.15.1
 

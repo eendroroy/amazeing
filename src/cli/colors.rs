@@ -81,15 +81,15 @@ fn default_snake_head() -> u32 {
 }
 
 fn default_snake_body() -> u32 {
-    0xeaecba
+    0xb4f3fe
 }
 
 fn default_snake_tail() -> u32 {
-    0xeb8f13
+    0x0560ba
 }
 
 fn default_food() -> u32 {
-    0xebaafa
+    0xffa6ad
 }
 
 fn default_mud() -> u32 {
@@ -149,14 +149,14 @@ impl Default for ColorScheme {
             color_bg: 0x010306,
             color_block: 0x101d2a,
             color_open: 0x7e95ad,
-            color_visiting: 0xfeabea,
-            color_path: 0xffb964,
+            color_visiting: 0xfdb3ff,
+            color_path: 0xffbb6b,
             color_visiting_peak: 0xffffff,
             color_source: 0x93e195,
             color_destination: 0x146a7b,
-            color_traversed: 0x384c62,
-            color_perimeter: 0x677d95,
-            color_heat_low: 0x725a9c,
+            color_traversed: 0x374c62,
+            color_perimeter: 0x667d94,
+            color_heat_low: 0x735b9d,
             color_heat_high: 0x86e7c7,
             color_mud: 0x9a6425,
             color_water: 0x3e75ac,

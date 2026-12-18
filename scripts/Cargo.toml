@@ -1,0 +1,22 @@
+# Helper programs for working on the app; a workspace member, so they build without the app and run from any
+# folder of the repository:
+#   cargo check-ci [--fast]                     the CI checks, run locally (src/bin/check-ci.rs)
+#   cargo colours [--write] [THEME...]          built-in theme colours from assets/rule/theme.toml
+[package]
+name = "scripts"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95.0"
+publish = false
+
+[[bin]]
+name = "check-ci"
+path = "src/bin/check-ci.rs"
+
+[[bin]]
+name = "theme-colours"
+path = "src/bin/theme-colours.rs"
+
+[dependencies]
+toml = "1"
+serde = { version = "1", features = ["derive"] }

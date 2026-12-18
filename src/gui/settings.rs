@@ -19,7 +19,7 @@ pub(super) struct Settings {
     pub(super) themes_open: Option<bool>,
     /// How videos are recorded.
     pub(super) video: super::recorder::VideoSettings,
-    /// The language shown, by its file's name in `assets/languages`; English when never set or not there.
+    /// The language shown, by its file's name in `assets/language`; English when never set or not there.
     pub(super) language: Option<String>,
     /// The best walk of each maze played, by its maze code.
     pub(super) best: std::collections::BTreeMap<String, super::play::Best>,

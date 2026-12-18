@@ -1,5 +1,5 @@
 //! Every piece of text the window shows, looked up in the language chosen. The languages are the files in
-//! `assets/languages`, built into the program; `English.toml` is the table every other one follows, and a key a
+//! `assets/language`, built into the program; `English.toml` is the table every other one follows, and a key a
 //! language lacks is shown in English.
 //!
 //! Text is named for what it does, not for its words: the cell tool **Open** and opening a file are apart. Text with

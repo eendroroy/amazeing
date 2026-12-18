@@ -36,12 +36,12 @@ Dark backgrounds with light marks: 6 themes.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `twilight-aurora` | `#010306` | `#101d2a` | `#7e95ad` | `#ffb964` | `#93e195` → `#146a7b` |
+| `twilight-aurora` | `#010306` | `#101d2a` | `#7e95ad` | `#ffbb6b` | `#93e195` → `#146a7b` |
 | `ocean-night` | `#000404` | `#051f20` | `#729b9d` | `#ff987d` | `#5be8c8` → `#decc60` |
 | `ember-night` | `#020300` | `#1c1d0b` | `#929576` | `#e7cb60` | `#9ee18f` → `#eeadfe` |
-| `parchment-night` | `#030201` | `#201b12` | `#9c9383` | `#a8de8f` | `#c7c5ff` → `#fbc36f` |
-| `fjord` | `#010206` | `#131b29` | `#8393ae` | `#ffaf97` | `#f3b4e9` → `#e9c57d` |
-| `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#6de5b5` | `#44e5dd` → `#decc61` |
+| `parchment-night` | `#030201` | `#201b12` | `#9b9383` | `#b0dd89` | `#c7c5ff` → `#fbc36f` |
+| `fjord` | `#010206` | `#131c2a` | `#8495b0` | `#ffaf97` | `#f5b6eb` → `#eac57d` |
+| `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#6ce5b5` | `#44e5dd` → `#decc60` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
 - `parchment-night` is warm brown with a green path.
@@ -60,13 +60,13 @@ Dark backgrounds with light marks: 6 themes.
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
 | `grayscale` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3c3c3c` | `#4c4c4c` → `#242424` |
-| `red-biased` | `#100908` | `#2b1e1c` | `#f1d7d3` | `#3d3939` | `#ac5e53` → `#3f140f` |
-| `green-biased` | `#080d08` | `#1c241b` | `#d1e2d0` | `#014506` | `#448c44` → `#012e03` |
-| `blue-biased` | `#080b10` | `#1c222c` | `#d2dff2` | `#293b57` | `#5f7aa3` → `#12243f` |
-| `yellow-biased` | `#0c0b06` | `#242216` | `#e2ddc7` | `#433a12` | `#877f5c` → `#2b2401` |
-| `cyan-biased` | `#060d0d` | `#152525` | `#c7e3e3` | `#004444` | `#738282` → `#032a2a` |
-| `purple-biased` | `#0c0a0f` | `#241f2a` | `#e0d8ed` | `#570d8f` | `#9159ce` → `#2c1843` |
-| `pink-biased` | `#0f090b` | `#2a1e22` | `#efd6df` | `#730e43` | `#aa5f7d` → `#3d1226` |
+| `red-biased` | `#100908` | `#2b1e1c` | `#f1d7d3` | `#3d3939` | `#ac5e54` → `#3f1410` |
+| `green-biased` | `#080d08` | `#1c241b` | `#d1e2d0` | `#014507` | `#778077` → `#012f04` |
+| `blue-biased` | `#080b10` | `#1b222c` | `#d2dff2` | `#283b57` | `#5e7aa3` → `#12243f` |
+| `yellow-biased` | `#0d0b06` | `#242216` | `#e3dec8` | `#433a12` | `#867f60` → `#2b2401` |
+| `cyan-biased` | `#060d0d` | `#152525` | `#c7e3e3` | `#084243` | `#7d7f7f` → `#032a2b` |
+| `purple-biased` | `#0c0a0f` | `#241f2a` | `#e0d8ed` | `#570d8f` | `#9059ce` → `#2c1843` |
+| `pink-biased` | `#0f090b` | `#2a1e22` | `#efd6df` | `#710c43` | `#a95f7f` → `#3d1226` |
 
 - `grayscale` uses only greys.
 - `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `cyan-biased`, `purple-biased` and
@@ -85,8 +85,8 @@ Near-white passages or bright marks on black: 3 themes.
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
 | `high-contrast` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3165be` | `#61a039` → `#db940d` |
-| `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#05aa4b` → `#cd9c0e` |
-| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd406` | `#82ef75` → `#ff8af5` |
+| `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#03aa4b` → `#cd9c0e` |
+| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd405` | `#82ef75` → `#ff8af5` |
 
 - `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
 - `contrast-ember` (orange route, teal search) draws near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
@@ -102,8 +102,8 @@ Mostly grey with a few soft accents: 2 themes.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#ebca9c` | `#b9d9ac` → `#855151` |
-| `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#9edfcf` | `#aedbb6` → `#845442` |
+| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#eaca9c` | `#b9d9ac` → `#855151` |
+| `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#9ddfcf` | `#aedbb6` → `#855544` |
 
 - `ink-night` (neutral, sepia route) and `slate-ink` (cool, aqua route) are mostly grey with a few soft
   accents, calm for long sessions and e-paper monitors.
@@ -118,8 +118,8 @@ Near-white passages with dark walls and marks: 2 themes.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#ad4600` | `#38830f` → `#1b6ec8` |
-| `linen-day` | `#cfd1d4` | `#1f2226` | `#f0f6fd` | `#305ac2` | `#038824` → `#7555c6` |
+| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#ad4600` | `#38830f` → `#196ec8` |
+| `linen-day` | `#ced1d4` | `#1f2226` | `#eff6fd` | `#305ac2` | `#038824` → `#7555c7` |
 
 - `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
   dark walls and marks on near-white passages, for daylight and print.
@@ -169,9 +169,9 @@ are optional.
 | `color_heat_low` | Low end of the heatmap gradient | no (`0x4b2e83`) |
 | `color_heat_high` | High end of the heatmap gradient | no (`0x4fd1a5`) |
 | `color_snake_head` | The snake's head on the Snake tab | no (`0x3cd895`) |
-| `color_snake_body` | The snake just behind its head; the body fades from it to the tail colour | no (`0xeaecba`) |
-| `color_snake_tail` | The end of the snake's tail | no (`0xeb8f13`) |
-| `color_food` | Food dropped for the snake; faded when out of reach | no (`0xebaafa`) |
+| `color_snake_body` | The snake just behind its head; the body fades from it to the tail colour | no (`0xb4f3fe`) |
+| `color_snake_tail` | The end of the snake's tail | no (`0x0560ba`) |
+| `color_food` | Food dropped for the snake; faded when out of reach | no (`0xffa6ad`) |
 
 This is `parchment-night.toml`:
 
@@ -235,8 +235,8 @@ headings 18 pt and small text 11 pt.
 
 ## Contrast rules
 
-Every built-in theme passes these rules. They live in [`scripts/theme-rules.toml`](../scripts/theme-rules.toml),
-which you can edit by hand; the tests and `scripts/theme-colours.py` both read it, so a change there is enough.
+Every built-in theme passes these rules. They live in [`assets/rule/theme.toml`](../assets/rule/theme.toml),
+which you can edit by hand; the tests and `cargo colours` both read it, so a change there is enough.
 `bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs` checks them, and
 `cargo test -q theme_report -- --ignored --nocapture` prints every measurement, failures marked, while you make a
 theme. Ratios are WCAG contrast ratios; distances are in OKLab colour space, where 0.1 is a plainly visible
@@ -248,7 +248,7 @@ difference.
 | Passages / background, walls / background (dark themes) | 1.2:1 |
 | Perimeter / background | 3:1 |
 | Visited cells / walls, visited cells / passages | 1.5:1 |
-| Frontier / passages | 1.8:1 and 0.1 apart |
+| Frontier / passages | 1.9:1 and 0.1 apart |
 | Frontier / walls | 3:1 |
 | Frontier / path, start, goal | 0.1 apart |
 | Newest frontier / passages | 3:1 |
@@ -264,7 +264,7 @@ difference.
 | Mud / passages, water / passages | 1.25:1 and 0.1 apart |
 | Mud / walls, water / walls | 3:1 |
 | Mud / water | 0.15 apart |
-| Heatmap low end / walls | 2.5:1 |
+| Heatmap low end / walls | 3:1 |
 | Heatmap high end / low end | 3:1 |
 | Snake head, body, tail, food / passages | 2:1 or 0.2 apart |
 | Snake head, body, tail, food / walls | 2:1 |
@@ -272,7 +272,8 @@ difference.
 | Snake head / body, snake head / tail, food / head, body and tail | 0.1 apart |
 
 Past these rules, every bundled theme's colours come from one formula, worked out in the OKLCH colour space by
-`scripts/theme-colours.py` (run it with `--write` to rebuild the theme files):
+`cargo colours` (`scripts/src/bin/theme-colours.rs`). Add `--write` to rebuild the theme files, then run
+`cargo themes` to redraw the pictures:
 
 - Large areas (background, walls, passages, visited cells, edge) are near-neutral, tinted with the theme's own hue,
   so the coloured marks on them stand out.
