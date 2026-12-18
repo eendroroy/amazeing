@@ -192,7 +192,7 @@ See [Themes](docs/themes.md) for every theme and the scheme file format.
 | [Themes](docs/themes.md) | The built-in themes, the scheme format and the contrast rules |
 | [Browser version](docs/web.md) | Building it and how it differs from the desktop |
 | [Weighted terrain](docs/terrain.md) | How mud and water work |
-| [Sample mazes](assets/maze/README.md) | The mazes built into the app |
+| [Sample mazes](docs/maze.md) | The mazes built into the app |
 | [Specifications](docs/specs/README.md) | Requirements, user journeys and user stories |
 | [Developer guide](docs/development.md) | Code layout, checks, benchmarks, and adding algorithms, themes and samples |
 | [Changelog](CHANGELOG.md) | What changed in each release |

@@ -284,7 +284,7 @@ square
 ```
 
 `assets/maze` holds ready-made mazes of every size and most shapes, the ones the app has built in;
-[its README](../assets/maze/README.md) gives a start and goal for each.
+[docs/maze.md](maze.md) gives a start and goal for each.
 
 ## Colour scheme files
 

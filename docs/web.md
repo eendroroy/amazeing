@@ -20,7 +20,7 @@ The GitHub Pages workflow publishes it under `/app/`.
 
 ## Differences from the desktop app
 
-- **File ▸ Library…** lists the [built-in sample mazes](../assets/maze/README.md), one or more of each size and most
+- **File ▸ Library…** lists the [built-in sample mazes](maze.md), one or more of each size and most
   cell shapes. Drop your own `.maze` file on the page to open it.
 - Saving a maze, SVG, PNG or GIF downloads the file. A recorded video downloads too, as MP4 where the browser can
   make one and WebM otherwise; `Ctrl`/`Cmd`+`R` reloads the page there, so `R` stops a recording instead.

@@ -1,10 +1,10 @@
 # Sample mazes
 
-Every `.maze` file in this folder is built into the program (`build.rs` lists the folder for `src/samples.rs`) and shown under
-**File ▸ Library**, in the browser too. To add a sample, put its file here. The large mazes in
+Every `.maze` file in `assets/maze/` is built into the program (`build.rs` lists the folder for `src/samples.rs`) and shown under
+**File ▸ Library**, in the browser too. To add a sample, put its file there. The large mazes in
 `contrib/maze/` are not built in.
 
-Files here are named `tier-shape-kind-ROWSxCOLS.maze`, where ROWS × COLS is the file's grid; files in
+Files there are named `tier-shape-kind-ROWSxCOLS.maze`, where ROWS × COLS is the file's grid; files in
 `contrib/maze/` drop the tier. A test (`every_bundled_maze_loads_and_is_named_for_its_shape_and_size` in `src/file.rs`) holds every
 name to its shape and grid.
 
@@ -56,10 +56,10 @@ The start and goal are open cells far apart; `amazeing solve FILE --start S --go
 On `medium-square-terrain-71x71`, BFS finds the fewest cells (route cost 367) and Dijkstra the cheapest route
 (cost 327).
 
-## This folder
+## Large mazes (`contrib/maze/`)
 
 Mazes over 15,000 open cells, kept for performance checks. They are not built in and are left out of the published
-crate; the desktop Library shows them when it lists this folder.
+crate; the desktop Library shows them when it lists that folder.
 
 | File | Open cells | Kind | Start | Goal |
 |---|---|---|---|---|

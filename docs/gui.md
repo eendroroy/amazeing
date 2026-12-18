@@ -72,8 +72,8 @@ A click in a gap between cells picks the nearest cell.
 Choose **File ▸ Open…** for the system dialog, or **File ▸ Library…** for the `.maze` files of one folder: the folder
 of the maze you started with, otherwise `contrib/maze` (the large mazes that are not built in) if it exists, otherwise
 the current directory. To list another, type its path in **Folder** and press `Enter`. Below the folder's files,
-**Samples** lists the mazes built into the app (those in `assets/maze`, listed in [its
-README](../assets/maze/README.md)), so they are there however it was started; saving one asks where. You can also drop
+**Samples** lists the mazes built into the app (those in `assets/maze`, listed in
+[docs/maze.md](maze.md)), so they are there however it was started; saving one asks where. You can also drop
 a maze file on the window. However it is opened, a maze opens on the **Solve** tab.
 
 ## Build a maze

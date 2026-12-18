@@ -35,7 +35,7 @@ everything else is internal.
 | `src/file.rs` | Reading and writing `.maze` files |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
-| `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [their README](../assets/maze/README.md)) and languages with their fonts (`languages/`) |
+| `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [docs/maze.md](maze.md)) and languages with their fonts (`languages/`) |
 | `contrib/` | Everything else, laid out as `assets/` is: large mazes (`maze/`), images and the icon (`image/`), and committed shell completions (`completions/`) |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
@@ -186,7 +186,7 @@ small, medium, large, then by name; there is no list to edit. Large mazes that s
   the name against the file.
 - Names with `braided`, `loops`, `terrain`, `ring`, `spiral` or `corridors` must have several routes between the
   first and last open cells; any other must have one. A test checks this too.
-- Add a row to `assets/maze/README.md` with its start, goal and how it was made.
+- Add a row to `docs/maze.md` with its start, goal and how it was made.
 
 ## Maze files
 
