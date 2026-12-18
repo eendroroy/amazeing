@@ -173,7 +173,7 @@ and check that both give the same result, so a new row is covered at once.
    `[theme_names]` in every `assets/language/*.toml`.
 3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
-4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/images/themes/<name_key>.svg`, and
+4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/themes/<name_key>.svg`, and
    add the picture and a row for the theme to [Themes](themes.md#built-in-themes).
 
 ## Adding a sample maze

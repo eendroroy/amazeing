@@ -259,7 +259,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand list" -s C -l colors -
 complete -c amazeing -n "__fish_amazeing_using_subcommand list" -l json -d 'Print JSON: an array of objects'
 complete -c amazeing -n "__fish_amazeing_using_subcommand list" -s q -l quiet -d 'Print no notes, and no seed after `generate`; errors still show'
 complete -c amazeing -n "__fish_amazeing_using_subcommand list" -s h -l help -d 'Print help'
-complete -c amazeing -n "__fish_amazeing_using_subcommand theme-preview" -s o -l output -d 'With FILE, the SVG to write; without it, the folder [default: docs/images/themes]' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand theme-preview" -s o -l output -d 'With FILE, the SVG to write; without it, the folder [default: docs/themes]' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand theme-preview" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand theme-preview" -l here -d 'Write into the current folder instead'
 complete -c amazeing -n "__fish_amazeing_using_subcommand theme-preview" -s q -l quiet -d 'Print no notes, and no seed after `generate`; errors still show'

@@ -30,26 +30,26 @@ Below them every colour key is named with its value. The pictures come from `ama
 
 Dark backgrounds with light marks: 6 themes.
 
-![twilight_aurora](images/themes/twilight_aurora.svg)
+![twilight_aurora](themes/twilight_aurora.svg)
 
-![ocean_night](images/themes/ocean_night.svg)
+![ocean_night](themes/ocean_night.svg)
 
-![ember_night](images/themes/ember_night.svg)
+![ember_night](themes/ember_night.svg)
 
-![parchment_night](images/themes/parchment_night.svg)
+![parchment_night](themes/parchment_night.svg)
 
-![fjord](images/themes/fjord.svg)
+![fjord](themes/fjord.svg)
 
-![safe_night](images/themes/safe_night.svg)
+![safe_night](themes/safe_night.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `twilight-aurora` | `#010306` | `#101d2a` | `#7e95ad` | `#feb763` | `#93e195` → `#146a7b` |
-| `ocean-night` | `#000404` | `#051f20` | `#729b9d` | `#ff987d` | `#bdd8d2` → `#edaf53` |
-| `ember-night` | `#020300` | `#1c1d0b` | `#929576` | `#b0dd81` | `#9ee18f` → `#eeadfe` |
-| `parchment-night` | `#030201` | `#201b12` | `#9b9383` | `#74e4b9` | `#c7c5ff` → `#855901` |
-| `fjord` | `#010206` | `#131c2a` | `#8495b0` | `#edbaf8` | `#f5b6eb` → `#eac57d` |
-| `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#40e5e5` | `#44e5dd` → `#decc60` |
+| `twilight-aurora` | `#010306` | `#101d2a` | `#7e95ad` | `#fbb460` | `#93e195` → `#056374` |
+| `ocean-night` | `#000404` | `#051f20` | `#719a9c` | `#ff987d` | `#0b665a` → `#fdbe63` |
+| `ember-night` | `#020300` | `#1b1d0b` | `#929575` | `#dfee85` | `#8ae29c` → `#dca3f7` |
+| `parchment-night` | `#030201` | `#1f1b12` | `#9a9282` | `#75e4b9` | `#bec8fd` → `#7c5300` |
+| `fjord` | `#010206` | `#121b2a` | `#8293ae` | `#feafcd` | `#7e4777` → `#eac57d` |
+| `safe-night` | `#010305` | `#121d24` | `#8295a3` | `#58f1e0` | `#016763` → `#decc60` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
 - `parchment-night` is warm brown with a green path.
@@ -58,32 +58,32 @@ Dark backgrounds with light marks: 6 themes.
 
 8 themes, each in shades of one hue only.
 
-![grayscale](images/themes/grayscale.svg)
+![grayscale](themes/grayscale.svg)
 
-![red_biased](images/themes/red_biased.svg)
+![red_biased](themes/red_biased.svg)
 
-![green_biased](images/themes/green_biased.svg)
+![green_biased](themes/green_biased.svg)
 
-![blue_biased](images/themes/blue_biased.svg)
+![blue_biased](themes/blue_biased.svg)
 
-![yellow_biased](images/themes/yellow_biased.svg)
+![yellow_biased](themes/yellow_biased.svg)
 
-![cyan_biased](images/themes/cyan_biased.svg)
+![cyan_biased](themes/cyan_biased.svg)
 
-![purple_biased](images/themes/purple_biased.svg)
+![purple_biased](themes/purple_biased.svg)
 
-![pink_biased](images/themes/pink_biased.svg)
+![pink_biased](themes/pink_biased.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `grayscale` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3c3c3c` | `#4c4c4c` → `#242424` |
-| `red-biased` | `#100908` | `#2b1e1b` | `#f1d7d1` | `#751400` | `#a0786f` → `#3f150c` |
-| `green-biased` | `#080d08` | `#1c241b` | `#d1e2d0` | `#024508` | `#7b857b` → `#012f04` |
-| `blue-biased` | `#080b10` | `#1b222c` | `#d2dff2` | `#01387d` | `#6e85a6` → `#12243f` |
-| `yellow-biased` | `#0d0b06` | `#242216` | `#e3dec8` | `#453a03` | `#8b8465` → `#2b2401` |
-| `cyan-biased` | `#060d0d` | `#152525` | `#c7e3e3` | `#024243` | `#818484` → `#032a2b` |
-| `purple-biased` | `#0c0a0f` | `#241f2a` | `#e0d8ed` | `#4e2379` | `#652a9d` → `#2c1843` |
-| `pink-biased` | `#0f090c` | `#291e24` | `#ecd5e1` | `#6d104f` | `#9d758b` → `#3b132c` |
+| `grayscale` | `#0b0b0b` | `#222222` | `#dddddd` | `#3b3b3b` | `#202020` → `#020202` |
+| `red-biased` | `#100908` | `#2b1e1b` | `#f1d7d1` | `#751400` | `#aa918b` → `#3f150c` |
+| `green-biased` | `#080d08` | `#1c241b` | `#d2e3d1` | `#024508` | `#7b857b` → `#012703` |
+| `blue-biased` | `#080b10` | `#1b222c` | `#d2dff2` | `#00377c` | `#6c83a4` → `#12243f` |
+| `yellow-biased` | `#0d0b06` | `#242216` | `#e3dec8` | `#453a03` | `#898263` → `#272002` |
+| `cyan-biased` | `#060d0d` | `#152525` | `#c7e4e4` | `#014243` | `#808383` → `#042425` |
+| `purple-biased` | `#0c0a0f` | `#241f2a` | `#e1d9ee` | `#4e2379` | `#8a7b9f` → `#2c1843` |
+| `pink-biased` | `#0f090c` | `#291e24` | `#edd6e2` | `#6d104f` | `#838081` → `#3b132c` |
 
 - `grayscale` uses only greys.
 - `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `cyan-biased`, `purple-biased` and
@@ -94,17 +94,17 @@ Dark backgrounds with light marks: 6 themes.
 
 Near-white passages or bright marks on black: 3 themes.
 
-![high_contrast](images/themes/high_contrast.svg)
+![high_contrast](themes/high_contrast.svg)
 
-![contrast_ember](images/themes/contrast_ember.svg)
+![contrast_ember](themes/contrast_ember.svg)
 
-![contrast_neon](images/themes/contrast_neon.svg)
+![contrast_neon](themes/contrast_neon.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `high-contrast` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3165be` | `#61a039` → `#db940d` |
-| `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#08a27e` → `#cd9c0e` |
-| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd405` | `#dbe116` → `#ff8af5` |
+| `high-contrast` | `#0b0b0b` | `#222222` | `#dddddd` | `#3165be` | `#61a039` → `#dca619` |
+| `contrast-ember` | `#0b0b0b` | `#222222` | `#dddddd` | `#ba2f0f` | `#039d71` → `#a9800b` |
+| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#f7e81b` | `#d2d6a5` → `#ff8af5` |
 
 - `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
 - `contrast-ember` (orange route, teal search) draws near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
@@ -114,14 +114,14 @@ Near-white passages or bright marks on black: 3 themes.
 
 Mostly grey with a few soft accents: 2 themes.
 
-![ink_night](images/themes/ink_night.svg)
+![ink_night](themes/ink_night.svg)
 
-![slate_ink](images/themes/slate_ink.svg)
+![slate_ink](themes/slate_ink.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#d9cd7e` | `#acda99` → `#feb9b9` |
-| `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#80dcff` | `#9bdda8` → `#924e34` |
+| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#decb7d` | `#416a2e` → `#feb9b9` |
+| `slate-ink` | `#020204` | `#181b20` | `#8c929b` | `#7edafc` | `#2d6d3e` → `#77351b` |
 
 - `ink-night` (neutral, sepia route) and `slate-ink` (cool, aqua route) are mostly grey with a few soft
   accents, calm for long sessions and e-paper monitors.
@@ -130,14 +130,14 @@ Mostly grey with a few soft accents: 2 themes.
 
 Near-white passages with dark walls and marks: 2 themes.
 
-![paper_day](images/themes/paper_day.svg)
+![paper_day](themes/paper_day.svg)
 
-![linen_day](images/themes/linen_day.svg)
+![linen_day](themes/linen_day.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#654db6` | `#38830f` → `#196ec8` |
-| `linen-day` | `#ced1d4` | `#1f2226` | `#eff6fd` | `#07781f` | `#038824` → `#7555c7` |
+| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#654db6` | `#38830f` → `#2376d1` |
+| `linen-day` | `#ced1d4` | `#1f2226` | `#eff6fd` | `#007b1e` | `#38a744` → `#7555c7` |
 
 - `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
   dark walls and marks on near-white passages, for daylight and print.
@@ -276,18 +276,29 @@ difference.
 | Newest frontier / walls | 2:1 or 0.25 apart |
 | Newest frontier / start, goal | 1.5:1 or 0.2 apart |
 | Path / passages | 2.5:1 or 0.2 apart |
-| Path / visited cells | 2:1 |
-| Start / passages, goal / passages | 2:1 or 0.2 apart |
+| Path / visited cells | 2.2:1 |
+| Start / passages, goal / passages | 2.2:1 or 0.2 apart |
+| Start / path, goal / path | 0.1 apart |
 | Start / goal | 0.15 apart |
-| Mud / passages, water / passages | 1.25:1 and 0.1 apart |
+| Mud / passages, water / passages | 1.4:1 and 0.1 apart |
 | Mud / walls, water / walls | 3:1 |
 | Mud / water | 0.15 apart |
 | Heatmap low end / walls | 3:1 |
-| Heatmap high end / low end | 3:1 |
+| Heatmap high end / low end, high end / walls | 3:1 |
 | Snake head, body, tail, food / passages | 2:1 or 0.2 apart |
 | Snake head, body, tail, food / walls | 2:1 |
 | Snake head, body, tail, food / path | 0.1 apart |
 | Snake head / body, snake head / tail, food / head, body and tail | 0.1 apart |
+
+`cargo colours` also aims for more than the rules, and names each theme that misses an aim:
+
+- **Colour blindness:** start and goal, the search against the path, start and goal, and the food against the path
+  and the snake's head stay at least 0.06 apart as protanopia, deuteranopia and tritanopia each see them
+  (Machado, Oliveira and Fernandes, 2009). These pairs differ mainly by hue, so they are the ones colour blindness
+  can merge; the pairs told apart by lightness keep their contrast for every eye.
+- **Even heatmap:** along the heatmap from its low end to its high end, as the app blends it, no step is more than
+  1.8 times another, and lightness runs one way, so equal changes in heat look equal.
+- **Snake body and tail:** 0.12 apart where the theme has room.
 
 Past these rules, every bundled theme's colours come from one formula, worked out in the OKLCH colour space by
 `cargo colours` (`scripts/src/bin/theme-colours.rs`). Add `--write` to rebuild the theme files, then run
@@ -331,7 +342,7 @@ amazeing --colors assets/theme/yellow-biased.toml assets/maze/demo-square-ring-5
 ```
 
 Preview a scheme as SVG, in the same form as the previews above, with `amazeing theme-preview my.toml --here`. Run
-`amazeing theme-preview` from the repository to redraw every built-in preview in `docs/images/themes/`. See
+`amazeing theme-preview` from the repository to redraw every built-in preview in `docs/themes/`. See
 [`theme-preview`](cli.md#theme-preview).
 
 Custom schemes loaded with `--colors` are not checked against the rules. To add a built-in theme, see

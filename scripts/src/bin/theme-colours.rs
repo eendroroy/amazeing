@@ -41,7 +41,10 @@ fn contrast(a: u32, b: u32) -> f64 {
 }
 
 fn oklab(c: u32) -> [f64; 3] {
-    let [r, g, b] = rgb(c);
+    oklab_linear(rgb(c))
+}
+
+fn oklab_linear([r, g, b]: [f64; 3]) -> [f64; 3] {
     let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
     let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
     let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
@@ -50,6 +53,31 @@ fn oklab(c: u32) -> [f64; 3] {
         1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
         0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
     ]
+}
+
+/// Machado, Oliveira and Fernandes (2009), full strength, on linear sRGB: how protanopia, deuteranopia and
+/// tritanopia see a colour.
+const DEFICIENCIES: [[[f64; 3]; 3]; 3] = [
+    [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
+    [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]],
+];
+
+/// The colour in OKLab as each colour-vision deficiency sees it.
+fn oklab_deficient(c: u32) -> [[f64; 3]; 3] {
+    let rgb = rgb(c);
+    DEFICIENCIES.map(|m| {
+        oklab_linear(m.map(|row| (row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2]).clamp(0.0, 1.0)))
+    })
+}
+
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+
+/// How far apart `a` and `b` stay for the colour-vision deficiency that brings them closest.
+fn apart_deficient(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> f64 {
+    (0..3).map(|i| distance(a[i], b[i])).fold(f64::MAX, f64::min)
 }
 
 fn apart(a: u32, b: u32) -> f64 {
@@ -173,6 +201,8 @@ struct Generator {
     margin_ratio: f64,
     margin_apart: f64,
     goals: BTreeMap<String, f64>,
+    #[serde(default)]
+    colour_blind: BTreeMap<String, f64>,
 }
 
 /// Colours are indexed by their place in `KEYS`.
@@ -184,6 +214,7 @@ struct Rules {
     apart: Vec<Pair>,
     either: Vec<(usize, usize, f64, f64)>,
     goals: Vec<Pair>,
+    colour_blind: Vec<Pair>,
     max_chroma: [f64; 18],
     dark: Dark,
     light: Light,
@@ -232,6 +263,7 @@ impl Rules {
                 })
                 .collect(),
             goals: pairs(&f.generator.goals, '~'),
+            colour_blind: pairs(&f.generator.colour_blind, '~'),
             large,
             max_chroma,
             dark: f.dark,
@@ -503,8 +535,12 @@ fn round3(x: f64) -> f64 {
 }
 
 /// The lightnesses `dl` steps either side of `l0`, darker first.
+/// Lightness step of the search: fine enough to land in the narrow luminance band a white peak leaves the
+/// search colour of a night theme (visiting/open against visiting_peak/visiting).
+const STEP_L: f64 = 0.0025;
+
 fn lightness_pair(l0: f64, dl: u32) -> Vec<f64> {
-    let (lo, hi) = (l0 - dl as f64 * 0.005, l0 + dl as f64 * 0.005);
+    let (lo, hi) = (l0 - dl as f64 * STEP_L, l0 + dl as f64 * STEP_L);
     if lo == hi { vec![lo] } else { vec![lo, hi] }
 }
 
@@ -515,6 +551,7 @@ fn lightness_pair(l0: f64, dl: u32) -> Vec<f64> {
 struct Measure {
     luminance: f64,
     lab: [f64; 3],
+    deficient: [[f64; 3]; 3],
 }
 
 impl Measure {
@@ -522,6 +559,7 @@ impl Measure {
         Self {
             luminance: luminance(c),
             lab: oklab(c),
+            deficient: oklab_deficient(c),
         }
     }
     fn chroma(&self) -> f64 {
@@ -544,6 +582,8 @@ enum Check {
     RatioMin(usize, usize, f64),
     RatioMax(usize, usize, f64),
     Apart(usize, usize, f64, bool),
+    /// A goal: apart by this much however colour-blind the viewer.
+    ApartDeficient(usize, usize, f64),
     Either(usize, usize, f64, f64),
     ChromaMax(usize, f64),
     LuminanceMax(usize, f64),
@@ -555,7 +595,11 @@ enum Check {
 impl Check {
     fn keys(&self) -> (usize, Option<usize>) {
         match *self {
-            Check::RatioMin(a, b, _) | Check::RatioMax(a, b, _) | Check::Apart(a, b, ..) | Check::Either(a, b, ..) => {
+            Check::RatioMin(a, b, _)
+            | Check::RatioMax(a, b, _)
+            | Check::Apart(a, b, ..)
+            | Check::ApartDeficient(a, b, _)
+            | Check::Either(a, b, ..) => {
                 (a, Some(b))
             }
             Check::ChromaMax(k, _)
@@ -572,6 +616,7 @@ impl Check {
             Check::RatioMin(a, b, min) => ratio_of(&m(a), &m(b)) >= min,
             Check::RatioMax(a, b, max) => ratio_of(&m(a), &m(b)) <= max,
             Check::Apart(a, b, min, goal) => (goal && !goals) || apart_of(&m(a), &m(b)) >= min,
+            Check::ApartDeficient(a, b, min) => !goals || apart_deficient(&m(a).deficient, &m(b).deficient) >= min,
             Check::Either(a, b, min, far) => {
                 let (x, y) = (m(a), m(b));
                 ratio_of(&x, &y) >= min || apart_of(&x, &y) >= far
@@ -597,6 +642,9 @@ fn strict_checks(rules: &Rules, light: bool) -> Vec<Check> {
     }
     for &(a, b, least) in &rules.goals {
         out.push(Check::Apart(a, b, least + ma, true));
+    }
+    for &(a, b, least) in &rules.colour_blind {
+        out.push(Check::ApartDeficient(a, b, least + ma));
     }
     for &(a, b, ratio, far) in &rules.either {
         out.push(Check::Either(a, b, ratio * mr, far + ma));
@@ -722,8 +770,8 @@ fn place(
     };
     for &turn in turns {
         let h = (h0 + turn).rem_euclid(360.0);
-        for dl in 0..=100u32 {
-            let cost_l = dl as f64 * 0.005 + turn.abs() * 0.002;
+        for dl in 0..=(0.5 / STEP_L) as u32 {
+            let cost_l = dl as f64 * STEP_L + turn.abs() * 0.002;
             if best.is_some_and(|(b, _)| cost_l >= b) {
                 break;
             }
@@ -821,6 +869,24 @@ fn write(path: &Path, colours: &[(usize, u32)]) {
     std::fs::write(path, lines.join("\n") + "\n").unwrap();
 }
 
+/// The most the heatmap's steps may differ, largest over smallest in OKLab, before `cargo colours` says so.
+const HEAT_UNEVEN_MAX: f64 = 1.8;
+
+/// The heatmap as the app draws it, a byte blend from `low` to `high` (`svg::blend`): how uneven its steps are,
+/// largest over smallest in OKLab, and whether its lightness runs one way throughout.
+fn heat_progression(low: u32, high: u32) -> (f64, bool) {
+    let blend = |level: u32| {
+        let channel = |shift: u32| (((low >> shift) & 0xff) * (255 - level) + ((high >> shift) & 0xff) * level) / 255;
+        channel(16) << 16 | channel(8) << 8 | channel(0)
+    };
+    let points: Vec<[f64; 3]> = (0..=255).step_by(15).map(|level| oklab(blend(level))).collect();
+    let steps: Vec<f64> = points.windows(2).map(|w| distance(w[0], w[1])).collect();
+    let rising = points[points.len() - 1][0] >= points[0][0];
+    let steady = points.windows(2).all(|w| (w[1][0] >= w[0][0]) == rising || (w[1][0] - w[0][0]).abs() < 1e-3);
+    let (most, least) = steps.iter().fold((0.0f64, f64::MAX), |(a, b), &s| (a.max(s), b.min(s)));
+    (most / least.max(1e-9), steady)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let save = args.iter().any(|a| a == "--write");
@@ -855,6 +921,21 @@ fn main() {
         let mut colours = [None; 18];
         for &(k, c) in &placed {
             colours[k] = Some(c);
+        }
+        if let (Some(low), Some(high)) = (colours[key("heat_low")], colours[key("heat_high")]) {
+            let (uneven, steady) = heat_progression(low, high);
+            if uneven > HEAT_UNEVEN_MAX || !steady {
+                eprintln!("  {name}: heatmap steps {uneven:.2}× uneven{}", if steady { "" } else { ", lightness turns back" });
+            }
+        }
+        // Goals are wishes: say which are missed, so a theme hard for colour-blind eyes is known.
+        for &(a, b, least) in &rules.colour_blind {
+            if let (Some(x), Some(y)) = (colours[a], colours[b]) {
+                let gap = apart_deficient(&oklab_deficient(x), &oklab_deficient(y));
+                if gap < least {
+                    eprintln!("  {name}: {}~{} {gap:.3} apart for colour-blind eyes, under {least}", KEYS[a], KEYS[b]);
+                }
+            }
         }
         let broken = rules.failures(&colours, family(&name).0 == Family::Light);
         let list: Vec<String> = placed.iter().map(|&(k, v)| format!("{}={v:06x}", KEYS[k])).collect();

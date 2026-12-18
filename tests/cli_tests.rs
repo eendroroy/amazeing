@@ -389,8 +389,8 @@ fn theme_preview_draws_every_built_in_theme_or_one_file() {
         .collect();
     std::fs::write(folder.0.join("my.toml"), plain).unwrap();
     let default = folder.run(&["theme-preview", "my.toml"]);
-    assert_eq!(text(&default.stdout).trim(), "docs/images/themes/my.svg");
-    assert!(folder.read("docs/images/themes/my.svg").contains(">my</text>"));
+    assert_eq!(text(&default.stdout).trim(), "docs/themes/my.svg");
+    assert!(folder.read("docs/themes/my.svg").contains(">my</text>"));
     assert!(folder.run(&["theme-preview", "my.toml", "--here"]).status.success());
     assert!(folder.read("my.svg").starts_with("<svg"));
     assert!(folder.run(&["theme-preview", "my.toml", "-o", "a/b.svg"]).status.success());

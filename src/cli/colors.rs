@@ -89,7 +89,7 @@ fn default_snake_tail() -> u32 {
 }
 
 fn default_food() -> u32 {
-    0xffa6ad
+    0xf6c2c4
 }
 
 fn default_mud() -> u32 {
@@ -149,11 +149,11 @@ impl Default for ColorScheme {
             color_bg: 0x010306,
             color_block: 0x101d2a,
             color_open: 0x7e95ad,
-            color_visiting: 0xfbb4fd,
-            color_path: 0xfeb763,
+            color_visiting: 0xfcb2fe,
+            color_path: 0xfbb460,
             color_visiting_peak: 0xffffff,
             color_source: 0x93e195,
-            color_destination: 0x146a7b,
+            color_destination: 0x056374,
             color_traversed: 0x5e3c5f,
             color_perimeter: 0x667d94,
             color_heat_low: 0x735b9d,

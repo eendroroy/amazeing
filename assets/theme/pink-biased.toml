@@ -5,13 +5,13 @@ category = "single_hue"
 [colors]
 color_bg = 0x0f090c
 color_block = 0x291e24
-color_open = 0xecd5e1
+color_open = 0xedd6e2
 color_visiting = 0xd372ac
 color_visiting_peak = 0x8b5273
 color_path = 0x6d104f
-color_source = 0x9d758b
+color_source = 0x838081
 color_destination = 0x3b132c
-color_traversed = 0xb68ba3
+color_traversed = 0xb58aa2
 color_perimeter = 0xaa94a0
 color_mud = 0xff71c9
 color_water = 0x956c83

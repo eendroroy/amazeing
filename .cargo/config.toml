@@ -3,7 +3,7 @@
 cov = "llvm-cov --summary-only"
 cov-html = "llvm-cov --html"
 cov-lcov = "llvm-cov --lcov --output-path lcov.info"
-# Draws docs/images/themes/<name_key>.svg for every built-in theme, or for the scheme file given.
+# Draws docs/themes/<name_key>.svg for every built-in theme, or for the scheme file given.
 themes = "run --quiet --release -- theme-preview"
 # Derives every built-in theme's colours from assets/rule/theme.toml; prints them, `--write` saves them.
 colours = "run --quiet --release -p scripts --bin theme-colours --"

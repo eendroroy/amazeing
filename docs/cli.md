@@ -177,13 +177,13 @@ heatmap and with a snake heading for food, with every colour key named below. Pr
 | Option | Meaning |
 |---|---|
 | `FILE` | A scheme file to preview, named by its `name` key, else its file name; without it, every built-in theme |
-| `-o`, `--output <PATH>` | With `FILE`, the SVG to write; without it, the folder. Default: `docs/images/themes/` |
+| `-o`, `--output <PATH>` | With `FILE`, the SVG to write; without it, the folder. Default: `docs/themes/` |
 | `--here` | Write into the current folder instead; not with `--output` |
 
 Folders are made when missing. A file that cannot be read or is not a valid scheme is refused, as with `--colors`.
 
 ```sh
-amazeing theme-preview                               # every built-in theme -> docs/images/themes/<name_key>.svg
+amazeing theme-preview                               # every built-in theme -> docs/themes/<name_key>.svg
 amazeing theme-preview -o out/themes                 # every built-in theme -> out/themes/<name>.svg
 amazeing theme-preview my.toml --here                # -> ./my.svg
 amazeing theme-preview my.toml -o previews/mine.svg

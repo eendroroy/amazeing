@@ -141,8 +141,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --help 'Print help'
         }
         &'amazeing;theme-preview'= {
-            cand -o 'With FILE, the SVG to write; without it, the folder [default: docs/images/themes]'
-            cand --output 'With FILE, the SVG to write; without it, the folder [default: docs/images/themes]'
+            cand -o 'With FILE, the SVG to write; without it, the folder [default: docs/themes]'
+            cand --output 'With FILE, the SVG to write; without it, the folder [default: docs/themes]'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --here 'Write into the current folder instead'

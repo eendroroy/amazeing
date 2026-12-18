@@ -35,16 +35,17 @@ chroma = { large_max = 0.12, marks_max = 0.20 }   # OKLCH chroma; marks: every c
 "visiting_peak/traversed"   = 2.0
 "visiting_peak/visiting"    = 1.6   # white peak over the search: see visiting/open
 # route; race overlays paint it over walls and passages
-"path/traversed"            = 2.0
+"path/traversed"            = 2.2   # was 2.0: the route stands out from the search
 "path/block"                = 1.4
 "path/open"                 = 1.4
 # terrain and heatmap
-"mud/open"                  = 1.25
-"water/open"                = 1.25
+"mud/open"                  = 1.4   # was 1.25: terrain reads at small cells
+"water/open"                = 1.4   # was 1.25
 "mud/block"                 = 3.0
 "water/block"               = 3.0
 "heat_low/block"            = 3.0   # was 2.5, for improved heatmap visibility
 "heat_high/heat_low"        = 3.0
+"heat_high/block"           = 3.0   # both heat ends clear of walls
 # snake
 "snake_head/block"          = 2.0
 "snake_body/block"          = 2.0
@@ -60,6 +61,8 @@ chroma = { large_max = 0.12, marks_max = 0.20 }   # OKLCH chroma; marks: every c
 "visiting~source"           = 0.1
 "visiting~destination"      = 0.1
 "source~destination"        = 0.15
+"source~path"               = 0.1   # ends stay apart from the route over them
+"destination~path"          = 0.1
 # terrain
 "mud~open"                  = 0.1
 "water~open"                = 0.1
@@ -77,8 +80,8 @@ chroma = { large_max = 0.12, marks_max = 0.20 }   # OKLCH chroma; marks: every c
 
 [either]
 "path/open"                 = [2.5, 0.2]
-"source/open"               = [2.0, 0.2]
-"destination/open"          = [2.0, 0.2]
+"source/open"               = [2.2, 0.2]   # was 2.0
+"destination/open"          = [2.2, 0.2]   # was 2.0
 "visiting_peak/block"       = [2.0, 0.25]
 "visiting_peak/source"      = [1.5, 0.2]
 "visiting_peak/destination" = [1.5, 0.2]
@@ -92,3 +95,6 @@ chroma = { large_max = 0.12, marks_max = 0.20 }   # OKLCH chroma; marks: every c
 margin_ratio = 1.0                              # placed colours keep this much over each rule,
 margin_apart = 0.005                            # so a theme does not sit on its edge
 goals = { "snake_body~snake_tail" = 0.12 }      # wishes, dropped for a colour that cannot meet them
+# Wishes too: apart by this much as protanopia, deuteranopia and tritanopia see them (the closest of the three).
+# Only pairs told apart by hue in play; `cargo colours` names each theme that misses one.
+colour_blind = { "source~destination" = 0.06, "visiting~path" = 0.06, "visiting~source" = 0.06, "visiting~destination" = 0.06, "food~path" = 0.06, "food~snake_head" = 0.06, "snake_head~path" = 0.06 }

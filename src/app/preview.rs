@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 /// The sample maze every preview draws, built in so the command works anywhere.
 const MAZE: &str = include_str!("../../assets/maze/small-square-loops-31x31.maze");
 /// Where previews go unless told otherwise.
-const OUT: &str = "docs/images/themes";
+const OUT: &str = "docs/themes";
 
 /// How much of mud's or water's own colour shows through a run's mark on it, as the app draws it.
 const GROUND_SHOWS: f32 = 90.0 / 255.0;

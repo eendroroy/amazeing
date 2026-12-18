@@ -17,6 +17,12 @@ What changed in each version of Amazeing, newest first.
 - **Every theme looks its own**: no two built-in themes now look alike in a solved maze, a search, the heatmap or
   the snake game. Cells a search has finished take a tint of the theme's search colour, several themes have new
   path, search, heatmap or snake colours, and the single-hue themes are a little more colourful.
+- **Easier to see for colour-blind players**: in every built-in theme, the start and goal, the search and the
+  path, and the food and the snake now stay apart for people with red-green or blue-yellow colour blindness.
+- **Clearer marks**: the route stands out more from cells already searched, the start and goal stand out more from
+  the route and the passages, mud and water show more clearly, and the hot end of the heatmap stays clear of walls.
+  Most colours are unchanged; mainly start and goal colours, and in a few themes the snake and food, have moved.
+- **Smoother heatmap in Contrast Neon**: its heatmap now changes evenly from cool to hot.
 - **Ripples come from the food**: in the snake game, the Ripple effect now sends its rings out from the food the snake
   is heading for, instead of from the snake's head.
 - **Snake in theme pictures**: theme pictures (`amazeing theme-preview`) now also show a snake heading for food,

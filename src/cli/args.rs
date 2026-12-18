@@ -70,7 +70,7 @@ pub struct ThemePreviewArgs {
     #[clap(value_name = "FILE")]
     pub file: Option<PathBuf>,
 
-    /// With FILE, the SVG to write; without it, the folder [default: docs/images/themes]
+    /// With FILE, the SVG to write; without it, the folder [default: docs/themes]
     #[clap(short, long, value_name = "PATH")]
     pub output: Option<PathBuf>,
 
