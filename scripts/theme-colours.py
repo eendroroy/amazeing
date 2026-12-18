@@ -213,8 +213,7 @@ SINGLE = dict(CONTRAST, visiting=0.68, visiting_peak=0.44, path=0.34, source=0.5
 FAMILY = {
     "twilight-aurora": ("night", 0.13, 0.045), "ocean-night": ("night", 0.13, 0.045),
     "ember-night": ("night", 0.13, 0.045), "parchment-night": ("night", 0.12, 0.025),
-    "rose-dusk": ("night", 0.12, 0.02), "city-night": ("night", 0.14, 0.05),
-    "evergreen-night": ("night", 0.11, 0.025), "fjord": ("night", 0.10, 0.045), "safe-night": ("night", 0.13, 0.03),
+    "fjord": ("night", 0.10, 0.045), "safe-night": ("night", 0.13, 0.03),
     "high-contrast": ("contrast", 0.15, 0.0), "contrast-ember": ("contrast", 0.18, 0.0),
     "contrast-neon": ("neon", 0.19, 0.0),
     "ink-night": ("night", 0.07, 0.0), "slate-ink": ("night", 0.07, 0.015),

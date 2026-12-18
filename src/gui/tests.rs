@@ -747,7 +747,7 @@ fn the_chosen_themes_group_is_the_open_one() {
     assert_eq!(custom.style.theme_group, Some(Category::Custom));
     assert_eq!(custom.theme_groups()[0].0, Category::Custom);
     assert!(app.theme_groups().iter().all(|(category, _)| *category != Category::Custom));
-    assert_eq!(app.theme_groups().iter().map(|(_, group)| group.len()).sum::<usize>(), 24);
+    assert_eq!(app.theme_groups().iter().map(|(_, group)| group.len()).sum::<usize>(), 21);
 }
 
 #[test]

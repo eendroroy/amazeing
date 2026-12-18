@@ -16,14 +16,11 @@ macro_rules! bundled {
 pub(crate) use crate::cli::Category;
 
 /// In the order the theme menu lists them, grouped by category.
-const BUNDLED: [(&str, &str); 24] = bundled!(
+const BUNDLED: [(&str, &str); 21] = bundled!(
     "twilight-aurora",
     "ocean-night",
     "ember-night",
     "parchment-night",
-    "rose-dusk",
-    "city-night",
-    "evergreen-night",
     "fjord",
     "safe-night",
     "grayscale",

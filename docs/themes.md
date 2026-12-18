@@ -1,6 +1,6 @@
 # Themes
 
-A theme colours the maze and the window around it. Amazeing has 24 built-in themes in five groups: 9 Night, 8
+A theme colours the maze and the window around it. Amazeing has 21 built-in themes in five groups: 6 Night, 8
 Single Hue, 3 High Contrast, 2 E Ink and 2 Light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/theme/`; the
 same file format loads custom themes.
 
@@ -26,15 +26,13 @@ Below them every colour key is named with its value. The pictures come from `ama
 
 ### Night
 
-Dark backgrounds with light marks: 9 themes.
+Dark backgrounds with light marks: 6 themes.
 
 | | |
 | --- | --- |
 | ![twilight_aurora](images/themes/twilight_aurora.svg) | ![ocean_night](images/themes/ocean_night.svg) |
 | ![ember_night](images/themes/ember_night.svg) | ![parchment_night](images/themes/parchment_night.svg) |
-| ![rose_dusk](images/themes/rose_dusk.svg) | ![city_night](images/themes/city_night.svg) |
-| ![evergreen_night](images/themes/evergreen_night.svg) | ![fjord](images/themes/fjord.svg) |
-| ![safe_night](images/themes/safe_night.svg) |  |
+| ![fjord](images/themes/fjord.svg) | ![safe_night](images/themes/safe_night.svg) |
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -42,9 +40,6 @@ Dark backgrounds with light marks: 9 themes.
 | `ocean-night` | `#000404` | `#051f20` | `#729b9d` | `#ff987d` | `#5be8c8` → `#decc60` |
 | `ember-night` | `#020300` | `#1c1d0b` | `#929576` | `#e7cb60` | `#9ee18f` → `#eeadfe` |
 | `parchment-night` | `#030201` | `#201b12` | `#9c9383` | `#a8de8f` | `#c7c5ff` → `#fbc36f` |
-| `rose-dusk` | `#020204` | `#1b1b22` | `#91919e` | `#f9bf6d` | `#5ddefd` → `#feb9bb` |
-| `city-night` | `#020207` | `#171a2c` | `#8b92b3` | `#feb554` | `#acdd78` → `#29e2fe` |
-| `evergreen-night` | `#010302` | `#151e18` | `#86978c` | `#6be4d8` | `#96e3aa` → `#ffaeb5` |
 | `fjord` | `#010206` | `#131b29` | `#8393ae` | `#ffaf97` | `#f3b4e9` → `#e9c57d` |
 | `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#6de5b5` | `#44e5dd` → `#decc61` |
 

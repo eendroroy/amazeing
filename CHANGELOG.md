@@ -2,6 +2,14 @@
 
 What changed in each version of Amazeing, newest first.
 
+## Unreleased
+
+### Changed
+
+- **Three fewer look-alike themes**: City Night and Rose Dusk looked almost the same as Twilight Aurora, and
+  Evergreen Night almost the same as Safe Night, so they are gone, leaving 21. If you used one of them, the app
+  switches to the default theme; pick a new one from the theme list.
+
 ## 0.15.1
 
 ### Changed
