@@ -12,7 +12,7 @@ The formula, in short:
   from each other. The body, pale, fades into a vivid tail a turn further round the wheel; the head stands apart
   from both.
 - Every colour is placed in order, as close to its target lightness and chroma as the contrast rules allow
-  (the same rules `src/gui/themes.rs` checks; they are repeated here).
+  (`scripts/theme-rules.toml`, the same file the tests read).
 
 Without --write it prints each theme's colours and any rule it could not meet.
 """
@@ -21,6 +21,7 @@ import math
 import os
 import re
 import sys
+import tomllib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 THEMES = os.path.join(ROOT, "assets", "theme")
@@ -106,53 +107,29 @@ def hue_gap(a, b):
     return min(d, 360 - d)
 
 
-# ---- the rules of src/gui/themes.rs ----------------------------------------------------------------------------
+# ---- the rules, from scripts/theme-rules.toml (the tests read the same file) ---------------------------------
+
+with open(os.path.join(ROOT, "scripts", "theme-rules.toml"), "rb") as _file:
+    RULES = tomllib.load(_file)
 
 KEYS = [
     "bg", "block", "open", "visiting", "visiting_peak", "path", "source", "destination", "traversed", "perimeter",
     "mud", "water", "heat_low", "heat_high", "snake_head", "snake_body", "snake_tail", "food",
 ]
-LARGE = ["bg", "open", "block", "traversed", "perimeter"]
+LARGE = RULES["large"]
 MARKS = [k for k in KEYS if k not in LARGE]
-
-RATIO = [  # a, b, at least
-    ("open", "block", 5.5), ("open", "bg", 1.2), ("perimeter", "bg", 3.0), ("traversed", "block", 1.5),
-    ("traversed", "open", 1.5), ("visiting", "open", 1.8), ("visiting", "block", 3.0),
-    ("visiting_peak", "open", 3.0), ("visiting_peak", "traversed", 2.0), ("visiting_peak", "visiting", 1.6),
-    ("path", "traversed", 2.0), ("mud", "open", 1.25), ("water", "open", 1.25), ("mud", "block", 3.0),
-    ("water", "block", 3.0), ("heat_low", "block", 2.5), ("heat_high", "heat_low", 3.0),
-    ("snake_head", "block", 2.0), ("snake_body", "block", 2.0), ("snake_tail", "block", 2.0),
-    ("food", "block", 2.0),
-    # Race overlays paint the search, the path and the peak over passages (src/gui/canvas/tests.rs).
-    ("path", "block", 1.4), ("path", "open", 1.4),
-]
-APART = [  # a, b, at least this far in OKLab
-    ("visiting_peak", "visiting", 0.15), ("visiting", "open", 0.1), ("visiting", "path", 0.1),
-    ("visiting", "source", 0.1), ("visiting", "destination", 0.1), ("visiting_peak", "path", 0.15),
-    ("source", "destination", 0.15), ("mud", "open", 0.1), ("water", "open", 0.1), ("mud", "water", 0.15),
-    ("snake_head", "path", 0.1), ("snake_body", "path", 0.1), ("food", "path", 0.1),
-    ("snake_head", "snake_body", 0.1), ("food", "snake_head", 0.1), ("food", "snake_body", 0.1),
-    ("snake_tail", "path", 0.1), ("snake_head", "snake_tail", 0.1), ("food", "snake_tail", 0.1),
-]
-EITHER = [  # a, b, ratio, or this far apart
-    ("path", "open", 2.5, 0.2), ("source", "open", 2.0, 0.2), ("destination", "open", 2.0, 0.2),
-    ("visiting_peak", "block", 2.0, 0.25), ("visiting_peak", "source", 1.5, 0.2),
-    ("visiting_peak", "destination", 1.5, 0.2), ("snake_head", "open", 2.0, 0.2), ("snake_body", "open", 2.0, 0.2),
-    ("snake_tail", "open", 2.0, 0.2),
-    ("food", "open", 2.0, 0.2),
-]
-MAX_CHROMA = {k: 0.12 for k in LARGE} | {k: 0.20 for k in MARKS if k != "visiting_peak"}
+RATIO = [(r["a"], r["b"], r["min"]) for r in RULES["ratio"]]
+APART = [(r["a"], r["b"], r["min"]) for r in RULES["apart"]]
+EITHER = [(r["a"], r["b"], r["min"], r["apart"]) for r in RULES["either"]]
+MAX_CHROMA = {k: RULES["chroma"]["large_max"] for k in LARGE} | {k: RULES["chroma"]["marks_max"] for k in MARKS}
+DARK, LIGHT_RULES, CEILING = RULES["dark"], RULES["light"], RULES["ceiling"]
 # Placed after the colours they are measured against, so each rule is checked as soon as both ends are known.
 ORDER = [
     "bg", "block", "visiting_peak", "open", "visiting", "traversed", "perimeter", "path", "source", "destination",
     "mud", "water", "heat_low", "heat_high", "snake_head", "snake_body", "snake_tail", "food",
 ]
-# Margins over the rules, so a theme does not sit on their edge.
-MARGIN_RATIO, MARGIN_APART = 1.0, 0.005
-
-
-# Wishes past the rules: tried first, dropped for a colour that cannot meet them.
-GOALS = [("snake_body", "snake_tail", 0.12)]
+MARGIN_RATIO, MARGIN_APART = RULES["generator"]["margin_ratio"], RULES["generator"]["margin_apart"]
+GOALS = [(g["a"], g["b"], g["apart"]) for g in RULES["generator"]["goals"]]
 
 
 def failures(colours, light, strict=False, goals=False):
@@ -173,19 +150,21 @@ def failures(colours, light, strict=False, goals=False):
     for k, most in MAX_CHROMA.items():
         if has(k) and chroma(colours[k]) > most:
             out.append(f"{k} chroma {chroma(colours[k]):.3f}")
-    if has("bg") and not light and luminance(colours["bg"]) > 0.006:
+    if has("bg") and not light and luminance(colours["bg"]) > DARK["bg_luminance_max"]:
         out.append("bg luminance")
     if has("block"):
-        if luminance(colours["block"]) > (0.15 if light else 0.02):
+        if luminance(colours["block"]) > (LIGHT_RULES if light else DARK)["block_luminance_max"]:
             out.append("block luminance")
-        if not light and has("bg") and contrast(colours["block"], colours["bg"]) < 1.2 * mr:
+        if not light and has("bg") and contrast(colours["block"], colours["bg"]) < DARK["block_bg_ratio_min"] * mr:
             out.append("block/bg")
-    if has("open") and light and luminance(colours["open"]) < 0.75:
+    if has("open") and light and luminance(colours["open"]) < LIGHT_RULES["open_luminance_min"]:
         out.append("open luminance")
-    if has("open") and has("block") and contrast(colours["open"], colours["block"]) > 15.0:
+    if has("open") and has("block") and contrast(colours["open"], colours["block"]) > CEILING["open_block_ratio_max"]:
         out.append("open/block ceiling")
     large = [oklab(colours[k])[0] for k in LARGE if has(k)]
-    if large and (min(large) < 0.20 if light else max(large) > 0.90):
+    if large and (
+        min(large) < LIGHT_RULES["large_lightness_min"] if light else max(large) > DARK["large_lightness_max"]
+    ):
         out.append("large lightness")
     return out
 

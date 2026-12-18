@@ -235,7 +235,8 @@ headings 18 pt and small text 11 pt.
 
 ## Contrast rules
 
-Every built-in theme passes these rules.
+Every built-in theme passes these rules. They live in [`scripts/theme-rules.toml`](../scripts/theme-rules.toml),
+which you can edit by hand; the tests and `scripts/theme-colours.py` both read it, so a change there is enough.
 `bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs` checks them, and
 `cargo test -q theme_report -- --ignored --nocapture` prints every measurement, failures marked, while you make a
 theme. Ratios are WCAG contrast ratios; distances are in OKLab colour space, where 0.1 is a plainly visible

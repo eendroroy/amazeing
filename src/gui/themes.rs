@@ -148,119 +148,133 @@ pub(super) mod rules {
             .collect()
     }
 
-    /// Every maze colour rule, measured on `s`.
+    /// The hand-editable rules in `scripts/theme-rules.toml`, which `scripts/theme-colours.py` reads too.
+    #[derive(serde::Deserialize)]
+    struct Rules {
+        large: Vec<String>,
+        dark: Dark,
+        light: Light,
+        ceiling: Ceiling,
+        chroma: Chroma,
+        ratio: Vec<Pair>,
+        apart: Vec<Pair>,
+        either: Vec<Either>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Dark {
+        bg_luminance_max: f64,
+        block_luminance_max: f64,
+        block_bg_ratio_min: f64,
+        large_lightness_max: f64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Light {
+        open_luminance_min: f64,
+        block_luminance_max: f64,
+        large_lightness_min: f64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Ceiling {
+        open_block_ratio_max: f64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Chroma {
+        large_max: f64,
+        marks_max: f64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Pair {
+        a: String,
+        b: String,
+        min: f64,
+    }
+    #[derive(serde::Deserialize)]
+    struct Either {
+        a: String,
+        b: String,
+        min: f64,
+        apart: f64,
+    }
+
+    fn rules() -> Rules {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/theme-rules.toml");
+        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+    }
+
+    /// Every colour key of a scheme, without `color_`, with its colour.
+    fn keyed(s: &ColorScheme) -> [(&'static str, u32); 18] {
+        [
+            ("bg", s.color_bg),
+            ("block", s.color_block),
+            ("open", s.color_open),
+            ("visiting", s.color_visiting),
+            ("visiting_peak", s.color_visiting_peak),
+            ("path", s.color_path),
+            ("source", s.color_source),
+            ("destination", s.color_destination),
+            ("traversed", s.color_traversed),
+            ("perimeter", s.color_perimeter),
+            ("mud", s.color_mud),
+            ("water", s.color_water),
+            ("heat_low", s.color_heat_low),
+            ("heat_high", s.color_heat_high),
+            ("snake_head", s.color_snake_head),
+            ("snake_body", s.color_snake_body),
+            ("snake_tail", s.color_snake_tail),
+            ("food", s.color_food),
+        ]
+    }
+
+    /// Every maze colour rule of `scripts/theme-rules.toml`, measured on `s`.
     pub(in crate::gui) fn maze_checks(s: &ColorScheme) -> Vec<Check> {
+        let r = rules();
+        let colours = keyed(s);
+        let c = |key: &str| {
+            colours
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map(|(_, c)| *c)
+                .unwrap_or_else(|| panic!("no colour {key}"))
+        };
         let mut checks = Vec::new();
-        let bg = luminance(s.color_bg);
         if s.is_light() {
-            checks.push(Check::min("open luminance (light)", luminance(s.color_open), 0.75));
-            checks.push(Check::max("block luminance (light)", luminance(s.color_block), 0.15));
+            checks.push(Check::min("open luminance (light)", luminance(s.color_open), r.light.open_luminance_min));
+            checks.push(Check::max("block luminance (light)", luminance(s.color_block), r.light.block_luminance_max));
         } else {
-            checks.push(Check::max("background luminance (dark)", bg, 0.006));
-            checks.push(Check::max("block luminance (dark)", luminance(s.color_block), 0.02));
-            checks.push(Check::min("block/background", contrast(s.color_block, s.color_bg), 1.2));
+            checks.push(Check::max("background luminance (dark)", luminance(s.color_bg), r.dark.bg_luminance_max));
+            checks.push(Check::max("block luminance (dark)", luminance(s.color_block), r.dark.block_luminance_max));
+            let ratio = contrast(s.color_block, s.color_bg);
+            checks.push(Check::min("block/bg", ratio, r.dark.block_bg_ratio_min));
         }
-        for (a, b, min, what) in [
-            (s.color_open, s.color_block, 5.5, "open/block"),
-            (s.color_open, s.color_bg, 1.2, "open/background"),
-            (s.color_perimeter, s.color_bg, 3.0, "perimeter/background"),
-            (s.color_traversed, s.color_block, 1.5, "traversed/block"),
-            (s.color_traversed, s.color_open, 1.5, "traversed/open"),
-            (s.color_visiting, s.color_open, 1.8, "visiting/open"),
-            (s.color_visiting, s.color_block, 3.0, "visiting/block"),
-            (s.color_visiting_peak, s.color_open, 3.0, "peak/open"),
-            (s.color_visiting_peak, s.color_traversed, 2.0, "peak/traversed"),
-            (s.color_visiting_peak, s.color_visiting, 1.6, "peak/visiting"),
-            (s.color_path, s.color_traversed, 2.0, "path/traversed"),
-            (s.color_mud, s.color_open, 1.25, "mud/open"),
-            (s.color_water, s.color_open, 1.25, "water/open"),
-            (s.color_mud, s.color_block, 3.0, "mud/block"),
-            (s.color_water, s.color_block, 3.0, "water/block"),
-            (s.color_heat_low, s.color_block, 2.5, "heat low/block"),
-            (s.color_heat_high, s.color_heat_low, 3.0, "heat high/heat low"),
-        ] {
-            checks.push(Check::min(what, contrast(a, b), min));
+        for p in &r.ratio {
+            checks.push(Check::min(&format!("{}/{}", p.a, p.b), contrast(c(&p.a), c(&p.b)), p.min));
         }
-        checks.push(Check::max("open/block ceiling", contrast(s.color_open, s.color_block), 15.0));
-        for (a, b, min, what) in [
-            (s.color_visiting_peak, s.color_visiting, 0.15, "peak~visiting"),
-            (s.color_visiting, s.color_open, 0.1, "visiting~open"),
-            (s.color_visiting, s.color_path, 0.1, "visiting~path"),
-            (s.color_visiting, s.color_source, 0.1, "visiting~source"),
-            (s.color_visiting, s.color_destination, 0.1, "visiting~destination"),
-            (s.color_visiting_peak, s.color_path, 0.15, "peak~path"),
-            (s.color_source, s.color_destination, 0.15, "source~destination"),
-            (s.color_mud, s.color_open, 0.1, "mud~open"),
-            (s.color_water, s.color_open, 0.1, "water~open"),
-            (s.color_mud, s.color_water, 0.15, "mud~water"),
-        ] {
-            checks.push(Check::min(what, apart(a, b), min));
+        let ceiling = contrast(s.color_open, s.color_block);
+        checks.push(Check::max("open/block ceiling", ceiling, r.ceiling.open_block_ratio_max));
+        for p in &r.apart {
+            checks.push(Check::min(&format!("{}~{}", p.a, p.b), apart(c(&p.a), c(&p.b)), p.min));
         }
-        for (a, b, min, distance, what) in [
-            (s.color_path, s.color_open, 2.5, 0.2, "path/open"),
-            (s.color_source, s.color_open, 2.0, 0.2, "source/open"),
-            (s.color_destination, s.color_open, 2.0, 0.2, "destination/open"),
-            (s.color_visiting_peak, s.color_block, 2.0, 0.25, "peak/block"),
-            (s.color_visiting_peak, s.color_source, 1.5, 0.2, "peak/source"),
-            (s.color_visiting_peak, s.color_destination, 1.5, 0.2, "peak/destination"),
-        ] {
-            checks.push(Check::either(what, a, b, min, distance));
+        for e in &r.either {
+            checks.push(Check::either(&format!("{}/{}", e.a, e.b), c(&e.a), c(&e.b), e.min, e.apart));
         }
         // Large areas only: small marks may be brighter, which keeps a search bright against the passages.
-        let large = [
-            (s.color_bg, "background"),
-            (s.color_open, "open"),
-            (s.color_block, "block"),
-            (s.color_traversed, "traversed"),
-            (s.color_perimeter, "perimeter"),
-        ];
-        let lightness = large.iter().map(|(c, what)| (oklab(*c)[0], *what));
+        let lightness = r.large.iter().map(|key| (oklab(c(key))[0], key.as_str()));
         if s.is_light() {
             let (darkest, what) = lightness.fold((f64::MAX, ""), |m, x| if x.0 < m.0 { x } else { m });
-            checks.push(Check::min(&format!("{what} lightness (darkest large area)"), darkest, 0.20));
+            let what = format!("{what} lightness (darkest large area)");
+            checks.push(Check::min(&what, darkest, r.light.large_lightness_min));
         } else {
             let (lightest, what) = lightness.fold((f64::MIN, ""), |m, x| if x.0 > m.0 { x } else { m });
-            checks.push(Check::max(&format!("{what} lightness (lightest large area)"), lightest, 0.90));
+            let what = format!("{what} lightness (lightest large area)");
+            checks.push(Check::max(&what, lightest, r.dark.large_lightness_max));
         }
-        for (c, what) in large {
-            checks.push(Check::max(&format!("{what} chroma"), chroma(c), 0.12));
-        }
-        // The snake and its food, apart from each other, the passages and the path they walk.
-        for (c, what) in [
-            (s.color_snake_head, "snake head"),
-            (s.color_snake_body, "snake body"),
-            (s.color_snake_tail, "snake tail"),
-            (s.color_food, "food"),
-        ] {
-            checks.push(Check::either(&format!("{what}/open"), c, s.color_open, 2.0, 0.2));
-            checks.push(Check::min(&format!("{what}/block"), contrast(c, s.color_block), 2.0));
-            checks.push(Check::min(&format!("{what}~path"), apart(c, s.color_path), 0.1));
-        }
-        for (a, b, what) in [
-            (s.color_snake_head, s.color_snake_body, "snake head~snake body"),
-            (s.color_food, s.color_snake_head, "food~snake head"),
-            (s.color_food, s.color_snake_body, "food~snake body"),
-            (s.color_snake_head, s.color_snake_tail, "snake head~snake tail"),
-            (s.color_food, s.color_snake_tail, "food~snake tail"),
-        ] {
-            checks.push(Check::min(what, apart(a, b), 0.1));
-        }
-        for (c, what) in [
-            (s.color_snake_head, "snake head"),
-            (s.color_snake_body, "snake body"),
-            (s.color_snake_tail, "snake tail"),
-            (s.color_food, "food"),
-            (s.color_path, "path"),
-            (s.color_source, "source"),
-            (s.color_destination, "destination"),
-            (s.color_visiting, "visiting"),
-            (s.color_visiting_peak, "peak"),
-            (s.color_mud, "mud"),
-            (s.color_water, "water"),
-            (s.color_heat_low, "heat low"),
-            (s.color_heat_high, "heat high"),
-        ] {
-            checks.push(Check::max(&format!("{what} chroma"), chroma(c), 0.20));
+        for (key, colour) in colours {
+            let most = if r.large.iter().any(|k| k == key) {
+                r.chroma.large_max
+            } else {
+                r.chroma.marks_max
+            };
+            checks.push(Check::max(&format!("{key} chroma"), chroma(colour), most));
         }
         checks
     }
