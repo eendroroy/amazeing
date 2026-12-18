@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes the product as of version 0.15.1 in the [changelog](../../CHANGELOG.md). The
+requirements). It describes the product as of version 0.15.2 in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -160,7 +160,7 @@ line tool and a Rust library.
 | FR-VIS-8 | The menu bar shows **File** and **Edit** on the left, **View**, **Fit**, **?** and the language button on the right, all as raised buttons. **View** stays pressed while the panel is open. | Should | M |
 | FR-VIS-9 | The status row shows maze facts, run facts and the cell under the pointer. The least useful pieces give way when space is short. | Should | T |
 | FR-VIS-10 | Mud and water stay visible under a run's marks (visited cells, frontier, route, heatmap), which mix in part of the ground's colour, in the app and in exported pictures, GIFs and videos. | Should | T |
-| FR-VIS-11 | 24 built-in themes in five groups: 9 Night, 8 Single Hue, 3 High Contrast, 2 E Ink and 2 Light; no two look almost alike; the window follows a light theme with light panels. | Should | T |
+| FR-VIS-11 | 21 built-in themes in five groups: 6 Night, 8 Single Hue, 3 High Contrast, 2 E Ink and 2 Light; no two look almost alike in a solved maze, a search, the heatmap or the snake game; the window follows a light theme with light panels. | Should | T |
 | FR-VIS-12 | Single-hue built-in themes: `grayscale` and red, green, blue, yellow, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
 
 ### 3.8 Files, export and presets
@@ -238,7 +238,7 @@ line tool and a Rust library.
 | NFR-1 | **Repeatable**: a seed with the same settings always gives the same maze; the same inputs always give the same GIF. | Must | T |
 | NFR-2 | **Responsive**: watching a run stays smooth on large mazes. Each step costs only what changed, and the picture is kept between frames. | Must | M |
 | NFR-3 | **Bounded**: PNG and GIF pictures are limited to 40 million pixels. When more than 20,000 cells are in reach of an effect, cells stay still and only colours change. | Must | T |
-| NFR-4 | **Readable**: every shipped theme passes the [contrast rules](../themes.md#contrast-rules), such as passages against walls at least 5.5:1 and at most 15:1, and the window's own colours keep their contrast targets. Tests check them. | Must | T |
+| NFR-4 | **Readable**: every shipped theme passes the [contrast rules](../themes.md#contrast-rules), such as passages against walls at least 5.5:1 and at most 15:1, and the window's own colours keep their contrast targets. Tests check them. Start and goal, search, path, food and snake head also stay apart for colour-blind eyes, which `cargo colours` reports. | Must | T |
 | NFR-5 | **Inclusive**: at least one theme (`safe-night`) keeps the route and ends apart for red-green colour blindness. | Should | D |
 | NFR-6 | **Fonts**: labels use only characters the bundled fonts can draw on every platform (for example `<` and `>`, not arrow symbols). | Must | M |
 | NFR-7 | **Touch**: on a window narrower than 700 points, or under 500 tall and 1000 wide, the maze takes most of the screen, menus fold into one, settings open over the maze or in a drawer, controls are larger, and two fingers pan and pinch. | Should | T |
