@@ -366,8 +366,8 @@ fn family(name: &str) -> (Family, f64, f64) {
         "high-contrast" => (Family::Contrast, 0.15, 0.0),
         "contrast-ember" => (Family::Contrast, 0.18, 0.0),
         "contrast-neon" => (Family::Neon, 0.19, 0.0),
-        "ink-night" => (Family::Night, 0.07, 0.0),
-        "slate-ink" => (Family::Night, 0.07, 0.015),
+        "ink-night" => (Family::Night, 0.10, 0.0),
+        "slate-ink" => (Family::Night, 0.10, 0.015),
         "paper-day" => (Family::Light, 0.16, 0.012),
         "linen-day" => (Family::Light, 0.17, 0.012),
         "grayscale" => (Family::Single, 0.0, 0.0),
@@ -381,7 +381,7 @@ fn ground(k: usize) -> Option<f64> {
     match KEYS[k] {
         "bg" => Some(0.4),
         "block" => Some(0.7),
-        "open" | "traversed" | "perimeter" => Some(1.0),
+        "open" | "perimeter" => Some(1.0),
         _ => None,
     }
 }
@@ -465,6 +465,11 @@ fn targets(name: &str, old: &[u32; 18]) -> (Family, [(f64, f64, f64); 18]) {
             hues[k] = h;
         }
     }
+    // Cells a search has finished take a tint of the theme's search colour, so each theme's search looks its own.
+    let traversed = key("traversed");
+    if family != Family::Single {
+        hues[traversed] = hues[key("visiting")];
+    }
     let mut out = [(0.0, 0.0, 0.0); 18];
     for k in 0..18 {
         let mut c = match (ground(k), KEYS[k]) {
@@ -476,6 +481,9 @@ fn targets(name: &str, old: &[u32; 18]) -> (Family, [(f64, f64, f64); 18]) {
                     mark_c
                 }
             }
+            // Ink keeps its grey ground for finished cells too; that grey is its own look.
+            (_, "traversed") if name == "ink-night" => 0.0,
+            (_, "traversed") => ground_c.max(mark_c * 0.55),
             (_, "mud" | "water" | "heat_low" | "heat_high") => mark_c * 0.8,
             (_, "snake_head" | "snake_tail") => (mark_c + 0.03).min(0.19),
             (_, "snake_body") => mark_c * 0.5,

@@ -576,12 +576,13 @@ impl Canvas {
 
     /// Notes a cell's mark changing from `old` to `new`, for the effects along the run.
     fn note_change(&mut self, index: usize, old: Option<Mark>, new: Option<Mark>) {
-        // The snake's head reaches cells as a search does, for the same effects.
+        // The snake's head reaches cells as a search does, for the same effects, but ripples start from its food.
         let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_) | Mark::SnakeHead));
         if visiting(new) && !visiting(old) {
             self.reached[index] = self.clock;
             self.born[index] = self.motion;
-            if self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP) {
+            let head = matches!(new, Some(Mark::SnakeHead));
+            if !head && self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP) {
                 self.pulses.push((self.centres[index], self.motion));
                 if self.pulses.len() > MOST_PULSES {
                     self.pulses.remove(0);
@@ -686,6 +687,21 @@ impl Canvas {
         if pop && self.motion - self.born[index] >= crate::gui::lighting::PAUSED_POP_SECONDS {
             self.born[index] = self.motion;
         }
+    }
+
+    /// Starts a ripple from one of `cells` once the last has had its gap, taking them in turn.
+    pub(super) fn ripple_from(&mut self, cells: &[Node]) {
+        if cells.is_empty() || self.pulses.last().is_some_and(|&(_, born)| self.motion - born < PULSE_GAP) {
+            return;
+        }
+        let cell = cells[(self.motion / PULSE_GAP) as usize % cells.len()];
+        self.pulse_at(cell, true, false);
+    }
+
+    /// Where the running ripples started.
+    #[cfg(test)]
+    pub(super) fn pulse_centres(&self) -> Vec<Point> {
+        self.pulses.iter().map(|&(at, _)| at).collect()
     }
 
     /// Moves the flow band on by `seconds` at `speed` route cells a second.

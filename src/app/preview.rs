@@ -1,7 +1,7 @@
 //! `amazeing theme-preview`: a preview of a theme as SVG, for `docs/themes.md`.
 //!
 //! Each preview is a mock, not a screenshot: the sample maze `small-square-loops-31x31` solved, part
-//! way through a search and as a heatmap, with every colour key of the theme named below. Keys a scheme
+//! way through a search, as a heatmap and with a snake on its way to food, with every colour key of the theme named below. Keys a scheme
 //! leaves out show their default.
 
 use super::common::exit_with;
@@ -29,6 +29,8 @@ const GAP: f32 = 28.0;
 const FONT: &str = r#"font-family="Helvetica, Arial, sans-serif""#;
 
 type Cell = (usize, usize);
+/// A panel: its title, each cell's colour, and shapes drawn over the cells.
+type Panel<'a> = (&'a str, &'a dyn Fn(Cell) -> u32, &'a str);
 
 /// Writes the preview of `FILE`, or of every built-in theme, and prints each path written.
 pub(super) fn run(args: ThemePreviewArgs) {
@@ -108,6 +110,8 @@ struct Run {
     order: Vec<Cell>,
     distance: HashMap<Cell, usize>,
     route: HashSet<Cell>,
+    /// The route in order, start to goal.
+    walk: Vec<Cell>,
     terrain: HashMap<Cell, Terrain>,
 }
 
@@ -132,12 +136,14 @@ impl Run {
                 }
             }
         }
-        let mut route = HashSet::from([goal]);
+        let mut walk = vec![goal];
         let mut cell = goal;
         while cell != start {
             cell = parent[&cell];
-            route.insert(cell);
+            walk.push(cell);
         }
+        walk.reverse();
+        let route: HashSet<Cell> = walk.iter().copied().collect();
         // The same terrain for every theme: the maze's own, and more scattered over it, the route too.
         let mut random = Random::new(7);
         let mut terrain = HashMap::new();
@@ -158,6 +164,7 @@ impl Run {
             order,
             distance,
             route,
+            walk,
             terrain,
         }
     }
@@ -250,12 +257,37 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
             on_ground(cell, mix(colour("heat_low"), colour("heat_high"), level))
         }
     };
-    let panels: [(&str, &dyn Fn(Cell) -> u32); 3] =
-        [("Solved", &solved), ("Searching", &searching), ("Heatmap", &heatmap)];
+    // A snake part way along the route, drawn as the app draws it moving: one rounded body along the cell centres,
+    // thinning and fading from the body's colour to the tail's, a bigger head with eyes, the way on to the food it
+    // heads for in the path's colour, and round food with a shine, two pieces out of reach faded into the passages.
+    // The cells under the snake and the food show their ground.
+    let walk = &run.walk;
+    let head_at = walk.len() * 55 / 100;
+    let body: Vec<Cell> = walk[head_at - walk.len() * 30 / 100..=head_at].iter().rev().copied().collect();
+    let food = walk[walk.len() * 80 / 100];
+    let leg: HashSet<Cell> = walk[head_at + 1..walk.len() * 80 / 100].iter().copied().collect();
+    let stranded: Vec<Cell> = [run.order[run.order.len() * 30 / 100], run.order[run.order.len() * 70 / 100]]
+        .into_iter()
+        .filter(|cell| !run.route.contains(cell))
+        .collect();
+    let snake = |cell: Cell| {
+        if leg.contains(&cell) && !ends_or_walls(cell) {
+            on_ground(cell, colour("path"))
+        } else {
+            base(cell)
+        }
+    };
+    let overlay = snake_shapes(&body, food, &stranded, &colour);
+    let panels: [Panel; 4] = [
+        ("Solved", &solved, ""),
+        ("Searching", &searching, ""),
+        ("Heatmap", &heatmap, ""),
+        ("Snake", &snake, &overlay),
+    ];
 
     let side = cols as f32 * PITCH;
     let panel_top = PAD + 66.0;
-    let width = PAD * 2.0 + side * 3.0 + GAP * 2.0;
+    let width = PAD * 2.0 + side * panels.len() as f32 + GAP * (panels.len() - 1) as f32;
     let legend_top = panel_top + rows as f32 * PITCH + 30.0;
     // Seven swatches a row, as many rows as there are colours.
     let legend_rows = colours.len().div_ceil(7) as f32;
@@ -275,7 +307,7 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
     let _ = write!(svg, r#"<defs><rect id="c" width="{size}" height="{size}" rx="{round}"/></defs>"#);
     let _ = write!(svg, r#"<rect width="100%" height="100%" fill="{}"/>"#, hex(colour("bg")));
     text(&mut svg, PAD, PAD + 20.0, name, 22, &label, "start", "bold");
-    for (index, (title, paint)) in panels.iter().enumerate() {
+    for (index, (title, paint, overlay)) in panels.iter().enumerate() {
         let left = PAD + index as f32 * (side + GAP);
         text(&mut svg, left, PAD + 52.0, title, 15, &muted, "start", "bold");
         let _ = write!(
@@ -306,6 +338,7 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
             }
             svg.push_str("</g>");
         }
+        svg.push_str(overlay);
         svg.push_str("</g>");
     }
     let swatch = (width - PAD * 2.0 - 6.0 * 10.0) / 7.0;
@@ -322,6 +355,67 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
         text(&mut svg, x + swatch, y + 46.0, &hex(colour(key)), 12, &muted, "end", "normal");
     }
     svg.push_str("</svg>\n");
+    svg
+}
+
+/// The snake and its food as shapes over the cells, in cell units: `body` runs head first.
+fn snake_shapes(body: &[Cell], food: Cell, stranded: &[Cell], colour: &dyn Fn(&str) -> u32) -> String {
+    let middle = CELL / PITCH / 2.0;
+    let at = |(r, c): Cell| (c as f32 + middle, r as f32 + middle);
+    let last = (body.len() - 1).max(1) as f32;
+    // The head its own colour; behind it the body fades from its colour to the tail's, and thins.
+    let paint = |part: usize| match part {
+        0 => colour("snake_head"),
+        _ => mix(colour("snake_body"), colour("snake_tail"), (part as f32 - 1.0) / (last - 1.0).max(1.0)),
+    };
+    let radius = |part: usize| 0.42 - 0.12 * part as f32 / last;
+    let mut svg = String::from(r#"<g class="snake">"#);
+    // The food under the snake, round with a shine; out of reach faded most of the way into the passages.
+    let pieces = std::iter::once((food, colour("food")))
+        .chain(stranded.iter().map(|&cell| (cell, mix(colour("food"), colour("open"), 0.6))));
+    for (cell, fill) in pieces {
+        let ((x, y), r) = (at(cell), 0.52);
+        let _ = write!(svg, r#"<circle cx="{x:.3}" cy="{y:.3}" r="{r}" fill="{}"/>"#, hex(fill));
+        let shine = mix(fill, 0xffffff, 0.55);
+        let (sx, sy) = (x - 0.35 * r, y - 0.35 * r);
+        let _ = write!(svg, r#"<circle cx="{sx:.3}" cy="{sy:.3}" r="{:.3}" fill="{}"/>"#, r * 0.28, hex(shine));
+    }
+    // Tail first, so the parts nearer the head lie on top: a round joint at each part and a band to the next,
+    // its colour turning from one part's to the next's along it, as the app's body does.
+    for part in (0..body.len()).rev() {
+        let ((x, y), r) = (at(body[part]), radius(part));
+        if let Some(&next) = body.get(part + 1) {
+            let (nx, ny) = at(next);
+            let _ = write!(
+                svg,
+                r#"<linearGradient id="s{part}" gradientUnits="userSpaceOnUse" x1="{x:.3}" y1="{y:.3}" x2="{nx:.3}" y2="{ny:.3}"><stop stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient>"#,
+                hex(paint(part)),
+                hex(paint(part + 1))
+            );
+            let _ = write!(
+                svg,
+                r#"<line x1="{x:.3}" y1="{y:.3}" x2="{nx:.3}" y2="{ny:.3}" stroke="url(#s{part})" stroke-width="{:.3}"/>"#,
+                r * 2.0
+            );
+        }
+        let _ = write!(svg, r#"<circle cx="{x:.3}" cy="{y:.3}" r="{r:.3}" fill="{}"/>"#, hex(paint(part)));
+    }
+    // The head a little bigger, with eyes in the background's colour looking the way it goes.
+    let ((x, y), r) = (at(body[0]), 0.48);
+    let _ = write!(svg, r#"<circle cx="{x:.3}" cy="{y:.3}" r="{r}" fill="{}"/>"#, hex(colour("snake_head")));
+    if let Some(&behind) = body.get(1) {
+        let (bx, by) = at(behind);
+        let (ax, ay) = (x - bx, y - by);
+        let length = ax.hypot(ay).max(f32::EPSILON);
+        let (ax, ay) = (ax / length, ay / length);
+        let (sx, sy) = (-ay, ax);
+        for eye in [-1.0, 1.0] {
+            let (ex, ey) = (x + ax * r * 0.35 + sx * eye * r * 0.45, y + ay * r * 0.35 + sy * eye * r * 0.45);
+            let _ =
+                write!(svg, r#"<circle cx="{ex:.3}" cy="{ey:.3}" r="{:.3}" fill="{}"/>"#, r * 0.18, hex(colour("bg")));
+        }
+    }
+    svg.push_str("</g>");
     svg
 }
 

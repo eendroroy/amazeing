@@ -216,6 +216,20 @@ impl App {
         if self.snake_going() {
             self.keep_dropping(ctx, now);
         }
+        // The food the snake can reach ripples while it goes for it; its head lights the trail instead.
+        let ripple = self.effects_shown().ripple && self.snake.state != State::Ready && !self.snake.paused;
+        if let (true, Some(run), Some(session)) = (ripple, &self.snake.run, &mut self.session)
+            && run.snake.moving()
+        {
+            let reachable: Vec<Node> = run
+                .snake
+                .foods()
+                .iter()
+                .copied()
+                .filter(|food| !run.snake.stranded().contains(food))
+                .collect();
+            session.canvas.ripple_from(&reachable);
+        }
         let options = self.snake_options();
         // The playback row's steps slider sets the pace, a cell a step.
         let speed = f64::from(self.snake.speed).max(f64::MIN_POSITIVE);
@@ -720,6 +734,30 @@ mod tests {
             }
         );
         assert!(effects.effects.torch);
+    }
+
+    #[test]
+    fn ripples_start_from_the_food_and_not_the_head() {
+        let ctx = egui::Context::default();
+        let mut app = ready();
+        app.style.effects = crate::gui::lighting::Effects {
+            ripple: true,
+            ..Default::default()
+        };
+        let far = *open_cells(&app).last().unwrap();
+        app.snake_click(far);
+        let food = app.snake.run.as_ref().unwrap().snake.foods()[0];
+        let mut now = 0.0;
+        for _ in 0..3 {
+            now += 0.25;
+            let motion = app.session().canvas.motion() + 2.0;
+            app.session_mut().canvas.set_clocks(0.0, motion);
+            app.tick_snake(&ctx, now);
+        }
+        let canvas = &app.session().canvas;
+        let pulses = canvas.pulse_centres();
+        assert!(!pulses.is_empty(), "the food ripples");
+        assert!(pulses.iter().all(|&at| at == canvas.centre_of(food)), "only the food does");
     }
 
     #[test]

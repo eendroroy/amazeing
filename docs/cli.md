@@ -171,8 +171,8 @@ amazeing list shapes --json
 
 ## `theme-preview`
 
-Draws a theme preview as SVG: the sample maze `small-square-loops-31x31` solved, part way through a search and as a
-heatmap, with every colour key named below. Prints each file written.
+Draws a theme preview as SVG: the sample maze `small-square-loops-31x31` solved, part way through a search, as a
+heatmap and with a snake heading for food, with every colour key named below. Prints each file written.
 
 | Option | Meaning |
 |---|---|

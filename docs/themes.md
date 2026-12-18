@@ -20,28 +20,36 @@ same file format loads custom themes.
 
 Each picture is a mock that shows every colour a theme sets, on the library maze `small-square-loops-31x31`:
 the route found (**Solved**), a search stopped part way, with visited cells, the frontier and its newest cells
-(**Searching**), and the heatmap's gradient, here by distance from the start (**Heatmap**). Mud and water are
-scattered over the maze, the route too; where a mark lies on them, their colour shows through it, as in the app.
+(**Searching**), the heatmap's gradient, here by distance from the start (**Heatmap**), and a snake on its way
+along the route to food, with two more pieces out of its reach (**Snake**), drawn as the app draws a moving snake.
+Mud and water are scattered over the maze, the route too; where a mark lies on them, their colour shows through it,
+as in the app. No two themes look alike in any of the four.
 Below them every colour key is named with its value. The pictures come from `amazeing theme-preview` (`cargo themes` in the repository).
 
 ### Night
 
 Dark backgrounds with light marks: 6 themes.
 
-| | |
-| --- | --- |
-| ![twilight_aurora](images/themes/twilight_aurora.svg) | ![ocean_night](images/themes/ocean_night.svg) |
-| ![ember_night](images/themes/ember_night.svg) | ![parchment_night](images/themes/parchment_night.svg) |
-| ![fjord](images/themes/fjord.svg) | ![safe_night](images/themes/safe_night.svg) |
+![twilight_aurora](images/themes/twilight_aurora.svg)
+
+![ocean_night](images/themes/ocean_night.svg)
+
+![ember_night](images/themes/ember_night.svg)
+
+![parchment_night](images/themes/parchment_night.svg)
+
+![fjord](images/themes/fjord.svg)
+
+![safe_night](images/themes/safe_night.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `twilight-aurora` | `#010306` | `#101d2a` | `#7e95ad` | `#ffbb6b` | `#93e195` → `#146a7b` |
-| `ocean-night` | `#000404` | `#051f20` | `#729b9d` | `#ff987d` | `#5be8c8` → `#decc60` |
-| `ember-night` | `#020300` | `#1c1d0b` | `#929576` | `#e7cb60` | `#9ee18f` → `#eeadfe` |
-| `parchment-night` | `#030201` | `#201b12` | `#9b9383` | `#b0dd89` | `#c7c5ff` → `#fbc36f` |
-| `fjord` | `#010206` | `#131c2a` | `#8495b0` | `#ffaf97` | `#f5b6eb` → `#eac57d` |
-| `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#6ce5b5` | `#44e5dd` → `#decc60` |
+| `twilight-aurora` | `#010306` | `#101d2a` | `#7e95ad` | `#feb763` | `#93e195` → `#146a7b` |
+| `ocean-night` | `#000404` | `#051f20` | `#729b9d` | `#ff987d` | `#bdd8d2` → `#edaf53` |
+| `ember-night` | `#020300` | `#1c1d0b` | `#929576` | `#b0dd81` | `#9ee18f` → `#eeadfe` |
+| `parchment-night` | `#030201` | `#201b12` | `#9b9383` | `#74e4b9` | `#c7c5ff` → `#855901` |
+| `fjord` | `#010206` | `#131c2a` | `#8495b0` | `#edbaf8` | `#f5b6eb` → `#eac57d` |
+| `safe-night` | `#010305` | `#131d25` | `#8295a3` | `#40e5e5` | `#44e5dd` → `#decc60` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
 - `parchment-night` is warm brown with a green path.
@@ -50,23 +58,32 @@ Dark backgrounds with light marks: 6 themes.
 
 8 themes, each in shades of one hue only.
 
-| | |
-| --- | --- |
-| ![grayscale](images/themes/grayscale.svg) | ![red_biased](images/themes/red_biased.svg) |
-| ![green_biased](images/themes/green_biased.svg) | ![blue_biased](images/themes/blue_biased.svg) |
-| ![yellow_biased](images/themes/yellow_biased.svg) | ![cyan_biased](images/themes/cyan_biased.svg) |
-| ![purple_biased](images/themes/purple_biased.svg) | ![pink_biased](images/themes/pink_biased.svg) |
+![grayscale](images/themes/grayscale.svg)
+
+![red_biased](images/themes/red_biased.svg)
+
+![green_biased](images/themes/green_biased.svg)
+
+![blue_biased](images/themes/blue_biased.svg)
+
+![yellow_biased](images/themes/yellow_biased.svg)
+
+![cyan_biased](images/themes/cyan_biased.svg)
+
+![purple_biased](images/themes/purple_biased.svg)
+
+![pink_biased](images/themes/pink_biased.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
 | `grayscale` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3c3c3c` | `#4c4c4c` → `#242424` |
-| `red-biased` | `#100908` | `#2b1e1c` | `#f1d7d3` | `#3d3939` | `#ac5e54` → `#3f1410` |
-| `green-biased` | `#080d08` | `#1c241b` | `#d1e2d0` | `#014507` | `#778077` → `#012f04` |
-| `blue-biased` | `#080b10` | `#1b222c` | `#d2dff2` | `#283b57` | `#5e7aa3` → `#12243f` |
-| `yellow-biased` | `#0d0b06` | `#242216` | `#e3dec8` | `#433a12` | `#867f60` → `#2b2401` |
-| `cyan-biased` | `#060d0d` | `#152525` | `#c7e3e3` | `#084243` | `#7d7f7f` → `#032a2b` |
-| `purple-biased` | `#0c0a0f` | `#241f2a` | `#e0d8ed` | `#570d8f` | `#9059ce` → `#2c1843` |
-| `pink-biased` | `#0f090b` | `#2a1e22` | `#efd6df` | `#710c43` | `#a95f7f` → `#3d1226` |
+| `red-biased` | `#100908` | `#2b1e1b` | `#f1d7d1` | `#751400` | `#a0786f` → `#3f150c` |
+| `green-biased` | `#080d08` | `#1c241b` | `#d1e2d0` | `#024508` | `#7b857b` → `#012f04` |
+| `blue-biased` | `#080b10` | `#1b222c` | `#d2dff2` | `#01387d` | `#6e85a6` → `#12243f` |
+| `yellow-biased` | `#0d0b06` | `#242216` | `#e3dec8` | `#453a03` | `#8b8465` → `#2b2401` |
+| `cyan-biased` | `#060d0d` | `#152525` | `#c7e3e3` | `#024243` | `#818484` → `#032a2b` |
+| `purple-biased` | `#0c0a0f` | `#241f2a` | `#e0d8ed` | `#4e2379` | `#652a9d` → `#2c1843` |
+| `pink-biased` | `#0f090c` | `#291e24` | `#ecd5e1` | `#6d104f` | `#9d758b` → `#3b132c` |
 
 - `grayscale` uses only greys.
 - `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `cyan-biased`, `purple-biased` and
@@ -77,16 +94,17 @@ Dark backgrounds with light marks: 6 themes.
 
 Near-white passages or bright marks on black: 3 themes.
 
-| | |
-| --- | --- |
-| ![high_contrast](images/themes/high_contrast.svg) | ![contrast_ember](images/themes/contrast_ember.svg) |
-| ![contrast_neon](images/themes/contrast_neon.svg) |  |
+![high_contrast](images/themes/high_contrast.svg)
+
+![contrast_ember](images/themes/contrast_ember.svg)
+
+![contrast_neon](images/themes/contrast_neon.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
 | `high-contrast` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#3165be` | `#61a039` → `#db940d` |
-| `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#03aa4b` → `#cd9c0e` |
-| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd405` | `#82ef75` → `#ff8af5` |
+| `contrast-ember` | `#0b0b0b` | `#222222` | `#dcdcdc` | `#ba2f0f` | `#08a27e` → `#cd9c0e` |
+| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#fdd405` | `#dbe116` → `#ff8af5` |
 
 - `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
 - `contrast-ember` (orange route, teal search) draws near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
@@ -96,14 +114,14 @@ Near-white passages or bright marks on black: 3 themes.
 
 Mostly grey with a few soft accents: 2 themes.
 
-| | |
-| --- | --- |
-| ![ink_night](images/themes/ink_night.svg) | ![slate_ink](images/themes/slate_ink.svg) |
+![ink_night](images/themes/ink_night.svg)
+
+![slate_ink](images/themes/slate_ink.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#eaca9c` | `#b9d9ac` → `#855151` |
-| `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#9ddfcf` | `#aedbb6` → `#855544` |
+| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#d9cd7e` | `#acda99` → `#feb9b9` |
+| `slate-ink` | `#020204` | `#181b20` | `#8d939c` | `#80dcff` | `#9bdda8` → `#924e34` |
 
 - `ink-night` (neutral, sepia route) and `slate-ink` (cool, aqua route) are mostly grey with a few soft
   accents, calm for long sessions and e-paper monitors.
@@ -112,14 +130,14 @@ Mostly grey with a few soft accents: 2 themes.
 
 Near-white passages with dark walls and marks: 2 themes.
 
-| | |
-| --- | --- |
-| ![paper_day](images/themes/paper_day.svg) | ![linen_day](images/themes/linen_day.svg) |
+![paper_day](images/themes/paper_day.svg)
+
+![linen_day](images/themes/linen_day.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#ad4600` | `#38830f` → `#196ec8` |
-| `linen-day` | `#ced1d4` | `#1f2226` | `#eff6fd` | `#305ac2` | `#038824` → `#7555c7` |
+| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#654db6` | `#38830f` → `#196ec8` |
+| `linen-day` | `#ced1d4` | `#1f2226` | `#eff6fd` | `#07781f` | `#038824` → `#7555c7` |
 
 - `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
   dark walls and marks on near-white passages, for daylight and print.

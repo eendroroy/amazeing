@@ -14,6 +14,13 @@ What changed in each version of Amazeing, newest first.
   switches to the default theme; pick a new one from the theme list.
 - **New icon colours**: the app icon now shows a route from blue to amber on navy, in the colours of the
   default theme, instead of shades of red and orange.
+- **Every theme looks its own**: no two built-in themes now look alike in a solved maze, a search, the heatmap or
+  the snake game. Cells a search has finished take a tint of the theme's search colour, several themes have new
+  path, search, heatmap or snake colours, and the single-hue themes are a little more colourful.
+- **Ripples come from the food**: in the snake game, the Ripple effect now sends its rings out from the food the snake
+  is heading for, instead of from the snake's head.
+- **Snake in theme pictures**: theme pictures (`amazeing theme-preview`) now also show a snake heading for food,
+  drawn as in the game.
 - **For developers**: `cargo check-ci` now runs the project's checks on your own computer, replacing
   `scripts/check.sh`; add `--fast` to skip the tests. `cargo colours` works out the built-in themes'
   colours from the rules in `assets/rule/theme.toml` in under a second. Neither builds the app first.
