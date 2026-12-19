@@ -73,7 +73,7 @@ Choose **File ▸ Open…** for the system dialog, or **File ▸ Library…** fo
 of the maze you started with, otherwise `contrib/maze` (the large mazes that are not built in) if it exists, otherwise
 the current directory. To list another, type its path in **Folder** and press `Enter`. Below the folder's files,
 **Samples** lists the mazes built into the app (those in `assets/maze`, listed in
-[docs/maze.md](maze.md)), so they are there however it was started; saving one asks where. You can also drop
+[docs/mazes.md](mazes.md)), so they are there however it was started; saving one asks where. You can also drop
 a maze file on the window. However it is opened, a maze opens on the **Solve** tab.
 
 ## Build a maze

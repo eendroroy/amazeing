@@ -61,6 +61,42 @@ pub enum ArgCommand {
     List(ListArgs),
     /// Draw a theme preview as SVG, without opening a window
     ThemePreview(ThemePreviewArgs),
+    /// Draw a shape preview as SVG, without opening a window
+    ShapePreview(ShapePreviewArgs),
+    /// Draw a maze preview as SVG, without opening a window
+    MazePreview(MazePreviewArgs),
+}
+
+/// `maze-preview`: one maze, or every built-in sample.
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct MazePreviewArgs {
+    /// A maze file, or a built-in sample by name; every built-in sample when left out
+    #[clap(value_name = "MAZE")]
+    pub maze: Option<PathBuf>,
+
+    /// With MAZE, the SVG to write; without it, the folder [default: docs/mazes]
+    #[clap(short, long, value_name = "PATH")]
+    pub output: Option<PathBuf>,
+
+    /// Write into the current folder instead
+    #[clap(long, conflicts_with = "output")]
+    pub here: bool,
+}
+
+/// `shape-preview`: one shape, or every shape.
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct ShapePreviewArgs {
+    /// A cell shape to preview, such as hexagon; every shape when left out
+    #[clap(value_name = "SHAPE", value_parser = shape)]
+    pub shape: Option<UnitShape>,
+
+    /// With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]
+    #[clap(short, long, value_name = "PATH")]
+    pub output: Option<PathBuf>,
+
+    /// Write into the current folder instead
+    #[clap(long, conflicts_with = "output")]
+    pub here: bool,
 }
 
 /// `theme-preview`: one scheme file, or every built-in theme.
@@ -572,6 +608,36 @@ mod tests {
         assert!(here.here);
         assert!(parse(&["theme-preview", "my.toml", "--here", "-o", "x.svg"]).is_err());
         assert!(parse(&["theme-preview", "a.toml", "b.toml"]).is_err());
+    }
+
+    #[test]
+    fn shape_preview_takes_one_shape_and_an_output_or_here() {
+        let ArgCommand::ShapePreview(all) = command(&["shape-preview"]) else {
+            panic!("shape-preview")
+        };
+        assert_eq!((all.shape, all.output, all.here), (None, None, false));
+        let ArgCommand::ShapePreview(one) = command(&["shape-preview", "cairo", "-o", "out/c.svg"]) else {
+            panic!("shape-preview")
+        };
+        assert_eq!(one.shape, Some(UnitShape::Cairo));
+        assert_eq!(one.output, Some(PathBuf::from("out/c.svg")));
+        assert!(parse(&["shape-preview", "blob"]).is_err());
+        assert!(parse(&["shape-preview", "--here", "-o", "x.svg"]).is_err());
+    }
+
+    #[test]
+    fn maze_preview_takes_one_maze_and_an_output_or_here() {
+        let ArgCommand::MazePreview(all) = command(&["maze-preview"]) else {
+            panic!("maze-preview")
+        };
+        assert_eq!((all.maze, all.output, all.here), (None, None, false));
+        let ArgCommand::MazePreview(one) = command(&["maze-preview", "a.maze", "-o", "out/a.svg"]) else {
+            panic!("maze-preview")
+        };
+        assert_eq!(one.maze, Some(PathBuf::from("a.maze")));
+        assert_eq!(one.output, Some(PathBuf::from("out/a.svg")));
+        assert!(parse(&["maze-preview", "--here", "-o", "x.svg"]).is_err());
+        assert!(parse(&["maze-preview", "a.maze", "b.maze"]).is_err());
     }
 
     #[test]

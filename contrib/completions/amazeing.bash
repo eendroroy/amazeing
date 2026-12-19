@@ -31,8 +31,14 @@ _amazeing() {
             amazeing,list)
                 cmd="amazeing__subcmd__list"
                 ;;
+            amazeing,maze-preview)
+                cmd="amazeing__subcmd__maze__subcmd__preview"
+                ;;
             amazeing,report)
                 cmd="amazeing__subcmd__report"
+                ;;
+            amazeing,shape-preview)
+                cmd="amazeing__subcmd__shape__subcmd__preview"
                 ;;
             amazeing,solve)
                 cmd="amazeing__subcmd__solve"
@@ -55,8 +61,14 @@ _amazeing() {
             amazeing__subcmd__help,list)
                 cmd="amazeing__subcmd__help__subcmd__list"
                 ;;
+            amazeing__subcmd__help,maze-preview)
+                cmd="amazeing__subcmd__help__subcmd__maze__subcmd__preview"
+                ;;
             amazeing__subcmd__help,report)
                 cmd="amazeing__subcmd__help__subcmd__report"
+                ;;
+            amazeing__subcmd__help,shape-preview)
+                cmd="amazeing__subcmd__help__subcmd__shape__subcmd__preview"
                 ;;
             amazeing__subcmd__help,solve)
                 cmd="amazeing__subcmd__help__subcmd__solve"
@@ -71,7 +83,7 @@ _amazeing() {
 
     case "${cmd}" in
         amazeing)
-            opts="-C -q -h -V --colors --quiet --help --version build solve generate report export list theme-preview help"
+            opts="-C -q -h -V --colors --quiet --help --version build solve generate report export list theme-preview shape-preview maze-preview help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -319,7 +331,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__help)
-            opts="build solve generate report export list theme-preview help"
+            opts="build solve generate report export list theme-preview shape-preview maze-preview help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -402,7 +414,35 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
+        amazeing__subcmd__help__subcmd__maze__subcmd__preview)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
         amazeing__subcmd__help__subcmd__report)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        amazeing__subcmd__help__subcmd__shape__subcmd__preview)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
@@ -466,6 +506,36 @@ _amazeing() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
+        amazeing__subcmd__maze__subcmd__preview)
+            opts="-o -C -q -h --output --here --colors --quiet --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --output)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                -o)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --colors)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                -C)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
         amazeing__subcmd__report)
             opts="-C -q -h --start --goal --solver --heuristic --json --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
@@ -487,6 +557,36 @@ _amazeing() {
                     ;;
                 --heuristic)
                     COMPREPLY=($(compgen -W "manhattan euclidean chebyshev octile hex dijkstra geometric auto landmarks" -- "${cur}"))
+                    return 0
+                    ;;
+                --colors)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                -C)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        amazeing__subcmd__shape__subcmd__preview)
+            opts="-o -C -q -h --output --here --colors --quiet --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --output)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                -o)
+                    COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
                 --colors)

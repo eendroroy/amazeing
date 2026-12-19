@@ -5,6 +5,10 @@ cov-html = "llvm-cov --html"
 cov-lcov = "llvm-cov --lcov --output-path lcov.info"
 # Draws docs/themes/<name_key>.svg for every built-in theme, or for the scheme file given.
 themes = "run --quiet --release -- theme-preview"
+# Draws docs/shapes/<slug>.svg for every cell shape.
+shapes = "run --quiet --release -- shape-preview"
+# Draws docs/mazes/<name>.svg for every built-in sample maze.
+mazes = "run --quiet --release -- maze-preview"
 # Derives every built-in theme's colours from assets/rule/theme.toml; prints them, `--write` saves them.
 colours = "run --quiet --release -p scripts --bin theme-colours --"
 # Runs the CI checks locally (scripts/src/bin/check-ci.rs); `--fast` skips the tests and the benchmark run.

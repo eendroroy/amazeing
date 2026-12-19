@@ -2,6 +2,16 @@
 
 What changed in each version of Amazeing, newest first.
 
+## Unreleased
+
+### Added
+
+- **Shapes guide**: a new page, `docs/shapes.md`, shows every cell shape with a picture of a small maze in it.
+- **Shape pictures from the command line**: `amazeing shape-preview` draws a picture of every shape, or of one,
+  as SVG.
+- **Maze pictures from the command line**: `amazeing maze-preview` draws a picture of every sample maze, solved,
+  or of a maze file of yours, as SVG. The sample maze guide says how to draw them all.
+
 ## 0.15.2
 
 ### Changed

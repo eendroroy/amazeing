@@ -1,0 +1,203 @@
+# Shapes
+
+A shape is the form of a maze's cells. Amazeing has 24 shapes in five families: 5 Regular, 4 Bricks and weaves,
+6 Tilings, 6 Pentagons and duals and 3 Round and irregular. On the command line the default is `square`.
+
+## Choosing a shape
+
+- **In the app:** choose a **Shape** on Build ([app guide](gui.md)).
+- **From the command line:** `--shape <NAME>` on `build` and `generate`, with the names below.
+  `amazeing list shapes` lists them with their family.
+
+  ```sh
+  amazeing generate --shape cairo --rows 20 --cols 20 -o cairo.maze
+  ```
+
+Some options work on some shapes only:
+
+- **Wrap** (cylinder or torus): square, hexagon and triangle.
+- **Floors**: flat square and hexagon grids.
+- **Weave**: flat square grids.
+
+## The shapes
+
+Each picture is a 10 by 10 maze in the shape, made by depth-first search, with the route between its two farthest
+ends drawn in. The pictures come from `amazeing shape-preview` (`cargo shapes` in the repository).
+
+### Regular
+
+One or two regular polygons, every cell alike or nearly.
+
+#### `triangle`
+
+Equilateral triangles, pointing up and down in turn. Each cell has 3 neighbours.
+
+![triangle](shapes/triangle.svg)
+
+#### `square`
+
+The classic grid. Each cell has 4 neighbours.
+
+![square](shapes/square.svg)
+
+#### `rhombus`
+
+Squares turned on their corners, in diamond rows. Each cell has 4 neighbours.
+
+![rhombus](shapes/rhombus.svg)
+
+#### `hexagon`
+
+Hexagons in offset rows. Each cell has 6 neighbours.
+
+![hexagon](shapes/hexagon.svg)
+
+#### `octagon-square`
+
+Octagons with small squares in the gaps between them (the truncated square tiling). An octagon has 8 neighbours,
+a square 4.
+
+![octagon-square](shapes/octagon-square.svg)
+
+### Bricks and weaves
+
+Rectangles and squares laid like bricks, tiles or cloth.
+
+#### `brick`
+
+Rectangles in rows, each row shifted half a brick. Each cell has 6 neighbours.
+
+![brick](shapes/brick.svg)
+
+#### `herringbone`
+
+Rectangles laid at right angles in a zigzag, as in a wood floor. Each cell has 6 neighbours.
+
+![herringbone](shapes/herringbone.svg)
+
+#### `pythagorean`
+
+Large and small squares, each small square held between four large ones.
+
+![pythagorean](shapes/pythagorean.svg)
+
+#### `basketweave`
+
+Pairs of rectangles, the pairs turning a quarter turn from one to the next, as in woven cane.
+
+![basketweave](shapes/basketweave.svg)
+
+### Tilings
+
+Mixes of regular polygons that meet the same way at every corner.
+
+#### `elongated-triangular`
+
+Rows of squares between rows of triangles.
+
+![elongated-triangular](shapes/elongated-triangular.svg)
+
+#### `trihexagonal`
+
+Hexagons, each ringed by triangles that join it to the next.
+
+![trihexagonal](shapes/trihexagonal.svg)
+
+#### `snub-square`
+
+Squares at two angles, with triangles between them.
+
+![snub-square](shapes/snub-square.svg)
+
+#### `rhombitrihexagonal`
+
+Hexagons, squares and triangles.
+
+![rhombitrihexagonal](shapes/rhombitrihexagonal.svg)
+
+#### `snub-hexagonal`
+
+Hexagons, each in a pinwheel of triangles.
+
+![snub-hexagonal](shapes/snub-hexagonal.svg)
+
+#### `truncated-trihexagonal`
+
+Dodecagons (12 sides), hexagons and squares: the shape with the largest cells.
+
+![truncated-trihexagonal](shapes/truncated-trihexagonal.svg)
+
+### Pentagons and duals
+
+Pentagons, kites and triangles: the tilings made by swapping the faces and corners of the ones above.
+
+#### `cairo`
+
+Pentagons, four to a cross, like the street tiles of Cairo.
+
+![cairo](shapes/cairo.svg)
+
+#### `floret-pentagonal`
+
+Pentagons in six-petalled flowers.
+
+![floret-pentagonal](shapes/floret-pentagonal.svg)
+
+#### `deltoidal`
+
+Kites, six meeting in each hexagon.
+
+![deltoidal](shapes/deltoidal.svg)
+
+#### `tetrakis-square`
+
+Squares, each cut corner to corner into four right triangles.
+
+![tetrakis-square](shapes/tetrakis-square.svg)
+
+#### `prismatic-pentagonal`
+
+House-shaped pentagons in rows, the rows pointing up and down in turn.
+
+![prismatic-pentagonal](shapes/prismatic-pentagonal.svg)
+
+#### `kisrhombille`
+
+Right triangles, twelve to each hexagon, fanning out from its centre.
+
+![kisrhombille](shapes/kisrhombille.svg)
+
+### Round and irregular
+
+Shapes that are not a repeating grid.
+
+#### `circular`
+
+A centre cell inside rings of wedge-shaped cells; a ring doubles its cells once they grow too wide. Rows are rings,
+counted from the centre, and columns go clockwise from twelve o'clock.
+
+![circular](shapes/circular.svg)
+
+#### `voronoi`
+
+Irregular cells, each the area nearest one of a set of scattered points. The seed places the points, so the same
+seed gives the same cells.
+
+![voronoi](shapes/voronoi.svg)
+
+#### `penrose`
+
+Thick and thin rhombi that cover the plane without ever repeating.
+
+![penrose](shapes/penrose.svg)
+
+## Redrawing the pictures
+
+```sh
+cargo shapes                                     # every shape -> docs/shapes/<name>.svg
+amazeing shape-preview cairo --here              # -> ./cairo.svg
+amazeing -C assets/theme/paper-day.toml shape-preview -o out/shapes
+```
+
+The pictures use the default theme, or the one given with `--colors`. The maze, its size and its seed are fixed, so
+a shape draws the same picture until its geometry changes.

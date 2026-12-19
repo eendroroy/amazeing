@@ -33,6 +33,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
             cand list 'List the shapes, generators, solvers or themes, with what each is'
             cand theme-preview 'Draw a theme preview as SVG, without opening a window'
+            cand shape-preview 'Draw a shape preview as SVG, without opening a window'
+            cand maze-preview 'Draw a maze preview as SVG, without opening a window'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;build'= {
@@ -151,6 +153,28 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -h 'Print help'
             cand --help 'Print help'
         }
+        &'amazeing;shape-preview'= {
+            cand -o 'With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]'
+            cand --output 'With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand --here 'Write into the current folder instead'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
+            cand -h 'Print help'
+            cand --help 'Print help'
+        }
+        &'amazeing;maze-preview'= {
+            cand -o 'With MAZE, the SVG to write; without it, the folder [default: docs/mazes]'
+            cand --output 'With MAZE, the SVG to write; without it, the folder [default: docs/mazes]'
+            cand -C 'Color file (.toml) path'
+            cand --colors 'Color file (.toml) path'
+            cand --here 'Write into the current folder instead'
+            cand -q 'Print no notes, and no seed after `generate`; errors still show'
+            cand --quiet 'Print no notes, and no seed after `generate`; errors still show'
+            cand -h 'Print help'
+            cand --help 'Print help'
+        }
         &'amazeing;help'= {
             cand build 'Open the window on Build'
             cand solve 'Open the window on Solve'
@@ -159,6 +183,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
             cand list 'List the shapes, generators, solvers or themes, with what each is'
             cand theme-preview 'Draw a theme preview as SVG, without opening a window'
+            cand shape-preview 'Draw a shape preview as SVG, without opening a window'
+            cand maze-preview 'Draw a maze preview as SVG, without opening a window'
             cand help 'Print this message or the help of the given subcommand(s)'
         }
         &'amazeing;help;build'= {
@@ -174,6 +200,10 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;help;list'= {
         }
         &'amazeing;help;theme-preview'= {
+        }
+        &'amazeing;help;shape-preview'= {
+        }
+        &'amazeing;help;maze-preview'= {
         }
         &'amazeing;help;help'= {
         }

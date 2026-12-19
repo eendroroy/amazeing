@@ -20,6 +20,8 @@ amazeing [OPTIONS] <COMMAND>
 | `export` | no | Draw a maze as SVG, PNG or GIF |
 | `list` | no | List the shapes, generators, solvers or themes, with what each is |
 | `theme-preview` | no | Draw a theme preview as SVG |
+| `shape-preview` | no | Draw a shape preview as SVG |
+| `maze-preview` | no | Draw a maze preview as SVG |
 | `help` | no | Show help; `amazeing <command> --help` also works |
 
 `-h`/`--help` and `-V`/`--version` are also available.
@@ -189,6 +191,42 @@ amazeing theme-preview my.toml --here                # -> ./my.svg
 amazeing theme-preview my.toml -o previews/mine.svg
 ```
 
+## `shape-preview`
+
+Draws a shape preview as SVG: a 10 by 10 maze in the shape, made by depth-first search from a fixed seed, with the
+route between its farthest ends, in the `--colors` theme or the default one. Prints each file written. The pictures in
+[Shapes](shapes.md) come from it.
+
+| Option | Meaning |
+|---|---|
+| `SHAPE` | A shape to preview, as `--shape` takes it; without it, every shape |
+| `-o`, `--output <PATH>` | With `SHAPE`, the SVG to write; without it, the folder. Default: `docs/shapes/` |
+| `--here` | Write into the current folder instead; not with `--output` |
+
+```sh
+amazeing shape-preview                     # every shape -> docs/shapes/<name>.svg
+amazeing shape-preview cairo --here        # -> ./cairo.svg
+amazeing shape-preview hexagon -o hex.svg
+```
+
+## `maze-preview`
+
+Draws a maze preview as SVG: the maze solved by breadth-first search from its first open cell to its last, in the
+`--colors` theme or the default one, with thin walls and the cells of each colour merged so large mazes stay small. Prints each file written. [Sample mazes](mazes.md#pictures) says how to
+draw every sample.
+
+| Option | Meaning |
+|---|---|
+| `MAZE` | A maze file, or a built-in sample by name, with or without `.maze`; without it, every built-in sample |
+| `-o`, `--output <PATH>` | With `MAZE`, the SVG to write; without it, the folder. Default: `docs/mazes/` |
+| `--here` | Write into the current folder instead; not with `--output` |
+
+```sh
+amazeing maze-preview                                  # every sample -> docs/mazes/<name>.svg
+amazeing maze-preview demo-square-spiral-10x10 --here  # -> ./demo-square-spiral-10x10.svg
+amazeing maze-preview my.maze -o my.svg
+```
+
 ## `export`
 
 Draws a maze as a picture. The extension of `--output` picks the format: `.svg` (also a name without one), `.png`,
@@ -284,7 +322,7 @@ square
 ```
 
 `assets/maze` holds ready-made mazes of every size and most shapes, the ones the app has built in;
-[docs/maze.md](maze.md) gives a start and goal for each.
+[docs/mazes.md](mazes.md) gives a start and goal for each.
 
 ## Colour scheme files
 

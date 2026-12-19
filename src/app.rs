@@ -9,11 +9,15 @@ mod generate;
 #[cfg(not(target_arch = "wasm32"))]
 mod list;
 #[cfg(not(target_arch = "wasm32"))]
+mod maze_preview;
+#[cfg(not(target_arch = "wasm32"))]
 mod pdf;
 #[cfg(not(target_arch = "wasm32"))]
 mod preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod report;
+#[cfg(not(target_arch = "wasm32"))]
+mod shape_preview;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod sheet;
 #[cfg(not(target_arch = "wasm32"))]
@@ -43,6 +47,8 @@ pub fn run() {
         Some(ArgCommand::Export(command)) => export::run(&args, command),
         Some(ArgCommand::List(command)) => list::run(command),
         Some(ArgCommand::ThemePreview(command)) => preview::run(command),
+        Some(ArgCommand::ShapePreview(command)) => shape_preview::run(&args, command),
+        Some(ArgCommand::MazePreview(command)) => maze_preview::run(&args, command),
         None => window::open(&args),
     }
 }

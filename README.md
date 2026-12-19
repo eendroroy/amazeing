@@ -189,10 +189,11 @@ See [Themes](docs/themes.md) for every theme and the scheme file format.
 | [App guide](docs/gui.md) | Building, drawing, solving, comparing, effects, exporting and shortcuts |
 | [Command line guide](docs/cli.md) | Every command and option, maze and colour scheme files, shell completions |
 | [Algorithms](docs/algorithms.md) | Every generator, solver and heuristic |
+| [Shapes](docs/shapes.md) | Every cell shape, with a picture of each |
 | [Themes](docs/themes.md) | The built-in themes, the scheme format and the contrast rules |
 | [Browser version](docs/web.md) | Building it and how it differs from the desktop |
 | [Weighted terrain](docs/terrain.md) | How mud and water work |
-| [Sample mazes](docs/maze.md) | The mazes built into the app |
+| [Sample mazes](docs/mazes.md) | The mazes built into the app |
 | [Specifications](docs/specs/README.md) | Requirements, user journeys and user stories |
 | [Developer guide](docs/development.md) | Code layout, checks, benchmarks, and adding algorithms, themes and samples |
 | [Changelog](CHANGELOG.md) | What changed in each release |

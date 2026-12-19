@@ -56,6 +56,18 @@ The start and goal are open cells far apart; `amazeing solve FILE --start S --go
 On `medium-square-terrain-71x71`, BFS finds the fewest cells (route cost 367) and Dijkstra the cheapest route
 (cost 327).
 
+## Pictures
+
+To draw every sample solved from its start to its goal, as SVG in `docs/mazes/` (not kept in the repository), run
+from the repository's root:
+
+```sh
+cargo mazes
+```
+
+or, with amazeing installed, `amazeing maze-preview`. See [`maze-preview`](cli.md#maze-preview) for one maze or
+another folder.
+
 ## Large mazes (`contrib/maze/`)
 
 Mazes over 15,000 open cells, kept for performance checks. They are not built in and are left out of the published

@@ -408,3 +408,62 @@ fn theme_preview_draws_every_built_in_theme_or_one_file() {
         assert!(!out.stderr.is_empty(), "{refused:?}");
     }
 }
+
+#[test]
+fn shape_preview_draws_every_shape_or_one() {
+    let folder = Folder::new("shape-preview");
+    let all = folder.run(&["shape-preview", "-o", "shapes"]);
+    assert!(all.status.success());
+    let written: Vec<String> = text(&all.stdout).lines().map(str::to_owned).collect();
+    assert_eq!(written.len(), 24);
+    assert!(written.iter().all(|path| path.starts_with("shapes/") && path.ends_with(".svg")));
+    assert!(folder.read("shapes/cairo.svg").starts_with("<svg"));
+
+    let one = folder.run(&["shape-preview", "hexagon"]);
+    assert_eq!(text(&one.stdout).trim(), "docs/shapes/hexagon.svg");
+    assert!(folder.run(&["shape-preview", "penrose", "--here"]).status.success());
+    assert!(folder.read("penrose.svg").starts_with("<svg"));
+    // The same shape draws the same picture every time.
+    assert!(folder.run(&["shape-preview", "hexagon", "-o", "again.svg"]).status.success());
+    assert_eq!(folder.read("again.svg"), folder.read("docs/shapes/hexagon.svg"));
+
+    for refused in [&["shape-preview", "blob"][..], &["shape-preview", "--here", "-o", "x.svg"]] {
+        let out = folder.run(refused);
+        assert_eq!(out.status.code(), Some(2), "{refused:?}");
+    }
+}
+
+#[test]
+fn maze_preview_draws_every_sample_or_one_maze() {
+    let folder = Folder::new("maze-preview");
+    let all = folder.run(&["maze-preview", "-o", "mazes"]);
+    assert!(all.status.success());
+    let written: Vec<String> = text(&all.stdout).lines().map(str::to_owned).collect();
+    assert!(written.len() > 20);
+    assert!(written.iter().all(|path| path.starts_with("mazes/") && path.ends_with(".svg")));
+    assert!(folder.read("mazes/demo-square-ring-5x5.svg").starts_with("<svg"));
+
+    // A sample by name, with or without `.maze`, and a file of one's own.
+    let one = folder.run(&["maze-preview", "demo-square-spiral-10x10"]);
+    assert_eq!(text(&one.stdout).trim(), "docs/mazes/demo-square-spiral-10x10.svg");
+    assert!(
+        folder
+            .run(&["maze-preview", "demo-square-ring-5x5.maze", "--here"])
+            .status
+            .success()
+    );
+    let sample = folder.read("demo-square-ring-5x5.svg");
+    assert_eq!(sample, folder.read("mazes/demo-square-ring-5x5.svg"));
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/maze/demo-square-ring-5x5.maze"),
+        folder.0.join("mine.maze"),
+    )
+    .unwrap();
+    assert!(folder.run(&["maze-preview", "mine.maze", "-o", "a/b.svg"]).status.success());
+    assert!(folder.read("a/b.svg").starts_with("<svg"));
+
+    for refused in [&["maze-preview", "missing"][..], &["maze-preview", "x.maze", "--here", "-o", "x.svg"]] {
+        let out = folder.run(refused);
+        assert_eq!(out.status.code(), Some(2), "{refused:?}");
+    }
+}

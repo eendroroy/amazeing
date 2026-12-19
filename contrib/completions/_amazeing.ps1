@@ -36,6 +36,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG or GIF, without opening a window')
             [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List the shapes, generators, solvers or themes, with what each is')
             [CompletionResult]::new('theme-preview', 'theme-preview', [CompletionResultType]::ParameterValue, 'Draw a theme preview as SVG, without opening a window')
+            [CompletionResult]::new('shape-preview', 'shape-preview', [CompletionResultType]::ParameterValue, 'Draw a shape preview as SVG, without opening a window')
+            [CompletionResult]::new('maze-preview', 'maze-preview', [CompletionResultType]::ParameterValue, 'Draw a maze preview as SVG, without opening a window')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -162,6 +164,30 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
             break
         }
+        'amazeing;shape-preview' {
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--here', '--here', [CompletionResultType]::ParameterName, 'Write into the current folder instead')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+            break
+        }
+        'amazeing;maze-preview' {
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'With MAZE, the SVG to write; without it, the folder [default: docs/mazes]')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'With MAZE, the SVG to write; without it, the folder [default: docs/mazes]')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
+            [CompletionResult]::new('--here', '--here', [CompletionResultType]::ParameterName, 'Write into the current folder instead')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+            break
+        }
         'amazeing;help' {
             [CompletionResult]::new('build', 'build', [CompletionResultType]::ParameterValue, 'Open the window on Build')
             [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Open the window on Solve')
@@ -170,6 +196,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG or GIF, without opening a window')
             [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List the shapes, generators, solvers or themes, with what each is')
             [CompletionResult]::new('theme-preview', 'theme-preview', [CompletionResultType]::ParameterValue, 'Draw a theme preview as SVG, without opening a window')
+            [CompletionResult]::new('shape-preview', 'shape-preview', [CompletionResultType]::ParameterValue, 'Draw a shape preview as SVG, without opening a window')
+            [CompletionResult]::new('maze-preview', 'maze-preview', [CompletionResultType]::ParameterValue, 'Draw a maze preview as SVG, without opening a window')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -192,6 +220,12 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;help;theme-preview' {
+            break
+        }
+        'amazeing;help;shape-preview' {
+            break
+        }
+        'amazeing;help;maze-preview' {
             break
         }
         'amazeing;help;help' {
