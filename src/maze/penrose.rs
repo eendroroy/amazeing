@@ -1,4 +1,4 @@
-//! The Penrose layout of thick and thin rhombi, which never repeats.
+//! The Penrose layout of thick and thin rhombi, which has no repeating period.
 //!
 //! A wheel of ten triangles is split by the golden ratio until its triangles have unit rhombus
 //! edges, and the pairs that share a base are joined. The rhombi wholly inside the area are kept.

@@ -1,11 +1,34 @@
-.idea
-/target
+# Build output
+/target/
+/web/dist/
 Cargo.lock
+
+# Coverage
+lcov.info
+
+# Scratch space (the folder itself is kept)
 /tmp/**
 !/tmp/.keep
-/web/dist/
-/.claude/
-lcov.info
-/graphify-out/
-/plan/
+
+# Generated docs (drawn by `cargo mazes`)
 /docs/mazes/
+
+# Local plans and knowledge graph
+/plan/*
+!/plan/.keep
+/graphify-out/
+
+# AI coding agents' local state
+/.aider*
+/.claude/
+/.codex/
+/.continue/
+/.cursor/
+/.gemini/
+/.windsurf/
+/.zed/
+
+# Editors and OS
+/.idea/
+/.vscode/
+.DS_Store

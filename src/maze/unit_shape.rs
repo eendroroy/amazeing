@@ -31,7 +31,7 @@ pub enum UnitShape {
     Basketweave,
     /// Irregular cells around scattered points, placed by the seed; see [`crate::maze::voronoi`].
     Voronoi(u32),
-    /// Rhombi that never repeat; see [`crate::maze::penrose`].
+    /// Rhombi in a tiling with no repeating period; see [`crate::maze::penrose`].
     Penrose,
 }
 

@@ -187,7 +187,8 @@ seed gives the same cells.
 
 #### `penrose`
 
-Thick and thin rhombi that cover the plane without ever repeating.
+Thick and thin rhombi that cover the plane with no repeating period: no shift of the whole tiling lands it on itself,
+though small patches of it recur throughout.
 
 ![penrose](shapes/penrose.svg)
 
