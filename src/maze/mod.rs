@@ -1,3 +1,4 @@
+pub mod ammann_beenker;
 pub mod automaton;
 pub mod circular;
 pub mod constants;

@@ -224,7 +224,10 @@ fn gif_zoom(maze: &Maze) -> f32 {
     let ((width, height), _) = crate::geometry::cell_layout(maze.unit_shape, 1, 1, 1.0);
     let side = match maze.unit_shape {
         // These are not a cell's size times the number of cells.
-        crate::maze::UnitShape::Circular | crate::maze::UnitShape::Voronoi(_) | crate::maze::UnitShape::Penrose => {
+        crate::maze::UnitShape::Circular
+        | crate::maze::UnitShape::Voronoi(_)
+        | crate::maze::UnitShape::Penrose
+        | crate::maze::UnitShape::AmmannBeenker => {
             let (width, height) = crate::geometry::factory_for(maze.unit_shape, 1.0).wh_for(maze.rows(), maze.cols());
             width.max(height) as f32
         }

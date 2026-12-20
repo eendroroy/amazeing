@@ -222,7 +222,7 @@ mod tests {
         let scheme = ColorScheme::default();
         for shape in UnitShape::ALL {
             // A small Penrose grid is mostly void places; it is covered by its own tests.
-            if shape == UnitShape::Penrose {
+            if matches!(shape, UnitShape::Penrose | UnitShape::AmmannBeenker) {
                 continue;
             }
             let mut maze = Maze::new(shape, 5, 6, OPEN);

@@ -6,6 +6,7 @@ What changed in each version of Amazeing, newest first.
 
 ### Added
 
+- **Ammann–Beenker shape**: a deterministic aperiodic tiling of squares and 45° rhombi.
 - **Shapes guide**: a new page, `docs/shapes.md`, shows every cell shape with a picture of a small maze in it.
 - **Shape pictures from the command line**: `amazeing shape-preview` draws a picture of every shape, or of one,
   as SVG.

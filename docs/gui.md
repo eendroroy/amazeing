@@ -88,8 +88,8 @@ presets and recording file names keep too.
    canvas; it works on every shape but the circle, which keeps its outline, so Fill is off for it. The grid shown at start is already filled this way. A
    `circular` grid is rings around a centre cell, about as many cells across as the smaller of the
    rows and columns; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
-   seed**, which moves its cells. A `penrose` grid is a ragged patch of rhombi; it
-   gets a little over twice the columns, to cover the same area.
+   seed**, which moves its cells. `penrose` and `ammann-beenker` grids are non-repeating patches of tiles; they
+   get more columns to cover the same area, with void slots between cells.
    **Wrap** joins the grid's edges for square, hexagon and triangle grids: **Cylinder** joins left and right,
    **Torus** all four, so passages leave one edge and come back at the other ([wrapped grids](algorithms.md#wrapped-grids)).
    Each passage across an edge has a short coloured bar on both sides; the two bars of one colour are its two ends.

@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes the product as of version 0.15.2 in the [changelog](../../CHANGELOG.md). The
+requirements). It describes version 0.15.2 and the unreleased work listed in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -37,7 +37,7 @@ line tool and a Rust library.
 | Term | Meaning |
 |---|---|
 | Cell | One tile of the grid. It is open (a passage) or blocked (a wall). |
-| Shape | The tiling of the grid. Supported shapes are `triangle`, `square`, `rhombus`, `hexagon`, `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi` and `penrose`. |
+| Shape | The tiling of the grid. Supported shapes are `triangle`, `square`, `rhombus`, `hexagon`, `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi`, `penrose` and `ammann-beenker`. |
 | Generator | An algorithm that opens cells to make a maze. |
 | Solver | An algorithm that finds a route from the start to the goal. |
 | Heuristic | An estimate of the distance left, used by some solvers and generators. |
@@ -53,7 +53,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-MOD-1 | A maze is a grid of cells. Walls are blocked cells, not edges between cells. | Must | T |
-| FR-MOD-2 | The app supports every shape listed in the [command line guide](../cli.md#maze-files): `triangle`, `square`, `rhombus`, `hexagon`, `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi` and `penrose`. | Must | T |
+| FR-MOD-2 | The app supports every shape listed in the [command line guide](../cli.md#maze-files): `triangle`, `square`, `rhombus`, `hexagon`, `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi`, `penrose` and `ammann-beenker`. | Must | T |
 | FR-MOD-3 | Each cell's neighbours depend on the grid's shape. | Must | T |
 | FR-MOD-4 | A maze is saved as a plain text file. Its first line names the shape; `name=value` settings may follow. | Must | T |
 | FR-MOD-5 | Files without terrain load and save exactly as before terrain existed. | Must | T |
@@ -63,6 +63,7 @@ line tool and a Rust library.
 | FR-MOD-9 | Square, hexagon and triangle grids may wrap: `wrap=horizontal` joins the left and right edges (a cylinder), `wrap=both` all four (a torus). Neighbours cross the joined edges; a flat grid keeps its neighbours in the same order, so seeds keep their mazes. A file whose `wrap=` is unknown or does not fit its shape and size opens flat. | Should | T |
 | FR-MOD-10 | Square flat grids may weave: a bridge cell carries one straight passage over, and a tunnel under it joins the cells on its two other sides as one step. Every step a solver, player or effect takes goes through tunnels, never from a bridge into its tunnel. A bridge stands while its cell is open. The maze file keeps bridges as `weave=row,col` plus `a` or `d`, split by `/`; old files open unchanged, and bridges that do not fit are left out. | Should | T |
 | FR-MOD-11 | Flat square and hexagon grids may have 2 to 8 floors: equal mazes stacked top to bottom in one grid, split by a row outside the maze. A stair joins a cell to the cell at the same place on the next floor as one step, while both are open; every step a solver, player or effect takes goes up and down stairs. The maze file keeps `floors=N` and `stairs=row,col` split by `/`; old files open unchanged, and floors or stairs that do not fit count as one floor or are left out. | Could | T |
+| FR-MOD-12 | `penrose` and `ammann-beenker` use deterministic finite patches of non-repeating tilings. Their cells are neighbors across shared tile edges, and their shape ids are preserved in maze files and codes. | Must | T, M |
 
 ### 3.2 Building mazes
 

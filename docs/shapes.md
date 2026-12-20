@@ -1,7 +1,7 @@
 # Shapes
 
-A shape is the form of a maze's cells. Amazeing has 24 shapes in five families: 5 Regular, 4 Bricks and weaves,
-6 Tilings, 6 Pentagons and duals and 3 Round and irregular. On the command line the default is `square`.
+A shape is the form of a maze's cells. Amazeing has 25 shapes in five families: 5 Regular, 4 Bricks and weaves,
+6 Tilings, 6 Pentagons and duals and 4 Round and irregular. On the command line the default is `square`.
 
 ## Choosing a shape
 
@@ -191,6 +191,13 @@ Thick and thin rhombi that cover the plane with no repeating period: no shift of
 though small patches of it recur throughout.
 
 ![penrose](shapes/penrose.svg)
+
+#### `ammann-beenker`
+
+Squares and 45° rhombi form an eightfold aperiodic tiling. Its pattern does not repeat, and its mixture of tile shapes
+gives it a different maze-cell graph from Penrose.
+
+![ammann-beenker](shapes/ammann-beenker.svg)
 
 ## Redrawing the pictures
 

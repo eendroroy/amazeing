@@ -268,9 +268,9 @@ fn a_star_walks_straight_across_open_ground_with_an_exact_heuristic() {
 fn auto_is_exact_on_open_grids_of_repeating_shapes() {
     use crate::maze::Topology;
     use crate::maze::heuristics::Heuristic;
-    let repeating = UnitShape::ALL
-        .into_iter()
-        .filter(|shape| !matches!(shape, UnitShape::Circular | UnitShape::Voronoi(_) | UnitShape::Penrose));
+    let repeating = UnitShape::ALL.into_iter().filter(|shape| {
+        !matches!(shape, UnitShape::Circular | UnitShape::Voronoi(_) | UnitShape::Penrose | UnitShape::AmmannBeenker)
+    });
     for shape in repeating {
         let (rows, cols) = (16, 21);
         let maze = Maze::new(shape, rows, cols, OPEN);

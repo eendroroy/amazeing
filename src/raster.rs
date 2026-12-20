@@ -293,7 +293,7 @@ mod tests {
     fn every_shape_paints_its_cells() {
         for shape in UnitShape::ALL {
             // A small Penrose grid is mostly void places; it is covered by its own tests.
-            if shape == UnitShape::Penrose {
+            if matches!(shape, UnitShape::Penrose | UnitShape::AmmannBeenker) {
                 continue;
             }
             let painter = Painter::new(shape, 5, 5, 1.0).unwrap();
@@ -318,7 +318,11 @@ mod tests {
             .into_iter()
             .flat_map(|shape| [0.5, 1.0, 1.7].map(|zoom| (shape, zoom)))
         {
-            let (rows, cols) = if shape == UnitShape::Penrose { (14, 14) } else { (8, 9) };
+            let (rows, cols) = if matches!(shape, UnitShape::Penrose | UnitShape::AmmannBeenker) {
+                (14, 14)
+            } else {
+                (8, 9)
+            };
             let maze = Maze::new(shape, rows, cols, OPEN);
             let picture = Painter::new(shape, rows, cols, zoom)
                 .unwrap()

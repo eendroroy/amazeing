@@ -279,7 +279,7 @@ mod tests {
     /// Shapes and sizes big enough to have cells with a full set of neighbours.
     fn grids() -> impl Iterator<Item = Maze> {
         UnitShape::ALL.into_iter().map(|shape| match shape {
-            UnitShape::Penrose => Maze::new(shape, 14, 14, OPEN),
+            UnitShape::Penrose | UnitShape::AmmannBeenker => Maze::new(shape, 14, 14, OPEN),
             _ => Maze::new(shape, 8, 9, OPEN),
         })
     }

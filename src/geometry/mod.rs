@@ -1,5 +1,6 @@
 //! Cell layout for every unit shape, as plain points independent of any renderer.
 
+mod ammann_beenker;
 mod brick;
 pub(crate) mod centres;
 mod circular;
@@ -16,6 +17,7 @@ mod triangle;
 mod voronoi;
 pub(crate) mod walls;
 
+pub(crate) use ammann_beenker::AmmannBeenkerFactory;
 pub(crate) use brick::BrickUnitShapeFactory;
 pub(crate) use circular::CircularFactory;
 pub(crate) use herringbone::HerringboneUnitShapeFactory;
@@ -120,6 +122,7 @@ pub(crate) fn factory_for(unit_shape: UnitShape, zoom: f32) -> Box<dyn UnitShape
         return Box::new(TiledFactory::of(tiling, zoom));
     }
     match unit_shape {
+        UnitShape::AmmannBeenker => Box::new(AmmannBeenkerFactory::new(zoom)),
         UnitShape::Triangle => Box::new(TriangleUnitShapeFactory::new(zoom)),
         UnitShape::Square => Box::new(SquareUnitShapeFactory::new(zoom)),
         UnitShape::Rhombus => Box::new(RhombusUnitShapeFactory::new(zoom)),
@@ -179,7 +182,10 @@ mod tests {
                 assert!(width > 0 && height > 0, "{case}");
                 assert_eq!(cells.len(), rows * cols, "{case}");
                 // The irregular grids leave some places without a cell.
-                let irregular = matches!(shape, UnitShape::Circular | UnitShape::Penrose | UnitShape::Voronoi(_));
+                let irregular = matches!(
+                    shape,
+                    UnitShape::AmmannBeenker | UnitShape::Circular | UnitShape::Penrose | UnitShape::Voronoi(_)
+                );
                 assert!(irregular || cells.iter().all(|corners| !corners.is_empty()), "{case}");
                 for (index, corners) in cells.iter().enumerate() {
                     if corners.is_empty() {

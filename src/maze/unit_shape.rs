@@ -33,6 +33,8 @@ pub enum UnitShape {
     Voronoi(u32),
     /// Rhombi in a tiling with no repeating period; see [`crate::maze::penrose`].
     Penrose,
+    /// Squares and 45° rhombi in an eightfold aperiodic tiling.
+    AmmannBeenker,
 }
 
 /// A stable identifier for each shape family shown in pickers and docs.
@@ -92,10 +94,11 @@ pub enum UnitShapeKind {
     Basketweave,
     Voronoi,
     Penrose,
+    AmmannBeenker,
 }
 
 impl UnitShapeKind {
-    pub const ALL: [UnitShapeKind; 24] = [
+    pub const ALL: [UnitShapeKind; 25] = [
         UnitShapeKind::Triangle,
         UnitShapeKind::Square,
         UnitShapeKind::Rhombus,
@@ -120,6 +123,7 @@ impl UnitShapeKind {
         UnitShapeKind::Basketweave,
         UnitShapeKind::Voronoi,
         UnitShapeKind::Penrose,
+        UnitShapeKind::AmmannBeenker,
     ];
 
     pub const fn as_shape(self) -> UnitShape {
@@ -148,6 +152,7 @@ impl UnitShapeKind {
             UnitShapeKind::Basketweave => UnitShape::Basketweave,
             UnitShapeKind::Voronoi => UnitShape::Voronoi(0),
             UnitShapeKind::Penrose => UnitShape::Penrose,
+            UnitShapeKind::AmmannBeenker => UnitShape::AmmannBeenker,
         }
     }
 }
@@ -174,7 +179,7 @@ impl ShapeSpec {
 
 impl UnitShape {
     /// Every supported shape, for iteration in tests and tooling.
-    pub const ALL: [UnitShape; 24] = [
+    pub const ALL: [UnitShape; 25] = [
         UnitShape::Triangle,
         UnitShape::Square,
         UnitShape::Rhombus,
@@ -199,6 +204,7 @@ impl UnitShape {
         UnitShape::Basketweave,
         UnitShape::Voronoi(0),
         UnitShape::Penrose,
+        UnitShape::AmmannBeenker,
     ];
 
     pub const fn kind(self) -> UnitShapeKind {
@@ -227,6 +233,7 @@ impl UnitShape {
             UnitShape::Basketweave => UnitShapeKind::Basketweave,
             UnitShape::Voronoi(_) => UnitShapeKind::Voronoi,
             UnitShape::Penrose => UnitShapeKind::Penrose,
+            UnitShape::AmmannBeenker => UnitShapeKind::AmmannBeenker,
         }
     }
 
@@ -270,7 +277,7 @@ impl UnitShape {
             UnitShape::Rhombus => 4,
             UnitShape::Hexagon | UnitShape::Brick => 6,
             // The rim is no wall here, so a rim cell counts only the neighbours it has.
-            UnitShape::Circular | UnitShape::Voronoi(_) | UnitShape::Penrose => {
+            UnitShape::Circular | UnitShape::Voronoi(_) | UnitShape::Penrose | UnitShape::AmmannBeenker => {
                 node.neighbours_iter(self).count().max(1)
             }
             UnitShape::Herringbone => 6,
@@ -307,6 +314,7 @@ pub const fn shape_spec(kind: UnitShapeKind) -> ShapeSpec {
         Basketweave => ShapeSpec::of(Basketweave, "basketweave", BricksAndWeaves, 3),
         Voronoi => ShapeSpec::of(Voronoi, "voronoi", RoundAndIrregular, 3),
         Penrose => ShapeSpec::of(Penrose, "penrose", RoundAndIrregular, 6),
+        AmmannBeenker => ShapeSpec::of(AmmannBeenker, "ammann-beenker", RoundAndIrregular, 6),
     }
 }
 

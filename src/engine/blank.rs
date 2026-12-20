@@ -1,4 +1,5 @@
 use crate::geometry::{factory_for, perimeter_inset};
+use crate::maze::ammann_beenker::COLUMN as AMMANN_BEENKER_COLUMN;
 use crate::maze::circular::ring_cells;
 use crate::maze::penrose::COLUMN;
 use crate::maze::{BLOCK, Maze, Node, UnitShape, VOID, Wrap};
@@ -11,6 +12,7 @@ pub(crate) fn laid_out(shape: UnitShape, rows: usize, cols: usize) -> (usize, us
         UnitShape::Herringbone => (rows, cols * 2),
         // Columns are narrower than the rows are high.
         UnitShape::Penrose => (rows, (cols as f64 / COLUMN).round() as usize),
+        UnitShape::AmmannBeenker => (rows, (cols as f64 / AMMANN_BEENKER_COLUMN).round() as usize),
         // The shorter side is about the width of the circle, in cells.
         UnitShape::Circular => {
             let rings = (rows.min(cols) / 2 + 1).max(2);

@@ -6,4 +6,5 @@ As a user, I want to save, open and drop maze files, so that I can keep my work.
 
 - Opening a maze switches to **Solve**; saving over another existing file needs a second press.
 - A file, maze code or preset saved by any earlier version opens, and shows the same maze.
-- Requirements: FR-FIL-1, FR-FIL-2, FR-FIL-10, FR-MOD-4.
+- Saving an `ammann-beenker` maze keeps its shape id; reopening the file or code restores that shape.
+- Requirements: FR-FIL-1, FR-FIL-2, FR-FIL-10, FR-MOD-4, FR-MOD-12.

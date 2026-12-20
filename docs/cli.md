@@ -294,13 +294,15 @@ pictures are limited to 40 million pixels.
 A maze is a text file. The first line names the shape: `triangle`, `square`, `rhombus`, `hexagon`,
 `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`,
 `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`,
-`tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi` (with a layout seed, as in `voronoi-42`) or `penrose`. `--shape` takes the same names. In a `circular` file each row is a ring, from the
+`tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi` (with a layout seed, as in `voronoi-42`), `penrose` or `ammann-beenker`. `--shape` takes the same names. In a `circular` file each row is a ring, from the
 centre out, and a column is a place in it, clockwise from the top; places past the end of a ring are `-1`. In a `penrose` file
-each row is a band of the picture, and places without a cell are `-1`.
+each row is a band of the picture, and places without a cell are `-1`. `ammann-beenker` files also use row bands with
+`-1` for void places.
 
 Some shapes have quirks. Files that name `octagon`, a shape through 0.14, open as `square`. `herringbone` counts columns in tile groups of two cells. On the repeating tilings, one block
 of rows and columns holds one repeat of the pattern, so the outline need not be as wide as it is high. `pythagorean`
-and `basketweave` cells that share part of an edge are neighbours. `circular`, `voronoi` and `penrose` do not offer the
+and `basketweave` cells that share part of an edge are neighbours. `circular`, `voronoi`, `penrose` and
+`ammann-beenker` do not offer the
 room-based generators, `cellular` or `mazectric`. The `voronoi` layout seed is separate from the generator's seed.
 
 The first line may carry settings after the name, as `name=value` words; they are kept when the maze is saved.

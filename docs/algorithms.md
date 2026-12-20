@@ -512,7 +512,7 @@ A heuristic estimates the distance left to the destination. It is **safe** when 
 
 | Name | Alias | Estimate | Safe on |
 |---|---|---|---|
-| `auto` (default for solvers) | `a` | The strongest safe estimate for the shape: exact steps on an open grid for every repeating shape, a ring and turning bound on `circular`, and `geometric` on `voronoi` and `penrose` | Every shape |
+| `auto` (default for solvers) | `a` | The strongest safe estimate for the shape: exact steps on an open grid for every repeating shape, a ring and turning bound on `circular`, and `geometric` on `voronoi`, `penrose` and `ammann-beenker` | Every shape |
 | `landmarks` | `l` | The cheapest costs from up to 8 far-apart cells, walls and terrain included, or `auto` where larger | Every shape |
 | `geometric` | `g` | Straight line between cell centres, over the longest step between two neighbours' centres | Every shape |
 | `dijkstra` (default for generators) | `d` | Always zero | Every shape |
@@ -526,7 +526,7 @@ The safe shapes are checked by a test on open grids of several sizes: walls only
 least one step, so a heuristic safe on the open grid is safe in every maze of that shape. On a shape the heuristic is
 not safe on, it may overestimate; it still guides `weighted-a-star` and greedy searches, but a cheapest route is no
 longer promised. On `octagon-square`, `herringbone`, `rhombitrihexagonal`, `snub-hexagonal`,
-`truncated-trihexagonal`, `pythagorean`, `basketweave`, `circular`, `voronoi` and `penrose` only `dijkstra`,
+`truncated-trihexagonal`, `pythagorean`, `basketweave`, `circular`, `voronoi`, `penrose` and `ammann-beenker` only `dijkstra`,
 `geometric`, `auto` and `landmarks` are safe.
 
 `geometric` is safe because no step moves further than the longest step between neighbours' centres. Of the
@@ -539,7 +539,7 @@ shape, so it does least work:
   same neighbours, so no route in the maze is shorter; on an open grid it is exact.
 - On `circular` a route either passes the centre, crossing every ring from both ends, or stays out at some least
   ring, where no step turns further than one cell of that ring. The smaller of these bounds is the estimate.
-- On `voronoi` and `penrose`, which do not repeat, it is `geometric`.
+- On `voronoi`, `penrose` and `ammann-beenker`, which do not repeat, it is `geometric`.
 
 `landmarks` sees the walls. Before a solve it picks up to 8 open cells far apart: the first open cell, on the maze's edge, then
 each the costliest to reach from those already picked, and works out the cheapest cost from each to every cell. Going from a landmark to the goal costs

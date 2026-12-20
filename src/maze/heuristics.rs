@@ -250,7 +250,7 @@ impl Estimate {
 }
 
 /// Cell centres made recently, newest last, with the shape and size of the grid they belong to. They depend on the
-/// grid alone, and laying out a Voronoi or Penrose grid takes far longer than a solve.
+/// grid alone, and laying out Voronoi or aperiodic tilings takes far longer than a solve.
 type GridKey = (UnitShape, usize, usize);
 static KEPT_CENTRES: Mutex<Vec<(GridKey, Arc<Centres>)>> = Mutex::new(Vec::new());
 const KEPT_CENTRE_SETS: usize = 4;

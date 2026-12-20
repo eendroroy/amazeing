@@ -749,7 +749,7 @@ mod tests {
     #[test]
     fn loops_and_braiding_keep_off_the_routes_asked_for() {
         for shape in UnitShape::ALL {
-            if shape == UnitShape::Penrose {
+            if matches!(shape, UnitShape::Penrose | UnitShape::AmmannBeenker) {
                 continue;
             }
             for seed in 0..2 {
@@ -822,7 +822,7 @@ mod tests {
     fn braiding_removes_dead_ends_without_joining_areas() {
         for shape in UnitShape::ALL {
             // A small Penrose grid is mostly void places; it is covered by its own tests.
-            if shape == UnitShape::Penrose {
+            if matches!(shape, UnitShape::Penrose | UnitShape::AmmannBeenker) {
                 continue;
             }
             let factory = NodeFactory::new(31, 31);

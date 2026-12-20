@@ -218,7 +218,11 @@ fn svg_walls(svg: &str) -> Vec<Segment> {
 fn thin_walls_agree_on_the_canvas_in_svg_and_in_png() {
     let scheme = ColorScheme::default();
     for shape in UnitShape::ALL {
-        let (rows, cols) = if shape == UnitShape::Penrose { (14, 14) } else { (6, 7) };
+        let (rows, cols) = if matches!(shape, UnitShape::Penrose | UnitShape::AmmannBeenker) {
+            (14, 14)
+        } else {
+            (6, 7)
+        };
         let mut maze = Maze::new(shape, rows, cols, OPEN);
         for index in (0..rows * cols).filter(|i| i % 3 == 1) {
             maze.data[index / cols][index % cols] = BLOCK;
@@ -294,7 +298,11 @@ fn thin_walls_agree_on_the_canvas_in_svg_and_in_png() {
 #[test]
 fn thin_walls_leave_hit_testing_to_the_cells() {
     for shape in UnitShape::ALL {
-        let (rows, cols) = if shape == UnitShape::Penrose { (14, 14) } else { (4, 5) };
+        let (rows, cols) = if matches!(shape, UnitShape::Penrose | UnitShape::AmmannBeenker) {
+            (14, 14)
+        } else {
+            (4, 5)
+        };
         let mut canvas = Canvas::new(Maze::new(shape, rows, cols, OPEN), &ColorScheme::default());
         // The first cell past the top row; the irregular grids leave some places empty.
         let wall = (cols..rows * cols).find(|&i| !canvas.polygons[i].is_empty()).unwrap();
@@ -411,7 +419,7 @@ fn rounded_cells_keep_their_size_and_ring_cells_are_covered_whole() {
 fn mesh_and_hit_test_skip_void_cells() {
     for shape in UnitShape::ALL {
         // A small Penrose grid is mostly void places; it is covered by its own tests.
-        if shape == UnitShape::Penrose {
+        if matches!(shape, UnitShape::Penrose | UnitShape::AmmannBeenker) {
             continue;
         }
         let mut maze = Maze::new(shape, 3, 4, OPEN);

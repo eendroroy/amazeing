@@ -107,7 +107,7 @@ impl Lattice {
 /// Rows and columns after which `shape`'s neighbours repeat, or none for shapes that never repeat.
 fn period(shape: UnitShape) -> Option<(usize, usize)> {
     use UnitShape::*;
-    if matches!(shape, Circular | Voronoi(_) | Penrose) {
+    if matches!(shape, Circular | Voronoi(_) | Penrose | AmmannBeenker) {
         return None;
     }
     if let Some(tiling) = shape.tiling() {
