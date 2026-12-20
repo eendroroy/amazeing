@@ -222,12 +222,21 @@ pub(crate) fn cell_walls(
 
 /// Every wall of the maze: the stretches of each open cell's outline that meet no open cell.
 pub(crate) fn maze_walls(maze: &Maze, outlines: &[Vec<Point>], zoom: f32) -> Vec<Segment> {
+    owned_walls(maze, outlines, zoom).into_iter().map(|(_, wall)| wall).collect()
+}
+
+/// Boundary segments paired with the passage cell that supplies their color.
+pub(crate) fn owned_walls(maze: &Maze, outlines: &[Vec<Point>], zoom: f32) -> Vec<(usize, Segment)> {
     let cols = maze.cols();
     let open = |index: usize| maze.data[index / cols][index % cols] == OPEN && !outlines[index].is_empty();
     let seam = Seam::of(maze, outlines);
     (0..outlines.len())
         .filter(|&index| open(index))
-        .flat_map(|index| cell_walls(outlines, &touching(maze, index), index, open, &seam, zoom))
+        .flat_map(|index| {
+            cell_walls(outlines, &touching(maze, index), index, open, &seam, zoom)
+                .into_iter()
+                .map(move |wall| (index, wall))
+        })
         .collect()
 }
 

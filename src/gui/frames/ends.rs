@@ -204,3 +204,32 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     window.settle(&mut app, 2);
     assert_eq!(app.session().canvas.maze[node], OPEN);
 }
+
+#[test]
+fn walls_only_shows_units_while_grid_is_blank() {
+    let mut window = Window_::new();
+    let mut app = app();
+    app.forms.create.shape = UnitShape::Square;
+    app.forms.create.rows = 5;
+    app.forms.create.cols = 5;
+    assert!(app.new_grid());
+    app.style.walls_only = true;
+    let tint =
+        canvas::color(app.style.scheme.color_bg).lerp_to_gamma(canvas::color(app.style.scheme.color_block), 0.28);
+    let count = |window: &mut Window_, app: &mut App| {
+        window
+            .shapes(app)
+            .iter()
+            .filter(|shape| match shape {
+                egui::Shape::Path(path) if path.closed => {
+                    matches!(path.stroke.color, egui::epaint::ColorMode::Solid(color) if color == tint)
+                }
+                _ => false,
+            })
+            .count()
+    };
+    window.settle(&mut app, 2);
+    assert_eq!(count(&mut window, &mut app), 25);
+    app.session_mut().draft = false;
+    assert_eq!(count(&mut window, &mut app), 0);
+}

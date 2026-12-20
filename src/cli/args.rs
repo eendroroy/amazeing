@@ -366,11 +366,14 @@ pub struct ExportArgs {
     pub output: PathBuf,
 
     /// Draw passages as cells and walls as lines between them
-    #[clap(long)]
+    #[clap(long, group = "wall_style")]
     pub thin_walls: bool,
+    /// Draw only walls, using the passage cell colors
+    #[clap(long, group = "wall_style", conflicts_with = "thin_walls")]
+    pub walls_only: bool,
 
     /// How thick thin walls are, in pixels: 0.5 to 10
-    #[clap(long, value_name = "PIXELS", default_value_t = 3.0, value_parser = wall_width, requires = "thin_walls")]
+    #[clap(long, value_name = "PIXELS", default_value_t = 3.0, value_parser = wall_width, requires = "wall_style")]
     pub wall_width: f32,
 
     /// Leave out the bars that mark passages across a wrapped grid's joined edges
@@ -651,6 +654,18 @@ mod tests {
         assert!(parse(&["solve", "a.maze", "--start", "0,0"]).is_err());
         assert!(parse(&["solve", "a.maze", "--watch"]).is_err());
         assert!(parse(&["solve"]).is_err());
+    }
+
+    #[test]
+    fn walls_only_export_accepts_width_and_rejects_conflicting_view() {
+        let base = ["export", "a.maze", "-o", "a.png", "--walls-only"];
+        let with = |extra: &[&str]| parse(&base.iter().chain(extra).copied().collect::<Vec<_>>());
+        let Some(ArgCommand::Export(args)) = with(&["--wall-width", "6"]).unwrap().command else {
+            panic!()
+        };
+        assert!(args.walls_only && !args.thin_walls);
+        assert_eq!(args.wall_width, 6.0);
+        assert!(with(&["--thin-walls"]).is_err());
     }
 
     #[test]

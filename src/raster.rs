@@ -1,7 +1,7 @@
 //! Maze pictures as pixels, drawn without a window.
 
 use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, bridge_sides, pair_color, seam_stubs, stair_marks};
-use crate::geometry::walls::{Segment, maze_walls, outlines};
+use crate::geometry::walls::{Segment, outlines, owned_walls};
 use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset, soften};
 use crate::maze::{Maze, OPEN, UnitShape};
 use image::{Rgb, RgbImage};
@@ -91,7 +91,8 @@ pub(crate) struct Painter {
 struct Thin {
     /// Which cells are drawn: the passages.
     passages: Vec<bool>,
-    walls: Vec<Segment>,
+    walls: Vec<(usize, Segment)>,
+    walls_only: bool,
     width: f32,
     color: u32,
 }
@@ -142,15 +143,23 @@ impl Painter {
     pub(crate) fn with_thin_walls(mut self, maze: &Maze, color: u32, width: f32) -> Self {
         let scale = |(x, y): Point| (x * SAMPLES as f32, y * SAMPLES as f32);
         let tiles = outlines(maze, self.zoom);
-        let walls = maze_walls(maze, &tiles, self.zoom);
+        let walls = owned_walls(maze, &tiles, self.zoom);
         self.polygons = tiles.into_iter().map(|tile| tile.into_iter().map(scale).collect()).collect();
         self.thin = Some(Thin {
             passages: maze.data.iter().flatten().map(|&cell| cell == OPEN).collect(),
-            walls: walls.into_iter().map(|(a, b)| (scale(a), scale(b))).collect(),
+            walls: walls.into_iter().map(|(index, (a, b))| (index, (scale(a), scale(b)))).collect(),
+            walls_only: false,
             // No thinner than a pixel, so that walls show on a small picture.
             width: (width * self.zoom).max(1.0) * SAMPLES as f32,
             color,
         });
+        self
+    }
+
+    /// Draws only boundary strokes, colored by their owning passage cells.
+    pub(crate) fn with_walls_only(mut self, maze: &Maze, width: f32) -> Self {
+        self = self.with_thin_walls(maze, 0, width);
+        self.thin.as_mut().unwrap().walls_only = true;
         self
     }
 
@@ -239,14 +248,30 @@ impl Painter {
             let color = colors[index / self.cols][index % self.cols];
             let shown = self.thin.as_ref().is_none_or(|thin| thin.passages[index]);
             if color != background && shown {
+                let color = if self.thin.as_ref().is_some_and(|thin| thin.walls_only) {
+                    crate::svg::blend(background, color, crate::svg::WALL_ONLY_TINT)
+                } else {
+                    color
+                };
                 fill(&mut large, polygon, rgb(color));
             }
         }
         if let Some(thin) = &self.thin {
             let samples = SAMPLES as f32;
-            for &(a, b) in &thin.walls {
+            for &(index, (a, b)) in &thin.walls {
                 let middle = ((a.0 + b.0) / 2.0 / samples, (a.1 + b.1) / 2.0 / samples);
-                fill(&mut large, &bar(a, b, thin.width), rgb(wall(middle, thin.color)));
+                fill(
+                    &mut large,
+                    &bar(a, b, thin.width),
+                    rgb(wall(
+                        middle,
+                        if thin.walls_only {
+                            colors[index / self.cols][index % self.cols]
+                        } else {
+                            thin.color
+                        },
+                    )),
+                );
             }
         }
         for &(from, to, width, color) in &self.bridges {
@@ -288,6 +313,24 @@ impl Painter {
 mod tests {
     use super::*;
     use crate::maze::{Maze, OPEN};
+
+    #[test]
+    fn walls_only_paints_boundaries_with_owner_colors() {
+        let maze = Maze::new(UnitShape::Square, 1, 2, OPEN);
+        let painter = Painter::new(UnitShape::Square, 1, 2, 2.0).unwrap().with_walls_only(&maze, 3.0);
+        let colors = vec![vec![0xff0000, 0x00ff00]];
+        let image = painter.draw(&colors, 0, None);
+        let pixel = |(x, y): Point| rgb_of(*image.get_pixel(x as u32, y as u32));
+        let centres = painter.centres();
+        assert_eq!(pixel(centres[0]), crate::svg::blend(0, colors[0][0], crate::svg::WALL_ONLY_TINT));
+        assert_eq!(pixel(centres[1]), crate::svg::blend(0, colors[0][1], crate::svg::WALL_ONLY_TINT));
+        assert_ne!(pixel(((centres[0].0 + centres[1].0) / 2.0, centres[0].1)), colors[0][0]);
+        let thin = painter.thin.as_ref().unwrap();
+        for &(index, (a, b)) in &thin.walls {
+            let middle = ((a.0 + b.0) / (2 * SAMPLES) as f32, (a.1 + b.1) / (2 * SAMPLES) as f32);
+            assert_eq!(pixel(middle), colors[0][index]);
+        }
+    }
 
     #[test]
     fn every_shape_paints_its_cells() {

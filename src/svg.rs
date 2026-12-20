@@ -18,6 +18,8 @@ pub(crate) fn open_color(scheme: &ColorScheme, terrain: Terrain) -> u32 {
 
 /// How much of mud's or water's own colour shows through a run's mark on it, out of 255.
 pub(crate) const GROUND_SHOWS: u8 = 90;
+/// How much of a passage cell color remains in the walls-only interior.
+pub(crate) const WALL_ONLY_TINT: u8 = 32;
 
 /// A run's mark on a cell of `terrain`: plain ground takes the mark as it is, while mud and water mix
 /// their own colour in, so they stay told apart under a trail, a route or a heatmap.
@@ -61,6 +63,7 @@ pub(crate) struct Look {
     pub(crate) seam_marks: bool,
     /// Passages grown until they meet, wall cells left out, and walls drawn as lines.
     pub(crate) thin_walls: bool,
+    pub(crate) walls_only: bool,
     /// How thick thin walls are, in pixels at zoom 1.
     pub(crate) wall_width: f32,
 }
@@ -72,6 +75,7 @@ impl Default for Look {
             perimeter: false,
             seam_marks: true,
             thin_walls: false,
+            walls_only: false,
             wall_width: WALL_WIDTH,
         }
     }
@@ -85,12 +89,13 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
         perimeter,
         seam_marks,
         thin_walls,
+        walls_only,
         wall_width,
     } = look;
     let factory = factory_for(maze.unit_shape, zoom);
     let (width, height) = factory.wh_for(maze.rows(), maze.cols());
     let fills = cell_colors(maze, scheme, path, heat);
-    let tiles = thin_walls.then(|| outlines(maze, zoom));
+    let tiles = (thin_walls || walls_only).then(|| outlines(maze, zoom));
     let samples = corner_samples(maze.rows() * maze.cols());
 
     let mut svg = format!(
@@ -114,10 +119,24 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
                 let separator = if i == 0 { "" } else { " " };
                 let _ = write!(svg, "{separator}{x:.2},{y:.2}");
             }
+            let fill = if walls_only {
+                blend(scheme.color_bg, fill, WALL_ONLY_TINT)
+            } else {
+                fill
+            };
             let _ = writeln!(svg, "\" fill=\"#{fill:06x}\"/>");
         }
     }
-    if let Some(tiles) = &tiles {
+    if walls_only {
+        for (index, ((ax, ay), (bx, by))) in crate::geometry::walls::owned_walls(maze, tiles.as_ref().unwrap(), zoom) {
+            let fill = fills[index / maze.cols()][index % maze.cols()];
+            let _ = writeln!(
+                svg,
+                "<path d=\"M{ax:.2},{ay:.2}L{bx:.2},{by:.2}\" fill=\"none\" stroke=\"#{fill:06x}\" stroke-width=\"{:.2}\" stroke-linecap=\"square\"/>",
+                wall_width * zoom
+            );
+        }
+    } else if let Some(tiles) = &tiles {
         let walls = maze_walls(maze, tiles, zoom);
         if !walls.is_empty() {
             svg.push_str("<path d=\"");
@@ -254,6 +273,7 @@ mod tests {
         let look = Look {
             zoom: 2.0,
             thin_walls: true,
+            walls_only: false,
             wall_width: 4.5,
             ..Look::default()
         };

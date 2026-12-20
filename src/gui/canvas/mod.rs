@@ -8,7 +8,7 @@ use crate::gui::lighting::{EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, 
 use crate::gui::text;
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, OPEN, Rank, Terrain, Topology, UnitShape};
-use crate::svg::{GROUND_SHOWS, blend, open_color};
+use crate::svg::{GROUND_SHOWS, WALL_ONLY_TINT, blend, open_color};
 use eframe::egui::{
     self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
 };
@@ -62,6 +62,9 @@ pub(super) struct View {
     pub(super) seam_marks: bool,
     /// Passages drawn grown until they meet, and walls as lines.
     pub(super) thin_walls: bool,
+    pub(super) walls_only: bool,
+    /// Show the uncarved units while a new grid awaits generation.
+    pub(super) draft: bool,
     /// How thick thin walls are, in maze units.
     pub(super) wall_width: f32,
     /// The primary button paints cells instead of panning.
@@ -133,6 +136,7 @@ pub(super) struct Canvas {
     mesh: Option<Shown>,
     /// Kept while walls are drawn thin.
     thin: Option<Thin>,
+    walls_only: bool,
     /// How far unmarked passages are dimmed toward the background, from 0 to 1.
     dim: f32,
     /// The snake drawn gliding over its cells, which then show the ground beneath.
@@ -448,6 +452,7 @@ impl Canvas {
             world: None,
             mesh: None,
             thin: None,
+            walls_only: false,
             dim: 0.0,
             glide: None,
             walls_mesh: None,
@@ -467,6 +472,25 @@ impl Canvas {
             flow_at: vec![],
             flow_index: vec![],
             flow_head: (0.0, 0.0),
+        }
+    }
+
+    /// Changes rendering without changing maze cells or editing history.
+    pub(super) fn set_walls_only(&mut self, on: bool) {
+        if self.walls_only != on {
+            self.walls_only = on;
+            self.world = None;
+            self.mesh = None;
+            self.walls_mesh = None;
+            self.bars = None;
+        }
+    }
+
+    fn surface_fill(&self, index: usize) -> Color32 {
+        if self.walls_only {
+            mix(color(self.scheme.color_bg), self.fill_of(index), f32::from(WALL_ONLY_TINT) / 255.0)
+        } else {
+            self.fill_of(index)
         }
     }
 
@@ -948,12 +972,16 @@ impl Canvas {
 
     /// Recolours the given cells of the meshes already built.
     fn repaint(&mut self, cells: impl IntoIterator<Item = usize>) {
+        if self.walls_only {
+            self.walls_mesh = None;
+            self.bars = None;
+        }
         let Some(mut world) = self.world.take() else {
             return;
         };
         let mut screen = self.mesh.take();
         for index in cells {
-            let fill = self.fill_of(index);
+            let fill = self.surface_fill(index);
             world.paint(index, fill);
             if let Some(shown) = &mut screen {
                 let spot = shown.spot(&world, index);
@@ -966,10 +994,14 @@ impl Canvas {
 
     /// Recolours every cell; the screen mesh is made again from the recoloured one.
     fn repaint_all(&mut self) {
+        if self.walls_only {
+            self.walls_mesh = None;
+            self.bars = None;
+        }
         self.mesh = None;
         if let Some(mut world) = self.world.take() {
             for index in 0..self.marks.len() {
-                world.paint(index, self.fill_of(index));
+                world.paint(index, self.surface_fill(index));
             }
             self.world = Some(world);
         }
@@ -1042,7 +1074,7 @@ impl Canvas {
 
     /// Covers every floor but the one shown, and lays the open cells of the floor below it in
     /// the stack faintly over it.
-    fn draw_floor(&self, painter: &egui::Painter, area: Rect, floor: usize) {
+    fn draw_floor(&self, painter: &egui::Painter, area: Rect, floor: usize, width: f32) {
         let origin = area.min;
         let focus = self.focus();
         let shown = Rect::from_min_max(
@@ -1074,6 +1106,25 @@ impl Canvas {
         for row in rows {
             for col in 0..cols {
                 if self.maze.data[row][col] != OPEN {
+                    continue;
+                }
+                if self.walls_only {
+                    if let Some(thin) = &self.thin {
+                        let index = row * cols + col;
+                        let stroke = egui::Stroke::new(
+                            (width * self.view.scale).max(1.0),
+                            self.fill_of(index).gamma_multiply(GHOST_ALPHA),
+                        );
+                        for &(a, b) in &thin.walls[index] {
+                            painter.with_clip_rect(shown.intersect(area)).line_segment(
+                                [
+                                    self.to_screen(origin, (a.0 + step.x, a.1 + step.y)),
+                                    self.to_screen(origin, (b.0 + step.x, b.1 + step.y)),
+                                ],
+                                stroke,
+                            );
+                        }
+                    }
                     continue;
                 }
                 let corners = &self.shapes[row * cols + col];
@@ -1175,9 +1226,23 @@ impl Canvas {
         said
     }
 
+    /// A faint outline for each uncarved unit of a draft grid.
+    fn draw_draft_units(&self, painter: &egui::Painter, origin: Pos2) {
+        let background = color(self.scheme.color_bg);
+        let stroke = Stroke::new(1.0, mix(background, color(self.scheme.color_block), 0.28));
+        for (index, polygon) in self.shapes.iter().enumerate() {
+            if self.maze.data[index / self.maze.cols()][index % self.maze.cols()] != BLOCK || polygon.len() < 3 {
+                continue;
+            }
+            let corners = polygon.iter().map(|&point| self.to_screen(origin, point)).collect();
+            painter.add(Shape::closed_line(corners, stroke));
+        }
+    }
+
     /// Draws the maze into the remaining space, handling pan, zoom and painting.
     pub(super) fn show(&mut self, ui: &mut egui::Ui, options: &View) -> Pointed {
-        self.set_thin(options.thin_walls);
+        self.set_walls_only(options.walls_only);
+        self.set_thin(options.thin_walls || options.walls_only);
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let described = self.describe(&options.pins);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &described));
@@ -1234,6 +1299,9 @@ impl Canvas {
             None => self.mesh(area),
         };
         painter.add(Shape::Mesh(mesh.clone()));
+        if options.walls_only && options.draft {
+            self.draw_draft_units(&painter, area.min);
+        }
         self.draw_snake(&painter, &mesh, area.min);
         if let Some(walls) = self.walls_shape(area, options.wall_width, lit.as_ref()) {
             painter.add(Shape::Mesh(walls));
@@ -1241,7 +1309,7 @@ impl Canvas {
         self.draw_bridges(&painter, area.min);
         self.draw_stairs(&painter, area.min);
         if let Some(floor) = self.floor() {
-            self.draw_floor(&painter, area, floor);
+            self.draw_floor(&painter, area, floor, options.wall_width);
         }
         if options.seam_marks {
             self.draw_seam_stubs(&painter, area.min);

@@ -3,7 +3,7 @@
 [Specs index](README.md) · [User journeys and stories](user-stories.md)
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
-requirements). It describes version 0.15.2 and the unreleased work listed in the [changelog](../../CHANGELOG.md). The
+requirements). It describes version 0.15.3 and the unreleased work listed in the [changelog](../../CHANGELOG.md). The
 [app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
 this document names the rules they must keep.
 
@@ -154,6 +154,8 @@ line tool and a Rust library.
 | FR-VIS-4 | The whole window takes its colours from the theme. | Should | M |
 | FR-VIS-5 | `--colors` loads a custom scheme file, offered as the theme `custom`. | Should | T |
 | FR-VIS-6 | **Perimeter** draws the border; **Thin walls** draws walls as lines, 0.5 to 10 pixels thick, and stay open where a passage crosses a wrapped grid's joined edge. | Should | T |
+| FR-VIS-16 | **Walls only** is a view choice for the same cell maze. Open cell interiors show a very dim tint of their current terrain, heatmap or run colour over the background; blocked and void cells use the background. A closed-neighbour or outer boundary uses the owning passage cell's full colour, while connected open neighbours share no wall. A cell with no closed boundary has no wall stroke. Switching views does not change the maze or editing history. | Should | T |
+| FR-VIS-17 | A blank grid awaiting generation shows faint outlines of its blocked units in **Walls only**; the outlines disappear after generation or drawing by hand. **Walls only** and **Thin walls** are mutually exclusive; their shared thickness control applies to both. Presets remember the choice, and SVG, PNG and solve/generation GIF exports follow it. | Should | T |
 | FR-VIS-13 | **Seam marks**, on by default and enabled only for a wrapped grid, shows or hides a short coloured bar across the edge on both sides of each passage that crosses a joined edge, one colour per passage, so its two ends match. Presets keep it; exported SVG, PNG and solve GIFs follow it. | Should | T |
 | FR-VIS-14 | A bridge's sides that face its tunnel are closed: by wall lines with thin walls, by two rails across the bridge tile with block walls; on screen and in SVG, PNG and GIF exports. A watched build shows bridges once the maze is done. | Should | T |
 | FR-VIS-15 | Both ends of each stair carry a triangle in a colour of its own, pointing toward the floor it leads to, in the window and SVG, PNG and GIF exports. View ▸ **Floors** shows all floors or one, fitted to the canvas, with the open cells of the floor below it faint over it; `Page Up`/`Page Down` step through them, and play follows the player. | Could | T |
@@ -187,7 +189,7 @@ line tool and a Rust library.
 | FR-CLI-2 | `build` and `solve` open the app with their form filled in. | Must | T |
 | FR-CLI-3 | `generate` writes a maze file and prints its seed. | Must | T |
 | FR-CLI-4 | `report` solves a maze and prints its statistics. | Must | T |
-| FR-CLI-5 | `export` draws SVG, PNG or GIF, chosen by the output's extension, with optional thin walls and effects; a wrapped maze's seam marks are drawn unless `--no-seam-marks`. | Must | T |
+| FR-CLI-5 | `export` draws SVG, PNG or GIF, chosen by the output's extension, with optional thin walls, walls only or effects; `--wall-width` applies to either wall view. A wrapped maze's seam marks are drawn unless `--no-seam-marks`. | Must | T |
 | FR-CLI-6 | Every command exits non-zero with a message for an invalid argument, an unreadable file, a closed cell, no route, or an output that is the maze itself. | Must | T |
 | FR-CLI-7 | Shell completions can be generated. | May | D |
 | FR-CLI-8 | `report` prints the difficulty; `generate --difficulty LEVEL` seeks a maze of that level and prints its seed and difficulty. | Should | T |

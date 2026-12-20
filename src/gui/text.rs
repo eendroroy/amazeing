@@ -684,6 +684,8 @@ fixed! {
     perimeter,
     thin_walls,
     thin_walls_hint,
+    walls_only,
+    walls_only_hint,
     seam_marks,
     seam_marks_hint,
     seam_marks_needs_wrap,

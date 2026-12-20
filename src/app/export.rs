@@ -31,6 +31,9 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     {
         exit_with(&format!("{option} lays out a printable sheet; give a .pdf --output"));
     }
+    if format == Format::Pdf && args.walls_only {
+        exit_with("--walls-only is available for SVG, PNG and GIF exports");
+    }
     if format == Format::Gif {
         let (Some(start), Some(end)) = (start, end) else {
             exit_with("a GIF animates a solve; give --start and --goal");
@@ -41,6 +44,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
             perimeter: false,
             seam_marks: !args.no_seam_marks,
             thin_walls: args.thin_walls,
+            walls_only: args.walls_only,
             wall_width: args.wall_width,
             frames: FRAMES,
             effects: GifEffects::from_names(&args.effects, args.strength, &scheme),
@@ -87,7 +91,9 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
         if !args.no_seam_marks {
             painter = painter.with_seam_stubs(&maze);
         }
-        if args.thin_walls {
+        if args.walls_only {
+            painter = painter.with_walls_only(&maze, args.wall_width);
+        } else if args.thin_walls {
             painter = painter.with_thin_walls(&maze, scheme.color_block, args.wall_width);
         } else {
             painter = painter.with_bridges(&maze, scheme.color_block);
@@ -106,6 +112,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
             perimeter: false,
             seam_marks: !args.no_seam_marks,
             thin_walls: args.thin_walls,
+            walls_only: args.walls_only,
             wall_width: args.wall_width,
         };
         let svg = to_svg(&maze, &scheme, look, &path, &vec![]);

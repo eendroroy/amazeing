@@ -27,6 +27,7 @@ pub(crate) struct Style<'a> {
     /// Bars marking passages across a wrapped grid's joined edges.
     pub(crate) seam_marks: bool,
     pub(crate) thin_walls: bool,
+    pub(crate) walls_only: bool,
     /// How thick thin walls are, in pixels at zoom 1.
     pub(crate) wall_width: f32,
     /// Most frames to write; steps are grouped to fit.
@@ -530,7 +531,9 @@ fn lanes_gif(
     if style.seam_marks {
         painter = painter.with_seam_stubs(maze);
     }
-    if style.thin_walls {
+    if style.walls_only {
+        painter = painter.with_walls_only(maze, style.wall_width);
+    } else if style.thin_walls {
         painter = painter.with_thin_walls(maze, scheme.color_block, style.wall_width);
     } else {
         painter = painter.with_bridges(maze, scheme.color_block);
@@ -584,7 +587,11 @@ fn lanes_gif(
                     let [r, g, b] = channels(plain);
                     light.colour(at, [r, g, b, 255], &scene.sizes)
                 };
-                painter.draw_lit(&colors, scheme.color_bg, perimeter, wall)
+                if style.walls_only {
+                    painter.draw(&colors, scheme.color_bg, perimeter)
+                } else {
+                    painter.draw_lit(&colors, scheme.color_bg, perimeter, wall)
+                }
             } else {
                 painter.draw(&lane.colors, scheme.color_bg, perimeter)
             }
@@ -631,8 +638,8 @@ pub(crate) fn solve_gif(
 }
 
 /// A maze being made from `blank`, as a watched generation shows it: walkers carving from the
-/// selection's starts, then the finished maze with its `ends` held. Thin walls and effects are left
-/// out, since the walls change as the maze is made.
+/// selection's starts, then the finished maze with its `ends` held. Wall-only geometry follows
+/// carved cells; other generation effects retain the existing plain rendering.
 pub(crate) fn generation_gif(
     path: &Path,
     blank: &Maze,
@@ -675,8 +682,13 @@ pub(crate) fn generation_gif(
     let total = steps.len();
     let count = total.min(style.frames).max(1);
     // Bridges are laid once the maze is carved, so only the last frame shows them.
-    let woven = Painter::new(blank.unit_shape, blank.rows(), blank.cols(), style.zoom)?
-        .with_bridges(&made.maze, scheme.color_block);
+    let woven = Painter::new(blank.unit_shape, blank.rows(), blank.cols(), style.zoom)?;
+    let woven = if style.walls_only {
+        woven.with_walls_only(&made.maze, style.wall_width)
+    } else {
+        woven.with_bridges(&made.maze, scheme.color_block)
+    };
+    let mut current = blank.clone();
     encode(path, count, |index| {
         if index == count {
             return woven.draw(&finished, scheme.color_bg, perimeter);
@@ -684,9 +696,17 @@ pub(crate) fn generation_gif(
         for marks in &steps[group(total, count, index)] {
             for &(node, mark) in marks {
                 colors[node.row][node.col] = mark_colour(scheme, mark);
+                current.data[node.row][node.col] = if mark == Mark::Block { crate::maze::BLOCK } else { OPEN };
             }
         }
-        painter.draw(&colors, scheme.color_bg, perimeter)
+        if style.walls_only {
+            Painter::new(blank.unit_shape, blank.rows(), blank.cols(), style.zoom)
+                .expect("the layout was validated before encoding")
+                .with_walls_only(&current, style.wall_width)
+                .draw(&colors, scheme.color_bg, perimeter)
+        } else {
+            painter.draw(&colors, scheme.color_bg, perimeter)
+        }
     })
 }
 
@@ -804,6 +824,7 @@ mod tests {
             perimeter: false,
             seam_marks: false,
             thin_walls: false,
+            walls_only: false,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             frames: 8,
             effects: GifEffects::default(),
@@ -850,6 +871,15 @@ mod tests {
 
         let nothing = Selection::default();
         assert!(generation_gif(&path, &blank, &nothing, options, (&[], None), &style).is_err());
+        let style = Style { walls_only: true, ..style };
+        generation_gif(&path, &blank, &selection, options, (&selection.sources, Some(goal)), &style).unwrap();
+        let drawn = frames(&path);
+        let expected: image::RgbaImage = painter
+            .with_walls_only(&made, style.wall_width)
+            .draw(&colors, scheme.color_bg, None)
+            .convert();
+        assert_eq!(drawn.last().unwrap().buffer(), &expected);
+        assert_ne!(drawn[0].buffer(), &expected);
     }
 
     #[test]
@@ -863,6 +893,7 @@ mod tests {
             perimeter: true,
             seam_marks: true,
             thin_walls: false,
+            walls_only: false,
             wall_width: crate::geometry::walls::WALL_WIDTH,
             frames: 6,
             effects: GifEffects::default(),
@@ -980,6 +1011,7 @@ mod tests {
                 perimeter: false,
                 seam_marks: false,
                 thin_walls: false,
+                walls_only: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 frames: 40,
                 effects,
@@ -1050,6 +1082,29 @@ mod tests {
     }
 
     #[test]
+    fn walls_only_gif_finishes_with_colored_boundaries() {
+        let path = std::env::temp_dir().join(format!("amazeing-walls-only-{}.gif", std::process::id()));
+        let scheme = ColorScheme::default();
+        let (maze, source, destination, solve) = sample();
+        let style = Style {
+            scheme: &scheme,
+            zoom: 0.5,
+            perimeter: false,
+            seam_marks: false,
+            thin_walls: false,
+            walls_only: true,
+            wall_width: 3.0,
+            frames: 10,
+            effects: GifEffects::from_names(&[ArgEffect::Torch, ArgEffect::Trail], 1.0, &scheme),
+        };
+        solve_gif(&path, &maze, source, destination, &solve, &style).unwrap();
+        let drawn = frames(&path);
+        let last = drawn.last().unwrap();
+        assert!(last.buffer().pixels().any(|pixel| pixel.0[..3] != rgb(scheme.color_bg).0));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
     fn thin_walls_in_a_gif_take_the_light() {
         let folder = std::env::temp_dir().join(format!("amazeing-gif-walls-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
@@ -1062,6 +1117,7 @@ mod tests {
                 perimeter: false,
                 seam_marks: false,
                 thin_walls: true,
+                walls_only: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 frames: 20,
                 effects,
@@ -1104,6 +1160,7 @@ mod tests {
                 perimeter: false,
                 seam_marks: false,
                 thin_walls: false,
+                walls_only: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 frames: 20,
                 effects,

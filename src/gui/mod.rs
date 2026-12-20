@@ -352,6 +352,7 @@ struct Style {
     keyboard_focus: bool,
     /// Passages drawn as cells and walls as lines between them.
     thin_walls: bool,
+    walls_only: bool,
     /// How thick thin walls are, in pixels at zoom 1.
     wall_width: f32,
     /// On a narrow screen, whether the settings are folded away under the tabs.
@@ -498,6 +499,7 @@ impl App {
                 seam_marks: true,
                 keyboard_focus: false,
                 thin_walls: false,
+                walls_only: false,
                 wall_width: crate::geometry::walls::WALL_WIDTH,
                 // A phone's settings start folded, so the maze gets the screen.
                 folded: true,
@@ -927,6 +929,8 @@ impl App {
             perimeter: self.style.show_perimeter,
             seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
+            walls_only: self.style.walls_only,
+            draft: self.session.as_ref().is_some_and(|session| session.draft),
             wall_width: self.style.wall_width,
             painting: self.drags_cells(),
             locked: self.view_locked(),

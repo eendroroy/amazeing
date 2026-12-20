@@ -238,7 +238,8 @@ Draws a maze as a picture. The extension of `--output` picks the format: `.svg` 
 | `-o`, `--output <FILE>` | `.svg`, `.png` or `.gif` file to write (required); an existing file is replaced |
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | Ends of a shortest route to draw; they go together |
 | `--thin-walls` | Draw passages as cells grown until they meet, leave wall cells out, and draw walls as lines |
-| `--wall-width <PIXELS>` | How thick thin walls are, from 0.5 to 10 (default 3); needs `--thin-walls` |
+| `--walls-only` | Draw faint passage-coloured interiors and full-colour closed-boundary walls; SVG, PNG and GIF only; excludes `--thin-walls` |
+| `--wall-width <PIXELS>` | Wall line thickness, from 0.5 to 10 (default 3); needs `--thin-walls` or `--walls-only` |
 | `--no-seam-marks` | Leave out the coloured bars that pair up passages across a [wrapped grid](algorithms.md#wrapped-grids)'s edges |
 | `--effects <EFFECTS>` | Effects to draw into a GIF, comma-separated (see below); only with a `.gif` output |
 | `--strength <AMOUNT>` | How far the effects reach and how strong they are, from 0.5 to 2.0 (default 1); needs `--effects` |
@@ -247,6 +248,7 @@ Draws a maze as a picture. The extension of `--output` picks the format: `.svg` 
 amazeing export hex.maze -o hex.svg
 amazeing export hex.maze -o thin.svg --thin-walls
 amazeing export hex.maze -o bold.png --thin-walls --wall-width 6
+amazeing export hex.maze -o coloured-walls.svg --walls-only --wall-width 6
 amazeing export hex.maze -o hex.png --start 0,0 --goal 40,60
 amazeing export hex.maze -o solve.gif --start 0,0 --goal 40,60
 amazeing export hex.maze -o lit.gif --start 0,0 --goal 40,60 --effects torch,trail,reveal,flow --strength 1.5

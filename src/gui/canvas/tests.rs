@@ -135,6 +135,8 @@ fn view() -> View {
         perimeter: false,
         seam_marks: true,
         thin_walls: true,
+        walls_only: false,
+        draft: false,
         wall_width: walls::WALL_WIDTH,
         painting: false,
         effects: EffectOptions::default(),
@@ -248,6 +250,7 @@ fn thin_walls_agree_on_the_canvas_in_svg_and_in_png() {
         // The SVG draws the same walls and only the passages.
         let look = crate::svg::Look {
             thin_walls: true,
+            walls_only: false,
             ..Default::default()
         };
         let svg = crate::svg::to_svg(&maze, &scheme, look, &[], &vec![]);
@@ -1030,5 +1033,91 @@ fn a_close_view_draws_only_the_cells_in_sight_and_draws_them_as_a_full_one_does(
         marked.vertices[at as usize..(at + count) as usize]
             .iter()
             .all(|vertex| vertex.color == fill)
+    );
+}
+
+#[test]
+fn walls_only_keeps_interiors_clear_and_matches_export_geometry() {
+    let scheme = ColorScheme::default();
+    for shape in UnitShape::ALL {
+        let mut maze = Maze::new(shape, 14, 14, OPEN);
+        for row in &mut maze.data {
+            for cell in row.iter_mut().step_by(3) {
+                if *cell == OPEN {
+                    *cell = BLOCK;
+                }
+            }
+        }
+        let original = maze.data.clone();
+        let mut canvas = Canvas::new(maze.clone(), &scheme);
+        canvas.set_walls_only(true);
+        canvas.set_thin(true);
+        let surface = canvas.build_mesh(|(x, y)| Pos2::new(x, y));
+        for (index, &(start, count)) in surface.cells.iter().enumerate().filter(|(_, span)| span.1 > 0) {
+            let expected = canvas.surface_fill(index);
+            assert!(
+                surface.mesh.vertices[start as usize..(start + count) as usize]
+                    .iter()
+                    .all(|v| v.color == expected),
+                "{shape}"
+            );
+        }
+        assert!(surface.mesh.vertices.iter().any(|v| v.color != color(scheme.color_bg)), "{shape}");
+        let thin = canvas.thin.as_ref().unwrap();
+        let owned = walls::owned_walls(&maze, &thin.outlines, 1.0);
+        assert!(!owned.is_empty(), "{shape}");
+        let bars = canvas.build_walls(whole(Pos2::ZERO), 3.0, None);
+        assert_eq!(bars.vertices.len(), owned.len() * 4, "{shape}");
+        for ((index, _), bar) in owned.iter().zip(bars.vertices.chunks(4)) {
+            assert!(bar.iter().all(|v| v.color == canvas.fill_of(*index)), "{shape}");
+        }
+        let svg = crate::svg::to_svg(
+            &maze,
+            &scheme,
+            crate::svg::Look {
+                walls_only: true,
+                seam_marks: false,
+                ..Default::default()
+            },
+            &[],
+            &vec![],
+        );
+        assert!(svg.contains("<polygon"), "{shape}");
+        let tint = crate::svg::blend(scheme.color_bg, scheme.color_open, crate::svg::WALL_ONLY_TINT);
+        assert!(svg.contains(&format!("fill=\"#{tint:06x}\"")), "{shape}");
+        assert_eq!(svg.matches("<path").count(), owned.len(), "{shape}");
+        canvas.set_walls_only(false);
+        canvas.set_thin(false);
+        assert_eq!(canvas.maze.data, original, "{shape}");
+    }
+}
+
+#[test]
+fn walls_only_refreshes_colors_and_closed_neighbours() {
+    let scheme = ColorScheme::default();
+    let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
+    canvas.set_walls_only(true);
+    canvas.set_thin(true);
+    let area = whole(Pos2::ZERO);
+    canvas.mesh(area);
+    let before = canvas.walls_shape(area, 3.0, None).unwrap();
+    let node = canvas.node(0, 1).unwrap();
+    canvas.apply(&[(node, Mark::Path)]);
+    let after = canvas.walls_shape(area, 3.0, None).unwrap();
+    assert!(!Arc::ptr_eq(&before, &after));
+    assert!(after.vertices.iter().any(|v| v.color == color(scheme.color_path)));
+    assert!(canvas.mesh(area).vertices.iter().any(|v| v.color == canvas.surface_fill(1)));
+    assert_eq!(canvas.thin.as_ref().unwrap().walls[1].len(), 2);
+    canvas.set_cell((0, 2), BLOCK);
+    assert_eq!(canvas.thin.as_ref().unwrap().walls[1].len(), 3);
+    assert!(canvas.thin.as_ref().unwrap().walls[2].is_empty());
+    canvas.set_terrain((0, 0), Terrain::Mud);
+    assert!(
+        canvas
+            .walls_shape(area, 3.0, None)
+            .unwrap()
+            .vertices
+            .iter()
+            .any(|v| v.color == color(scheme.color_mud))
     );
 }

@@ -326,7 +326,7 @@ each route once; the last frame, held, shows the routes plainly. Thin walls take
 canvas. The `export` command draws the same effects with `--effects`.
 
 **GIF of the generation** makes the maze again from the same blank grid, picks and seed, and ends on the finished
-maze. It draws no effects or thin walls, since the walls change as the maze is made. It is offered for a maze
+maze. It draws no effects or filled thin-wall view; **Walls only** follows the changing walls as the maze is made. It is offered for a maze
 generated in this session and not changed by hand since.
 
 **Save** asks for a path the first time; a new grid is named `maze_<rows>_<cols>_<shape>.maze` in the library folder.
@@ -401,6 +401,7 @@ The view panel holds these, in four sections:
   theme's wall colour; wall cells are left out. Clicks still pick cells, wall cells included. The SVG, GIF and PNG
   exports follow it. **Thickness** below it sets how thick the walls are, from 0.5 to 10 in the
   shape's own units, as the exports draw them (3 by default).
+- **Walls ▸ Walls only** shows open cells as a very dim tint of their current terrain, heatmap or run colour over the background. Blocked and void cells keep the background colour. Boundaries against closed neighbours or the outside use the passage cell's full colour; connected open neighbours share no wall. Cells with no closed boundary have no wall stroke. A new blank grid shows faint unit outlines until it is generated or edited. Switching views leaves the maze unchanged. **Thin walls** and **Walls only** exclude each other; **Thickness**, presets, SVG, PNG and GIF exports follow the selected view.
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
 - **Effects:** shown while an animation runs. On the Solve tab every control shows; four modes decide which are enabled, and
   a control a mode disables is turned off. **None** disables them all. **Calm** enables the torch and the effects

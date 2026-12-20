@@ -102,7 +102,7 @@ impl Canvas {
             if !matches!(*cell, OPEN | BLOCK) {
                 continue;
             }
-            let fill = self.fill_of(index);
+            let fill = self.surface_fill(index);
             corners.clone_from(self.thin.as_ref().map_or(polygon, |thin| &thin.outlines[index]));
             let base = mesh.vertices.len() as u32;
             mesh.vertices.extend(corners.iter().map(|&point| epaint::Vertex {
@@ -174,6 +174,9 @@ impl Canvas {
         }
         let origin = area.min;
         let base = self.mesh(area);
+        if self.walls_only {
+            return base;
+        }
         let shown = self.mesh.take();
         let mesh = self.light_up(&base, shown.as_ref(), origin, lit);
         self.mesh = shown;
@@ -474,7 +477,8 @@ impl Canvas {
         let plain = color(self.scheme.color_block);
         let mut cells = Vec::with_capacity(thin.walls.len());
         let mut triangles = Vec::with_capacity(thin.walls.len());
-        for segments in &thin.walls {
+        for (index, segments) in thin.walls.iter().enumerate() {
+            let plain = if self.walls_only { self.fill_of(index) } else { plain };
             let (start, first) = (mesh.vertices.len() as u32, mesh.indices.len() as u32);
             for &((ax, ay), (bx, by)) in segments {
                 bar(&mut mesh, Pos2::new(ax, ay), Pos2::new(bx, by), width, plain);
@@ -499,6 +503,12 @@ impl Canvas {
             if segments.is_empty() || bounds.is_some_and(|bounds| !bounds[index].intersects(visible)) {
                 continue;
             }
+            let plain = if self.walls_only {
+                lit.and_then(|lit| self.run_look(index, lit).0)
+                    .unwrap_or_else(|| self.fill_of(index))
+            } else {
+                plain
+            };
             let centre = self.centres[index];
             let near = lit.filter(|lit| lit.touches(centre));
             let fill = match (near, lit) {

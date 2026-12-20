@@ -266,8 +266,22 @@ impl App {
     fn walls_section(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.style.show_perimeter, text::perimeter());
-            ui.checkbox(&mut self.style.thin_walls, text::thin_walls())
-                .on_hover_text(text::thin_walls_hint());
+            if ui
+                .checkbox(&mut self.style.thin_walls, text::thin_walls())
+                .on_hover_text(text::thin_walls_hint())
+                .changed()
+                && self.style.thin_walls
+            {
+                self.style.walls_only = false;
+            }
+            if ui
+                .checkbox(&mut self.style.walls_only, text::walls_only())
+                .on_hover_text(text::walls_only_hint())
+                .changed()
+                && self.style.walls_only
+            {
+                self.style.thin_walls = false;
+            }
         });
         let wrapped = self
             .session
@@ -277,7 +291,7 @@ impl App {
             .on_hover_text(text::seam_marks_hint())
             .on_disabled_hover_text(text::seam_marks_needs_wrap());
         ui.add_enabled(
-            self.style.thin_walls,
+            self.style.thin_walls || self.style.walls_only,
             egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
                 .digits()
                 .step_by(0.5)

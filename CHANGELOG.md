@@ -2,9 +2,11 @@
 
 What changed in each version of Amazeing, newest first.
 
-## Unreleased
+## 0.15.3
 
 ### Added
+
+- **Walls only view**: faintly tinted open cells with closed-neighbour boundaries in each passage cell’s color; available in presets and SVG, PNG and GIF exports.
 
 - **Ammann–Beenker shape**: a deterministic aperiodic tiling of squares and 45° rhombi.
 - **Shapes guide**: a new page, `docs/shapes.md`, shows every cell shape with a picture of a small maze in it.

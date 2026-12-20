@@ -127,6 +127,7 @@ impl App {
             perimeter: self.style.show_perimeter,
             seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
+            walls_only: self.style.walls_only,
             wall_width: self.style.wall_width,
         };
         let svg = to_svg(&session.canvas.maze, &self.style.scheme, look, session.route(), &session.view.heat);
@@ -152,6 +153,7 @@ impl App {
         }
         let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
         let seam_marks = self.style.seam_marks;
+        let walls_only = self.style.walls_only;
         let (thin_walls, wall_width) = (self.style.thin_walls, self.style.wall_width);
         let lanes = self.race.as_ref().map(Race::lane_options);
         let (options, done) = (self.forms.solve.options(), self.snapshot.saved.0.clone());
@@ -166,6 +168,7 @@ impl App {
                 perimeter,
                 seam_marks,
                 thin_walls,
+                walls_only,
                 wall_width,
                 frames: 200,
                 effects,
@@ -194,6 +197,8 @@ impl App {
         }
         let (scheme, perimeter) = (self.style.scheme.clone(), self.style.show_perimeter);
         let done = self.snapshot.saved.0.clone();
+        let walls_only = self.style.walls_only;
+        let wall_width = self.style.wall_width;
         self.prompts.notice = Some(text::writing_gif().to_owned());
         in_background(move || {
             let style = animation::Style {
@@ -202,7 +207,8 @@ impl App {
                 perimeter,
                 seam_marks: false,
                 thin_walls: false,
-                wall_width: 0.0,
+                walls_only,
+                wall_width,
                 frames: 200,
                 effects: animation::GifEffects::default(),
             };
@@ -360,6 +366,7 @@ impl App {
             perimeter: self.style.show_perimeter,
             seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
+            walls_only: self.style.walls_only,
             wall_width: self.style.wall_width,
         }
     }
@@ -388,6 +395,7 @@ impl App {
                 self.style.show_perimeter = look.perimeter;
                 self.style.seam_marks = look.seam_marks;
                 self.style.thin_walls = look.thin_walls;
+                self.style.walls_only = look.walls_only;
                 self.style.wall_width = look.wall_width;
                 self.prompts.error = None;
                 true

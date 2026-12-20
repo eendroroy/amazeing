@@ -94,6 +94,7 @@ fn draw(maze: &Maze, scheme: &ColorScheme) -> String {
         perimeter: false,
         seam_marks: true,
         thin_walls: true,
+        walls_only: false,
         wall_width: 3.0,
     };
     compact(&to_svg(maze, scheme, look, &route, &vec![]))

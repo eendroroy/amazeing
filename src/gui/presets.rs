@@ -26,6 +26,7 @@ pub(super) struct Look {
     pub(super) perimeter: bool,
     pub(super) seam_marks: bool,
     pub(super) thin_walls: bool,
+    pub(super) walls_only: bool,
     pub(super) wall_width: f32,
 }
 
@@ -78,6 +79,8 @@ struct Preset {
     // Missing from presets saved before thin walls.
     #[serde(default)]
     thin_walls: bool,
+    #[serde(default)]
+    walls_only: bool,
     #[serde(default = "default_wall_width")]
     wall_width: f32,
     // Missing from presets saved before seeds.
@@ -229,6 +232,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         perimeter: look.perimeter,
         seam_marks: look.seam_marks,
         thin_walls: look.thin_walls,
+        walls_only: look.walls_only,
         wall_width: look.wall_width,
         seed: create.seed,
         keep_seed: create.keep_seed,
@@ -329,6 +333,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
         perimeter: preset.perimeter,
         seam_marks: preset.seam_marks,
         thin_walls: preset.thin_walls,
+        walls_only: preset.walls_only,
         wall_width: if WALL_WIDTHS.contains(&preset.wall_width) {
             preset.wall_width
         } else {
@@ -389,6 +394,7 @@ mod tests {
             perimeter: true,
             seam_marks: false,
             thin_walls: true,
+            walls_only: true,
             wall_width: 6.5,
         };
         save(&folder, "my one", &create, &solve, &look).unwrap();
@@ -408,13 +414,18 @@ mod tests {
         let old: String = saved
             .lines()
             .filter(|l| {
-                !l.contains("seed") && !l.contains("weight =") && !l.contains("thin_walls") && !l.contains("wall_width")
+                !l.contains("seed")
+                    && !l.contains("weight =")
+                    && !l.contains("thin_walls")
+                    && !l.contains("wall_width")
+                    && !l.contains("walls_only")
             })
             .map(|l| format!("{l}\n"))
             .collect();
         fs::write(folder.join("old.toml"), old).unwrap();
         let (create_old, solve_old, look_old) = load(&folder, "old").unwrap();
         assert!(look_read.thin_walls && !look_old.thin_walls);
+        assert!(look_read.walls_only && !look_old.walls_only);
         assert_eq!((look_read.wall_width, look_old.wall_width), (6.5, WALL_WIDTH));
         assert_eq!(solve_old.weight, DEFAULT_WEIGHT);
         assert_eq!((create_old.seed, create_old.keep_seed), (0, false));

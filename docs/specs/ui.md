@@ -3,7 +3,7 @@
 [Specs index](README.md) · [Requirements](requirements.md) · [User journeys and stories](user-stories.md)
 
 This document says how the app's window is laid out, how each part looks and behaves, and how that changes between a
-desktop, a tablet and a phone. It describes the app as of version 0.15.2 in the
+desktop, a tablet and a phone. It describes the app as of version 0.15.3 in the
 [changelog](../../CHANGELOG.md). The [app guide](../gui.md) tells a user what each setting does; this document
 gives the rules a change to the interface must keep. Rules have IDs (`UI-…`) so tests, reviews and requirements can
 point at them.
@@ -249,7 +249,7 @@ colour to the tail colour; food is round pieces with a shine.
 
 ### 5.3 View panel or View tab
 
-Theme · Effects · Floors (on a maze of floors: All floors or Floor 1…N; `Page Up`/`Page Down`) · Walls (Perimeter, Thin walls, then Seam marks on its own row, enabled only on a wrapped grid, then Thickness) · Heatmap (Off, Order, Distance).
+Theme · Effects · Floors (on a maze of floors: All floors or Floor 1…N; `Page Up`/`Page Down`) · Walls (Perimeter, Thin walls, Walls only, then Seam marks on its own row, enabled only on a wrapped grid, then Thickness) · Heatmap (Off, Order, Distance). Thin walls and Walls only exclude each other. A blank grid in Walls only shows faint unit outlines until it is generated or edited.
 
 Effects, top to bottom:
 
