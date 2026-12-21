@@ -576,10 +576,6 @@ fn reach(maze: &Maze, source: Node) -> (usize, usize, usize) {
     (open.len(), seen.len(), links)
 }
 
-/// Generators whose mazes may hold loops.
-const LOOPED: [GeneratorKind; 4] =
-    [GeneratorKind::Bsp, GeneratorKind::Cellular, GeneratorKind::Mazectric, GeneratorKind::DrunkardsWalk];
-
 #[test]
 fn every_generator_opens_a_connected_maze_over_much_of_every_shape() {
     let factory = NodeFactory::new(20, 20);
@@ -602,7 +598,7 @@ fn every_generator_opens_a_connected_maze_over_much_of_every_shape() {
                 let (open, reached, links) = reach(&maze, source);
                 assert!(open * 100 > cells * 12, "{at}: {open} of {cells} open");
                 assert_eq!(reached, open, "{at}: open cells the source does not reach");
-                if LOOPED.contains(&generator) {
+                if generator.row().loops {
                     continue;
                 }
                 assert_eq!(links + 1, open, "{at}: loops");

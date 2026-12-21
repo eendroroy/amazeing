@@ -137,6 +137,10 @@ pub(crate) struct GeneratorRow {
     /// Uses the weighting direction.
     pub(crate) direction: bool,
     pub(crate) mix: Option<Mix>,
+    /// Its mazes may hold loops or open areas, so not every solver gets through them.
+    /// Read by the engine tests, which skip or weaken checks by it.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) loops: bool,
     pub(crate) run: Generate,
 }
 
@@ -157,6 +161,7 @@ const fn generator_row(
         heuristic: false,
         direction: false,
         mix: None,
+        loops: false,
         run,
     }
 }
@@ -168,6 +173,10 @@ impl GeneratorRow {
 
     const fn heuristic(self) -> Self {
         Self { heuristic: true, ..self }
+    }
+
+    const fn loops(self) -> Self {
+        Self { loops: true, ..self }
     }
 
     const fn mix(self, label: &'static str, hint: Option<&'static str>) -> Self {
@@ -190,7 +199,26 @@ pub(crate) struct SolverRow {
     pub(crate) heuristic: bool,
     /// Uses the weight setting.
     pub(crate) weight: bool,
+    /// How it moves through the maze. Read by the engine tests, which skip or weaken checks by it.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) walk: Walk,
+    /// Its route is always one of the shortest in steps, on ground of one cost and with a safe heuristic.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) shortest: bool,
     pub(crate) run: Solve,
+}
+
+/// How a solver moves, which says where it may fail to arrive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Walk {
+    /// Searches the maze, and arrives whenever there is a way.
+    Search,
+    /// Wanders, and may give up or circle where there is a way.
+    Wander,
+    /// Keeps a hand on the wall, so loops and open areas can keep it from the goal.
+    FollowWall,
+    /// Fills dead ends, so an open grid gives it nothing to show.
+    Fill,
 }
 
 const fn solver_row(kind: SolverKind, group: SolverGroup, place: u8, about: &'static str, run: Solve) -> SolverRow {
@@ -201,6 +229,8 @@ const fn solver_row(kind: SolverKind, group: SolverGroup, place: u8, about: &'st
         about,
         heuristic: false,
         weight: false,
+        walk: Walk::Search,
+        shortest: false,
         run,
     }
 }
@@ -208,6 +238,14 @@ const fn solver_row(kind: SolverKind, group: SolverGroup, place: u8, about: &'st
 impl SolverRow {
     const fn heuristic(self) -> Self {
         Self { heuristic: true, ..self }
+    }
+
+    const fn walk(self, walk: Walk) -> Self {
+        Self { walk, ..self }
+    }
+
+    const fn shortest(self) -> Self {
+        Self { shortest: true, ..self }
     }
 }
 
@@ -297,11 +335,13 @@ pub(crate) const GENERATORS: &[GeneratorRow] = {
         generator_row(K::Cellular, Cellular, 0, "Automaton, with loops", |c| {
             Box::pin(automaton::cellular_impl(c.maze, c.random, c.sources, Rule::Maze, c.steps))
         })
-        .limits(Limits::SquareGrid),
+        .limits(Limits::SquareGrid)
+        .loops(),
         generator_row(K::Mazectric, Cellular, 1, "Automaton, longer corridors", |c| {
             Box::pin(automaton::cellular_impl(c.maze, c.random, c.sources, Rule::Mazectric, c.steps))
         })
-        .limits(Limits::SquareGrid),
+        .limits(Limits::SquareGrid)
+        .loops(),
         generator_row(K::Spiral, Rooms, 11, "One winding corridor", |c| {
             Box::pin(generator::spiral_impl(c.maze, c.random, c.sources, c.steps))
         })
@@ -330,13 +370,15 @@ pub(crate) const GENERATORS: &[GeneratorRow] = {
         generator_row(K::Bsp, Rooms, 10, "Open chambers joined by passages", |c| {
             Box::pin(generator::bsp_impl(c.maze, c.random, c.sources, c.steps))
         })
-        .limits(Limits::Rooms),
+        .limits(Limits::Rooms)
+        .loops(),
         generator_row(K::Ant, Carving, 7, "Several corridors growing at once", |c| {
             Box::pin(generator::ant_impl(c.maze, c.random, c.sources, c.steps))
         }),
         generator_row(K::DrunkardsWalk, Walks, 2, "A cave dug by a wanderer", |c| {
             Box::pin(generator::drunkards_walk_impl(c.maze, c.random, c.sources, c.steps))
-        }),
+        })
+        .loops(),
         generator_row(K::Classical, Labyrinths, 0, "The Cretan labyrinth, one path to the centre", |c| {
             Box::pin(generator::classical_impl(c.maze, c.random, c.sources, c.steps))
         })
@@ -361,7 +403,8 @@ pub(crate) const SOLVERS: &[SolverRow] = {
     &[
         solver_row(K::Bfs, Shortest, 0, SHORTEST, |s| {
             Box::pin(solver::bfs_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .shortest(),
         solver_row(K::Dfs, AnyRoute, 0, "A path", |s| {
             Box::pin(solver::dfs_impl(s.maze, s.source, s.destination, s.steps))
         }),
@@ -377,16 +420,20 @@ pub(crate) const SOLVERS: &[SolverRow] = {
             let heuristic = s.heuristic;
             Box::pin(solver::weighted_traverse_impl(s.maze, s.source, s.destination, heuristic, 1.0, s.steps))
         })
-        .heuristic(),
+        .heuristic()
+        .shortest(),
         solver_row(K::DeadEndFilling, Filling, 0, SHORTEST, |s| {
             Box::pin(solver::dead_end_filling_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .walk(Walk::Fill),
         solver_row(K::WallFollower, Walkers, 0, "A path; may miss one when there are loops", |s| {
             Box::pin(solver::wall_follower_impl(s.maze, s.source, s.destination, Hand::Right, s.steps))
-        }),
+        })
+        .walk(Walk::FollowWall),
         solver_row(K::BidirectionalBfs, Shortest, 1, SHORTEST, |s| {
             Box::pin(solver::bidirectional_bfs_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .shortest(),
         SolverRow {
             weight: true,
             ..solver_row(
@@ -424,25 +471,33 @@ pub(crate) const SOLVERS: &[SolverRow] = {
         .heuristic(),
         solver_row(K::LeftWallFollower, Walkers, 1, "A path; may miss one when there are loops", |s| {
             Box::pin(solver::wall_follower_impl(s.maze, s.source, s.destination, Hand::Left, s.steps))
-        }),
+        })
+        .walk(Walk::FollowWall),
         solver_row(K::RandomMouse, Walkers, 6, "A path, or gives up", |s| {
             Box::pin(walkers::random_mouse_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .walk(Walk::Wander),
         solver_row(K::Pledge, Walkers, 4, "A path; may miss one", |s| {
             Box::pin(walkers::pledge_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .walk(Walk::Wander),
         solver_row(K::Chain, Walkers, 5, "A path", |s| {
             Box::pin(walkers::chain_impl(s.maze, s.source, s.destination, s.steps))
         }),
         solver_row(K::CulDeSacFilling, Filling, 1, SHORTEST, |s| {
             Box::pin(fillers::cul_de_sac_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .walk(Walk::Fill)
+        .shortest(),
         solver_row(K::BlindAlleyFilling, Filling, 2, SHORTEST, |s| {
             Box::pin(fillers::blind_alley_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .walk(Walk::Fill)
+        .shortest(),
         solver_row(K::FloodAllShortest, Shortest, 10, "Shortest in steps, marking all of them", |s| {
             Box::pin(fillers::flood_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .shortest(),
         solver_row(K::FringeSearch, Shortest, 9, SAFE, |s| {
             Box::pin(fillers::fringe_impl(s.maze, s.source, s.destination, s.heuristic, s.steps))
         })
@@ -450,10 +505,12 @@ pub(crate) const SOLVERS: &[SolverRow] = {
         // The heuristic chosen is ignored: dijkstra is a-star without one.
         solver_row(K::Dijkstra, Shortest, 4, "Cheapest", |s| {
             Box::pin(solver::weighted_traverse_impl(s.maze, s.source, s.destination, &NO_ESTIMATE, 1.0, s.steps))
-        }),
+        })
+        .shortest(),
         solver_row(K::Lee, Shortest, 2, SHORTEST, |s| {
             Box::pin(solver::lee_impl(s.maze, s.source, s.destination, s.steps))
-        }),
+        })
+        .shortest(),
         solver_row(K::IterativeDeepening, Shortest, 3, "Shortest in steps, or gives up", |s| {
             Box::pin(solver::iterative_deepening_impl(s.maze, s.source, s.destination, s.steps))
         }),

@@ -87,7 +87,7 @@ fn every_solver_climbs_the_stairs_to_the_top_floor() {
             };
             let path = solve_maze(&maze, start, goal, &options);
             let case = format!("{shape} {kind}");
-            if path.is_empty() && matches!(kind, SolverKind::Pledge | SolverKind::RandomMouse) {
+            if path.is_empty() && kind.row().walk == crate::engine::catalog::Walk::Wander {
                 continue;
             }
             assert_route(&maze, &path, start, goal, &case);

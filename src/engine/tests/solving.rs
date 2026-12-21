@@ -11,7 +11,7 @@ fn every_solver_finds_a_route_in_both_modes() {
     // The wall follower needs a maze without open areas; it has its own test.
     for &solver in SolverKind::value_variants()
         .iter()
-        .filter(|s| !matches!(s, SolverKind::WallFollower | SolverKind::LeftWallFollower))
+        .filter(|s| s.row().walk != crate::engine::catalog::Walk::FollowWall)
     {
         let options = solve_options(solver);
         let path = solve_maze(&maze, s, d, &options);
@@ -21,9 +21,7 @@ fn every_solver_finds_a_route_in_both_modes() {
         let streamed = solve_maze_stream(&maze, s, d, &options, &mut |_| emitted += 1);
         assert!(!streamed.is_empty(), "{solver}");
         // Fillers have nothing to fill in an open grid.
-        let fills =
-            matches!(solver, SolverKind::DeadEndFilling | SolverKind::CulDeSacFilling | SolverKind::BlindAlleyFilling);
-        assert!(emitted > 0 || fills, "{solver}");
+        assert!(emitted > 0 || solver.row().walk == crate::engine::catalog::Walk::Fill, "{solver}");
     }
 }
 
@@ -55,7 +53,7 @@ fn newer_solvers_return_connected_routes_or_none() {
                 if kind != Pledge || !path.is_empty() {
                     assert_route(&maze, &path, source, destination, &case);
                 }
-                if matches!(kind, CulDeSacFilling | BlindAlleyFilling | FloodAllShortest | Lee) {
+                if kind.row().shortest {
                     assert_eq!(path.len(), shortest, "{case}");
                 }
             }

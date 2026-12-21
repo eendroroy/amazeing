@@ -105,13 +105,15 @@ fn every_generator_that_allows_a_wrap_makes_a_maze_every_solver_walks() {
                 let path = solve_maze(&maze, source, goal, &options);
                 let case = format!("{case} {kind}");
                 // Wall followers need a maze without open areas, as on a flat grid.
-                let followers = matches!(kind, SolverKind::WallFollower | SolverKind::LeftWallFollower);
-                let wanders = matches!(kind, SolverKind::Pledge | SolverKind::RandomMouse);
-                if path.is_empty() && (wanders || followers && generator != GeneratorKind::Dfs) {
+                let walk = kind.row().walk;
+                let followers = walk == crate::engine::catalog::Walk::FollowWall;
+                if path.is_empty()
+                    && (walk == crate::engine::catalog::Walk::Wander || followers && generator != GeneratorKind::Dfs)
+                {
                     continue;
                 }
                 assert_route(&maze, &path, source, goal, &case);
-                if matches!(kind, SolverKind::Bfs | SolverKind::AStar | SolverKind::Dijkstra | SolverKind::Lee) {
+                if kind.row().shortest {
                     assert_eq!(path.len(), shortest, "{case}");
                 }
             }
@@ -221,7 +223,7 @@ fn every_solver_returns_on_open_and_looped_wrapped_grids() {
                 if !path.is_empty() {
                     assert_route(maze, &path, source, goal, &case);
                 }
-                if matches!(kind, SolverKind::Bfs | SolverKind::AStar | SolverKind::Dijkstra) {
+                if kind.row().shortest {
                     assert_eq!(path.len(), shortest, "{case}");
                 }
             }

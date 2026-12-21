@@ -98,7 +98,7 @@ fn a_woven_tree_stays_a_tree_and_every_solver_walks_it() {
                 };
                 let path = solve_maze(&maze, source, goal, &options);
                 let case = format!("{case} {kind}");
-                if path.is_empty() && matches!(kind, SolverKind::Pledge | SolverKind::RandomMouse) {
+                if path.is_empty() && kind.row().walk == crate::engine::catalog::Walk::Wander {
                     continue;
                 }
                 assert_route(&maze, &path, source, goal, &case);

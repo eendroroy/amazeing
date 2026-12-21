@@ -182,7 +182,7 @@ fn every_algorithm_runs_on(shape: UnitShape) {
                 assert_eq!((path[0], *path.last().unwrap()), (from, to), "{shape} {kind} {solver}");
             }
             // On a loop-free maze every solver finds the way, if there is one.
-            if !matches!(kind, GeneratorKind::DrunkardsWalk | GeneratorKind::Bsp) {
+            if !kind.row().loops {
                 assert_eq!(path.is_empty(), shortest.is_empty(), "{shape} {kind} {solver}");
             }
         }

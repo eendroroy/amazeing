@@ -384,10 +384,10 @@ mod tests {
                     guard += 1;
                     assert!(guard < 100_000, "{name} {solver:?}");
                 }
-                // Only wall followers give up, around loops; the food is then kept aside.
-                let gives_up = [SolverKind::Pledge, SolverKind::WallFollower, SolverKind::LeftWallFollower];
+                // Only walkers that wander or follow a wall give up, around loops; the food is then kept aside.
+                use crate::engine::catalog::Walk;
                 if snake.eaten == 0 {
-                    assert!(gives_up.contains(&solver), "{name} {solver:?}");
+                    assert!(matches!(solver.row().walk, Walk::Wander | Walk::FollowWall), "{name} {solver:?}");
                     assert_eq!(snake.stranded(), [maze.own(far)], "{name} {solver:?}");
                 }
             }
