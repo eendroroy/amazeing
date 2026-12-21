@@ -1,7 +1,6 @@
 //! A finite, deterministic Ammann–Beenker patch of squares and 45° rhombi.
 
-use crate::maze::layout_cache::LayoutCache;
-use std::cell::RefCell;
+use crate::maze::layout_cache::memo;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -138,10 +137,7 @@ impl AmmannBeenker {
     }
 
     pub fn of(rows: usize, cols: usize) -> Rc<Self> {
-        thread_local! {
-            static LAYOUTS: RefCell<LayoutCache<(usize, usize), AmmannBeenker>> = const { RefCell::new(LayoutCache::new()) };
-        }
-        LAYOUTS.with_borrow_mut(|kept| kept.get_or_make((rows, cols), || Self::new(rows, cols)))
+        memo!((rows, cols) => Self::new(rows, cols); (usize, usize) => AmmannBeenker)
     }
 
     pub fn corners(&self, place: usize) -> Option<&[Corner]> {

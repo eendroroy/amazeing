@@ -5,8 +5,7 @@
 //! worked out once and then kept.
 
 use crate::maze::Random;
-use crate::maze::layout_cache::LayoutCache;
-use std::cell::RefCell;
+use crate::maze::layout_cache::memo;
 use std::rc::Rc;
 
 /// How far a point may move, as a share of its square.
@@ -52,10 +51,7 @@ impl Voronoi {
 
     /// The layout of this size and seed, worked out if it is not at hand.
     pub fn of(rows: usize, cols: usize, seed: u32) -> Rc<Self> {
-        thread_local! {
-            static LAYOUTS: RefCell<LayoutCache<(usize, usize, u32), Voronoi>> = const { RefCell::new(LayoutCache::new()) };
-        }
-        LAYOUTS.with_borrow_mut(|kept| kept.get_or_make((rows, cols, seed), || Self::new(rows, cols, seed)))
+        memo!((rows, cols, seed) => Self::new(rows, cols, seed); (usize, usize, u32) => Voronoi)
     }
 
     pub fn corners(&self, cell: usize) -> &[Corner] {

@@ -7,8 +7,7 @@
 //! in the middle of the row's columns; the other columns are void. The area is as wide as the
 //! columns times [`COLUMN`], so the numbers of rows and columns alone decide the layout.
 
-use crate::maze::layout_cache::LayoutCache;
-use std::cell::RefCell;
+use crate::maze::layout_cache::memo;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::rc::Rc;
@@ -206,10 +205,7 @@ impl Penrose {
 
     /// The layout of this size, worked out if it is not at hand.
     pub fn of(rows: usize, cols: usize) -> Rc<Self> {
-        thread_local! {
-            static LAYOUTS: RefCell<LayoutCache<(usize, usize), Penrose>> = const { RefCell::new(LayoutCache::new()) };
-        }
-        LAYOUTS.with_borrow_mut(|kept| kept.get_or_make((rows, cols), || Self::new(rows, cols)))
+        memo!((rows, cols) => Self::new(rows, cols); (usize, usize) => Penrose)
     }
 
     /// The corners of the rhombus in a place, in edges; `None` where there is none.

@@ -30,6 +30,22 @@ impl<K: PartialEq, V> LayoutCache<K, V> {
     }
 }
 
+/// The layout for `key`, made by the pure `make` only when this thread has none kept for it. Each call site keeps
+/// its own few layouts, of its own type.
+///
+/// `memo!((rows, cols, seed) => Voronoi::new(rows, cols, seed); (usize, usize, u32) => Voronoi)` gives an
+/// `Rc<Voronoi>`.
+macro_rules! memo {
+    ($key:expr => $make:expr; $key_type:ty => $layout:ty) => {{
+        thread_local! {
+            static KEPT: ::std::cell::RefCell<$crate::maze::layout_cache::LayoutCache<$key_type, $layout>> =
+                const { ::std::cell::RefCell::new($crate::maze::layout_cache::LayoutCache::new()) };
+        }
+        KEPT.with_borrow_mut(|kept| kept.get_or_make($key, || $make))
+    }};
+}
+pub(crate) use memo;
+
 #[cfg(test)]
 mod tests {
     use super::*;
