@@ -4,7 +4,67 @@ use super::*;
 
 impl App {
     /// One frame of the whole window.
+    /// One frame of the whole window.
     pub(super) fn frame(&mut self, ui: &mut egui::Ui) {
+        self.tick_games(ui);
+        self.follow_theme(ui.ctx());
+        let screen = ui.max_rect();
+        let layout = Layout::of(screen.size());
+        let narrow = layout == Layout::Portrait;
+        look::dress(ui.ctx(), &self.style.scheme, layout.compact());
+        self.note_keyboard_focus(ui);
+        look::ring_focus(ui.ctx(), &self.style.scheme, self.style.keyboard_focus);
+        self.window_events(ui);
+        if self.prompts.confirm.is_none() && !self.recorder.asking_abort {
+            self.recording_keys(ui);
+            self.shortcuts(ui);
+        }
+        // Before the run moves, so a run that has just started waits through the lead-in.
+        self.record(ui.ctx());
+        self.advance_run(ui);
+
+        self.style.narrow = narrow;
+        self.style.layout = layout;
+        self.edge_panels(ui, layout);
+        self.tool_row(ui, layout);
+        let (bar, bar_height_id, bar_height) = self.reserve_bottom_bar(ui);
+        if layout == Layout::Desktop {
+            egui::Panel::left("side")
+                .default_size(SIDE_WIDTH)
+                .resizable(!self.view_locked())
+                .show(ui, |ui| self.side_panel(ui));
+        }
+
+        let view = self.canvas_view();
+        let over = ui.available_rect_before_wrap();
+        let pointed = self.show_canvas(ui, &view);
+        let status = Some(self.fill_bottom_bar(ui, bar, (bar_height_id, bar_height), layout));
+        if narrow {
+            self.sheet_settings(ui.ctx(), over);
+        }
+
+        self.canvas_clicks(ui, &pointed, &view);
+        self.drag_end_by_key(ui, &pointed);
+        self.paint_cells(ui, &pointed, &view);
+
+        self.recording_border(ui.ctx(), ui.visuals().panel_fill);
+        self.windows(ui.ctx());
+        self.confirm_dialog(ui.ctx());
+        self.abort_dialog(ui.ctx());
+        self.code_dialog(ui.ctx());
+
+        if let Some(rect) = status {
+            let stats = self.session.as_mut().and_then(Session::maze_stats);
+            let difficulty = self.session.as_mut().and_then(Session::maze_difficulty);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                self.status_row(ui, pointed.hovered, stats, difficulty)
+            });
+        }
+        self.request_frames(ui.ctx(), &view);
+    }
+
+    /// Games move on, and the clock and stale messages are kept up to date.
+    fn tick_games(&mut self, ui: &egui::Ui) {
         self.fill_start_grid(ui.ctx());
         self.tick_play(ui.input(|i| i.time));
         self.tick_snake(ui.ctx(), ui.input(|i| i.time));
@@ -16,19 +76,22 @@ impl App {
         if self.prompts.error.as_deref() == Some(text::locked()) && !self.build_watched() {
             self.prompts.error = None;
         }
-        // Panels follow the maze: light ones around a light scheme, dark ones otherwise.
+    }
+
+    /// Panels follow the maze: light ones around a light scheme, dark ones otherwise.
+    fn follow_theme(&self, ctx: &egui::Context) {
         let theme = if self.style.scheme.is_light() {
             egui::Theme::Light
         } else {
             egui::Theme::Dark
         };
-        if ui.ctx().theme() != theme {
-            ui.ctx().set_theme(theme);
+        if ctx.theme() != theme {
+            ctx.set_theme(theme);
         }
-        let screen = ui.max_rect();
-        let layout = Layout::of(screen.size());
-        let narrow = layout == Layout::Portrait;
-        look::dress(ui.ctx(), &self.style.scheme, layout.compact());
+    }
+
+    /// The focus ring shows once Tab is pressed, and hides again at a click or touch.
+    fn note_keyboard_focus(&mut self, ui: &egui::Ui) {
         self.style.keyboard_focus = ui.input(|input| {
             input
                 .events
@@ -43,7 +106,10 @@ impl App {
                     _ => by_keyboard,
                 })
         });
-        look::ring_focus(ui.ctx(), &self.style.scheme, self.style.keyboard_focus);
+    }
+
+    /// What the window and the background work report: a dropped file, its size, closing, and saved files.
+    fn window_events(&mut self, ui: &egui::Ui) {
         self.take_dropped_file(ui.ctx());
         if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
             self.settings.set_window([size.x, size.y]);
@@ -71,13 +137,10 @@ impl App {
                 Err(error) => self.prompts.error = Some(error),
             }
         }
-        if self.prompts.confirm.is_none() && !self.recorder.asking_abort {
-            self.recording_keys(ui);
-            self.shortcuts(ui);
-        }
-        // Before the run moves, so a run that has just started waits through the lead-in.
-        self.record(ui.ctx());
+    }
 
+    /// Moves a watched run and its effects on by the time since the last frame.
+    fn advance_run(&mut self, ui: &egui::Ui) {
         let options = self.forms.solve.options();
         let frozen = self.frozen();
         let shown = self.effects_shown();
@@ -138,11 +201,12 @@ impl App {
                 race.follow_lights(shown.any(), elapsed);
             }
         }
+    }
 
-        self.style.narrow = narrow;
-        self.style.layout = layout;
+    /// The menu, and the sheet, drawer or view panel the layout has.
+    fn edge_panels(&mut self, ui: &mut egui::Ui, layout: Layout) {
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
-        if narrow {
+        if layout == Layout::Portrait {
             // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
             // open over the maze.
             egui::Panel::bottom("sheet").resizable(false).show(ui, |ui| self.sheet(ui));
@@ -168,6 +232,10 @@ impl App {
                 self.toggle_view();
             }
         }
+    }
+
+    /// The tool row; on a phone on its side the tools share the top row with the menu.
+    fn tool_row(&mut self, ui: &mut egui::Ui, layout: Layout) {
         // Added after the view panel and before the side panel, the tool row and the bottom bar
         // reach the window's left edge, with the side panel between them.
         // On a phone on its side the tools share the top row with the menu.
@@ -194,7 +262,10 @@ impl App {
                 }
             });
         }
+    }
 
+    /// Keeps the bottom bar's room, and returns it with the id and height its controls had last frame.
+    fn reserve_bottom_bar(&mut self, ui: &mut egui::Ui) -> (egui::Rect, egui::Id, f32) {
         // The bottom bar's room is kept here, so that it reaches the window's left edge under the side
         // panel, but its controls are made after the side panel and the canvas, so the Tab key reaches
         // them in reading order: the tools, the side panel, the canvas, then the bar.
@@ -208,15 +279,13 @@ impl App {
             .resizable(false)
             .exact_size(bar_height + 2.0 * ui.spacing().window_margin.top as f32)
             .show(ui, |ui| bar = ui.max_rect());
-        if layout == Layout::Desktop {
-            egui::Panel::left("side")
-                .default_size(SIDE_WIDTH)
-                .resizable(!self.view_locked())
-                .show(ui, |ui| self.side_panel(ui));
-        }
+        (bar, bar_height_id, bar_height)
+    }
 
+    /// How the canvas is to show the maze this frame.
+    fn canvas_view(&self) -> canvas::View {
         let (effects, light) = self.lighting();
-        let view = canvas::View {
+        canvas::View {
             perimeter: self.style.show_perimeter,
             seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
@@ -235,19 +304,22 @@ impl App {
                 .then(|| self.session.as_ref().map(Session::pins))
                 .flatten()
                 .unwrap_or_default(),
-        };
+        }
+    }
+
+    /// Draws the maze, the race or the empty canvas, and returns what the pointer did on it.
+    fn show_canvas(&mut self, ui: &mut egui::Ui, view: &canvas::View) -> canvas::Pointed {
         let mut pointed = canvas::Pointed::default();
-        let over = ui.available_rect_before_wrap();
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| match &mut self.session {
                 _ if self.race.is_some() => {
                     self.snapshot.area = ui.available_rect_before_wrap();
-                    pointed = self.show_race(ui, &view);
+                    pointed = self.show_race(ui, view);
                 }
                 Some(session) => {
                     self.snapshot.area = ui.available_rect_before_wrap();
-                    pointed = session.canvas.show(ui, &view);
+                    pointed = session.canvas.show(ui, view);
                 }
                 None => {
                     ui.painter()
@@ -255,22 +327,34 @@ impl App {
                     ui.centered_and_justified(|ui| ui.label(text::no_maze_yet()));
                 }
             });
+        pointed
+    }
+
+    /// Fills the bottom bar, keeping its height for the next frame, and returns the room for the status row.
+    fn fill_bottom_bar(
+        &mut self,
+        ui: &mut egui::Ui,
+        bar: egui::Rect,
+        (bar_height_id, bar_height): (egui::Id, f32),
+        layout: Layout,
+    ) -> egui::Rect {
         let mut bar_ui = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(bar)
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         // The status row is filled after the canvas has reported the hovered cell.
-        let status = Some(self.bottom_bar(&mut bar_ui, layout));
+        let status = self.bottom_bar(&mut bar_ui, layout);
         let used = bar_ui.min_rect().height();
         if (used - bar_height).abs() > 0.5 {
             ui.ctx().data_mut(|data| data.insert_temp(bar_height_id, used));
             ui.ctx().request_repaint();
         }
-        if narrow {
-            self.sheet_settings(ui.ctx(), over);
-        }
+        status
+    }
 
+    /// A swipe or click on the canvas: a step, a snake turn or a picked end.
+    fn canvas_clicks(&mut self, ui: &egui::Ui, pointed: &canvas::Pointed, view: &canvas::View) {
         for &angle in &pointed.swiped {
             self.play_swipe(angle);
         }
@@ -287,8 +371,10 @@ impl App {
             }
             ui.ctx().request_repaint();
         }
+    }
 
-        // Holding F drags the source, or with Shift the destination, along with the pointer.
+    /// Holding F drags the source, or with Shift the destination, along with the pointer.
+    fn drag_end_by_key(&mut self, ui: &egui::Ui, pointed: &canvas::Pointed) {
         if self.tab == Tab::Solve
             && self.game.is_none()
             && !ui.ctx().egui_wants_keyboard_input()
@@ -301,7 +387,10 @@ impl App {
                 ui.ctx().request_repaint();
             }
         }
+    }
 
+    /// Cells painted by a stroke, and its end or cancelling.
+    fn paint_cells(&mut self, ui: &egui::Ui, pointed: &canvas::Pointed, view: &canvas::View) {
         if let Some(session) = &mut self.session
             && view.painting
         {
@@ -324,29 +413,19 @@ impl App {
                 ui.ctx().request_repaint();
             }
         }
+    }
 
-        self.recording_border(ui.ctx(), ui.visuals().panel_fill);
-        self.windows(ui.ctx());
-        self.confirm_dialog(ui.ctx());
-        self.abort_dialog(ui.ctx());
-        self.code_dialog(ui.ctx());
-
-        if let Some(rect) = status {
-            let stats = self.session.as_mut().and_then(Session::maze_stats);
-            let difficulty = self.session.as_mut().and_then(Session::maze_difficulty);
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                self.status_row(ui, pointed.hovered, stats, difficulty)
-            });
-        }
+    /// Asks for another frame while something moves.
+    fn request_frames(&self, ctx: &egui::Context, view: &canvas::View) {
         if self.race.as_ref().is_some_and(|race| race.is_running() && !race.paused) {
-            ui.ctx().request_repaint();
+            ctx.request_repaint();
         }
         // While a run is paused the maze holds still: new frames only while something moves.
         let lit = view.light.is_some() || self.race.as_ref().is_some_and(Race::is_lit);
         let settling = self.session.as_ref().is_some_and(|session| session.canvas.is_settling());
         let moving = self.frozen() && self.moving(&view.effects);
         if (lit && (!self.frozen() || moving)) || settling || self.session.as_ref().is_some_and(Session::is_busy) {
-            ui.ctx().request_repaint();
+            ctx.request_repaint();
         }
     }
 
