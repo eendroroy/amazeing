@@ -1,6 +1,7 @@
 //! The app's side of the recorder: starting with a watched run, holding the run through the
 //! lead-in, capturing the screen, locking the view, the controls and the settings window.
 
+use super::reasons::DisabledReason;
 use super::recorder::{self, Area, Phase, Quality, Resolution, Shape, sink};
 use super::text::{self, Digits};
 use super::{App, Session, lighting};
@@ -221,7 +222,7 @@ impl App {
         } else {
             text::recorder_off()
         };
-        let button = button.on_hover_text(tip).on_disabled_hover_text(if self.session.is_none() {
+        let button = button.on_hover_text(tip).on_disabled_reason(if self.session.is_none() {
             text::recorder_needs_maze()
         } else {
             text::recorder_busy()

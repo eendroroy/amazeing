@@ -1,5 +1,6 @@
 //! Play: walk the maze from the start to the goal by keys, clicks or taps, against the clock.
 
+use super::reasons::DisabledReason;
 use super::text;
 use super::{App, Tab, look};
 use crate::engine::{HINT_COST, Mark, Play};
@@ -327,7 +328,7 @@ impl App {
         let enabled = self.session.is_some() && refusal.is_none();
         let button = look::button(ui, &self.style.scheme, text::play(), false, enabled, size)
             .on_hover_text(text::play_about())
-            .on_disabled_hover_text(refusal.unwrap_or(text::play_needs_a_maze()));
+            .on_disabled_reason(refusal.unwrap_or(text::play_needs_a_maze()));
         if button.clicked() {
             self.start_play(ui.input(|i| i.time));
         }

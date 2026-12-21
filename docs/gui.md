@@ -40,7 +40,8 @@ one drawing tool, with an arrow listing the others. Playback is a row of symbols
 the status row shows a new hint for a few seconds. At the bottom are the tabs, with a third, **View**, in place of
 the view panel, **Settings**, and the main buttons. **Settings** opens the tab's settings over the lower part of
 the maze; a tap on the maze above them, or starting a run, folds them away. The start grid has cells large enough
-to tap. Two fingers pan and pinch the maze; one finger picks or draws.
+to tap. Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off
+in the status row, as pointing at it does with a mouse.
 
 On a phone on its side (a window under 500 points tall and under 1000 wide) the menu and tools share the top row,
 and a drawer at the left holds the tabs, the settings and the main buttons.

@@ -7,6 +7,7 @@ use super::maze_code;
 use super::menus::Window;
 use super::pickers;
 use super::race::{MAX_LANES, Race};
+use super::reasons::DisabledReason;
 use super::text;
 use super::{App, Discard, Tab};
 use crate::engine::{SolveReport, SolverKind, TRIES, ratio, seek, solve_report, start_cell};
@@ -94,7 +95,7 @@ impl App {
     fn settings_toggle(&mut self, ui: &mut egui::Ui) {
         let locked = self.view_locked();
         let shown = ui.add_enabled(!locked, egui::Button::selectable(!self.style.folded, text::settings()));
-        let shown = shown.on_disabled_hover_text(text::locked_recording());
+        let shown = shown.on_disabled_reason(text::locked_recording());
         if shown.on_hover_text(text::settings_hint()).clicked() {
             self.style.folded = !self.style.folded;
             self.style.sheet_video = false;
@@ -526,11 +527,7 @@ impl App {
             let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
             let generate =
                 look::button(ui, scheme, strong(text::generate()), true, ready, egui::vec2(wide, ACTION_HEIGHT));
-            let generate = if locked {
-                generate.on_disabled_hover_text(text::locked())
-            } else {
-                generate
-            };
+            let generate = if locked { generate.on_disabled_reason(text::locked()) } else { generate };
             if generate.clicked() {
                 animate = Some(false);
             }
@@ -878,12 +875,12 @@ impl App {
             let button = look::button(ui, &scheme, strong(text::solve()), true, ready, size);
             solve = button
                 .on_hover_text(text::solve_hint())
-                .on_disabled_hover_text(text::needs_ends())
+                .on_disabled_reason(text::needs_ends())
                 .clicked();
             let button = look::button(ui, &scheme, text::watch(), false, ready, size);
             watch = button
                 .on_hover_text(text::watch_solve_hint())
-                .on_disabled_hover_text(text::needs_ends())
+                .on_disabled_reason(text::needs_ends())
                 .clicked();
             self.play_button(ui, size);
         });

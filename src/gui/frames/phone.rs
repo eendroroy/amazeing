@@ -326,3 +326,32 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
     assert_eq!(session.canvas.maze.data, before, "the stroke is taken back");
     assert_eq!(session.can_undo(), undo);
 }
+
+#[test]
+fn a_tap_on_an_off_control_says_why_in_a_phones_status_row() {
+    let mut window = Window_::sized(375.0, 812.0);
+    let mut app = app();
+    window.settle(&mut app, 3);
+    app.open_code();
+    window.settle(&mut app, 3);
+    let reason = crate::gui::text::copy_link_needs_code();
+    let shown = |window: &mut Window_, app: &mut App| {
+        window
+            .texts(app)
+            .iter()
+            .any(|(text, _, _)| reason.starts_with(text.trim_end_matches('…')) && text.len() > 8)
+    };
+    assert!(!shown(&mut window, &mut app));
+    let (_, place, _) = window
+        .texts(&mut app)
+        .into_iter()
+        .find(|(text, _, _)| *text == crate::gui::text::copy_link())
+        .expect("Copy link in the code box");
+    window.click(&mut app, place.center(), egui::Modifiers::NONE);
+    window.press(&mut app, egui::Key::Escape, egui::Modifiers::NONE);
+    // A finger lifts: nothing is under the pointer after it.
+    window.frame(&mut app, vec![egui::Event::PointerGone], egui::Modifiers::NONE);
+    window.settle(&mut app, 3);
+    assert!(!app.code_box.open);
+    assert!(shown(&mut window, &mut app), "the reason shows for a while");
+}

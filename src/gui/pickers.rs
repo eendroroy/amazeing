@@ -1,5 +1,6 @@
 //! Drop-downs that group the many shapes, generators and solvers, with a picture of each shape.
 
+use super::reasons::DisabledReason;
 use super::text;
 use crate::engine::{GeneratorKind, SolverKind, generator_groups, solver_groups};
 use crate::maze::{Maze, ShapeFamily, UnitShape, VOID};
@@ -130,7 +131,7 @@ pub(super) fn generator(ui: &mut egui::Ui, value: &mut GeneratorKind, maze: Opti
         let refusal = maze.and_then(|(maze, sources)| kind.refusal(maze, sources));
         let button = egui::Button::selectable(chosen, kind.title());
         let response = ui.add_enabled(refusal.is_none(), button).on_hover_text(plain(kind.row().about));
-        response.on_disabled_hover_text(refusal.unwrap_or_default()).clicked()
+        response.on_disabled_reason(refusal.unwrap_or_default()).clicked()
     });
 }
 

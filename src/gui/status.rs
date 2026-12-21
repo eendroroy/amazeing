@@ -114,6 +114,12 @@ impl App {
         }
         // A phone has no room for these in the playback row: a run's message, or a new hint for a while.
         if self.style.layout.compact() && cell.is_none() {
+            // A press on an off control says why it is off, as a mouse's tooltip would.
+            if let Some(reason) = super::reasons::pressed(ui.ctx(), super::HINT_SECONDS) {
+                ui.add(egui::Label::new(egui::RichText::new(&reason).weak()).truncate())
+                    .on_hover_text(&reason);
+                return;
+            }
             let message = self.session.as_ref().and_then(|session| session.message.as_deref());
             let (hint, since) = &self.style.hint;
             let fresh = ui.input(|i| i.time) - since < super::HINT_SECONDS;

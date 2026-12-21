@@ -5,6 +5,7 @@
 //! `hexagon;49x50;dfs;seed=1392627385;start=24,25;goal=3,7;braid=10`
 
 use super::forms::{CreateForm, MAX_ALTERNATES, MAX_SIDE};
+use super::reasons::DisabledReason;
 use super::share_link;
 use super::text;
 use super::{App, Discard};
@@ -176,7 +177,7 @@ impl App {
                 let button = ui
                     .add_enabled(fits, egui::Button::new(text::copy_link()))
                     .on_hover_text(text::copy_link_hint())
-                    .on_disabled_hover_text(why_not);
+                    .on_disabled_reason(why_not);
                 if button.clicked()
                     && let Some(link) = link
                 {

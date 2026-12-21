@@ -294,13 +294,14 @@ Effects, top to bottom:
 | ID | Rule |
 |---|---|
 | UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. The maze code box has **Copy**, **Copy link** and **Close**, and **Update** while the code is edited. |
-| UI-W2 | Disabled menu items say why on hover. |
+| UI-W2 | Disabled controls and menu items say why on hover; on a phone, a tap on one shows the reason in the status row for a few seconds. |
 | UI-W3 | Shortcuts lists the keys of [the guide](../gui.md#shortcuts). |
 | UI-W4 | Only one window shows at a time; a modal blocks the rest of the window. |
 | UI-W5 | Pop-ups (pickers, menus) draw above every panel and the settings overlay. |
 
 Planned for phones (not built): windows as bottom sheets with **Done**, the menu as one list, pickers as sheets of
-44-point rows, long-press tooltips, and a gestures page in place of Shortcuts. See the plan kept outside the repository.
+44-point rows, and a gestures page in place of Shortcuts. (Reasons for off controls show on a tap instead of a long-press
+tooltip; see UI-W2.) See the plan kept outside the repository.
 
 ## 7. Interaction
 

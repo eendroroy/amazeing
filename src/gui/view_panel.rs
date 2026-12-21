@@ -3,6 +3,7 @@
 
 use super::canvas::color;
 use super::look::heading;
+use super::reasons::DisabledReason;
 use super::text::{self, Digits};
 use super::{App, Tab, look, themes};
 use crate::cli::ColorScheme;
@@ -290,7 +291,7 @@ impl App {
             .is_some_and(|s| s.canvas.maze.wrap() != crate::maze::Wrap::None);
         ui.add_enabled(wrapped, egui::Checkbox::new(&mut self.style.seam_marks, text::seam_marks()))
             .on_hover_text(text::seam_marks_hint())
-            .on_disabled_hover_text(text::seam_marks_needs_wrap());
+            .on_disabled_reason(text::seam_marks_needs_wrap());
         ui.add_enabled(
             self.style.thin_walls || self.style.walls_only,
             egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
@@ -299,7 +300,7 @@ impl App {
                 .text(text::thickness()),
         )
         .on_hover_text(text::thickness_hint())
-        .on_disabled_hover_text(text::thickness_needs_thin());
+        .on_disabled_reason(text::thickness_needs_thin());
     }
 
     /// Off, visit order or distance; a change solves again to colour the cells.
@@ -417,7 +418,7 @@ impl App {
             all_changed = ui
                 .add_enabled(total > 0, all)
                 .on_hover_text(text::all_effects_hint())
-                .on_disabled_hover_text(why)
+                .on_disabled_reason(why)
                 .changed();
             for (index, (on, name, hint, enabled)) in toggles.enumerate() {
                 if index % 2 == 1 {
@@ -425,7 +426,7 @@ impl App {
                 }
                 ui.add_enabled(enabled, egui::Checkbox::new(on, name))
                     .on_hover_text(hint)
-                    .on_disabled_hover_text(why);
+                    .on_disabled_reason(why);
             }
             ui.end_row();
         });

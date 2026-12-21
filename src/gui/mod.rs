@@ -26,6 +26,7 @@ mod playback;
 mod presets;
 mod race;
 mod race_view;
+mod reasons;
 mod recorder;
 mod recording;
 mod requests;

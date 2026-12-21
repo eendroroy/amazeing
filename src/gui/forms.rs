@@ -1,5 +1,6 @@
 //! The settings shown in the Build and Solve tabs.
 
+use super::reasons::DisabledReason;
 use super::text::{self, Digits};
 use super::{look, pickers};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
@@ -254,7 +255,7 @@ impl CreateForm {
             let fill = ui.add_enabled(can_fill(self.shape) && area.min_elem() >= 1.0, egui::Button::new(text::fill()));
             let fill = fill
                 .on_hover_text(text::fill_hint())
-                .on_disabled_hover_text(text::fill_keeps_outline());
+                .on_disabled_reason(text::fill_keeps_outline());
             // Laying out the candidates takes a moment, so only when asked.
             if fill.clicked()
                 && let Some((rows, cols)) = filling(self.shape, self.rows, self.cols, area)
@@ -273,7 +274,7 @@ impl CreateForm {
         ui.horizontal(|ui| {
             ui.add_enabled(stacks, egui::DragValue::new(&mut self.floors).digits().range(1..=most))
                 .on_hover_text(text::floors_hint())
-                .on_disabled_hover_text(text::floors_shapes());
+                .on_disabled_reason(text::floors_shapes());
             ui.label(text::floors_label());
         });
         if stacks && self.floors > 1 {
@@ -303,7 +304,7 @@ impl CreateForm {
                     })
                     .response
                     .on_hover_text(text::wrap_hint())
-                    .on_disabled_hover_text(text::wrap_shapes());
+                    .on_disabled_reason(text::wrap_shapes());
             });
             ui.label(text::wrap());
         });
@@ -355,7 +356,7 @@ impl CreateForm {
                     })
                     .response
                     .on_hover_text(text::difficulty_hint(TRIES))
-                    .on_disabled_hover_text(text::difficulty_keeps_seed());
+                    .on_disabled_reason(text::difficulty_keeps_seed());
             });
             ui.label(text::difficulty());
         });
@@ -465,7 +466,7 @@ impl CreateForm {
                 .text(text::weave()),
         )
         .on_hover_text(text::weave_hint())
-        .on_disabled_hover_text(text::weave_shapes());
+        .on_disabled_reason(text::weave_shapes());
     }
 
     /// Which outline cuts new grids: a picture, a built-in silhouette or typed text.

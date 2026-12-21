@@ -1,5 +1,6 @@
 //! The menu bar, the tools beside the maze and the small windows the menus open.
 
+use super::reasons::DisabledReason;
 use super::text;
 use super::{App, Discard, Tab, look};
 use crate::cli::ColorScheme;
@@ -177,12 +178,12 @@ impl App {
                 }
                 let locked = self.view_locked();
                 let fit = bar_button(ui, &scheme, text::fit(), false, self.session.is_some() && !locked);
-                let fit = fit.on_disabled_hover_text(if locked { text::locked_recording() } else { text::no_maze() });
+                let fit = fit.on_disabled_reason(if locked { text::locked_recording() } else { text::no_maze() });
                 if fit.on_hover_text(text::fit_hint()).clicked() {
                     self.fit();
                 }
                 let view = bar_button(ui, &scheme, text::menu_view(), self.view_shown(), !locked);
-                let view = view.on_disabled_hover_text(text::locked_recording());
+                let view = view.on_disabled_reason(text::locked_recording());
                 if view.on_hover_text(text::view_hint()).clicked() {
                     self.toggle_view();
                 }
@@ -202,7 +203,7 @@ impl App {
                 ui.menu_button(text::menu_edit(), |ui| self.edit_menu(ui));
                 let locked = self.view_locked();
                 let view = ui.add_enabled(!locked, egui::Button::selectable(self.view_shown(), text::view_settings()));
-                if view.on_disabled_hover_text(text::locked_recording()).clicked() {
+                if view.on_disabled_reason(text::locked_recording()).clicked() {
                     self.toggle_view();
                 }
             });
@@ -280,19 +281,19 @@ impl App {
                     text::export_gif_solve()
                 };
                 let gif = ui.add_enabled(ends, egui::Button::new(what));
-                if gif.on_disabled_hover_text(text::needs_ends()).clicked() {
+                if gif.on_disabled_reason(text::needs_ends()).clicked() {
                     self.export_gif();
                 }
                 let made = savable && self.session.as_ref().is_some_and(|s| s.recipe.is_some());
                 let generation = ui.add_enabled(made, egui::Button::new(text::export_gif_generation()));
-                if generation.on_disabled_hover_text(text::generation_needs_recipe()).clicked() {
+                if generation.on_disabled_reason(text::generation_needs_recipe()).clicked() {
                     self.export_generation_gif();
                 }
                 ui.separator();
                 let mut on = self.recorder.on;
                 let record =
                     ui.add_enabled(!self.recorder.is_busy(), egui::Checkbox::new(&mut on, text::record_watched()));
-                if record.on_disabled_hover_text(text::recorder_busy()).changed() {
+                if record.on_disabled_reason(text::recorder_busy()).changed() {
                     self.recorder.on = on;
                 }
             });

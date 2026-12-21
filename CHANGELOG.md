@@ -8,6 +8,8 @@ What changed in each version of Amazeing, newest first.
 
 - **Share a maze as a link**: **Maze code ▸ Copy link** copies a link that opens the same maze in the browser version.
   From the desktop app the link goes to the published browser version.
+- **Why a control is off, on a phone**: tap a greyed-out control and the status row says why for a few seconds, as
+  pointing at it with a mouse does.
 
 ### Fixed
 

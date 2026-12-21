@@ -1,5 +1,6 @@
 //! The playback row: run buttons, speed and messages.
 
+use super::reasons::DisabledReason;
 use super::text;
 use super::*;
 
@@ -68,7 +69,7 @@ impl App {
                 };
                 if press(ui, pause.0, pause.1, race.is_running() && !held)
                     .on_hover_text(text::key_pause())
-                    .on_disabled_hover_text(text::key_pause())
+                    .on_disabled_reason(text::key_pause())
                     .clicked()
                 {
                     race.paused = !race.paused;
@@ -95,21 +96,21 @@ impl App {
                 };
                 if press(ui, pause.0, pause.1, started && !held)
                     .on_hover_text(text::key_pause())
-                    .on_disabled_hover_text(text::key_pause())
+                    .on_disabled_reason(text::key_pause())
                     .clicked()
                 {
                     self.toggle_snake_pause();
                 }
                 if press(ui, text::back(), look::Icon::Back, self.can_step_snake_back() && !held)
                     .on_hover_text(text::key_back())
-                    .on_disabled_hover_text(text::key_back())
+                    .on_disabled_reason(text::key_back())
                     .clicked()
                 {
                     self.step_snake_back();
                 }
                 if press(ui, text::step(), look::Icon::Step, started && self.snake.paused && !held)
                     .on_hover_text(text::key_step())
-                    .on_disabled_hover_text(text::key_step())
+                    .on_disabled_reason(text::key_step())
                     .clicked()
                 {
                     self.step_snake();
@@ -137,7 +138,7 @@ impl App {
             };
             if press(ui, pause.0, pause.1, running && !held)
                 .on_hover_text(text::key_pause())
-                .on_disabled_hover_text(text::key_pause())
+                .on_disabled_reason(text::key_pause())
                 .clicked()
             {
                 session.toggle_pause();
@@ -151,7 +152,7 @@ impl App {
             let back = press(ui, text::back(), look::Icon::Back, session.can_step_back() && !held);
             if back
                 .on_hover_text(text::key_back())
-                .on_disabled_hover_text(text::key_back())
+                .on_disabled_reason(text::key_back())
                 .clicked()
             {
                 session.step_back();
@@ -159,7 +160,7 @@ impl App {
             let step = press(ui, text::step(), look::Icon::Step, stepping);
             if step
                 .on_hover_text(text::key_step())
-                .on_disabled_hover_text(text::key_step())
+                .on_disabled_reason(text::key_step())
                 .clicked()
             {
                 session.step();
