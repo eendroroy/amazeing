@@ -263,18 +263,10 @@ impl CreateForm {
     fn floors_ui(&mut self, ui: &mut egui::Ui) {
         let stacks = crate::maze::floors::allows(self.shape, self.wrap_here());
         let most = crate::maze::floors::MOST_FLOORS as u8;
-        ui.horizontal(|ui| {
-            ui.add_enabled(stacks, egui::DragValue::new(&mut self.floors).digits().range(1..=most))
-                .on_hover_text(text::floors_hint())
-                .on_disabled_reason(text::floors_shapes());
-            ui.label(text::floors_label());
-        });
+        number_row(ui, &mut self.floors, 1..=most, text::floors_label(), Some(text::floors_hint()), stacks)
+            .on_disabled_reason(text::floors_shapes());
         if stacks && self.floors > 1 {
-            ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut self.stairs).digits().range(1..=20))
-                    .on_hover_text(text::stairs_hint());
-                ui.label(text::stairs());
-            });
+            number_row(ui, &mut self.stairs, 1..=20, text::stairs(), Some(text::stairs_hint()), true);
         }
     }
 
@@ -356,10 +348,8 @@ impl CreateForm {
     }
 
     fn routes_ui(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.alternates).digits().range(0..=MAX_ALTERNATES));
-            ui.label(text::alternate_routes()).on_hover_text(text::alternate_routes_hint());
-        });
+        let (label, hint) = (text::alternate_routes(), Some(text::alternate_routes_hint()));
+        number_row(ui, &mut self.alternates, 0..=MAX_ALTERNATES, label, hint, true);
     }
 
     /// The generator's heuristic, when it takes one.
@@ -425,10 +415,8 @@ impl CreateForm {
     /// Alternate routes, Extra loops, Braid, Sparse and Weave.
     pub(super) fn routes_loops_ui(&mut self, ui: &mut egui::Ui) {
         self.routes_ui(ui);
-        ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.extra_cycles).digits().range(0..=10_000));
-            ui.label(text::extra_loops()).on_hover_text(text::extra_loops_hint());
-        });
+        let (label, hint) = (text::extra_loops(), Some(text::extra_loops_hint()));
+        number_row(ui, &mut self.extra_cycles, 0..=10_000, label, hint, true);
         ui.add(
             egui::Slider::new(&mut self.braid, 0..=100)
                 .digits()
@@ -649,11 +637,7 @@ impl SolveForm {
         look::heading(ui, text::paths());
         changed |= ui.checkbox(&mut self.all_paths, text::show_every_path()).changed();
         ui.add_enabled_ui(self.all_paths, |ui| {
-            ui.horizontal(|ui| {
-                let limit = egui::DragValue::new(&mut self.max_paths).digits().range(1..=10_000);
-                changed |= ui.add(limit).changed();
-                ui.label(text::path_limit());
-            });
+            changed |= number_row(ui, &mut self.max_paths, 1..=10_000, text::path_limit(), None, true).changed();
         });
         changed
     }
@@ -771,6 +755,29 @@ fn ground(shape: UnitShape, wrap: Wrap, shortcuts: bool) -> String {
         Wrap::Both => text::ground_torus(&shape),
     };
     if shortcuts { text::ground_shortcuts(&joined) } else { joined }
+}
+
+/// A number and what it counts, on one row, with `hint` over both; gives the number's response.
+fn number_row<N: egui::emath::Numeric>(
+    ui: &mut egui::Ui,
+    value: &mut N,
+    range: std::ops::RangeInclusive<N>,
+    label: &str,
+    hint: Option<&str>,
+    enabled: bool,
+) -> egui::Response {
+    ui.horizontal(|ui| {
+        let number = ui.add_enabled(enabled, egui::DragValue::new(value).digits().range(range));
+        let label = ui.label(label);
+        match hint {
+            Some(hint) => {
+                label.on_hover_text(hint);
+                number.on_hover_text(hint)
+            }
+            None => number,
+        }
+    })
+    .inner
 }
 
 #[cfg(test)]
