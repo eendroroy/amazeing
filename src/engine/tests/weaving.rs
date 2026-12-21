@@ -86,11 +86,8 @@ fn a_woven_tree_stays_a_tree_and_every_solver_walks_it() {
             assert_eq!(reached, open.len(), "{case}: a cell is cut off");
             assert_eq!(links, open.len() - 1, "{case}: a loop was made");
             // A goal past a tunnel: the farthest open cell from the source.
-            let goal = *open
-                .iter()
-                .max_by_key(|&&n| solver::bfs(&maze, source, n, &mut None).len())
-                .unwrap();
-            let shortest = solver::bfs(&maze, source, goal, &mut None);
+            let goal = *open.iter().max_by_key(|&&n| solver::bfs(&maze, source, n).run().len()).unwrap();
+            let shortest = solver::bfs(&maze, source, goal).run();
             for &kind in SolverKind::value_variants() {
                 let options = SolveOptions {
                     heuristic: Heuristic::Auto,
@@ -121,9 +118,9 @@ fn a_route_through_a_tunnel_is_one_step_and_guided_heuristics_turn_unsafe() {
     maze.set_crossing(factory.at(2, 2).unwrap(), Some(Axis::Down));
     let (top, bottom) = (factory.at(0, 2).unwrap(), factory.at(4, 2).unwrap());
     let (left, right) = (factory.at(2, 0).unwrap(), factory.at(2, 4).unwrap());
-    assert_eq!(solver::bfs(&maze, top, bottom, &mut None).len(), 4, "under the bridge: 1, 3 then 4");
-    assert_eq!(solver::bfs(&maze, left, right, &mut None).len(), 5);
-    assert!(solver::bfs(&maze, top, left, &mut None).is_empty(), "the passages do not meet");
+    assert_eq!(solver::bfs(&maze, top, bottom).run().len(), 4, "under the bridge: 1, 3 then 4");
+    assert_eq!(solver::bfs(&maze, left, right).run().len(), 5);
+    assert!(solver::bfs(&maze, top, left).run().is_empty(), "the passages do not meet");
     assert!(!Heuristic::Manhattan.safe_for(&maze));
     assert!(Heuristic::Dijkstra.safe_for(&maze));
     // Estimates that stay safe across a tunnel find the one-step way under it.
@@ -137,7 +134,7 @@ fn a_route_through_a_tunnel_is_one_step_and_guided_heuristics_turn_unsafe() {
     // Closing the bridge by hand takes the tunnel with it.
     maze[factory.at(2, 2).unwrap()] = BLOCK;
     assert!(!maze.is_woven());
-    assert!(solver::bfs(&maze, top, bottom, &mut None).is_empty());
+    assert!(solver::bfs(&maze, top, bottom).run().is_empty());
 }
 
 #[test]

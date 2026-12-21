@@ -1,6 +1,6 @@
 //! The order in which a run reaches cells, for drawing it after the fact.
 
-use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_heads, solve_maze_stream};
+use crate::engine::dispatch::{SolveOptions, solve_maze, solving};
 use crate::maze::{Maze, Node};
 use std::collections::HashSet;
 
@@ -15,7 +15,7 @@ pub(crate) fn step_heads(
 ) -> (Vec<Node>, Vec<Node>) {
     let mut steps = vec![];
     let end = |node: &Node| *node == source || *node == destination;
-    solve_maze_stream(maze, source, destination, options, &mut |step| {
+    solving(maze, source, destination, options).each(&mut |step| {
         let shown = step.shown.iter().map(|(node, _)| node);
         if step.removed.iter().chain(shown).any(|node| !end(node)) {
             steps.push(step.head);
@@ -36,7 +36,7 @@ pub(crate) fn visit_order(
     options: &SolveOptions,
 ) -> (Vec<Node>, Vec<Node>) {
     let (mut seen, mut order) = (HashSet::new(), vec![]);
-    solve_maze_heads(maze, source, destination, options, &mut |node| {
+    solving(maze, source, destination, options).heads(&mut |node| {
         if seen.insert(node) {
             order.push(node);
         }

@@ -77,7 +77,7 @@ fn every_solver_climbs_the_stairs_to_the_top_floor() {
         let open = open_cells(&maze);
         let start = *open.iter().find(|&&n| maze.floor_of(n) == 0).unwrap();
         let goal = *open.iter().rev().find(|&&n| maze.floor_of(n) == 2).unwrap();
-        let shortest = solver::bfs(&maze, start, goal, &mut None);
+        let shortest = solver::bfs(&maze, start, goal).run();
         assert!(!shortest.is_empty(), "{shape}");
         assert!(!Heuristic::Manhattan.safe_for(&maze), "{shape}: stairs break planar estimates");
         for &kind in SolverKind::value_variants() {

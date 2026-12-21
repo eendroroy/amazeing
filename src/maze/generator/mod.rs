@@ -201,15 +201,15 @@ impl Rooms {
     }
 }
 
-/// A plain and a streaming form around an implementation.
+/// The one public form of a generator: its inputs, ready to run plain, traced or streamed.
 macro_rules! forms {
-    ($plain:ident, $stream:ident, $implementation:ident) => {
-        pub fn $plain(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-            traced_per_root(tracer, async |steps| $implementation(maze, random, sources, steps).await)
-        }
-
-        pub fn $stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-            streamed_per_root(emit, async |steps| $implementation(maze, random, sources, steps).await)
+    ($name:ident, $implementation:ident) => {
+        pub fn $name<'a>(
+            maze: &'a mut Maze,
+            random: &'a mut Random,
+            sources: &'a [Node],
+        ) -> Algorithm<impl AsyncFnOnce(&Emitter) + 'a> {
+            Algorithm::per_root(async move |steps: &Emitter| $implementation(maze, random, sources, steps).await)
         }
     };
 }

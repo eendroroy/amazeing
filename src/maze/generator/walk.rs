@@ -3,17 +3,12 @@
 use super::{can_carve, factory_cells};
 use crate::maze::helper::{emit_step, validate_node};
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
-use crate::maze::types::{Trace, Tracer};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::{BLOCK, Maze, Node, OPEN};
 use std::collections::HashMap;
 
-pub fn random_walk(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| random_walk_impl(maze, random, sources, steps).await)
-}
-
-pub fn random_walk_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| random_walk_impl(maze, random, sources, steps).await)
+pub fn random_walk(maze: &mut Maze, random: &mut Random, sources: &[Node]) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| random_walk_impl(maze, random, sources, steps).await)
 }
 
 /// Wanders from each source, carving as it goes. When boxed in, it starts again from a cell
@@ -68,12 +63,12 @@ pub(crate) async fn random_walk_impl(maze: &mut Maze, random: &mut Random, sourc
     }
 }
 
-pub fn loop_erased_walk(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| loop_erased_walk_impl(maze, random, sources, steps).await)
-}
-
-pub fn loop_erased_walk_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| loop_erased_walk_impl(maze, random, sources, steps).await)
+pub fn loop_erased_walk(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| loop_erased_walk_impl(maze, random, sources, steps).await)
 }
 
 /// Wilson's method adapted to blocked cells: walk from somewhere untouched until the maze is one

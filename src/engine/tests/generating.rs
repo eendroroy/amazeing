@@ -15,7 +15,7 @@ fn every_generator_emits_and_completes_in_both_modes() {
 
         let mut streamed = Maze::new(UnitShape::Square, 5, 5, BLOCK);
         let mut events = 0;
-        generate_maze_stream(&mut streamed, &[source], Some(destination), &options, &mut |_| events += 1);
+        generating(&mut streamed, &[source], Some(destination), &options).each(&mut |_| events += 1);
         assert_eq!(streamed[source], OPEN, "{generator}");
         assert!(events > 0, "{generator}");
     }
@@ -39,7 +39,7 @@ fn both_generation_modes_apply_and_persist_sparse_cycles() {
             vec![vec![OPEN, BLOCK, OPEN], vec![OPEN, BLOCK, OPEN], vec![OPEN, OPEN, OPEN]],
         );
         if streaming {
-            generate_maze_stream(&mut maze, &[source], None, &options, &mut |_| {});
+            generating(&mut maze, &[source], None, &options).each(&mut |_| {});
         } else {
             generate_maze(&mut maze, &[source], None, &options);
         }
@@ -106,7 +106,7 @@ fn square_only_generators_make_a_tree_through_every_room() {
                     let reached = (0..rows * cols)
                         .filter_map(|i| factory.at(i / cols, i % cols))
                         .filter(|&node| maze[node] == OPEN)
-                        .filter(|&node| !solver::bfs(&maze, source, node, &mut None).is_empty())
+                        .filter(|&node| !solver::bfs(&maze, source, node).run().is_empty())
                         .count();
                     assert_eq!(reached, stats.open, "{generator} {rows}x{cols} seed {seed}");
                 }
@@ -125,7 +125,7 @@ fn shape_of(maze: &Maze) -> (usize, usize, usize, usize) {
         .collect();
     let reached = open
         .iter()
-        .filter(|&&node| !solver::bfs(maze, open[0], node, &mut None).is_empty())
+        .filter(|&&node| !solver::bfs(maze, open[0], node).run().is_empty())
         .count();
     let stats = crate::engine::maze_stats(maze);
     (stats.open, stats.dead_ends, stats.junctions, reached)
@@ -358,7 +358,7 @@ fn sparse_shortens_dead_ends_without_cutting_or_removing_ends() {
         }
         // With everything trimmed, only the way between the two ends is left.
         if full[destination] == OPEN {
-            assert_eq!(shape_of(&bare).0, solver::bfs(&full, source, destination, &mut None).len(), "{shape}");
+            assert_eq!(shape_of(&bare).0, solver::bfs(&full, source, destination).run().len(), "{shape}");
         }
     }
 }
@@ -409,7 +409,7 @@ fn terrain_follows_the_seed_and_leaves_the_walls_alone() {
             ..generate_options(GeneratorKind::Dfs)
         };
         if streamed {
-            generate_maze_stream(&mut maze, &[source], None, &options, &mut |_| {});
+            generating(&mut maze, &[source], None, &options).each(&mut |_| {});
         } else {
             generate_maze(&mut maze, &[source], None, &options);
         }
@@ -455,7 +455,7 @@ fn a_seed_repeats_the_maze_in_both_modes_on_every_shape() {
                 let mut maze = Maze::new(shape, 15, 15, BLOCK);
                 let options = GenerateOptions { seed, ..options };
                 if streamed {
-                    generate_maze_stream(&mut maze, sources, destination, &options, &mut |_| {});
+                    generating(&mut maze, sources, destination, &options).each(&mut |_| {});
                 } else {
                     generate_maze(&mut maze, sources, destination, &options);
                 }

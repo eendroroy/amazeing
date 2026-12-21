@@ -4,10 +4,7 @@
 //!
 //! They live with the other solvers in [`super::solver`], by family; this module keeps their old paths.
 
-pub use super::solver::{
-    ant_colony, ant_colony_stream, iterative_deepening, iterative_deepening_stream, jump_search, jump_search_stream,
-    lee, lee_stream, swarm, swarm_stream,
-};
+pub use super::solver::{ant_colony, iterative_deepening, jump_search, lee, swarm};
 
 #[cfg(test)]
 mod tests {
@@ -41,26 +38,26 @@ mod tests {
         let mut count = |_: Trace| emitted += 1;
         let heu = manhattan_heuristic;
         let routes = [
-            ("lee", lee(&maze, source, destination, &mut None), lee_stream(&maze, source, destination, &mut count)),
+            ("lee", lee(&maze, source, destination).run(), lee(&maze, source, destination).each(&mut count)),
             (
                 "iterative deepening",
-                iterative_deepening(&maze, source, destination, &mut None),
-                iterative_deepening_stream(&maze, source, destination, &mut |_| {}),
+                iterative_deepening(&maze, source, destination).run(),
+                iterative_deepening(&maze, source, destination).each(&mut |_| {}),
             ),
             (
                 "jump search",
-                jump_search(&maze, source, destination, heu, &mut None),
-                jump_search_stream(&maze, source, destination, heu, &mut |_| {}),
+                jump_search(&maze, source, destination, heu).run(),
+                jump_search(&maze, source, destination, heu).each(&mut |_| {}),
             ),
             (
                 "swarm",
-                swarm(&maze, source, destination, heu, &mut None),
-                swarm_stream(&maze, source, destination, heu, &mut |_| {}),
+                swarm(&maze, source, destination, heu).run(),
+                swarm(&maze, source, destination, heu).each(&mut |_| {}),
             ),
             (
                 "ant colony",
-                ant_colony(&maze, source, destination, &mut None),
-                ant_colony_stream(&maze, source, destination, &mut |_| {}),
+                ant_colony(&maze, source, destination).run(),
+                ant_colony(&maze, source, destination).each(&mut |_| {}),
             ),
         ];
         for (name, plain, streamed) in routes {
@@ -74,21 +71,21 @@ mod tests {
     fn no_solver_claims_a_route_through_a_closed_wall() {
         let (maze, source, destination) = walled(None);
         let heu = dijkstra_heuristic;
-        assert!(lee(&maze, source, destination, &mut None).is_empty());
-        assert!(iterative_deepening(&maze, source, destination, &mut None).is_empty());
-        assert!(jump_search(&maze, source, destination, heu, &mut None).is_empty());
-        assert!(swarm(&maze, source, destination, heu, &mut None).is_empty());
-        assert!(ant_colony(&maze, source, destination, &mut None).is_empty());
+        assert!(lee(&maze, source, destination).run().is_empty());
+        assert!(iterative_deepening(&maze, source, destination).run().is_empty());
+        assert!(jump_search(&maze, source, destination, heu).run().is_empty());
+        assert!(swarm(&maze, source, destination, heu).run().is_empty());
+        assert!(ant_colony(&maze, source, destination).run().is_empty());
     }
 
     #[test]
     fn a_route_from_a_cell_to_itself_is_that_cell() {
         let (maze, source, _) = walled(Some(0));
         for path in [
-            lee(&maze, source, source, &mut None),
-            jump_search(&maze, source, source, dijkstra_heuristic, &mut None),
-            swarm(&maze, source, source, dijkstra_heuristic, &mut None),
-            iterative_deepening(&maze, source, source, &mut None),
+            lee(&maze, source, source).run(),
+            jump_search(&maze, source, source, dijkstra_heuristic).run(),
+            swarm(&maze, source, source, dijkstra_heuristic).run(),
+            iterative_deepening(&maze, source, source).run(),
         ] {
             assert_eq!(path, vec![source]);
         }
@@ -98,9 +95,9 @@ mod tests {
     fn the_shortest_searches_agree_on_length_with_a_gap_in_the_wall() {
         for gap in 0..7 {
             let (maze, source, destination) = walled(Some(gap));
-            let shortest = lee(&maze, source, destination, &mut None).len();
-            assert_eq!(iterative_deepening(&maze, source, destination, &mut None).len(), shortest, "gap {gap}");
-            let jumped = jump_search(&maze, source, destination, dijkstra_heuristic, &mut None);
+            let shortest = lee(&maze, source, destination).run().len();
+            assert_eq!(iterative_deepening(&maze, source, destination).run().len(), shortest, "gap {gap}");
+            let jumped = jump_search(&maze, source, destination, dijkstra_heuristic).run();
             assert_eq!(jumped.len(), shortest, "gap {gap}");
         }
     }

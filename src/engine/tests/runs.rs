@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn stepped<T: 'static>(mut run: Run<T>) -> (Vec<Trace>, T) {
+fn stepped<T: 'static>(mut run: Run<T>) -> (Vec<crate::maze::Trace>, T) {
     let mut traces = vec![];
     loop {
         match run.step() {
@@ -25,7 +25,7 @@ fn stepped_runs_show_what_streamed_ones_do_on_every_shape() {
             let options = generate_options(generator);
             let mut maze = blank.clone();
             let mut traces = vec![];
-            generate_maze_stream(&mut maze, &[source], Some(destination), &options, &mut |t| traces.push(t));
+            generating(&mut maze, &[source], Some(destination), &options).each(&mut |t| traces.push(t));
             let (steps, made) = stepped(generation_run(blank, vec![source], Some(destination), options));
             assert_eq!(made.maze.data, maze.data, "{shape} {generator}");
             assert!(steps == traces, "{shape} {generator}");
@@ -34,7 +34,7 @@ fn stepped_runs_show_what_streamed_ones_do_on_every_shape() {
         for &solver in SolverKind::value_variants() {
             let options = solve_options(solver);
             let mut traces = vec![];
-            let path = solve_maze_stream(&maze, source, destination, &options, &mut |t| traces.push(t));
+            let path = solving(&maze, source, destination, &options).each(&mut |t| traces.push(t));
             let (steps, stepped_path) = stepped(solve_run(maze.clone(), source, destination, options));
             assert_eq!(stepped_path, path, "{shape} {solver}");
             assert!(steps == traces, "{shape} {solver}");
@@ -60,7 +60,7 @@ fn a_landmarks_run_first_shows_them_getting_ready_then_searches_as_streamed() {
                 ..solve_options(solver)
             };
             let mut traces = vec![];
-            let path = solve_maze_stream(&maze, source, destination, &options, &mut |t| traces.push(t));
+            let path = solving(&maze, source, destination, &options).each(&mut |t| traces.push(t));
             assert!(traces.iter().all(|t| t.phase == Phase::Search), "streamed runs show no preparation");
             let (steps, stepped_path) = stepped(solve_run(maze.clone(), source, destination, options));
             assert_eq!(stepped_path, path, "{shape} {solver}");
@@ -152,7 +152,7 @@ fn every_algorithm_runs_on(shape: UnitShape) {
             routes: Default::default(),
         };
         let mut maze = blank.clone();
-        finished(async |steps| generate_with(&mut maze, &[source], Some(goal), options, steps).await);
+        generating(&mut maze, &[source], Some(goal), &options).run();
         let open = |maze: &Maze| maze.data.iter().flatten().filter(|&&c| c == OPEN).count();
         assert!(open(&maze) > 20, "{shape} {kind}: {}", open(&maze));
         // Solve between the two open cells that are farthest apart in numbering.
@@ -161,7 +161,7 @@ fn every_algorithm_runs_on(shape: UnitShape) {
             .filter(|&node| maze[node] == OPEN)
             .collect();
         let (from, to) = (cells[0], cells[cells.len() - 1]);
-        let shortest = solver::bfs(&maze, from, to, &mut None);
+        let shortest = solver::bfs(&maze, from, to).run();
         for &solver in SolverKind::value_variants() {
             let options = SolveOptions {
                 solver,

@@ -4,9 +4,8 @@ use super::wall_follower_step;
 use crate::maze::OPEN;
 use crate::maze::helper::{reconstruct_indexed_path, validate};
 use crate::maze::node::Node;
-use crate::maze::steps::{Emitter, streamed, traced};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::structure::Maze;
-use crate::maze::types::{Trace, Tracer};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 
@@ -127,10 +126,9 @@ forms!(
     /// The micromouse method: walks towards the destination as if everything unseen were open,
     /// and works the distances out again whenever a wall it discovers is in the way.
     flood_fill,
-    flood_fill_stream,
     flood_fill_impl
 );
-forms!(dead_end_filling, dead_end_filling_stream, dead_end_filling_impl);
+forms!(dead_end_filling, dead_end_filling_impl);
 
 /// Every step is one move of the walker. It sees only the cells next to it. The route returned
 /// is the walk with its loops cut out, which need not be shortest.

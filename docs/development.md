@@ -26,7 +26,7 @@ everything else is internal.
 | Path | What it holds |
 |---|---|
 | `src/maze/` | The library: `Maze`, nodes and neighbours, every generator and solver, layouts (circular, Voronoi, Penrose, tilings), loops and braiding (`cycles.rs`), terrain, and the project's own `Random` |
-| `src/maze/generator/`, `src/maze/solver/` | Algorithms by family; each public `foo` / `foo_stream` pair comes from the `forms!` macro |
+| `src/maze/generator/`, `src/maze/solver/` | Algorithms by family; each public `foo` comes from the `forms!` macro and returns an `Algorithm` (`.run()`, `.traced()`, `.each(emit)`) |
 | `src/engine/` | Run logic shared by every front end: the algorithm catalog, dispatch, stepped runs, playback, stats, heatmaps |
 | `src/geometry/` | Where each cell is drawn, as plain points, for every shape; thin walls |
 | `src/gui/` | The `eframe` app: panels, menus, canvas, races, themes, presets, settings; effects in `lighting.rs` (the controls and how a frame is lit) and `effects.rs` (sizes and formulas, shared with GIFs) |
@@ -182,7 +182,8 @@ rewrite the file.
 ## Adding a generator or solver
 
 1. Write the algorithm in its family under `src/maze/generator/` or `src/maze/solver/`, as an `async fn foo_impl`
-   that reports its steps to an `Emitter`, and get the plain and `_stream` forms from `forms!`.
+   that reports its steps to an `Emitter`, and get its one public `foo` from `forms!`. `foo(..)` only takes the
+   inputs; `.run()` gives the result, `.traced()` the result and every step, `.each(emit)` hands steps on.
 2. Add a variant to `GeneratorKind` or `SolverKind` (`src/engine/procedure.rs`). Its clap attributes give the CLI
    name and alias.
 3. Add a row in the same place in `src/engine/catalog.rs`: picker group, the short description shown on hover, its

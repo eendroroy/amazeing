@@ -11,14 +11,13 @@ use super::{Rooms, open_cells};
 use crate::maze::circular::{angle_of, place_at_angle, ring_cells};
 use crate::maze::helper::validate_node;
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
-use crate::maze::types::{Trace, Tracer};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::{BLOCK, Maze, Node, OPEN, UnitShape, VOID};
 use std::collections::{HashMap, VecDeque};
 
-forms!(classical, classical_stream, classical_impl);
-forms!(chartres, chartres_stream, chartres_impl);
-forms!(roman, roman_stream, roman_impl);
+forms!(classical, classical_impl);
+forms!(chartres, chartres_impl);
+forms!(roman, roman_impl);
 
 /// The labyrinths drawn from a design of circuits, with what they need of the grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -727,11 +726,13 @@ mod tests {
 
     /// Draws with every sort of source: the source always ends up open and joined, and the
     /// whole is one path when the source lies on it, or one path and a spur.
-    fn check(generate: fn(&mut Maze, &mut Random, &[Node], &mut Option<Tracer>), blank: &Maze) -> usize {
+    type Generator = fn(&mut Maze, &mut Random, &[Node]);
+
+    fn check(generate: Generator, blank: &Maze) -> usize {
         let mut on_path = 0;
         for source in sources(blank) {
             let mut maze = blank.clone();
-            generate(&mut maze, &mut Random::new(7), &[source], &mut None);
+            generate(&mut maze, &mut Random::new(7), &[source]);
             let at = format!("{:?} {}x{} from {source:?}", blank.unit_shape, blank.rows(), blank.cols());
             assert_eq!(maze[source], OPEN, "{at}");
             match one_path(&maze) {
@@ -759,10 +760,10 @@ mod tests {
     #[test]
     fn circular_labyrinths_are_one_path_on_every_size() {
         for rings in CLASSICAL_RINGS..40 {
-            assert!(check(classical, &disc(rings)) > 0, "{rings}");
+            assert!(check(|m, r, s| classical(m, r, s).run(), &disc(rings)) > 0, "{rings}");
         }
         for rings in CHARTRES_RINGS..40 {
-            assert!(check(chartres, &disc(rings)) > 0, "{rings}");
+            assert!(check(|m, r, s| chartres(m, r, s).run(), &disc(rings)) > 0, "{rings}");
         }
     }
 
@@ -770,12 +771,18 @@ mod tests {
     fn square_labyrinths_are_one_path_on_every_size() {
         for rows in CLASSICAL_SQUARE.0..34 {
             for cols in [CLASSICAL_SQUARE.1, CLASSICAL_SQUARE.1 + 1, 25, 40] {
-                assert!(check(classical, &Maze::new(UnitShape::Square, rows, cols, BLOCK)) > 0, "{rows} {cols}");
+                assert!(
+                    check(|m, r, s| classical(m, r, s).run(), &Maze::new(UnitShape::Square, rows, cols, BLOCK)) > 0,
+                    "{rows} {cols}"
+                );
             }
         }
         for rows in 4..24 {
             for cols in [4, 5, 9, 14, 23] {
-                assert!(check(roman, &Maze::new(UnitShape::Square, rows, cols, BLOCK)) > 0, "{rows} {cols}");
+                assert!(
+                    check(|m, r, s| roman(m, r, s).run(), &Maze::new(UnitShape::Square, rows, cols, BLOCK)) > 0,
+                    "{rows} {cols}"
+                );
             }
         }
     }
@@ -785,12 +792,12 @@ mod tests {
         let source = NodeFactory::new(29, 29).at(0, 0).unwrap();
         let draw = |seed| {
             let mut maze = Maze::new(UnitShape::Square, 29, 29, BLOCK);
-            roman(&mut maze, &mut Random::new(seed), &[source], &mut None);
+            roman(&mut maze, &mut Random::new(seed), &[source]).run();
             maze.data
         };
         assert!((1..10).any(|seed| draw(seed) != draw(0)));
         let mut maze = Maze::new(UnitShape::Square, 29, 29, BLOCK);
-        roman(&mut maze, &mut Random::new(0), &[source], &mut None);
+        roman(&mut maze, &mut Random::new(0), &[source]).run();
         // Every room of 14 by 14 used: 7 by 7 in each quarter.
         assert_eq!(maze.data.iter().flatten().filter(|&&cell| cell == OPEN).count(), 2 * 14 * 14 - 1);
     }

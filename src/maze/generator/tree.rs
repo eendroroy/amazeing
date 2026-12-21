@@ -6,17 +6,12 @@ use crate::maze::heuristics::Estimate;
 use crate::maze::heuristics::SCALE as HEURISTIC_SCALE;
 use crate::maze::node::DNodeWeighted;
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
-use crate::maze::types::{Trace, Tracer};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::{BLOCK, Maze, Node, NodeHeuFn, OPEN};
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
-pub fn bfs(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| bfs_impl(maze, random, sources, steps).await)
-}
-
-pub fn bfs_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| bfs_impl(maze, random, sources, steps).await)
+pub fn bfs(maze: &mut Maze, random: &mut Random, sources: &[Node]) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| bfs_impl(maze, random, sources, steps).await)
 }
 
 pub(crate) async fn bfs_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
@@ -59,20 +54,12 @@ pub(crate) async fn bfs_impl(maze: &mut Maze, random: &mut Random, sources: &[No
     }
 }
 
-pub fn dfs(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| dfs_impl(maze, random, sources, steps).await)
+pub fn dfs(maze: &mut Maze, random: &mut Random, sources: &[Node]) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| dfs_impl(maze, random, sources, steps).await)
 }
 
-pub fn dfs_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| dfs_impl(maze, random, sources, steps).await)
-}
-
-pub fn prim(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| prim_impl(maze, random, sources, steps).await)
-}
-
-pub fn prim_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| prim_impl(maze, random, sources, steps).await)
+pub fn prim(maze: &mut Maze, random: &mut Random, sources: &[Node]) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| prim_impl(maze, random, sources, steps).await)
 }
 
 pub(crate) async fn prim_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
@@ -152,23 +139,8 @@ pub fn beam_search(
     destination: Node,
     heu: NodeHeuFn,
     jumble_factor: u32,
-    tracer: &mut Option<Tracer>,
-) {
-    traced_per_root(tracer, async |steps| {
-        beam_search_impl(maze, random, sources, destination, &heu.into(), jumble_factor, steps).await
-    })
-}
-
-pub fn beam_search_stream(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    destination: Node,
-    heu: NodeHeuFn,
-    jumble_factor: u32,
-    emit: &mut dyn FnMut(Trace),
-) {
-    streamed_per_root(emit, async |steps| {
+) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| {
         beam_search_impl(maze, random, sources, destination, &heu.into(), jumble_factor, steps).await
     })
 }
@@ -330,8 +302,12 @@ pub(crate) async fn dfs_impl(maze: &mut Maze, random: &mut Random, sources: &[No
     }
 }
 
-pub fn growing_tree(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    growing_tree_mixed(maze, random, sources, DEFAULT_MIX, tracer);
+pub fn growing_tree<'a>(
+    maze: &'a mut Maze,
+    random: &'a mut Random,
+    sources: &'a [Node],
+) -> Algorithm<impl AsyncFnOnce(&Emitter) + 'a> {
+    growing_tree_mixed(maze, random, sources, DEFAULT_MIX)
 }
 
 /// Like [`growing_tree`], taking the newest candidate `mix` percent of the time.
@@ -340,23 +316,8 @@ pub fn growing_tree_mixed(
     random: &mut Random,
     sources: &[Node],
     mix: u8,
-    tracer: &mut Option<Tracer>,
-) {
-    traced_per_root(tracer, async |steps| growing_tree_impl(maze, random, sources, mix, steps).await)
-}
-
-pub fn growing_tree_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    growing_tree_mixed_stream(maze, random, sources, DEFAULT_MIX, emit);
-}
-
-pub fn growing_tree_mixed_stream(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    mix: u8,
-    emit: &mut dyn FnMut(Trace),
-) {
-    streamed_per_root(emit, async |steps| growing_tree_impl(maze, random, sources, mix, steps).await)
+) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| growing_tree_impl(maze, random, sources, mix, steps).await)
 }
 
 /// Growing tree: picks the newest candidate (DFS-like) or a random one (Prim-like).
@@ -399,12 +360,8 @@ pub(crate) async fn growing_tree_impl(
     }
 }
 
-pub fn hunt_and_kill(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| hunt_and_kill_impl(maze, random, sources, steps).await)
-}
-
-pub fn hunt_and_kill_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| hunt_and_kill_impl(maze, random, sources, steps).await)
+pub fn hunt_and_kill(maze: &mut Maze, random: &mut Random, sources: &[Node]) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| hunt_and_kill_impl(maze, random, sources, steps).await)
 }
 
 /// Hunt-and-kill: random walks that stop when boxed in, then a row-major scan "hunts" for a
@@ -461,23 +418,8 @@ pub fn a_star<T: DNodeWeighted>(
     destination: Node,
     heu: NodeHeuFn,
     jumble_factor: u32,
-    tracer: &mut Option<Tracer>,
-) {
-    traced_per_root(tracer, async |steps| {
-        a_star_impl::<T>(maze, random, sources, destination, &heu.into(), jumble_factor, steps).await
-    })
-}
-
-pub fn a_star_stream<T: DNodeWeighted>(
-    maze: &mut Maze,
-    random: &mut Random,
-    sources: &[Node],
-    destination: Node,
-    heu: NodeHeuFn,
-    jumble_factor: u32,
-    emit: &mut dyn FnMut(Trace),
-) {
-    streamed_per_root(emit, async |steps| {
+) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| {
         a_star_impl::<T>(maze, random, sources, destination, &heu.into(), jumble_factor, steps).await
     })
 }

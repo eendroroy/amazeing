@@ -4,9 +4,8 @@
 use super::helper::{emit_step, reconstruct_path, validate};
 use super::heuristics::Estimate;
 use super::heuristics::SCALE as HEURISTIC_SCALE;
-use super::types::{Trace, Tracer};
 use super::{Maze, Node, NodeHeuFn};
-use crate::maze::steps::{Emitter, finished, streamed, traced};
+use crate::maze::steps::{Algorithm, Emitter, finished};
 use std::collections::{HashMap, VecDeque};
 
 /// The open cells that can be reached, and a way to report one being filled in.
@@ -183,20 +182,20 @@ impl<'a> Filling<'a> {
 }
 
 macro_rules! filler {
-    ($plain:ident, $stream:ident, $implementation:ident) => {
-        pub fn $plain(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-            traced(tracer, async |steps| $implementation(maze, source, destination, steps).await)
-        }
-
-        pub fn $stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-            streamed(emit, async |steps| $implementation(maze, source, destination, steps).await)
+    ($name:ident, $implementation:ident) => {
+        pub fn $name(
+            maze: &Maze,
+            source: Node,
+            destination: Node,
+        ) -> Algorithm<impl AsyncFnOnce(&Emitter) -> Vec<Node>> {
+            Algorithm::one(async move |steps: &Emitter| $implementation(maze, source, destination, steps).await)
         }
     };
 }
 
-filler!(cul_de_sac_filling, cul_de_sac_filling_stream, cul_de_sac_impl);
-filler!(blind_alley_filling, blind_alley_filling_stream, blind_alley_impl);
-filler!(flood_all_shortest, flood_all_shortest_stream, flood_impl);
+filler!(cul_de_sac_filling, cul_de_sac_impl);
+filler!(blind_alley_filling, blind_alley_impl);
+filler!(flood_all_shortest, flood_impl);
 
 pub(crate) async fn cul_de_sac_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     validate(maze, source, destination);
@@ -315,19 +314,8 @@ pub fn fringe_search(
     source: Node,
     destination: Node,
     heu: NodeHeuFn,
-    tracer: &mut Option<Tracer>,
-) -> Vec<Node> {
-    traced(tracer, async |steps| fringe_impl(maze, source, destination, &heu.into(), steps).await)
-}
-
-pub fn fringe_search_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    heu: NodeHeuFn,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    streamed(emit, async |steps| fringe_impl(maze, source, destination, &heu.into(), steps).await)
+) -> Algorithm<impl AsyncFnOnce(&Emitter) -> Vec<Node>> {
+    Algorithm::one(async move |steps: &Emitter| fringe_impl(maze, source, destination, &heu.into(), steps).await)
 }
 
 /// Fringe search: goes through a list of cells depth first, up to a limit on the estimated total

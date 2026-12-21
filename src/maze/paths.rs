@@ -173,7 +173,7 @@ mod tests {
             let mut maze = Maze::new(shape, 11, 11, BLOCK);
             let f = NodeFactory::new(11, 11);
             let s = f.at(5, 5).unwrap();
-            crate::maze::generator::dfs(&mut maze, &mut crate::maze::Random::new(1), &[s], &mut None);
+            crate::maze::generator::dfs(&mut maze, &mut crate::maze::Random::new(1), &[s]).run();
             let d = (0..11)
                 .flat_map(|r| (0..11).map(move |c| (r, c)))
                 .filter_map(|(r, c)| f.at(r, c))
@@ -190,7 +190,7 @@ mod tests {
         let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
         let f = NodeFactory::new(15, 15);
         let s = f.at(7, 7).unwrap();
-        crate::maze::generator::dfs(&mut maze, &mut crate::maze::Random::new(1), &[s], &mut None);
+        crate::maze::generator::dfs(&mut maze, &mut crate::maze::Random::new(1), &[s]).run();
         assert_eq!(
             crate::maze::cycles::add_sparse_cycles(&mut maze, &mut crate::maze::Random::new(1), 4, &[s], None),
             4
@@ -204,7 +204,7 @@ mod tests {
         for d in opens.iter().step_by(7).copied().filter(|d| *d != s) {
             let found = all_simple_paths(&maze, s, d, 1000);
             assert_valid(&maze, &found, s, d);
-            let bfs = crate::maze::solver::bfs(&maze, s, d, &mut None);
+            let bfs = crate::maze::solver::bfs(&maze, s, d).run();
             assert_eq!(found.paths[0].len(), bfs.len());
             best = best.max(found.paths.len());
         }

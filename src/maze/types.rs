@@ -38,7 +38,6 @@ pub enum Phase {
     /// is a band of cells it has measured, ranked by band from 0, nearest first, up to `bands - 1`.
     Landmarks { picked: u8, of: u8, bands: u8 },
 }
-pub type Tracer = Vec<Trace>;
 
 pub(crate) type Push = fn(&mut VecDeque<Node>, Node);
 pub(crate) type Pop = fn(&mut VecDeque<Node>) -> Option<Node>;

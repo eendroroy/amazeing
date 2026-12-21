@@ -109,7 +109,7 @@ mod tests {
             let region = regions(&maze).remove(0);
             let inner = |node: &&Node| node.neighbours_block_iter(&maze, &shape).count() == shape.sides(**node);
             let source = *region[region.len() / 2..].iter().find(inner).unwrap();
-            generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+            generator::dfs(&mut maze, &mut Random::new(1), &[source]).run();
             for (made, blank) in maze.data.iter().flatten().zip(shaped.data.iter().flatten()) {
                 assert_eq!(*made == VOID, *blank == VOID, "{shape}");
             }

@@ -3,17 +3,16 @@
 use super::{Rooms, open_cells};
 use crate::maze::helper::{emit_step, validate_node};
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
-use crate::maze::types::{Trace, Tracer};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::{Maze, Node, OPEN};
 use std::collections::HashMap;
 
-forms!(binary_tree, binary_tree_stream, binary_tree_impl);
-forms!(eller, eller_stream, eller_impl);
-forms!(aldous_broder, aldous_broder_stream, aldous_broder_impl);
-forms!(wilson, wilson_stream, wilson_impl);
-forms!(spiral, spiral_stream, spiral_impl);
-forms!(unicursal, unicursal_stream, unicursal_impl);
+forms!(binary_tree, binary_tree_impl);
+forms!(eller, eller_impl);
+forms!(aldous_broder, aldous_broder_impl);
+forms!(wilson, wilson_impl);
+forms!(spiral, spiral_impl);
+forms!(unicursal, unicursal_impl);
 
 /// Opens a chain of neighbouring rooms, with the passages between them.
 pub(super) async fn open_chain(
@@ -406,12 +405,8 @@ pub(crate) async fn wilson_impl(maze: &mut Maze, random: &mut Random, sources: &
     }
 }
 
-pub fn sidewinder(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| sidewinder_impl(maze, random, sources, steps).await)
-}
-
-pub fn sidewinder_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| sidewinder_impl(maze, random, sources, steps).await)
+pub fn sidewinder(maze: &mut Maze, random: &mut Random, sources: &[Node]) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| sidewinder_impl(maze, random, sources, steps).await)
 }
 
 /// Row by row: carves runs eastwards and joins each run to the row above at one random room.

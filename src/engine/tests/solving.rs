@@ -18,7 +18,7 @@ fn every_solver_finds_a_route_in_both_modes() {
         assert_eq!((path.first(), path.last()), (Some(&s), Some(&d)), "{solver}");
 
         let mut emitted = 0usize;
-        let streamed = solve_maze_stream(&maze, s, d, &options, &mut |_| emitted += 1);
+        let streamed = solving(&maze, s, d, &options).each(&mut |_| emitted += 1);
         assert!(!streamed.is_empty(), "{solver}");
         // Fillers have nothing to fill in an open grid.
         assert!(emitted > 0 || solver.row().walk == crate::engine::catalog::Walk::Fill, "{solver}");
@@ -31,7 +31,7 @@ fn newer_solvers_return_connected_routes_or_none() {
     for shape in UnitShape::ALL {
         for seed in 0..12 {
             let (mut maze, source, destination) = looped(shape, seed, 15);
-            let shortest = solver::bfs(&maze, source, destination, &mut None).len();
+            let shortest = solver::bfs(&maze, source, destination).run().len();
             for kind in [
                 RandomMouse,
                 Pledge,
@@ -47,7 +47,7 @@ fn newer_solvers_return_connected_routes_or_none() {
             ] {
                 let case = format!("{shape} {kind} seed {seed}");
                 let path = solve_maze(&maze, source, destination, &solve_options(kind));
-                let streamed = solve_maze_stream(&maze, source, destination, &solve_options(kind), &mut |_| {});
+                let streamed = solving(&maze, source, destination, &solve_options(kind)).each(&mut |_| {});
                 assert_eq!(path, streamed, "{case}");
                 // Pledge is not sure to arrive.
                 if kind != Pledge || !path.is_empty() {
@@ -91,7 +91,7 @@ fn safe_heuristics_find_the_cheapest_route_over_terrain() {
                     maze.set_terrain(node.row, node.col, terrain);
                 }
             }
-            let best = cost(&maze, &solver::a_star(&maze, source, destination, dijkstra_heuristic, &mut None));
+            let best = cost(&maze, &solver::a_star(&maze, source, destination, dijkstra_heuristic).run());
             let safe = crate::cli::ArgHeuristic::value_variants().iter().filter(|h| h.safe_on(&shape));
             for heuristic in safe.map(|h| h.kind()) {
                 for kind in [FringeSearch, JumpSearch, AStar, BidirectionalAStar, IdaStar] {
@@ -127,13 +127,13 @@ fn fillers_keep_every_route_and_blind_alley_nothing_more() {
             let on_route: std::collections::HashSet<Node> = found.paths.iter().flatten().copied().collect();
             let left = |kind| {
                 let mut filled = std::collections::HashSet::new();
-                solve_maze_stream(&maze, source, destination, &solve_options(kind), &mut |step| {
+                solving(&maze, source, destination, &solve_options(kind)).each(&mut |step| {
                     filled.extend(step.shown.iter().map(|&(node, _)| node));
                 });
                 (0..81)
                     .filter_map(|i| NodeFactory::new(9, 9).at(i / 9, i % 9))
                     .filter(|&node| maze[node] == OPEN && !filled.contains(&node))
-                    .filter(|&node| !solver::bfs(&maze, source, node, &mut None).is_empty())
+                    .filter(|&node| !solver::bfs(&maze, source, node).run().is_empty())
                     .collect::<std::collections::HashSet<Node>>()
             };
             assert_eq!(left(SolverKind::BlindAlleyFilling), on_route, "{shape} {seed}");
@@ -163,7 +163,7 @@ fn chain_crosses_open_ground_and_pledge_where_it_can() {
                 kinds.push(SolverKind::Pledge);
             }
             // Some corners of some grids touch no other cell.
-            if solver::bfs(&open, source, destination, &mut None).is_empty() {
+            if solver::bfs(&open, source, destination).run().is_empty() {
                 continue;
             }
             for kind in kinds {
@@ -184,7 +184,7 @@ fn wall_follower_dispatch_solves_a_tree_maze() {
     let path = solve_maze(&maze, s, d, &options);
     assert_eq!((path.first(), path.last()), (Some(&s), Some(&d)));
     let mut emitted = 0usize;
-    let streamed = solve_maze_stream(&maze, s, d, &options, &mut |_| emitted += 1);
+    let streamed = solving(&maze, s, d, &options).each(&mut |_| emitted += 1);
     assert_eq!(streamed.len(), path.len());
     assert!(emitted > 0);
 }
@@ -197,7 +197,7 @@ fn iterative_deepening_and_the_ants_find_routes_on_small_mazes() {
             if source == destination {
                 continue;
             }
-            let shortest = solver::bfs(&maze, source, destination, &mut None).len();
+            let shortest = solver::bfs(&maze, source, destination).run().len();
             let path = solve_maze(&maze, source, destination, &solve_options(SolverKind::IterativeDeepening));
             let case = format!("{shape} seed {seed}");
             assert_route(&maze, &path, source, destination, &case);
@@ -257,7 +257,7 @@ fn a_star_walks_straight_across_open_ground_with_an_exact_heuristic() {
     let f = NodeFactory::new(21, 21);
     let (s, d) = (f.at(0, 0).unwrap(), f.at(20, 20).unwrap());
     let mut visited = 0usize;
-    let path = solve_maze_stream(&maze, s, d, &solve_options(SolverKind::AStar), &mut |_| visited += 1);
+    let path = solving(&maze, s, d, &solve_options(SolverKind::AStar)).each(&mut |_| visited += 1);
     assert_eq!(path.len(), 41);
     assert!(visited <= 2 * path.len(), "{visited} steps for a route of {}", path.len());
 }

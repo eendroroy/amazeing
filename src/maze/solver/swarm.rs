@@ -6,14 +6,13 @@ use crate::maze::helper::{emit_indexed_step, reconstruct_indexed_path, validate}
 use crate::maze::heuristics::Estimate;
 use crate::maze::node::Node;
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, streamed, traced};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::structure::Maze;
-use crate::maze::types::{Trace, Tracer};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
-forms!(swarm, swarm_stream, swarm_impl, heuristic);
-forms!(ant_colony, ant_colony_stream, ant_colony_impl);
+forms!(swarm, swarm_impl, heuristic);
+forms!(ant_colony, ant_colony_impl);
 
 /// A search from both ends at once. Each side always goes on from the cell its heuristic thinks
 /// is nearest to the other end, and the search stops as soon as the two have touched. The route

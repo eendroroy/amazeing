@@ -590,7 +590,7 @@ mod tests {
                 let factory = NodeFactory::new(15, 17);
                 let (source, goal) = (factory.at(0, 0).unwrap(), factory.at(14, 16).unwrap());
                 let mut tree = Maze::new(shape, 15, 17, BLOCK);
-                crate::maze::generator::dfs(&mut tree, &mut Random::new(seed), &[source], &mut None);
+                crate::maze::generator::dfs(&mut tree, &mut Random::new(seed), &[source]).run();
                 for limit in [1, 2, 5, 11] {
                     let mut maze = tree.clone();
                     up_to_routes(&mut maze, &mut Random::new(seed), source, goal, limit);
@@ -650,7 +650,7 @@ mod tests {
         for shape in UnitShape::ALL {
             let mut maze = Maze::new(shape, 15, 15, BLOCK);
             let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
-            crate::maze::generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+            crate::maze::generator::dfs(&mut maze, &mut Random::new(1), &[source]).run();
             let before = cycle_rank(&maze);
             let original = maze.data.clone();
             assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 0, &[source], None), 0);
@@ -700,9 +700,9 @@ mod tests {
         let right = factory.at(0, 2).unwrap();
         let shortcut = factory.at(0, 1).unwrap();
         let other_blocked = factory.at(1, 1).unwrap();
-        let original = crate::maze::solver::bfs(&maze, left, right, &mut None);
+        let original = crate::maze::solver::bfs(&maze, left, right).run();
         assert_eq!(add_sparse_cycles(&mut maze, &mut Random::new(1), 1, &[other_blocked], None), 1);
-        let alternate = crate::maze::solver::bfs(&maze, left, right, &mut None);
+        let alternate = crate::maze::solver::bfs(&maze, left, right).run();
         assert!(alternate.contains(&shortcut));
         assert!(!original.contains(&shortcut));
         assert!(alternate.len() < original.len());
@@ -756,7 +756,7 @@ mod tests {
                 let factory = NodeFactory::new(21, 23);
                 let (source, goal) = (factory.at(1, 1).unwrap(), factory.at(19, 21).unwrap());
                 let mut maze = Maze::new(shape, 21, 23, BLOCK);
-                crate::maze::generator::dfs(&mut maze, &mut Random::new(seed), &[source], &mut None);
+                crate::maze::generator::dfs(&mut maze, &mut Random::new(seed), &[source]).run();
                 if maze[goal] != OPEN {
                     continue;
                 }
@@ -828,7 +828,7 @@ mod tests {
             let factory = NodeFactory::new(31, 31);
             let sources = [factory.at(3, 3).unwrap(), factory.at(27, 27).unwrap()];
             let mut maze = Maze::new(shape, 31, 31, BLOCK);
-            crate::maze::generator::dfs(&mut maze, &mut Random::new(5), &sources, &mut None);
+            crate::maze::generator::dfs(&mut maze, &mut Random::new(5), &sources).run();
             let (before, separate) = (dead_ends(&maze), areas(&maze));
 
             let mut unchanged = maze.clone();
@@ -862,7 +862,7 @@ mod tests {
     fn seeded_cycle_selection_is_repeatable() {
         let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
         let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
-        crate::maze::generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+        crate::maze::generator::dfs(&mut maze, &mut Random::new(1), &[source]).run();
         let mut first = maze.clone();
         let mut second = maze;
         let a = add_sparse_cycles(&mut first, &mut Random::new(42), 3, &[source], None);

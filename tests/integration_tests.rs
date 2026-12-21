@@ -71,7 +71,7 @@ fn maze_generation_fills_from_sources() {
     let source = f.at(2, 2).unwrap();
 
     assert_eq!(maze[source], BLOCK);
-    generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+    generator::bfs(&mut maze, &mut Random::new(1), &[source]).run();
     assert_eq!(maze[source], OPEN);
 
     // Verify some neighbors were opened
@@ -80,7 +80,7 @@ fn maze_generation_fills_from_sources() {
     assert!(any_opened);
 
     let mut maze_prim = Maze::new(UnitShape::Square, 5, 5, BLOCK);
-    generator::prim(&mut maze_prim, &mut Random::new(1), &[source], &mut None);
+    generator::prim(&mut maze_prim, &mut Random::new(1), &[source]).run();
     assert_eq!(maze_prim[source], OPEN);
 
     let mut maze_beam = Maze::new(UnitShape::Square, 5, 5, BLOCK);
@@ -91,8 +91,8 @@ fn maze_generation_fills_from_sources() {
         f.at(4, 4).unwrap(),
         amazeing::maze::heuristics::manhattan_heuristic,
         0,
-        &mut None,
-    );
+    )
+    .run();
     assert_eq!(maze_beam[source], OPEN);
 }
 
@@ -115,7 +115,7 @@ fn all_maze_shapes_generate_consistently() {
         let f = NodeFactory::new(4, 4);
         let source = f.at(1, 1).unwrap();
 
-        generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+        generator::dfs(&mut maze, &mut Random::new(1), &[source]).run();
         assert_eq!(maze[source], OPEN, "DFS generation failed for {:?}", shape);
     }
 }
@@ -129,7 +129,7 @@ fn maze_solving_finds_valid_paths() {
     let source = f.at(0, 0).unwrap();
     let destination = f.at(3, 3).unwrap();
 
-    let path = solver::bfs(&maze, source, destination, &mut None);
+    let path = solver::bfs(&maze, source, destination).run();
     assert!(!path.is_empty());
     assert_eq!(path.first(), Some(&source));
     assert_eq!(path.last(), Some(&destination));
@@ -145,19 +145,19 @@ fn all_solver_algorithms_reach_destination() {
     let source = f.at(0, 0).unwrap();
     let destination = f.at(4, 4).unwrap();
 
-    let bfs_path = solver::bfs(&maze, source, destination, &mut None);
+    let bfs_path = solver::bfs(&maze, source, destination).run();
     assert!(!bfs_path.is_empty());
 
-    let dfs_path = solver::dfs(&maze, source, destination, &mut None);
+    let dfs_path = solver::dfs(&maze, source, destination).run();
     assert!(!dfs_path.is_empty());
 
-    let gbf_path = solver::greedy_best_first(&maze, source, destination, manhattan_heuristic, &mut None);
+    let gbf_path = solver::greedy_best_first(&maze, source, destination, manhattan_heuristic).run();
     assert!(!gbf_path.is_empty());
 
-    let beam_path = solver::beam_search(&maze, source, destination, manhattan_heuristic, &mut None);
+    let beam_path = solver::beam_search(&maze, source, destination, manhattan_heuristic).run();
     assert!(!beam_path.is_empty());
 
-    let astar_path = solver::a_star(&maze, source, destination, manhattan_heuristic, &mut None);
+    let astar_path = solver::a_star(&maze, source, destination, manhattan_heuristic).run();
     assert!(!astar_path.is_empty());
 
     // All should reach destination
@@ -179,26 +179,26 @@ fn stream_emission_provides_trace_steps() {
     let mut step_count = 0usize;
     let mut emit = |_| step_count += 1;
 
-    generator::bfs_stream(&mut maze, &mut Random::new(1), &[source], &mut emit);
+    generator::bfs(&mut maze, &mut Random::new(1), &[source]).each(&mut emit);
     assert!(step_count > 0, "BFS stream should emit trace steps");
     assert_eq!(maze[source], OPEN);
 
     let mut prim_steps = 0usize;
     let mut emit_prim = |_| prim_steps += 1;
-    generator::prim_stream(&mut maze, &mut Random::new(1), &[source], &mut emit_prim);
+    generator::prim(&mut maze, &mut Random::new(1), &[source]).each(&mut emit_prim);
     assert!(prim_steps > 0, "Prim stream should emit trace steps");
 
     let mut beam_steps = 0usize;
     let mut emit_beam = |_| beam_steps += 1;
-    generator::beam_search_stream(
+    generator::beam_search(
         &mut maze,
         &mut Random::new(1),
         &[source],
         f.at(3, 3).unwrap(),
         amazeing::maze::heuristics::manhattan_heuristic,
         0,
-        &mut emit_beam,
-    );
+    )
+    .each(&mut emit_beam);
     assert!(beam_steps > 0, "Beam Search stream should emit trace steps");
 }
 
@@ -211,7 +211,7 @@ fn multiple_sources_generate_from_all() {
     let s1 = f.at(1, 1).unwrap();
     let s2 = f.at(3, 3).unwrap();
 
-    generator::dfs(&mut maze, &mut Random::new(1), &[s1, s2], &mut None);
+    generator::dfs(&mut maze, &mut Random::new(1), &[s1, s2]).run();
 
     assert_eq!(maze[s1], OPEN);
     assert_eq!(maze[s2], OPEN);
@@ -248,8 +248,8 @@ fn heuristics_guide_a_star_optimally() {
     let source = f.at(0, 0).unwrap();
     let dest = f.at(5, 5).unwrap();
 
-    let path_astar = solver::a_star(&maze, source, dest, manhattan_heuristic, &mut None);
-    let path_dijkstra = solver::a_star(&maze, source, dest, dijkstra_heuristic, &mut None);
+    let path_astar = solver::a_star(&maze, source, dest, manhattan_heuristic).run();
+    let path_dijkstra = solver::a_star(&maze, source, dest, dijkstra_heuristic).run();
 
     // Both should find valid paths; A* with heuristic should be at least as good
     assert!(!path_astar.is_empty());
@@ -280,11 +280,11 @@ fn triangular_maze_generation_and_solving() {
     let f = NodeFactory::new(4, 4);
     let source = f.at(1, 1).unwrap();
 
-    generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+    generator::bfs(&mut maze, &mut Random::new(1), &[source]).run();
 
     let dest = f.at(2, 2).unwrap();
     if maze[dest] == OPEN {
-        let path = solver::bfs(&maze, source, dest, &mut None);
+        let path = solver::bfs(&maze, source, dest).run();
         assert!(!path.is_empty());
     }
 }
@@ -296,7 +296,7 @@ fn all_simple_paths_finds_alternatives_in_cyclic_maze() {
     let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
     let f = NodeFactory::new(15, 15);
     let source = f.at(7, 7).unwrap();
-    generator::dfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+    generator::dfs(&mut maze, &mut Random::new(1), &[source]).run();
     assert!(add_sparse_cycles(&mut maze, &mut Random::new(1), 4, &[source], None) > 0);
 
     let mut found_alternatives = false;
@@ -307,7 +307,7 @@ fn all_simple_paths_finds_alternatives_in_cyclic_maze() {
                 continue;
             }
             let all = all_simple_paths(&maze, source, dest, 500);
-            assert_eq!(all.paths[0].len(), solver::bfs(&maze, source, dest, &mut None).len());
+            assert_eq!(all.paths[0].len(), solver::bfs(&maze, source, dest).run().len());
             found_alternatives |= all.paths.len() > 1;
         }
     }

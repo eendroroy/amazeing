@@ -101,7 +101,7 @@ fn bench_generation_bfs_5x5(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                generator::bfs(black_box(&mut maze), &mut Random::new(1), black_box(&[source]), &mut None);
+                generator::bfs(black_box(&mut maze), &mut Random::new(1), black_box(&[source])).run();
                 black_box(maze);
             },
             criterion::BatchSize::LargeInput,
@@ -120,7 +120,7 @@ fn bench_generation_dfs_10x10(c: &mut Criterion) {
                 (maze, source)
             },
             |(mut maze, source)| {
-                generator::dfs(black_box(&mut maze), &mut Random::new(1), black_box(&[source]), &mut None);
+                generator::dfs(black_box(&mut maze), &mut Random::new(1), black_box(&[source])).run();
                 black_box(maze);
             },
             criterion::BatchSize::LargeInput,
@@ -148,8 +148,8 @@ fn bench_generation_a_star_20x30(c: &mut Criterion) {
                     black_box(destination),
                     black_box(amazeing::maze::heuristics::manhattan_heuristic as fn(Node, Node) -> u32),
                     black_box(0),
-                    &mut None,
-                );
+                )
+                .run();
                 black_box(maze);
             },
             criterion::BatchSize::LargeInput,
@@ -165,7 +165,7 @@ fn bench_cycle_addition_small(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
                 let source = NodeFactory::new(15, 15).at(7, 7).unwrap();
-                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source]).run();
                 (maze, source)
             },
             |(mut maze, source)| {
@@ -186,7 +186,7 @@ fn bench_cycle_addition_medium(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Square, 50, 50, BLOCK);
                 let source = NodeFactory::new(50, 50).at(20, 20).unwrap();
-                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source]).run();
                 (maze, source)
             },
             |(mut maze, source)| {
@@ -207,7 +207,7 @@ fn bench_cycle_addition_large(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Square, 100, 100, BLOCK);
                 let source = NodeFactory::new(100, 100).at(30, 30).unwrap();
-                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source]).run();
                 (maze, source)
             },
             |(mut maze, source)| {
@@ -228,7 +228,7 @@ fn bench_cycle_addition_xlarge(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Square, 200, 300, BLOCK);
                 let source = NodeFactory::new(200, 300).at(50, 50).unwrap();
-                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source]).run();
                 (maze, source)
             },
             |(mut maze, source)| {
@@ -249,7 +249,7 @@ fn bench_cycle_addition_hexagon(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Hexagon, 40, 40, BLOCK);
                 let source = NodeFactory::new(40, 40).at(15, 15).unwrap();
-                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source]).run();
                 (maze, source)
             },
             |(mut maze, source)| {
@@ -270,7 +270,7 @@ fn bench_cycle_addition_cairo(c: &mut Criterion) {
             || {
                 let mut maze = Maze::new(UnitShape::Cairo, 30, 30, BLOCK);
                 let source = NodeFactory::new(30, 30).at(10, 10).unwrap();
-                generator::bfs(&mut maze, &mut Random::new(1), &[source], &mut None);
+                generator::bfs(&mut maze, &mut Random::new(1), &[source]).run();
                 (maze, source)
             },
             |(mut maze, source)| {
@@ -288,7 +288,7 @@ fn bench_cycle_addition_cairo(c: &mut Criterion) {
 fn made(shape: UnitShape, rows: usize, cols: usize) -> (Maze, Node, Node) {
     let mut maze = Maze::new(shape, rows, cols, BLOCK);
     let factory = NodeFactory::new(rows, cols);
-    generator::dfs(&mut maze, &mut Random::new(7), &[factory.at(rows / 2, cols / 2).unwrap()], &mut None);
+    generator::dfs(&mut maze, &mut Random::new(7), &[factory.at(rows / 2, cols / 2).unwrap()]).run();
     let open: Vec<Node> = (0..rows * cols)
         .filter_map(|index| factory.at(index / cols, index % cols))
         .filter(|&node| maze[node] == OPEN)
@@ -303,7 +303,7 @@ fn bench_solve_dfs_stream(c: &mut Criterion) {
     group.bench_function("solve_dfs_stream_101x101", |b| {
         b.iter(|| {
             let mut steps = 0usize;
-            solver::dfs_stream(&maze, source, destination, &mut |step| {
+            solver::dfs(&maze, source, destination).each(&mut |step| {
                 steps += 1;
                 black_box(step);
             });
@@ -319,7 +319,7 @@ fn bench_solve_bfs_stream(c: &mut Criterion) {
     group.bench_function("solve_bfs_stream_101x101", |b| {
         b.iter(|| {
             let mut steps = 0usize;
-            solver::bfs_stream(&maze, source, destination, &mut |step| {
+            solver::bfs(&maze, source, destination).each(&mut |step| {
                 steps += 1;
                 black_box(step);
             });
@@ -337,7 +337,7 @@ fn bench_generation_dfs_stream(c: &mut Criterion) {
             |mut maze| {
                 let source = NodeFactory::new(101, 101).at(50, 50).unwrap();
                 let mut steps = 0usize;
-                generator::dfs_stream(&mut maze, &mut Random::new(1), &[source], &mut |step| {
+                generator::dfs(&mut maze, &mut Random::new(1), &[source]).each(&mut |step| {
                     steps += 1;
                     black_box(step);
                 });
@@ -353,7 +353,7 @@ fn bench_solve_bfs_voronoi(c: &mut Criterion) {
     let (maze, source, destination) = made(UnitShape::Voronoi(3), 60, 60);
     let mut group = configured_group(c, "solve_bfs_voronoi_60x60");
     group.bench_function("solve_bfs_voronoi_60x60", |b| {
-        b.iter(|| black_box(solver::bfs(&maze, source, destination, &mut None)))
+        b.iter(|| black_box(solver::bfs(&maze, source, destination).run()))
     });
     group.finish();
 }
@@ -362,7 +362,7 @@ fn bench_solve_bfs_penrose(c: &mut Criterion) {
     let (maze, source, destination) = made(UnitShape::Penrose, 60, 60);
     let mut group = configured_group(c, "solve_bfs_penrose_60x60");
     group.bench_function("solve_bfs_penrose_60x60", |b| {
-        b.iter(|| black_box(solver::bfs(&maze, source, destination, &mut None)))
+        b.iter(|| black_box(solver::bfs(&maze, source, destination).run()))
     });
     group.finish();
 }
@@ -380,7 +380,7 @@ fn bench_solve_dijkstra_terrain(c: &mut Criterion) {
     }
     let mut group = configured_group(c, "solve_dijkstra_terrain_101x101");
     group.bench_function("solve_dijkstra_terrain_101x101", |b| {
-        b.iter(|| black_box(solver::a_star(&maze, source, destination, dijkstra_heuristic, &mut None)))
+        b.iter(|| black_box(solver::a_star(&maze, source, destination, dijkstra_heuristic).run()))
     });
     group.finish();
 }
@@ -412,7 +412,7 @@ fn bench_a_star_heuristics(c: &mut Criterion) {
             group.bench_function(format!("a_star_{label}_{name}"), |b| {
                 b.iter(|| {
                     let estimate = heuristic.estimate(&maze);
-                    black_box(solver::a_star_estimated(&maze, source, destination, &estimate, &mut None))
+                    black_box(solver::a_star_estimated(&maze, source, destination, &estimate).run())
                 })
             });
         }
@@ -427,7 +427,7 @@ fn bench_landmarks_preparation(c: &mut Criterion) {
         .map(|seed| {
             let mut maze = Maze::new(UnitShape::Square, 101, 101, BLOCK);
             let start = NodeFactory::new(101, 101).at(50, 50).unwrap();
-            generator::dfs(&mut maze, &mut Random::new(seed), &[start], &mut None);
+            generator::dfs(&mut maze, &mut Random::new(seed), &[start]).run();
             maze
         })
         .collect();
@@ -446,7 +446,7 @@ fn bench_landmarks_preparation(c: &mut Criterion) {
 fn large(side: usize) -> Maze {
     let mut maze = Maze::new(UnitShape::Square, side, side, BLOCK);
     let start = NodeFactory::new(side, side).at(side / 2, side / 2).unwrap();
-    generator::dfs(&mut maze, &mut Random::new(7), &[start], &mut None);
+    generator::dfs(&mut maze, &mut Random::new(7), &[start]).run();
     maze
 }
 
@@ -464,9 +464,9 @@ fn bench_large_solve(c: &mut Criterion) {
     for side in [500, 1000] {
         let (maze, source, destination) = made(UnitShape::Square, side, side);
         let name = format!("solve_bfs_{side}x{side}");
-        within_budget(&name, || solver::bfs(&maze, source, destination, &mut None));
+        within_budget(&name, || solver::bfs(&maze, source, destination).run());
         let mut group = configured_group(c, &name);
-        group.bench_function(&name, |b| b.iter(|| black_box(solver::bfs(&maze, source, destination, &mut None))));
+        group.bench_function(&name, |b| b.iter(|| black_box(solver::bfs(&maze, source, destination).run())));
         group.finish();
     }
 }

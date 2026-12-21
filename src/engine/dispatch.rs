@@ -6,11 +6,9 @@ use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
 use crate::maze::paths::AllPaths;
 use crate::maze::random::Random;
-#[cfg(test)]
-use crate::maze::steps::streamed_per_root;
-use crate::maze::steps::{Emitter, Run, finished, heads, streamed};
+use crate::maze::steps::{Algorithm, Emitter, Run};
 use crate::maze::{Maze, Node, OPEN, Terrain, paths, solver};
-use crate::maze::{Phase, Rank, Trace};
+use crate::maze::{Phase, Rank};
 
 /// How many routes a maze should leave between its start and its goal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -196,35 +194,25 @@ async fn solve_with(
     (options.solver.row().run)(search).await
 }
 
+/// A solve of `maze`, ready to run plain, traced or streamed.
+pub(super) fn solving<'a>(
+    maze: &'a Maze,
+    source: Node,
+    destination: Node,
+    options: &SolveOptions,
+) -> Algorithm<impl AsyncFnOnce(&Emitter) -> Vec<Node> + 'a> {
+    let options = *options;
+    Algorithm::one(async move |steps: &Emitter| solve_with(maze, source, destination, options, steps, false).await)
+}
+
+/// Solves in one go.
 pub(crate) fn solve_maze(maze: &Maze, source: Node, destination: Node, options: &SolveOptions) -> Vec<Node> {
-    finished(async |steps| solve_with(maze, source, destination, *options, steps, false).await)
+    solving(maze, source, destination, options).run()
 }
 
 /// A solve of `maze` that goes one step further each time it is asked, first showing how `landmarks` got ready.
 pub(super) fn solve_run(maze: Maze, source: Node, destination: Node, options: SolveOptions) -> Run<Vec<Node>> {
     Run::new(async move |steps| solve_with(&maze, source, destination, options, steps, true).await)
-}
-
-/// Solves in one go, handing each step to `emit`.
-pub(super) fn solve_maze_stream(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    options: &SolveOptions,
-    emit: &mut dyn FnMut(Trace),
-) -> Vec<Node> {
-    streamed(emit, async |steps| solve_with(maze, source, destination, *options, steps, false).await)
-}
-
-/// Solves in one go, handing `reached` the cell each step reaches.
-pub(super) fn solve_maze_heads(
-    maze: &Maze,
-    source: Node,
-    destination: Node,
-    options: &SolveOptions,
-    reached: &mut dyn FnMut(Node),
-) -> Vec<Node> {
-    heads(reached, async |steps| solve_with(maze, source, destination, *options, steps, false).await)
 }
 
 /// Every simple route from `source` to `destination`, shortest first.
@@ -233,7 +221,7 @@ pub(super) fn solve_maze_heads(
 fn solve_all_paths(maze: &Maze, source: Node, destination: Node, max_paths: usize) -> AllPaths {
     let mut found = paths::all_simple_paths(maze, source, destination, max_paths);
     if found.truncated {
-        let shortest = solver::bfs(maze, source, destination, &mut None);
+        let shortest = solver::bfs(maze, source, destination).run();
         if found.paths.first().is_none_or(|p| p.len() > shortest.len()) {
             found.paths.insert(0, shortest);
             found.paths.truncate(max_paths);
@@ -365,7 +353,18 @@ pub(crate) fn generate_maze(
     destination: Option<Node>,
     options: &GenerateOptions,
 ) -> Outcome {
-    finished(async |steps| generate_with(maze, sources, destination, *options, steps).await)
+    generating(maze, sources, destination, options).run()
+}
+
+/// A generation of `maze`, ready to run plain, traced or streamed.
+pub(super) fn generating<'a>(
+    maze: &'a mut Maze,
+    sources: &'a [Node],
+    destination: Option<Node>,
+    options: &GenerateOptions,
+) -> Algorithm<impl AsyncFnOnce(&Emitter) -> Outcome + 'a> {
+    let options = *options;
+    Algorithm::per_root(async move |steps: &Emitter| generate_with(maze, sources, destination, options, steps).await)
 }
 
 /// A generation that goes one step further each time it is asked, then hands back the maze.
@@ -379,18 +378,6 @@ pub(super) fn generation_run(
         let outcome = generate_with(&mut maze, &sources, destination, options, steps).await;
         Made { maze, outcome }
     })
-}
-
-/// Generates in one go, handing each step to `emit`.
-#[cfg(test)]
-pub(super) fn generate_maze_stream(
-    maze: &mut Maze,
-    sources: &[Node],
-    destination: Option<Node>,
-    options: &GenerateOptions,
-    emit: &mut dyn FnMut(Trace),
-) -> Outcome {
-    streamed_per_root(emit, async |steps| generate_with(maze, sources, destination, *options, steps).await)
 }
 
 #[cfg(test)]

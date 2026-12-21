@@ -3,8 +3,7 @@
 use super::{Rooms, open_cells};
 use crate::maze::helper::{emit_step, validate_node};
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
-use crate::maze::types::{Trace, Tracer};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::{Maze, Node, OPEN};
 use std::collections::HashMap;
 
@@ -116,12 +115,12 @@ pub(crate) async fn bsp_impl(maze: &mut Maze, random: &mut Random, sources: &[No
     open_cells(maze, std::iter::once(source).chain(cells), steps).await;
 }
 
-pub fn recursive_division(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| recursive_division_impl(maze, random, sources, steps).await)
-}
-
-pub fn recursive_division_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| recursive_division_impl(maze, random, sources, steps).await)
+pub fn recursive_division(
+    maze: &mut Maze,
+    random: &mut Random,
+    sources: &[Node],
+) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| recursive_division_impl(maze, random, sources, steps).await)
 }
 
 /// Splits the grid in two with a wall that has one gap, then splits each half the same way.

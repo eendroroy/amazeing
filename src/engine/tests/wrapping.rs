@@ -95,7 +95,7 @@ fn every_generator_that_allows_a_wrap_makes_a_maze_every_solver_walks() {
                 .filter(|&node| maze[node] == OPEN)
                 .collect();
             let goal = *open.iter().rev().find(|&&n| n != source).expect(&case);
-            let shortest = solver::bfs(&maze, source, goal, &mut None).len();
+            let shortest = solver::bfs(&maze, source, goal).run().len();
             assert!(shortest > 0, "{case}: the goal is cut off");
             for &kind in SolverKind::value_variants() {
                 let options = SolveOptions {
@@ -212,7 +212,7 @@ fn every_solver_returns_on_open_and_looped_wrapped_grids() {
                 .filter_map(|i| factory.at(i / maze.cols(), i % maze.cols()))
                 .find(|&node| maze[node] == OPEN && node != source)
                 .unwrap();
-            let shortest = solver::bfs(maze, source, goal, &mut None).len();
+            let shortest = solver::bfs(maze, source, goal).run().len();
             for &kind in SolverKind::value_variants() {
                 let case = format!("{shape} {wrap} {ground} {kind}");
                 let options = SolveOptions {

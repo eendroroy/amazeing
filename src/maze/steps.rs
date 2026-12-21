@@ -8,7 +8,7 @@
 //! hands on only how that route changed since the walker's last one, so a long route costs only
 //! what changed to show.
 
-use crate::maze::{Node, Phase, Rank, Trace, Tracer};
+use crate::maze::{Node, Phase, Rank, Trace};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::{Future, poll_fn};
@@ -382,16 +382,6 @@ fn streamed_by<T>(walkers: Walkers, emit: &mut dyn FnMut(Trace), work: impl Asyn
     }
 }
 
-/// Runs a single walker to its end, handing every step to `emit`.
-pub(crate) fn streamed<T>(emit: &mut dyn FnMut(Trace), work: impl AsyncFnOnce(&Emitter) -> T) -> T {
-    streamed_by(Walkers::One, emit, work)
-}
-
-/// Runs a walker for each first cell to its end, handing every step to `emit`.
-pub(crate) fn streamed_per_root<T>(emit: &mut dyn FnMut(Trace), work: impl AsyncFnOnce(&Emitter) -> T) -> T {
-    streamed_by(Walkers::PerRoot, emit, work)
-}
-
 /// Runs `work` to its end, handing `reached` the cell each step reaches.
 pub(crate) fn heads<T>(reached: &mut dyn FnMut(Node), work: impl AsyncFnOnce(&Emitter) -> T) -> T {
     streamed_by(Walkers::Heads, &mut |step| reached(step.head), work)
@@ -407,19 +397,50 @@ pub(crate) fn finished<T>(work: impl AsyncFnOnce(&Emitter) -> T) -> T {
     }
 }
 
-/// Runs a single walker to its end, collecting its steps if a tracer was given.
-pub(crate) fn traced<T>(tracer: &mut Option<Tracer>, work: impl AsyncFnOnce(&Emitter) -> T) -> T {
-    match tracer {
-        Some(tracer) => streamed(&mut |step| tracer.push(step), work),
-        None => finished(work),
+/// An algorithm and its inputs, not yet run. Run it plain, keep its steps, or hand each on as it is taken; the
+/// result is the same each way.
+#[must_use = "an algorithm does nothing until it is run"]
+pub struct Algorithm<F> {
+    walkers: Walkers,
+    work: F,
+}
+
+impl<F> Algorithm<F> {
+    /// A single walker, as a solver is.
+    pub(crate) fn one(work: F) -> Self {
+        Self { walkers: Walkers::One, work }
+    }
+
+    /// A walker for each first cell, as a generator is.
+    pub(crate) fn per_root(work: F) -> Self {
+        Self {
+            walkers: Walkers::PerRoot,
+            work,
+        }
     }
 }
 
-/// Runs a walker for each first cell to its end, collecting its steps if a tracer was given.
-pub(crate) fn traced_per_root<T>(tracer: &mut Option<Tracer>, work: impl AsyncFnOnce(&Emitter) -> T) -> T {
-    match tracer {
-        Some(tracer) => streamed_per_root(&mut |step| tracer.push(step), work),
-        None => finished(work),
+impl<T, F: AsyncFnOnce(&Emitter) -> T> Algorithm<F> {
+    /// Runs to the end without building any steps.
+    pub fn run(self) -> T {
+        finished(self.work)
+    }
+
+    /// Runs to the end, keeping every step.
+    pub fn traced(self) -> (T, Vec<Trace>) {
+        let mut traces = vec![];
+        let result = streamed_by(self.walkers, &mut |step| traces.push(step), self.work);
+        (result, traces)
+    }
+
+    /// Runs to the end, handing each step to `emit` as it is taken.
+    pub fn each(self, emit: &mut dyn FnMut(Trace)) -> T {
+        streamed_by(self.walkers, emit, self.work)
+    }
+
+    /// Runs to the end, handing `reached` the cell each step reaches.
+    pub fn heads(self, reached: &mut dyn FnMut(Node)) -> T {
+        heads(reached, self.work)
     }
 }
 

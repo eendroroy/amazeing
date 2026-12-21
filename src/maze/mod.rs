@@ -34,7 +34,7 @@ pub use random::Random;
 pub use structure::Maze;
 pub use terrain::Terrain;
 pub use topology::{Grid, Topology};
-pub use types::{MazeData, NodeHeuFn, Phase, Rank, Trace, Tracer};
+pub use types::{MazeData, NodeHeuFn, Phase, Rank, Trace};
 pub use unit_shape::{ShapeFamily, UnitShape, UnitShapeKind};
 pub use wrap::Wrap;
 

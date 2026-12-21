@@ -6,16 +6,14 @@ use crate::maze::helper::{emit_indexed_step, emit_step, reconstruct_indexed_path
 use crate::maze::heuristics::Estimate;
 use crate::maze::heuristics::SCALE as HEURISTIC_SCALE;
 use crate::maze::node::{DNodeWeightedForward, Node};
-use crate::maze::steps::{Emitter, streamed, traced};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::structure::Maze;
-use crate::maze::types::{Trace, Tracer};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 
 forms!(
     /// A* from both ends at once.
     bidirectional_a_star,
-    bidirectional_a_star_stream,
     bidirectional_a_star_impl,
     heuristic
 );
@@ -24,24 +22,21 @@ forms!(
     /// but repeats much work, above all with loops, so it gives up (an empty path) after
     /// 100,000 steps.
     ida_star,
-    ida_star_stream,
     ida_star_impl,
     heuristic
 );
-forms!(beam_search, beam_search_stream, beam_search_impl, heuristic);
-forms!(greedy_best_first, greedy_best_first_stream, greedy_best_first_impl, heuristic);
-forms!(a_star, a_star_stream, (heu: NodeHeuFn) => weighted_traverse_impl(&heu.into(), 1.0));
-forms!(
-    /// [`a_star`] with an estimate made for the maze, such as `Heuristic::Auto.estimate(&maze)` or
+forms!(beam_search, beam_search_impl, heuristic);
+forms!(greedy_best_first, greedy_best_first_impl, heuristic);
+forms!(a_star, (heu: NodeHeuFn) => weighted_traverse_impl(&heu.into(), 1.0));
+forms!(/// [`a_star`] with an estimate made for the maze, such as `Heuristic::Auto.estimate(&maze)` or
     /// `Heuristic::Landmarks.estimate(&maze)`.
-    a_star_estimated, a_star_estimated_stream, (heu: &Estimate) => weighted_traverse_impl(heu, 1.0)
+    a_star_estimated, (heu: &Estimate) => weighted_traverse_impl(heu, 1.0)
 );
-forms!(
-    /// A* with the heuristic counted `weight` times. A weight above 1 usually visits fewer cells;
+forms!(/// A* with the heuristic counted `weight` times. A weight above 1 usually visits fewer cells;
     /// if the heuristic never overestimates, the route costs at most `weight` times the cheapest.
-    weighted_a_star, weighted_a_star_stream, (heu: NodeHeuFn, weight: f32) => weighted_traverse_impl(&heu.into(), weight)
+    weighted_a_star, (heu: NodeHeuFn, weight: f32) => weighted_traverse_impl(&heu.into(), weight)
 );
-forms!(jump_search, jump_search_stream, jump_search_impl, heuristic);
+forms!(jump_search, jump_search_impl, heuristic);
 
 /// One of the two searches of [`bidirectional_a_star`].
 struct WeightedSide {

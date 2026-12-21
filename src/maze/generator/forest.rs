@@ -3,23 +3,17 @@
 use super::{Unsealer, can_carve, factory_cells, take_candidate};
 use crate::maze::helper::{emit_step, validate_node};
 use crate::maze::random::Random;
-use crate::maze::steps::{Emitter, streamed_per_root, traced_per_root};
-use crate::maze::types::{Trace, Tracer};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::{BLOCK, Maze, Node, OPEN};
 use std::collections::{HashMap, HashSet, VecDeque};
 
-pub fn growing_forest(maze: &mut Maze, random: &mut Random, sources: &[Node], mix: u8, tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| growing_forest_impl(maze, random, sources, mix, steps).await)
-}
-
-pub fn growing_forest_stream(
+pub fn growing_forest(
     maze: &mut Maze,
     random: &mut Random,
     sources: &[Node],
     mix: u8,
-    emit: &mut dyn FnMut(Trace),
-) {
-    streamed_per_root(emit, async |steps| growing_forest_impl(maze, random, sources, mix, steps).await)
+) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| growing_forest_impl(maze, random, sources, mix, steps).await)
 }
 
 /// Growing forest: many trees grow from scattered cells at once, and a cell touching different
@@ -91,12 +85,8 @@ pub(crate) async fn growing_forest_impl(
     keep_reached_and_regrow(maze, random, sources, &mut parent, steps).await;
 }
 
-pub fn kruskal(maze: &mut Maze, random: &mut Random, sources: &[Node], tracer: &mut Option<Tracer>) {
-    traced_per_root(tracer, async |steps| kruskal_impl(maze, random, sources, steps).await)
-}
-
-pub fn kruskal_stream(maze: &mut Maze, random: &mut Random, sources: &[Node], emit: &mut dyn FnMut(Trace)) {
-    streamed_per_root(emit, async |steps| kruskal_impl(maze, random, sources, steps).await)
+pub fn kruskal(maze: &mut Maze, random: &mut Random, sources: &[Node]) -> Algorithm<impl AsyncFnOnce(&Emitter)> {
+    Algorithm::per_root(async move |steps: &Emitter| kruskal_impl(maze, random, sources, steps).await)
 }
 
 /// Kruskal: visits blocked cells in random order and opens one only when its open neighbours

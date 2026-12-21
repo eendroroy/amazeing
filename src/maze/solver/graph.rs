@@ -3,22 +3,20 @@
 use super::{traverse_impl, wall_follower_step};
 use crate::maze::helper::{emit_indexed_step, reconstruct_indexed_path, validate};
 use crate::maze::node::Node;
-use crate::maze::steps::{Emitter, streamed, traced};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::structure::Maze;
-use crate::maze::types::{Trace, Tracer};
 use crate::maze::walkers::STEP_LIMIT;
 use std::collections::VecDeque;
 
-forms!(bfs, bfs_stream, bfs_impl);
-forms!(dfs, dfs_stream, dfs_impl);
+forms!(bfs, bfs_impl);
+forms!(dfs, dfs_impl);
 forms!(
     /// Breadth-first search from both ends at once, which finds a shortest route.
     bidirectional_bfs,
-    bidirectional_bfs_stream,
     bidirectional_bfs_impl
 );
-forms!(lee, lee_stream, lee_impl);
-forms!(iterative_deepening, iterative_deepening_stream, iterative_deepening_impl);
+forms!(lee, lee_impl);
+forms!(iterative_deepening, iterative_deepening_impl);
 
 pub(crate) async fn bfs_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {
     let push = |s: &mut VecDeque<Node>, n: Node| s.push_back(n);

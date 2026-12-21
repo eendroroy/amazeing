@@ -4,10 +4,9 @@
 use super::helper::validate;
 use super::random::Random;
 use super::solver::wall_follower_step;
-use super::types::{Trace, Tracer};
 use super::{Maze, Node, OPEN};
 use crate::geometry::cell_layout;
-use crate::maze::steps::{Emitter, streamed, traced};
+use crate::maze::steps::{Algorithm, Emitter};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::f32::consts::{PI, TAU};
@@ -45,20 +44,20 @@ impl Trail {
 }
 
 macro_rules! forms {
-    ($plain:ident, $stream:ident, $implementation:ident) => {
-        pub fn $plain(maze: &Maze, source: Node, destination: Node, tracer: &mut Option<Tracer>) -> Vec<Node> {
-            traced(tracer, async |steps| $implementation(maze, source, destination, steps).await)
-        }
-
-        pub fn $stream(maze: &Maze, source: Node, destination: Node, emit: &mut dyn FnMut(Trace)) -> Vec<Node> {
-            streamed(emit, async |steps| $implementation(maze, source, destination, steps).await)
+    ($name:ident, $implementation:ident) => {
+        pub fn $name(
+            maze: &Maze,
+            source: Node,
+            destination: Node,
+        ) -> Algorithm<impl AsyncFnOnce(&Emitter) -> Vec<Node>> {
+            Algorithm::one(async move |steps: &Emitter| $implementation(maze, source, destination, steps).await)
         }
     };
 }
 
-forms!(random_mouse, random_mouse_stream, random_mouse_impl);
-forms!(pledge, pledge_stream, pledge_impl);
-forms!(chain, chain_stream, chain_impl);
+forms!(random_mouse, random_mouse_impl);
+forms!(pledge, pledge_impl);
+forms!(chain, chain_impl);
 
 /// Takes a random way at every cell, turning back only at dead ends. The same ends always give
 /// the same walk.

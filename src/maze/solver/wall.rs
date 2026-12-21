@@ -4,20 +4,18 @@ use super::wall_follower_step;
 use crate::maze::OPEN;
 use crate::maze::helper::validate;
 use crate::maze::node::Node;
-use crate::maze::steps::{Emitter, streamed, traced};
+use crate::maze::steps::{Algorithm, Emitter};
 use crate::maze::structure::Maze;
-use crate::maze::types::{Trace, Tracer};
 use std::collections::{HashMap, HashSet};
 
 forms!(
     /// Trémaux's method: walk on, marking where you have been, and step back when there is nothing
     /// new to try. Unlike following a wall, it copes with loops.
     tremaux,
-    tremaux_stream,
     tremaux_impl
 );
-forms!(wall_follower, wall_follower_stream, () => wall_follower_impl(Hand::Right));
-forms!(left_wall_follower, left_wall_follower_stream, () => wall_follower_impl(Hand::Left));
+forms!(wall_follower, () => wall_follower_impl(Hand::Right));
+forms!(left_wall_follower, () => wall_follower_impl(Hand::Left));
 
 /// Every step is one move of the walker, including the moves back.
 pub(crate) async fn tremaux_impl(maze: &Maze, source: Node, destination: Node, steps: &Emitter) -> Vec<Node> {

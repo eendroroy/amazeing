@@ -1,6 +1,6 @@
 //! Numbers that describe a maze and how a solver went about it.
 
-use crate::engine::dispatch::{SolveOptions, solve_maze, solve_maze_heads};
+use crate::engine::dispatch::{SolveOptions, solve_maze, solving};
 use crate::geometry::centres::Centres;
 use crate::maze::heuristics::dijkstra_heuristic;
 use crate::maze::{Maze, Node, OPEN, solver};
@@ -160,14 +160,14 @@ pub(crate) fn solve_report(maze: &Maze, source: Node, destination: Node, options
         path.clear();
     }
     let mut seen = HashSet::new();
-    solve_maze_heads(maze, source, destination, options, &mut |node| {
+    solving(maze, source, destination, options).heads(&mut |node| {
         seen.insert(node);
     });
     let cost = maze.has_terrain().then(|| {
-        let cheapest = solver::a_star(maze, source, destination, dijkstra_heuristic, &mut None);
+        let cheapest = solver::a_star(maze, source, destination, dijkstra_heuristic).run();
         (route_cost(maze, &path), route_cost(maze, &cheapest))
     });
-    let shortest = solver::bfs(maze, source, destination, &mut None);
+    let shortest = solver::bfs(maze, source, destination).run();
     SolveReport {
         cost,
         route: route_stats(maze, &path),

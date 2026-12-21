@@ -105,47 +105,36 @@ pub(crate) async fn wall_follower_step(path: &[Node], steps: &Emitter) {
     steps.emit_route(path).await;
 }
 
-/// Writes a solver's two public forms around its `_impl`: the plain one, which can record every
-/// step in a [`Tracer`], and the `_stream` one, which hands each step to a callback.
+/// Writes a solver's one public form around its `_impl`: its inputs, ready to run plain, traced or streamed.
 ///
-/// - `forms!(name, name_stream, name_impl)` for a solver that takes only the maze and its ends.
-/// - `forms!(name, name_stream, name_impl, heuristic)` for one that also takes a heuristic.
-/// - `forms!(name, name_stream, (arg: Type, ..) => some_impl(value, ..))` for anything else: the
-///   forms take the listed arguments, and the values are passed to the `_impl` after the ends.
+/// - `forms!(name, name_impl)` for a solver that takes only the maze and its ends.
+/// - `forms!(name, name_impl, heuristic)` for one that also takes a heuristic.
+/// - `forms!(name, (arg: Type, ..) => some_impl(value, ..))` for anything else: the form takes the listed
+///   arguments, and the values are passed to the `_impl` after the ends.
 ///
-/// Doc comments written before the names go on the plain form.
+/// Doc comments written before the name go on the form.
 macro_rules! forms {
     (
         $(#[$meta:meta])*
-        $plain:ident, $stream:ident, ($($arg:ident: $type:ty),*) => $implementation:ident($($pass:expr),*)
+        $name:ident, ($($arg:ident: $type:ty),*) => $implementation:ident($($pass:expr),*)
     ) => {
         $(#[$meta])*
-        pub fn $plain(
+        pub fn $name(
             maze: &Maze,
             source: Node,
             destination: Node,
             $($arg: $type,)*
-            tracer: &mut Option<Tracer>,
-        ) -> Vec<Node> {
-            traced(tracer, async |steps| $implementation(maze, source, destination, $($pass,)* steps).await)
-        }
-
-        #[doc = concat!("[`", stringify!($plain), "`], handing each step to `emit` as it is taken.")]
-        pub fn $stream(
-            maze: &Maze,
-            source: Node,
-            destination: Node,
-            $($arg: $type,)*
-            emit: &mut dyn FnMut(Trace),
-        ) -> Vec<Node> {
-            streamed(emit, async |steps| $implementation(maze, source, destination, $($pass,)* steps).await)
+        ) -> Algorithm<impl AsyncFnOnce(&Emitter) -> Vec<Node>> {
+            Algorithm::one(async move |steps: &Emitter| {
+                $implementation(maze, source, destination, $($pass,)* steps).await
+            })
         }
     };
-    ($(#[$meta:meta])* $plain:ident, $stream:ident, $implementation:ident) => {
-        forms!($(#[$meta])* $plain, $stream, () => $implementation());
+    ($(#[$meta:meta])* $name:ident, $implementation:ident) => {
+        forms!($(#[$meta])* $name, () => $implementation());
     };
-    ($(#[$meta:meta])* $plain:ident, $stream:ident, $implementation:ident, heuristic) => {
-        forms!($(#[$meta])* $plain, $stream, (heu: NodeHeuFn) => $implementation(&heu.into()));
+    ($(#[$meta:meta])* $name:ident, $implementation:ident, heuristic) => {
+        forms!($(#[$meta])* $name, (heu: NodeHeuFn) => $implementation(&heu.into()));
     };
 }
 
