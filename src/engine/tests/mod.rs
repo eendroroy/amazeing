@@ -7,6 +7,7 @@ use crate::maze::{BLOCK, NodeFactory, UnitShape};
 use clap::ValueEnum;
 
 mod generating;
+mod properties;
 mod runs;
 mod seeds;
 mod solving;
