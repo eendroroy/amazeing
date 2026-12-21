@@ -66,9 +66,8 @@ const DEFICIENCIES: [[[f64; 3]; 3]; 3] = [
 /// The colour in OKLab as each colour-vision deficiency sees it.
 fn oklab_deficient(c: u32) -> [[f64; 3]; 3] {
     let rgb = rgb(c);
-    DEFICIENCIES.map(|m| {
-        oklab_linear(m.map(|row| (row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2]).clamp(0.0, 1.0)))
-    })
+    DEFICIENCIES
+        .map(|m| oklab_linear(m.map(|row| (row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2]).clamp(0.0, 1.0))))
 }
 
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -599,9 +598,7 @@ impl Check {
             | Check::RatioMax(a, b, _)
             | Check::Apart(a, b, ..)
             | Check::ApartDeficient(a, b, _)
-            | Check::Either(a, b, ..) => {
-                (a, Some(b))
-            }
+            | Check::Either(a, b, ..) => (a, Some(b)),
             Check::ChromaMax(k, _)
             | Check::LuminanceMax(k, _)
             | Check::LuminanceMin(k, _)
@@ -882,7 +879,9 @@ fn heat_progression(low: u32, high: u32) -> (f64, bool) {
     let points: Vec<[f64; 3]> = (0..=255).step_by(15).map(|level| oklab(blend(level))).collect();
     let steps: Vec<f64> = points.windows(2).map(|w| distance(w[0], w[1])).collect();
     let rising = points[points.len() - 1][0] >= points[0][0];
-    let steady = points.windows(2).all(|w| (w[1][0] >= w[0][0]) == rising || (w[1][0] - w[0][0]).abs() < 1e-3);
+    let steady = points
+        .windows(2)
+        .all(|w| (w[1][0] >= w[0][0]) == rising || (w[1][0] - w[0][0]).abs() < 1e-3);
     let (most, least) = steps.iter().fold((0.0f64, f64::MAX), |(a, b), &s| (a.max(s), b.min(s)));
     (most / least.max(1e-9), steady)
 }
@@ -925,7 +924,10 @@ fn main() {
         if let (Some(low), Some(high)) = (colours[key("heat_low")], colours[key("heat_high")]) {
             let (uneven, steady) = heat_progression(low, high);
             if uneven > HEAT_UNEVEN_MAX || !steady {
-                eprintln!("  {name}: heatmap steps {uneven:.2}× uneven{}", if steady { "" } else { ", lightness turns back" });
+                eprintln!(
+                    "  {name}: heatmap steps {uneven:.2}× uneven{}",
+                    if steady { "" } else { ", lightness turns back" }
+                );
             }
         }
         // Goals are wishes: say which are missed, so a theme hard for colour-blind eyes is known.
