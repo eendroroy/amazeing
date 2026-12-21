@@ -60,8 +60,10 @@ Shared pieces have one home; reuse them rather than write another:
 - Colour maths (WCAG luminance and contrast, OKLab, distance) is in `src/cli/colors.rs`; `look::packed` and
   `canvas::color` turn an egui colour into `0xRRGGBB` and back.
 - Widgets are in `look.rs`: `drop_down` (a drop-down of values), `segmented`, `icon_button`. Shape, generator and solver
-  pickers, grouped as the catalog groups them, are in `pickers.rs`.
-- Generators and solvers, their groups, limits and what they use, are rows in `src/engine/catalog.rs`.
+  pickers, grouped as the catalog groups them, are in `pickers.rs`. A number with its label is `forms::number_row`.
+- Generators and solvers, their groups, limits and what they use, are rows in `src/engine/catalog.rs`. Tests read the
+  rows instead of naming kinds: `loops` (a generator's mazes may hold loops), `walk` (a solver searches, wanders,
+  follows a wall or fills) and `shortest` (its route is always a shortest one).
 `src/animation/` is split too: `mod.rs` (GIF effects and the GIF kinds), `lane.rs` (one maze's run as frames),
 `encode.rs` (writing frames) and `tests.rs`.
 
