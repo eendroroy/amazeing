@@ -19,6 +19,8 @@ What changed in each version of Amazeing, newest first.
 
 - **Faster to open in the browser**: the browser version is about a third smaller to download (3.3 MB instead of
   4.6 MB) and draws large mazes just as fast.
+- **Messages in your language**: what is wrong with a maze file, or why a video could not be made, now shows in
+  the language you chose instead of always in English.
 
 ### Fixed
 

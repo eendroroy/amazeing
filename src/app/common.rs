@@ -24,7 +24,7 @@ pub(super) fn note(text: &str) {
 
 /// Load a maze, or exit with a readable message when the file is unusable.
 pub(super) fn load_maze(path: &Path) -> Maze {
-    load_maze_from_file(path).unwrap_or_else(|message| exit_with(&message))
+    load_maze_from_file(path).unwrap_or_else(|error| exit_with(&error.to_string()))
 }
 
 /// The scheme named with `--colors`, if any.

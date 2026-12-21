@@ -44,7 +44,7 @@ impl App {
             let look = self.look();
             match presets::save_to(&path, &self.forms.create, &self.forms.solve, &look) {
                 Ok(()) => self.prompts.notice = Some(text::exported(&path)),
-                Err(error) => self.prompts.error = Some(error),
+                Err(error) => self.prompts.error = Some(error.to_string()),
             }
         }
     }
@@ -88,7 +88,7 @@ impl App {
     pub(super) fn load(&mut self, path: PathBuf) {
         match load_maze_from_file(&path) {
             Ok(maze) => self.show(path, maze),
-            Err(error) => self.prompts.error = Some(error),
+            Err(error) => self.prompts.error = Some(error.to_string()),
         }
     }
 
@@ -100,7 +100,7 @@ impl App {
                 self.show(PathBuf::from(name), maze);
                 self.library.save_as = Path::new(&self.library.folder).join(name).display().to_string();
             }
-            Err(error) => self.prompts.error = Some(text::invalid_sample(name, &error)),
+            Err(error) => self.prompts.error = Some(text::invalid_sample(name, &error.to_string())),
         }
     }
 
@@ -353,7 +353,7 @@ impl App {
                 self.library.presets = presets::list(&folder);
                 self.prompts.error = None;
             }
-            Err(error) => self.prompts.error = Some(error),
+            Err(error) => self.prompts.error = Some(error.to_string()),
         }
     }
 
@@ -378,7 +378,7 @@ impl App {
         }
     }
 
-    pub(super) fn apply_preset(&mut self, read: Result<(CreateForm, SolveForm, Look), String>) -> bool {
+    pub(super) fn apply_preset(&mut self, read: Result<(CreateForm, SolveForm, Look), presets::PresetError>) -> bool {
         if self.build_watched() {
             self.prompts.error = Some(text::locked().to_owned());
             return false;
@@ -401,7 +401,7 @@ impl App {
                 true
             }
             Err(error) => {
-                self.prompts.error = Some(error);
+                self.prompts.error = Some(error.to_string());
                 false
             }
         }

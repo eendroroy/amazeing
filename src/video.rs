@@ -27,6 +27,30 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+/// What went wrong making a video; the window words it in the language shown.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum VideoError {
+    /// A frame size the encoder takes not: under 16 or odd.
+    Size { width: usize, height: usize },
+    /// The scratch file or the video could not be written.
+    Write(String),
+    /// Finished before any picture came.
+    Empty,
+    /// A group never came back from the encoders.
+    EncoderStopped,
+    /// The encoder would not start.
+    EncoderStart(String),
+    /// The encoder failed on a frame.
+    EncoderFailed(String),
+}
+
+impl VideoError {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn write(error: std::io::Error) -> Self {
+        Self::Write(error.to_string())
+    }
+}
+
 /// Media time units per second: 30 and 60 frames divide it exactly.
 #[cfg(not(target_arch = "wasm32"))]
 const TIMESCALE: u32 = 90_000;
@@ -83,7 +107,7 @@ pub(crate) struct Video {
     group: u64,
     workers: Vec<Sender<Job>>,
     threads: Vec<std::thread::JoinHandle<()>>,
-    encoded: Receiver<Result<Group, String>>,
+    encoded: Receiver<Result<Group, VideoError>>,
     /// Groups encoded ahead of the next one to write.
     waiting: std::collections::BTreeMap<u64, Group>,
     next: u64,
@@ -100,7 +124,7 @@ pub(crate) struct Video {
     frames: u64,
     /// Frames handed out and not yet encoded, to tell when the workers fall behind.
     pending: Arc<AtomicU64>,
-    failure: Option<String>,
+    failure: Option<VideoError>,
 }
 
 /// Frames for one worker: `count` frames of `picture`, the first of them frame `first` of the video.
@@ -125,9 +149,12 @@ struct Group {
 #[cfg(not(target_arch = "wasm32"))]
 impl Video {
     /// Starts a video whose samples go to `scratch` until it is finished.
-    pub(crate) fn new(format: Format, scratch: &Path) -> Result<Self, String> {
+    pub(crate) fn new(format: Format, scratch: &Path) -> Result<Self, VideoError> {
         if format.width < 16 || format.height < 16 || format.width % 2 == 1 || format.height % 2 == 1 {
-            return Err(format!("a video cannot be {}×{}", format.width, format.height));
+            return Err(VideoError::Size {
+                width: format.width,
+                height: format.height,
+            });
         }
         let count = std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(2).clamp(1, 6));
         let (done, encoded) = channel();
@@ -142,7 +169,7 @@ impl Video {
             threads.push(std::thread::spawn(move || work(format, encoder, &inbox, &done, &pending)));
             workers.push(jobs);
         }
-        let samples = File::create(scratch).map_err(|error| format!("could not write the video: {error}"))?;
+        let samples = File::create(scratch).map_err(VideoError::write)?;
         Ok(Self {
             format,
             group: u64::from(format.fps.div_ceil(2)),
@@ -167,7 +194,7 @@ impl Video {
     /// Adds `picture`, drawn at `time` seconds into the recording. Frames due before then show
     /// the picture before it. When the encoders fall behind, the picture is skipped and the one
     /// before shows longer.
-    pub(crate) fn add(&mut self, picture: Picture, time: f64) -> Result<bool, String> {
+    pub(crate) fn add(&mut self, picture: Picture, time: f64) -> Result<bool, VideoError> {
         self.catch_up(time);
         self.collect(false)?;
         let behind = self.pending.load(Ordering::Relaxed) > self.group * self.workers.len() as u64 * 2;
@@ -179,10 +206,10 @@ impl Video {
     }
 
     /// Shows the last picture until `time`, then writes the MP4 to `path`.
-    pub(crate) fn finish(mut self, time: f64, path: &Path) -> Result<(), String> {
+    pub(crate) fn finish(mut self, time: f64, path: &Path) -> Result<(), VideoError> {
         if self.last.is_none() {
             self.abort();
-            return Err("nothing was recorded".to_owned());
+            return Err(VideoError::Empty);
         }
         self.catch_up(time);
         if self.frames == 0 {
@@ -200,19 +227,11 @@ impl Video {
         for thread in std::mem::take(&mut self.threads) {
             let _ = thread.join();
         }
-        let collected = self.collect(true).and_then(|()| {
-            if self.next < groups {
-                Err("the video encoder stopped".to_owned())
-            } else {
-                Ok(())
-            }
-        });
-        let written = collected.and_then(|()| {
-            self.samples
-                .flush()
-                .and_then(|()| self.write(path))
-                .map_err(|error| format!("could not write the video: {error}"))
-        });
+        let collected = self
+            .collect(true)
+            .and_then(|()| (self.next >= groups).then_some(()).ok_or(VideoError::EncoderStopped));
+        let written =
+            collected.and_then(|()| self.samples.flush().and_then(|()| self.write(path)).map_err(VideoError::write));
         let _ = std::fs::remove_file(&self.scratch);
         written
     }
@@ -247,7 +266,7 @@ impl Video {
     }
 
     /// Writes the groups that are ready, in order; with `all`, waits for every one.
-    fn collect(&mut self, all: bool) -> Result<(), String> {
+    fn collect(&mut self, all: bool) -> Result<(), VideoError> {
         loop {
             let group = if all { self.encoded.recv().ok() } else { self.encoded.try_recv().ok() };
             match group {
@@ -270,15 +289,13 @@ impl Video {
         }
     }
 
-    fn write_group(&mut self, group: Group) -> Result<(), String> {
+    fn write_group(&mut self, group: Group) -> Result<(), VideoError> {
         if self.sps.is_empty() {
             (self.sps, self.pps) = (group.sps, group.pps);
         }
         self.keys.push(self.sizes.len() as u32 + 1);
         for sample in group.samples {
-            self.samples
-                .write_all(&sample)
-                .map_err(|error| format!("could not write the video: {error}"))?;
+            self.samples.write_all(&sample).map_err(VideoError::write)?;
             self.sizes.push(sample.len() as u32);
         }
         self.next += 1;
@@ -444,7 +461,7 @@ impl Video {
 
 #[cfg(not(target_arch = "wasm32"))]
 /// An encoder for `format`, starting each group with a key frame when asked.
-fn encoder(format: &Format) -> Result<Encoder, String> {
+fn encoder(format: &Format) -> Result<Encoder, VideoError> {
     let config = EncoderConfig::new()
         .usage_type(UsageType::CameraVideoRealTime)
         .bitrate(BitRate::from_bps(format.bit_rate()))
@@ -459,7 +476,7 @@ fn encoder(format: &Format) -> Result<Encoder, String> {
         .qp(QpRange::new(0, 32))
         .intra_frame_period(IntraFramePeriod::from_num_frames(0));
     Encoder::with_api_config(OpenH264API::from_source(), config)
-        .map_err(|error| format!("could not start the video encoder: {error}"))
+        .map_err(|error| VideoError::EncoderStart(error.to_string()))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -468,7 +485,7 @@ fn work(
     format: Format,
     mut encoder: Encoder,
     jobs: &Receiver<Job>,
-    done: &Sender<Result<Group, String>>,
+    done: &Sender<Result<Group, VideoError>>,
     pending: &AtomicU64,
 ) {
     let (width, height) = (format.width, format.height);
@@ -500,7 +517,7 @@ fn work(
                 let bytes = match encoder.encode(&slices) {
                     Ok(stream) => stream.to_vec(),
                     Err(error) => {
-                        let _ = done.send(Err(format!("the video encoder failed: {error}")));
+                        let _ = done.send(Err(VideoError::EncoderFailed(error.to_string())));
                         return;
                     }
                 };

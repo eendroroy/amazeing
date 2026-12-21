@@ -151,6 +151,12 @@ speed = "ধাপ প্রতি সেকেন্ডে"
 save_before_drop = "আরেকটি ছাড়ার আগে বর্তমান গোলকধাঁধা সংরক্ষণ করুন।"
 # A maze file that would not read.
 invalid_maze_file = "অবৈধ গোলকধাঁধা ফাইল '{path}': {error}"
+maze_file_empty = "ফাইলটি খালি"
+maze_no_rows = "ফাইলে গোলকধাঁধার কোনো সারি নেই"
+maze_unknown_shape = "অজানা আকার '{shape}'"
+maze_bad_setting = "'{word}' name=value ধরনের কোনো সেটিং নয়"
+maze_bad_cell = "লাইন {line}: ঘরের মান '{token}' অবৈধ, -1, 0, 1, 2 বা 3 হওয়ার কথা"
+maze_row_length = "লাইন {line}: {expected}টি ঘর হওয়ার কথা, পাওয়া গেছে {found}টি"
 no_maze_yet = "এখনো কোনো গোলকধাঁধা নেই।"
 
 # Presets
@@ -241,6 +247,10 @@ area_canvas = "ক্যানভাস"
 area_maze = "গোলকধাঁধা"
 record = "    রেকর্ড"
 encoder_stopped = "ভিডিও এনকোডার থেমে গেছে"
+nothing_recorded = "কিছুই রেকর্ড হয়নি"
+video_bad_size = "ভিডিও {width}×{height} হতে পারে না"
+could_not_start_encoder = "ভিডিও এনকোডার চালু করা যায়নি: {error}"
+encoder_failed = "ভিডিও এনকোডার ব্যর্থ হয়েছে: {error}"
 # A video that could not be saved.
 could_not_save_video = "ভিডিওটি সংরক্ষণ করা যায়নি: {error}"
 browser_cannot_record = "এই ব্রাউজার ভিডিও রেকর্ড করতে পারে না"

@@ -149,6 +149,12 @@ speed = "steps per second"
 save_before_drop = "Save the current maze before dropping another."
 # A maze file that would not read.
 invalid_maze_file = "invalid maze file '{path}': {error}"
+maze_file_empty = "the file is empty"
+maze_no_rows = "the file has no maze rows"
+maze_unknown_shape = "unknown shape '{shape}'"
+maze_bad_setting = "'{word}' is not a setting of the form name=value"
+maze_bad_cell = "line {line}: invalid cell value '{token}', expected -1, 0, 1, 2 or 3"
+maze_row_length = "line {line}: expected {expected} cells, found {found}"
 no_maze_yet = "No maze yet."
 
 # Presets
@@ -239,6 +245,10 @@ area_canvas = "Canvas"
 area_maze = "Maze"
 record = "    Record"
 encoder_stopped = "the video encoder stopped"
+nothing_recorded = "nothing was recorded"
+video_bad_size = "a video cannot be {width}×{height}"
+could_not_start_encoder = "could not start the video encoder: {error}"
+encoder_failed = "the video encoder failed: {error}"
 # A video that could not be saved.
 could_not_save_video = "could not save the video: {error}"
 browser_cannot_record = "this browser cannot record video"

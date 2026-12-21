@@ -38,7 +38,7 @@ struct Panel {
 
 /// Writes the preview of `FILE`, or of every built-in theme, and prints each path written.
 pub(super) fn run(args: ThemePreviewArgs) {
-    let maze = parse_maze(MAZE).unwrap_or_else(|message| exit_with(&message));
+    let maze = parse_maze(MAZE).unwrap_or_else(|error| exit_with(&error.to_string()));
     let run = Run::new(&maze);
     let previews: Vec<(String, ColorScheme, PathBuf)> = match &args.file {
         Some(file) => {

@@ -60,7 +60,7 @@ pub(super) fn run(global: &AmazeingArgs, args: MazePreviewArgs) {
 /// The maze file at `path`, else the built-in sample of that name, with or without `.maze`.
 fn load(path: &Path) -> Maze {
     if path.is_file() {
-        return load_maze_from_file(path).unwrap_or_else(|message| exit_with(&message));
+        return load_maze_from_file(path).unwrap_or_else(|error| exit_with(&error.to_string()));
     }
     let sample = crate::samples::text(path).or_else(|| crate::samples::text(&path.with_extension("maze")));
     match sample {

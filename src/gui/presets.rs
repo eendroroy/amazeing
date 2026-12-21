@@ -1,6 +1,5 @@
 //! Named sets of settings, kept as TOML files in the user's configuration folder.
 
-use super::text;
 use crate::cli::ArgEffect;
 use crate::engine::{DEFAULT_WEIGHT, MAX_WEIGHT};
 use crate::file::write_bytes;
@@ -140,10 +139,42 @@ pub(super) fn folder() -> Option<PathBuf> {
     Some(base?.join("amazeing").join("presets"))
 }
 
-fn file(folder: &Path, name: &str) -> Result<PathBuf, String> {
+/// Why a preset could not be saved or read; the window words it in the language shown.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum PresetError {
+    /// A name with more than letters, digits, spaces, `-` and `_`.
+    Name,
+    /// The preset could not be written.
+    Save { path: PathBuf, error: String },
+    /// The mask image the form names could not be read.
+    ReadMask { mask: String, error: String },
+    /// The preset would not turn into TOML.
+    Encode(String),
+    /// The preset file could not be read.
+    Read { path: PathBuf, error: String },
+    /// The preset file was read and is wrong.
+    Invalid { path: PathBuf, fault: Fault },
+}
+
+/// What is wrong inside a preset file.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Fault {
+    /// Not TOML, a field of the wrong kind, or an unknown shape, in the reader's own words.
+    Format(String),
+    /// A name no choice has.
+    UnknownValue(String),
+    /// A mask that is not hex digits in pairs.
+    MaskNotHex,
+    /// An outline the app does not know.
+    UnknownOutline(String),
+    /// An effect the app does not know.
+    UnknownEffect(String),
+}
+
+fn file(folder: &Path, name: &str) -> Result<PathBuf, PresetError> {
     let valid = |c: char| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_');
     if name.is_empty() || !name.chars().all(valid) {
-        return Err(text::preset_name_rule().to_owned());
+        return Err(PresetError::Name);
     }
     Ok(folder.join(format!("{name}.toml")))
 }
@@ -165,8 +196,8 @@ pub(super) fn name_of(value: &impl ValueEnum) -> String {
     value.to_possible_value().expect("no value is hidden").get_name().to_owned()
 }
 
-pub(super) fn parse<T: ValueEnum>(value: &str) -> Result<T, String> {
-    T::from_str(value, true).map_err(|_| text::unknown_value(value))
+pub(super) fn parse<T: ValueEnum>(value: &str) -> Result<T, Fault> {
+    T::from_str(value, true).map_err(|_| Fault::UnknownValue(value.to_owned()))
 }
 
 pub(super) fn save(
@@ -175,9 +206,12 @@ pub(super) fn save(
     create: &CreateForm,
     solve: &SolveForm,
     look: &Look,
-) -> Result<(), String> {
+) -> Result<(), PresetError> {
     let path = file(folder, name)?;
-    fs::create_dir_all(folder).map_err(|e| text::could_not_save(&path, &e))?;
+    fs::create_dir_all(folder).map_err(|e| PresetError::Save {
+        path: path.clone(),
+        error: e.to_string(),
+    })?;
     save_to(&path, create, solve, look)
 }
 
@@ -185,8 +219,8 @@ fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn from_hex(text: &str) -> Result<Vec<u8>, String> {
-    let invalid = || text::mask_not_hex().to_owned();
+fn from_hex(text: &str) -> Result<Vec<u8>, Fault> {
+    let invalid = || Fault::MaskNotHex;
     if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(invalid());
     }
@@ -197,12 +231,15 @@ fn from_hex(text: &str) -> Result<Vec<u8>, String> {
 }
 
 /// Writes the settings, and the mask image if any, to one file.
-pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look: &Look) -> Result<(), String> {
+pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look: &Look) -> Result<(), PresetError> {
     let mask = create.mask.trim();
     let mask_data = if mask.is_empty() {
         create.mask_data.clone()
     } else {
-        Some(fs::read(mask).map_err(|e| text::could_not_read_mask(mask, &e))?)
+        Some(fs::read(mask).map_err(|e| PresetError::ReadMask {
+            mask: mask.to_owned(),
+            error: e.to_string(),
+        })?)
     };
     let preset = Preset {
         mask_png: mask_data.as_deref().map(to_hex),
@@ -244,22 +281,28 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         stairs: create.stairs,
         outline: create.outline.as_ref().map(crate::engine::outline::Outline::stored),
     };
-    let text = toml::to_string(&preset).map_err(|e| text::could_not_encode_preset(&e))?;
-    write_bytes(path, text.as_bytes()).map_err(|e| text::could_not_save(path, &e))
+    let text = toml::to_string(&preset).map_err(|e| PresetError::Encode(e.to_string()))?;
+    write_bytes(path, text.as_bytes()).map_err(|e| PresetError::Save {
+        path: path.to_owned(),
+        error: e.to_string(),
+    })
 }
 
 /// Reads a preset. Nothing is changed by the caller unless the whole file is valid.
-pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, Look), String> {
+pub(super) fn load(folder: &Path, name: &str) -> Result<(CreateForm, SolveForm, Look), PresetError> {
     load_from(&file(folder, name)?)
 }
 
-pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), String> {
-    let invalid = |e: String| text::invalid_preset(path, &e);
-    let text = fs::read_to_string(path).map_err(|e| text::could_not_read(path, &e))?;
-    let preset: Preset = toml::from_str(&text).map_err(|e| invalid(e.to_string()))?;
+pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), PresetError> {
+    let invalid = |fault: Fault| PresetError::Invalid { path: path.to_owned(), fault };
+    let text = fs::read_to_string(path).map_err(|e| PresetError::Read {
+        path: path.to_owned(),
+        error: e.to_string(),
+    })?;
+    let preset: Preset = toml::from_str(&text).map_err(|e| invalid(Fault::Format(e.to_string())))?;
 
     let create = CreateForm {
-        shape: UnitShape::from_str(&preset.shape).map_err(invalid)?,
+        shape: UnitShape::from_str(&preset.shape).map_err(|e| invalid(Fault::Format(e)))?,
         rows: preset.rows.clamp(1, MAX_SIDE),
         cols: preset.cols.clamp(1, MAX_SIDE),
         generator: parse(&preset.generator).map_err(invalid)?,
@@ -292,7 +335,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
             .as_deref()
             .map(|stored| {
                 crate::engine::outline::Outline::from_stored(stored)
-                    .ok_or_else(|| invalid(text::unknown_outline(stored)))
+                    .ok_or_else(|| invalid(Fault::UnknownOutline(stored.to_owned())))
             })
             .transpose()?,
     };
@@ -318,7 +361,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), St
                 .iter()
                 .find(|effect| effect.to_string() == *name)
                 .copied()
-                .ok_or_else(|| text::unknown_effect(name))
+                .ok_or_else(|| Fault::UnknownEffect(name.clone()))
         })
         .collect::<Result<_, _>>()
         .map_err(invalid)?;
@@ -452,7 +495,10 @@ mod tests {
         for gone in ["glow", "magnify", "ripple-colour", "ripple-shape", "fish-eye", "gravity-well", "t"] {
             fs::write(folder.join("renamed.toml"), with_effects(&format!("[\"torch\", \"{gone}\"]"))).unwrap();
             let Err(error) = load(&folder, "renamed") else { panic!("{gone} loaded") };
-            assert!(error.contains(&format!("unknown effect '{gone}'")), "{error}");
+            assert!(
+                matches!(&error, PresetError::Invalid { fault: Fault::UnknownEffect(name), .. } if name == gone),
+                "{error:?}"
+            );
         }
         assert_eq!(look_read.effect_strength, look.effect_strength);
 

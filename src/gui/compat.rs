@@ -62,7 +62,11 @@ fn old_files_codes_and_presets_open_and_make_the_same_mazes() {
         if name.contains("glow") {
             // Removed effects are refused by name, as the changelog for 0.14.4 says.
             let error = loaded.err().unwrap_or_else(|| panic!("{name} should not load"));
-            assert!(error.contains("unknown effect 'glow'"), "{name}: {error}");
+            let glow = presets::Fault::UnknownEffect("glow".to_owned());
+            assert!(
+                matches!(&error, presets::PresetError::Invalid { fault, .. } if *fault == glow),
+                "{name}: {error:?}"
+            );
             continue;
         }
         let (create, _, _) = loaded.unwrap_or_else(|error| panic!("{name}: {error}"));

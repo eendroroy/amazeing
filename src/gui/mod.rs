@@ -5,6 +5,7 @@ mod capture;
 #[cfg(test)]
 mod compat;
 pub(crate) mod effects;
+mod errors;
 mod files;
 mod forms;
 mod frame;

@@ -54,9 +54,9 @@ impl Sink {
                         let result = match failure.take() {
                             Some(error) => {
                                 video.abort();
-                                Err(error)
+                                Err(error.to_string())
                             }
-                            None => video.finish(time, &file).map(|()| file),
+                            None => video.finish(time, &file).map(|()| file).map_err(String::from),
                         };
                         let _ = finished.send(result);
                         return;

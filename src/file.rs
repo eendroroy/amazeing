@@ -3,9 +3,7 @@ use std::fmt::Write;
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs;
 use std::io;
-use std::path::Path;
-#[cfg(not(target_arch = "wasm32"))]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 /// Open cells with terrain, as written in a file.
@@ -95,17 +93,44 @@ fn read_text(path: &Path) -> io::Result<String> {
 }
 
 /// Reads a maze file, describing what is wrong with it when it cannot be used.
-pub(crate) fn load_maze_from_file(path: &Path) -> Result<Maze, String> {
-    let file_data = read_text(path).map_err(|e| format!("could not read maze file '{}': {e}", path.display()))?;
-    parse_maze(&file_data).map_err(|e| format!("invalid maze file '{}': {e}", path.display()))
+pub(crate) fn load_maze_from_file(path: &Path) -> Result<Maze, FileError> {
+    let file_data = read_text(path).map_err(|error| FileError::Read {
+        path: path.to_owned(),
+        error: error.to_string(),
+    })?;
+    parse_maze(&file_data).map_err(|error| FileError::Invalid {
+        path: path.to_owned(),
+        error: Box::new(error),
+    })
+}
+
+/// What is wrong with a maze file; the window words it in the language shown.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum FileError {
+    /// The file could not be read.
+    Read { path: PathBuf, error: String },
+    /// The file was read but holds no maze.
+    Invalid { path: PathBuf, error: Box<FileError> },
+    /// Not one line.
+    Empty,
+    /// The first line names no shape.
+    UnknownShape(String),
+    /// A word on the first line that is not `name=value`.
+    Setting(String),
+    /// A cell that is not -1, 0, 1, 2 or 3, on a line counted from 1.
+    Cell { line: usize, token: String },
+    /// A row unlike the first in length.
+    RowLength { line: usize, expected: usize, found: usize },
+    /// A shape and no rows.
+    NoRows,
 }
 
 /// The outlines a first line named in files from 0.7 and before.
 const OLD_OUTLINES: [&str; 4] = ["triangle", "rectangle", "hexagon", "circle"];
 
-pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, String> {
+pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, FileError> {
     let mut lines = file_data.lines().enumerate().peekable();
-    let (_, mut header) = lines.next().ok_or("the file is empty")?;
+    let (_, mut header) = lines.next().ok_or(FileError::Empty)?;
     // Files from 0.7 and before name the maze's outline on a line of its own before the shape;
     // the cells already hold it.
     if OLD_OUTLINES.contains(&header.trim())
@@ -117,11 +142,12 @@ pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, String> {
     }
     // The shape, then any settings of it.
     let mut words = header.split_whitespace();
-    let unit_shape = UnitShape::from_str(words.next().unwrap_or_default())?;
+    let shape = words.next().unwrap_or_default();
+    let unit_shape = UnitShape::from_str(shape).map_err(|_| FileError::UnknownShape(shape.to_owned()))?;
     let settings = words
         .map(|word| match word.split_once('=') {
             Some((key, value)) if !key.is_empty() => Ok((key.to_owned(), value.to_owned())),
-            _ => Err(format!("line 1: '{word}' is not a setting of the form name=value")),
+            _ => Err(FileError::Setting(word.to_owned())),
         })
         .collect::<Result<_, _>>()?;
 
@@ -139,19 +165,26 @@ pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, String> {
                     terrain.push((data.len(), col, kind));
                     Ok(OPEN)
                 }
-                _ => Err(format!("line {number}: invalid cell value '{token}', expected -1, 0, 1, 2 or 3")),
+                _ => Err(FileError::Cell {
+                    line: number,
+                    token: token.to_owned(),
+                }),
             })
             .collect::<Result<Vec<_>, _>>()?;
         if let Some(first) = data.first()
             && first.len() != row.len()
         {
-            return Err(format!("line {number}: expected {} cells, found {}", first.len(), row.len()));
+            return Err(FileError::RowLength {
+                line: number,
+                expected: first.len(),
+                found: row.len(),
+            });
         }
         data.push(row);
     }
 
     if data.is_empty() {
-        return Err("the file has no maze rows".to_owned());
+        return Err(FileError::NoRows);
     }
     let mut maze = Maze::from(unit_shape, data);
     maze.settings = settings;
@@ -221,7 +254,7 @@ mod tests {
         assert_eq!(maze_text(&maze), text);
         assert!(parse_maze("square\n 1").unwrap().settings.is_empty());
         for bad in ["square seed\n 1", "square =7\n 1"] {
-            assert!(parse_maze(bad).unwrap_err().contains("not a setting"), "{bad}");
+            assert!(matches!(parse_maze(bad), Err(FileError::Setting(_))), "{bad}");
         }
     }
 
@@ -244,21 +277,22 @@ mod tests {
     fn load_reports_missing_file() {
         let path = temp_path("amazeing_missing");
         let error = load_maze_from_file(&path).unwrap_err();
-        assert!(error.contains("could not read maze file"), "{error}");
+        assert!(matches!(error, FileError::Read { .. }), "{error:?}");
     }
 
     #[test]
     fn parse_rejects_malformed_mazes() {
+        let cell = |line, token: &str| FileError::Cell { line, token: token.to_owned() };
         for (contents, expected) in [
-            ("", "the file is empty"),
-            ("circle\n1", "Unrecognized UnitShape"),
-            ("square\n\n", "no maze rows"),
-            ("square\n1 x", "line 2: invalid cell value 'x'"),
-            ("square\n1 4", "line 2: invalid cell value '4'"),
-            ("square\n1 0\n\n1", "line 4: expected 2 cells, found 1"),
+            ("", FileError::Empty),
+            ("circle\n1", FileError::UnknownShape("circle".to_owned())),
+            ("square x\n1", FileError::Setting("x".to_owned())),
+            ("square\n\n", FileError::NoRows),
+            ("square\n1 x", cell(2, "x")),
+            ("square\n1 4", cell(2, "4")),
+            ("square\n1 0\n\n1", FileError::RowLength { line: 4, expected: 2, found: 1 }),
         ] {
-            let error = parse_maze(contents).unwrap_err();
-            assert!(error.contains(expected), "{contents:?}: {error}");
+            assert_eq!(parse_maze(contents).unwrap_err(), expected, "{contents:?}");
         }
     }
 

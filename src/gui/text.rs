@@ -465,9 +465,30 @@ fixed! {
     save_before_drop,
 }
 /// A maze file that would not read.
-#[cfg(target_arch = "wasm32")]
-pub(super) fn invalid_maze_file(path: &std::path::Path, error: &str) -> String {
+pub(super) fn invalid_maze_file(path: &std::path::Path, error: &dyn std::fmt::Display) -> String {
     fill_in("invalid_maze_file", &[("path", &path.display()), ("error", &error)])
+}
+fixed! {
+    /// A maze file with no lines.
+    maze_file_empty,
+    /// A maze file with a shape and no rows.
+    maze_no_rows,
+}
+/// A maze file whose first line names no shape.
+pub(super) fn maze_unknown_shape(shape: &str) -> String {
+    fill_in("maze_unknown_shape", &[("shape", &shape)])
+}
+/// A word on a maze file's first line that is not `name=value`.
+pub(super) fn maze_bad_setting(word: &str) -> String {
+    fill_in("maze_bad_setting", &[("word", &word)])
+}
+/// A cell a maze file cannot hold.
+pub(super) fn maze_bad_cell(line: usize, token: &str) -> String {
+    fill_in("maze_bad_cell", &[("line", &line), ("token", &token)])
+}
+/// A row of a maze file unlike the first in length.
+pub(super) fn maze_row_length(line: usize, expected: usize, found: usize) -> String {
+    fill_in("maze_row_length", &[("line", &line), ("expected", &expected), ("found", &found)])
 }
 fixed! {
     no_maze_yet,
@@ -563,6 +584,22 @@ fixed! {
     area_maze,
     record,
     encoder_stopped,
+}
+fixed! {
+    /// A video finished before any picture came.
+    nothing_recorded,
+}
+/// A video size the encoder cannot take.
+pub(super) fn video_bad_size(width: usize, height: usize) -> String {
+    fill_in("video_bad_size", &[("width", &width), ("height", &height)])
+}
+/// A video encoder that would not start.
+pub(super) fn could_not_start_encoder(error: &dyn std::fmt::Display) -> String {
+    fill_in("could_not_start_encoder", &[("error", &error)])
+}
+/// A video encoder that failed on a frame.
+pub(super) fn encoder_failed(error: &dyn std::fmt::Display) -> String {
+    fill_in("encoder_failed", &[("error", &error)])
 }
 /// A video that could not be saved.
 pub(super) fn could_not_save_video(error: &dyn std::fmt::Display) -> String {
