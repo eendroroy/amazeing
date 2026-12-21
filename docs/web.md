@@ -13,10 +13,27 @@ trunk serve                    # try it locally
 ```
 
 ```sh
-trunk build --release          # write web/dist
+trunk build --release --cargo-profile web-release   # write web/dist, as published
 ```
 
 The GitHub Pages workflow publishes it under `/app/`.
+
+## Size and speed
+
+The published build uses the `web-release` profile in `Cargo.toml` (`opt-level = "s"`, `lto`, one codegen unit),
+and Trunk runs `wasm-opt -Oz` on any `--release` build (`data-wasm-opt` in `web/index.html`; Trunk downloads
+`wasm-opt` the first time). Measured on 21 December 2026, on an Apple-silicon Mac in the desktop app's browser pane,
+with a 500×500 square maze, its largest. Frame time is the median time of one frame while zooming with the mouse
+wheel, over three runs of 4 seconds each.
+
+| Build | `.wasm` | gzip | Brotli | First frame | Frame time (median, 90th percentile) |
+|---|---|---|---|---|---|
+| `release`, as before | 13.7 MB | 4.6 MB | 3.0 MB | 2.0 s | 5.6 ms, 12.3 ms |
+| `web-release` (`"s"`) | 8.5 MB | 3.3 MB | 2.4 MB | 2.1 s | 5.5 ms, 12.3 ms |
+| `"z"` instead | 7.5 MB | 2.9 MB | 2.2 MB | 1.5 s | 7.1 ms, 18.6 ms |
+
+`"z"` downloads a little less but slows frames by a third, so the profile keeps `"s"`. First frame is measured from a
+local server, so download time is left out. About 2.2 MB of the file is data, mostly the fonts.
 
 ## Differences from the desktop app
 

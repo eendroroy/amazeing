@@ -74,6 +74,14 @@ criterion = "0.8"
 [profile.test]
 opt-level = 2
 
+# The browser build (`trunk build --release --cargo-profile web-release`): a third smaller than `release`, drawing as
+# fast. "z" is smaller still but slows frames on large mazes by a third. docs/web.md has the numbers.
+[profile.web-release]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+
 [[bin]]
 name = "amazeing"
 path = "src/main.rs"

@@ -255,6 +255,7 @@ line tool and a Rust library.
 | NFR-14 | **Large mazes**: at 1000×1000 cells, a canvas frame after a pan, generation and a solve stay within the budgets in `benches/bench-config.toml`; the canvas draws only the cells in sight, and GIF frames hold only what changed. | Should | T |
 | NFR-15 | **Accessible**: Tab reaches every control in reading order with a focus ring of at least 3:1 in every theme; the canvas and the status row are labelled for screen readers through AccessKit, and run results and errors are announced. | Should | T |
 | NFR-16 | **Localized**: the window shows in English, Bangla, Chittagonian or Sylheti, one file each in `assets/language/`; a key a language lacks shows in English. Numbers in text, the status row, statistics, the Play and Snake panels, sliders and number fields use the language's own digits, and number fields read them back; the seed and maze codes keep ASCII digits. | Should | T |
+| NFR-17 | **Light in the browser**: the published browser build is made with the `web-release` profile and `wasm-opt`, which keep it near 3.3 MB gzipped with frames on a 500×500 maze no slower than the `release` build; [Browser version](../web.md#size-and-speed) records the numbers. | Should | M |
 
 ## 5. Traceability
 

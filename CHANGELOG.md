@@ -15,6 +15,11 @@ What changed in each version of Amazeing, newest first.
 - **Swipe to walk, on a phone**: in **Play** on a phone, swipe the way you want to go; a long swipe takes a step for
   each cell it crosses. Two fingers still move and zoom the maze.
 
+### Changed
+
+- **Faster to open in the browser**: the browser version is about a third smaller to download (3.3 MB instead of
+  4.6 MB) and draws large mazes just as fast.
+
 ### Fixed
 
 - **Small Ammann–Beenker mazes**: a maze of this shape only a few cells wide or tall no longer stops the app;

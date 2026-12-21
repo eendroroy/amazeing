@@ -63,7 +63,7 @@ ids, key glyphs) stay where they are, and so do the engine's names and descripti
 `App.session` is `None` until a grid or maze is shown, so app code takes it with `let Some(session) = … else`. Tests
 use `app.session()` and `app.session_mut()` (test-only, in `gui/mod.rs`), which fail with a message when no grid is
 shown, rather than `session.as_ref().unwrap()`.
-| `web/` | The Trunk page; `trunk build --release` writes `web/dist` |
+| `web/` | The Trunk page; `trunk build --release --cargo-profile web-release` writes `web/dist` |
 
 ## Checks
 
