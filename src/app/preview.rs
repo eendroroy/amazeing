@@ -29,8 +29,12 @@ const GAP: f32 = 28.0;
 const FONT: &str = r#"font-family="Helvetica, Arial, sans-serif""#;
 
 type Cell = (usize, usize);
-/// A panel: its title, each cell's colour, and shapes drawn over the cells.
-type Panel<'a> = (&'a str, &'a dyn Fn(Cell) -> u32, &'a str);
+/// A panel: its title, each cell's colour row by row, and shapes drawn over the cells.
+struct Panel {
+    title: &'static str,
+    cells: Vec<Vec<u32>>,
+    overlay: String,
+}
 
 /// Writes the preview of `FILE`, or of every built-in theme, and prints each path written.
 pub(super) fn run(args: ThemePreviewArgs) {
@@ -205,6 +209,41 @@ fn hex(colour: u32) -> String {
 fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
     let colours = colours(scheme);
     let colour = |key: &str| colours.iter().find(|(name, _)| *name == key).map_or(0, |(_, value)| *value);
+    let panels = panels(maze, run, &colour);
+    let (rows, cols) = (maze.rows(), maze.cols());
+    let side = cols as f32 * PITCH;
+    let panel_top = PAD + 66.0;
+    let width = PAD * 2.0 + side * panels.len() as f32 + GAP * (panels.len() - 1) as f32;
+    let legend_top = panel_top + rows as f32 * PITCH + 30.0;
+    // Seven swatches a row, as many rows as there are colours.
+    let legend_rows = colours.len().div_ceil(7) as f32;
+    let height = legend_top + legend_rows * 62.0 + PAD - 10.0;
+    // Text toward white on a dark background and toward black on a light one, as the app's panels go.
+    let ink = if luminance(colour("bg")) >= 0.4 { 0x000000 } else { 0xffffff };
+    let label = hex(mix(colour("bg"), ink, 0.85));
+    let muted = hex(mix(colour("bg"), ink, 0.6));
+
+    let mut svg = String::new();
+    let _ = write!(
+        svg,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#
+    );
+    // One cell, drawn once and placed everywhere, in cell units so the places stay short.
+    let (size, round) = (CELL / PITCH, 2.5 / PITCH);
+    let _ = write!(svg, r#"<defs><rect id="c" width="{size}" height="{size}" rx="{round}"/></defs>"#);
+    let _ = write!(svg, r#"<rect width="100%" height="100%" fill="{}"/>"#, hex(colour("bg")));
+    text(&mut svg, PAD, PAD + 20.0, name, 22, &label, "start", "bold");
+    for (index, panel) in panels.iter().enumerate() {
+        let left = PAD + index as f32 * (side + GAP);
+        panel_svg(&mut svg, panel, (left, panel_top), colour("perimeter"), &muted);
+    }
+    legend_svg(&mut svg, &colours, (width, legend_top), (&label, &muted));
+    svg.push_str("</svg>\n");
+    svg
+}
+
+/// The four panels: a solved route, a search part way, a heatmap of distance, and a snake on its way to food.
+fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32) -> [Panel; 4] {
     let (rows, cols) = (maze.rows(), maze.cols());
     // A search stopped part way: the cells it has finished, those waiting, and the newest of those.
     let (done, waiting) = (run.order.len() * 45 / 100, run.order.len() * 52 / 100);
@@ -277,85 +316,87 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
             base(cell)
         }
     };
-    let overlay = snake_shapes(&body, food, &stranded, &colour);
-    let panels: [Panel; 4] = [
-        ("Solved", &solved, ""),
-        ("Searching", &searching, ""),
-        ("Heatmap", &heatmap, ""),
-        ("Snake", &snake, &overlay),
-    ];
+    let overlay = snake_shapes(&body, food, &stranded, colour);
+    let grid = |paint: &dyn Fn(Cell) -> u32| (0..rows).map(|r| (0..cols).map(|c| paint((r, c))).collect()).collect();
+    [
+        Panel {
+            title: "Solved",
+            cells: grid(&solved),
+            overlay: String::new(),
+        },
+        Panel {
+            title: "Searching",
+            cells: grid(&searching),
+            overlay: String::new(),
+        },
+        Panel {
+            title: "Heatmap",
+            cells: grid(&heatmap),
+            overlay: String::new(),
+        },
+        Panel {
+            title: "Snake",
+            cells: grid(&snake),
+            overlay,
+        },
+    ]
+}
 
-    let side = cols as f32 * PITCH;
-    let panel_top = PAD + 66.0;
-    let width = PAD * 2.0 + side * panels.len() as f32 + GAP * (panels.len() - 1) as f32;
-    let legend_top = panel_top + rows as f32 * PITCH + 30.0;
-    // Seven swatches a row, as many rows as there are colours.
-    let legend_rows = colours.len().div_ceil(7) as f32;
-    let height = legend_top + legend_rows * 62.0 + PAD - 10.0;
-    // Text toward white on a dark background and toward black on a light one, as the app's panels go.
-    let ink = if luminance(colour("bg")) >= 0.4 { 0x000000 } else { 0xffffff };
-    let label = hex(mix(colour("bg"), ink, 0.85));
-    let muted = hex(mix(colour("bg"), ink, 0.6));
-
-    let mut svg = String::new();
+/// One panel at `(left, panel_top)`: its title, a frame, its cells grouped by colour, then its shapes.
+fn panel_svg(svg: &mut String, panel: &Panel, (left, panel_top): (f32, f32), perimeter: u32, muted: &str) {
+    text(svg, left, PAD + 52.0, panel.title, 15, muted, "start", "bold");
     let _ = write!(
-        svg,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#
+        *svg,
+        r#"<rect x="{}" y="{}" width="{}" height="{}" rx="5" fill="none" stroke="{}" stroke-width="2"/>"#,
+        left - 3.0,
+        panel_top - 3.0,
+        panel.cells.first().map_or(0, Vec::len) as f32 * PITCH + 4.0,
+        panel.cells.len() as f32 * PITCH + 4.0,
+        hex(perimeter),
     );
-    // One cell, drawn once and placed everywhere, in cell units so the places stay short.
-    let (size, round) = (CELL / PITCH, 2.5 / PITCH);
-    let _ = write!(svg, r#"<defs><rect id="c" width="{size}" height="{size}" rx="{round}"/></defs>"#);
-    let _ = write!(svg, r#"<rect width="100%" height="100%" fill="{}"/>"#, hex(colour("bg")));
-    text(&mut svg, PAD, PAD + 20.0, name, 22, &label, "start", "bold");
-    for (index, (title, paint, overlay)) in panels.iter().enumerate() {
-        let left = PAD + index as f32 * (side + GAP);
-        text(&mut svg, left, PAD + 52.0, title, 15, &muted, "start", "bold");
-        let _ = write!(
-            svg,
-            r#"<rect x="{}" y="{}" width="{}" height="{}" rx="5" fill="none" stroke="{}" stroke-width="2"/>"#,
-            left - 3.0,
-            panel_top - 3.0,
-            side + 4.0,
-            rows as f32 * PITCH + 4.0,
-            hex(colour("perimeter")),
-        );
-        // Cells of a colour share a group, so each colour is written once.
-        let mut groups: Vec<(u32, Vec<Cell>)> = Vec::new();
-        for r in 0..rows {
-            for c in 0..cols {
-                let fill = paint((r, c));
-                match groups.iter_mut().find(|(existing, _)| *existing == fill) {
-                    Some((_, cells)) => cells.push((r, c)),
-                    None => groups.push((fill, vec![(r, c)])),
-                }
+    // Cells of a colour share a group, so each colour is written once.
+    let mut groups: Vec<(u32, Vec<Cell>)> = Vec::new();
+    for (r, row) in panel.cells.iter().enumerate() {
+        for (c, &fill) in row.iter().enumerate() {
+            match groups.iter_mut().find(|(existing, _)| *existing == fill) {
+                Some((_, cells)) => cells.push((r, c)),
+                None => groups.push((fill, vec![(r, c)])),
             }
         }
-        let _ = write!(svg, r#"<g transform="translate({left} {panel_top}) scale({PITCH})">"#);
-        for (fill, cells) in groups {
-            let _ = write!(svg, r#"<g fill="{}">"#, hex(fill));
-            for (r, c) in cells {
-                let _ = write!(svg, r##"<use href="#c" x="{c}" y="{r}"/>"##);
-            }
-            svg.push_str("</g>");
+    }
+    let _ = write!(*svg, r#"<g transform="translate({left} {panel_top}) scale({PITCH})">"#);
+    for (fill, cells) in groups {
+        let _ = write!(*svg, r#"<g fill="{}">"#, hex(fill));
+        for (r, c) in cells {
+            let _ = write!(*svg, r##"<use href="#c" x="{c}" y="{r}"/>"##);
         }
-        svg.push_str(overlay);
         svg.push_str("</g>");
     }
+    svg.push_str(&panel.overlay);
+    svg.push_str("</g>");
+}
+
+/// A swatch for every colour, seven a row, each with its key and value under it.
+fn legend_svg(
+    svg: &mut String,
+    colours: &[(&str, u32)],
+    (width, legend_top): (f32, f32),
+    (label, muted): (&str, &str),
+) {
+    let colour = |key: &str| colours.iter().find(|(name, _)| *name == key).map_or(0, |(_, value)| *value);
     let swatch = (width - PAD * 2.0 - 6.0 * 10.0) / 7.0;
     for (index, (key, _)) in colours.iter().enumerate() {
         let (row, column) = (index / 7, index % 7);
         let x = PAD + column as f32 * (swatch + 10.0);
         let y = legend_top + row as f32 * 62.0;
         let _ = write!(
-            svg,
+            *svg,
             r#"<rect x="{x}" y="{y}" width="{swatch}" height="28" rx="4" fill="{}" stroke="{muted}" stroke-width="1"/>"#,
             hex(colour(key)),
         );
-        text(&mut svg, x, y + 46.0, &format!("color_{key}"), 12, &label, "start", "normal");
-        text(&mut svg, x + swatch, y + 46.0, &hex(colour(key)), 12, &muted, "end", "normal");
+        text(svg, x, y + 46.0, &format!("color_{key}"), 12, label, "start", "normal");
+        text(svg, x + swatch, y + 46.0, &hex(colour(key)), 12, muted, "end", "normal");
     }
-    svg.push_str("</svg>\n");
-    svg
 }
 
 /// The snake and its food as shapes over the cells, in cell units: `body` runs head first.
