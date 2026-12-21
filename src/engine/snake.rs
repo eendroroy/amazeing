@@ -180,6 +180,12 @@ impl Snake {
         eaten > 0
     }
 
+    /// The snake one cell along its route, leaving this one as it was: none while idle.
+    pub(crate) fn stepped(&self, maze: &Maze, options: &SolveOptions) -> Option<Self> {
+        let mut next = self.clone();
+        next.step(maze, options).then_some(next)
+    }
+
     /// One cell along the route; eats food stepped on and then heads for the next. False while idle.
     pub(crate) fn step(&mut self, maze: &Maze, options: &SolveOptions) -> bool {
         if !self.moving() {

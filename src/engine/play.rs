@@ -12,6 +12,18 @@ pub(crate) const HINT_COST: usize = 5;
 /// How far, in radians, a step may turn from the direction asked for.
 const REACH: f32 = 80.0 * PI / 180.0;
 
+/// What the player asks for, played by [`Play::play`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Move {
+    /// To this cell, if it is an open neighbour.
+    To(Node),
+    /// To the open neighbour nearest this direction (radians; 0 right, a quarter turn down), if one lies within 80
+    /// degrees of it.
+    Toward(f32),
+    /// Up or down the stair the player stands on.
+    Climb,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Play {
     cols: usize,
@@ -81,11 +93,41 @@ impl Play {
             .filter(move |&node| !std::mem::replace(&mut seen[node.row * self.cols + node.col], true))
     }
 
-    /// Steps to `next` if it is an open neighbour of where the player stands. Nothing moves once won.
-    pub(crate) fn step_to(&mut self, maze: &Maze, next: Node) -> bool {
-        if self.won() || !self.position().neighbours_open_iter(maze, &maze.unit_shape).any(|n| n == next) {
-            return false;
+    /// The cell `step` would take the player to, without moving them: none if it goes nowhere. Nothing moves
+    /// once won.
+    pub(crate) fn target(&self, maze: &Maze, step: Move) -> Option<Node> {
+        if self.won() {
+            return None;
         }
+        let here = self.position();
+        match step {
+            Move::To(next) => here
+                .neighbours_open_iter(maze, &maze.unit_shape)
+                .any(|n| n == next)
+                .then_some(next),
+            Move::Toward(angle) => {
+                // A stair has no heading on the page; it is taken on its own key.
+                let stair = maze.stair_from(here);
+                here.neighbours_open_iter(maze, &maze.unit_shape)
+                    .filter(|&next| Some(next) != stair)
+                    .map(|next| {
+                        let heading = self.centres.heading(here, next);
+                        let off = (heading - angle).rem_euclid(TAU);
+                        (next, off.min(TAU - off))
+                    })
+                    .filter(|&(_, off)| off <= REACH)
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .map(|(next, _)| next)
+            }
+            Move::Climb => maze.stair_from(here),
+        }
+    }
+
+    /// Plays `step`: true if the player moved.
+    pub(crate) fn play(&mut self, maze: &Maze, step: Move) -> bool {
+        let Some(next) = self.target(maze, step) else {
+            return false;
+        };
         self.trail.push(next);
         let index = self.index(next);
         self.visited[index] = true;
@@ -93,41 +135,21 @@ impl Play {
         true
     }
 
-    /// Steps to the open neighbour that lies nearest the direction `angle` (radians; 0 right,
-    /// a quarter turn down), if one lies within 80 degrees of it.
-    pub(crate) fn step_toward(&mut self, maze: &Maze, angle: f32) -> bool {
-        let here = self.position();
-        // A stair has no heading on the page; it is taken on its own key.
-        let stair = maze.stair_from(here);
-        let best = here
-            .neighbours_open_iter(maze, &maze.unit_shape)
-            .filter(|&next| Some(next) != stair)
-            .map(|next| {
-                let heading = self.centres.heading(here, next);
-                let off = (heading - angle).rem_euclid(TAU);
-                (next, off.min(TAU - off))
-            })
-            .filter(|&(_, off)| off <= REACH)
-            .min_by(|a, b| a.1.total_cmp(&b.1));
-        best.is_some_and(|(next, _)| self.step_to(maze, next))
-    }
-
-    /// Takes the stair the player stands on, to the other floor.
-    pub(crate) fn climb(&mut self, maze: &Maze) -> bool {
-        maze.stair_from(self.position()).is_some_and(|other| self.step_to(maze, other))
-    }
-
-    /// The next cell of a shortest route from where the player stands; counts as a hint.
-    pub(crate) fn hint(&mut self, maze: &Maze) -> Option<Node> {
+    /// The next cell of a shortest route from where the player stands, without counting a hint.
+    pub(crate) fn next_on_route(&self, maze: &Maze) -> Option<Node> {
         if self.won() {
             return None;
         }
         let distance = distances(maze, self.goal);
         let here = distance[self.index(self.position())]?;
-        let next = self
-            .position()
+        self.position()
             .neighbours_open_iter(maze, &maze.unit_shape)
-            .find(|&next| distance[self.index(next)] == Some(here - 1))?;
+            .find(|&next| distance[self.index(next)] == Some(here - 1))
+    }
+
+    /// [`Self::next_on_route`], counted as a hint.
+    pub(crate) fn hint(&mut self, maze: &Maze) -> Option<Node> {
+        let next = self.next_on_route(maze)?;
         self.hints += 1;
         Some(next)
     }
@@ -184,16 +206,16 @@ mod tests {
         let f = NodeFactory::new(3, 3);
         let mut play = Play::new(&maze, f.at(0, 0).unwrap(), f.at(2, 2).unwrap()).unwrap();
         assert_eq!(play.optimal, 4);
-        assert!(!play.step_toward(&maze, DOWN), "a wall below");
-        assert!(!play.step_toward(&maze, UP), "the edge above");
-        assert!(play.step_toward(&maze, RIGHT));
-        assert!(play.step_toward(&maze, LEFT), "back is a move too");
+        assert!(!play.play(&maze, Move::Toward(DOWN)), "a wall below");
+        assert!(!play.play(&maze, Move::Toward(UP)), "the edge above");
+        assert!(play.play(&maze, Move::Toward(RIGHT)));
+        assert!(play.play(&maze, Move::Toward(LEFT)), "back is a move too");
         for angle in [RIGHT, RIGHT, DOWN, DOWN] {
-            assert!(play.step_toward(&maze, angle));
+            assert!(play.play(&maze, Move::Toward(angle)));
         }
         assert!(play.won());
         assert_eq!(play.moves, 6);
-        assert!(!play.step_toward(&maze, UP), "nothing moves once won");
+        assert!(!play.play(&maze, Move::Toward(UP)), "nothing moves once won");
         assert!((play.score() - 4.0 / 6.0).abs() < 1e-9);
         assert_eq!(play.visited().count(), 5);
     }
@@ -203,13 +225,13 @@ mod tests {
         let maze = ell();
         let f = NodeFactory::new(3, 3);
         let mut play = Play::new(&maze, f.at(0, 1).unwrap(), f.at(2, 2).unwrap()).unwrap();
-        assert!(play.step_to(&maze, f.at(0, 0).unwrap()));
+        assert!(play.play(&maze, Move::To(f.at(0, 0).unwrap())));
         assert_eq!(play.hint(&maze), f.at(0, 1));
         assert_eq!(play.hints, 1);
-        assert!(!play.step_to(&maze, f.at(1, 1).unwrap()), "a closed cell");
-        assert!(!play.step_to(&maze, f.at(0, 2).unwrap()), "not a neighbour");
+        assert!(!play.play(&maze, Move::To(f.at(1, 1).unwrap())), "a closed cell");
+        assert!(!play.play(&maze, Move::To(f.at(0, 2).unwrap())), "not a neighbour");
         for (row, col) in [(0, 1), (0, 2), (1, 2), (2, 2)] {
-            assert!(play.step_to(&maze, f.at(row, col).unwrap()));
+            assert!(play.play(&maze, Move::To(f.at(row, col).unwrap())));
         }
         assert_eq!(play.hint(&maze), None);
         // Three steps were needed, five taken, one hint.
@@ -261,7 +283,7 @@ mod tests {
             let goal = crate::engine::farthest_from(&maze, start).unwrap();
             let mut play = Play::new(&maze, start, goal).unwrap();
             while let Some(next) = play.hint(&maze) {
-                assert!(play.step_to(&maze, next), "{shape}");
+                assert!(play.play(&maze, Move::To(next)), "{shape}");
             }
             assert!(play.won(), "{shape}");
             assert_eq!(play.moves, play.optimal, "{shape}");
@@ -272,7 +294,7 @@ mod tests {
             let mut stepped = 0;
             for angle in directions {
                 let mut probe = play.clone();
-                stepped += usize::from(probe.step_toward(&maze, angle));
+                stepped += usize::from(probe.play(&maze, Move::Toward(angle)));
             }
             assert!(stepped > 0, "{shape}: some arrow moves from the start");
         }

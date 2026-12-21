@@ -39,7 +39,7 @@ pub(crate) use heat::{Heat, HeatKind, heat};
 pub(crate) use mark::{Mark, Marks, Share};
 pub(crate) use mask::{apply_mask, load_mask};
 pub(crate) use order::{step_heads, visit_order};
-pub(crate) use play::{HINT_COST, Play};
+pub(crate) use play::{HINT_COST, Move, Play};
 pub(crate) use playback::Progress;
 pub(crate) use procedure::{GeneratorKind, SolverKind, title_case};
 pub(crate) use reach::farthest_from;

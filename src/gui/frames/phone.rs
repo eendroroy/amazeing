@@ -367,7 +367,7 @@ fn a_swipe_in_play_on_a_phone_steps_the_way_it_goes_and_does_not_pan() {
     window.settle(&mut app, 3);
     let maze = app.session().canvas.maze.clone();
     let play = &app.game.as_ref().unwrap().play;
-    let (here, next) = (play.position(), play.clone().hint(&maze).unwrap());
+    let (here, next) = (play.position(), play.next_on_route(&maze).unwrap());
     let way = egui::vec2(next.col as f32 - here.col as f32, next.row as f32 - here.row as f32);
     // A cell and a bit, as drawn: one step.
     let area = app.snapshot.area;

@@ -7,6 +7,7 @@ use crate::cli::ArgHeuristic;
 use crate::engine::{MAX_FOOD, Mark, Refusal, Snake, SolveOptions, SolverKind};
 use crate::maze::{Maze, Node};
 use eframe::egui;
+use std::collections::VecDeque;
 
 /// How long the snake may grow when never set, and the range it may be set in.
 pub(super) const DEFAULT_LENGTH: u16 = 3;
@@ -49,7 +50,7 @@ pub(super) struct SnakeTab {
     /// Whether the snake stands still, for stepping by hand.
     pub(super) paused: bool,
     /// The snake before each step, the latest last, for Back.
-    history: Vec<Snake>,
+    history: VecDeque<Snake>,
     /// Whether the snake's marks are on the canvas.
     shown: bool,
     /// The cells the snake's marks were last put on, to take off before the next.
@@ -71,7 +72,7 @@ impl Default for SnakeTab {
             dropped_at: None,
             state: State::Ready,
             paused: false,
-            history: vec![],
+            history: VecDeque::new(),
             shown: false,
             painted: vec![],
         }
@@ -248,8 +249,8 @@ impl App {
         let due = owed.min(MAX_CATCH_UP);
         let mut moved = false;
         for _ in 0..due as usize {
-            let before = run.snake.clone();
-            if run.snake.step(&session.canvas.maze, &options) {
+            if let Some(next) = run.snake.stepped(&session.canvas.maze, &options) {
+                let before = std::mem::replace(&mut run.snake, next);
                 run.before = before.body().collect();
                 keep(&mut self.snake.history, before);
                 moved = true;
@@ -348,8 +349,8 @@ impl App {
         let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
             return;
         };
-        let before = run.snake.clone();
-        if run.snake.step(&session.canvas.maze, &options) {
+        if let Some(next) = run.snake.stepped(&session.canvas.maze, &options) {
+            let before = std::mem::replace(&mut run.snake, next);
             run.before.clear();
             keep(&mut self.snake.history, before);
             self.paint_snake();
@@ -361,7 +362,7 @@ impl App {
         if !self.can_step_snake_back() {
             return;
         }
-        let Some(before) = self.snake.history.pop() else { return };
+        let Some(before) = self.snake.history.pop_back() else { return };
         if let Some(run) = &mut self.snake.run {
             run.snake = before;
             run.since = None;
@@ -580,11 +581,11 @@ fn first_open(maze: &Maze) -> Option<Node> {
 }
 
 /// Keeps `before` for Back, forgetting the oldest past the most kept.
-fn keep(history: &mut Vec<Snake>, before: Snake) {
+fn keep(history: &mut VecDeque<Snake>, before: Snake) {
     if history.len() >= MOST_KEPT {
-        history.remove(0);
+        history.pop_front();
     }
-    history.push(before);
+    history.push_back(before);
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 //! it makes in one go, and a player moved at random stays on open ground of the maze.
 
 use super::*;
-use crate::engine::{Generation, Play, Progress};
+use crate::engine::{Generation, Move, Play, Progress};
 use crate::maze::Random;
 
 #[test]
@@ -55,13 +55,13 @@ fn a_player_moved_at_random_stays_on_open_ground() {
             for _ in 0..400 {
                 let before = play.position();
                 let moved = match random.below(4) {
-                    0 => play.step_toward(&maze, random.below(360) as f32 * std::f32::consts::TAU / 360.0),
-                    1 => play.climb(&maze),
-                    2 => play.hint(&maze).is_some_and(|next| play.step_to(&maze, next)),
+                    0 => play.play(&maze, Move::Toward(random.below(360) as f32 * std::f32::consts::TAU / 360.0)),
+                    1 => play.play(&maze, Move::Climb),
+                    2 => play.hint(&maze).is_some_and(|next| play.play(&maze, Move::To(next))),
                     _ => {
                         // Anywhere at all: only an open neighbour is a step.
                         let anywhere = maze.factory().at(random.below(maze.rows()), random.below(maze.cols()));
-                        anywhere.is_some_and(|next| play.step_to(&maze, next))
+                        anywhere.is_some_and(|next| play.play(&maze, Move::To(next)))
                     }
                 };
                 let here = play.position();
@@ -74,7 +74,7 @@ fn a_player_moved_at_random_stays_on_open_ground() {
                 }
                 assert_eq!(play.won(), here == maze.own(goal), "{case}");
                 if play.won() {
-                    assert!(!play.step_to(&maze, before), "{case}: nothing moves once won");
+                    assert!(!play.play(&maze, Move::To(before)), "{case}: nothing moves once won");
                     break;
                 }
             }

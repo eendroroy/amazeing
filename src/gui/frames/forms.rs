@@ -224,7 +224,7 @@ fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
     // A click on a neighbour steps there; the start stays picked where it was.
     let next = {
         let (game, session) = (app.game.as_ref().unwrap(), app.session());
-        game.play.clone().hint(&session.canvas.maze).unwrap()
+        game.play.next_on_route(&session.canvas.maze).unwrap()
     };
     let at = app.session().canvas.screen_of(app.snapshot.area.min, next);
     window.click(&mut app, at, egui::Modifiers::NONE);

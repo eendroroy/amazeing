@@ -1,7 +1,7 @@
 //! Floors: mazes stacked top to bottom in one grid, joined by stairs.
 
 use super::*;
-use crate::engine::stacked_blank;
+use crate::engine::{Move, stacked_blank};
 use crate::maze::heuristics::Heuristic;
 use crate::maze::{VOID, Wrap, solver};
 
@@ -191,12 +191,12 @@ fn a_player_takes_stairs_on_their_own_key_and_never_by_an_arrow() {
     for quarter in 0..4 {
         let angle = quarter as f32 * std::f32::consts::FRAC_PI_2;
         let mut tried = crate::engine::Play::new(&maze, lower, goal).unwrap();
-        if tried.step_toward(&maze, angle) {
+        if tried.play(&maze, Move::Toward(angle)) {
             assert_ne!(tried.position(), upper, "an arrow took the stair");
         }
     }
-    assert!(play.climb(&maze));
+    assert!(play.play(&maze, Move::Climb));
     assert_eq!(play.position(), upper);
-    assert!(play.climb(&maze), "and back down");
+    assert!(play.play(&maze, Move::Climb), "and back down");
     assert_eq!(play.position(), lower);
 }

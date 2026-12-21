@@ -3,7 +3,7 @@
 use super::reasons::DisabledReason;
 use super::text;
 use super::{App, Tab, look};
-use crate::engine::{HINT_COST, Mark, Play};
+use crate::engine::{HINT_COST, Mark, Move, Play};
 use crate::maze::Node;
 use eframe::egui;
 
@@ -153,16 +153,16 @@ impl App {
             self.start_play(ui.input(|i| i.time));
         }
         if let Some(angle) = ui.input(direction) {
-            self.play_step(|play, maze| play.step_toward(maze, angle));
+            self.play_step(Move::Toward(angle));
         }
         if pressed(egui::Key::Enter) {
-            self.play_step(|play, maze| play.climb(maze));
+            self.play_step(Move::Climb);
         }
     }
 
     /// A swipe on a phone steps the way it went, as an arrow key would.
     pub(super) fn play_swipe(&mut self, angle: f32) {
-        self.play_step(|play, maze| play.step_toward(maze, angle));
+        self.play_step(Move::Toward(angle));
     }
 
     /// A click or tap on a cell next to the player steps there.
@@ -170,14 +170,14 @@ impl App {
         let Some(node) = self.session.as_ref().and_then(|session| session.canvas.node(row, col)) else {
             return;
         };
-        self.play_step(|play, maze| play.step_to(maze, node));
+        self.play_step(Move::To(node));
     }
 
-    fn play_step(&mut self, step: impl FnOnce(&mut Play, &crate::maze::Maze) -> bool) {
+    fn play_step(&mut self, step: Move) {
         let (Some(game), Some(session)) = (&mut self.game, &self.session) else {
             return;
         };
-        if !step(&mut game.play, &session.canvas.maze) {
+        if !game.play.play(&session.canvas.maze, step) {
             return;
         }
         // One floor shown follows the player up and down the stairs.
