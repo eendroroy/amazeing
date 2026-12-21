@@ -189,19 +189,6 @@ fn mix(low: u32, high: u32, amount: f32) -> u32 {
     })
 }
 
-/// A colour's relative luminance, as WCAG defines it.
-fn luminance(colour: u32) -> f32 {
-    let linear = |channel: u32| {
-        let value = ((colour >> channel) & 0xff) as f32 / 255.0;
-        if value <= 0.04045 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
-}
-
 fn hex(colour: u32) -> String {
     format!("#{colour:06x}")
 }
@@ -219,7 +206,11 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
     let legend_rows = colours.len().div_ceil(7) as f32;
     let height = legend_top + legend_rows * 62.0 + PAD - 10.0;
     // Text toward white on a dark background and toward black on a light one, as the app's panels go.
-    let ink = if luminance(colour("bg")) >= 0.4 { 0x000000 } else { 0xffffff };
+    let ink = if crate::cli::luminance(colour("bg")) >= 0.4 {
+        0x000000
+    } else {
+        0xffffff
+    };
     let label = hex(mix(colour("bg"), ink, 0.85));
     let muted = hex(mix(colour("bg"), ink, 0.6));
 

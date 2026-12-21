@@ -27,7 +27,7 @@ use crate::maze::{BLOCK, UnitShape, VOID};
 
 #[test]
 fn overlay_shares_stand_apart_from_each_other_passages_and_walls_in_every_theme() {
-    let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+    let hex = crate::gui::look::packed;
     for name in crate::gui::themes::names() {
         let scheme = crate::gui::themes::bundled(name).unwrap();
         let shares = [Share::First, Share::Second, Share::Both]
@@ -44,7 +44,7 @@ fn overlay_shares_stand_apart_from_each_other_passages_and_walls_in_every_theme(
 
 #[test]
 fn the_best_path_stands_apart_from_passages_walls_and_the_path_in_every_theme() {
-    let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+    let hex = crate::gui::look::packed;
     for name in crate::gui::themes::names() {
         let scheme = crate::gui::themes::bundled(name).unwrap();
         let shade = hex(fill(&scheme, OPEN, Some(Mark::BestPath)));

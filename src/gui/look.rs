@@ -45,11 +45,11 @@ fn look_of(scheme: &ColorScheme) -> (Palette, Color32) {
 
 fn accent_of(scheme: &ColorScheme, palette: &Palette) -> Color32 {
     let middle = color(scheme.color_source).lerp_to_gamma(color(scheme.color_destination), 0.5);
-    let [lightness, a, b] = oklab(hex(middle));
+    let [lightness, a, b] = oklab(packed(middle));
     let chroma = a.hypot(b);
     let keep = if chroma > ACCENT_CHROMA { ACCENT_CHROMA / chroma } else { 1.0 };
     let (a, b) = (a * keep, b * keep);
-    let backs = [hex(palette.panel), hex(palette.surface)];
+    let backs = [packed(palette.panel), packed(palette.surface)];
     let stands_out = |l: f64| backs.iter().all(|&back| contrast(from_oklab([l, a, b]), back) >= 3.0);
     let light = scheme.is_light();
     // Away from the panel: lighter in a dark theme, darker in a light one, only as far as needed.
@@ -66,7 +66,7 @@ fn accent_of(scheme: &ColorScheme, palette: &Palette) -> Color32 {
 
 /// Black or white, whichever stands further from `accent`: at least 4.5:1 whatever the accent.
 fn ink(accent: Color32) -> Color32 {
-    let back = hex(accent);
+    let back = packed(accent);
     if contrast(0x000000, back) >= contrast(0xffffff, back) {
         Color32::BLACK
     } else {
@@ -74,7 +74,8 @@ fn ink(accent: Color32) -> Color32 {
     }
 }
 
-fn hex(c: Color32) -> u32 {
+/// A colour as `0xRRGGBB`, as themes and the colour maths keep it; `canvas::color` turns it back.
+pub(in crate::gui) fn packed(c: Color32) -> u32 {
     u32::from_be_bytes([0, c.r(), c.g(), c.b()])
 }
 
@@ -191,17 +192,17 @@ pub(super) fn focus_ring(scheme: &ColorScheme) -> Color32 {
 #[cfg(test)]
 pub(super) fn ring_contrast(scheme: &ColorScheme) -> f32 {
     let (palette, _) = look_of(scheme);
-    let ring = hex(focus_ring(scheme));
+    let ring = packed(focus_ring(scheme));
     [palette.panel, palette.elevated]
         .iter()
-        .map(|&behind| contrast(ring, hex(behind)))
+        .map(|&behind| contrast(ring, packed(behind)))
         .fold(f32::MAX, |least, each| least.min(each as f32))
 }
 
 fn ring_seen(colour: Color32, palette: &Palette) -> bool {
     [palette.panel, palette.elevated]
         .iter()
-        .all(|&behind| contrast(hex(colour), hex(behind)) >= 3.0)
+        .all(|&behind| contrast(packed(colour), packed(behind)) >= 3.0)
 }
 
 /// How thick the focus ring is and how far outside its widget, in points.
@@ -234,7 +235,7 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
     let ink = ink(accent);
     // The hover outline is the accent at 70%, or at full strength where 70% would fade under 3:1.
     let faded = palette.panel.lerp_to_gamma(accent, 0.7);
-    let hover_outline = if contrast(hex(faded), hex(palette.panel)) >= 3.0 {
+    let hover_outline = if contrast(packed(faded), packed(palette.panel)) >= 3.0 {
         accent.gamma_multiply(0.7)
     } else {
         accent
@@ -541,7 +542,7 @@ pub(super) fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
 pub(super) fn palette_checks(scheme: &ColorScheme) -> Vec<crate::gui::themes::rules::Check> {
     use crate::gui::themes::rules::Check;
     let (p, accent) = look_of(scheme);
-    let ratio = |a: Color32, b: Color32| contrast(hex(a), hex(b));
+    let ratio = |a: Color32, b: Color32| contrast(packed(a), packed(b));
     let mut checks = vec![
         Check::min("sunken/panel", ratio(p.sunken, p.panel), 1.1),
         Check::min("surface/panel", ratio(p.surface, p.panel), 1.3),
@@ -554,7 +555,7 @@ pub(super) fn palette_checks(scheme: &ColorScheme) -> Vec<crate::gui::themes::ru
         Check::min("accent/panel", ratio(accent, p.panel), 3.0),
         Check::min("accent/surface", ratio(accent, p.surface), 3.0),
         Check::min("ink/accent", ratio(ink(accent), accent), 4.5),
-        Check::max("accent chroma", crate::cli::chroma(hex(accent)), ACCENT_CHROMA + 0.005),
+        Check::max("accent chroma", crate::cli::chroma(packed(accent)), ACCENT_CHROMA + 0.005),
     ];
     for (back, what) in [(p.panel, "panel"), (p.sunken, "sunken"), (p.surface, "surface"), (p.elevated, "elevated")] {
         checks.push(Check::min(&format!("text/{what}"), ratio(p.text, back), 9.0));
@@ -562,7 +563,7 @@ pub(super) fn palette_checks(scheme: &ColorScheme) -> Vec<crate::gui::themes::ru
     for (back, what) in [(p.hover, "hover"), (p.pressed, "pressed")] {
         checks.push(Check::min(&format!("text/{what}"), ratio(p.text, back), 7.0));
     }
-    let text = oklab(hex(p.text))[0];
+    let text = oklab(packed(p.text))[0];
     checks.push(if scheme.is_light() {
         Check::min("text lightness", text, 0.20)
     } else {
@@ -585,8 +586,7 @@ mod tests {
             assert_eq!(style.visuals.selection.bg_fill, accent(&scheme), "{name}");
             assert_eq!(style.visuals.widgets.inactive.corner_radius, CornerRadius::same(ROUNDING));
             let ink = style.visuals.selection.stroke.color;
-            let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
-            assert!(crate::cli::contrast(hex(ink), hex(accent(&scheme))) >= 3.0, "{name}");
+            assert!(crate::cli::contrast(packed(ink), packed(accent(&scheme))) >= 3.0, "{name}");
         }
     }
 

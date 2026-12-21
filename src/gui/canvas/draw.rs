@@ -46,8 +46,7 @@ impl Canvas {
     /// so the two openings that lead into each other can be matched.
     pub(super) fn draw_seam_stubs(&self, painter: &egui::Painter, origin: Pos2) {
         for stub in crate::geometry::centres::seam_stubs(&self.maze, &self.polygons) {
-            let rgb = crate::geometry::centres::pair_color(stub.pair);
-            let paint = Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
+            let paint = super::color(crate::geometry::centres::pair_color(stub.pair));
             let (from, to) = (self.to_screen(origin, stub.from), self.to_screen(origin, stub.to));
             let width = ((to - from).length() * 0.45).clamp(1.5, 8.0);
             painter.line_segment([from, to], egui::Stroke::new(width, paint));
@@ -59,8 +58,7 @@ impl Canvas {
     /// leads to, so the two ends can be matched.
     pub(super) fn draw_stairs(&self, painter: &egui::Painter, origin: Pos2) {
         for mark in crate::geometry::centres::stair_marks(&self.maze, &self.polygons) {
-            let rgb = crate::geometry::centres::pair_color(mark.pair);
-            let paint = Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
+            let paint = super::color(crate::geometry::centres::pair_color(mark.pair));
             let points = mark.points.iter().map(|&point| self.to_screen(origin, point)).collect();
             painter.add(egui::Shape::convex_polygon(points, paint, egui::Stroke::NONE));
         }

@@ -33,7 +33,8 @@ use paint::*;
 /// Scroll distance to zoom factor.
 const SCROLL_ZOOM: f32 = 0.002;
 
-pub(super) fn color(hex: u32) -> Color32 {
+/// A `0xRRGGBB` colour for egui; `look::packed` turns it back.
+pub(in crate::gui) fn color(hex: u32) -> Color32 {
     let [_, r, g, b] = hex.to_be_bytes();
     Color32::from_rgb(r, g, b)
 }

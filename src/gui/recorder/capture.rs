@@ -84,15 +84,8 @@ pub(in crate::gui) fn border_colour(scheme: &ColorScheme, panel: Color32) -> Col
 
 /// The WCAG contrast ratio of two colours, 1 to 21.
 pub(in crate::gui) fn contrast(a: Color32, b: Color32) -> f32 {
-    let luminance = |c: Color32| {
-        let channel = |v: u8| {
-            let v = f32::from(v) / 255.0;
-            if v <= 0.039_28 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
-        };
-        0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
-    };
-    let (la, lb) = (luminance(a), luminance(b));
-    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    use crate::gui::look::packed;
+    crate::cli::contrast(packed(a), packed(b)) as f32
 }
 
 /// Draws the border just outside `area`, full while recording and thin and dim while waiting. It

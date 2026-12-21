@@ -24,10 +24,7 @@ fn stacked() -> App {
 
 /// Filled triangles in a stair's colour: the stair marks.
 fn triangles(shapes: &[egui::Shape]) -> usize {
-    let paint = |pair: usize| {
-        let rgb = crate::geometry::centres::pair_color(pair);
-        egui::Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
-    };
+    let paint = |pair: usize| crate::gui::canvas::color(crate::geometry::centres::pair_color(pair));
     shapes
         .iter()
         .filter(|shape| {

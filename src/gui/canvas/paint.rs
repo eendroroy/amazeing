@@ -196,7 +196,7 @@ pub(super) fn mix(from: Color32, to: Color32, amount: f32) -> Color32 {
 /// one usually darker; a colour between the passages and the walls goes towards the one it is
 /// further from.
 pub(super) fn shade(paint: Color32, scheme: &ColorScheme) -> Color32 {
-    let hex = |c: Color32| u32::from_be_bytes([0, c.r(), c.g(), c.b()]);
+    let hex = crate::gui::look::packed;
     let base = hex(paint);
     let score = |shade: Color32| {
         let shade = hex(shade);
