@@ -17,6 +17,10 @@ pub(crate) enum Launch {
     Open,
     Build(Build),
     Solve(Solve),
+    /// Makes the maze of a maze code, as from a link; a code that does not read opens in the code box.
+    /// Only the browser build starts this way.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    Code(String),
 }
 
 /// Fills the Build form; with both ends, makes the maze too.
@@ -54,6 +58,7 @@ impl App {
             Launch::Open => {}
             Launch::Build(build) => self.launch_build(build),
             Launch::Solve(solve) => self.launch_solve(solve),
+            Launch::Code(code) => self.launch_code(code),
         }
     }
 

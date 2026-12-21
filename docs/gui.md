@@ -171,9 +171,13 @@ those options that differ from their defaults and that the method uses:
 | `outline=` | `heart`, `star` or `circle`: cut the grid to that shape; read before the ends, which must fall inside |
 | `text=` | Letters to cut the grid to, as **Outline** ▸ **Text** does (no `;`) |
 
-**Copy** puts it on the clipboard to share. Edit it and **Update** appears; it or `Enter` makes the maze the code
-describes, and `Esc` or **Close** leaves the maze as it is. A maze with an outline picture, drawn walls, or edits since it
-was made has no code, but a typed code still makes a maze. On a phone the code is under **Menu** > **Edit**.
+**Copy** puts it on the clipboard to share. **Copy link** puts a link to the
+[browser version](web.md#links-to-a-maze) on the clipboard instead, with the code after `#code=`: opening it makes the
+same maze there. The desktop app links to the published browser version. A link is of the maze shown, so it is off
+while you edit the code, and for a link too long to share (over 2000 characters); save a file then. Edit the code and
+**Update** appears; it or `Enter` makes the maze the code describes, and `Esc` or **Close** leaves the maze as it
+is. A maze with an outline picture, drawn walls, or edits since it was made has no code, but a typed code still makes
+a maze. On a phone the code is under **Menu** > **Edit**.
 
 ## Draw or edit a maze
 

@@ -86,6 +86,7 @@ Each story reads: *As a …, I want …, so that …*. Acceptance criteria use *
 - [US-23. Export pictures and GIFs](stories/US-23-export-pictures-and-gifs.md)
 - [US-24. Share settings](stories/US-24-share-settings.md)
 - [US-28. Record a video](stories/US-28-record-a-video.md)
+- [US-40. Share a maze as a link](stories/US-40-share-a-maze-as-a-link.md)
 
 ### Command line and platforms
 

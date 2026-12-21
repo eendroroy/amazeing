@@ -26,6 +26,18 @@ pub(crate) fn download_blob(name: &str, blob: &web_sys::Blob) -> Result<(), Stri
     offer().map_err(|error| format!("the browser refused the download: {error:?}"))
 }
 
+/// The `#` part of the page's address, as typed (`#code=...`), or None when it has none.
+pub(crate) fn hash() -> Option<String> {
+    web_sys::window()?.location().hash().ok().filter(|hash| !hash.is_empty())
+}
+
+/// The page's address without its `#` part, for links to this copy of the app.
+pub(crate) fn page() -> Option<String> {
+    let location = web_sys::window()?.location();
+    let (origin, path, search) = (location.origin().ok()?, location.pathname().ok()?, location.search().ok()?);
+    Some(format!("{origin}{path}{search}"))
+}
+
 /// The name the settings are kept under in the browser's storage.
 const STORAGE_KEY: &str = "amazeing-settings";
 

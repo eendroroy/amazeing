@@ -31,6 +31,7 @@ mod recording;
 mod requests;
 mod session;
 mod settings;
+mod share_link;
 mod snake;
 mod status;
 mod storage;
@@ -84,10 +85,13 @@ fn in_background(work: impl FnOnce() + Send + 'static) {
 /// Shows the app in the page's canvas.
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Result<(), wasm_bindgen::JsValue> {
+    let launch = crate::web::hash()
+        .and_then(|hash| share_link::code_in(&hash))
+        .map_or(Launch::Open, Launch::Code);
     let options = Options {
         maze: None,
         scheme: None,
-        launch: Launch::Open,
+        launch,
     };
     eframe::WebRunner::new()
         .start(

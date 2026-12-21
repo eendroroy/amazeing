@@ -4,6 +4,11 @@ What changed in each version of Amazeing, newest first.
 
 ## Unreleased
 
+### Added
+
+- **Share a maze as a link**: **Maze code ▸ Copy link** copies a link that opens the same maze in the browser version.
+  From the desktop app the link goes to the published browser version.
+
 ### Fixed
 
 - **Small Ammann–Beenker mazes**: a maze of this shape only a few cells wide or tall no longer stops the app;

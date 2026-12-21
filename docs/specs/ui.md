@@ -293,7 +293,7 @@ Effects, top to bottom:
 
 | ID | Rule |
 |---|---|
-| UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. |
+| UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. The maze code box has **Copy**, **Copy link** and **Close**, and **Update** while the code is edited. |
 | UI-W2 | Disabled menu items say why on hover. |
 | UI-W3 | Shortcuts lists the keys of [the guide](../gui.md#shortcuts). |
 | UI-W4 | Only one window shows at a time; a modal blocks the rest of the window. |

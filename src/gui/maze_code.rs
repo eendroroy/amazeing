@@ -5,6 +5,7 @@
 //! `hexagon;49x50;dfs;seed=1392627385;start=24,25;goal=3,7;braid=10`
 
 use super::forms::{CreateForm, MAX_ALTERNATES, MAX_SIDE};
+use super::share_link;
 use super::text;
 use super::{App, Discard};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
@@ -164,6 +165,23 @@ impl App {
                 if ui.button(text::copy()).clicked() {
                     ui.ctx().copy_text(text.clone());
                 }
+                // A link is of the shown maze only: not of a code being typed.
+                let link = self.maze_link().filter(|_| self.code_box.draft.is_none());
+                let fits = link.as_ref().is_some_and(|link| link.len() <= share_link::MAX_LINK);
+                let why_not = if link.is_none() {
+                    text::copy_link_needs_code()
+                } else {
+                    text::copy_link_too_long()
+                };
+                let button = ui
+                    .add_enabled(fits, egui::Button::new(text::copy_link()))
+                    .on_hover_text(text::copy_link_hint())
+                    .on_disabled_hover_text(why_not);
+                if button.clicked()
+                    && let Some(link) = link
+                {
+                    ui.ctx().copy_text(link);
+                }
                 close |= ui.button(text::close()).clicked();
             });
         });
@@ -183,6 +201,30 @@ impl App {
         if close || modal.should_close() {
             self.code_box = CodeBox::default();
         }
+    }
+
+    /// Makes the maze of a code given at start, as from a link; a code that does not read opens in the code box,
+    /// with what is wrong with it.
+    pub(super) fn launch_code(&mut self, text: String) {
+        match decode(&text) {
+            Ok(code) => self.make_from_code(&code),
+            Err(error) => {
+                self.code_box = CodeBox {
+                    open: true,
+                    draft: Some(text),
+                    error: Some(error),
+                };
+            }
+        }
+    }
+
+    /// The link that opens the shown maze in the browser app: this page in a browser, the published app elsewhere.
+    pub(super) fn maze_link(&self) -> Option<String> {
+        #[cfg(target_arch = "wasm32")]
+        let page = crate::web::page().unwrap_or_else(|| share_link::WEB_APP.to_owned());
+        #[cfg(not(target_arch = "wasm32"))]
+        let page = share_link::WEB_APP.to_owned();
+        self.maze_code().map(|code| share_link::link(&page, code))
     }
 
     /// Shows the grid a code describes, picks its ends and makes the maze at once.
@@ -560,5 +602,35 @@ mod tests {
             assert_eq!(code.starts, [(7, 7)]);
             assert_eq!(code.goal, None);
         }
+    }
+
+    fn launched(code: &str) -> App {
+        let options = super::super::Options {
+            maze: None,
+            scheme: None,
+            launch: super::super::launch::Launch::Code(code.to_owned()),
+        };
+        App::new(options, super::super::settings::Settings::default())
+    }
+
+    #[test]
+    fn a_link_opens_its_maze_and_links_back_to_it() {
+        let app = launched("square;9x11;dfs;seed=5;start=0,0;goal=8,10");
+        assert!(!app.code_box.open);
+        let session = app.session.as_ref().unwrap();
+        assert!(!session.draft);
+        assert_eq!((session.canvas.maze.rows(), session.canvas.maze.cols()), (9, 11));
+        let link = app.maze_link().unwrap();
+        assert!(link.starts_with(&format!("{}#code=square;9x11;dfs;seed=5", share_link::WEB_APP)), "{link}");
+        assert_eq!(share_link::code_in(link.split_once('#').unwrap().1).as_deref(), app.maze_code());
+    }
+
+    #[test]
+    fn a_link_with_a_bad_code_opens_the_code_box_with_the_reason() {
+        let app = launched("square;9x11;nope");
+        assert!(app.code_box.open);
+        assert_eq!(app.code_box.draft.as_deref(), Some("square;9x11;nope"));
+        assert!(app.code_box.error.is_some());
+        assert!(app.maze_link().is_none());
     }
 }

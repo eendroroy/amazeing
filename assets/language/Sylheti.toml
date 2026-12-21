@@ -392,6 +392,10 @@ code_wait = "চলা বা রেকর্ডিং হেষ অওয়া
 code_update = "নয়া করইন"
 code_update_hint = "ই কোডে যে গোলকধাঁধার কথা কয়, অটা বানাইন"
 copy = "কপি"
+copy_link = "লিংক কপি"
+copy_link_hint = "ব্রাউজার অ্যাপো ই গোলকধাঁধা খোলার লিংক কপি করইন"
+copy_link_needs_code = "আগে গোলকধাঁধা বানাইন বা হালনাগাদ করইন: লিংকো দেখানি গোলকধাঁধার কোড থাকে।"
+copy_link_too_long = "লিংকর লাগি ই কোড বেশি লম্বা; শেয়ার করতে গোলকধাঁধাটা ফাইল হিসাবে রাখইন।"
 close = "বন্ধ"
 code_empty = "গোলকধাঁধার কোড খালি।"
 # A word in a code's shape place that names no shape.

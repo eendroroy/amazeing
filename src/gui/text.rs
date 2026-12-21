@@ -773,6 +773,10 @@ fixed! {
     code_update,
     code_update_hint,
     copy,
+    copy_link,
+    copy_link_hint,
+    copy_link_needs_code,
+    copy_link_too_long,
     close,
     code_empty,
 }
