@@ -107,7 +107,7 @@ impl App {
                 });
                 self.paint_play();
             }
-            Err(error) => self.prompts.error = Some(error),
+            Err(error) => self.prompts.error = Some(error.to_string()),
         }
     }
 
@@ -227,7 +227,7 @@ impl App {
             // A browser never closes the app, so it keeps the result at once.
             #[cfg(target_arch = "wasm32")]
             if let Err(error) = super::settings::store(&self.current_settings()) {
-                self.prompts.error = Some(error);
+                self.prompts.error = Some(error.to_string());
             }
         }
     }

@@ -85,7 +85,7 @@ pub(crate) fn outlined_blank(
     rows: usize,
     cols: usize,
     outline: &Outline,
-) -> Result<(crate::maze::Maze, usize), String> {
+) -> Result<(crate::maze::Maze, usize), super::GridError> {
     let picture = outline.picture(aspect(shape, rows, cols))?;
     let mut maze = crate::engine::blank_maze(shape, rows, cols, 1.0);
     let dropped = crate::engine::apply_mask(&mut maze, &picture)?;
@@ -126,7 +126,7 @@ const PAPER: Rgba<u8> = Rgba([255, 255, 255, 255]);
 
 impl Outline {
     /// A picture of the outline, `aspect` times as wide as high, as the grid it cuts is.
-    pub fn picture(&self, aspect: f32) -> Result<RgbaImage, String> {
+    pub(crate) fn picture(&self, aspect: f32) -> Result<RgbaImage, super::GridError> {
         let aspect = if aspect.is_finite() && aspect > 0.0 {
             aspect.clamp(0.05, 20.0)
         } else {
@@ -226,15 +226,16 @@ pub const MOST_LETTERS: usize = 24;
 
 /// The letters of `text` in the bundled font, joined by a bar along their foot, filling the
 /// picture's width or height.
-fn text_picture(text: &str, width: u32, height: u32) -> Result<RgbaImage, String> {
+fn text_picture(text: &str, width: u32, height: u32) -> Result<RgbaImage, super::GridError> {
     let text = text.trim();
     if text.is_empty() {
-        return Err("type some text for the outline".to_owned());
+        return Err(super::GridError::OutlineNoText);
     }
     if text.chars().count() > MOST_LETTERS {
-        return Err(format!("an outline takes at most {MOST_LETTERS} letters"));
+        return Err(super::GridError::OutlineTooLong(MOST_LETTERS));
     }
-    let font = FontRef::new(epaint_default_fonts::HACK_REGULAR).map_err(|e| format!("the font: {e}"))?;
+    let font =
+        FontRef::new(epaint_default_fonts::HACK_REGULAR).map_err(|e| super::GridError::OutlineFont(e.to_string()))?;
     let size = Size::new(100.0);
     let (charmap, glyphs) = (font.charmap(), font.outline_glyphs());
     let metrics = font.glyph_metrics(size, LocationRef::default());
@@ -250,7 +251,7 @@ fn text_picture(text: &str, width: u32, height: u32) -> Result<RgbaImage, String
         pen.shift += metrics.advance_width(id).unwrap_or(60.0);
     }
     if pen.edges.is_empty() {
-        return Err("the text has no letters the font can draw".to_owned());
+        return Err(super::GridError::OutlineNoLetters);
     }
     // A bar along the foot of the letters joins them into one outline.
     let (left, right) = pen

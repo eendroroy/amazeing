@@ -97,8 +97,17 @@ struct Thin {
     color: u32,
 }
 
+/// Why a picture cannot be drawn; worded in `gui/errors.rs`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum PictureError {
+    /// More pixels than a picture may have.
+    TooLarge,
+    /// No pixels at all, at so small a zoom.
+    Empty,
+}
+
 impl Painter {
-    pub(crate) fn new(shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> Result<Self, String> {
+    pub(crate) fn new(shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> Result<Self, PictureError> {
         let ((width, height), _) = cell_layout(shape, 1, 1, zoom);
         // Checked on an estimate first, so an absurd size is refused before it is laid out.
         let cell = u64::from(width.max(1)).saturating_mul(u64::from(height.max(1)));
@@ -110,17 +119,16 @@ impl Painter {
             }
             _ => cell.saturating_mul((rows * cols) as u64),
         } / 16;
-        let too_large = || "the picture would be too large".to_owned();
         if estimate > MAX_PIXELS * 4 {
-            return Err(too_large());
+            return Err(PictureError::TooLarge);
         }
         let ((width, height), polygons) = cell_layout(shape, rows, cols, zoom);
         let mut polygons = soften(&polygons, zoom);
         if width == 0 || height == 0 {
-            return Err("the picture would be empty; use a larger --zoom".to_owned());
+            return Err(PictureError::Empty);
         }
         if u64::from(width) * u64::from(height) > MAX_PIXELS {
-            return Err(too_large());
+            return Err(PictureError::TooLarge);
         }
         for point in polygons.iter_mut().flatten() {
             *point = (point.0 * SAMPLES as f32, point.1 * SAMPLES as f32);
@@ -415,9 +423,9 @@ mod tests {
 
     #[test]
     fn unusable_sizes_are_refused() {
-        assert!(Painter::new(UnitShape::Square, 500, 500, 1.0).is_err());
-        assert!(Painter::new(UnitShape::Square, 3, 3, 0.001).is_err());
-        assert!(Painter::new(UnitShape::Square, 3, 3, 1e9).is_err());
+        assert_eq!(Painter::new(UnitShape::Square, 500, 500, 1.0).err(), Some(PictureError::TooLarge));
+        assert_eq!(Painter::new(UnitShape::Square, 3, 3, 0.001).err(), Some(PictureError::Empty));
+        assert_eq!(Painter::new(UnitShape::Square, 3, 3, 1e9).err(), Some(PictureError::TooLarge));
     }
 
     #[test]

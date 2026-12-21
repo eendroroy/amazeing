@@ -1,13 +1,13 @@
 //! Saving the maze as it appears on screen to a PNG file.
 
-use super::text;
+use super::storage::SaveError;
 use crate::file::write_bytes;
 use eframe::egui::{self, Rect};
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
 /// Where a snapshot was written, or why it could not be.
-pub(super) type Saved = Result<PathBuf, String>;
+pub(super) type Saved = Result<PathBuf, SaveError>;
 
 /// Cuts `area` (in pixels) out of an RGBA image that is `width` pixels wide.
 fn crop(rgba: &[u8], width: usize, area: Rect) -> (Vec<u8>, usize, usize) {
@@ -38,7 +38,7 @@ pub(super) fn save_png(ctx: &egui::Context, area: Rect, path: PathBuf, done: Sen
             .map_err(|error| error.to_string())
             .and_then(|()| write_bytes(&path, png.get_ref()).map_err(|error| error.to_string()))
             .map(|()| path)
-            .map_err(|error| text::could_not_save_image(&error));
+            .map_err(SaveError::Image);
         let _ = done.send(saved);
         context.request_repaint();
     });

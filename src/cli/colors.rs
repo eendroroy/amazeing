@@ -252,13 +252,35 @@ pub(crate) fn light_example() -> ColorScheme {
     .unwrap()
 }
 
+/// Why a colour scheme file given on the command line cannot be used; in English, as the command line is.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SchemeError {
+    /// The file could not be read.
+    Read { path: std::path::PathBuf, error: String },
+    /// The file is not a colour scheme.
+    Invalid { path: std::path::PathBuf, error: String },
+}
+
+impl std::fmt::Display for SchemeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Read { path, error } => write!(f, "could not read color scheme file '{}': {error}", path.display()),
+            Self::Invalid { path, error } => write!(f, "invalid color scheme file '{}': {error}", path.display()),
+        }
+    }
+}
+
 impl ColorScheme {
     /// Load a `ColorScheme` from a TOML file.
-    pub(crate) fn load(path: &Path) -> Result<Self, String> {
-        let content = fs::read_to_string(path)
-            .map_err(|e| format!("could not read color scheme file '{}': {e}", path.display()))?;
-        let mut scheme: Self =
-            toml::from_str(&content).map_err(|e| format!("invalid color scheme file '{}': {e}", path.display()))?;
+    pub(crate) fn load(path: &Path) -> Result<Self, SchemeError> {
+        let content = fs::read_to_string(path).map_err(|e| SchemeError::Read {
+            path: path.to_owned(),
+            error: e.to_string(),
+        })?;
+        let mut scheme: Self = toml::from_str(&content).map_err(|e| SchemeError::Invalid {
+            path: path.to_owned(),
+            error: e.to_string(),
+        })?;
         if scheme.name.is_none() {
             scheme.name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned());
         }
@@ -367,18 +389,10 @@ mod tests {
     #[test]
     fn unusable_color_scheme_files_are_reported() {
         let missing = std::env::temp_dir().join("amazeing_no_such_scheme.toml");
-        assert!(
-            ColorScheme::load(&missing)
-                .unwrap_err()
-                .contains("could not read color scheme file")
-        );
+        assert!(matches!(ColorScheme::load(&missing), Err(SchemeError::Read { .. })));
         let incomplete = std::env::temp_dir().join(format!("amazeing_bad_scheme_{}.toml", std::process::id()));
         std::fs::write(&incomplete, "color_bg = 0x000000").unwrap();
-        assert!(
-            ColorScheme::load(&incomplete)
-                .unwrap_err()
-                .contains("invalid color scheme file")
-        );
+        assert!(matches!(ColorScheme::load(&incomplete), Err(SchemeError::Invalid { .. })));
         std::fs::remove_file(incomplete).unwrap();
     }
 

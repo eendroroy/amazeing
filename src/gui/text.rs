@@ -329,6 +329,44 @@ pub(super) fn mask_parts_dropped(count: usize) -> String {
     fill_in("mask_parts_dropped", &[("count", &count)])
 }
 fixed! {
+    /// A picture with more pixels than it may have.
+    picture_too_large,
+    /// A picture with no pixels at so small a zoom.
+    picture_empty,
+    /// A GIF of a maze whose recipe no longer makes it.
+    gif_not_remade,
+    /// A GIF of a generation that stopped without a maze.
+    gif_stopped,
+}
+/// A GIF frame wider or taller than a GIF holds.
+pub(super) fn gif_too_wide(length: u32) -> String {
+    fill_in("gif_too_wide", &[("length", &length)])
+}
+fixed! {
+    /// A mask picture with no pixels.
+    mask_empty,
+    /// A mask whose dark parts cover no cell.
+    mask_no_cells,
+    /// An outline of text with no text.
+    outline_no_text,
+    /// An outline of text the font has no letters for.
+    outline_no_letters,
+    /// A game whose start or goal is closed.
+    play_ends_not_open,
+    /// A game whose goal is its start.
+    play_same_ends,
+    /// A game whose goal cannot be reached.
+    play_unreachable,
+}
+/// An outline of more letters than it takes.
+pub(super) fn outline_too_long(most: usize) -> String {
+    fill_in("outline_too_long", &[("most", &most)])
+}
+/// The outline's font would not load.
+pub(super) fn outline_font(error: &dyn Display) -> String {
+    fill_in("outline_font", &[("error", &error)])
+}
+fixed! {
     no_path,
     start_dropped,
     goal_moved,
@@ -349,6 +387,10 @@ pub(super) fn could_not_save_image(error: &dyn std::fmt::Display) -> String {
     fill_in("could_not_save_image", &[("error", &error)])
 }
 /// A folder that could not be listed.
+/// The settings could not be put into words.
+pub(super) fn could_not_encode_settings(error: &dyn std::fmt::Display) -> String {
+    fill_in("could_not_encode_settings", &[("error", &error)])
+}
 pub(super) fn could_not_list(folder: &std::path::Path, error: &dyn std::fmt::Display) -> String {
     fill_in("could_not_list", &[("folder", &folder.display()), ("error", &error)])
 }
@@ -608,11 +650,19 @@ pub(super) fn could_not_save_video(error: &dyn std::fmt::Display) -> String {
 fixed! {
     #[cfg(target_arch = "wasm32")]
     browser_cannot_record,
+    /// The browser would not keep the settings.
+    #[cfg(target_arch = "wasm32")]
+    browser_would_not_keep,
 }
 /// A browser recording that would not start.
 #[cfg(target_arch = "wasm32")]
-pub(super) fn could_not_start_recording(error: &dyn std::fmt::Debug) -> String {
-    fill_in("could_not_start_recording", &[("error", &format!("{:?}", error))])
+pub(super) fn could_not_start_recording(error: &dyn std::fmt::Display) -> String {
+    fill_in("could_not_start_recording", &[("error", &error)])
+}
+/// The browser refused a download.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn browser_refused_download(error: &dyn std::fmt::Display) -> String {
+    fill_in("browser_refused_download", &[("error", &error)])
 }
 
 // ── Recording, in the window ─────────────────────────────────────────────────────────────────────

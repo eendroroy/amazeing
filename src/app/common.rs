@@ -29,7 +29,7 @@ pub(super) fn load_maze(path: &Path) -> Maze {
 
 /// The scheme named with `--colors`, if any.
 pub(super) fn load_scheme(path: Option<&Path>) -> Option<ColorScheme> {
-    path.map(|path| ColorScheme::load(path).unwrap_or_else(|message| exit_with(&message)))
+    path.map(|path| ColorScheme::load(path).unwrap_or_else(|error| exit_with(&error.to_string())))
 }
 
 pub(super) fn exit_with(message: &str) -> ! {

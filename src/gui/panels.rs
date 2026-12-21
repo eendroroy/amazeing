@@ -561,7 +561,7 @@ impl App {
                 self.race = Some(race);
                 self.prompts.error = None;
             }
-            Err(error) => self.prompts.error = Some(error),
+            Err(error) => self.prompts.error = Some(error.to_string()),
         }
     }
 

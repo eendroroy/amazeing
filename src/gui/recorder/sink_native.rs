@@ -1,7 +1,7 @@
 //! Where the pictures go: an MP4 encoder on the desktop, MediaRecorder in a browser.
 
-use super::Finished;
-use crate::video::{Format, Picture, Video};
+use super::{Finished, RecordError};
+use crate::video::{Format, Picture, Video, VideoError};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, sync_channel};
@@ -23,14 +23,14 @@ pub(in crate::gui) struct Sink {
 
 impl Sink {
     /// Starts an encoder for `format` writing into a scratch file named after `name`.
-    pub(in crate::gui) fn start(format: Format, name: &str) -> Result<Self, String> {
+    pub(in crate::gui) fn start(format: Format, name: &str) -> Result<Self, RecordError> {
         let stamp = web_time::SystemTime::now()
             .duration_since(web_time::UNIX_EPOCH)
             .map_or(0, |time| time.as_millis());
         let folder = std::env::temp_dir();
         let scratch = folder.join(format!("amazeing-{stamp}.samples"));
         let file = folder.join(format!("{name}-{stamp}.mp4"));
-        let mut video = Video::new(format, &scratch)?;
+        let mut video = Video::new(format, &scratch).map_err(RecordError::Video)?;
         let (pictures, inbox) = sync_channel(QUEUE);
         let (finished, done) = sync_channel(1);
         let dropped = Arc::new(AtomicU64::new(0));
@@ -54,9 +54,9 @@ impl Sink {
                         let result = match failure.take() {
                             Some(error) => {
                                 video.abort();
-                                Err(error.to_string())
+                                Err(RecordError::Video(error))
                             }
-                            None => video.finish(time, &file).map(|()| file).map_err(String::from),
+                            None => video.finish(time, &file).map(|()| file).map_err(RecordError::Video),
                         };
                         let _ = finished.send(result);
                         return;
@@ -91,7 +91,7 @@ impl Sink {
         match self.done.try_recv() {
             Ok(result) => Some(result),
             Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => Some(Err(crate::gui::text::encoder_stopped().to_owned())),
+            Err(TryRecvError::Disconnected) => Some(Err(RecordError::Video(VideoError::EncoderStopped))),
         }
     }
 
@@ -105,11 +105,11 @@ impl Sink {
 }
 
 /// Moves the finished video to where the user chose, copying when a rename cannot.
-pub(in crate::gui) fn keep(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+pub(in crate::gui) fn keep(from: &std::path::Path, to: &std::path::Path) -> Result<(), RecordError> {
     if std::fs::rename(from, to).is_ok() {
         return Ok(());
     }
     let copied = std::fs::copy(from, to).map(|_| ());
     let _ = std::fs::remove_file(from);
-    copied.map_err(|error| crate::gui::text::could_not_save_video(&error))
+    copied.map_err(|error| RecordError::Keep(error.to_string()))
 }

@@ -2,7 +2,7 @@
 //! MediaRecorder records. The browser copies it on the graphics card, right after each frame is
 //! painted and before it is shown, so no frame is read back into the app.
 
-use super::Finished;
+use super::{Finished, RecordError};
 use crate::video::Format;
 use eframe::egui::Rect;
 use std::cell::RefCell;
@@ -34,7 +34,7 @@ fn context(canvas: &web_sys::HtmlCanvasElement) -> Result<web_sys::CanvasRenderi
 }
 
 impl Sink {
-    pub(in crate::gui) fn start(format: Format, name: &str) -> Result<Self, String> {
+    pub(in crate::gui) fn start(format: Format, name: &str) -> Result<Self, RecordError> {
         let start = || -> Result<Self, JsValue> {
             let document = web_sys::window().and_then(|w| w.document()).ok_or(JsValue::NULL)?;
             let output = document.create_element("canvas")?.dyn_into::<web_sys::HtmlCanvasElement>()?;
@@ -82,8 +82,9 @@ impl Sink {
                 let bag = web_sys::BlobPropertyBag::new();
                 bag.set_type(&kind);
                 let result = web_sys::Blob::new_with_blob_sequence_and_options(&parts, &bag)
-                    .map_err(|error| format!("{error:?}"))
+                    .map_err(|error| crate::web::WebError::Download(format!("{error:?}")))
                     .and_then(|blob| crate::web::download_blob(&file, &blob))
+                    .map_err(RecordError::Browser)
                     .map(|()| PathBuf::from(&file));
                 page.remove();
                 *finished.borrow_mut() = Some(result);
@@ -104,7 +105,7 @@ impl Sink {
                 _on_stop: on_stop,
             })
         };
-        start().map_err(|error| crate::gui::text::could_not_start_recording(&error))
+        start().map_err(|error| RecordError::Start(format!("{error:?}")))
     }
 
     /// Copies `seen`, the part of the recorded `area` on the canvas (both in points), into the

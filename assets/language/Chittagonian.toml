@@ -66,6 +66,12 @@ key_reset = "চলা থামাই তার দাগ মুছি দন (
 # Session messages
 # Parts of a mask left out because they did not join the rest.
 mask_parts_dropped = "মাস্কর {count}গান আলগা টুকরা বাদ দেওয়া অইয়ে।"
+mask_empty = "মাস্কর ছবিগান খালি"
+mask_no_cells = "মাস্কত কোনো ঘর ন থাহে; ছবির আন্ধার অংশ দি গোলকধাঁধা অয়"
+outline_no_text = "আউটলাইনর লাই কিছু লেখা লেখন"
+outline_too_long = "এক্কান আউটলাইনত বেশি অইলে {most}গান অক্ষর অয়"
+outline_font = "আউটলাইনর ফন্ট লোড ন অয়: {error}"
+outline_no_letters = "লেখাত এন কোনো অক্ষর নাই যেইয়ান ফন্টে আঁকিত পারে"
 no_path = "কোনো পথ ন পাইয়ে।"
 start_dropped = "এক্কান শুরু খোলা ন গেইয়ে, তাই হিয়ান বাদ দেওয়া অইয়ে।"
 goal_moved = "লক্ষ্যগান খোলা ন গেইয়ে, তাই শুরু তুন বেয়াকত্তুন দূরর ঘরগানই এহন লক্ষ্য।"
@@ -80,6 +86,7 @@ could_not_save = "'{path}' সেভ গরা ন গেইয়ে: {error}"
 could_not_save_image = "ছবিগান সেভ গরা ন গেইয়ে: {error}"
 # A folder that could not be listed.
 could_not_list = "'{folder}'র ভিতরে কী আছে চাওয়া ন গেইয়ে: {error}"
+could_not_encode_settings = "সেটিংস এনকোড গরা ন গেইয়ে: {error}"
 
 # Status row
 # The maze's shape and size.
@@ -142,6 +149,11 @@ exists_press_again = "'{path}' আগেত্তুন আছে। উয়�
 # A file that could not be written.
 could_not_write = "'{path}' লেখা ন গেইয়ে: {error}"
 writing_gif = "GIF লেখের…"
+picture_too_large = "ছবিগান বেশি ডাঙর অই যাইবো"
+picture_empty = "ছবিগান খালি অইবো; আরো ডাঙর জুম দন"
+gif_not_remade = "এই গোলকধাঁধা আবার বানানো ন যায়"
+gif_stopped = "গোলকধাঁধা ছাড়া বানানো থামি গেইয়ে"
+gif_too_wide = "এক্কান GIF-র হর পাশত বেশি অইলে ৬৫৫৩৫ পিক্সেল অয়, {length} ন"
 wrapped_no_outline = "মোড়াইন্না গ্রিডত আউটলাইন ন অয়"
 floors_no_outline = "তলাওয়ালা গ্রিডত আউটলাইন ন অয়"
 no_preset_folder = "প্রিসেট রাখিবার লাই কোনো কনফিগ ফোল্ডার নাই।"
@@ -224,6 +236,9 @@ play_best_label = "সেরা"
 play_best = "{time}ত {percent}%"
 play_new_best = "এই গোলকধাঁধাত নয়া সেরা!"
 play_best_needs_code = "খালি যে গোলকধাঁধার কোড আছে, হিয়ানর সেরা রাহে।"
+play_ends_not_open = "শুরু আর লক্ষ্য দুইয়ান খোলা ঘর অন পড়িবো।"
+play_same_ends = "লক্ষ্য শুরু তুন আলাদা অন পড়িবো।"
+play_unreachable = "শুরু তুন লক্ষ্যত যাওয়া ন যায়।"
 play_fog = "কুয়াশা"
 play_fog_hint = "খালি যেডে গেইয়ন আর তার আশপাশ দেহা যাইবো (F)"
 # The keys while playing.
@@ -255,6 +270,8 @@ encoder_failed = "ভিডিও এনকোডার গড়বড় গ�
 # A video that could not be saved.
 could_not_save_video = "ভিডিওগান সেভ গরা ন গেইয়ে: {error}"
 browser_cannot_record = "এই ব্রাউজারে ভিডিও রেকর্ড গরিত ন পারে"
+browser_refused_download = "ব্রাউজারে ডাউনলোড ন লয়: {error}"
+browser_would_not_keep = "ব্রাউজারে সেটিংস ন রাহে"
 # A browser recording that would not start.
 could_not_start_recording = "রেকর্ডিং শুরু গরা ন গেইয়ে: {error}"
 

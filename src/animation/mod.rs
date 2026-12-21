@@ -16,7 +16,6 @@ use crate::maze::{Maze, Node, OPEN};
 use crate::raster::{Painter, rgb};
 use crate::svg::{cell_colors, on_ground};
 use image::RgbImage;
-use std::io;
 use std::path::Path;
 
 mod encode;
@@ -26,6 +25,27 @@ use encode::*;
 use lane::*;
 
 /// How a GIF is drawn.
+/// Why a GIF could not be written; worded in `gui/errors.rs`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum GifError {
+    /// Its frames cannot be drawn.
+    Picture(crate::raster::PictureError),
+    /// The maze's recipe no longer makes a maze.
+    NotRemade,
+    /// The generation stopped without a maze.
+    Stopped,
+    /// A frame wider or taller than a GIF holds.
+    TooWide(u32),
+    /// The file could not be written.
+    Write { path: std::path::PathBuf, error: String },
+}
+
+impl From<crate::raster::PictureError> for GifError {
+    fn from(error: crate::raster::PictureError) -> Self {
+        Self::Picture(error)
+    }
+}
+
 pub(crate) struct Style<'a> {
     pub(crate) scheme: &'a ColorScheme,
     pub(crate) zoom: f32,
@@ -152,7 +172,7 @@ fn lanes_gif(
     ends: (Node, Node),
     runs: Vec<(Vec<Node>, Vec<Node>)>,
     style: &Style,
-) -> Result<(), String> {
+) -> Result<(), GifError> {
     let scheme = style.scheme;
     let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?.with_stairs(maze);
     if style.seam_marks {
@@ -259,7 +279,7 @@ pub(crate) fn solve_gif(
     destination: Node,
     options: &SolveOptions,
     style: &Style,
-) -> Result<(), String> {
+) -> Result<(), GifError> {
     let run = visit_order(maze, source, destination, options);
     lanes_gif(path, maze, (source, destination), vec![run], style)
 }
@@ -274,11 +294,11 @@ pub(crate) fn generation_gif(
     options: GenerateOptions,
     ends: (&[Node], Option<Node>),
     style: &Style,
-) -> Result<(), String> {
+) -> Result<(), GifError> {
     let scheme = style.scheme;
     let mut run = Generation::default();
     if !run.start(blank.clone(), selection, options) {
-        return Err("this maze cannot be made again".to_owned());
+        return Err(GifError::NotRemade);
     }
     let mut steps: Vec<Marks> = vec![];
     let made = loop {
@@ -289,7 +309,7 @@ pub(crate) fn generation_gif(
         match progress {
             Progress::Running => {}
             Progress::Finished(made) => break made,
-            Progress::Failed => return Err("the generation stopped without a maze".to_owned()),
+            Progress::Failed => return Err(GifError::Stopped),
         }
     };
     let painter = Painter::new(blank.unit_shape, blank.rows(), blank.cols(), style.zoom)?;
@@ -345,7 +365,7 @@ pub(crate) fn race_gif(
     destination: Node,
     solvers: &[SolveOptions],
     style: &Style,
-) -> Result<(), String> {
+) -> Result<(), GifError> {
     let runs = solvers
         .iter()
         .map(|options| step_heads(maze, source, destination, options))

@@ -3,6 +3,34 @@
 
 use super::*;
 
+/// Why a maze, the settings, a picture or a GIF was not written, or a folder not listed; worded in
+/// `gui/errors.rs`.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum SaveError {
+    /// The file could not be written.
+    Save { path: PathBuf, error: String },
+    /// The folder could not be listed.
+    List { folder: PathBuf, error: String },
+    /// The settings could not be put into words.
+    Encode(String),
+    /// The PNG could not be encoded or written.
+    Image(String),
+    /// The GIF could not be drawn or written.
+    Gif(crate::animation::GifError),
+    /// The browser would not keep or offer it.
+    #[cfg(target_arch = "wasm32")]
+    Browser(crate::web::WebError),
+}
+
+impl SaveError {
+    pub(super) fn save(path: &Path, error: &dyn std::fmt::Display) -> Self {
+        Self::Save {
+            path: path.to_owned(),
+            error: error.to_string(),
+        }
+    }
+}
+
 impl App {
     /// Asks for a maze file and opens it.
     #[cfg(not(target_arch = "wasm32"))]
@@ -65,7 +93,7 @@ impl App {
             }
             Err(error) => {
                 self.library.files.clear();
-                self.prompts.error = Some(error);
+                self.prompts.error = Some(error.to_string());
             }
         }
     }
@@ -177,7 +205,7 @@ impl App {
                 Some(lanes) => animation::race_gif(&path, &maze, source, destination, lanes, &style),
                 None => animation::solve_gif(&path, &maze, source, destination, &options, &style),
             };
-            let _ = done.send(written.map(|()| path));
+            let _ = done.send(written.map(|()| path).map_err(SaveError::Gif));
         });
     }
 
@@ -215,7 +243,7 @@ impl App {
             let ends = (selection.sources.as_slice(), selection.destination);
             let written =
                 animation::generation_gif(&path, &recipe.blank, &recipe.selection, recipe.options, ends, &style);
-            let _ = done.send(written.map(|()| path));
+            let _ = done.send(written.map(|()| path).map_err(SaveError::Gif));
         });
     }
 
@@ -276,15 +304,15 @@ impl App {
         let floors = self.forms.create.floors_here();
         let session = match self.forms.create.mask_image() {
             Ok(None) => Session::wrapped(shape, rows, cols, wrap, floors, &self.style.scheme),
-            Ok(Some(_)) if wrap != crate::maze::Wrap::None => Err(text::wrapped_no_outline().to_owned()),
-            Ok(Some(_)) if floors > 1 => Err(text::floors_no_outline().to_owned()),
+            Ok(Some(_)) if wrap != crate::maze::Wrap::None => Err(crate::engine::GridError::WrappedOutline),
+            Ok(Some(_)) if floors > 1 => Err(crate::engine::GridError::FloorsOutline),
             Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.style.scheme),
             Err(error) => Err(error),
         };
         let session = match session {
             Ok(session) => session,
             Err(error) => {
-                self.prompts.error = Some(error);
+                self.prompts.error = Some(error.to_string());
                 return false;
             }
         };
@@ -313,7 +341,7 @@ impl App {
                 self.prompts.notice = Some(text::saved(&path));
                 self.list_files();
             }
-            Err(error) => self.prompts.error = Some(error),
+            Err(error) => self.prompts.error = Some(error.to_string()),
         }
     }
 
@@ -337,7 +365,7 @@ impl App {
         // A browser never closes the app, so it keeps the theme as soon as it changes.
         #[cfg(target_arch = "wasm32")]
         if let Err(error) = settings::store(&self.current_settings()) {
-            self.prompts.error = Some(error);
+            self.prompts.error = Some(error.to_string());
         }
     }
 

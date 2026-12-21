@@ -4,6 +4,7 @@ mod blank;
 mod catalog;
 mod difficulty;
 mod dispatch;
+mod error;
 mod generation;
 mod heat;
 mod mark;
@@ -32,6 +33,7 @@ pub(crate) use difficulty::{Difficulty, Level, TRIES, rate, seek};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use dispatch::solve_maze;
 pub(crate) use dispatch::{DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze};
+pub(crate) use error::{GridError, PlayError};
 pub(crate) use generation::Generation;
 pub(crate) use heat::{Heat, HeatKind, heat};
 pub(crate) use mark::{Mark, Marks, Share};

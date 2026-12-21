@@ -196,7 +196,7 @@ impl App {
                     self.request_unless_replaceable(ctx, Discard::Code(code));
                     return;
                 }
-                Err(error) => self.code_box.error = Some(error),
+                Err(error) => self.code_box.error = Some(error.to_string()),
             }
         }
         if close || modal.should_close() {
@@ -213,7 +213,7 @@ impl App {
                 self.code_box = CodeBox {
                     open: true,
                     draft: Some(text),
-                    error: Some(error),
+                    error: Some(error.to_string()),
                 };
             }
         }
@@ -325,20 +325,59 @@ pub(crate) fn printed(
     (encode(&form, &[start], None), form.options())
 }
 
+/// What is wrong with a maze code; worded in `gui/errors.rs`.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum CodeError {
+    /// No words at all.
+    Empty,
+    /// The first word names no shape.
+    NotShape(String),
+    /// No size after the shape.
+    NeedsSize,
+    /// The size word is not rows x columns in range.
+    NotSize(String),
+    /// No method after the size.
+    NeedsMethod,
+    /// The method word names no method.
+    NotMethod(String),
+    /// A setting without `=`.
+    NotSettingForm(String),
+    /// A wrap value that names no wrap.
+    BadWrap(String),
+    /// A floors value out of range.
+    BadFloors(String),
+    /// An outline value that names no silhouette.
+    BadOutline(String),
+    /// An outline asked of a wrapped grid or one of floors.
+    OutlineFlat,
+    /// The outline could not cut the grid.
+    CannotCut(crate::engine::GridError),
+    /// The grid cannot wrap this way.
+    CannotWrap(crate::engine::GridError),
+    /// The grid cannot stack these floors.
+    CannotStack(crate::engine::GridError),
+    /// A setting's value that does not read.
+    BadValue { key: String, value: String },
+    /// Weave asked of a grid that cannot weave.
+    WeaveFlat,
+    /// A setting no code has.
+    UnknownSetting(String),
+}
+
 /// Reads a code, or says what is wrong with it.
-pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
+pub(super) fn decode(text: &str) -> Result<MazeCode, CodeError> {
     let usual = CreateForm::default();
     let mut words = text.split(';').map(str::trim).filter(|word| !word.is_empty());
-    let word = words.next().ok_or(text::code_empty())?;
-    let shape: UnitShape = word.parse().map_err(|_| text::code_not_shape(word))?;
-    let word = words.next().ok_or(text::code_needs_size())?;
+    let word = words.next().ok_or(CodeError::Empty)?;
+    let shape: UnitShape = word.parse().map_err(|_| CodeError::NotShape(word.to_owned()))?;
+    let word = words.next().ok_or(CodeError::NeedsSize)?;
     let (rows, cols) = word
         .split_once(['x', 'X', '×'])
         .and_then(|(rows, cols)| Some((rows.parse().ok()?, cols.parse().ok()?)))
         .filter(|&(rows, cols)| (1..=MAX_SIDE).contains(&rows) && (1..=MAX_SIDE).contains(&cols))
-        .ok_or_else(|| text::code_not_size(word, MAX_SIDE))?;
-    let word = words.next().ok_or(text::code_needs_method())?;
-    let generator = GeneratorKind::from_str(word, true).map_err(|_| text::code_not_method(word))?;
+        .ok_or_else(|| CodeError::NotSize(word.to_owned()))?;
+    let word = words.next().ok_or(CodeError::NeedsMethod)?;
+    let generator = GeneratorKind::from_str(word, true).map_err(|_| CodeError::NotMethod(word.to_owned()))?;
     let mut code = MazeCode {
         shape,
         rows,
@@ -368,12 +407,12 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
         .map(|word| {
             word.split_once('=')
                 .map(|(key, value)| (key.trim(), value.trim()))
-                .ok_or_else(|| text::code_not_setting_form(word))
+                .ok_or_else(|| CodeError::NotSettingForm(word.to_owned()))
         })
         .collect::<Result<_, _>>()?;
     // Ends are read on the grid as laid out, which a wrap can trim; so the wrap comes first.
     if let Some(&(_, value)) = settings.iter().find(|(key, _)| *key == "wrap") {
-        code.wrap = Wrap::from_str(value, true).map_err(|_| text::code_bad_wrap(value))?;
+        code.wrap = Wrap::from_str(value, true).map_err(|_| CodeError::BadWrap(value.to_owned()))?;
     }
     // And the floors, which stack the grid.
     if let Some(&(_, value)) = settings.iter().find(|(key, _)| *key == "floors") {
@@ -382,13 +421,13 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
             .parse::<usize>()
             .ok()
             .filter(|n| (1..=most).contains(n))
-            .ok_or_else(|| text::code_bad_floors(value, most))? as u8;
+            .ok_or_else(|| CodeError::BadFloors(value.to_owned()))? as u8;
     }
     // And the outline, which cuts it.
     for &(key, value) in &settings {
         match key {
             "outline" => {
-                let silhouette = Silhouette::named(value).ok_or_else(|| text::code_bad_outline(value))?;
+                let silhouette = Silhouette::named(value).ok_or_else(|| CodeError::BadOutline(value.to_owned()))?;
                 code.outline = Some(Outline::Shape(silhouette));
             }
             "text" => code.outline = Some(Outline::Text(value.to_owned())),
@@ -397,26 +436,25 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
     }
     let blank = match &code.outline {
         Some(_) if code.wrap != Wrap::None || code.floors > 1 => {
-            return Err(text::code_outline_flat().to_owned());
+            return Err(CodeError::OutlineFlat);
         }
-        Some(outline) => {
-            outlined_blank(shape, rows, cols, outline)
-                .map_err(|refusal| text::code_cannot_cut(&refusal))?
-                .0
-        }
+        Some(outline) => outlined_blank(shape, rows, cols, outline).map_err(CodeError::CannotCut)?.0,
         None => {
             stacked_blank(shape, rows, cols, code.wrap, usize::from(code.floors), 1.0).map_err(|refusal| match code
                 .floors
             {
-                1 => text::code_cannot_wrap(&refusal),
-                _ => text::code_cannot_stack(&refusal),
+                1 => CodeError::CannotWrap(refusal),
+                _ => CodeError::CannotStack(refusal),
             })?
         }
     };
     let grid = (blank.rows(), blank.cols());
     let inside = |cells: &[Cell]| cells.iter().all(|&(row, col)| blank.data[row][col] != crate::maze::VOID);
     for (key, value) in settings {
-        let bad = || text::code_bad_value(value, key);
+        let bad = || CodeError::BadValue {
+            key: key.to_owned(),
+            value: value.to_owned(),
+        };
         let number = |most: usize| value.parse::<usize>().ok().filter(|&n| n <= most).ok_or_else(bad);
         match key {
             "seed" => code.seed = Some(value.parse().map_err(|_| bad())?),
@@ -439,10 +477,10 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, String> {
             "wrap" | "floors" | "outline" | "text" => {}
             "stairs" => code.stairs = number(20)?.max(1) as u8,
             "weave" if !crate::maze::weave::allows(code.shape, code.wrap) => {
-                return Err(text::code_weave_flat().to_owned());
+                return Err(CodeError::WeaveFlat);
             }
             "weave" => code.weave = number(100)? as u8,
-            _ => return Err(text::code_unknown_setting(key)),
+            _ => return Err(CodeError::UnknownSetting(key.to_owned())),
         }
     }
     Ok(code)
@@ -569,7 +607,7 @@ mod tests {
             // A corner falls outside a heart.
             ("square;21x21;dfs;outline=heart;start=0,0", "not a value for start"),
         ] {
-            let error = decode(text).unwrap_err();
+            let error = decode(text).unwrap_err().to_string();
             assert!(error.contains(says), "{text}: {error}");
         }
         let code = decode(" square ; 4x4 ;d; ").unwrap();

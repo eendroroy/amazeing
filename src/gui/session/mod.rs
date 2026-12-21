@@ -166,7 +166,7 @@ impl Session {
         wrap: crate::maze::Wrap,
         floors: usize,
         scheme: &ColorScheme,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, crate::engine::GridError> {
         let maze = crate::engine::stacked_blank(shape, rows, cols, wrap, floors, 1.0)?;
         Ok(Self::new(Canvas::new(maze, scheme), None, true))
     }
@@ -178,7 +178,7 @@ impl Session {
         cols: usize,
         mask: &image::RgbaImage,
         scheme: &ColorScheme,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, crate::engine::GridError> {
         let mut maze = blank_maze(shape, rows, cols, 1.0);
         let dropped = apply_mask(&mut maze, mask)?;
         let mut session = Self::new(Canvas::new(maze, scheme), None, true);
@@ -287,8 +287,8 @@ impl Session {
         self.stop();
     }
 
-    pub(super) fn save(&mut self, path: &Path) -> Result<(), String> {
-        dump_maze_to_file(path, &self.canvas.maze).map_err(|error| text::could_not_save(path, &error))?;
+    pub(super) fn save(&mut self, path: &Path) -> Result<(), super::storage::SaveError> {
+        dump_maze_to_file(path, &self.canvas.maze).map_err(|error| super::storage::SaveError::save(path, &error))?;
         self.path = Some(path.to_owned());
         self.unsaved = false;
         self.editor.edited = false;

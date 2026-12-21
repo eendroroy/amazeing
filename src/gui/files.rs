@@ -1,6 +1,4 @@
 #[cfg(not(target_arch = "wasm32"))]
-use super::text;
-#[cfg(not(target_arch = "wasm32"))]
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -9,8 +7,11 @@ const EXTRA_MAZES: &str = "contrib/maze";
 
 /// The `.maze` files directly inside `folder`, sorted by name.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn maze_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
-    let entries = fs::read_dir(folder).map_err(|e| text::could_not_list(folder, &e))?;
+pub(super) fn maze_files(folder: &Path) -> Result<Vec<PathBuf>, super::storage::SaveError> {
+    let entries = fs::read_dir(folder).map_err(|e| super::storage::SaveError::List {
+        folder: folder.to_owned(),
+        error: e.to_string(),
+    })?;
     let mut files: Vec<PathBuf> = entries
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.extension().is_some_and(|e| e == "maze") && path.is_file())
@@ -30,7 +31,7 @@ pub(super) fn starting_folder(maze: Option<&Path>) -> PathBuf {
 
 /// A browser has no folders: the built-in samples are listed whatever the folder.
 #[cfg(target_arch = "wasm32")]
-pub(super) fn maze_files(_: &std::path::Path) -> Result<Vec<std::path::PathBuf>, String> {
+pub(super) fn maze_files(_: &std::path::Path) -> Result<Vec<std::path::PathBuf>, super::storage::SaveError> {
     Ok(crate::samples::names().map(Into::into).collect())
 }
 
@@ -47,7 +48,7 @@ mod tests {
         }
         assert_eq!(maze_files(&folder).unwrap(), [folder.join("a.maze"), folder.join("b.maze")]);
         fs::remove_dir_all(&folder).unwrap();
-        assert!(maze_files(&folder).unwrap_err().contains("could not list"));
+        assert!(matches!(maze_files(&folder), Err(super::super::storage::SaveError::List { .. })));
         assert_eq!(starting_folder(Some(Path::new("a.maze"))), Path::new("."));
         assert_eq!(starting_folder(Some(Path::new("x/a.maze"))), Path::new("x"));
     }

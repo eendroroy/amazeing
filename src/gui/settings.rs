@@ -1,7 +1,7 @@
 //! What is remembered between runs: the window size, the listed folder, the theme, the language, and whether the
 //! view panel and its Theme section are open.
 
-use super::text;
+use super::storage::SaveError;
 use crate::file::write_bytes;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -53,8 +53,9 @@ pub(super) fn load_stored() -> Settings {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(super) fn store(settings: &Settings) -> Result<(), String> {
-    crate::web::store(&toml::to_string(settings).map_err(|e| e.to_string())?)
+pub(super) fn store(settings: &Settings) -> Result<(), SaveError> {
+    let text = toml::to_string(settings).map_err(|e| SaveError::Encode(e.to_string()))?;
+    crate::web::store(&text).map_err(SaveError::Browser)
 }
 
 /// Missing or damaged settings are simply the defaults.
@@ -65,12 +66,12 @@ pub(super) fn load(path: &Path) -> Settings {
         .unwrap_or_default()
 }
 
-pub(super) fn save(path: &Path, settings: &Settings) -> Result<(), String> {
-    let text = toml::to_string(settings).map_err(|e| e.to_string())?;
+pub(super) fn save(path: &Path, settings: &Settings) -> Result<(), SaveError> {
+    let text = toml::to_string(settings).map_err(|e| SaveError::Encode(e.to_string()))?;
     path.parent()
         .map_or(Ok(()), fs::create_dir_all)
         .and_then(|()| write_bytes(path, text.as_bytes()))
-        .map_err(|e| text::could_not_save(path, &e))
+        .map_err(|e| SaveError::save(path, &e))
 }
 
 #[cfg(test)]

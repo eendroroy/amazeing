@@ -42,7 +42,7 @@ pub(super) fn run(args: ThemePreviewArgs) {
     let run = Run::new(&maze);
     let previews: Vec<(String, ColorScheme, PathBuf)> = match &args.file {
         Some(file) => {
-            let scheme = ColorScheme::load(file).unwrap_or_else(|message| exit_with(&message));
+            let scheme = ColorScheme::load(file).unwrap_or_else(|error| exit_with(&error.to_string()));
             // The theme's name key, or the file's name when it sets none.
             let name = Some(scheme.name_key())
                 .filter(|key| !key.is_empty())

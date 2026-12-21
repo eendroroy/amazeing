@@ -3,17 +3,26 @@
 use std::path::Path;
 use wasm_bindgen::{JsCast, JsValue};
 
+/// What the browser would not do; worded in `gui/errors.rs`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum WebError {
+    /// It refused a download.
+    Download(String),
+    /// It would not keep the settings.
+    Keep,
+}
+
 /// Offers `bytes` to the user as a download named after `path`.
-pub(crate) fn download(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn download(path: &Path, bytes: &[u8]) -> Result<(), WebError> {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("amazeing");
     let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
-    let blob = web_sys::Blob::new_with_u8_array_sequence(&parts)
-        .map_err(|error| format!("the browser refused the download: {error:?}"))?;
+    let blob =
+        web_sys::Blob::new_with_u8_array_sequence(&parts).map_err(|error| WebError::Download(format!("{error:?}")))?;
     download_blob(name, &blob)
 }
 
 /// Offers `blob` to the user as a download named `name`.
-pub(crate) fn download_blob(name: &str, blob: &web_sys::Blob) -> Result<(), String> {
+pub(crate) fn download_blob(name: &str, blob: &web_sys::Blob) -> Result<(), WebError> {
     let offer = || -> Result<(), JsValue> {
         let url = web_sys::Url::create_object_url_with_blob(blob)?;
         let document = web_sys::window().and_then(|w| w.document()).ok_or(JsValue::NULL)?;
@@ -23,7 +32,7 @@ pub(crate) fn download_blob(name: &str, blob: &web_sys::Blob) -> Result<(), Stri
         link.click();
         web_sys::Url::revoke_object_url(&url)
     };
-    offer().map_err(|error| format!("the browser refused the download: {error:?}"))
+    offer().map_err(|error| WebError::Download(format!("{error:?}")))
 }
 
 /// The `#` part of the page's address, as typed (`#code=...`), or None when it has none.
@@ -49,10 +58,10 @@ pub(crate) fn stored() -> Option<String> {
     storage()?.get_item(STORAGE_KEY).ok().flatten()
 }
 
-pub(crate) fn store(text: &str) -> Result<(), String> {
+pub(crate) fn store(text: &str) -> Result<(), WebError> {
     storage()
         .and_then(|storage| storage.set_item(STORAGE_KEY, text).ok())
-        .ok_or_else(|| "the browser would not keep the settings".to_owned())
+        .ok_or(WebError::Keep)
 }
 
 /// Starts the app in the element with id `amazeing`.

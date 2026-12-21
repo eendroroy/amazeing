@@ -41,7 +41,7 @@ impl App {
             // A browser never closes the app, so it keeps the choice as soon as it changes.
             #[cfg(target_arch = "wasm32")]
             if let Err(error) = super::settings::store(&self.current_settings()) {
-                self.prompts.error = Some(error);
+                self.prompts.error = Some(error.to_string());
             }
         }
     }
@@ -122,7 +122,7 @@ impl App {
         }
         #[cfg(target_arch = "wasm32")]
         if let Err(error) = super::settings::store(&self.current_settings()) {
-            self.prompts.error = Some(error);
+            self.prompts.error = Some(error.to_string());
         }
     }
 

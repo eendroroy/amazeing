@@ -1,15 +1,19 @@
 //! Cuts a blank grid to the shape of a black and white picture.
 
+use super::GridError;
 use crate::geometry::{factory_for, perimeter_inset};
 use crate::maze::{BLOCK, Maze, Node, VOID};
 use image::RgbaImage;
 use std::collections::VecDeque;
 use std::path::Path;
 
-pub(crate) fn load_mask(path: &Path) -> Result<RgbaImage, String> {
+pub(crate) fn load_mask(path: &Path) -> Result<RgbaImage, GridError> {
     image::open(path)
         .map(|image| image.to_rgba8())
-        .map_err(|error| format!("could not read mask image '{}' (PNG is supported): {error}", path.display()))
+        .map_err(|error| GridError::MaskRead {
+            path: path.to_owned(),
+            error: error.to_string(),
+        })
 }
 
 /// Whether the picture marks this point, given as fractions of its size, as part of the maze.
@@ -47,9 +51,9 @@ fn regions(maze: &Maze) -> Vec<Vec<Node>> {
 /// Moves cells outside the dark parts of `mask` out of the maze. The picture is stretched over
 /// the whole grid. Only the largest connected part is kept, as a generator could not reach the
 /// others; returns how many were dropped.
-pub(crate) fn apply_mask(maze: &mut Maze, mask: &RgbaImage) -> Result<usize, String> {
+pub(crate) fn apply_mask(maze: &mut Maze, mask: &RgbaImage) -> Result<usize, GridError> {
     if mask.width() == 0 || mask.height() == 0 {
-        return Err("the mask image is empty".to_owned());
+        return Err(GridError::MaskEmpty);
     }
     let factory = factory_for(maze.unit_shape, 1.0);
     let (width, height) = factory.wh_for(maze.rows(), maze.cols());
@@ -70,7 +74,7 @@ pub(crate) fn apply_mask(maze: &mut Maze, mask: &RgbaImage) -> Result<usize, Str
     let mut found = regions(maze);
     found.sort_by_key(|region| std::cmp::Reverse(region.len()));
     if found.is_empty() {
-        return Err("the mask leaves no cells; the dark parts of the image form the maze".to_owned());
+        return Err(GridError::MaskNoCells);
     }
     for node in found.iter().skip(1).flatten() {
         maze[*node] = VOID;

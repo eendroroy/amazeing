@@ -65,6 +65,12 @@ key_reset = "চলা থামিয়ে তার চিহ্ন মুছ
 # Session messages
 # Parts of a mask left out because they did not join the rest.
 mask_parts_dropped = "মাস্কের {count}টি বিচ্ছিন্ন অংশ বাদ দেওয়া হয়েছে।"
+mask_empty = "মাস্কের ছবিটি খালি"
+mask_no_cells = "মাস্কে কোনো ঘর থাকে না; ছবির গাঢ় অংশ দিয়েই গোলকধাঁধা হয়"
+outline_no_text = "আউটলাইনের জন্য কিছু লেখা লিখুন"
+outline_too_long = "একটি আউটলাইনে সর্বোচ্চ {most}টি অক্ষর হয়"
+outline_font = "আউটলাইনের ফন্ট লোড হয়নি: {error}"
+outline_no_letters = "লেখায় এমন কোনো অক্ষর নেই যা ফন্টটি আঁকতে পারে"
 no_path = "কোনো পথ পাওয়া যায়নি।"
 start_dropped = "একটি শুরু খোলা যায়নি, তাই সেটি বাদ দেওয়া হয়েছে।"
 goal_moved = "লক্ষ্যটি খোলা যায়নি, তাই শুরু থেকে সবচেয়ে দূরের ঘরটিই এখন লক্ষ্য।"
@@ -79,6 +85,7 @@ could_not_save = "'{path}' সংরক্ষণ করা যায়নি: {
 could_not_save_image = "ছবিটি সংরক্ষণ করা যায়নি: {error}"
 # A folder that could not be listed.
 could_not_list = "'{folder}'-এর তালিকা পাওয়া যায়নি: {error}"
+could_not_encode_settings = "সেটিংস এনকোড করা যায়নি: {error}"
 
 # Status row
 # The maze's shape and size.
@@ -141,6 +148,11 @@ exists_press_again = "'{path}' আগে থেকেই আছে। ওপর�
 # A file that could not be written.
 could_not_write = "'{path}' লেখা যায়নি: {error}"
 writing_gif = "GIF লেখা হচ্ছে…"
+picture_too_large = "ছবিটি অনেক বড় হয়ে যাবে"
+picture_empty = "ছবিটি খালি হবে; আরও বড় জুম দিন"
+gif_not_remade = "এই গোলকধাঁধা আবার বানানো যায় না"
+gif_stopped = "গোলকধাঁধা ছাড়াই তৈরি থেমে গেছে"
+gif_too_wide = "একটি GIF-এর প্রতি পাশে সর্বোচ্চ ৬৫৫৩৫ পিক্সেল হয়, {length} নয়"
 wrapped_no_outline = "মোড়ানো গ্রিডে কোনো আউটলাইন হয় না"
 floors_no_outline = "তলাওয়ালা গ্রিডে কোনো আউটলাইন হয় না"
 no_preset_folder = "প্রিসেটের জন্য কোনো কনফিগারেশন ফোল্ডার নেই।"
@@ -223,6 +235,9 @@ play_best_label = "সেরা"
 play_best = "{time}-এ {percent}%"
 play_new_best = "এই গোলকধাঁধায় নতুন সেরা।"
 play_best_needs_code = "শুধু গোলকধাঁধা কোড থাকা গোলকধাঁধাই সেরা রাখে।"
+play_ends_not_open = "শুরু আর লক্ষ্য দুটোই খোলা ঘর হতে হবে।"
+play_same_ends = "লক্ষ্য শুরু থেকে আলাদা হতে হবে।"
+play_unreachable = "শুরু থেকে লক্ষ্যে পৌঁছানো যায় না।"
 play_fog = "কুয়াশা"
 play_fog_hint = "শুধু যেখানে গেছেন ও তার পাশেরটুকু দেখুন (F)"
 # The keys while playing.
@@ -254,6 +269,8 @@ encoder_failed = "ভিডিও এনকোডার ব্যর্থ হ�
 # A video that could not be saved.
 could_not_save_video = "ভিডিওটি সংরক্ষণ করা যায়নি: {error}"
 browser_cannot_record = "এই ব্রাউজার ভিডিও রেকর্ড করতে পারে না"
+browser_refused_download = "ব্রাউজার ডাউনলোড নিতে রাজি হয়নি: {error}"
+browser_would_not_keep = "ব্রাউজার সেটিংস রাখেনি"
 # A browser recording that would not start.
 could_not_start_recording = "রেকর্ডিং শুরু করা যায়নি: {error}"
 

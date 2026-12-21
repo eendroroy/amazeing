@@ -213,7 +213,7 @@ impl CreateForm {
     }
 
     /// The mask for a new grid, from the path or else from a preset.
-    pub(super) fn mask_image(&self) -> Result<Option<image::RgbaImage>, String> {
+    pub(super) fn mask_image(&self) -> Result<Option<image::RgbaImage>, crate::engine::GridError> {
         if let Some(outline) = &self.outline {
             let aspect = crate::engine::outline::aspect(self.shape, self.rows, self.cols);
             return outline.picture(aspect).map(Some);
@@ -225,7 +225,7 @@ impl CreateForm {
         let decode = |data: &Vec<u8>| {
             image::load_from_memory(data)
                 .map(|image| image.to_rgba8())
-                .map_err(|error| text::could_not_read_preset_mask(&error))
+                .map_err(|error| crate::engine::GridError::PresetMask(error.to_string()))
         };
         self.mask_data.as_ref().map(decode).transpose()
     }

@@ -9,7 +9,49 @@ use std::path::{Path, PathBuf};
 type Shown = Option<(PathBuf, Maze)>;
 
 /// What the window opens on, or why it cannot.
-type Prepared = Result<(Shown, Launch), String>;
+type Prepared = Result<(Shown, Launch), LaunchError>;
+
+/// Why the window cannot open as asked. Command-line mistakes name the flag, in English as clap's own do.
+#[derive(Debug, Clone, PartialEq)]
+enum LaunchError {
+    /// The maze file does not read.
+    Maze(crate::file::FileError),
+    /// `--start` or `--goal` is outside the grid asked for.
+    Outside {
+        flag: &'static str,
+        at: (usize, usize),
+        size: (usize, usize),
+    },
+    /// `--start` or `--goal` is not an open cell of the maze; clap's words say why.
+    End(String),
+    /// The goal is the start.
+    SameEnds,
+    /// More solvers than a race has lanes.
+    TooManySolvers,
+    /// More heuristics than solvers.
+    ExtraHeuristics,
+    /// A solver named twice, with the same heuristic where it takes one.
+    SolverTwice { solver: String, heuristic: bool },
+}
+
+impl std::fmt::Display for LaunchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Maze(error) => error.fmt(f),
+            Self::Outside { flag, at, size } => {
+                write!(f, "{flag} {},{} is outside the {}x{} grid", at.0, at.1, size.0, size.1)
+            }
+            Self::End(error) => f.write_str(error),
+            Self::SameEnds => f.write_str("--goal must differ from --start"),
+            Self::TooManySolvers => write!(f, "at most {MAX_COMPARED} solvers can be compared"),
+            Self::ExtraHeuristics => f.write_str("--heuristic names more heuristics than --solver names solvers"),
+            Self::SolverTwice { solver, heuristic } => {
+                let with = if *heuristic { " with the same heuristic" } else { "" };
+                write!(f, "--solver names {solver} twice{with}")
+            }
+        }
+    }
+}
 
 /// The ends of a route, as zero-based rows and columns.
 type Ends = ((usize, usize), (usize, usize));
@@ -38,11 +80,15 @@ fn prepare_build(args: BuildArgs) -> Prepared {
     if let (Some((start, goal)), Some(rows), Some(cols)) = (ends, rows, cols) {
         for (flag, at) in [("--start", start), ("--goal", goal)] {
             if at.row >= rows || at.col >= cols {
-                return Err(format!("{flag} {},{} is outside the {rows}x{cols} grid", at.row, at.col));
+                return Err(LaunchError::Outside {
+                    flag,
+                    at: (at.row, at.col),
+                    size: (rows, cols),
+                });
             }
         }
         if (start.row, start.col) == (goal.row, goal.col) {
-            return Err("--goal must differ from --start".to_owned());
+            return Err(LaunchError::SameEnds);
         }
     }
     let launch = BuildLaunch {
@@ -67,10 +113,10 @@ fn prepare_solve(args: SolveArgs) -> Prepared {
     let maze = load(&args.maze)?;
     let ends = ends(&maze.1, args.ends.start, args.ends.goal)?;
     if args.solver.len() > MAX_COMPARED {
-        return Err(format!("at most {MAX_COMPARED} solvers can be compared"));
+        return Err(LaunchError::TooManySolvers);
     }
     if args.heuristic.len() > args.solver.len() {
-        return Err("--heuristic names more heuristics than --solver names solvers".to_owned());
+        return Err(LaunchError::ExtraHeuristics);
     }
     // Each solver takes the heuristic in its place; the last one given repeats.
     let heuristics: Vec<ArgHeuristic> = (0..args.solver.len())
@@ -88,8 +134,10 @@ fn prepare_solve(args: SolveArgs) -> Prepared {
             args.solver[earlier] == *solver && (!solver.row().heuristic || heuristics[earlier] == heuristics[index])
         };
         if (0..index).any(same) {
-            let with = if solver.row().heuristic { " with the same heuristic" } else { "" };
-            return Err(format!("--solver names {solver} twice{with}"));
+            return Err(LaunchError::SolverTwice {
+                solver: solver.to_string(),
+                heuristic: solver.row().heuristic,
+            });
         }
     }
     let launch = SolveLaunch {
@@ -106,28 +154,32 @@ fn cell(at: SolveCoordinate) -> (usize, usize) {
     (at.row, at.col)
 }
 
-fn load(path: &Path) -> Result<(PathBuf, Maze), String> {
-    Ok((path.to_owned(), load_maze_from_file(path)?))
+fn load(path: &Path) -> Result<(PathBuf, Maze), LaunchError> {
+    Ok((path.to_owned(), load_maze_from_file(path).map_err(LaunchError::Maze)?))
 }
 
 /// The ends of a route, checked against the maze.
-fn ends(maze: &Maze, start: Option<SolveCoordinate>, goal: Option<SolveCoordinate>) -> Result<Option<Ends>, String> {
+fn ends(
+    maze: &Maze,
+    start: Option<SolveCoordinate>,
+    goal: Option<SolveCoordinate>,
+) -> Result<Option<Ends>, LaunchError> {
     let (Some(start), Some(goal)) = (start, goal) else {
         return Ok(None);
     };
     for (flag, at) in [("--start", start), ("--goal", goal)] {
         resolve_node(maze, Some(at), flag)
-            .map_err(|error| error.to_string().trim_start_matches("error: ").trim().to_owned())?;
+            .map_err(|error| LaunchError::End(error.to_string().trim_start_matches("error: ").trim().to_owned()))?;
     }
     if (start.row, start.col) == (goal.row, goal.col) {
-        return Err("--goal must differ from --start".to_owned());
+        return Err(LaunchError::SameEnds);
     }
     Ok(Some((cell(start), cell(goal))))
 }
 
 /// Opens the window, or says why not and exits.
 fn start(global: &AmazeingArgs, prepared: Prepared) {
-    let (maze, launch) = prepared.unwrap_or_else(|message| exit_with(&message));
+    let (maze, launch) = prepared.unwrap_or_else(|error| exit_with(&error.to_string()));
     let options = Options {
         maze,
         scheme: load_scheme(global.colors.as_deref()),
@@ -168,7 +220,7 @@ mod tests {
             ("amazeing build --rows 5 --cols 5 --start 1,1 --goal 1,1", "must differ"),
         ] {
             let ArgCommand::Build(args) = command(line) else { panic!("a build") };
-            assert!(prepare_build(args).unwrap_err().contains(wanted), "{line}");
+            assert!(prepare_build(args).unwrap_err().to_string().contains(wanted), "{line}");
         }
     }
 
@@ -198,14 +250,14 @@ mod tests {
             else {
                 continue;
             };
-            assert!(prepare_solve(args).unwrap_err().contains(wanted), "{line}");
+            assert!(prepare_solve(args).unwrap_err().to_string().contains(wanted), "{line}");
         }
         let many = "bfs,dfs,a-star,lee,swarm,dijkstra,tremaux,chain,pledge,flood-fill";
         let ArgCommand::Solve(args) = command(&format!("amazeing solve {file} --start 0,0 --goal 4,4 --solver {many}"))
         else {
             panic!("a solve");
         };
-        assert!(prepare_solve(args).unwrap_err().contains("at most"));
+        assert_eq!(prepare_solve(args).err(), Some(LaunchError::TooManySolvers));
 
         let solve = |options: &str| {
             let ArgCommand::Solve(args) = command(&format!("amazeing solve {file} --start 0,0 --goal 4,4 {options}"))
@@ -221,19 +273,15 @@ mod tests {
         assert_eq!(solve("--solver a-star,bfs").unwrap(), [Auto, Auto]);
         assert_eq!(solve("--solver a-star,a-star --heuristic dijkstra,landmarks").unwrap(), [Dijkstra, Landmarks]);
         assert_eq!(solve("--solver a-star,ida-star,bfs --heuristic hex").unwrap(), [Hex, Hex, Hex]);
-        assert!(solve("--solver a-star,a-star --heuristic hex").unwrap_err().contains("twice"));
-        assert!(
-            solve("--solver a-star --heuristic hex,auto")
-                .unwrap_err()
-                .contains("more heuristics")
-        );
+        assert!(matches!(solve("--solver a-star,a-star --heuristic hex"), Err(LaunchError::SolverTwice { .. })));
+        assert_eq!(solve("--solver a-star --heuristic hex,auto").err(), Some(LaunchError::ExtraHeuristics));
         // By place: bfs takes the first and ignores it, so a-star and ida-star get landmarks.
         let by_place = solve("--solver bfs,a-star,ida-star --heuristic hex,landmarks").unwrap();
         assert_eq!(by_place, [Hex, Landmarks, Landmarks]);
-        let twice = solve("--solver bfs,a-star,a-star --heuristic dijkstra,landmarks").unwrap_err();
-        assert!(twice.contains("same heuristic"), "{twice}");
-        let plain = solve("--solver bfs,bfs").unwrap_err();
-        assert!(plain.contains("twice") && !plain.contains("heuristic"), "{plain}");
+        let twice = solve("--solver bfs,a-star,a-star --heuristic dijkstra,landmarks").err();
+        assert!(matches!(twice, Some(LaunchError::SolverTwice { heuristic: true, .. })), "{twice:?}");
+        let plain = solve("--solver bfs,bfs").err();
+        assert!(matches!(plain, Some(LaunchError::SolverTwice { heuristic: false, .. })), "{plain:?}");
     }
 
     #[test]

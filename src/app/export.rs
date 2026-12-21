@@ -22,7 +22,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
     let scheme = load_scheme(global.colors.as_deref()).unwrap_or_default();
     let start = resolve_node(&maze, start, "--start").unwrap_or_else(|error| error.exit());
     let end = resolve_node(&maze, goal, "--goal").unwrap_or_else(|error| error.exit());
-    let format = Format::of(&args.output).unwrap_or_else(|error| exit_with(&error));
+    let format = Format::of(&args.output).unwrap_or_else(|error| exit_with(&error.to_string()));
     if !args.effects.is_empty() && format != Format::Gif {
         exit_with("--effects are drawn into a GIF; give a .gif --output");
     }
@@ -53,7 +53,7 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
             exit_with("there is no path from --start to --goal");
         }
         solve_gif(&args.output, &maze, start, end, &options(SolverKind::Bfs), &style)
-            .unwrap_or_else(|error| exit_with(&error));
+            .unwrap_or_else(|error| exit_with(&error.to_string()));
         return;
     }
     let path = match (start, end) {
@@ -85,8 +85,8 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
         let bytes = sheets(&[entry], Layout::of(&args.sheet));
         write_atomically(&args.output, |temporary| fs::write(temporary, &bytes))
     } else if format == Format::Png {
-        let mut painter =
-            Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM).unwrap_or_else(|error| exit_with(&error));
+        let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM)
+            .unwrap_or_else(|error| exit_with(&error.to_string()));
         painter = painter.with_stairs(&maze);
         if !args.no_seam_marks {
             painter = painter.with_seam_stubs(&maze);
@@ -139,6 +139,16 @@ fn options(solver: SolverKind) -> SolveOptions {
     }
 }
 
+/// An output file whose extension names no format; in English, as the command line is.
+#[derive(Debug, Clone, PartialEq)]
+struct UnknownFormat(String);
+
+impl std::fmt::Display for UnknownFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "cannot export '.{}' files; use .svg, .png, .gif or .pdf", self.0)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Format {
     Svg,
@@ -149,14 +159,14 @@ enum Format {
 
 impl Format {
     /// Chosen by the output file's extension; a file without one is SVG, as before.
-    fn of(path: &Path) -> Result<Self, String> {
+    fn of(path: &Path) -> Result<Self, UnknownFormat> {
         let extension = path.extension().map(|e| e.to_string_lossy().to_lowercase());
         match extension.as_deref() {
             None | Some("svg") => Ok(Self::Svg),
             Some("png") => Ok(Self::Png),
             Some("gif") => Ok(Self::Gif),
             Some("pdf") => Ok(Self::Pdf),
-            Some(other) => Err(format!("cannot export '.{other}' files; use .svg, .png, .gif or .pdf")),
+            Some(other) => Err(UnknownFormat(other.to_owned())),
         }
     }
 }
@@ -172,6 +182,6 @@ mod tests {
         {
             assert_eq!(Format::of(Path::new(name)), Ok(format), "{name}");
         }
-        assert!(Format::of(Path::new("a.jpg")).is_err());
+        assert_eq!(Format::of(Path::new("a.jpg")), Err(UnknownFormat("jpg".to_owned())));
     }
 }

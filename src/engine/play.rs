@@ -31,16 +31,16 @@ pub(crate) struct Play {
 
 impl Play {
     /// A game from `start` to `goal`; refused if either is closed or the goal cannot be reached.
-    pub(crate) fn new(maze: &Maze, start: Node, goal: Node) -> Result<Self, String> {
+    pub(crate) fn new(maze: &Maze, start: Node, goal: Node) -> Result<Self, super::PlayError> {
         let (start, goal) = (maze.own(start), maze.own(goal));
         if maze[start] != OPEN || maze[goal] != OPEN {
-            return Err("The start and the goal must be open cells.".to_owned());
+            return Err(super::PlayError::EndsNotOpen);
         }
         if start == goal {
-            return Err("The goal must differ from the start.".to_owned());
+            return Err(super::PlayError::SameEnds);
         }
-        let optimal = distances(maze, goal)[start.row * maze.cols() + start.col]
-            .ok_or("The goal cannot be reached from the start.")?;
+        let optimal =
+            distances(maze, goal)[start.row * maze.cols() + start.col].ok_or(super::PlayError::Unreachable)?;
         let centres = Centres::of(maze);
         let mut visited = vec![false; maze.rows() * maze.cols()];
         visited[start.row * maze.cols() + start.col] = true;
@@ -231,10 +231,10 @@ mod tests {
         let mut maze = ell();
         let f = NodeFactory::new(3, 3);
         let (start, goal) = (f.at(0, 0).unwrap(), f.at(2, 2).unwrap());
-        assert!(Play::new(&maze, start, f.at(1, 1).unwrap()).is_err());
-        assert!(Play::new(&maze, start, start).is_err());
+        assert_eq!(Play::new(&maze, start, f.at(1, 1).unwrap()).err(), Some(super::super::PlayError::EndsNotOpen));
+        assert_eq!(Play::new(&maze, start, start).err(), Some(super::super::PlayError::SameEnds));
         maze[f.at(1, 2).unwrap()] = BLOCK;
-        assert!(Play::new(&maze, start, goal).unwrap_err().contains("cannot be reached"));
+        assert_eq!(Play::new(&maze, start, goal).err(), Some(super::super::PlayError::Unreachable));
     }
 
     #[test]

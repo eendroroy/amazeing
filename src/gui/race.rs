@@ -1,6 +1,5 @@
 //! Several solvers on one maze, advanced in step.
 
-use super::text;
 use crate::cli::ColorScheme;
 use crate::engine::{LiveSolve, Mark, Progress, Selection, Share, SolveOptions, Solving, visit_order};
 use crate::gui::canvas::Canvas;
@@ -61,6 +60,15 @@ pub(super) struct Race {
     budget: f32,
 }
 
+/// Why a race cannot start; worded in `gui/errors.rs`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum RaceError {
+    /// Fewer or more solvers than a race has lanes for.
+    Lanes,
+    /// The source or the destination is not picked.
+    NeedsEnds,
+}
+
 impl Race {
     /// Starts `solvers`, each with its heuristic, from the picked source to the destination.
     pub(super) fn new(
@@ -69,12 +77,12 @@ impl Race {
         solvers: &[Contender],
         options: SolveOptions,
         scheme: &ColorScheme,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, RaceError> {
         if !(MIN_LANES..=MAX_LANES).contains(&solvers.len()) {
-            return Err(text::race_lanes(MIN_LANES, MAX_LANES));
+            return Err(RaceError::Lanes);
         }
         if selection.endpoints().is_none() {
-            return Err(text::race_needs_ends().to_owned());
+            return Err(RaceError::NeedsEnds);
         }
         let lanes = solvers
             .iter()
@@ -274,8 +282,9 @@ mod tests {
         let new = |selection: &Selection, count: usize| {
             Race::new(&maze, selection, &vec![Contender::from(SolverKind::Bfs); count], OPTIONS, &scheme)
         };
-        assert!(new(&selection, 1).is_err() && new(&selection, 10).is_err());
-        assert!(new(&Selection::default(), 2).is_err());
+        assert_eq!(new(&selection, 1).err(), Some(RaceError::Lanes));
+        assert_eq!(new(&selection, 10).err(), Some(RaceError::Lanes));
+        assert_eq!(new(&Selection::default(), 2).err(), Some(RaceError::NeedsEnds));
         assert!(new(&selection, 9).is_ok());
     }
 

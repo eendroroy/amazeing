@@ -86,7 +86,7 @@ impl App {
                 self.recorder.begin(sink);
                 self.prompts.notice = None;
             }
-            Err(error) => self.prompts.error = Some(error),
+            Err(error) => self.prompts.error = Some(error.to_string()),
         }
     }
 
@@ -194,7 +194,7 @@ impl App {
                 match dialog.save_file() {
                     Some(path) => match sink::keep(&file, &path) {
                         Ok(()) => self.prompts.notice = Some(text::video_saved(&path, &note)),
-                        Err(error) => self.prompts.error = Some(error),
+                        Err(error) => self.prompts.error = Some(error.to_string()),
                     },
                     None => {
                         let _ = std::fs::remove_file(&file);
@@ -204,7 +204,7 @@ impl App {
             }
             #[cfg(target_arch = "wasm32")]
             Ok(file) => self.prompts.notice = Some(text::video_downloaded(&file.display(), &note)),
-            Err(error) => self.prompts.error = Some(error),
+            Err(error) => self.prompts.error = Some(error.to_string()),
         }
     }
 
@@ -422,7 +422,7 @@ impl App {
         if self.recorder.settings != before {
             #[cfg(target_arch = "wasm32")]
             if let Err(error) = super::settings::store(&self.current_settings()) {
-                self.prompts.error = Some(error);
+                self.prompts.error = Some(error.to_string());
             }
         }
         ui.separator();

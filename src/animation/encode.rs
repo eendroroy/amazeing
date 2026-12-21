@@ -3,14 +3,18 @@
 use super::*;
 
 /// Writes `count + 1` frames: `draw(i)` for each group and then `draw(count)` held longer.
-pub(super) fn encode(path: &Path, count: usize, mut draw: impl FnMut(usize) -> RgbImage) -> Result<(), String> {
+pub(super) fn encode(path: &Path, count: usize, mut draw: impl FnMut(usize) -> RgbImage) -> Result<(), GifError> {
+    let fail = |error: &dyn std::fmt::Display| GifError::Write {
+        path: path.to_owned(),
+        error: error.to_string(),
+    };
     let mut encoded = || {
         let mut bytes = vec![];
         let mut previous: Option<RgbImage> = None;
         let mut first = Some(draw(0));
         let (width, height) = first.as_ref().map_or((0, 0), |image| (image.width(), image.height()));
-        let mut encoder = gif::Encoder::new(&mut bytes, side(width)?, side(height)?, &[]).map_err(io::Error::other)?;
-        encoder.set_repeat(gif::Repeat::Infinite).map_err(io::Error::other)?;
+        let mut encoder = gif::Encoder::new(&mut bytes, side(width)?, side(height)?, &[]).map_err(|e| fail(&e))?;
+        encoder.set_repeat(gif::Repeat::Infinite).map_err(|e| fail(&e))?;
         for index in 0..=count {
             let ms = if index == count { LAST_FRAME_MS } else { FRAME_MS };
             let image = first.take().unwrap_or_else(|| draw(index));
@@ -24,18 +28,18 @@ pub(super) fn encode(path: &Path, count: usize, mut draw: impl FnMut(usize) -> R
             (frame.left, frame.top) = (side(left)?, side(top)?);
             frame.dispose = gif::DisposalMethod::Keep;
             frame.delay = (ms / 10) as u16;
-            encoder.write_frame(&frame).map_err(io::Error::other)?;
+            encoder.write_frame(&frame).map_err(|e| fail(&e))?;
             previous = Some(image);
         }
         drop(encoder);
-        write_bytes(path, &bytes)
+        write_bytes(path, &bytes).map_err(|e| fail(&e))
     };
-    encoded().map_err(|error: io::Error| format!("could not write '{}': {error}", path.display()))
+    encoded()
 }
 
 /// A picture's side as a GIF holds it.
-pub(super) fn side(length: u32) -> io::Result<u16> {
-    u16::try_from(length).map_err(|_| io::Error::other(format!("a GIF is at most 65535 pixels a side, not {length}")))
+pub(super) fn side(length: u32) -> Result<u16, GifError> {
+    u16::try_from(length).map_err(|_| GifError::TooWide(length))
 }
 
 /// The box, as left, top, width and height, around every pixel where `after` differs from

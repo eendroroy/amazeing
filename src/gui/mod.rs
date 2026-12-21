@@ -124,7 +124,7 @@ pub(crate) fn accent_hex(scheme: &crate::cli::ColorScheme) -> u32 {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn run(options: Options) -> Result<(), String> {
+pub(crate) fn run(options: Options) -> Result<(), eframe::Error> {
     let stored = settings::path();
     let settings = stored.as_deref().map(settings::load).unwrap_or_default();
     let native = eframe::NativeOptions {
@@ -146,7 +146,6 @@ pub(crate) fn run(options: Options) -> Result<(), String> {
             Ok(Box::new(app))
         }),
     )
-    .map_err(|error| error.to_string())
 }
 
 #[cfg(not(target_arch = "wasm32"))]

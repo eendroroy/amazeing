@@ -27,7 +27,7 @@ pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    crate::web::download(path, bytes).map_err(io::Error::other)
+    crate::web::download(path, bytes).map_err(|error| io::Error::other(error.to_string()))
 }
 
 /// Writes to a temporary file next to `path`, then renames it into place, so a failed write

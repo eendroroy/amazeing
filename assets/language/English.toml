@@ -63,6 +63,12 @@ key_reset = "Stop and remove the run's traces (R)"
 # Session messages
 # Parts of a mask left out because they did not join the rest.
 mask_parts_dropped = "Left out {count} unconnected part(s) of the mask."
+mask_empty = "the mask image is empty"
+mask_no_cells = "the mask leaves no cells; the dark parts of the image form the maze"
+outline_no_text = "type some text for the outline"
+outline_too_long = "an outline takes at most {most} letters"
+outline_font = "the outline's font would not load: {error}"
+outline_no_letters = "the text has no letters the font can draw"
 no_path = "No path found."
 start_dropped = "A start could not be opened, so it was dropped."
 goal_moved = "The goal could not be opened, so the cell farthest from the start is the goal instead."
@@ -77,6 +83,7 @@ could_not_save = "could not save '{path}': {error}"
 could_not_save_image = "could not save the image: {error}"
 # A folder that could not be listed.
 could_not_list = "could not list '{folder}': {error}"
+could_not_encode_settings = "could not encode the settings: {error}"
 
 # Status row
 # The maze's shape and size.
@@ -139,6 +146,11 @@ exists_press_again = "'{path}' exists. Press again to overwrite it."
 # A file that could not be written.
 could_not_write = "could not write '{path}': {error}"
 writing_gif = "Writing the GIF…"
+picture_too_large = "the picture would be too large"
+picture_empty = "the picture would be empty; use a larger zoom"
+gif_not_remade = "this maze cannot be made again"
+gif_stopped = "the generation stopped without a maze"
+gif_too_wide = "a GIF is at most 65535 pixels a side, not {length}"
 wrapped_no_outline = "a wrapped grid takes no outline"
 floors_no_outline = "a grid of floors takes no outline"
 no_preset_folder = "No configuration folder is available for presets."
@@ -221,6 +233,9 @@ play_best_label = "Best"
 play_best = "{percent}% in {time}"
 play_new_best = "A new best for this maze."
 play_best_needs_code = "Only mazes with a maze code keep a best."
+play_ends_not_open = "The start and the goal must be open cells."
+play_same_ends = "The goal must differ from the start."
+play_unreachable = "The goal cannot be reached from the start."
 play_fog = "Fog"
 play_fog_hint = "See only where you have been and next to it (F)"
 # The keys while playing.
@@ -252,6 +267,8 @@ encoder_failed = "the video encoder failed: {error}"
 # A video that could not be saved.
 could_not_save_video = "could not save the video: {error}"
 browser_cannot_record = "this browser cannot record video"
+browser_refused_download = "the browser refused the download: {error}"
+browser_would_not_keep = "the browser would not keep the settings"
 # A browser recording that would not start.
 could_not_start_recording = "could not start recording: {error}"
 

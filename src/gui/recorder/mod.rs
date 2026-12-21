@@ -243,7 +243,24 @@ pub(super) struct Step {
 pub(super) type Captured = (Picture, f64);
 
 /// What a finished recording gives: a file to offer for saving, or why there is none.
-pub(super) type Finished = Result<PathBuf, String>;
+pub(super) type Finished = Result<PathBuf, RecordError>;
+
+/// Why a video was not recorded or kept; worded in `gui/errors.rs`.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::gui) enum RecordError {
+    /// The encoder failed.
+    #[cfg(not(target_arch = "wasm32"))]
+    Video(crate::video::VideoError),
+    /// The finished video could not be moved where the user chose.
+    #[cfg(not(target_arch = "wasm32"))]
+    Keep(String),
+    /// The browser would not start recording.
+    #[cfg(target_arch = "wasm32")]
+    Start(String),
+    /// The browser would not offer the video.
+    #[cfg(target_arch = "wasm32")]
+    Browser(crate::web::WebError),
+}
 
 /// The recorder's switch, settings and current recording.
 pub(super) struct Recorder {

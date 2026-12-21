@@ -159,10 +159,14 @@ rewrite the file.
   returns an error for the message row; `unwrap`/`expect` stay for invariants the program itself keeps.
   `src/gui/fuzz.rs` opens mangled files, codes and presets of every shape, seeded so a failure repeats; add a case
   there when a new input or setting is read.
-- **Errors are values.** Maze files (`FileError`), videos (`VideoError`) and presets (`PresetError`) return an
-  enum saying what went wrong; `src/gui/errors.rs` turns each into words through `text.rs`, so they show in the
+- **Errors are values.** What can fail returns an enum saying what went wrong: maze files (`FileError`), maze codes
+  (`CodeError`), grids, masks and outlines (`GridError`), games (`PlayError`), races (`RaceError`), pictures and GIFs
+  (`PictureError`, `GifError`), videos (`VideoError`, `RecordError`), presets (`PresetError`), saves (`SaveError`)
+  and the browser (`WebError`). `src/gui/errors.rs` turns each into words through `text.rs`, so they show in the
   language chosen. Tests match the variant, not the words. A new kind of failure is a new variant, a new key in
-  every `assets/language/*.toml`, and an arm in `errors.rs`.
+  every `assets/language/*.toml`, and an arm in `errors.rs`. Command-line mistakes (`LaunchError`, `SchemeError`,
+  export formats) name flags and stay in English, as clap's own do, so their enums word themselves; clap value
+  parsers keep `String`, which is clap's contract.
 - **Seeds.** A maze is whatever the generator draws from its seed. A change to a generator that reorders its random
   draws changes the maze behind every seed already used. Compare generated mazes for fixed seeds before and after any generator change.
   `Random` (`src/maze/random.rs`) is kept in the project rather than taken from `rand` for the same reason.

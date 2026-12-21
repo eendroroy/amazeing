@@ -134,7 +134,7 @@ impl App {
         if let Ok(saved) = self.snapshot.saved.1.try_recv() {
             match saved {
                 Ok(path) => self.prompts.notice = Some(text::saved(&path)),
-                Err(error) => self.prompts.error = Some(error),
+                Err(error) => self.prompts.error = Some(error.to_string()),
             }
         }
     }

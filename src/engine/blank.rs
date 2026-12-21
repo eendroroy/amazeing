@@ -1,3 +1,4 @@
+use super::GridError;
 use crate::geometry::{factory_for, perimeter_inset};
 use crate::maze::ammann_beenker::COLUMN as AMMANN_BEENKER_COLUMN;
 use crate::maze::circular::ring_cells;
@@ -47,7 +48,13 @@ pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) 
 
 /// An empty grid whose edges join as `wrap` says. A joined grid has no edge to leave out, so
 /// every cell is in it; one wrapped top to bottom keeps whole repeats of its shape's rows.
-pub(crate) fn wrapped_blank(shape: UnitShape, rows: usize, cols: usize, wrap: Wrap, zoom: f32) -> Result<Maze, String> {
+pub(crate) fn wrapped_blank(
+    shape: UnitShape,
+    rows: usize,
+    cols: usize,
+    wrap: Wrap,
+    zoom: f32,
+) -> Result<Maze, GridError> {
     let mut maze = blank_maze(shape, rows, cols, zoom);
     if wrap == Wrap::None {
         return Ok(maze);
@@ -60,7 +67,7 @@ pub(crate) fn wrapped_blank(shape: UnitShape, rows: usize, cols: usize, wrap: Wr
         }
     }
     if let Some(refusal) = wrap.refusal(shape, maze.rows(), maze.cols()) {
-        return Err(refusal);
+        return Err(GridError::Wrap(refusal));
     }
     for cell in maze.data.iter_mut().flatten() {
         if *cell == VOID {
@@ -120,12 +127,12 @@ pub(crate) fn stacked_blank(
     wrap: Wrap,
     floors: usize,
     zoom: f32,
-) -> Result<Maze, String> {
+) -> Result<Maze, GridError> {
     if floors <= 1 {
         return wrapped_blank(shape, rows, cols, wrap, zoom);
     }
     if let Some(refusal) = crate::maze::floors::refusal(shape, wrap, floors) {
-        return Err(refusal);
+        return Err(GridError::Floors(refusal));
     }
     let mut maze = wrapped_blank(shape, crate::maze::floors::stacked_rows(shape, rows, floors), cols, wrap, zoom)?;
     maze.set_floors(floors);
