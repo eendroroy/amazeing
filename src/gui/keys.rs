@@ -2,6 +2,27 @@
 
 use super::*;
 
+/// Something a key does to the app.
+type Act = fn(&mut App);
+
+/// The playback keys on Snake, and what each does to the snake.
+const SNAKE_KEYS: [(egui::Key, Act); 4] = [
+    (egui::Key::Space, App::toggle_snake_pause),
+    (egui::Key::Period, App::step_snake),
+    (egui::Key::Comma, App::step_snake_back),
+    (egui::Key::R, App::reset_snake),
+];
+
+/// Whether a key was pressed with no modifier.
+fn pressed(ui: &egui::Ui, key: egui::Key) -> bool {
+    ui.input(|i| i.key_pressed(key) && i.modifiers.is_none())
+}
+
+/// Whether a key was pressed with the command key.
+fn command(ui: &egui::Ui, key: egui::Key) -> bool {
+    ui.input(|i| i.key_pressed(key) && i.modifiers.command)
+}
+
 impl App {
     pub(super) fn shortcuts(&mut self, ui: &egui::Ui) {
         // Keys typed into a text field are not shortcuts.
@@ -13,113 +34,133 @@ impl App {
             self.play_keys(ui);
             return;
         }
-        let pressed = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.is_none());
-        let command = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.command);
-        if self.tab == Tab::Snake && pressed(egui::Key::Escape) {
+        if self.tab == Tab::Snake {
+            self.snake_keys(ui);
+        }
+        self.window_keys(ui);
+        // While a race is shown, the playback keys act on it.
+        if self.race.is_some() {
+            self.race_keys(ui);
+            return;
+        }
+        if self.watch_key(ui) {
+            return;
+        }
+        self.session_keys(ui);
+    }
+
+    /// Food, and the playback keys moving the snake unless a run started from a menu is going.
+    fn snake_keys(&mut self, ui: &egui::Ui) {
+        if pressed(ui, egui::Key::Escape) {
             self.clear_snake_food();
         }
-        if self.tab == Tab::Snake && pressed(egui::Key::F) {
+        if pressed(ui, egui::Key::F) {
             self.drop_random_food();
         }
-        // The playback keys move the snake on Snake, unless a run started from a menu is going.
-        if self.tab == Tab::Snake && !self.session.as_ref().is_some_and(Session::is_running) {
-            if pressed(egui::Key::Space) {
-                self.toggle_snake_pause();
-            }
-            if pressed(egui::Key::Period) {
-                self.step_snake();
-            }
-            if pressed(egui::Key::Comma) {
-                self.step_snake_back();
-            }
-            if pressed(egui::Key::R) {
-                self.reset_snake();
+        if !self.session.as_ref().is_some_and(Session::is_running) {
+            for (key, act) in SNAKE_KEYS {
+                if pressed(ui, key) {
+                    act(self);
+                }
             }
         }
-        if command(egui::Key::I) {
+    }
+
+    /// Saving, the tools and the view panel.
+    fn window_keys(&mut self, ui: &egui::Ui) {
+        if command(ui, egui::Key::I) {
             self.save_image(ui.ctx());
         }
-        if command(egui::Key::S) && self.session.as_ref().is_some_and(|s| !s.draft && !s.is_running()) {
+        if command(ui, egui::Key::S) && self.session.as_ref().is_some_and(|s| !s.draft && !s.is_running()) {
             self.save_or_ask();
         }
         for (tool, _, key) in self.tools() {
-            if pressed(key) {
+            if pressed(ui, key) {
                 self.tool = tool;
             }
         }
-        if pressed(egui::Key::V) {
+        if pressed(ui, egui::Key::V) {
             self.toggle_view();
         }
-        // While a race is shown, the playback keys act on it.
-        if let Some(race) = &mut self.race {
-            let running = race.is_running();
-            if pressed(egui::Key::Space) && running {
-                race.paused = !race.paused;
-            } else if pressed(egui::Key::Space) {
-                self.watch_solve();
-            }
-            if pressed(egui::Key::R) {
-                self.resolve();
-                self.stop_recording();
-            }
-            if pressed(egui::Key::Num0) && !self.view_locked() {
-                race_fit(self.race.as_mut());
-            }
-            return;
+    }
+
+    /// Pause, watch again, reset and fit, for a race.
+    fn race_keys(&mut self, ui: &egui::Ui) {
+        let Some(race) = &mut self.race else { return };
+        let running = race.is_running();
+        if pressed(ui, egui::Key::Space) && running {
+            race.paused = !race.paused;
+        } else if pressed(ui, egui::Key::Space) {
+            self.watch_solve();
         }
-        // Space watches, even before there is a maze.
-        if pressed(egui::Key::Space) && !self.session.as_ref().is_some_and(Session::is_running) {
-            match self.tab {
-                Tab::Build if self.build_refusal().is_none() => {
-                    self.request_unless_replaceable(ui.ctx(), Discard::Generate(true));
-                }
-                Tab::Build => {}
-                Tab::Solve => self.watch_solve(),
-                Tab::Snake => {}
-            }
-            return;
+        if pressed(ui, egui::Key::R) {
+            self.resolve();
+            self.stop_recording();
         }
+        if pressed(ui, egui::Key::Num0) && !self.view_locked() {
+            race_fit(self.race.as_mut());
+        }
+    }
+
+    /// Space watches, even before there is a maze; true when it did.
+    fn watch_key(&mut self, ui: &egui::Ui) -> bool {
+        if !pressed(ui, egui::Key::Space) || self.session.as_ref().is_some_and(Session::is_running) {
+            return false;
+        }
+        match self.tab {
+            Tab::Build if self.build_refusal().is_none() => {
+                self.request_unless_replaceable(ui.ctx(), Discard::Generate(true));
+            }
+            Tab::Build => {}
+            Tab::Solve => self.watch_solve(),
+            Tab::Snake => {}
+        }
+        true
+    }
+
+    /// Undo, fit, floors and the playback keys for the maze shown.
+    fn session_keys(&mut self, ui: &egui::Ui) {
         let redo = ui.input(|i| i.modifiers.shift);
         let locked = self.view_locked();
         // The lead-in holds the run; stepping would start it early.
         let held = matches!(self.recorder.phase(), recorder::Phase::LeadIn(_));
-        if pressed(egui::Key::R) {
+        if pressed(ui, egui::Key::R) {
             self.stop_recording();
         }
         let Some(session) = &mut self.session else { return };
-        if command(egui::Key::Z) {
+        if command(ui, egui::Key::Z) {
             if redo {
                 session.redo();
             } else {
                 session.undo();
             }
         }
-        if pressed(egui::Key::Num0) && !locked {
+        if pressed(ui, egui::Key::Num0) && !locked {
             session.canvas.fit();
         }
         // One floor at a time, up the stack and back to all of them.
         let floors = session.canvas.maze.floors();
         if floors > 1 && !locked {
             let shown = session.canvas.floor();
-            if pressed(egui::Key::PageDown) {
+            if pressed(ui, egui::Key::PageDown) {
                 session
                     .canvas
                     .show_floor(Some(shown.map_or(0, |floor| (floor + 1).min(floors - 1))));
             }
-            if pressed(egui::Key::PageUp) {
+            if pressed(ui, egui::Key::PageUp) {
                 session.canvas.show_floor(shown.and_then(|floor| floor.checked_sub(1)));
             }
         }
-        if pressed(egui::Key::R) {
+        if pressed(ui, egui::Key::R) {
             session.stop();
         }
-        if pressed(egui::Key::Period) && !held {
+        if pressed(ui, egui::Key::Period) && !held {
             session.step();
         }
-        if pressed(egui::Key::Comma) && !held {
+        if pressed(ui, egui::Key::Comma) && !held {
             session.step_back();
         }
-        if pressed(egui::Key::Space) {
+        if pressed(ui, egui::Key::Space) {
             session.toggle_pause();
         }
     }
