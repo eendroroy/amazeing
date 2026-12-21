@@ -55,6 +55,13 @@ presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs
   `sink_native.rs` and `sink_web.rs` (encoding) and `tests.rs`.
 
 A method shared across a folder's files is `pub(super)`; one used elsewhere in `gui` is `pub(in crate::gui)`.
+Shared pieces have one home; reuse them rather than write another:
+
+- Colour maths (WCAG luminance and contrast, OKLab, distance) is in `src/cli/colors.rs`; `look::packed` and
+  `canvas::color` turn an egui colour into `0xRRGGBB` and back.
+- Widgets are in `look.rs`: `drop_down` (a drop-down of values), `segmented`, `icon_button`. Shape, generator and solver
+  pickers, grouped as the catalog groups them, are in `pickers.rs`.
+- Generators and solvers, their groups, limits and what they use, are rows in `src/engine/catalog.rs`.
 `src/animation/` is split too: `mod.rs` (GIF effects and the GIF kinds), `lane.rs` (one maze's run as frames),
 `encode.rs` (writing frames) and `tests.rs`.
 
