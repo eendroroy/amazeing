@@ -1,8 +1,7 @@
 name: Release
 
-# Started by hand only. Builds the app for Linux, macOS and Windows from a version tag and keeps the files, with that
-# version's CHANGELOG section as notes.md, as the run's artifacts. It never touches GitHub releases: download the
-# artifacts and make the release by hand.
+# Started by hand only. Builds the app for Linux, macOS and Windows from a version tag and attaches the files to a
+# draft GitHub release whose notes are that version's CHANGELOG section. Publish the draft on GitHub after a look.
 on:
   workflow_dispatch:
     inputs:
@@ -120,3 +119,26 @@ jobs:
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: Package for crates.io without uploading
         run: cargo publish --dry-run
+
+  release:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch the builds and notes
+        uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Draft the release, or update its files
+        run: |
+          mapfile -t files < <(find out -type f ! -name notes.md)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --draft --verify-tag --title "$TAG" --notes-file out/notes/notes.md
+          fi

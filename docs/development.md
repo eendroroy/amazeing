@@ -205,12 +205,11 @@ A `.maze` file is the shape's name on the first line, then one line of cell valu
 4. Start the Release workflow (`.github/workflows/release.yml`) by hand on GitHub. Leave **tag** blank to use the
    version in `Cargo.toml`. It stops if the tag is missing, `Cargo.toml` at the tag names another version, or the
    CHANGELOG has no `## <version>` section. It builds a Linux `.tar.gz`, a macOS `.dmg` (with `make-dmg.sh`) and a
-   Windows `.zip`, and keeps them as the run's artifacts with `notes.md`, that CHANGELOG section. It does not touch
-   GitHub releases. Tick **publish_dry_run** to also run `cargo publish --dry-run`.
-5. Download the run's artifacts, then make the release on GitHub by hand: pick the tag, paste `notes.md` as the
-   notes, and attach the three files.
-6. macOS by hand: `./make-dmg.sh` builds `target/dmg/Amazeing-VERSION.dmg`, signed ad hoc and not notarized. It draws
+   Windows `.zip`, and attaches them to a **draft** release whose notes are that CHANGELOG section. If the release
+   already exists, its files are replaced. Tick **publish_dry_run** to also run `cargo publish --dry-run`. Check the
+   draft, then publish it on GitHub.
+5. macOS by hand: `./make-dmg.sh` builds `target/dmg/Amazeing-VERSION.dmg`, signed ad hoc and not notarized. It draws
    the icon from `contrib/image/icon.svg` with `rsvg-convert` (`brew install librsvg`); set `ICON` to a 1024×1024 PNG
    to use another.
-7. Browser: start the Pages workflow (`.github/workflows/pages.yml`) by hand on GitHub; it publishes the app under
+6. Browser: start the Pages workflow (`.github/workflows/pages.yml`) by hand on GitHub; it publishes the app under
    `/app/`.
