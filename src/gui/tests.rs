@@ -1,3 +1,4 @@
+use super::frame::effect_advance;
 use super::*;
 use crate::engine::SolverKind;
 use crate::maze::OPEN;

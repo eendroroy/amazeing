@@ -1,0 +1,168 @@
+//! Drawing the snake and the gliding player.
+
+use super::*;
+
+impl Canvas {
+    /// The snake and its food a point bigger than their cells, drawn over their neighbours: the body, then the food,
+    /// then the head on top; each from its cell as drawn, so the effects still show.
+    pub(super) fn draw_snake(&self, painter: &egui::Painter, mesh: &Mesh, origin: Pos2) {
+        let (Some(world), Some(shown)) = (&self.world, &self.mesh) else { return };
+        let gliding = self.glide.is_some();
+        let layer = |mark: &Option<Mark>| match mark {
+            Some(Mark::SnakeBody(_)) if !gliding => Some(0),
+            Some(Mark::Food(_)) if !gliding => Some(1),
+            Some(Mark::SnakeHead) if !gliding => Some(2),
+            _ => None,
+        };
+        let mut cells: Vec<(usize, u8)> = (self.marks.iter().enumerate())
+            .filter_map(|(index, mark)| Some((index, layer(mark)?)))
+            .collect();
+        cells.sort_by_key(|&(_, layer)| layer);
+        let grow = 1.0;
+        for (index, _) in cells {
+            let (start, count) = shown.spot(world, index);
+            let Some(cell) = mesh.vertices.get(start as usize..(start + count) as usize) else {
+                continue;
+            };
+            if cell.len() < 3 {
+                continue;
+            }
+            let points: Vec<Pos2> = cell.iter().map(|vertex| vertex.pos).collect();
+            let centre = points.iter().fold(Vec2::ZERO, |sum, p| sum + p.to_vec2()) / points.len() as f32;
+            let centre = centre.to_pos2();
+            // How far the nearest side is from the middle: moving every corner by grow / inradius of the way
+            // moves each side about a point.
+            let inradius = points
+                .iter()
+                .zip(points.iter().cycle().skip(1))
+                .map(|(&a, &b)| {
+                    let side = b - a;
+                    ((centre - a).x * side.y - (centre - a).y * side.x).abs() / side.length().max(f32::EPSILON)
+                })
+                .fold(f32::INFINITY, f32::min);
+            if !inradius.is_finite() || inradius <= 1.0 {
+                continue;
+            }
+            let factor = (inradius + grow) / inradius;
+            let moved: Vec<Pos2> = points.iter().map(|&p| centre + (p - centre) * factor).collect();
+            painter.add(Shape::convex_polygon(moved, cell[0].color, egui::Stroke::NONE));
+        }
+        if let Some(glide) = &self.glide {
+            self.draw_glide(painter, glide, origin);
+        }
+    }
+
+    /// The snake as one rounded body riding its own track at a steady pace: each part slides along the line from
+    /// where it was to where it is, and the body bends only at the cells it passes through, so it never cuts a
+    /// corner or wobbles. The head's colour turns to the body's along it, thinning to the tail; parts that jump,
+    /// across a wrapped edge or a shortcut, do not slide.
+    pub(super) fn draw_glide(&self, painter: &egui::Painter, glide: &Glide, origin: Pos2) {
+        let cols = self.maze.cols();
+        let size = self.cell_size * self.view.scale;
+        let jump = size * 1.6;
+        let centre = |node: &Node| {
+            let at = self.centres.get(node.row * cols + node.col)?;
+            Some(self.to_screen(origin, *at))
+        };
+        let t = glide.along.clamp(0.0, 1.0);
+        // Each point with how far down the body it is, in parts; none where the body breaks.
+        let mut points: Vec<Option<(Pos2, f32)>> = vec![];
+        for (at, node) in glide.body.iter().enumerate() {
+            let Some(now) = centre(node) else {
+                points.push(None);
+                continue;
+            };
+            let was = glide.before.get(at).or(glide.before.last()).and_then(centre);
+            let slides = was.filter(|was| was.distance(now) <= jump);
+            points.push(Some((slides.map_or(now, |was| was.lerp(now, t)), at as f32)));
+            // The cell it came from is where the track bends on the way to the next part.
+            let next = glide.body.get(at + 1).and_then(centre);
+            if let (Some(was), Some(next)) = (slides, next)
+                && was.distance(next) <= jump
+                && t < 1.0
+            {
+                points.push(Some((was, at as f32 + t)));
+            }
+        }
+        // The food as round pieces under the snake, with a shine, out-of-reach food faded as on its cell.
+        for (index, mark) in self.marks.iter().enumerate() {
+            let Some(mark @ Mark::Food(_)) = *mark else { continue };
+            let Some(&at) = self.centres.get(index) else { continue };
+            let (at, r) = (self.to_screen(origin, at), size * 0.52);
+            let paint = fill(&self.scheme, OPEN, Some(mark));
+            painter.circle_filled(at, r, paint);
+            painter.circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, mix(paint, Color32::WHITE, 0.55));
+        }
+        let last = glide.body.len().saturating_sub(1).max(1) as f32;
+        let (head, body, tail) =
+            (self.scheme.color_snake_head, self.scheme.color_snake_body, self.scheme.color_snake_tail);
+        // The head is its own colour; behind it the body fades from its colour to the tail's.
+        let colour = |at: f32| {
+            if at < 0.5 {
+                color(head)
+            } else {
+                let along = ((at - 1.0).max(0.0) / (last - 1.0).max(1.0)).min(1.0);
+                color(blend(body, tail, (along * 255.0) as u8))
+            }
+        };
+        let radius = |at: f32| size * (0.42 - 0.12 * at.min(last) / last);
+        let mut tube = Mesh::default();
+        for at in (0..points.len()).rev() {
+            let Some((a, ua)) = points[at] else { continue };
+            painter.circle_filled(a, radius(ua), colour(ua));
+            let Some((b, ub)) = points.get(at + 1).copied().flatten() else {
+                continue;
+            };
+            let along = b - a;
+            if along.length() > jump || along.length() < f32::EPSILON {
+                continue;
+            }
+            let side = along.normalized().rot90();
+            let base = tube.vertices.len() as u32;
+            let (ra, rb) = (radius(ua), radius(ub));
+            tube.colored_vertex(a + side * ra, colour(ua));
+            tube.colored_vertex(a - side * ra, colour(ua));
+            tube.colored_vertex(b - side * rb, colour(ub));
+            tube.colored_vertex(b + side * rb, colour(ub));
+            tube.add_triangle(base, base + 1, base + 2);
+            tube.add_triangle(base, base + 2, base + 3);
+        }
+        painter.add(Shape::mesh(tube));
+        // The head a little bigger, over the body, with eyes looking where it goes.
+        let Some(Some((front, _))) = points.first() else { return };
+        let r = size * 0.48;
+        painter.circle_filled(*front, r, colour(0.0));
+        let toward = glide
+            .body
+            .first()
+            .and_then(centre)
+            .zip(glide.before.first().and_then(centre))
+            .map(|(now, was)| now - was)
+            .filter(|step| step.length() > f32::EPSILON && step.length() <= jump)
+            .or_else(|| points.get(1).copied().flatten().map(|(next, _)| *front - next))
+            .filter(|step| step.length() > f32::EPSILON);
+        if let Some(toward) = toward {
+            let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
+            for eye in [-1.0, 1.0] {
+                painter.circle_filled(
+                    *front + ahead * r * 0.35 + side * eye * r * 0.45,
+                    r * 0.18,
+                    color(self.scheme.color_bg),
+                );
+            }
+        }
+    }
+
+    /// Draws the snake gliding, or on its cells when given none; the cells it is on are recoloured when that changes.
+    pub(in crate::gui) fn set_glide(&mut self, glide: Option<Glide>) {
+        let changed = self.glide.is_some() != glide.is_some();
+        self.glide = glide;
+        if changed {
+            let snake = (self.marks.iter().enumerate())
+                .filter(|(_, mark)| matches!(mark, Some(Mark::SnakeHead | Mark::SnakeBody(_) | Mark::Food(_))))
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>();
+            self.repaint(snake);
+        }
+    }
+}

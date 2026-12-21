@@ -1,0 +1,475 @@
+//! One frame of the window: the panels, the canvas, and what clicks and keys on it do; effects that keep it moving.
+
+use super::*;
+
+impl App {
+    /// One frame of the whole window.
+    pub(super) fn frame(&mut self, ui: &mut egui::Ui) {
+        self.fill_start_grid(ui.ctx());
+        self.tick_play(ui.input(|i| i.time));
+        self.tick_snake(ui.ctx(), ui.input(|i| i.time));
+        if self.game.as_ref().is_some_and(|game| !game.play.won()) {
+            // The clock shows whole seconds.
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+        }
+        // A refusal made while a build was watched is stale once it ends.
+        if self.prompts.error.as_deref() == Some(text::locked()) && !self.build_watched() {
+            self.prompts.error = None;
+        }
+        // Panels follow the maze: light ones around a light scheme, dark ones otherwise.
+        let theme = if self.style.scheme.is_light() {
+            egui::Theme::Light
+        } else {
+            egui::Theme::Dark
+        };
+        if ui.ctx().theme() != theme {
+            ui.ctx().set_theme(theme);
+        }
+        let screen = ui.max_rect();
+        let layout = Layout::of(screen.size());
+        let narrow = layout == Layout::Portrait;
+        look::dress(ui.ctx(), &self.style.scheme, layout.compact());
+        self.style.keyboard_focus = ui.input(|input| {
+            input
+                .events
+                .iter()
+                .fold(self.style.keyboard_focus, |by_keyboard, event| match event {
+                    egui::Event::Key {
+                        key: egui::Key::Tab,
+                        pressed: true,
+                        ..
+                    } => true,
+                    egui::Event::PointerButton { pressed: true, .. } | egui::Event::Touch { .. } => false,
+                    _ => by_keyboard,
+                })
+        });
+        look::ring_focus(ui.ctx(), &self.style.scheme, self.style.keyboard_focus);
+        self.take_dropped_file(ui.ctx());
+        if let Some(size) = ui.input(|i| i.viewport().inner_rect.map(|rect| rect.size())) {
+            self.settings.set_window([size.x, size.y]);
+        }
+        self.snapshot.pixels_per_point = ui.ctx().pixels_per_point();
+        // Closing while recording stops the recording first, so it can be saved.
+        if ui.input(|i| i.viewport().close_requested()) && self.recorder.is_busy() {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.stop_recording();
+        }
+        if ui.input(|i| i.viewport().close_requested())
+            && !self.prompts.close_confirmed
+            && self.session.as_ref().is_some_and(|session| session.unsaved)
+        {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.prompts.confirm = Some(Discard::Close);
+        }
+        // A GIF being written has no input to wake the window with.
+        if self.prompts.notice.as_deref() == Some(text::writing_gif()) {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+        }
+        if let Ok(saved) = self.snapshot.saved.1.try_recv() {
+            match saved {
+                Ok(path) => self.prompts.notice = Some(text::saved(&path)),
+                Err(error) => self.prompts.error = Some(error),
+            }
+        }
+        if self.prompts.confirm.is_none() && !self.recorder.asking_abort {
+            self.recording_keys(ui);
+            self.shortcuts(ui);
+        }
+        // Before the run moves, so a run that has just started waits through the lead-in.
+        self.record(ui.ctx());
+
+        let options = self.forms.solve.options();
+        let frozen = self.frozen();
+        let shown = self.effects_shown();
+        let glide = self.snake_glide(ui.input(|i| i.time));
+        if let Some(session) = &mut self.session {
+            // A long pause between frames must not turn into a burst of steps.
+            let elapsed = ui.input(|i| i.stable_dt).min(0.1);
+            let before = session.view.steps;
+            if session.is_running() && !session.is_paused() {
+                session.view.watched += elapsed;
+            }
+            session.canvas.set_clocks(self.run_time, self.motion_time);
+            // The passages step back a little on Snake, so the snake and its food stand out.
+            session.canvas.set_dim(if self.tab == Tab::Snake { SNAKE_DIM } else { 0.0 });
+            // On Snake the snake glides between cells rather than jumping.
+            let glide = glide.filter(|_| !session.is_running());
+            session.canvas.set_glide(glide);
+            session.tick(self.forms.speed * elapsed, options);
+            if let Some(race) = &mut self.race {
+                race.set_clocks(self.run_time, self.motion_time);
+                race.tick(self.forms.speed * elapsed, &session.selection);
+            }
+            let advance = effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
+            self.run_time += advance;
+            // What moves keeps going while the run is paused.
+            self.motion_time += elapsed;
+            if frozen {
+                let since = self.motion_time - *self.paused_at.get_or_insert(self.motion_time);
+                // For a while after pausing, the newest cell keeps pulsing.
+                if since < lighting::PAUSED_PULSE_SECONDS && shown.any() {
+                    let (ripple, pop) = (shown.ripple, shown.along.pop);
+                    if let Some(cell) = session.focus().filter(|_| session.is_running()) {
+                        session.canvas.pulse_at(cell, ripple, pop);
+                    }
+                    if let Some(race) = &mut self.race {
+                        race.pulse_heads(ripple, pop);
+                    }
+                }
+            } else {
+                self.paused_at = None;
+            }
+            // On Snake the light follows the snake's head; there is no band along a route.
+            let snake = self
+                .snake
+                .run
+                .as_ref()
+                .filter(|_| self.tab == Tab::Snake && !session.is_running());
+            let focus = if let Some(run) = snake {
+                session.canvas.set_flow(&[]);
+                (run.snake.moving() && shown.any()).then_some(run.snake.head())
+            } else {
+                session.follow_route();
+                session.canvas.advance_flow(elapsed, self.forms.speed);
+                session.focus().filter(|_| session.is_running() && shown.any())
+            };
+            self.fade.follow(focus, session.is_solving() || snake.is_some(), elapsed);
+            if let Some(race) = &mut self.race {
+                race.follow_lights(shown.any(), elapsed);
+            }
+        }
+
+        self.style.narrow = narrow;
+        self.style.layout = layout;
+        egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
+        if narrow {
+            // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
+            // open over the maze.
+            egui::Panel::bottom("sheet").resizable(false).show(ui, |ui| self.sheet(ui));
+        } else if layout == Layout::Landscape {
+            // A drawer at the side holds the tabs, the settings and the main buttons.
+            egui::Panel::left("drawer")
+                .default_size(SIDE_WIDTH)
+                .resizable(false)
+                .show(ui, |ui| self.drawer(ui));
+        } else {
+            let mut open = self.style.view_open;
+            egui::Panel::right("view")
+                .default_size(view_panel::VIEW_WIDTH)
+                .size_range(200.0..=360.0)
+                .resizable(!self.view_locked())
+                .show_collapsible(ui, &mut open, |ui| {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink(false)
+                        .show(ui, |ui| self.view_sections(ui));
+                });
+            // Dragging the panel's edge can close it, or open it again.
+            if open != self.style.view_open && !self.view_locked() {
+                self.toggle_view();
+            }
+        }
+        // Added after the view panel and before the side panel, the tool row and the bottom bar
+        // reach the window's left edge, with the side panel between them.
+        // On a phone on its side the tools share the top row with the menu.
+        if layout != Layout::Landscape {
+            egui::Panel::top("tool row").resizable(false).show(ui, |ui| {
+                // A narrow screen keeps the row for the tools and has the tabs in its sheet.
+                if self.style.narrow {
+                    ui.horizontal(|ui| self.tool_strip(ui));
+                } else {
+                    ui.horizontal(|ui| {
+                        self.tab_row(ui, false);
+                        // The tool groups at the right end, pushed over by their width in the frame before.
+                        let id = egui::Id::unique("tool groups width");
+                        let width: f32 = ui.ctx().data(|data| data.get_temp(id)).unwrap_or(0.0);
+                        ui.add_space((ui.available_width() - width).max(0.0));
+                        let left = ui.cursor().min.x;
+                        self.tool_strip(ui);
+                        let used = ui.min_rect().right() - left;
+                        if (used - width).abs() > 0.5 {
+                            ui.ctx().data_mut(|data| data.insert_temp(id, used));
+                            ui.ctx().request_repaint();
+                        }
+                    });
+                }
+            });
+        }
+
+        // The bottom bar's room is kept here, so that it reaches the window's left edge under the side
+        // panel, but its controls are made after the side panel and the canvas, so the Tab key reaches
+        // them in reading order: the tools, the side panel, the canvas, then the bar.
+        let bar_height_id = egui::Id::unique("bottom bar height");
+        let bar_height: f32 = ui
+            .ctx()
+            .data(|data| data.get_temp(bar_height_id))
+            .unwrap_or(2.0 * ui.spacing().interact_size.y + ui.spacing().item_spacing.y);
+        let mut bar = egui::Rect::NOTHING;
+        egui::Panel::bottom("bottom")
+            .resizable(false)
+            .exact_size(bar_height + 2.0 * ui.spacing().window_margin.top as f32)
+            .show(ui, |ui| bar = ui.max_rect());
+        if layout == Layout::Desktop {
+            egui::Panel::left("side")
+                .default_size(SIDE_WIDTH)
+                .resizable(!self.view_locked())
+                .show(ui, |ui| self.side_panel(ui));
+        }
+
+        let (effects, light) = self.lighting();
+        let view = canvas::View {
+            perimeter: self.style.show_perimeter,
+            seam_marks: self.style.seam_marks,
+            thin_walls: self.style.thin_walls,
+            walls_only: self.style.walls_only,
+            draft: self.session.as_ref().is_some_and(|session| session.draft),
+            wall_width: self.style.wall_width,
+            painting: self.drags_cells(),
+            locked: self.view_locked(),
+            swipes: self.game.is_some() && self.style.layout.compact(),
+            // The canvas keeps the video's margin only while the recorder is on.
+            margin: self.recorder.on.then_some(self.recorder.settings.margin),
+            effects,
+            light,
+            // The snake and its food stand in for the start and goal on Snake.
+            pins: (self.tab != Tab::Snake)
+                .then(|| self.session.as_ref().map(Session::pins))
+                .flatten()
+                .unwrap_or_default(),
+        };
+        let mut pointed = canvas::Pointed::default();
+        let over = ui.available_rect_before_wrap();
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ui, |ui| match &mut self.session {
+                _ if self.race.is_some() => {
+                    self.snapshot.area = ui.available_rect_before_wrap();
+                    pointed = self.show_race(ui, &view);
+                }
+                Some(session) => {
+                    self.snapshot.area = ui.available_rect_before_wrap();
+                    pointed = session.canvas.show(ui, &view);
+                }
+                None => {
+                    ui.painter()
+                        .rect_filled(ui.max_rect(), 0.0, canvas::color(self.style.scheme.color_bg));
+                    ui.centered_and_justified(|ui| ui.label(text::no_maze_yet()));
+                }
+            });
+        let mut bar_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(bar)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        // The status row is filled after the canvas has reported the hovered cell.
+        let status = Some(self.bottom_bar(&mut bar_ui, layout));
+        let used = bar_ui.min_rect().height();
+        if (used - bar_height).abs() > 0.5 {
+            ui.ctx().data_mut(|data| data.insert_temp(bar_height_id, used));
+            ui.ctx().request_repaint();
+        }
+        if narrow {
+            self.sheet_settings(ui.ctx(), over);
+        }
+
+        for &angle in &pointed.swiped {
+            self.play_swipe(angle);
+        }
+        if let Some(cell) = pointed.clicked
+            && !view.painting
+        {
+            let shift = ui.input(|i| i.modifiers.shift);
+            match self.tool {
+                _ if self.tab == Tab::Snake => self.snake_click(cell),
+                _ if self.game.is_some() => self.play_click(cell),
+                Tool::Start => self.pick_end(cell, shift),
+                Tool::Goal => self.pick_end(cell, true),
+                _ => {}
+            }
+            ui.ctx().request_repaint();
+        }
+
+        // Holding F drags the source, or with Shift the destination, along with the pointer.
+        if self.tab == Tab::Solve
+            && self.game.is_none()
+            && !ui.ctx().egui_wants_keyboard_input()
+            && ui.input(|i| i.key_down(egui::Key::F))
+            && let Some(cell) = pointed.hovered
+        {
+            let goal = ui.input(|i| i.modifiers.shift);
+            if self.picked(goal).is_none_or(|node| (node.row, node.col) != cell) {
+                self.pick_end(cell, goal);
+                ui.ctx().request_repaint();
+            }
+        }
+
+        if let Some(session) = &mut self.session
+            && view.painting
+        {
+            let shift = ui.input(|i| i.modifiers.shift);
+            if !pointed.painted.is_empty() {
+                session.draw_by_hand();
+            }
+            for &(row, col) in &pointed.painted {
+                let present = session.canvas.maze.data[row][col];
+                if let Some((value, terrain)) = self.tool.paint(present, shift) {
+                    session.paint((row, col), value, terrain);
+                }
+            }
+            if pointed.stroke_cancelled {
+                session.cancel_stroke();
+            } else if pointed.stroke_ended {
+                session.end_stroke();
+            }
+            if !pointed.painted.is_empty() {
+                ui.ctx().request_repaint();
+            }
+        }
+
+        self.recording_border(ui.ctx(), ui.visuals().panel_fill);
+        self.windows(ui.ctx());
+        self.confirm_dialog(ui.ctx());
+        self.abort_dialog(ui.ctx());
+        self.code_dialog(ui.ctx());
+
+        if let Some(rect) = status {
+            let stats = self.session.as_mut().and_then(Session::maze_stats);
+            let difficulty = self.session.as_mut().and_then(Session::maze_difficulty);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+                self.status_row(ui, pointed.hovered, stats, difficulty)
+            });
+        }
+        if self.race.as_ref().is_some_and(|race| race.is_running() && !race.paused) {
+            ui.ctx().request_repaint();
+        }
+        // While a run is paused the maze holds still: new frames only while something moves.
+        let lit = view.light.is_some() || self.race.as_ref().is_some_and(Race::is_lit);
+        let settling = self.session.as_ref().is_some_and(|session| session.canvas.is_settling());
+        let moving = self.frozen() && self.moving(&view.effects);
+        if (lit && (!self.frozen() || moving)) || settling || self.session.as_ref().is_some_and(Session::is_busy) {
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// The effects to show this frame, and where their light is. While a run is watched every
+    /// chosen effect follows its newest cell, Reveal, Frontier and Beacon only in a solve; once it has ended only Flow
+    /// goes on, along the route found, for as long as the route shows.
+    pub(super) fn lighting(&self) -> (lighting::EffectOptions, Option<Light>) {
+        let (time, motion, breath) = (self.run_time, self.motion_time, self.breath());
+        let strength = self.style.effect_strength;
+        let chosen = self.effects_shown();
+        let Some(session) = &self.session else {
+            return (Effects::default().options(strength), None);
+        };
+        let finale = session.view.finale.filter(|finale| chosen.ripple && finale.running(motion));
+        let light = |cell, fade| Light {
+            cell,
+            time,
+            motion,
+            accent: look::accent(&self.style.scheme),
+            trail: (self.tab == Tab::Snake).then(|| canvas::color(self.style.scheme.color_snake_body)),
+            background: canvas::color(self.style.scheme.color_bg),
+            finale,
+            fade,
+            breath,
+        };
+        // On Snake the light goes with the head.
+        if self.tab == Tab::Snake
+            && !session.is_running()
+            && let Some(run) = &self.snake.run
+        {
+            let effects = chosen.for_snake();
+            if !effects.any() {
+                return (Effects::default().options(strength), None);
+            }
+            return (effects.options(strength), Some(light(run.snake.head(), self.fade.level)));
+        }
+        if session.is_running()
+            && chosen.any()
+            && let Some(cell) = session.focus()
+        {
+            let effects = if session.is_solving() { chosen } else { chosen.for_build() };
+            return (effects.options(strength), Some(light(cell, self.fade.level)));
+        }
+        // A run just ended: its effects go around its last newest cell, while the band along the
+        // route and the ripples go on in their own time.
+        if chosen.any()
+            && let Some(cell) = self.fade.fading()
+        {
+            let mut effects = if self.fade.solving { chosen } else { chosen.for_build() };
+            if !session.canvas.is_marked() {
+                effects = effects.without_reveal();
+            }
+            return (effects.options(strength), Some(light(cell, self.fade.level)));
+        }
+        let after = chosen.after_the_run();
+        let route_end = session.flow_route().last().copied();
+        let flowing = after.along.flow && route_end.is_some();
+        let flooding = after.along.flow && session.canvas.is_flooding();
+        let cell = route_end.or_else(|| session.canvas.node(0, 0));
+        match cell {
+            // The band along the route runs for as long as the route shows; a build's flood lasts
+            // while its cells settle.
+            Some(cell) if flowing || flooding || finale.is_some() => (after.options(strength), Some(light(cell, 1.0))),
+            _ => (Effects::default().options(strength), None),
+        }
+    }
+
+    /// The bottom bar's controls, and where the status row goes: on a phone the playback and status
+    /// rows; otherwise the main buttons at the left end, as wide as the side panel, beside them.
+    pub(super) fn bottom_bar(&mut self, ui: &mut egui::Ui, layout: Layout) -> egui::Rect {
+        if layout.compact() {
+            return self.bottom_rows(ui);
+        }
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(SIDE_WIDTH - 16.0, 2.0 * ui.spacing().interact_size.y),
+                egui::Layout::top_down(egui::Align::Min).with_main_align(egui::Align::Center),
+                |ui| self.tab_actions(ui),
+            );
+            ui.separator();
+            ui.vertical(|ui| self.bottom_rows(ui)).inner
+        })
+        .inner
+    }
+
+    /// The effects drawn.
+    pub(super) fn effects_shown(&self) -> Effects {
+        self.style.effects.shown()
+    }
+
+    /// Whether something drawn moves on its own while a run is paused, with `effects`: a fade
+    /// still coming in or going, the burst crossing, or what [`canvas::Canvas::is_moving`] counts.
+    pub(super) fn moving(&self, effects: &lighting::EffectOptions) -> bool {
+        let motion = self.motion_time;
+        let shown = effects.effects;
+        let pulsing = (shown.torch || shown.ripple || shown.along.pop)
+            && self.paused_at.is_some_and(|at| motion - at < lighting::PAUSED_PULSE_SECONDS);
+        let fading = (0.0..1.0).contains(&self.fade.level) && self.fade.fading().is_some();
+        let session = self.session.as_ref().is_some_and(|session| {
+            session.canvas.is_moving(effects, motion) || session.view.finale.is_some_and(|f| f.running(motion))
+        });
+        pulsing || fading || session || self.race.as_ref().is_some_and(|race| race.is_moving(effects, motion))
+    }
+
+    /// How strongly the torch shows: it breathes for a while after a run is paused.
+    pub(super) fn breath(&self) -> f32 {
+        self.paused_at.map_or(1.0, |at| lighting::paused_breath(self.motion_time - at))
+    }
+
+    /// Whether the run or the race on screen is paused, which stops the run's clock.
+    pub(super) fn frozen(&self) -> bool {
+        let session = self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.is_running() && session.is_paused());
+        let snake = self.snake_started() && self.snake.paused;
+        session || snake || self.race.as_ref().is_some_and(|race| race.is_running() && race.paused)
+    }
+}
+
+/// How far the effects' clock moves this frame, in seconds: as long as the frame while a run goes
+/// on or nothing runs, and while it is paused, a step's time for each step shown, at most a
+/// frame's worth so that one slow step does not outlast the effects it starts.
+pub(super) fn effect_advance(frozen: bool, elapsed: f32, stepped: usize, speed: f32) -> f32 {
+    if frozen { (stepped as f32 / speed.max(1.0)).min(0.1) } else { elapsed }
+}

@@ -31,7 +31,7 @@ everything else is internal.
 | `src/geometry/` | Where each cell is drawn, as plain points, for every shape; thin walls |
 | `src/gui/` | The `eframe` app: panels, menus, canvas, races, themes, presets, settings; effects in `lighting.rs` (the controls and how a frame is lit) and `effects.rs` (sizes and formulas, shared with GIFs) |
 | `src/app/`, `src/cli/` | The command line: arguments, colour files, completions, and the `generate`, `report` and `export` commands |
-| `src/svg.rs`, `src/raster.rs`, `src/animation.rs` | SVG, PNG and GIF output without a window; GIFs draw effects frame by frame |
+| `src/svg.rs`, `src/raster.rs`, `src/animation/` | SVG, PNG and GIF output without a window; GIFs draw effects frame by frame |
 | `src/file.rs` | Reading and writing `.maze` files |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
@@ -41,12 +41,22 @@ everything else is internal.
 | `benches/` | Criterion benchmarks and their settings |
 | `scripts/` | `scripts` package, helper programs: `check-ci` (the CI checks, run locally: `cargo check-ci`) and `theme-colours` (theme colour generator: `cargo colours`) |
 
-In `src/gui/`, `mod.rs` holds the `App` state, its start-up and the frame; its other parts are `impl App` blocks by
-concern: `storage.rs` (open, save, export, presets, themes, new grids), `requests.rs` (asking before losing work),
-`keys.rs` (shortcuts), `playback.rs`, `race_view.rs`, `panels.rs`, `play.rs`. Tests are in `tests.rs`. `canvas/`
-splits the canvas the same way: `mod.rs` (state, marks, viewport, input), `pins.rs`, `draw.rs` (meshes and walls),
-`paint.rs` (colours and mesh pieces) and `tests.rs`. A method shared across these files is `pub(super)`; one used
-elsewhere in `gui` is `pub(in crate::gui)`.
+In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
+`frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
+presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
+`race_view.rs`, `panels.rs`, `play.rs`. Tests are in `tests.rs`. Larger parts are folders split the same way:
+
+- `canvas/`: `mod.rs` (state, walls), `layout.rs` (cells to screen, floors, zoom, hit-testing), `marks.rs` (marks and
+  fills), `run_state.rs` (clocks, pulses, flow), `show.rs` (a frame: input, pan, zoom, swipes, drawing order),
+  `snake.rs`, `pins.rs`, `draw.rs` (meshes and walls), `paint.rs` (colours and mesh pieces) and `tests.rs`.
+- `session/`: `mod.rs` (state and queries), `build.rs`, `solve.rs`, `run.rs` (a watched run over time), `edit.rs`
+  (drawing by hand, undo) and `tests.rs`.
+- `recorder/`: `mod.rs` (settings and the recording's phases), `capture.rs` (area, picture, border, buttons),
+  `sink_native.rs` and `sink_web.rs` (encoding) and `tests.rs`.
+
+A method shared across a folder's files is `pub(super)`; one used elsewhere in `gui` is `pub(in crate::gui)`.
+`src/animation/` is split too: `mod.rs` (GIF effects and the GIF kinds), `lane.rs` (one maze's run as frames),
+`encode.rs` (writing frames) and `tests.rs`.
 
 Every piece of text the window shows is looked up through `src/gui/text.rs`: a function per key, named for what it does
 (the cell tool **Open** and opening a file are apart), that returns the text in the language chosen. The text is in
