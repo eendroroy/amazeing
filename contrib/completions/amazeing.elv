@@ -126,6 +126,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --thin-walls 'Draw passages as cells and walls as lines between them'
+            cand --walls-only 'Draw only walls, using the passage cell colors'
             cand --no-seam-marks 'Leave out the bars that mark passages across a wrapped grid''s joined edges'
             cand --solution 'Add pages with each maze''s route from start to goal after the mazes of a .pdf output'
             cand -q 'Print no notes, and no seed after `generate`; errors still show'

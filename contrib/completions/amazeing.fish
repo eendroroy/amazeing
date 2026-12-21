@@ -253,6 +253,7 @@ letter\t'8.5 × 11 inches'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l per-page -d 'Mazes across and down each page of a .pdf output, as COLSxROWS (1 to 6 each)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s C -l colors -d 'Color file (.toml) path' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l thin-walls -d 'Draw passages as cells and walls as lines between them'
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l walls-only -d 'Draw only walls, using the passage cell colors'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l no-seam-marks -d 'Leave out the bars that mark passages across a wrapped grid\'s joined edges'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l solution -d 'Add pages with each maze\'s route from start to goal after the mazes of a .pdf output'
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s q -l quiet -d 'Print no notes, and no seed after `generate`; errors still show'

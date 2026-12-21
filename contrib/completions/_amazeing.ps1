@@ -134,6 +134,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--thin-walls', '--thin-walls', [CompletionResultType]::ParameterName, 'Draw passages as cells and walls as lines between them')
+            [CompletionResult]::new('--walls-only', '--walls-only', [CompletionResultType]::ParameterName, 'Draw only walls, using the passage cell colors')
             [CompletionResult]::new('--no-seam-marks', '--no-seam-marks', [CompletionResultType]::ParameterName, 'Leave out the bars that mark passages across a wrapped grid''s joined edges')
             [CompletionResult]::new('--solution', '--solution', [CompletionResultType]::ParameterName, 'Add pages with each maze''s route from start to goal after the mazes of a .pdf output')
             [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Print no notes, and no seed after `generate`; errors still show')

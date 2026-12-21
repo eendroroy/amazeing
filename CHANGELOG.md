@@ -2,6 +2,17 @@
 
 What changed in each version of Amazeing, newest first.
 
+## Unreleased
+
+### Fixed
+
+- **Small Ammann–Beenker mazes**: a maze of this shape only a few cells wide or tall no longer stops the app;
+  it opens with the tiles that fit.
+- **Wall options fit the View panel**: the three wall boxes wrap onto a second line instead of widening the
+  panel.
+- **Seeds**: an Ammann–Beenker maze made from a seed is now the same on every run; before, the same seed
+  could give a different maze each time. Mazes of every other shape stay as they were.
+
 ## 0.15.3
 
 ### Added

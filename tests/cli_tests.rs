@@ -415,7 +415,7 @@ fn shape_preview_draws_every_shape_or_one() {
     let all = folder.run(&["shape-preview", "-o", "shapes"]);
     assert!(all.status.success());
     let written: Vec<String> = text(&all.stdout).lines().map(str::to_owned).collect();
-    assert_eq!(written.len(), 24);
+    assert_eq!(written.len(), 25);
     assert!(written.iter().all(|path| path.starts_with("shapes/") && path.ends_with(".svg")));
     assert!(folder.read("shapes/cairo.svg").starts_with("<svg"));
 

@@ -183,7 +183,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__export)
-            opts="-o -C -q -h --output --thin-walls --wall-width --no-seam-marks --effects --strength --start --goal --paper --per-page --solution --colors --quiet --help"
+            opts="-o -C -q -h --output --thin-walls --walls-only --wall-width --no-seam-marks --effects --strength --start --goal --paper --per-page --solution --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

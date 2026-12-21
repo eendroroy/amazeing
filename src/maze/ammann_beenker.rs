@@ -2,7 +2,7 @@
 
 use crate::maze::layout_cache::LayoutCache;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 use substitution_tiling_transducers::{
@@ -18,6 +18,8 @@ pub type Corner = (f64, f64);
 /// A column is narrower than one tile edge, leaving room for void slots between cells.
 pub const COLUMN: f64 = 0.6;
 const ADDRESS: &str = include_str!("ammann-beenker.address");
+/// Smallest patch the generator is asked for: its first tile must fit, or it places none.
+const MIN_PATCH: f64 = 4.0;
 
 struct PatchBounds(Rectangle);
 
@@ -57,11 +59,12 @@ fn point_key((x, y): Corner) -> (i64, i64) {
 impl AmmannBeenker {
     fn new(rows: usize, cols: usize) -> Self {
         let (width, height) = (cols as f64 * COLUMN, rows as f64);
+        let (patch_width, patch_height) = (width.max(MIN_PATCH), height.max(MIN_PATCH));
         let bounds = PatchBounds(Rectangle {
-            xmin: -width / 2.0,
-            xmax: width / 2.0,
-            ymin: -height / 2.0,
-            ymax: height / 2.0,
+            xmin: -patch_width / 2.0,
+            xmax: patch_width / 2.0,
+            ymin: -patch_height / 2.0,
+            ymax: patch_height / 2.0,
         });
         let system = system();
         let output = system.output_driver();
@@ -84,7 +87,12 @@ impl AmmannBeenker {
                     .tile_vertices(&placement)
                     .map(|point| point.to_float().map(|[x, y]| (x + width / 2.0, y + height / 2.0)))
                     .collect();
-                vertices.filter(|v| v.len() == 4)
+                // A small grid takes the tiles of a larger patch that lie inside it.
+                vertices.filter(|v| {
+                    v.len() == 4
+                        && v.iter()
+                            .all(|&(x, y)| (0.0..=width).contains(&x) && (0.0..=height).contains(&y))
+                })
             })
             .collect();
 
@@ -107,7 +115,8 @@ impl AmmannBeenker {
             }
         }
 
-        let mut edges: HashMap<((i64, i64), (i64, i64)), Vec<usize>> = HashMap::new();
+        // Ordered, so neighbours come in the same order on every run and seeds keep their mazes.
+        let mut edges: BTreeMap<((i64, i64), (i64, i64)), Vec<usize>> = BTreeMap::new();
         for (slot, tile) in places.iter().enumerate() {
             let Some(tile) = tile else { continue };
             let vertices = &raw[*tile];

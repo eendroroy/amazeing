@@ -264,7 +264,8 @@ impl App {
     }
 
     fn walls_section(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        // Three boxes do not fit on one line of the panel; they wrap.
+        ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut self.style.show_perimeter, text::perimeter());
             if ui
                 .checkbox(&mut self.style.thin_walls, text::thin_walls())

@@ -199,7 +199,11 @@ fn unsealing_leaves_mazes_on_other_shapes_as_they_were() {
     let mut hashes = vec![];
     for (name, generate) in UNSEALING {
         let mut hash = 0xcbf2_9ce4_8422_2325;
-        for shape in UnitShape::ALL.into_iter().filter(|&shape| shape != UnitShape::Trihexagonal) {
+        // Ammann–Beenker came after these hashes; it has no older mazes to keep.
+        for shape in UnitShape::ALL
+            .into_iter()
+            .filter(|&shape| !matches!(shape, UnitShape::Trihexagonal | UnitShape::AmmannBeenker))
+        {
             for seed in 1..=3 {
                 fingerprint(&mut hash, &made(shape, 20, generate, seed).0);
             }
