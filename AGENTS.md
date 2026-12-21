@@ -3,8 +3,10 @@
 This project has a graphify-rs knowledge graph at /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/.
 
 Rules:
-- Before answering architecture or codebase questions, read /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/GRAPH_REPORT.md for god nodes and community structure
-- If /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/wiki/index.md exists, navigate it instead of reading raw files
+- Before answering architecture or codebase questions, query the graph instead of reading GRAPH_REPORT.md, wiki/ or raw doc files in full:
+  `graphify-rs query --graph /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/graph.json "<question>"` (`--budget <tokens>` to cap output, default 2000; `--dfs` for deep paths)
+- Overview: `graphify-rs stats /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/graph.json`
+- Open source/doc files only at ranges the query points to; never read whole docs to search
 - After modifying code files in this session, run `graphify-rs build --path . --output /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729 --no-llm --update` to keep the graph current (fast, AST-only, ~2-5s)
 
 ## Search
