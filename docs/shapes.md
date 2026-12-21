@@ -13,11 +13,14 @@ A shape is the form of a maze's cells. Amazeing has 25 shapes in five families: 
   amazeing generate --shape cairo --rows 20 --cols 20 -o cairo.maze
   ```
 
-Some options work on some shapes only:
+Some options work on some shapes only; the [algorithms guide](algorithms.md) says why and what else each needs:
 
-- **Wrap** (cylinder or torus): square, hexagon and triangle.
-- **Floors**: flat square and hexagon grids.
-- **Weave**: flat square grids.
+- **Wrap** (cylinder or torus): square, hexagon and triangle. See [wrapped grids](algorithms.md#wrapped-grids).
+- **Floors**: flat square and hexagon grids. See [floors](algorithms.md#floors).
+- **Weave**: flat square grids. See [weave crossings](algorithms.md#weave-crossings).
+- **Generators**: most work on every shape. Those that link rooms (`recursive-division`, `eller`, `wilson`, `roman`
+  and others), and `cellular` and `mazectric`, need a square grid; `classical` a square or circular one, `chartres`
+  a circular one. The [Limits column](algorithms.md#generators) lists each.
 
 ## The shapes
 
@@ -36,7 +39,7 @@ Equilateral triangles, pointing up and down in turn. Each cell has 3 neighbours.
 
 #### `square`
 
-The classic grid. Each cell has 4 neighbours.
+The classic grid. Each cell has 4 neighbours. Every [generator](algorithms.md#generators) but `chartres` works on it.
 
 ![square](shapes/square.svg)
 
@@ -174,7 +177,8 @@ Shapes that are not a repeating grid.
 #### `circular`
 
 A centre cell inside rings of wedge-shaped cells; a ring doubles its cells once they grow too wide. Rows are rings,
-counted from the centre, and columns go clockwise from twelve o'clock.
+counted from the centre, and columns go clockwise from twelve o'clock. The labyrinth generators
+[`classical`](algorithms.md#classical) and [`chartres`](algorithms.md#chartres) work on it.
 
 ![circular](shapes/circular.svg)
 

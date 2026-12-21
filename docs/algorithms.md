@@ -120,7 +120,8 @@ the next floor, as one step.
 `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`,
 `edge-kruskal`, `fractal`, `bsp`, `spiral`, `unicursal` and `roman`, and `classical` on a square grid, link **rooms** on every other row and column of a square grid. `cellular` and `mazectric` need such a grid too,
 but accept masks and several sources. The others work on every shape and accept several **sources**. These may grow separate areas
-that do not connect, and choosing a destination does not guarantee that it can be reached.
+that do not connect, and choosing a destination does not guarantee that it can be reached. The
+[shapes guide](shapes.md#the-shapes) pictures every shape.
 
 ### dfs
 
