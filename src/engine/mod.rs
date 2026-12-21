@@ -44,4 +44,4 @@ pub(crate) use reach::farthest_from;
 pub(crate) use selection::Selection;
 pub(crate) use snake::{MAX_FOOD, Refusal, Snake};
 pub(crate) use solving::{LiveSolve, Solving};
-pub(crate) use stats::{MazeStats, SolveReport, maze_stats, ratio, solve_report};
+pub(crate) use stats::{MazeStats, RouteStats, SolveReport, maze_stats, ratio, solve_report};
