@@ -14,6 +14,8 @@ use substitution_tiling_transducers::{
 };
 
 pub type Corner = (f64, f64);
+/// An edge between two corners, as rounded keys, smaller first.
+type Edge = ((i64, i64), (i64, i64));
 
 /// A column is narrower than one tile edge, leaving room for void slots between cells.
 pub const COLUMN: f64 = 0.6;
@@ -116,7 +118,7 @@ impl AmmannBeenker {
         }
 
         // Ordered, so neighbours come in the same order on every run and seeds keep their mazes.
-        let mut edges: BTreeMap<((i64, i64), (i64, i64)), Vec<usize>> = BTreeMap::new();
+        let mut edges: BTreeMap<Edge, Vec<usize>> = BTreeMap::new();
         for (slot, tile) in places.iter().enumerate() {
             let Some(tile) = tile else { continue };
             let vertices = &raw[*tile];

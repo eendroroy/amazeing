@@ -56,15 +56,23 @@ fn configured_group<'a>(c: &'a mut Criterion, name: &str) -> BenchmarkGroup<'a, 
     group
 }
 
-/// Runs `work` once and fails the benchmark run when it takes longer than `name`'s budget.
+/// Runs `work` up to three times and fails the benchmark run when even the fastest run takes longer than `name`'s
+/// budget; one slow run on a busy machine is not a failure.
 fn within_budget<T>(name: &str, mut work: impl FnMut() -> T) {
+    const RUNS: usize = 3;
     let Some(budget) = benchmark_settings(name).budget_ms else { return };
-    let started = std::time::Instant::now();
-    black_box(work());
-    let took = started.elapsed();
+    let mut took = Duration::MAX;
+    for _ in 0..RUNS {
+        let started = std::time::Instant::now();
+        black_box(work());
+        took = took.min(started.elapsed());
+        if took <= Duration::from_millis(budget) {
+            break;
+        }
+    }
     assert!(
         took <= Duration::from_millis(budget),
-        "{name} took {} ms, over its budget of {budget} ms in benches/bench-config.toml",
+        "{name} took {} ms at best of {RUNS} runs, over its budget of {budget} ms in benches/bench-config.toml",
         took.as_millis()
     );
 }

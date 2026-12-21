@@ -110,8 +110,8 @@ and durations must be positive. For a performance change, record a run before an
 
 The large-maze benchmarks (500×500 and 1000×1000) time generation, a breadth-first solve, and a canvas frame after a
 pan, with the maze fitted or eight times closer, filled or with thin walls; the canvas is driven without a window
-through `amazeing::bench`, a hidden hook that is not a stable interface. Each has a `budget_ms`: one run is timed
-before its samples, also in test mode, and the run fails when it takes longer. Budgets sit about three times above
+through `amazeing::bench`, a hidden hook that is not a stable interface. Each has a `budget_ms`: up to three runs are
+timed before its samples, also in test mode, and the run fails when even the fastest takes longer. Budgets sit about three times above
 a run on an M-series Mac; raise one only with a reason.
 
 ### Shell completions

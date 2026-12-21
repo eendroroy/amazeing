@@ -1,6 +1,7 @@
 # Criterion settings for each benchmark. Sample counts must be between 10 and 1000;
-# warm-up and measurement durations are in seconds. An optional budget_ms is the most one run may take, timed once
-# before the samples (also under `cargo bench -- --test`); it is set about three times above a run on an M-series Mac.
+# warm-up and measurement durations are in seconds. An optional budget_ms is the most one run may take, timed up to
+# three times before the samples, the fastest counting (also under `cargo bench -- --test`); it is set about three
+# times above a run on an M-series Mac.
 
 [benchmarks.maze_generation_bfs_5x5]
 samples = 50
