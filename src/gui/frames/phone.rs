@@ -355,3 +355,27 @@ fn a_tap_on_an_off_control_says_why_in_a_phones_status_row() {
     assert!(!app.code_box.open);
     assert!(shown(&mut window, &mut app), "the reason shows for a while");
 }
+
+#[test]
+fn a_swipe_in_play_on_a_phone_steps_the_way_it_goes_and_does_not_pan() {
+    let mut window = Window_::sized(375.0, 812.0);
+    let mut app = solved(UnitShape::Square);
+    app.tab = Tab::Solve;
+    app.enter_tab();
+    window.settle(&mut app, 3);
+    app.start_play(window.time);
+    window.settle(&mut app, 3);
+    let maze = app.session().canvas.maze.clone();
+    let play = &app.game.as_ref().unwrap().play;
+    let (here, next) = (play.position(), play.clone().hint(&maze).unwrap());
+    let way = egui::vec2(next.col as f32 - here.col as f32, next.row as f32 - here.row as f32);
+    // A cell and a bit, as drawn: one step.
+    let area = app.snapshot.area;
+    let cell = (area.width() / maze.cols() as f32).min(area.height() / maze.rows() as f32);
+    let from = area.center();
+    let points: Vec<_> = (0..=12).map(|i| from + way * cell * 1.3 * i as f32 / 12.0).collect();
+    let placed = app.session().canvas.maze_rect(area);
+    window.drag(&mut app, &points);
+    assert_eq!(app.game.as_ref().unwrap().play.position(), next, "one step toward {way:?}");
+    assert_eq!(app.session().canvas.maze_rect(area), placed, "a swipe does not pan");
+}

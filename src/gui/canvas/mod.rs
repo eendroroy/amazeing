@@ -52,6 +52,8 @@ pub(super) struct Pointed {
     pub(super) stroke_ended: bool,
     /// A second finger came down during a stroke, which was the start of a pinch: undo the stroke.
     pub(super) stroke_cancelled: bool,
+    /// The way of each step a swipe made this frame, as an angle (y down).
+    pub(super) swiped: Vec<f32>,
 }
 
 /// How the canvas should treat this frame.
@@ -71,6 +73,8 @@ pub(super) struct View {
     pub(super) painting: bool,
     /// Pan and zoom are locked, while a video is recorded.
     pub(super) locked: bool,
+    /// A one-finger drag swipes, a step for each cell it crosses, instead of panning: Play on a phone.
+    pub(super) swipes: bool,
     /// Room Fit leaves around the maze while the recorder is on, as a share of its shorter side,
     /// so a video of the maze keeps the same room. None fits the maze edge to edge.
     pub(super) margin: Option<f32>,
@@ -128,6 +132,8 @@ pub(super) struct Canvas {
     view: Viewport,
     /// Keeps the maze fitted to the window until the user pans or zooms.
     follow_fit: bool,
+    /// How far the swipe has gone since its last step, in points.
+    swipe: Vec2,
     /// The one floor shown of a maze of floors, the one below it ghosted; none shows them all.
     floor: Option<usize>,
     /// The maze drawn in maze coordinates, kept until its cells come or go.
@@ -448,6 +454,7 @@ impl Canvas {
             hit_grid,
             view: Viewport { scale: 1.0, offset: Vec2::ZERO },
             follow_fit: true,
+            swipe: Vec2::ZERO,
             floor: None,
             world: None,
             mesh: None,
@@ -1271,7 +1278,8 @@ impl Canvas {
             self.follow_fit = false;
         }
         let touching = touch.is_some();
-        let pans = if touching {
+        let swiped = if options.swipes && !touching { self.swiped(&response) } else { vec![] };
+        let pans = if touching || options.swipes {
             false
         } else if options.painting {
             response.dragged_by(PointerButton::Secondary) || response.dragged_by(PointerButton::Middle)
@@ -1339,6 +1347,29 @@ impl Canvas {
             painted,
             stroke_ended,
             stroke_cancelled,
+            swiped,
         }
     }
+
+    /// A step each time a one-finger drag has crossed a cell, at least [`SWIPE_LEAST`] points, the way it went.
+    fn swiped(&mut self, response: &egui::Response) -> Vec<f32> {
+        if response.drag_started() || !response.dragged() {
+            self.swipe = Vec2::ZERO;
+        }
+        if !response.dragged() {
+            return vec![];
+        }
+        self.swipe += response.drag_delta();
+        let step = (self.cell_size * self.view.scale).max(SWIPE_LEAST);
+        let mut steps = vec![];
+        while self.swipe.length() >= step {
+            let way = self.swipe.normalized();
+            steps.push(way.y.atan2(way.x));
+            self.swipe -= way * step;
+        }
+        steps
+    }
 }
+
+/// The shortest swipe that steps, in points, however small the cells are drawn.
+const SWIPE_LEAST: f32 = 24.0;

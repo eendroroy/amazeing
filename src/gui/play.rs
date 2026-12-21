@@ -160,6 +160,11 @@ impl App {
         }
     }
 
+    /// A swipe on a phone steps the way it went, as an arrow key would.
+    pub(super) fn play_swipe(&mut self, angle: f32) {
+        self.play_step(|play, maze| play.step_toward(maze, angle));
+    }
+
     /// A click or tap on a cell next to the player steps there.
     pub(super) fn play_click(&mut self, (row, col): (usize, usize)) {
         let Some(node) = self.session.as_ref().and_then(|session| session.canvas.node(row, col)) else {

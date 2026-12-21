@@ -939,6 +939,7 @@ impl App {
             wall_width: self.style.wall_width,
             painting: self.drags_cells(),
             locked: self.view_locked(),
+            swipes: self.game.is_some() && self.style.layout.compact(),
             // The canvas keeps the video's margin only while the recorder is on.
             margin: self.recorder.on.then_some(self.recorder.settings.margin),
             effects,
@@ -984,6 +985,9 @@ impl App {
             self.sheet_settings(ui.ctx(), over);
         }
 
+        for &angle in &pointed.swiped {
+            self.play_swipe(angle);
+        }
         if let Some(cell) = pointed.clicked
             && !view.painting
         {

@@ -268,7 +268,8 @@ goal; the Solve form gives way to the game until you stop.
 
 - Step with the arrow keys or `W` `A` `S` `D`. A key goes to the open neighbour nearest its direction; two held
   together go between them, for shapes with slanted sides. Click or tap a cell next to you to step there, which
-  reaches every neighbour on every shape.
+  reaches every neighbour on every shape. On a phone, swipe the way to go: one step for each cell the swipe crosses,
+  as an arrow key would. One finger then walks instead of moving the maze; two fingers still move and zoom it.
 - **Hint** (`H`) lights the next cell of a shortest route from where you stand; each hint counts as 5 moves.
 - **Fog** (`F`) hides all but where you have been, the cells next to it, and the goal.
 - **Again** (`N`) starts over from the start; **Stop** (`Esc`) ends the game.

@@ -131,6 +131,7 @@ fn whole(origin: Pos2) -> Rect {
 fn view() -> View {
     View {
         locked: false,
+        swipes: false,
         margin: None,
         perimeter: false,
         seam_marks: true,
