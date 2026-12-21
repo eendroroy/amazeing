@@ -3,6 +3,7 @@
 //! pieces give way first; hovering any piece says what it is.
 
 use super::App;
+use super::session::Session;
 use super::text;
 use crate::engine::{Difficulty, MazeStats};
 use crate::maze::{BLOCK, OPEN, Terrain};
@@ -194,42 +195,21 @@ impl App {
         stats: Option<MazeStats>,
         difficulty: Option<Difficulty>,
     ) -> Vec<Piece> {
-        use Zone::{Maze, Pointer, Run};
         let Some(session) = &self.session else { return vec![] };
-        let maze = &session.canvas.maze;
-        let mut pieces = vec![Piece::new(
-            Maze,
-            0,
-            "",
-            text::status_size(&super::pickers::shape_title(maze.unit_shape), maze.rows(), maze.cols()),
-            text::status_size_hint(),
-        )];
-        if let Some(seed) = session.seed {
-            // The seed is typed back in (`seed=42`), so it keeps ASCII digits.
-            let mut piece = Piece::new(Maze, 4, text::status_seed(), "", text::status_seed_hint());
-            piece.value = seed.to_string();
-            pieces.push(piece);
+        let mut pieces = maze_pieces(session, stats, difficulty);
+        pieces.extend(self.run_pieces(session));
+        if let Some(cell) = cell {
+            pieces.extend(pointer_pieces(session, cell));
         }
-        if let Some(difficulty) = difficulty {
-            pieces.push(Piece::new(
-                Maze,
-                3,
-                text::status_difficulty(),
-                format!("{} {}", difficulty.level.title(), difficulty.score),
-                text::status_difficulty_hint(),
-            ));
-        }
-        if let Some(stats) = stats {
-            pieces.push(Piece::new(
-                Maze,
-                5,
-                text::status_dead_ends(),
-                grouped(stats.dead_ends),
-                text::status_dead_ends_hint(),
-            ));
-            pieces.push(Piece::new(Maze, 6, text::status_loops(), grouped(stats.loops), text::status_loops_hint()));
-        }
+        let zoom = format!("{:.0}%", session.canvas.zoom() * 100.0);
+        pieces.push(Piece::new(Zone::Pointer, 0, "", zoom, text::status_zoom_hint()));
+        pieces
+    }
 
+    /// The run's pieces: a race's places, landmarks being picked, search steps, or the report of a solve.
+    fn run_pieces(&self, session: &Session) -> Vec<Piece> {
+        use Zone::Run;
+        let mut pieces = vec![];
         let race = self.race.as_ref().filter(|race| !race.instant);
         if let Some(race) = race.filter(|race| race.lanes.iter().any(|lane| lane.place.is_some())) {
             let mut placed: Vec<_> = race
@@ -281,43 +261,85 @@ impl App {
             let ms = text::status_ms(report.elapsed.as_secs_f64() * 1000.0);
             pieces.push(Piece::new(Run, 4, "", ms, text::status_time_hint()));
         }
-
-        if let Some((row, col)) = cell {
-            pieces.push(Piece::new(Pointer, 1, text::status_cell(), format!("{row},{col}"), text::status_cell_hint()));
-            let kind = match (maze.data[row][col], maze.terrain(row, col)) {
-                (OPEN, Terrain::Mud) => text::status_mud(Terrain::Mud.cost()),
-                (OPEN, Terrain::Water) => text::status_water(Terrain::Water.cost()),
-                (OPEN, _) => text::status_open().to_owned(),
-                (BLOCK, _) => text::status_wall().to_owned(),
-                _ => text::status_outside().to_owned(),
-            };
-            pieces.push(Piece::new(Pointer, 2, "", kind, text::status_kind_hint()));
-            let selection = &session.selection;
-            let at = |node: &crate::maze::Node| (node.row, node.col) == (row, col);
-            let role = match selection.sources.iter().position(at) {
-                Some(0) => Some(text::status_start_word().to_owned()),
-                Some(index) => Some(text::status_start(index + 1)),
-                None => selection
-                    .destination
-                    .as_ref()
-                    .filter(|node| at(node))
-                    .map(|_| text::status_goal().to_owned()),
-            };
-            if let Some(role) = role {
-                pieces.push(Piece::new(Pointer, 2, "", role, text::status_end_hint()));
-            }
-            let route = session.route();
-            if !session.is_running()
-                && let Some(index) = route.iter().position(at)
-            {
-                let value = format!("{} / {}", grouped(index + 1), grouped(route.len()));
-                pieces.push(Piece::new(Pointer, 3, text::status_route(), value, text::status_along_hint()));
-            }
-        }
-        let zoom = format!("{:.0}%", session.canvas.zoom() * 100.0);
-        pieces.push(Piece::new(Pointer, 0, "", zoom, text::status_zoom_hint()));
         pieces
     }
+}
+
+/// The maze's pieces: size, seed, difficulty, dead ends and loops.
+fn maze_pieces(session: &Session, stats: Option<MazeStats>, difficulty: Option<Difficulty>) -> Vec<Piece> {
+    use Zone::Maze;
+    let maze = &session.canvas.maze;
+    let mut pieces = vec![Piece::new(
+        Maze,
+        0,
+        "",
+        text::status_size(&super::pickers::shape_title(maze.unit_shape), maze.rows(), maze.cols()),
+        text::status_size_hint(),
+    )];
+    if let Some(seed) = session.seed {
+        // The seed is typed back in (`seed=42`), so it keeps ASCII digits.
+        let mut piece = Piece::new(Maze, 4, text::status_seed(), "", text::status_seed_hint());
+        piece.value = seed.to_string();
+        pieces.push(piece);
+    }
+    if let Some(difficulty) = difficulty {
+        pieces.push(Piece::new(
+            Maze,
+            3,
+            text::status_difficulty(),
+            format!("{} {}", difficulty.level.title(), difficulty.score),
+            text::status_difficulty_hint(),
+        ));
+    }
+    if let Some(stats) = stats {
+        pieces.push(Piece::new(
+            Maze,
+            5,
+            text::status_dead_ends(),
+            grouped(stats.dead_ends),
+            text::status_dead_ends_hint(),
+        ));
+        pieces.push(Piece::new(Maze, 6, text::status_loops(), grouped(stats.loops), text::status_loops_hint()));
+    }
+    pieces
+}
+
+/// The pointer's pieces: the cell under it, what it is, its role as an end, and its place along the route.
+fn pointer_pieces(session: &Session, (row, col): (usize, usize)) -> Vec<Piece> {
+    use Zone::Pointer;
+    let maze = &session.canvas.maze;
+    let mut pieces = vec![];
+    pieces.push(Piece::new(Pointer, 1, text::status_cell(), format!("{row},{col}"), text::status_cell_hint()));
+    let kind = match (maze.data[row][col], maze.terrain(row, col)) {
+        (OPEN, Terrain::Mud) => text::status_mud(Terrain::Mud.cost()),
+        (OPEN, Terrain::Water) => text::status_water(Terrain::Water.cost()),
+        (OPEN, _) => text::status_open().to_owned(),
+        (BLOCK, _) => text::status_wall().to_owned(),
+        _ => text::status_outside().to_owned(),
+    };
+    pieces.push(Piece::new(Pointer, 2, "", kind, text::status_kind_hint()));
+    let selection = &session.selection;
+    let at = |node: &crate::maze::Node| (node.row, node.col) == (row, col);
+    let role = match selection.sources.iter().position(at) {
+        Some(0) => Some(text::status_start_word().to_owned()),
+        Some(index) => Some(text::status_start(index + 1)),
+        None => selection
+            .destination
+            .as_ref()
+            .filter(|node| at(node))
+            .map(|_| text::status_goal().to_owned()),
+    };
+    if let Some(role) = role {
+        pieces.push(Piece::new(Pointer, 2, "", role, text::status_end_hint()));
+    }
+    let route = session.route();
+    if !session.is_running()
+        && let Some(index) = route.iter().position(at)
+    {
+        let value = format!("{} / {}", grouped(index + 1), grouped(route.len()));
+        pieces.push(Piece::new(Pointer, 3, text::status_route(), value, text::status_along_hint()));
+    }
+    pieces
 }
 
 /// The pieces of a zone, left to right.
