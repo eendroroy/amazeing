@@ -33,6 +33,12 @@ fn main() -> ExitCode {
         ("clippy (native)", &["clippy", "--all-targets", "--", "-D", "warnings"]),
         ("clippy (wasm32)", &["clippy", "--target", "wasm32-unknown-unknown", "--", "-D", "warnings"]),
     ];
+    // cargo-deny is a separate install; skipped with a note when missing.
+    if Command::new(cargo()).args(["deny", "--version"]).output().is_ok_and(|o| o.status.success()) {
+        steps.push(("deny", &["deny", "check"]));
+    } else {
+        println!("note: cargo-deny not installed (cargo install --locked cargo-deny); skipping deny");
+    }
     if !fast {
         steps.push(("test", &["test"]));
         steps.push(("bench (test mode)", &["bench", "--bench", "benchmarks", "--", "--test"]));

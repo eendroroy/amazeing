@@ -23,6 +23,14 @@ jobs:
       - name: Check benchmarks run
         run: cargo bench --bench benchmarks -- --test
 
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Advisories, licences, duplicates, sources
+        uses: EmbarkStudios/cargo-deny-action@v2
+
   coverage:
     runs-on: ubuntu-latest
     steps:

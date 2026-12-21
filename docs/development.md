@@ -78,11 +78,15 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy --target wasm32-unknown-unknown -- -D warnings
 cargo test
 cargo bench --bench benchmarks -- --test
+cargo deny check               # skipped with a note when cargo-deny is not installed
 cargo cov                      # lines must stay at 90% or more
 ```
 
 - CI installs the latest stable Rust. An older local toolchain can pass while CI fails on a new clippy lint;
   `cargo check-ci` compares `cargo clippy --version` with the current stable (via `rustup check`).
+- `cargo deny check` reads `deny.toml`: security advisories, licences that fit AGPL-3.0, crates.io as the only
+  source; duplicate crate versions only warn. Install with `cargo install --locked cargo-deny`. An advisory with
+  no fix goes in `[advisories] ignore` with a reason.
 - Tests build with `opt-level = 2` (`[profile.test]`), since the suite runs every algorithm on every shape. Debug
   assertions and overflow checks stay on. Do not set `panic = "abort"`: playback relies on `catch_unwind`.
 - Run one test with `cargo test --lib NAME`.
