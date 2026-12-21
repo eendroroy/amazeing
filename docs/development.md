@@ -169,6 +169,11 @@ rewrite the file.
   every `assets/language/*.toml`, and an arm in `errors.rs`. Command-line mistakes (`LaunchError`, `SchemeError`,
   export formats) name flags and stay in English, as clap's own do, so their enums word themselves; clap value
   parsers keep `String`, which is clap's contract.
+- **Values in, values out.** An algorithm is `foo(inputs) -> Algorithm`; nothing runs until `.run()`, `.traced()`
+  or `.each(emit)`, and a run is a pure fn of its options and seed. A game takes a `Move` (`Play::target` works out
+  the cell without moving; `Play::play` applies it). The snake steps to a new value (`Snake::stepped`), so Back
+  is the value kept before. Layouts that are slow to make (Voronoi, Penrose, Ammann-Beenker) are pure `new`s kept
+  through `memo!` in `src/maze/layout_cache.rs`.
 - **Seeds.** A maze is whatever the generator draws from its seed. A change to a generator that reorders its random
   draws changes the maze behind every seed already used. Compare generated mazes for fixed seeds before and after any generator change.
   `Random` (`src/maze/random.rs`) is kept in the project rather than taken from `rand` for the same reason.
