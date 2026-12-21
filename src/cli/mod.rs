@@ -12,9 +12,9 @@ pub(crate) use args::{
     ThemePreviewArgs, outline_of,
 };
 #[cfg(test)]
+pub(crate) use colors::chroma;
+#[cfg(test)]
 pub(crate) use colors::light_example;
-pub(crate) use colors::{Category, ColorScheme, apart, contrast, from_oklab, oklab};
 #[cfg(any(test, not(target_arch = "wasm32")))]
 pub(crate) use colors::luminance;
-#[cfg(test)]
-pub(crate) use colors::chroma;
+pub(crate) use colors::{Category, ColorScheme, apart, contrast, from_oklab, oklab};

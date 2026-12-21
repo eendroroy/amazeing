@@ -109,17 +109,9 @@ const LIST_HEIGHT: f32 = 400.0;
 
 /// A drop-down over `values`. Returns whether the choice changed.
 fn choose<T: Clone + PartialEq + Display>(ui: &mut egui::Ui, label: &str, value: &mut T, values: &[T]) -> bool {
-    let before = value.clone();
-    egui::ComboBox::from_label(label)
-        .selected_text(value.to_string())
-        // Tall enough to show every generator and solver without scrolling.
-        .height(LIST_HEIGHT)
-        .show_ui(ui, |ui| {
-            for option in values {
-                ui.selectable_value(value, option.clone(), option.to_string());
-            }
-        });
-    *value != before
+    // Tall enough to show every generator and solver without scrolling.
+    let combo = egui::ComboBox::from_label(label).height(LIST_HEIGHT);
+    look::drop_down(ui, combo, value, values, T::to_string).1
 }
 
 pub(super) struct CreateForm {
@@ -345,16 +337,10 @@ impl CreateForm {
         ui.horizontal(|ui| {
             let title = |level: Option<Level>| level.map_or(text::difficulty_any(), Level::title);
             ui.add_enabled_ui(!self.keep_seed, |ui| {
-                egui::ComboBox::from_id_salt("difficulty")
-                    .selected_text(title(self.difficulty))
-                    .show_ui(ui, |ui| {
-                        for level in
-                            [None, Some(Level::Easy), Some(Level::Medium), Some(Level::Hard), Some(Level::Expert)]
-                        {
-                            ui.selectable_value(&mut self.difficulty, level, title(level));
-                        }
-                    })
-                    .response
+                let levels = [None, Some(Level::Easy), Some(Level::Medium), Some(Level::Hard), Some(Level::Expert)];
+                let combo = egui::ComboBox::from_id_salt("difficulty");
+                look::drop_down(ui, combo, &mut self.difficulty, &levels, |&level| title(level))
+                    .0
                     .on_hover_text(text::difficulty_hint(TRIES))
                     .on_disabled_reason(text::difficulty_keeps_seed());
             });

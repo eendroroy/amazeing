@@ -350,14 +350,8 @@ impl App {
                 all: &[T],
                 label: fn(T) -> &'static str,
             ) {
-                egui::ComboBox::from_id_salt(id)
-                    .selected_text(label(*value))
-                    .width(ui.available_width())
-                    .show_ui(ui, |ui| {
-                        for &choice in all {
-                            ui.selectable_value(value, choice, label(choice));
-                        }
-                    });
+                let combo = egui::ComboBox::from_id_salt(id).width(ui.available_width());
+                super::look::drop_down(ui, combo, value, all, |&choice| label(choice));
             }
             // A slider as wide as the panel, its value beside it.
             fn slide(

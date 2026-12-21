@@ -713,16 +713,11 @@ impl App {
         let first = &solvers[0];
         ui.horizontal(|ui| {
             ui.label(text::overlay());
-            let shown = choice.map_or(text::overlay_off().to_owned(), |with| solvers[with].title());
-            egui::ComboBox::from_id_salt("overlay")
-                .selected_text(shown)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut choice, None, text::overlay_off());
-                    for (with, solver) in solvers.iter().enumerate().skip(1) {
-                        ui.selectable_value(&mut choice, Some(with), solver.title());
-                    }
-                })
-                .response
+            let choices: Vec<Option<usize>> = std::iter::once(None).chain((1..solvers.len()).map(Some)).collect();
+            let title =
+                |choice: &Option<usize>| choice.map_or(text::overlay_off().to_owned(), |with| solvers[with].title());
+            look::drop_down(ui, egui::ComboBox::from_id_salt("overlay"), &mut choice, &choices, title)
+                .0
                 .on_hover_text(text::overlay_hint(first));
         });
         if choice != self.forms.overlay {

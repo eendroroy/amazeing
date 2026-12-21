@@ -467,6 +467,29 @@ pub(super) fn segment_frame(scheme: &ColorScheme) -> egui::Frame {
         .inner_margin(2)
 }
 
+/// A drop-down of `values`, each shown by `title`, the chosen one on its face. `combo` brings the box's
+/// id or label and size. Returns the box's response, for its hover text and why it is off, and whether
+/// the choice changed.
+pub(super) fn drop_down<T: Clone + PartialEq, S: Into<egui::WidgetText>>(
+    ui: &mut Ui,
+    combo: egui::ComboBox,
+    value: &mut T,
+    values: &[T],
+    title: impl Fn(&T) -> S,
+) -> (Response, bool) {
+    let before = value.clone();
+    let response = combo
+        .selected_text(title(value))
+        .show_ui(ui, |ui| {
+            for option in values {
+                ui.selectable_value(value, option.clone(), title(option));
+            }
+        })
+        .response;
+    let changed = *value != before;
+    (response, changed)
+}
+
 /// Side-by-side choices in a sunken track, the chosen one raised and filled with the accent.
 /// Returns the one clicked.
 pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {

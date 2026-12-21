@@ -251,15 +251,9 @@ impl App {
             None => text::all_floors().to_owned(),
             Some(floor) => text::floor(floor + 1),
         };
-        egui::ComboBox::from_id_salt("floor shown")
-            .selected_text(title(shown))
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut shown, None, title(None));
-                for floor in 0..floors {
-                    ui.selectable_value(&mut shown, Some(floor), title(Some(floor)));
-                }
-            })
-            .response
+        let choices: Vec<Option<usize>> = std::iter::once(None).chain((0..floors).map(Some)).collect();
+        look::drop_down(ui, egui::ComboBox::from_id_salt("floor shown"), &mut shown, &choices, |&floor| title(floor))
+            .0
             .on_hover_text(text::floor_hint());
         session.canvas.show_floor(shown);
     }
