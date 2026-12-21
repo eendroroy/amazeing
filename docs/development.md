@@ -201,8 +201,15 @@ A `.maze` file is the shape's name on the first line, then one line of cell valu
 
 1. Set `version` in `Cargo.toml` and rename the CHANGELOG's top heading to that version.
 2. Run every check above.
-3. macOS: `./make-dmg.sh` builds `target/dmg/Amazeing-VERSION.dmg`, signed ad hoc and not notarized. It draws
+3. Tag the release commit with the bare version (`git tag 0.16.0`) and push the tag.
+4. Start the Release workflow (`.github/workflows/release.yml`) by hand on GitHub. Leave **tag** blank to use the
+   version in `Cargo.toml`. It stops if the tag is missing, `Cargo.toml` at the tag names another version, or the
+   CHANGELOG has no `## <version>` section. It builds a Linux `.tar.gz`, a macOS `.dmg` (with `make-dmg.sh`) and a
+   Windows `.zip`, and attaches them to a **draft** release whose notes are that CHANGELOG section. If the release
+   already exists, its files are replaced. Tick **publish_dry_run** to also run `cargo publish --dry-run`. Check the
+   draft, then publish it on GitHub.
+5. macOS by hand: `./make-dmg.sh` builds `target/dmg/Amazeing-VERSION.dmg`, signed ad hoc and not notarized. It draws
    the icon from `contrib/image/icon.svg` with `rsvg-convert` (`brew install librsvg`); set `ICON` to a 1024×1024 PNG
    to use another.
-4. Browser: start the Pages workflow (`.github/workflows/pages.yml`) by hand on GitHub; it publishes the app under
+6. Browser: start the Pages workflow (`.github/workflows/pages.yml`) by hand on GitHub; it publishes the app under
    `/app/`.

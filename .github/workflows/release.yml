@@ -1,0 +1,144 @@
+name: Release
+
+# Started by hand only. Builds the app for Linux, macOS and Windows from a version tag and attaches the files to a
+# draft GitHub release whose notes are that version's CHANGELOG section. Publish the draft on GitHub after a look.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to release, such as 0.15.3 (blank = the version in Cargo.toml)
+        required: false
+        default: ""
+      publish_dry_run:
+        description: Also run cargo publish --dry-run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pick the tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            tag=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          fi
+          git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "::error::No tag $tag: tag the release commit first"; exit 1; }
+          git checkout -q "refs/tags/$tag"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "$version" = "$tag" ] || { echo "::error::Cargo.toml at $tag says $version"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Release notes from the CHANGELOG
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          awk -v v="$TAG" '$0 == "## " v {on=1; next} on && /^## / {exit} on' CHANGELOG.md | sed '/./,$!d' > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG has no section ## $TAG"; exit 1; }
+      - name: Keep the notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: notes.md
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux-x86_64
+          - os: macos-latest
+            name: macos-arm64
+          - os: windows-latest
+            name: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Linux archive
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release
+          dir="amazeing-$TAG-${{ matrix.name }}"
+          mkdir -p "$dir" dist
+          cp target/release/amazeing README.md LICENSE CHANGELOG.md "$dir/"
+          cp -R contrib/completions "$dir/completions"
+          tar -czf "dist/$dir.tar.gz" "$dir"
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          brew install librsvg
+          ./make-dmg.sh
+          mkdir -p dist
+          cp "target/dmg/Amazeing-$TAG.dmg" "dist/Amazeing-$TAG-${{ matrix.name }}.dmg"
+      - name: Windows archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --release
+          $dir = "amazeing-$env:TAG-${{ matrix.name }}"
+          New-Item -ItemType Directory -Force -Path $dir, dist | Out-Null
+          Copy-Item target/release/amazeing.exe, README.md, LICENSE, CHANGELOG.md -Destination $dir
+          Compress-Archive -Path $dir -DestinationPath "dist/$dir.zip"
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+
+  publish-dry-run:
+    needs: prepare
+    if: inputs.publish_dry_run
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Package for crates.io without uploading
+        run: cargo publish --dry-run
+
+  release:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch the builds and notes
+        uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Draft the release, or update its files
+        run: |
+          mapfile -t files < <(find out -type f ! -name notes.md)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --draft --verify-tag --title "$TAG" --notes-file out/notes/notes.md
+          fi

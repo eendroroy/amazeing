@@ -68,6 +68,9 @@ amazeing
 > [!NOTE]
 > crates.io may not have the latest version. Check before installing.
 
+Where a [release](https://github.com/eendroroy/amazeing/releases) has them, download a ready-made build for Linux,
+macOS or Windows instead.
+
 ### Your first maze
 
 1. Click **Generate** on the **Build** tab.

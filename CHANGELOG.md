@@ -10,6 +10,8 @@ What changed in each version of Amazeing, newest first.
   From the desktop app the link goes to the published browser version.
 - **Why a control is off, on a phone**: tap a greyed-out control and the status row says why for a few seconds, as
   pointing at it with a mouse does.
+- **Ready-made downloads**: releases can now come with the app built for Linux, macOS and Windows, so you can
+  download it without installing Rust.
 - **Swipe to walk, on a phone**: in **Play** on a phone, swipe the way you want to go; a long swipe takes a step for
   each cell it crosses. Two fingers still move and zoom the maze.
 

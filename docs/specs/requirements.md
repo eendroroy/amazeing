@@ -248,7 +248,7 @@ line tool and a Rust library.
 | NFR-7 | **Touch**: on a window narrower than 700 points, or under 500 tall and 1000 wide, the maze takes most of the screen, menus fold into one, settings open over the maze or in a drawer, controls are larger, and two fingers pan and pinch. A tap on a control that is off shows why in the status row for a few seconds, as hovering does with a mouse. | Should | T |
 | NFR-8 | **Safe**: no action discards unsaved work without asking. | Must | T |
 | NFR-9 | **Offline**: the app needs no network. | Must | D |
-| NFR-10 | **Portable**: it runs on macOS, Windows, Linux and current browsers. | Must | M |
+| NFR-10 | **Portable**: it runs on macOS, Windows, Linux and current browsers; the Release workflow builds a download for each of the three. | Must | M |
 | NFR-11 | **Quality**: code passes `cargo fmt --check`, `cargo clippy -- -D warnings` for the native and browser builds, the test suite, a benchmark run and `cargo deny check` (no known advisories, only licences that fit AGPL-3.0, crates.io only); `cargo check-ci` runs these as CI does and exits non-zero if any fails. | Must | T |
 | NFR-12 | **Documented**: user-facing changes are reflected in the guides and the changelog. | Should | D |
 | NFR-13 | **Robust**: a damaged or hand-edited maze file, maze code or preset is refused with a message, or opens, draws and solves; none ends the program. Seeded tests open thousands of mangled inputs on every shape. | Must | T |
