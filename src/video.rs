@@ -321,26 +321,16 @@ impl Video {
 
     /// The `moov` box, with the samples in one chunk starting at byte `start` of the file.
     fn moov(&self, start: u64) -> Vec<u8> {
-        let (width, height) = (self.format.width as u32, self.format.height as u32);
         let delta = TIMESCALE / self.format.fps;
         let duration = self.frames * u64::from(delta);
         let movie_duration = (duration * 1000 / u64::from(TIMESCALE)) as u32;
-        let matrix: Vec<u8> = [0x0001_0000u32, 0, 0, 0, 0x0001_0000, 0, 0, 0, 0x4000_0000]
-            .iter()
-            .flat_map(|value| value.to_be_bytes())
-            .collect();
+        let trak = boxed(b"trak", &[self.tkhd(movie_duration), self.mdia(duration, delta, start)].concat());
+        boxed(b"moov", &[mvhd(movie_duration), trak].concat())
+    }
 
-        let mut mvhd = vec![0; 4];
-        mvhd.extend([0u8; 8]);
-        mvhd.extend(1000u32.to_be_bytes());
-        mvhd.extend(movie_duration.to_be_bytes());
-        mvhd.extend(0x0001_0000u32.to_be_bytes());
-        mvhd.extend(0x0100u16.to_be_bytes());
-        mvhd.extend([0u8; 10]);
-        mvhd.extend(&matrix);
-        mvhd.extend([0u8; 24]);
-        mvhd.extend(2u32.to_be_bytes());
-
+    /// The track header: its length and the picture's size.
+    fn tkhd(&self, movie_duration: u32) -> Vec<u8> {
+        let (width, height) = (self.format.width as u32, self.format.height as u32);
         let mut tkhd = vec![0, 0, 0, 3];
         tkhd.extend([0u8; 8]);
         tkhd.extend(1u32.to_be_bytes());
@@ -348,10 +338,14 @@ impl Video {
         tkhd.extend(movie_duration.to_be_bytes());
         tkhd.extend([0u8; 8]);
         tkhd.extend([0u8; 8]);
-        tkhd.extend(&matrix);
+        tkhd.extend(MATRIX.iter().flat_map(|value| value.to_be_bytes()));
         tkhd.extend((width << 16).to_be_bytes());
         tkhd.extend((height << 16).to_be_bytes());
+        boxed(b"tkhd", &tkhd)
+    }
 
+    /// The media box: its header, its handler, and the sample tables.
+    fn mdia(&self, duration: u64, delta: u32, start: u64) -> Vec<u8> {
         let mut mdhd = vec![0; 4];
         mdhd.extend([0u8; 8]);
         mdhd.extend(TIMESCALE.to_be_bytes());
@@ -369,7 +363,13 @@ impl Video {
         let url = boxed(b"url ", &[0, 0, 0, 1]);
         let dref = boxed(b"dref", &[&[0u8, 0, 0, 0, 0, 0, 0, 1][..], &url].concat());
         let dinf = boxed(b"dinf", &dref);
+        let minf = boxed(b"minf", &[vmhd, dinf, self.stbl(delta, start)].concat());
+        boxed(b"mdia", &[boxed(b"mdhd", &mdhd), boxed(b"hdlr", &hdlr), minf].concat())
+    }
 
+    /// The sample description: H.264 with its parameter sets, BT.709 colours and square pixels.
+    fn stsd(&self) -> Vec<u8> {
+        let (width, height) = (self.format.width as u32, self.format.height as u32);
         let mut avcc = vec![1, self.sps.get(1).copied().unwrap_or(66), self.sps.get(2).copied().unwrap_or(0)];
         avcc.push(self.sps.get(3).copied().unwrap_or(31));
         avcc.extend([0xff, 0xe1]);
@@ -397,8 +397,11 @@ impl Video {
         avc1.extend(boxed(b"avcC", &avcc));
         avc1.extend(colr);
         avc1.extend(pasp);
-        let stsd = boxed(b"stsd", &[&[0u8, 0, 0, 0, 0, 0, 0, 1][..], &boxed(b"avc1", &avc1)].concat());
+        boxed(b"stsd", &[&[0u8, 0, 0, 0, 0, 0, 0, 1][..], &boxed(b"avc1", &avc1)].concat())
+    }
 
+    /// The sample tables: one rate, the key frames, one chunk, each sample's size and where the chunk starts.
+    fn stbl(&self, delta: u32, start: u64) -> Vec<u8> {
         let mut stts = vec![0, 0, 0, 0];
         stts.extend(1u32.to_be_bytes());
         stts.extend((self.frames as u32).to_be_bytes());
@@ -424,10 +427,10 @@ impl Video {
         } else {
             boxed(b"stco", &[&[0u8, 0, 0, 0, 0, 0, 0, 1][..], &(start as u32).to_be_bytes()].concat())
         };
-        let stbl = boxed(
+        boxed(
             b"stbl",
             &[
-                stsd,
+                self.stsd(),
                 boxed(b"stts", &stts),
                 boxed(b"stss", &stss),
                 boxed(b"stsc", &stsc),
@@ -435,11 +438,7 @@ impl Video {
                 offsets,
             ]
             .concat(),
-        );
-        let minf = boxed(b"minf", &[vmhd, dinf, stbl].concat());
-        let mdia = boxed(b"mdia", &[boxed(b"mdhd", &mdhd), boxed(b"hdlr", &hdlr), minf].concat());
-        let trak = boxed(b"trak", &[boxed(b"tkhd", &tkhd), mdia].concat());
-        boxed(b"moov", &[boxed(b"mvhd", &mvhd), trak].concat())
+        )
     }
 }
 
@@ -539,6 +538,26 @@ fn same(a: &Arc<Picture>, b: &Arc<Picture>) -> bool {
             && a.offset == b.offset
             && a.area == b.area
             && a.pixels == b.pixels)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// The identity transform, as `mvhd` and `tkhd` store it.
+const MATRIX: [u32; 9] = [0x0001_0000, 0, 0, 0, 0x0001_0000, 0, 0, 0, 0x4000_0000];
+
+#[cfg(not(target_arch = "wasm32"))]
+/// The movie header: its time scale of milliseconds and its length.
+fn mvhd(movie_duration: u32) -> Vec<u8> {
+    let mut mvhd = vec![0; 4];
+    mvhd.extend([0u8; 8]);
+    mvhd.extend(1000u32.to_be_bytes());
+    mvhd.extend(movie_duration.to_be_bytes());
+    mvhd.extend(0x0001_0000u32.to_be_bytes());
+    mvhd.extend(0x0100u16.to_be_bytes());
+    mvhd.extend([0u8; 10]);
+    mvhd.extend(MATRIX.iter().flat_map(|value| value.to_be_bytes()));
+    mvhd.extend([0u8; 24]);
+    mvhd.extend(2u32.to_be_bytes());
+    boxed(b"mvhd", &mvhd)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
