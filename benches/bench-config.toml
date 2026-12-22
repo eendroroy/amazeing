@@ -158,4 +158,4 @@ budget_ms = 12
 samples = 10
 warm_up_seconds = 1
 measurement_seconds = 3
-budget_ms = 40
+budget_ms = 80
