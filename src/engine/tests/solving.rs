@@ -58,7 +58,7 @@ fn newer_solvers_return_connected_routes_or_none() {
                 }
             }
             // Nothing may be claimed where there is no way.
-            for next in destination.neighbours_open_iter(&maze, &shape).collect::<Vec<_>>() {
+            for next in destination.neighbours_open(&maze, &shape) {
                 maze[next] = BLOCK;
             }
             if source == destination || maze[source] != OPEN {

@@ -37,15 +37,13 @@ impl<'a> Distances<'a> {
         node.row * self.maze.cols() + node.col
     }
 
-    fn around(&self, node: Node) -> impl Iterator<Item = Node> + 'static {
+    fn around(&self, node: Node) -> Vec<Node> {
         let (rows, cols) = (self.maze.rows(), self.maze.cols());
         // Collected, so the caller may change the distances while it goes through them.
-        let around: Vec<Node> = self
-            .maze
+        self.maze
             .linked(node)
             .filter(move |next| next.row < rows && next.col < cols)
-            .collect();
-        around.into_iter()
+            .collect()
     }
 
     /// Lowers distances outwards from the cells in `queue`.
@@ -90,7 +88,10 @@ impl<'a> Distances<'a> {
             if steps == 0 || steps == u32::MAX || self.steps[at] != steps {
                 continue;
             }
-            let supported = self.around(node).any(|next| self.steps[self.index(next)] == steps - 1);
+            let supported = self
+                .around(node)
+                .into_iter()
+                .any(|next| self.steps[self.index(next)] == steps - 1);
             if !supported {
                 self.steps[at] = u32::MAX;
                 lost.push(node);
@@ -104,7 +105,7 @@ impl<'a> Distances<'a> {
 
         let mut queue = BinaryHeap::new();
         for node in lost {
-            let nearest = self.around(node).map(|next| self.steps[self.index(next)]).min();
+            let nearest = self.around(node).into_iter().map(|next| self.steps[self.index(next)]).min();
             if let Some(steps) = nearest.filter(|&steps| steps < u32::MAX) {
                 let at = self.index(node);
                 self.steps[at] = steps + 1;
@@ -118,6 +119,7 @@ impl<'a> Distances<'a> {
     fn downhill(&self, node: Node) -> Option<Node> {
         let here = self.steps[self.index(node)];
         self.around(node)
+            .into_iter()
             .find(|&next| !self.walls[self.index(next)] && self.steps[self.index(next)] < here)
     }
 }
@@ -147,27 +149,23 @@ pub(crate) async fn flood_fill_impl(maze: &Maze, source: Node, destination: Node
                 distances.add_wall(node);
             }
         }
-        let next = match distances.downhill(current) {
-            Some(next) => next,
-            None => {
-                distances.repair();
-                match distances.downhill(current) {
-                    Some(next) => next,
-                    None => return Vec::new(),
-                }
+        let next = if let Some(next) = distances.downhill(current) {
+            next
+        } else {
+            distances.repair();
+            match distances.downhill(current) {
+                Some(next) => next,
+                None => return Vec::new(),
             }
         };
 
-        match position.get(&next).copied() {
-            Some(at) => {
-                path.drain(at + 1..).for_each(|node| {
-                    position.remove(&node);
-                });
-            }
-            None => {
-                position.insert(next, path.len());
-                path.push(next);
-            }
+        if let Some(at) = position.get(&next).copied() {
+            path.drain(at + 1..).for_each(|node| {
+                position.remove(&node);
+            });
+        } else {
+            position.insert(next, path.len());
+            path.push(next);
         }
         current = next;
         wall_follower_step(&path, steps).await;

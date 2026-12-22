@@ -245,8 +245,7 @@ pub(crate) fn same_place(maze: &Maze, node: Node, floor: usize) -> Option<Node> 
     let row = floor * band + node.row % band;
     let factory = maze.factory();
     let rows = maze.floor_rows(floor);
-    rows.clone()
-        .flat_map(|r| (0..maze.cols()).map(move |c| (r, c)))
+    rows.flat_map(|r| (0..maze.cols()).map(move |c| (r, c)))
         .filter(|&(r, c)| maze.data[r][c] == crate::maze::BLOCK)
         .min_by_key(|&(r, c)| r.abs_diff(row) + c.abs_diff(node.col))
         .and_then(|(r, c)| factory.at(r, c))

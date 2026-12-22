@@ -29,16 +29,13 @@ impl Trail {
     }
 
     fn visit(&mut self, node: Node) {
-        match self.position.get(&node).copied() {
-            Some(at) => {
-                for dropped in self.path.drain(at + 1..) {
-                    self.position.remove(&dropped);
-                }
+        if let Some(at) = self.position.get(&node).copied() {
+            for dropped in self.path.drain(at + 1..) {
+                self.position.remove(&dropped);
             }
-            None => {
-                self.position.insert(node, self.path.len());
-                self.path.push(node);
-            }
+        } else {
+            self.position.insert(node, self.path.len());
+            self.path.push(node);
         }
     }
 }

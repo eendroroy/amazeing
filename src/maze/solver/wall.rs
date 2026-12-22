@@ -92,16 +92,13 @@ pub(crate) async fn wall_follower_impl(
             return Vec::new();
         };
 
-        match position.get(&next).copied() {
-            Some(at) => {
-                path.drain(at + 1..).for_each(|node| {
-                    position.remove(&node);
-                });
-            }
-            None => {
-                position.insert(next, path.len());
-                path.push(next);
-            }
+        if let Some(at) = position.get(&next).copied() {
+            path.drain(at + 1..).for_each(|node| {
+                position.remove(&node);
+            });
+        } else {
+            position.insert(next, path.len());
+            path.push(next);
         }
         back = Some(current);
         current = next;

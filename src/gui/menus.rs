@@ -32,16 +32,16 @@ pub(super) fn wide_bar_button(ui: &mut egui::Ui, scheme: &ColorScheme, name: &st
 /// menu buttons, hovering it while another menu of the bar is open switches to it.
 fn bar_menu(ui: &mut egui::Ui, scheme: &ColorScheme, name: &str, content: impl FnOnce(&mut egui::Ui)) {
     let response = bar_button(ui, scheme, name, false, true);
-    bar_menu_from(ui, response, content);
+    bar_menu_from(ui, &response, content);
 }
 
 /// Opens a menu of the menu bar under `response`, a button already drawn.
-fn bar_menu_from(ui: &mut egui::Ui, response: egui::Response, content: impl FnOnce(&mut egui::Ui)) {
+fn bar_menu_from(ui: &mut egui::Ui, response: &egui::Response, content: impl FnOnce(&mut egui::Ui)) {
     use egui::containers::menu::MenuConfig;
     let open_key = ui.scope_id().with("open bar menu");
     // The bar's own config, which marks it a bar, would make each menu a bar too.
     let config = MenuConfig::new();
-    let mut menu = egui::Popup::menu(&response).gap(MENU_GAP);
+    let mut menu = egui::Popup::menu(response).gap(MENU_GAP);
     let id = menu.get_id();
     if response.hovered() && !response.clicked() {
         let open = ui.data(|d| d.get_temp::<egui::Id>(open_key));
@@ -343,7 +343,7 @@ impl App {
             .find(|(id, _)| *id == text::language())
             .map_or("", |(_, name)| *name);
         let response = wide_bar_button(ui, scheme, shown).on_hover_text(text::language_menu());
-        bar_menu_from(ui, response, |ui| {
+        bar_menu_from(ui, &response, |ui| {
             for (id, name) in languages {
                 if ui.add(egui::Button::selectable(text::language() == id, name)).clicked() && text::set_language(id) {
                     self.settings.language = Some(id.to_owned());

@@ -57,7 +57,7 @@ impl App {
         match launch {
             Launch::Open => {}
             Launch::Build(build) => self.launch_build(build),
-            Launch::Solve(solve) => self.launch_solve(solve),
+            Launch::Solve(solve) => self.launch_solve(&solve),
             Launch::Code(code) => self.launch_code(code),
         }
     }
@@ -70,9 +70,7 @@ impl App {
         self.forms.create.weave = build.weave.unwrap_or(self.forms.create.weave);
         self.forms.create.floors = build.floors.unwrap_or(self.forms.create.floors);
         self.forms.create.stairs = build.stairs.unwrap_or(self.forms.create.stairs);
-        if build.outline.is_some() {
-            self.forms.create.outline = build.outline.clone();
-        }
+        self.forms.create.outline = build.outline.or(self.forms.create.outline.take());
         self.forms.create.rows = build.rows.unwrap_or(self.forms.create.rows);
         self.forms.create.cols = build.cols.unwrap_or(self.forms.create.cols);
         self.forms.create.generator = build.generator.unwrap_or(self.forms.create.generator);
@@ -101,7 +99,7 @@ impl App {
         }
     }
 
-    fn launch_solve(&mut self, solve: Solve) {
+    fn launch_solve(&mut self, solve: &Solve) {
         self.tab = Tab::Solve;
         let mut contenders = solve.solvers.iter().enumerate().map(|(index, &solver)| Contender {
             solver,

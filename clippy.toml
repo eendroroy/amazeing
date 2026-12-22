@@ -1,0 +1,2 @@
+# Lints are chosen in Cargo.toml, `[workspace.lints.clippy]`.
+too-many-lines-threshold = 80

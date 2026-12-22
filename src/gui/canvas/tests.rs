@@ -183,7 +183,7 @@ fn recoloured_or_moved(thin: bool) {
     assert_fresh(&mut canvas, origin, "terrain");
     let other = ColorScheme {
         color_open: 0x12_34_56,
-        ..scheme.clone()
+        ..scheme
     };
     canvas.set_scheme(&other);
     assert_fresh(&mut canvas, origin, "a theme");

@@ -482,7 +482,7 @@ fn a_maze_without_a_goal_keeps_its_route_limit_to_the_farthest_cell() {
             routes: Routes::UpTo(1),
             ..generate_options(generator)
         };
-        let mut maze = blank.clone();
+        let mut maze = blank;
         let goal = generate_maze(&mut maze, &[source], None, &limited).goal;
         let goal = goal.unwrap_or_else(|| panic!("{generator}"));
         assert!(goal != source && maze[goal] == OPEN, "{generator}");

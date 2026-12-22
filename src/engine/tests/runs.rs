@@ -104,7 +104,7 @@ fn the_penrose_grid_draws_and_braids() {
         braid: 100,
         ..generate_options(GeneratorKind::Dfs)
     };
-    let mut looped = blank.clone();
+    let mut looped = blank;
     generate_maze(&mut looped, &[source], None, &braided);
     let after = crate::engine::maze_stats(&looped);
     assert!(before.loops == 0 && after.loops > 0 && after.dead_ends < before.dead_ends);

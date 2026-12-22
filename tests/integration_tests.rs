@@ -10,7 +10,7 @@ fn temp_file(name: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir().join(format!("{}_{}.maze", name, ts))
+    std::env::temp_dir().join(format!("{name}_{ts}.maze"))
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn all_maze_shapes_generate_consistently() {
         let source = f.at(1, 1).unwrap();
 
         generator::dfs(&mut maze, &mut Random::new(1), &[source]).run();
-        assert_eq!(maze[source], OPEN, "DFS generation failed for {:?}", shape);
+        assert_eq!(maze[source], OPEN, "DFS generation failed for {shape:?}");
     }
 }
 
@@ -217,12 +217,7 @@ fn multiple_sources_generate_from_all() {
     assert_eq!(maze[s2], OPEN);
 
     // At least some neighbors should be open
-    let neighbors_s1: Vec<_> = s1
-        .neighbours(&UnitShape::Square)
-        .into_iter()
-        .filter(|n| maze[*n] == OPEN)
-        .collect();
-    assert!(!neighbors_s1.is_empty());
+    assert!(s1.neighbours(&UnitShape::Square).into_iter().any(|n| maze[n] == OPEN));
 }
 
 #[test]

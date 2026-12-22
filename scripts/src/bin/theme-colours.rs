@@ -899,6 +899,7 @@ fn main() {
     files.retain(|path| only.is_empty() || only.iter().any(|o| **o == *path.file_stem().unwrap().to_string_lossy()));
     files.sort();
     // Each theme on its own thread; the results print in file order.
+    #[expect(clippy::needless_collect, reason = "every thread starts before the first is waited for")]
     let results: Vec<_> = std::thread::scope(|scope| {
         let handles: Vec<_> = files
             .iter()

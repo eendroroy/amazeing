@@ -219,8 +219,7 @@ pub(super) mod rules {
             colours
                 .iter()
                 .find(|(k, _)| *k == key)
-                .map(|(_, c)| *c)
-                .unwrap_or_else(|| panic!("no colour {key}"))
+                .map_or_else(|| panic!("no colour {key}"), |(_, c)| *c)
         };
         let pair = |key: &str, sep: char| {
             let (a, b) = key.split_once(sep).unwrap_or_else(|| panic!("{key}: not a{sep}b"));

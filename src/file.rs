@@ -211,7 +211,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("{}_{}.maze", name, ts))
+        std::env::temp_dir().join(format!("{name}_{ts}.maze"))
     }
 
     #[test]

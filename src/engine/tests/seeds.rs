@@ -62,7 +62,7 @@ fn seeds_keep_their_mazes() {
         ("braid", square.clone(), GenerateOptions { braid: 50, ..base() }),
         ("sparse", square.clone(), GenerateOptions { sparse: 30, ..base() }),
         ("terrain", square.clone(), GenerateOptions { terrain: 20, ..base() }),
-        ("weave", square.clone(), GenerateOptions { weave: 40, ..base() }),
+        ("weave", square, GenerateOptions { weave: 40, ..base() }),
         (
             "floors",
             stacked_blank(UnitShape::Square, 9, 9, crate::maze::Wrap::None, 3, 1.0).unwrap(),

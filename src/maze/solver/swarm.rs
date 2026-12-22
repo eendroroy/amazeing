@@ -119,23 +119,20 @@ pub(crate) async fn ant_colony_impl(maze: &Maze, source: Node, destination: Node
                     pick -= weight;
                 }
                 (back, current) = (Some(current), chosen);
-                match position.get(&current).copied() {
-                    Some(at) => {
-                        for dropped in walk.drain(at + 1..) {
-                            position.remove(&dropped);
-                        }
+                if let Some(at) = position.get(&current).copied() {
+                    for dropped in walk.drain(at + 1..) {
+                        position.remove(&dropped);
                     }
-                    None => {
-                        position.insert(current, walk.len());
-                        walk.push(current);
-                    }
+                } else {
+                    position.insert(current, walk.len());
+                    walk.push(current);
                 }
             }
             if current == destination {
                 trips.push(walk);
             }
         }
-        for value in scent.iter_mut() {
+        for value in &mut scent {
             *value = (*value * EVAPORATION).max(0.1);
         }
         for trip in &trips {

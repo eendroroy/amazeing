@@ -557,7 +557,7 @@ impl SolverKind {
 /// The kinds of each group, in their listed order.
 fn grouped<G: Copy + PartialEq, K: Copy>(
     groups: &[G],
-    rows: impl Iterator<Item = (G, u8, K)> + Clone,
+    rows: &(impl Iterator<Item = (G, u8, K)> + Clone),
 ) -> Vec<(G, Vec<K>)> {
     groups
         .iter()
@@ -575,12 +575,12 @@ fn grouped<G: Copy + PartialEq, K: Copy>(
 
 /// The generators of each group, in their listed order.
 pub(crate) fn generator_groups() -> Vec<(GeneratorGroup, Vec<GeneratorKind>)> {
-    grouped(&GeneratorGroup::ALL, GENERATORS.iter().map(|row| (row.group, row.place, row.kind)))
+    grouped(&GeneratorGroup::ALL, &GENERATORS.iter().map(|row| (row.group, row.place, row.kind)))
 }
 
 /// The solvers of each group, in their listed order.
 pub(crate) fn solver_groups() -> Vec<(SolverGroup, Vec<SolverKind>)> {
-    grouped(&SolverGroup::ALL, SOLVERS.iter().map(|row| (row.group, row.place, row.kind)))
+    grouped(&SolverGroup::ALL, &SOLVERS.iter().map(|row| (row.group, row.place, row.kind)))
 }
 
 #[cfg(test)]
@@ -632,10 +632,10 @@ mod tests {
     fn every_kind_has_one_row_and_one_place() {
         assert_eq!(GENERATORS.len(), GeneratorKind::value_variants().len());
         assert_eq!(SOLVERS.len(), SolverKind::value_variants().len());
-        let generators: Vec<GeneratorKind> = generator_groups().into_iter().flat_map(|(_, kinds)| kinds).collect();
-        let solvers: Vec<SolverKind> = solver_groups().into_iter().flat_map(|(_, kinds)| kinds).collect();
-        assert_eq!(generators.len(), GENERATORS.len());
-        assert_eq!(solvers.len(), SOLVERS.len());
+        let generators: usize = generator_groups().iter().map(|(_, kinds)| kinds.len()).sum();
+        let solvers: usize = solver_groups().iter().map(|(_, kinds)| kinds.len()).sum();
+        assert_eq!(generators, GENERATORS.len());
+        assert_eq!(solvers, SOLVERS.len());
         let places: HashSet<_> = GENERATORS.iter().map(|row| (row.group, row.place)).collect();
         assert_eq!(places.len(), GENERATORS.len(), "two generators share a place");
         let places: HashSet<_> = SOLVERS.iter().map(|row| (row.group, row.place)).collect();

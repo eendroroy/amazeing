@@ -147,7 +147,7 @@ fn gifs_respect_the_frame_limit() {
         ..Default::default()
     };
     let a = folder.join("a.gif");
-    let mut maze = blank.clone();
+    let mut maze = blank;
     crate::engine::generate_maze(&mut maze, &[node(4, 4)], None, &options);
 
     let open: Vec<Node> = (0..81).map(|i| node(i / 9, i % 9)).filter(|&n| maze[n] == OPEN).collect();

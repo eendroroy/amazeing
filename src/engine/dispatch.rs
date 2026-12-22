@@ -363,28 +363,25 @@ async fn generate_with(
     });
     let ends = sources.first().copied().zip(destination);
     let mut notes = vec![];
-    match (options.routes, ends) {
-        (Routes::UpTo(limit), Some((source, goal))) => {
-            // The routes first; then loops and braiding only where they add no route.
-            let limit = usize::from(limit);
-            thin_requested(maze, random, sources, destination, options.sparse);
-            crate::maze::cycles::up_to_routes(maze, random, source, goal, limit);
-            let looped = options.max_extra_cycles > 0 || options.braid > 0;
-            if looped {
-                if let Some(mut guard) = RouteGuard::new(maze, source, goal, limit + 1) {
-                    let limit = options.max_extra_cycles;
-                    notes.extend(add_requested_cycles(maze, random, sources, destination, limit, Some(&mut guard)));
-                    notes.extend(braid_requested(maze, random, sources, destination, options.braid, Some(&mut guard)));
-                } else {
-                    notes.push("Too many routes to keep loops off them; no loops or braiding added.".to_owned());
-                }
+    if let (Routes::UpTo(limit), Some((source, goal))) = (options.routes, ends) {
+        // The routes first; then loops and braiding only where they add no route.
+        let limit = usize::from(limit);
+        thin_requested(maze, random, sources, destination, options.sparse);
+        crate::maze::cycles::up_to_routes(maze, random, source, goal, limit);
+        let looped = options.max_extra_cycles > 0 || options.braid > 0;
+        if looped {
+            if let Some(mut guard) = RouteGuard::new(maze, source, goal, limit + 1) {
+                let limit = options.max_extra_cycles;
+                notes.extend(add_requested_cycles(maze, random, sources, destination, limit, Some(&mut guard)));
+                notes.extend(braid_requested(maze, random, sources, destination, options.braid, Some(&mut guard)));
+            } else {
+                notes.push("Too many routes to keep loops off them; no loops or braiding added.".to_owned());
             }
         }
-        _ => {
-            notes.extend(add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles, None));
-            braid_requested(maze, random, sources, destination, options.braid, None);
-            thin_requested(maze, random, sources, destination, options.sparse);
-        }
+    } else {
+        notes.extend(add_requested_cycles(maze, random, sources, destination, options.max_extra_cycles, None));
+        braid_requested(maze, random, sources, destination, options.braid, None);
+        thin_requested(maze, random, sources, destination, options.sparse);
     }
     scatter_terrain(maze, options.seed, options.terrain);
     Outcome { goal: destination, notes }

@@ -305,17 +305,14 @@ pub(crate) fn weave(maze: &mut Maze, random: &mut Random, density: u8, ends: &[N
             maze[end] = OPEN;
         }
         maze.set_crossing(bridge, Some(axis));
-        match cut_loops(maze, random, &keep, [bridge, west, east], &from_west, &from_east) {
-            Some(cuts) => {
-                opened.extend([west, east]);
-                closed.extend(cuts);
-                made += 1;
-            }
-            None => {
-                maze[west] = BLOCK;
-                maze[east] = BLOCK;
-                maze.set_crossing(bridge, None);
-            }
+        if let Some(cuts) = cut_loops(maze, random, &keep, [bridge, west, east], &from_west, &from_east) {
+            opened.extend([west, east]);
+            closed.extend(cuts);
+            made += 1;
+        } else {
+            maze[west] = BLOCK;
+            maze[east] = BLOCK;
+            maze.set_crossing(bridge, None);
         }
     }
     (opened, closed)

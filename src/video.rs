@@ -46,7 +46,7 @@ pub(crate) enum VideoError {
 
 impl VideoError {
     #[cfg(not(target_arch = "wasm32"))]
-    fn write(error: std::io::Error) -> Self {
+    fn write(error: &std::io::Error) -> Self {
         Self::Write(error.to_string())
     }
 }
@@ -169,7 +169,7 @@ impl Video {
             threads.push(std::thread::spawn(move || work(format, encoder, &inbox, &done, &pending)));
             workers.push(jobs);
         }
-        let samples = File::create(scratch).map_err(VideoError::write)?;
+        let samples = File::create(scratch).map_err(|error| VideoError::write(&error))?;
         Ok(Self {
             format,
             group: u64::from(format.fps.div_ceil(2)),
@@ -230,8 +230,12 @@ impl Video {
         let collected = self
             .collect(true)
             .and_then(|()| (self.next >= groups).then_some(()).ok_or(VideoError::EncoderStopped));
-        let written =
-            collected.and_then(|()| self.samples.flush().and_then(|()| self.write(path)).map_err(VideoError::write));
+        let written = collected.and_then(|()| {
+            self.samples
+                .flush()
+                .and_then(|()| self.write(path))
+                .map_err(|error| VideoError::write(&error))
+        });
         let _ = std::fs::remove_file(&self.scratch);
         written
     }
@@ -283,10 +287,7 @@ impl Video {
         while let Some(group) = self.waiting.remove(&self.next) {
             self.write_group(group)?;
         }
-        match self.failure.take() {
-            Some(error) => Err(error),
-            None => Ok(()),
-        }
+        self.failure.take().map_or(Ok(()), Err)
     }
 
     fn write_group(&mut self, group: Group) -> Result<(), VideoError> {
@@ -295,7 +296,7 @@ impl Video {
         }
         self.keys.push(self.sizes.len() as u32 + 1);
         for sample in group.samples {
-            self.samples.write_all(&sample).map_err(VideoError::write)?;
+            self.samples.write_all(&sample).map_err(|error| VideoError::write(&error))?;
             self.sizes.push(sample.len() as u32);
         }
         self.next += 1;

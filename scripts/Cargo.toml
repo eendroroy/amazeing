@@ -20,3 +20,6 @@ path = "src/bin/theme-colours.rs"
 [dependencies]
 toml = "1"
 serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

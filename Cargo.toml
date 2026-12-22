@@ -20,6 +20,22 @@ exclude = ["target", "make-dmg.sh", "contrib/image", "contrib/maze"]
 members = ["scripts"]
 default-members = ["."]
 
+# Beyond clippy's defaults; CI turns warnings into errors. `too_many_lines` counts to 80 (clippy.toml).
+[workspace.lints.clippy]
+collection_is_never_read = "warn"
+explicit_iter_loop = "warn"
+manual_let_else = "warn"
+map_unwrap_or = "warn"
+needless_collect = "warn"
+needless_pass_by_value = "warn"
+redundant_clone = "warn"
+single_match_else = "warn"
+too_many_lines = "warn"
+uninlined_format_args = "warn"
+
+[lints]
+workspace = true
+
 [dependencies]
 toml = "1"
 serde = { version = "1", features = ["derive"] }

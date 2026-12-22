@@ -396,13 +396,7 @@ mod tests {
         .into_iter()
         .flatten()
         {
-            assert_eq!(
-                hex_heuristic(center, neighbor),
-                SCALE,
-                "center→{:?} should be exactly SCALE={}",
-                neighbor,
-                SCALE
-            );
+            assert_eq!(hex_heuristic(center, neighbor), SCALE, "center→{neighbor:?} should be exactly SCALE={SCALE}");
         }
     }
 

@@ -432,7 +432,7 @@ fixed! {
 }
 /// How long one solve takes, in milliseconds.
 pub(super) fn status_ms(ms: f64) -> String {
-    fill_in("status_ms", &[("ms", &format!("{:.2}", ms))])
+    fill_in("status_ms", &[("ms", &format!("{ms:.2}"))])
 }
 fixed! {
     status_time_hint,
@@ -590,7 +590,7 @@ fixed! {
 }
 /// The best result kept for a maze.
 pub(super) fn play_best(percent: f32, time: &str) -> String {
-    fill_in("play_best", &[("percent", &format!("{:.0}", percent)), ("time", &time)])
+    fill_in("play_best", &[("percent", &format!("{percent:.0}")), ("time", &time)])
 }
 fixed! {
     play_new_best,
@@ -728,8 +728,8 @@ pub(super) fn video_size(area_x: f32, area_y: f32, width: impl Display, height: 
     fill_in(
         "video_size",
         &[
-            ("area_x", &format!("{:.0}", area_x)),
-            ("area_y", &format!("{:.0}", area_y)),
+            ("area_x", &format!("{area_x:.0}")),
+            ("area_y", &format!("{area_y:.0}")),
             ("width", &width),
             ("height", &height),
             ("rate", &rate),
@@ -743,7 +743,7 @@ fixed! {
 }
 /// Effects that outlast the end pause.
 pub(super) fn video_fade(seconds: f64) -> String {
-    fill_in("video_fade", &[("seconds", &format!("{:.0}", seconds))])
+    fill_in("video_fade", &[("seconds", &format!("{seconds:.0}"))])
 }
 fixed! {
     video_settings_wait,
@@ -1256,7 +1256,7 @@ fixed! {
 }
 /// A drawing tool with its key.
 pub(super) fn tool_hint(name: &str, key: &dyn std::fmt::Debug) -> String {
-    fill_in("tool_hint", &[("name", &name), ("key", &format!("{:?}", key))])
+    fill_in("tool_hint", &[("name", &name), ("key", &format!("{key:?}"))])
 }
 
 // ── Languages ────────────────────────────────────────────────────────────────────────────────────
