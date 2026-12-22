@@ -9,9 +9,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 [![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-orange.svg)](https://www.rust-lang.org)
 [![Try it online](https://img.shields.io/badge/try%20it-in%20your%20browser-brightgreen.svg)](https://eendroroy.github.io/amazeing/app/)
 
-![A maze being generated](contrib/image/title_animation_1.gif)
-![A maze being solved](contrib/image/title_animation_2.gif)
-![Effects during a solve](contrib/image/title_animation_3.gif)
+![Depth-first search builds a 17 × 95 hexagonal maze, then A* solves it using Manhattan distance.](contrib/image/hexagon_dfs_astar_manhattan.gif)
 
 **[Try it in your browser](https://eendroroy.github.io/amazeing/app/)**: nothing to install.
 
