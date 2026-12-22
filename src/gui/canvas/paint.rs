@@ -1,6 +1,7 @@
 //! Colours and mesh pieces shared by the drawing code.
 
 use super::*;
+use crate::util::edges;
 
 /// `fill` moved toward `background`, keeping `kept` of the way from it; colours are premultiplied,
 /// so the background is taken at the fill's alpha.
@@ -105,9 +106,7 @@ pub(super) fn triangulate(ring: bool, base: u32, corners: &[Point], indices: &mu
 /// corners: each cuts off a corner whose triangle holds no other corner.
 pub(super) fn clip_ears(base: u32, corners: &[Point], indices: &mut Vec<u32>) {
     let cross = |a: Point, b: Point, c: Point| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
-    let area: f32 = (0..corners.len())
-        .map(|i| cross((0.0, 0.0), corners[i], corners[(i + 1) % corners.len()]))
-        .sum();
+    let area: f32 = edges(corners).map(|(a, b)| cross((0.0, 0.0), a, b)).sum();
     let turn = area.signum();
     let mut left: Vec<usize> = (0..corners.len()).collect();
     while left.len() > 3 {
@@ -150,12 +149,7 @@ pub(super) fn typical_size(polygons: &[Vec<Point>]) -> f32 {
         .iter()
         .filter(|polygon| polygon.len() >= 3)
         .map(|polygon| {
-            let twice: f32 = (0..polygon.len())
-                .map(|i| {
-                    let (a, b) = (polygon[i], polygon[(i + 1) % polygon.len()]);
-                    a.0 * b.1 - b.0 * a.1
-                })
-                .sum();
+            let twice: f32 = edges(polygon).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
             twice.abs() / 2.0
         })
         .collect();

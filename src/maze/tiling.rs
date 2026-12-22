@@ -5,6 +5,7 @@
 //! `block.0` rows and `block.1` columns of the maze grid. Lengths are in edges of the pattern,
 //! and y points down.
 
+use crate::util::edges;
 use std::f64::consts::PI;
 use std::sync::LazyLock;
 
@@ -141,8 +142,7 @@ fn build(block: (usize, usize), period: Corner, scale: f32, cells: Vec<Vec<Corne
         .map(|(at, cell)| {
             let centre = centroid(cell);
             let mut found: Vec<(f64, (isize, isize))> = vec![];
-            for i in 0..cell.len() {
-                let (a, b) = (cell[i], cell[(i + 1) % cell.len()]);
+            for (a, b) in edges(cell) {
                 let others = || around.iter().filter(|(other, dx, dy, _)| (*other, *dx, *dy) != (at, 0, 0));
                 let mut add = |&(other, dx, dy, _): &(usize, isize, isize, Vec<Corner>), middle: Corner| {
                     let (row, col) = ((at / block.1) as isize, (at % block.1) as isize);
@@ -161,13 +161,10 @@ fn build(block: (usize, usize), period: Corner, scale: f32, cells: Vec<Vec<Corne
                     // The edge is split between cells that each share a part of it.
                     let mut covered = 0.0;
                     for beside in others() {
-                        let corners = &beside.3;
-                        for j in 0..corners.len() {
-                            if let Some((from, to)) = overlap((a, b), (corners[j], corners[(j + 1) % corners.len()])) {
-                                covered += to - from;
-                                let along = (from + to) / 2.0;
-                                add(beside, (a.0 + (b.0 - a.0) * along, a.1 + (b.1 - a.1) * along));
-                            }
+                        for (from, to) in edges(&beside.3).filter_map(|side| overlap((a, b), side)) {
+                            covered += to - from;
+                            let along = (from + to) / 2.0;
+                            add(beside, (a.0 + (b.0 - a.0) * along, a.1 + (b.1 - a.1) * along));
                         }
                     }
                     assert!((covered - 1.0).abs() < 1e-6, "every edge of a tiling is shared");

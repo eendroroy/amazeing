@@ -2,6 +2,7 @@
 
 use crate::geometry::{Point, cell_layout};
 use crate::maze::{Maze, Node, Wrap};
+use crate::util::edges;
 
 /// How far a layout repeats across and down, along the axes whose edges join: a neighbour across
 /// a joined edge lies one span away from where it is drawn.
@@ -224,14 +225,12 @@ pub(crate) fn bridge_sides(maze: &Maze, polygons: &[Vec<Point>], inset: f32) -> 
         // The sides whose middles lie farthest along the tunnel, one each way.
         for sign in [-1.0f32, 1.0] {
             let toward = (dc as f32 * sign, dr as f32 * sign);
-            let side = (0..corners.len())
-                .map(|i| (corners[i], corners[(i + 1) % corners.len()]))
-                .max_by(|a, b| {
-                    let reach = |(p, q): &(Point, Point)| {
-                        ((p.0 + q.0) / 2.0 - middle.0) * toward.0 + ((p.1 + q.1) / 2.0 - middle.1) * toward.1
-                    };
-                    reach(a).total_cmp(&reach(b))
-                });
+            let side = edges(corners).max_by(|a, b| {
+                let reach = |(p, q): &(Point, Point)| {
+                    ((p.0 + q.0) / 2.0 - middle.0) * toward.0 + ((p.1 + q.1) / 2.0 - middle.1) * toward.1
+                };
+                reach(a).total_cmp(&reach(b))
+            });
             sides.extend(side.map(|(p, q)| {
                 let (mx, my) = ((p.0 + q.0) / 2.0, (p.1 + q.1) / 2.0);
                 let (dx, dy) = ((middle.0 - mx) * inset, (middle.1 - my) * inset);

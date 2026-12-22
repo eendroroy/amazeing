@@ -2,6 +2,7 @@
 //! text. Each becomes a black and white picture with the grid's proportions, which then cuts the
 //! grid as an outline picture does.
 
+use crate::util::edges;
 use clap::ValueEnum;
 use image::{Rgba, RgbaImage};
 use skrifa::instance::{LocationRef, Size};
@@ -62,14 +63,9 @@ fn star_corners() -> Vec<(f32, f32)> {
 
 /// Whether `point` is inside the polygon `corners`, by counting crossings.
 fn inside(corners: &[(f32, f32)], (x, y): (f32, f32)) -> bool {
-    let mut odd = false;
-    for (i, &(x0, y0)) in corners.iter().enumerate() {
-        let (x1, y1) = corners[(i + 1) % corners.len()];
-        if (y0 > y) != (y1 > y) && x < x0 + (y - y0) * (x1 - x0) / (y1 - y0) {
-            odd = !odd;
-        }
-    }
-    odd
+    let crossings = edges(corners)
+        .filter(|&((x0, y0), (x1, y1))| (y0 > y) != (y1 > y) && x < x0 + (y - y0) * (x1 - x0) / (y1 - y0));
+    crossings.count() % 2 == 1
 }
 
 /// How many times wider than high a grid of `shape` laid out for `rows` by `cols` is.

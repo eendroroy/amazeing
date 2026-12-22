@@ -4,6 +4,7 @@ use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, bridge_sides, pair_co
 use crate::geometry::walls::{Segment, outlines, owned_walls};
 use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset, soften};
 use crate::maze::{Maze, OPEN, UnitShape};
+use crate::util::edges;
 use image::{Rgb, RgbImage};
 
 /// Samples per pixel along each axis, to smooth slanted edges.
@@ -36,12 +37,11 @@ fn fill(image: &mut RgbImage, points: &[Point], color: Rgb<u8>) {
         let centre = y as f32 + 0.5;
         // A line crosses a cell more than twice only where the cell is not convex.
         let mut crossings = Vec::with_capacity(2);
-        for (i, a) in points.iter().enumerate() {
-            let b = points[(i + 1) % points.len()];
+        for (a, b) in edges(points) {
             if (a.1 <= centre) != (b.1 <= centre) {
                 // Worked out from the top end, so that cells sharing an edge, which go round it
                 // the other way, find the same crossing to the last bit and leave no gap.
-                let (top, end) = if a.1 < b.1 { (*a, b) } else { (b, *a) };
+                let (top, end) = if a.1 < b.1 { (a, b) } else { (b, a) };
                 let x = top.0 + (centre - top.1) / (end.1 - top.1) * (end.0 - top.0);
                 crossings.push(x);
             }

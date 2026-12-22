@@ -1,6 +1,7 @@
 //! A finite, deterministic Ammann–Beenker patch of squares and 45° rhombi.
 
 use crate::maze::layout_cache::memo;
+use crate::util::edges;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -117,18 +118,16 @@ impl AmmannBeenker {
         }
 
         // Ordered, so neighbours come in the same order on every run and seeds keep their mazes.
-        let mut edges: BTreeMap<Edge, Vec<usize>> = BTreeMap::new();
+        let mut shared: BTreeMap<Edge, Vec<usize>> = BTreeMap::new();
         for (slot, tile) in places.iter().enumerate() {
             let Some(tile) = tile else { continue };
-            let vertices = &raw[*tile];
-            for i in 0..vertices.len() {
-                let a = point_key(vertices[i]);
-                let b = point_key(vertices[(i + 1) % vertices.len()]);
-                edges.entry(if a < b { (a, b) } else { (b, a) }).or_default().push(slot);
+            for (a, b) in edges(&raw[*tile]) {
+                let (a, b) = (point_key(a), point_key(b));
+                shared.entry(if a < b { (a, b) } else { (b, a) }).or_default().push(slot);
             }
         }
         let mut neighbours = vec![Vec::new(); places.len()];
-        for slots in edges.values().filter(|slots| slots.len() == 2) {
+        for slots in shared.values().filter(|slots| slots.len() == 2) {
             neighbours[slots[0]].push(slots[1]);
             neighbours[slots[1]].push(slots[0]);
         }

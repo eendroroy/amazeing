@@ -6,6 +6,7 @@
 
 use crate::maze::Random;
 use crate::maze::layout_cache::memo;
+use crate::util::edges;
 use std::rc::Rc;
 
 /// How far a point may move, as a share of its square.
@@ -85,11 +86,9 @@ fn cell(at: usize, sites: &[Corner], rows: usize, cols: usize) -> (Vec<Corner>, 
             }
         }
     }
-    let count = shape.len();
     let mut corners = Vec::new();
     let mut sharing = Vec::new();
-    for i in 0..count {
-        let ((a, across), (b, _)) = (shape[i], shape[(i + 1) % count]);
+    for ((a, across), (b, _)) in edges(&shape) {
         let length = (b.0 - a.0).hypot(b.1 - a.1);
         // Very short edges are left out of the drawing too, as insetting them folds the cell.
         if length > 0.05 {
@@ -109,8 +108,7 @@ fn cut(shape: &[(Corner, Option<usize>)], here: Corner, there: Corner, other: us
     let middle = ((here.0 + there.0) / 2.0, (here.1 + there.1) / 2.0);
     let beyond = |p: Corner| (p.0 - middle.0) * normal.0 + (p.1 - middle.1) * normal.1;
     let mut kept = Vec::with_capacity(shape.len() + 1);
-    for i in 0..shape.len() {
-        let ((a, across), (b, _)) = (shape[i], shape[(i + 1) % shape.len()]);
+    for ((a, across), (b, _)) in edges(shape) {
         let (da, db) = (beyond(a), beyond(b));
         let crossing = || {
             let t = da / (da - db);

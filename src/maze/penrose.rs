@@ -8,6 +8,7 @@
 //! columns times [`COLUMN`], so the numbers of rows and columns alone decide the layout.
 
 use crate::maze::layout_cache::memo;
+use crate::util::edges;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::rc::Rc;
@@ -47,8 +48,8 @@ fn middle(a: Corner, b: Corner) -> Corner {
 fn adjacency(corners: &[[Corner; 4]]) -> Vec<Vec<usize>> {
     let mut sides: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     for (cell, c) in corners.iter().enumerate() {
-        for i in 0..4 {
-            sides.entry(key(middle(c[i], c[(i + 1) % 4]))).or_default().push(cell);
+        for (a, b) in edges(c) {
+            sides.entry(key(middle(a, b))).or_default().push(cell);
         }
     }
     corners
@@ -56,9 +57,9 @@ fn adjacency(corners: &[[Corner; 4]]) -> Vec<Vec<usize>> {
         .enumerate()
         .map(|(cell, c)| {
             let centre = middle(c[0], c[2]);
-            let mut found: Vec<(f64, usize)> = (0..4)
-                .filter_map(|i| {
-                    let side = middle(c[i], c[(i + 1) % 4]);
+            let mut found: Vec<(f64, usize)> = edges(c)
+                .filter_map(|(a, b)| {
+                    let side = middle(a, b);
                     let next = sides[&key(side)].iter().copied().find(|&n| n != cell)?;
                     Some(((side.1 - centre.1).atan2(side.0 - centre.0), next))
                 })

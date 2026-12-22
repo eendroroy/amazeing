@@ -4,6 +4,7 @@ use crate::geometry::centres::{Seam, centre};
 use crate::geometry::polygon::shift_edges;
 use crate::geometry::{BORDER, Point, factory_for};
 use crate::maze::{Maze, OPEN, Topology, Wrap};
+use crate::util::edges;
 use std::collections::HashMap;
 
 /// A straight piece of wall, from one end to the other.
@@ -259,11 +260,6 @@ pub(crate) fn touching(maze: &Maze, cell: usize) -> Vec<usize> {
 
 fn distance(a: Point, b: Point) -> f32 {
     ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt()
-}
-
-/// The edges of a polygon, each from one corner to the next.
-fn edges(corners: &[Point]) -> impl Iterator<Item = Segment> + '_ {
-    (0..corners.len()).map(|i| (corners[i], corners[(i + 1) % corners.len()]))
 }
 
 /// The edges of a convex polygon, each with its unit normal pointing out of the polygon.

@@ -1,3 +1,5 @@
+use crate::util::edges;
+
 type Point = (f32, f32);
 
 /// Uniform bucket grid over cell polygons: a point query only inspects the few cells whose
@@ -94,13 +96,11 @@ fn bounding_box(poly: &[Point]) -> (Point, Point) {
 /// Whether `p` is in the polygon, of either winding order. In a convex one, points on an edge count
 /// as inside.
 pub(super) fn contains(poly: &[Point], p: Point) -> bool {
-    let n = poly.len();
-    if n < 3 {
+    if poly.len() < 3 {
         return false;
     }
     let (mut positive, mut negative) = (false, false);
-    for i in 0..n {
-        let (a, b) = (poly[i], poly[(i + 1) % n]);
+    for (a, b) in edges(poly) {
         let cross = (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
         positive |= cross > 0.;
         negative |= cross < 0.;
@@ -126,12 +126,8 @@ fn is_convex(poly: &[Point]) -> bool {
 
 /// Whether a ray to the right of `p` crosses the edges an odd number of times.
 fn crosses_oddly(poly: &[Point], p: Point) -> bool {
-    let n = poly.len();
-    (0..n)
-        .filter(|&i| {
-            let (a, b) = (poly[i], poly[(i + 1) % n]);
-            (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0)
-        })
+    edges(poly)
+        .filter(|(a, b)| (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0))
         .count()
         % 2
         == 1
@@ -139,10 +135,8 @@ fn crosses_oddly(poly: &[Point], p: Point) -> bool {
 
 /// How far `p` is from the nearest side of `poly`.
 pub(super) fn distance_to(poly: &[Point], p: Point) -> f32 {
-    let n = poly.len();
-    (0..n)
-        .map(|i| {
-            let (a, b) = (poly[i], poly[(i + 1) % n]);
+    edges(poly)
+        .map(|(a, b)| {
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
             let length_sq = dx * dx + dy * dy;
             let t = if length_sq == 0. {

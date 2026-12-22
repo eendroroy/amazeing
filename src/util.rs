@@ -1,3 +1,9 @@
+/// The sides of a ring of corners, each from one corner to the next and the last back to the first.
+pub(crate) fn edges<T: Copy>(corners: &[T]) -> impl Iterator<Item = (T, T)> + '_ {
+    let next = corners.iter().copied().cycle().skip(1);
+    corners.iter().copied().zip(next)
+}
+
 #[allow(dead_code)]
 pub(crate) trait IsDivisible {
     fn is_even(&self) -> bool;
