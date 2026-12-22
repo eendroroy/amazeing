@@ -110,7 +110,7 @@ line tool and a Rust library.
 |---|---|---|---|
 | FR-SOL-1 | The user picks a solver from a grouped list of every solver in [Algorithms](../algorithms.md#solvers). | Must | T |
 | FR-SOL-2 | Entering **Solve** shows no route. **Solve** shows it at once; from then on it follows the ends and later changes to the settings until the tab is left. | Must | T |
-| FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. On a wrapped or woven grid, or one with stairs, only `dijkstra`, `auto`, `geometric` and `landmarks` count as safe; `auto` and `geometric` count steps there. | Must | T |
+| FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. On a woven grid, or one with stairs, only `dijkstra`, `auto`, `geometric` and `landmarks` count as safe; `auto` and `geometric` count steps there. On a wrapped square grid `manhattan` and `euclidean` go the shorter way round and are safe too, and `auto` is `manhattan`. | Must | T |
 | FR-SOL-4 | The default heuristic is `auto`, the strongest safe estimate for the shape. | Should | T |
 | FR-SOL-5 | Solvers that weigh terrain (`a-star`, `dijkstra`, `weighted-a-star`, `bidirectional-a-star`, `ida-star`, `fringe-search`, `jump-search`) find the cheapest route over mud and water. | Must | T |
 | FR-SOL-6 | Ends can be dragged with `F` (start) and `Shift`+`F` (goal). | May | T |

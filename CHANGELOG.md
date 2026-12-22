@@ -17,6 +17,9 @@ What changed in each version of Amazeing, newest first.
 
 ### Changed
 
+- **Quicker solving on wrapped square mazes**: the **Manhattan**, **Euclidean** and **Auto** heuristics now know that
+  the joined edges can be a shorter way, so solvers that use them look at fewer cells and still find a cheapest route
+  where they promise one. Seeds and maze codes make the same mazes as before.
 - **Faster to open in the browser**: the browser version is about a third smaller to download (3.3 MB instead of
   4.6 MB) and draws large mazes just as fast.
 - **Messages in your language**: what is wrong with a maze file, a maze code, an outline or a mask, and why a game,

@@ -34,8 +34,7 @@ edge as a neighbour, so passages leave one side and come back on the other. A to
 - Every generator with a limit in the [table below](#generators), such as the room generators (`binary-tree`,
   `sidewinder`, `recursive-division`, `wilson` and others) and the labyrinths, needs a flat grid and is refused on a
   wrapped one.
-- Distances on the plane say nothing across a joined edge, so only `dijkstra`, `auto`, `geometric` and `landmarks`
-  are safe there; `auto` and `geometric` count steps, as `dijkstra` does.
+- Which [heuristics](#heuristics) are safe differs across a joined edge.
 - Thin walls stay open where a passage crosses the edge. Each such passage is marked by a short coloured bar across
   the edge on both sides, one colour per passage, so the two openings that lead into each other match; the window,
   SVG, PNG and GIF exports all show them, unless **Seam marks** is off (`export --no-seam-marks`). The drawing itself does not repeat across the edge.
@@ -50,7 +49,7 @@ step. The bridge and the tunnel do not meet.
   straight open cell, opens them as the tunnel's ends, and closes cells on the way the tunnel short-cuts, so a maze
   without loops keeps none and nothing is cut apart. `0` draws nothing extra, so seeds keep their mazes.
 - Solvers, play, hints and the effects step through tunnels with no change of their own. A tunnel covers two cells
-  in one step, so distances on the plane overestimate across it: as on a wrapped grid, only `dijkstra`, `auto`,
+  in one step, so distances on the plane overestimate across it: only `dijkstra`, `auto`,
   `geometric` and `landmarks` stay safe, and `auto` and `geometric` count steps.
 - Drawn with thin walls, a wall line closes each side of the bridge that faces the tunnel; with block walls the
   bridge tile gets two rails along the passage it carries. A watched build shows the bridges once the maze is done.
@@ -530,6 +529,12 @@ longer promised. On `octagon-square`, `herringbone`, `rhombitrihexagonal`, `snub
 `truncated-trihexagonal`, `pythagorean`, `basketweave`, `circular`, `voronoi`, `penrose` and `ammann-beenker` only `dijkstra`,
 `geometric`, `auto` and `landmarks` are safe.
 
+On a wrapped grid `manhattan` and `euclidean` measure the shorter way round each joined edge, so they stay safe on
+`square`; `auto` is `manhattan` there, exact on an open grid. `chebyshev`, `octile` and `hex` measure on the flat plane
+and are not safe across a joined edge. On wrapped hexagon and triangle grids, and on any grid with tunnels or stairs,
+only `dijkstra`, `geometric`, `auto` and `landmarks` are safe, and `auto` and `geometric` count steps. Generators
+always measure on the flat plane, so a seed keeps its maze.
+
 `geometric` is safe because no step moves further than the longest step between neighbours' centres. Of the
 heuristics that do not look at the walls, `auto` is at least as close to the true distance as any that is safe on the
 shape, so it does least work:
@@ -547,7 +552,7 @@ each the costliest to reach from those already picked, and works out the cheapes
 no more than going there by way of the current cell, so how much nearer the goal is to a landmark bounds the cost left
 from below; it is safe in every maze, terrain included, and in perfect mazes often close to exact. The tables cost one
 search per landmark: breadth-first without terrain, and with one bucket per cost with it. They are made the first time a maze is solved with `landmarks` and kept while its
-cells, terrain and shape stay the same, so a race, Statistics and the overlay share them; the last few mazes are
+cells, terrain, shape, joined edges, tunnels and stairs stay the same, so a race, Statistics and the overlay share them; the last few mazes are
 kept. Making them is not part of the search's steps; Statistics and `report` show how long it took. A watched run in the app
 can replay it first (**Show landmarks getting ready**, off by default): each landmark in the order picked, and the cells it reaches in up to 30 bands of cost, nearest first.
 

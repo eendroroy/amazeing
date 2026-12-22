@@ -1,7 +1,7 @@
 use crate::maze::estimates::{Landmarks, Lattice, ring_heuristic};
 use crate::maze::node::Node;
 use crate::maze::topology::Topology;
-use crate::maze::{Maze, NodeHeuFn, UnitShape};
+use crate::maze::{Maze, NodeHeuFn, UnitShape, Wrap};
 use std::sync::{Arc, Mutex};
 
 // ── precision scale ───────────────────────────────────────────────────────────
@@ -24,7 +24,7 @@ pub(crate) const SCALE: u32 = 100;
 /// Admissible for four-directional square grids.
 pub fn manhattan_heuristic(node: Node, goal: Node) -> u32 {
     let (dr, dc) = delta(node, goal);
-    (dr + dc) * SCALE
+    manhattan(dr, dc)
 }
 
 /// Euclidean straight-line distance (× SCALE).
@@ -32,7 +32,7 @@ pub fn manhattan_heuristic(node: Node, goal: Node) -> u32 {
 /// overestimate for shapes with diagonal or mixed-direction neighbors.
 pub fn euclidean_heuristic(node: Node, goal: Node) -> u32 {
     let (dr, dc) = delta(node, goal);
-    ((dr as f64).hypot(dc as f64) * SCALE as f64) as u32
+    euclidean(dr, dc)
 }
 
 /// Maximum of the two absolute differences (× SCALE).
@@ -114,31 +114,46 @@ impl Heuristic {
         }
     }
 
-    /// Whether the heuristic never overestimates on `maze`: as [`Heuristic::safe_on`] its shape,
-    /// except that across joined edges, or through tunnels that cover two cells in a step, only
-    /// those that count steps (`dijkstra`, `landmarks`) or fall back to them (`auto`, `geometric`)
-    /// stay safe.
+    /// Whether the heuristic never overestimates on `maze`: as [`Heuristic::safe_on`] its shape, except that the
+    /// other distances on the plane are not safe where they miss a shorter way: across joined edges all but
+    /// `manhattan` and `euclidean`, which go the shorter way round; through tunnels and stairs all of them.
     pub fn safe_for(self, maze: &Maze) -> bool {
         self.safe_with(&maze.unit_shape, maze.wrap(), maze.has_shortcuts())
     }
 
     /// As [`Heuristic::safe_for`], for a grid of `shape` whose edges join as `wrap` says, and that
     /// has tunnels if `woven`.
-    pub fn safe_with(self, shape: &UnitShape, wrap: crate::maze::Wrap, woven: bool) -> bool {
-        if wrap == crate::maze::Wrap::None && !woven {
-            self.safe_on(shape)
-        } else {
-            matches!(self, Heuristic::Dijkstra | Heuristic::Geometric | Heuristic::Auto | Heuristic::Landmarks)
-        }
+    pub fn safe_with(self, shape: &UnitShape, wrap: Wrap, woven: bool) -> bool {
+        let holds_here = match self {
+            Heuristic::Dijkstra | Heuristic::Geometric | Heuristic::Auto | Heuristic::Landmarks => true,
+            Heuristic::Manhattan | Heuristic::Euclidean => !woven,
+            Heuristic::Chebyshev | Heuristic::Octile | Heuristic::Hex => !woven && wrap == Wrap::None,
+        };
+        holds_here && self.safe_on(shape)
     }
 
     /// The estimate for `maze`. [`Heuristic::Geometric`] and [`Heuristic::Auto`] look only at its shape and size, so
     /// the same estimate serves every maze of that grid. [`Heuristic::Landmarks`] looks at its walls and terrain too:
     /// make it again after any change to the maze.
     pub fn estimate(self, maze: &Maze) -> Estimate {
+        let square = Heuristic::Manhattan.safe_on(&maze.unit_shape);
+        match self {
+            _ if maze.wrap() == Wrap::None => self.on_plane(maze),
+            Heuristic::Manhattan => Estimate::joined(maze, manhattan),
+            Heuristic::Euclidean => Estimate::joined(maze, euclidean),
+            // Exact on the open grid.
+            Heuristic::Auto if square && !maze.has_shortcuts() => Estimate::joined(maze, manhattan),
+            Heuristic::Landmarks => Estimate::landmarks_or(maze, Heuristic::Auto.estimate(maze)),
+            _ => self.on_plane(maze),
+        }
+    }
+
+    /// As [`Heuristic::estimate`], but no distance goes across joined edges. Generators use it, so that a seed
+    /// keeps its maze.
+    pub(crate) fn on_plane(self, maze: &Maze) -> Estimate {
         let plain = |heu: NodeHeuFn| Estimate(Kind::Plain(heu));
         // Distances on the plane say nothing across joined edges.
-        let wrapped = maze.wrap() != crate::maze::Wrap::None || maze.has_shortcuts();
+        let wrapped = maze.wrap() != Wrap::None || maze.has_shortcuts();
         match self {
             Heuristic::Geometric | Heuristic::Auto if wrapped => plain(dijkstra_heuristic),
             Heuristic::Manhattan => plain(manhattan_heuristic),
@@ -148,13 +163,7 @@ impl Heuristic {
             Heuristic::Hex => plain(hex_heuristic),
             Heuristic::Dijkstra => plain(dijkstra_heuristic),
             Heuristic::Geometric => Estimate::geometric(maze, dijkstra_heuristic),
-            Heuristic::Landmarks => {
-                let floor = Box::new(Heuristic::Auto.estimate(maze));
-                match Landmarks::of(maze) {
-                    Some(landmarks) => Estimate(Kind::Landmarks { landmarks, floor }),
-                    None => *floor,
-                }
-            }
+            Heuristic::Landmarks => Estimate::landmarks_or(maze, Heuristic::Auto.on_plane(maze)),
             Heuristic::Auto => {
                 let shape = &maze.unit_shape;
                 if Heuristic::Manhattan.safe_on(shape) {
@@ -187,6 +196,12 @@ pub struct Estimate(Kind);
 #[derive(Debug, Clone)]
 enum Kind {
     Plain(NodeHeuFn),
+    /// `measure` of the rows and columns apart, the shorter way round where the edges join.
+    Joined {
+        measure: fn(u32, u32) -> u32,
+        /// Rows and columns once round; `u32::MAX` where the edges do not join.
+        round: (u32, u32),
+    },
     /// The larger of the geometric estimate and `floor`, both safe, so the larger is safe too.
     Geometric {
         floor: NodeHeuFn,
@@ -220,6 +235,10 @@ impl Estimate {
     pub fn of(&self, node: Node, goal: Node) -> u32 {
         match &self.0 {
             Kind::Plain(heu) => heu(node, goal),
+            Kind::Joined { measure, round } => {
+                let (dr, dc) = delta(node, goal);
+                measure(dr.min(round.0 - dr), dc.min(round.1 - dc))
+            }
             Kind::Geometric { floor, centres } => floor(node, goal).max(centres.estimate(node, goal)),
             Kind::Lattice(lattice) => lattice.estimate(node, goal),
             Kind::Landmarks { landmarks, floor } => landmarks.estimate(node, goal).max(floor.of(node, goal)),
@@ -240,6 +259,24 @@ impl Estimate {
         match &self.0 {
             Kind::Landmarks { landmarks, .. } => Some(landmarks),
             _ => None,
+        }
+    }
+
+    fn joined(maze: &Maze, measure: fn(u32, u32) -> u32) -> Self {
+        let round = |joins: bool, len: usize| if joins { len as u32 } else { u32::MAX };
+        let wrap = maze.wrap();
+        let round = (round(wrap.rows(), maze.rows()), round(wrap.columns(), maze.cols()));
+        Estimate(Kind::Joined { measure, round })
+    }
+
+    /// The landmarks' bound or `floor`, whichever is larger; `floor` alone for a maze without landmarks.
+    fn landmarks_or(maze: &Maze, floor: Estimate) -> Self {
+        match Landmarks::of(maze) {
+            Some(landmarks) => Estimate(Kind::Landmarks {
+                landmarks,
+                floor: Box::new(floor),
+            }),
+            None => floor,
         }
     }
 
@@ -334,6 +371,14 @@ fn delta(a: Node, b: Node) -> (u32, u32) {
     let dr = (a.row as i32 - b.row as i32).unsigned_abs();
     let dc = (a.col as i32 - b.col as i32).unsigned_abs();
     (dr, dc)
+}
+
+fn manhattan(dr: u32, dc: u32) -> u32 {
+    (dr + dc) * SCALE
+}
+
+fn euclidean(dr: u32, dc: u32) -> u32 {
+    ((dr as f64).hypot(dc as f64) * SCALE as f64) as u32
 }
 
 /// Convert odd-r offset hex coordinates to cube coordinates.

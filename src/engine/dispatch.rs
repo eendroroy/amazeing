@@ -326,7 +326,8 @@ async fn generate_with(
     let sources = &sources[..];
     let destination = destination.map(|node| maze.own(node));
     let random = &mut Random::new(options.seed);
-    let heuristic = &options.heuristic.estimate(maze);
+    // On the plane, so that a wrapped grid's seeds keep their mazes.
+    let heuristic = &options.heuristic.on_plane(maze);
     // Each floor grows from a source of its own: the one asked for, or the place under the first.
     let mut roots = sources.to_vec();
     if let Some(&first) = sources.first() {
