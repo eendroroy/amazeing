@@ -310,22 +310,12 @@ impl App {
                                         for &(name, scheme) in row {
                                             let chosen = name == self.style.theme;
                                             let layout = egui::Layout::top_down(egui::Align::Min);
-                                            ui.allocate_ui_with_layout(vec2(width, card), layout, |ui| {
-                                                ui.set_width(width);
-                                                let shown = text::theme_name(scheme.name_key());
-                                                let mut text = egui::RichText::new(shown).small();
-                                                text = if chosen { text.color(accent) } else { text.weak() };
-                                                let label =
-                                                    ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
-                                                let size = vec2(width, STRIP_HEIGHT);
-                                                let strip = theme_strip(ui, scheme, chosen, accent, size);
-                                                if chosen && scroll {
-                                                    strip.scroll_to_me(Some(egui::Align::Center));
-                                                }
-                                                if label.clicked() || strip.on_hover_text(shown).clicked() {
-                                                    picked = Some(name.to_owned());
-                                                }
-                                            });
+                                            let shown = |ui: &mut egui::Ui| {
+                                                theme_card(ui, scheme, width, (chosen, chosen && scroll), accent)
+                                            };
+                                            if ui.allocate_ui_with_layout(vec2(width, card), layout, shown).inner {
+                                                picked = Some(name.to_owned());
+                                            }
                                         }
                                     });
                                 }
@@ -480,7 +470,6 @@ fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab) -> Vec<ViewMs
         msgs.push(ViewMsg::EffectMode(EffectMode::ALL[index]));
     }
     let mode = style.effects_mode;
-    let allowed = mode.allows();
     // What the mode does, under it.
     ui.add(egui::Label::new(egui::RichText::new(mode.summary()).small().weak()).wrap());
     let mut strength = style.effect_strength;
@@ -499,6 +488,16 @@ fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab) -> Vec<ViewMs
     }
     let mut effects = style.effects;
     ui.add_space(4.0);
+    effect_toggles(ui, &mut effects, mode, tab);
+    if effects != style.effects {
+        msgs.push(ViewMsg::Effects(effects));
+    }
+    msgs
+}
+
+/// All, then a toggle for every effect `tab` shows, enabled as `mode` allows.
+fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, tab: Tab) {
+    let allowed = mode.allows();
     // Which toggles the mode leaves enabled, and why the others are not.
     // The Build tab lists only the effects a build shows; the others keep their state.
     let listed = match tab {
@@ -578,10 +577,27 @@ fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab) -> Vec<ViewMs
             effects.ripple = every;
         }
     }
-    if effects != style.effects {
-        msgs.push(ViewMsg::Effects(effects));
+}
+
+/// A theme's name in small type over its strip, `width` wide; `chosen`, and to be `scrolled` to. Whether it was
+/// clicked.
+fn theme_card(
+    ui: &mut egui::Ui,
+    scheme: &ColorScheme,
+    width: f32,
+    (chosen, scrolled): (bool, bool),
+    accent: Color32,
+) -> bool {
+    ui.set_width(width);
+    let shown = text::theme_name(scheme.name_key());
+    let text = egui::RichText::new(shown).small();
+    let text = if chosen { text.color(accent) } else { text.weak() };
+    let label = ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
+    let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, STRIP_HEIGHT));
+    if scrolled {
+        strip.scroll_to_me(Some(egui::Align::Center));
     }
-    msgs
+    label.clicked() || strip.on_hover_text(shown).clicked()
 }
 
 /// A theme's colours side by side on its background: open, wall, start, goal, route and the cells

@@ -232,7 +232,6 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
     if style.visuals.selection.bg_fill == accent && style.visuals.panel_fill == palette.panel && density.is_on(&style) {
         return;
     }
-    let ink = ink(accent);
     // The hover outline is the accent at 70%, or at full strength where 70% would fade under 3:1.
     let faded = palette.panel.lerp_to_gamma(accent, 0.7);
     let hover_outline = if contrast(packed(faded), packed(palette.panel)) >= 3.0 {
@@ -241,22 +240,7 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
         accent
     };
     ctx.all_styles_mut(|style| {
-        use egui::{FontFamily, FontId, TextStyle};
-        for (text, size) in [
-            (TextStyle::Small, 11.0),
-            (TextStyle::Body, 13.5),
-            (TextStyle::Button, 13.5),
-            (TextStyle::Monospace, 12.5),
-            (TextStyle::Heading, 18.0),
-        ] {
-            let family = if text == TextStyle::Monospace {
-                FontFamily::Monospace
-            } else {
-                FontFamily::Proportional
-            };
-            style.text_styles.insert(text, FontId::new(size, family));
-        }
-
+        dress_text(&mut style.text_styles);
         let spacing = &mut style.spacing;
         spacing.item_spacing = density.item_spacing;
         spacing.button_padding = density.button_padding;
@@ -266,71 +250,97 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
         spacing.slider_rail_height = 6.0;
         spacing.scroll = egui::style::ScrollStyle::thin();
 
-        let visuals = &mut style.visuals;
-        visuals.selection.bg_fill = accent;
-        visuals.selection.stroke = Stroke::new(1.0, ink);
-        visuals.hyperlink_color = accent;
-        visuals.text_cursor.stroke = Stroke::new(2.0, accent);
-        visuals.panel_fill = palette.panel;
-        visuals.window_fill = palette.elevated;
-        visuals.window_stroke = Stroke::new(1.0, palette.border_strong);
-        visuals.extreme_bg_color = palette.sunken;
-        visuals.text_edit_bg_color = Some(palette.sunken);
-        visuals.faint_bg_color = palette.surface.gamma_multiply(0.5);
-        visuals.code.bg_color = palette.surface;
-        visuals.window_corner_radius = CornerRadius::same(POPUP_ROUNDING);
-        visuals.menu_corner_radius = CornerRadius::same(POPUP_ROUNDING);
-        let shade = Color32::from_black_alpha(if visuals.dark_mode { 140 } else { 40 });
-        visuals.window_shadow = epaint::Shadow {
-            offset: [0, 10],
-            blur: 28,
-            spread: 0,
-            color: shade,
-        };
-        visuals.popup_shadow = epaint::Shadow {
-            offset: [0, 6],
-            blur: 18,
-            spread: 0,
-            color: shade,
-        };
-        visuals.slider_trailing_fill = true;
-        visuals.handle_shape = egui::style::HandleShape::Circle;
-        visuals.collapsing_header_frame = false;
-        visuals.indent_has_left_vline = false;
-        // Hints and small names take the muted colour, which keeps 3:1 on the panel in light themes too.
-        visuals.weak_text_color = Some(palette.muted);
-
-        let widgets = &mut visuals.widgets;
-        widgets.noninteractive.bg_fill = palette.panel;
-        widgets.noninteractive.weak_bg_fill = palette.panel;
-        widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.border);
-        // Labels sit between the text of widgets and the hints.
-        widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text.lerp_to_gamma(palette.muted, 0.4));
-        for (state, fill, stroke) in [
-            (&mut widgets.inactive, palette.surface, Stroke::new(1.0, palette.border)),
-            (&mut widgets.hovered, palette.hover, Stroke::new(1.0, hover_outline)),
-            (&mut widgets.active, palette.pressed, Stroke::new(1.5, accent)),
-            (&mut widgets.open, palette.hover, Stroke::new(1.0, palette.border_strong)),
-        ] {
-            // Buttons take the weak fill; check boxes, radio buttons and slider handles the stronger one, so
-            // that they still show on a menu.
-            state.weak_bg_fill = fill;
-            state.bg_fill = fill.lerp_to_gamma(palette.text, 0.16);
-            state.bg_stroke = stroke;
-            state.fg_stroke = Stroke::new(1.0, palette.text);
-        }
-        widgets.hovered.expansion = 1.0;
-        widgets.active.expansion = 0.5;
-        for state in [
-            &mut widgets.noninteractive,
-            &mut widgets.inactive,
-            &mut widgets.hovered,
-            &mut widgets.active,
-            &mut widgets.open,
-        ] {
-            state.corner_radius = CornerRadius::same(ROUNDING);
-        }
+        dress_visuals(&mut style.visuals, &palette, accent);
+        dress_widgets(&mut style.visuals.widgets, &palette, accent, hover_outline);
     });
+}
+
+/// The size and family of every kind of text.
+fn dress_text(styles: &mut std::collections::BTreeMap<egui::TextStyle, egui::FontId>) {
+    use egui::{FontFamily, FontId, TextStyle};
+    for (text, size) in [
+        (TextStyle::Small, 11.0),
+        (TextStyle::Body, 13.5),
+        (TextStyle::Button, 13.5),
+        (TextStyle::Monospace, 12.5),
+        (TextStyle::Heading, 18.0),
+    ] {
+        let family = if text == TextStyle::Monospace {
+            FontFamily::Monospace
+        } else {
+            FontFamily::Proportional
+        };
+        styles.insert(text, FontId::new(size, family));
+    }
+}
+
+/// Panels, windows, selections and shadows after the palette.
+fn dress_visuals(visuals: &mut egui::Visuals, palette: &Palette, accent: Color32) {
+    visuals.selection.bg_fill = accent;
+    visuals.selection.stroke = Stroke::new(1.0, ink(accent));
+    visuals.hyperlink_color = accent;
+    visuals.text_cursor.stroke = Stroke::new(2.0, accent);
+    visuals.panel_fill = palette.panel;
+    visuals.window_fill = palette.elevated;
+    visuals.window_stroke = Stroke::new(1.0, palette.border_strong);
+    visuals.extreme_bg_color = palette.sunken;
+    visuals.text_edit_bg_color = Some(palette.sunken);
+    visuals.faint_bg_color = palette.surface.gamma_multiply(0.5);
+    visuals.code.bg_color = palette.surface;
+    visuals.window_corner_radius = CornerRadius::same(POPUP_ROUNDING);
+    visuals.menu_corner_radius = CornerRadius::same(POPUP_ROUNDING);
+    let shade = Color32::from_black_alpha(if visuals.dark_mode { 140 } else { 40 });
+    visuals.window_shadow = epaint::Shadow {
+        offset: [0, 10],
+        blur: 28,
+        spread: 0,
+        color: shade,
+    };
+    visuals.popup_shadow = epaint::Shadow {
+        offset: [0, 6],
+        blur: 18,
+        spread: 0,
+        color: shade,
+    };
+    visuals.slider_trailing_fill = true;
+    visuals.handle_shape = egui::style::HandleShape::Circle;
+    visuals.collapsing_header_frame = false;
+    visuals.indent_has_left_vline = false;
+    // Hints and small names take the muted colour, which keeps 3:1 on the panel in light themes too.
+    visuals.weak_text_color = Some(palette.muted);
+}
+
+/// Every state of a widget after the palette.
+fn dress_widgets(widgets: &mut egui::style::Widgets, palette: &Palette, accent: Color32, hover_outline: Color32) {
+    widgets.noninteractive.bg_fill = palette.panel;
+    widgets.noninteractive.weak_bg_fill = palette.panel;
+    widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.border);
+    // Labels sit between the text of widgets and the hints.
+    widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text.lerp_to_gamma(palette.muted, 0.4));
+    for (state, fill, stroke) in [
+        (&mut widgets.inactive, palette.surface, Stroke::new(1.0, palette.border)),
+        (&mut widgets.hovered, palette.hover, Stroke::new(1.0, hover_outline)),
+        (&mut widgets.active, palette.pressed, Stroke::new(1.5, accent)),
+        (&mut widgets.open, palette.hover, Stroke::new(1.0, palette.border_strong)),
+    ] {
+        // Buttons take the weak fill; check boxes, radio buttons and slider handles the stronger one, so
+        // that they still show on a menu.
+        state.weak_bg_fill = fill;
+        state.bg_fill = fill.lerp_to_gamma(palette.text, 0.16);
+        state.bg_stroke = stroke;
+        state.fg_stroke = Stroke::new(1.0, palette.text);
+    }
+    widgets.hovered.expansion = 1.0;
+    widgets.active.expansion = 0.5;
+    for state in [
+        &mut widgets.noninteractive,
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+        &mut widgets.open,
+    ] {
+        state.corner_radius = CornerRadius::same(ROUNDING);
+    }
 }
 
 /// Lays out a button with `add` and raises it: a soft shadow below, a faint light above, and the theme's
@@ -634,7 +644,7 @@ mod tests {
     fn panel_text_is_readable_and_widgets_stand_out_in_every_theme() {
         for (name, scheme) in crate::gui::themes::rules::every_scheme_file() {
             for check in palette_checks(&scheme) {
-                assert!(check.pass, "{name}: {}", check);
+                assert!(check.pass, "{name}: {check}");
             }
         }
     }

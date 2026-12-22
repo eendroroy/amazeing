@@ -164,6 +164,38 @@ pub(crate) fn columns(lanes: usize) -> usize {
 /// Pixels between lanes.
 const GAP: u32 = 4;
 
+/// The painter of every frame, with the marks and walls `style` asks for.
+fn painter_for(maze: &Maze, style: &Style) -> Result<Painter, GifError> {
+    let block = style.scheme.color_block;
+    let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?.with_stairs(maze);
+    if style.seam_marks {
+        painter = painter.with_seam_stubs(maze);
+    }
+    Ok(if style.walls_only {
+        painter.with_walls_only(maze, style.wall_width)
+    } else if style.thin_walls {
+        painter.with_thin_walls(maze, block, style.wall_width)
+    } else {
+        painter.with_bridges(maze, block)
+    })
+}
+
+/// Pictures of one size in one, `across` to a row, with dividers between them.
+fn tiled(images: &[RgbImage], across: u32, scheme: &ColorScheme) -> RgbImage {
+    let (width, height) = images[0].dimensions();
+    let down = (images.len() as u32).div_ceil(across);
+    let size = |n: u32, side: u32| n * side + (n - 1) * GAP;
+    let mut tiled = RgbImage::from_pixel(size(across, width), size(down, height), rgb(scheme.color_perimeter));
+    // Places no lane fills are background, not dividers.
+    let blank = RgbImage::from_pixel(width, height, rgb(scheme.color_bg));
+    let filled = images.iter().chain(std::iter::repeat(&blank));
+    for (index, image) in (0..across * down).zip(filled) {
+        let (x, y) = (index % across * (width + GAP), index / across * (height + GAP));
+        image::imageops::replace(&mut tiled, image, x.into(), y.into());
+    }
+    tiled
+}
+
 /// Runs side by side, every one taking the same number of steps per frame and holding its route once
 /// it is done; `steps` and `route` per lane. Lanes go left to right, then down.
 fn lanes_gif(
@@ -174,17 +206,7 @@ fn lanes_gif(
     style: &Style,
 ) -> Result<(), GifError> {
     let scheme = style.scheme;
-    let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), style.zoom)?.with_stairs(maze);
-    if style.seam_marks {
-        painter = painter.with_seam_stubs(maze);
-    }
-    if style.walls_only {
-        painter = painter.with_walls_only(maze, style.wall_width);
-    } else if style.thin_walls {
-        painter = painter.with_thin_walls(maze, scheme.color_block, style.wall_width);
-    } else {
-        painter = painter.with_bridges(maze, scheme.color_block);
-    }
+    let painter = painter_for(maze, style)?;
     let perimeter = style.perimeter.then_some(scheme.color_perimeter);
     let total = runs.iter().map(|(steps, _)| steps.len()).max().unwrap_or(0);
     let columns = columns(runs.len());
@@ -246,28 +268,7 @@ fn lanes_gif(
         if columns == 1 && rows == 1 {
             return images.next().expect("a lane");
         }
-        let images: Vec<RgbImage> = images.collect();
-        let (width, height) = images[0].dimensions();
-        let (across, down) = (columns as u32, rows as u32);
-        let size = |n: u32, side: u32| n * side + (n - 1) * GAP;
-        let mut tiled = RgbImage::from_pixel(size(across, width), size(down, height), rgb(scheme.color_perimeter));
-        for (index, image) in images.iter().enumerate() {
-            let (column, row) = (index as u32 % across, index as u32 / across);
-            let (x, y) = (column * (width + GAP), row * (height + GAP));
-            image::imageops::replace(&mut tiled, image, x.into(), y.into());
-        }
-        // Places no lane fills are background, not dividers.
-        for index in images.len()..(columns * rows) {
-            let (column, row) = (index as u32 % across, index as u32 / across);
-            let blank = RgbImage::from_pixel(width, height, rgb(scheme.color_bg));
-            image::imageops::replace(
-                &mut tiled,
-                &blank,
-                (column * (width + GAP)).into(),
-                (row * (height + GAP)).into(),
-            );
-        }
-        tiled
+        tiled(&images.collect::<Vec<_>>(), columns as u32, scheme)
     })
 }
 

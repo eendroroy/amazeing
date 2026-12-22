@@ -18,32 +18,29 @@ use std::path::{Path, PathBuf};
 const OUT: &str = "docs/mazes";
 
 /// Writes the preview of `MAZE`, or of every built-in sample, and prints each path written.
-pub(super) fn run(global: &AmazeingArgs, args: MazePreviewArgs) {
+pub(super) fn run(global: &AmazeingArgs, args: &MazePreviewArgs) {
     let scheme = load_scheme(global.colors.as_deref()).unwrap_or_default();
-    let previews: Vec<(Maze, PathBuf)> = match &args.maze {
-        Some(path) => {
-            let maze = load(path);
-            let name = format!("{}.svg", stem(path));
-            let out = match (&args.output, args.here) {
-                (_, true) => PathBuf::from(name),
-                (Some(out), false) => out.clone(),
-                (None, false) => Path::new(OUT).join(name),
-            };
-            vec![(maze, out)]
-        }
-        None => {
-            let folder = match (&args.output, args.here) {
-                (_, true) => PathBuf::from("."),
-                (Some(path), false) => path.clone(),
-                (None, false) => PathBuf::from(OUT),
-            };
-            crate::samples::names()
-                .map(|name| {
-                    let path = Path::new(name);
-                    (load(path), folder.join(format!("{}.svg", stem(path))))
-                })
-                .collect()
-        }
+    let previews: Vec<(Maze, PathBuf)> = if let Some(path) = &args.maze {
+        let maze = load(path);
+        let name = format!("{}.svg", stem(path));
+        let out = match (&args.output, args.here) {
+            (_, true) => PathBuf::from(name),
+            (Some(out), false) => out.clone(),
+            (None, false) => Path::new(OUT).join(name),
+        };
+        vec![(maze, out)]
+    } else {
+        let folder = match (&args.output, args.here) {
+            (_, true) => PathBuf::from("."),
+            (Some(path), false) => path.clone(),
+            (None, false) => PathBuf::from(OUT),
+        };
+        crate::samples::names()
+            .map(|name| {
+                let path = Path::new(name);
+                (load(path), folder.join(format!("{}.svg", stem(path))))
+            })
+            .collect()
     };
     for (maze, out) in previews {
         if let Some(folder) = out.parent().filter(|folder| !folder.as_os_str().is_empty()) {
@@ -115,24 +112,20 @@ fn compact(svg: &str) -> String {
             .strip_prefix("<polygon points=\"")
             .and_then(|rest| rest.strip_suffix("\"/>"))
             .and_then(|rest| rest.split_once("\" fill=\""));
-        match cell {
-            Some((points, fill)) => {
-                let data = match groups.iter_mut().find(|(seen, _)| *seen == fill) {
-                    Some((_, data)) => data,
-                    None => {
-                        groups.push((fill, String::new()));
-                        &mut groups.last_mut().expect("just pushed").1
-                    }
-                };
-                data.push('M');
-                data.push_str(&one_decimal(points));
-                data.push('Z');
-            }
-            None => {
-                flush(&mut out, &mut groups);
-                out.push_str(&one_decimal(line));
-                out.push('\n');
-            }
+        if let Some((points, fill)) = cell {
+            let data = if let Some((_, data)) = groups.iter_mut().find(|(seen, _)| *seen == fill) {
+                data
+            } else {
+                groups.push((fill, String::new()));
+                &mut groups.last_mut().expect("just pushed").1
+            };
+            data.push('M');
+            data.push_str(&one_decimal(points));
+            data.push('Z');
+        } else {
+            flush(&mut out, &mut groups);
+            out.push_str(&one_decimal(line));
+            out.push('\n');
         }
     }
     flush(&mut out, &mut groups);

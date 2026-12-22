@@ -90,7 +90,7 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
         seam_marks,
         thin_walls,
         walls_only,
-        wall_width,
+        ..
     } = look;
     let factory = factory_for(maze.unit_shape, zoom);
     let (width, height) = factory.wh_for(maze.rows(), maze.cols());
@@ -114,83 +114,32 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
             if fill == scheme.color_bg || corners.is_empty() {
                 continue;
             }
-            svg.push_str("<polygon points=\"");
-            for (i, (x, y)) in corners.into_iter().enumerate() {
-                let separator = if i == 0 { "" } else { " " };
-                let _ = write!(svg, "{separator}{x:.2},{y:.2}");
-            }
             let fill = if walls_only {
                 blend(scheme.color_bg, fill, WALL_ONLY_TINT)
             } else {
                 fill
             };
-            let _ = writeln!(svg, "\" fill=\"#{fill:06x}\"/>");
+            cell_svg(&mut svg, &corners, fill);
         }
     }
-    if walls_only {
-        for (index, ((ax, ay), (bx, by))) in crate::geometry::walls::owned_walls(maze, tiles.as_ref().unwrap(), zoom) {
-            let fill = fills[index / maze.cols()][index % maze.cols()];
-            let _ = writeln!(
-                svg,
-                "<path d=\"M{ax:.2},{ay:.2}L{bx:.2},{by:.2}\" fill=\"none\" stroke=\"#{fill:06x}\" stroke-width=\"{:.2}\" stroke-linecap=\"square\"/>",
-                wall_width * zoom
-            );
-        }
-    } else if let Some(tiles) = &tiles {
-        let walls = maze_walls(maze, tiles, zoom);
-        if !walls.is_empty() {
-            svg.push_str("<path d=\"");
-            for (i, ((ax, ay), (bx, by))) in walls.into_iter().enumerate() {
-                let separator = if i == 0 { "" } else { " " };
-                let _ = write!(svg, "{separator}M{ax:.2},{ay:.2}L{bx:.2},{by:.2}");
-            }
-            let _ = writeln!(
-                svg,
-                "\" fill=\"none\" stroke=\"#{:06x}\" stroke-width=\"{:.2}\" stroke-linecap=\"square\"/>",
-                scheme.color_block,
-                wall_width * zoom
-            );
-        }
+    match &tiles {
+        Some(tiles) if walls_only => coloured_walls_svg(&mut svg, maze, tiles, &fills, look),
+        Some(tiles) => walls_svg(&mut svg, maze, tiles, scheme.color_block, look),
+        None => {}
     }
-    // Each passage across a joined edge gets a bar on both sides, in a colour of its own.
     let polygons: Vec<Vec<Point>> = (0..maze.rows() * maze.cols())
         .map(|i| factory.polygon_in(i / maze.cols(), i % maze.cols(), maze.rows(), maze.cols()))
         .collect();
     // Thin walls already close the bridges' sides off; block walls need a line across each.
     if tiles.is_none() {
-        let cell = polygons.iter().find(|p| !p.is_empty()).map_or(1.0, |p| {
-            let xs = p.iter().map(|q| q.0);
-            xs.clone().fold(f32::MIN, f32::max) - xs.fold(f32::MAX, f32::min)
-        });
-        for (from, to) in bridge_sides(maze, &polygons, BRIDGE_INSET) {
-            let _ = writeln!(
-                svg,
-                "<line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#{:06x}\" stroke-width=\"{:.2}\"/>",
-                from.0,
-                from.1,
-                to.0,
-                to.1,
-                scheme.color_block,
-                (cell * BRIDGE_WIDTH).max(1.0)
-            );
-        }
+        bridges_svg(&mut svg, maze, &polygons, scheme.color_block);
     }
     for mark in stair_marks(maze, &polygons) {
         let points: Vec<String> = mark.points.iter().map(|(x, y)| format!("{x:.2},{y:.2}")).collect();
         let _ = writeln!(svg, "<polygon points=\"{}\" fill=\"#{:06x}\"/>", points.join(" "), pair_color(mark.pair));
     }
-    let stubs = if seam_marks { seam_stubs(maze, &polygons) } else { vec![] };
-    for Stub { pair, from, to } in stubs {
-        let width = ((to.0 - from.0).hypot(to.1 - from.1) * 0.45).max(1.0);
-        let _ = writeln!(
-            svg,
-            "<line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#{:06x}\" stroke-width=\"{width:.2}\" stroke-linecap=\"round\"/>",
-            from.0,
-            from.1,
-            to.0,
-            to.1,
-            pair_color(pair)
-        );
+    if seam_marks {
+        seams_svg(&mut svg, maze, &polygons);
     }
     if perimeter {
         let inset = perimeter_inset(zoom);
@@ -204,6 +153,83 @@ pub(crate) fn to_svg(maze: &Maze, scheme: &ColorScheme, look: Look, path: &[Node
     }
     svg.push_str("</svg>\n");
     svg
+}
+
+fn cell_svg(svg: &mut String, corners: &[Point], fill: u32) {
+    svg.push_str("<polygon points=\"");
+    for (i, (x, y)) in corners.iter().enumerate() {
+        let separator = if i == 0 { "" } else { " " };
+        let _ = write!(svg, "{separator}{x:.2},{y:.2}");
+    }
+    let _ = writeln!(svg, "\" fill=\"#{fill:06x}\"/>");
+}
+
+/// Walls alone, each in the colour of the passage it belongs to.
+fn coloured_walls_svg(svg: &mut String, maze: &Maze, tiles: &[Vec<Point>], fills: &[Vec<u32>], look: Look) {
+    let Look { zoom, wall_width, .. } = look;
+    for (index, ((ax, ay), (bx, by))) in crate::geometry::walls::owned_walls(maze, tiles, zoom) {
+        let fill = fills[index / maze.cols()][index % maze.cols()];
+        let _ = writeln!(
+            svg,
+            "<path d=\"M{ax:.2},{ay:.2}L{bx:.2},{by:.2}\" fill=\"none\" stroke=\"#{fill:06x}\" stroke-width=\"{:.2}\" stroke-linecap=\"square\"/>",
+            wall_width * zoom
+        );
+    }
+}
+
+/// Every thin wall as one path.
+fn walls_svg(svg: &mut String, maze: &Maze, tiles: &[Vec<Point>], block: u32, look: Look) {
+    let Look { zoom, wall_width, .. } = look;
+    let walls = maze_walls(maze, tiles, zoom);
+    if !walls.is_empty() {
+        svg.push_str("<path d=\"");
+        for (i, ((ax, ay), (bx, by))) in walls.into_iter().enumerate() {
+            let separator = if i == 0 { "" } else { " " };
+            let _ = write!(svg, "{separator}M{ax:.2},{ay:.2}L{bx:.2},{by:.2}");
+        }
+        let _ = writeln!(
+            svg,
+            "\" fill=\"none\" stroke=\"#{:06x}\" stroke-width=\"{:.2}\" stroke-linecap=\"square\"/>",
+            block,
+            wall_width * zoom
+        );
+    }
+}
+
+/// A line along both sides of each bridge.
+fn bridges_svg(svg: &mut String, maze: &Maze, polygons: &[Vec<Point>], block: u32) {
+    let cell = polygons.iter().find(|p| !p.is_empty()).map_or(1.0, |p| {
+        let xs = p.iter().map(|q| q.0);
+        xs.clone().fold(f32::MIN, f32::max) - xs.fold(f32::MAX, f32::min)
+    });
+    for (from, to) in bridge_sides(maze, polygons, BRIDGE_INSET) {
+        let _ = writeln!(
+            svg,
+            "<line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#{:06x}\" stroke-width=\"{:.2}\"/>",
+            from.0,
+            from.1,
+            to.0,
+            to.1,
+            block,
+            (cell * BRIDGE_WIDTH).max(1.0)
+        );
+    }
+}
+
+/// Each passage across a joined edge gets a bar on both sides, in a colour of its own.
+fn seams_svg(svg: &mut String, maze: &Maze, polygons: &[Vec<Point>]) {
+    for Stub { pair, from, to } in seam_stubs(maze, polygons) {
+        let width = ((to.0 - from.0).hypot(to.1 - from.1) * 0.45).max(1.0);
+        let _ = writeln!(
+            svg,
+            "<line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"#{:06x}\" stroke-width=\"{width:.2}\" stroke-linecap=\"round\"/>",
+            from.0,
+            from.1,
+            to.0,
+            to.1,
+            pair_color(pair)
+        );
+    }
 }
 
 /// The colour `level`/255 of the way from `low` to `high`.

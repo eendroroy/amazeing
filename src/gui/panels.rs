@@ -1,13 +1,14 @@
 //! The side panel: the Build and Solve tasks, each with one main button at the bottom.
 
 use super::canvas;
-use super::forms::{Contender, heuristic_ui};
+use super::forms::{Contender, CreateForm, heuristic_ui};
 use super::look;
 use super::maze_code;
 use super::menus::Window;
 use super::pickers;
 use super::race::{MAX_LANES, Race};
 use super::reasons::DisabledReason;
+use super::session::Session;
 use super::text;
 use super::{App, Discard, Tab};
 use crate::engine::{SolveReport, SolverKind, TRIES, ratio, seek, solve_report, start_cell};
@@ -425,32 +426,7 @@ impl App {
                 }
             }
         }
-        // A code only for a plain grid: an outline or drawn walls are not in it.
-        let create = &self.forms.create;
-        let blank = match &create.outline {
-            // A code cannot hold a `;`, which splits it.
-            Some(crate::engine::outline::Outline::Text(text)) if text.contains(';') => None,
-            Some(outline) => crate::engine::outline::outlined_blank(create.shape, create.rows, create.cols, outline)
-                .ok()
-                .map(|(blank, _)| blank),
-            None => crate::engine::stacked_blank(
-                create.shape,
-                create.rows,
-                create.cols,
-                create.wrap_here(),
-                create.floors_here(),
-                1.0,
-            )
-            .ok(),
-        };
-        let plain = create.mask.trim().is_empty()
-            && create.mask_data.is_none()
-            && blank.is_some_and(|blank| session.canvas.maze().data == blank.data);
-        let code = plain.then(|| {
-            let starts: Vec<_> = session.selection().sources.iter().map(|node| (node.row, node.col)).collect();
-            let goal = session.selection().destination.map(|node| (node.row, node.col));
-            maze_code::encode(create, &starts, goal)
-        });
+        let code = code_of(&self.forms.create, session);
         if let Some(reason) = options
             .generator
             .refusal(session.canvas.maze(), session.selection().sources.len())
@@ -781,6 +757,34 @@ impl App {
         let selection = &self.session.as_ref()?.selection();
         if goal { selection.destination } else { selection.source() }
     }
+}
+
+/// The code of the maze about to be made; only a plain grid has one: an outline or drawn walls are not in it.
+fn code_of(create: &CreateForm, session: &Session) -> Option<String> {
+    let blank = match &create.outline {
+        // A code cannot hold a `;`, which splits it.
+        Some(crate::engine::outline::Outline::Text(text)) if text.contains(';') => None,
+        Some(outline) => crate::engine::outline::outlined_blank(create.shape, create.rows, create.cols, outline)
+            .ok()
+            .map(|(blank, _)| blank),
+        None => crate::engine::stacked_blank(
+            create.shape,
+            create.rows,
+            create.cols,
+            create.wrap_here(),
+            create.floors_here(),
+            1.0,
+        )
+        .ok(),
+    };
+    let plain = create.mask.trim().is_empty()
+        && create.mask_data.is_none()
+        && blank.is_some_and(|blank| session.canvas.maze().data == blank.data);
+    plain.then(|| {
+        let starts: Vec<_> = session.selection().sources.iter().map(|node| (node.row, node.col)).collect();
+        let goal = session.selection().destination.map(|node| (node.row, node.col));
+        maze_code::encode(create, &starts, goal)
+    })
 }
 
 /// Something the user does on Build, sent to [`App::build_update`].

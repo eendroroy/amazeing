@@ -305,13 +305,18 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), Pr
     })?;
     let preset: Preset = toml::from_str(&text).map_err(|e| invalid(Fault::Format(e.to_string())))?;
 
-    let create = CreateForm {
-        shape: UnitShape::from_str(&preset.shape).map_err(|e| invalid(Fault::Format(e)))?,
+    let forms = || Ok((create_form(&preset)?, solve_form(&preset)?, look_of(&preset)?));
+    forms().map_err(invalid)
+}
+
+fn create_form(preset: &Preset) -> Result<CreateForm, Fault> {
+    Ok(CreateForm {
+        shape: UnitShape::from_str(&preset.shape).map_err(Fault::Format)?,
         rows: preset.rows.clamp(1, MAX_SIDE),
         cols: preset.cols.clamp(1, MAX_SIDE),
-        generator: parse(&preset.generator).map_err(invalid)?,
-        heuristic: parse(&preset.generator_heuristic).map_err(invalid)?,
-        direction: parse(&preset.weighting).map_err(invalid)?,
+        generator: parse(&preset.generator)?,
+        heuristic: parse(&preset.generator_heuristic)?,
+        direction: parse(&preset.weighting)?,
         jumble: preset.jumble,
         extra_cycles: preset.extra_loops,
         braid: preset.braid.min(100),
@@ -322,21 +327,9 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), Pr
         seed: preset.seed,
         keep_seed: preset.keep_seed,
         mask: String::new(),
-        mask_data: preset
-            .mask_png
-            .as_deref()
-            .map(from_hex)
-            .transpose()
-            .map_err(invalid)?
-            .map(Into::into),
-        difficulty: preset.difficulty.as_deref().map(parse).transpose().map_err(invalid)?,
-        wrap: preset
-            .wrap
-            .as_deref()
-            .map(parse)
-            .transpose()
-            .map_err(invalid)?
-            .unwrap_or_default(),
+        mask_data: preset.mask_png.as_deref().map(from_hex).transpose()?.map(Into::into),
+        difficulty: preset.difficulty.as_deref().map(parse).transpose()?,
+        wrap: preset.wrap.as_deref().map(parse).transpose()?.unwrap_or_default(),
         weave: preset.weave.min(100),
         floors: preset.floors.clamp(1, crate::maze::floors::MOST_FLOORS as u8),
         stairs: preset.stairs.clamp(1, 20),
@@ -345,13 +338,16 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), Pr
             .as_deref()
             .map(|stored| {
                 crate::engine::outline::Outline::from_stored(stored)
-                    .ok_or_else(|| invalid(Fault::UnknownOutline(stored.to_owned())))
+                    .ok_or_else(|| Fault::UnknownOutline(stored.to_owned()))
             })
             .transpose()?,
-    };
-    let solve = SolveForm {
-        solver: parse(&preset.solver).map_err(invalid)?,
-        heuristic: parse(&preset.solver_heuristic).map_err(invalid)?,
+    })
+}
+
+fn solve_form(preset: &Preset) -> Result<SolveForm, Fault> {
+    Ok(SolveForm {
+        solver: parse(&preset.solver)?,
+        heuristic: parse(&preset.solver_heuristic)?,
         weight: if preset.solver_weight.is_finite() {
             preset.solver_weight.clamp(1.0, MAX_WEIGHT)
         } else {
@@ -359,9 +355,12 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), Pr
         },
         all_paths: preset.all_paths,
         max_paths: preset.max_paths.max(1),
-        heatmap: preset.heatmap.as_deref().map(parse).transpose().map_err(invalid)?,
+        heatmap: preset.heatmap.as_deref().map(parse).transpose()?,
         show_landmarks: preset.show_landmarks,
-    };
+    })
+}
+
+fn look_of(preset: &Preset) -> Result<Look, Fault> {
     // Only the current names: an effect that is gone fails the preset rather than vanish from it.
     let effects: Vec<ArgEffect> = preset
         .effects
@@ -373,10 +372,9 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), Pr
                 .copied()
                 .ok_or_else(|| Fault::UnknownEffect(name.clone()))
         })
-        .collect::<Result<_, _>>()
-        .map_err(invalid)?;
-    let look = Look {
-        theme: preset.theme,
+        .collect::<Result<_, _>>()?;
+    Ok(Look {
+        theme: preset.theme.clone(),
         effects: Effects::from_names(&effects),
         effect_strength: preset
             .effect_strength
@@ -392,8 +390,7 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), Pr
         } else {
             WALL_WIDTH
         },
-    };
-    Ok((create, solve, look))
+    })
 }
 
 #[cfg(test)]
@@ -403,6 +400,7 @@ mod tests {
     use crate::gui::lighting::Along;
 
     #[test]
+    #[expect(clippy::too_many_lines, reason = "one preset taken through every change")]
     fn presets_round_trip_and_reject_bad_input() {
         let folder = std::env::temp_dir().join(format!("amazeing-presets-{}", std::process::id()));
         assert!(list(&folder).is_empty());

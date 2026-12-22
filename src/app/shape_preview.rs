@@ -23,29 +23,26 @@ const SIDE: usize = 10;
 const SEED: u32 = 7;
 
 /// Writes the preview of `SHAPE`, or of every shape, and prints each path written.
-pub(super) fn run(global: &AmazeingArgs, args: ShapePreviewArgs) {
+pub(super) fn run(global: &AmazeingArgs, args: &ShapePreviewArgs) {
     let scheme = load_scheme(global.colors.as_deref()).unwrap_or_default();
-    let previews: Vec<(UnitShape, PathBuf)> = match args.shape {
-        Some(shape) => {
-            let name = format!("{}.svg", shape.as_str());
-            let out = match (&args.output, args.here) {
-                (_, true) => PathBuf::from(name),
-                (Some(path), false) => path.clone(),
-                (None, false) => Path::new(OUT).join(name),
-            };
-            vec![(shape, out)]
-        }
-        None => {
-            let folder = match (&args.output, args.here) {
-                (_, true) => PathBuf::from("."),
-                (Some(path), false) => path.clone(),
-                (None, false) => PathBuf::from(OUT),
-            };
-            UnitShape::ALL
-                .iter()
-                .map(|&shape| (shape, folder.join(format!("{}.svg", shape.as_str()))))
-                .collect()
-        }
+    let previews: Vec<(UnitShape, PathBuf)> = if let Some(shape) = args.shape {
+        let name = format!("{}.svg", shape.as_str());
+        let out = match (&args.output, args.here) {
+            (_, true) => PathBuf::from(name),
+            (Some(path), false) => path.clone(),
+            (None, false) => Path::new(OUT).join(name),
+        };
+        vec![(shape, out)]
+    } else {
+        let folder = match (&args.output, args.here) {
+            (_, true) => PathBuf::from("."),
+            (Some(path), false) => path.clone(),
+            (None, false) => PathBuf::from(OUT),
+        };
+        UnitShape::ALL
+            .iter()
+            .map(|&shape| (shape, folder.join(format!("{}.svg", shape.as_str()))))
+            .collect()
     };
     for (shape, out) in previews {
         if let Some(folder) = out.parent().filter(|folder| !folder.as_os_str().is_empty()) {

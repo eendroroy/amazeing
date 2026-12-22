@@ -160,12 +160,10 @@ pub(crate) async fn beam_search_impl(
     sources.iter().for_each(|source| validate_node(maze, *source));
     validate_node(maze, destination);
 
-    let mut discovered: HashSet<Node> = HashSet::with_capacity(maze.rows() * maze.cols());
     let mut parent: HashMap<Node, Node> = HashMap::new();
     let mut frontier: Vec<(Node, Node)> = Vec::new();
 
     for source in sources {
-        discovered.insert(*source);
         maze[*source] = OPEN;
         emit_step(*source, &parent, steps).await;
 
@@ -202,23 +200,11 @@ pub(crate) async fn beam_search_impl(
                     continue;
                 }
 
-                let mut connectors = node.neighbours_open(maze, &maze.unit_shape);
-                if connectors.len() != 1 {
+                if node.neighbours_open_iter(maze, &maze.unit_shape).count() != 1 {
                     continue;
                 }
-
-                let connector = if maze[from] == OPEN { from } else { connectors.swap_remove(0) };
-
-                discovered.insert(node);
-                parent.insert(node, connector);
-                maze[node] = OPEN;
                 carved_any = true;
-
-                emit_step(node, &parent, steps).await;
-
-                for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
-                    frontier.push((next, node));
-                }
+                carve_beside(maze, (node, from), &mut parent, &mut frontier, steps).await;
             }
 
             frontier.retain(|(node, _)| maze[*node] == BLOCK);
@@ -226,19 +212,8 @@ pub(crate) async fn beam_search_impl(
                 if let Some(pos) = frontier.iter().position(|(node, _)| {
                     maze[*node] == BLOCK && node.neighbours_open_iter(maze, &maze.unit_shape).count() == 1
                 }) {
-                    let (node, from) = frontier.swap_remove(pos);
-                    let mut connectors = node.neighbours_open(maze, &maze.unit_shape);
-                    let connector = if maze[from] == OPEN { from } else { connectors.swap_remove(0) };
-
-                    discovered.insert(node);
-                    parent.insert(node, connector);
-                    maze[node] = OPEN;
-
-                    emit_step(node, &parent, steps).await;
-
-                    for next in node.neighbours_block_iter(maze, &maze.unit_shape) {
-                        frontier.push((next, node));
-                    }
+                    let edge = frontier.swap_remove(pos);
+                    carve_beside(maze, edge, &mut parent, &mut frontier, steps).await;
                     frontier.retain(|(n, _)| maze[*n] == BLOCK);
                     continue;
                 }
@@ -249,7 +224,6 @@ pub(crate) async fn beam_search_impl(
         let Some(swap) = unsealer.swap(maze, sources, &mut parent, steps).await else {
             break;
         };
-        discovered.insert(swap.cell);
         // Cells touching two open ones stay closed; dropping them keeps each round short.
         frontier.retain(|(node, _)| has_room(maze, *node));
         for next in swap.cell.neighbours_block_iter(maze, &maze.unit_shape) {
@@ -257,6 +231,26 @@ pub(crate) async fn beam_search_impl(
         }
         frontier.extend(swap.freed);
     }
+}
+
+/// Opens `node`, joined to `from` or, if that is closed again, to its open neighbour; the blocked cells beside it
+/// join the frontier.
+async fn carve_beside(
+    maze: &mut Maze,
+    (node, from): (Node, Node),
+    parent: &mut HashMap<Node, Node>,
+    frontier: &mut Vec<(Node, Node)>,
+    steps: &Emitter,
+) {
+    let connector = if maze[from] == OPEN {
+        from
+    } else {
+        node.neighbours_open(maze, &maze.unit_shape).swap_remove(0)
+    };
+    parent.insert(node, connector);
+    maze[node] = OPEN;
+    emit_step(node, parent, steps).await;
+    frontier.extend(node.neighbours_block_iter(maze, &maze.unit_shape).map(|next| (next, node)));
 }
 
 pub(crate) async fn dfs_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {

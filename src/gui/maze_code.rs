@@ -12,7 +12,7 @@ use super::{App, Discard};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::outline::{Outline, Silhouette, outlined_blank};
 use crate::engine::{GeneratorKind, stacked_blank};
-use crate::maze::{UnitShape, Wrap};
+use crate::maze::{Maze, UnitShape, Wrap};
 use clap::ValueEnum;
 use eframe::egui;
 
@@ -117,6 +117,27 @@ impl App {
         };
     }
 
+    /// Copies a link to the shown maze, or says why there is none.
+    fn copy_link_button(&self, ui: &mut egui::Ui) {
+        // A link is of the shown maze only: not of a code being typed.
+        let link = self.maze_link().filter(|_| self.code_box.draft.is_none());
+        let fits = link.as_ref().is_some_and(|link| link.len() <= share_link::MAX_LINK);
+        let why_not = if link.is_none() {
+            text::copy_link_needs_code()
+        } else {
+            text::copy_link_too_long()
+        };
+        let button = ui
+            .add_enabled(fits, egui::Button::new(text::copy_link()))
+            .on_hover_text(text::copy_link_hint())
+            .on_disabled_reason(why_not);
+        if button.clicked()
+            && let Some(link) = link
+        {
+            ui.ctx().copy_text(link);
+        }
+    }
+
     /// The maze code in a box of its own: editable, with **Update** once it is changed. Enter makes
     /// the maze, Esc closes the box.
     pub(super) fn code_dialog(&mut self, ctx: &egui::Context) {
@@ -166,23 +187,7 @@ impl App {
                 if ui.button(text::copy()).clicked() {
                     ui.ctx().copy_text(text.clone());
                 }
-                // A link is of the shown maze only: not of a code being typed.
-                let link = self.maze_link().filter(|_| self.code_box.draft.is_none());
-                let fits = link.as_ref().is_some_and(|link| link.len() <= share_link::MAX_LINK);
-                let why_not = if link.is_none() {
-                    text::copy_link_needs_code()
-                } else {
-                    text::copy_link_too_long()
-                };
-                let button = ui
-                    .add_enabled(fits, egui::Button::new(text::copy_link()))
-                    .on_hover_text(text::copy_link_hint())
-                    .on_disabled_reason(why_not);
-                if button.clicked()
-                    && let Some(link) = link
-                {
-                    ui.ctx().copy_text(link);
-                }
+                self.copy_link_button(ui);
                 close |= ui.button(text::close()).clicked();
             });
         });
@@ -410,6 +415,16 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, CodeError> {
                 .ok_or_else(|| CodeError::NotSettingForm(word.to_owned()))
         })
         .collect::<Result<_, _>>()?;
+    read_grid(&mut code, &settings)?;
+    let blank = blank_of(&code)?;
+    for (key, value) in settings {
+        read_setting(&mut code, &blank, key, value)?;
+    }
+    Ok(code)
+}
+
+/// The settings that lay out the grid, on which the others are read.
+fn read_grid(code: &mut MazeCode, settings: &[(&str, &str)]) -> Result<(), CodeError> {
     // Ends are read on the grid as laid out, which a wrap can trim; so the wrap comes first.
     if let Some(&(_, value)) = settings.iter().find(|(key, _)| *key == "wrap") {
         code.wrap = Wrap::from_str(value, true).map_err(|_| CodeError::BadWrap(value.to_owned()))?;
@@ -424,7 +439,7 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, CodeError> {
             .ok_or_else(|| CodeError::BadFloors(value.to_owned()))? as u8;
     }
     // And the outline, which cuts it.
-    for &(key, value) in &settings {
+    for &(key, value) in settings {
         match key {
             "outline" => {
                 let silhouette = Silhouette::named(value).ok_or_else(|| CodeError::BadOutline(value.to_owned()))?;
@@ -434,6 +449,12 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, CodeError> {
             _ => {}
         }
     }
+    Ok(())
+}
+
+/// The grid a code is for, before a maze is made on it.
+fn blank_of(code: &MazeCode) -> Result<Maze, CodeError> {
+    let (shape, rows, cols) = (code.shape, code.rows, code.cols);
     let blank = match &code.outline {
         Some(_) if code.wrap != Wrap::None || code.floors > 1 => {
             return Err(CodeError::OutlineFlat);
@@ -448,42 +469,45 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, CodeError> {
             })?
         }
     };
+    Ok(blank)
+}
+
+/// Any other setting, whose cells must lie on `blank`.
+fn read_setting(code: &mut MazeCode, blank: &Maze, key: &str, value: &str) -> Result<(), CodeError> {
     let grid = (blank.rows(), blank.cols());
     let inside = |cells: &[Cell]| cells.iter().all(|&(row, col)| blank.data[row][col] != crate::maze::VOID);
-    for (key, value) in settings {
-        let bad = || CodeError::BadValue {
-            key: key.to_owned(),
-            value: value.to_owned(),
-        };
-        let number = |most: usize| value.parse::<usize>().ok().filter(|&n| n <= most).ok_or_else(bad);
-        match key {
-            "seed" => code.seed = Some(value.parse().map_err(|_| bad())?),
-            "start" => code.starts = parse_cells(value, grid).filter(|cells| inside(cells)).ok_or_else(bad)?,
-            "goal" => {
-                let goal = parse_cells(value, grid)
-                    .filter(|cells| cells.len() == 1 && inside(cells))
-                    .ok_or_else(bad)?;
-                code.goal = goal.first().copied();
-            }
-            "heuristic" => code.heuristic = ArgHeuristic::from_str(value, true).map_err(|_| bad())?,
-            "weighting" => code.direction = ArgWeightDirection::from_str(value, true).map_err(|_| bad())?,
-            "jumble" => code.jumble = number(20)? as u32,
-            "mix" => code.mix = number(100)? as u8,
-            "loops" => code.extra_cycles = number(10_000)?,
-            "braid" => code.braid = number(100)? as u8,
-            "routes" => code.alternates = number(MAX_ALTERNATES.into())? as u8,
-            "sparse" => code.sparse = number(100)? as u8,
-            "terrain" => code.terrain = number(50)? as u8,
-            "wrap" | "floors" | "outline" | "text" => {}
-            "stairs" => code.stairs = number(20)?.max(1) as u8,
-            "weave" if !crate::maze::weave::allows(code.shape, code.wrap) => {
-                return Err(CodeError::WeaveFlat);
-            }
-            "weave" => code.weave = number(100)? as u8,
-            _ => return Err(CodeError::UnknownSetting(key.to_owned())),
+    let bad = || CodeError::BadValue {
+        key: key.to_owned(),
+        value: value.to_owned(),
+    };
+    let number = |most: usize| value.parse::<usize>().ok().filter(|&n| n <= most).ok_or_else(bad);
+    match key {
+        "seed" => code.seed = Some(value.parse().map_err(|_| bad())?),
+        "start" => code.starts = parse_cells(value, grid).filter(|cells| inside(cells)).ok_or_else(bad)?,
+        "goal" => {
+            let goal = parse_cells(value, grid)
+                .filter(|cells| cells.len() == 1 && inside(cells))
+                .ok_or_else(bad)?;
+            code.goal = goal.first().copied();
         }
+        "heuristic" => code.heuristic = ArgHeuristic::from_str(value, true).map_err(|_| bad())?,
+        "weighting" => code.direction = ArgWeightDirection::from_str(value, true).map_err(|_| bad())?,
+        "jumble" => code.jumble = number(20)? as u32,
+        "mix" => code.mix = number(100)? as u8,
+        "loops" => code.extra_cycles = number(10_000)?,
+        "braid" => code.braid = number(100)? as u8,
+        "routes" => code.alternates = number(MAX_ALTERNATES.into())? as u8,
+        "sparse" => code.sparse = number(100)? as u8,
+        "terrain" => code.terrain = number(50)? as u8,
+        "wrap" | "floors" | "outline" | "text" => {}
+        "stairs" => code.stairs = number(20)?.max(1) as u8,
+        "weave" if !crate::maze::weave::allows(code.shape, code.wrap) => {
+            return Err(CodeError::WeaveFlat);
+        }
+        "weave" => code.weave = number(100)? as u8,
+        _ => return Err(CodeError::UnknownSetting(key.to_owned())),
     }
-    Ok(code)
+    Ok(())
 }
 
 fn name(value: &impl ValueEnum) -> String {

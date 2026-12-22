@@ -131,74 +131,10 @@ impl Canvas {
             self.view = fitted;
         }
 
-        // Two fingers pan and pinch the view, and never paint or pick a cell.
-        let touch = ui
-            .input(|i| i.multi_touch())
-            .filter(|touch| area.contains(touch.center_pos) || response.dragged());
-        if let Some(touch) = touch
-            && !options.locked
-        {
-            self.view.offset += touch.translation_delta;
-            if touch.zoom_delta != 1.0 {
-                self.view.zoom_at(touch.zoom_delta, touch.center_pos - area.min, fitted.scale);
-            }
-            self.follow_fit = false;
-        }
-        let touching = touch.is_some();
-        let swiped = if options.swipes && !touching { self.swiped(&response) } else { vec![] };
-        let pans = if touching || options.swipes {
-            false
-        } else if options.painting {
-            response.dragged_by(PointerButton::Secondary) || response.dragged_by(PointerButton::Middle)
-        } else {
-            response.dragged()
-        };
-        if pans && !options.locked {
-            self.view.offset += response.drag_delta();
-            self.follow_fit = false;
-        }
+        let (touching, swiped) = self.navigate(ui, &response, area, fitted.scale, options);
         let pointer = response.hover_pos();
-        if let Some(pointer) = pointer.filter(|_| !options.locked && !touching) {
-            let factor = ui.input(|i| i.zoom_delta() * (i.smooth_scroll_delta().y * SCROLL_ZOOM).exp());
-            if factor != 1.0 {
-                self.view.zoom_at(factor, pointer - area.min, fitted.scale);
-                self.follow_fit = false;
-            }
-        }
-
         let painter = ui.painter_at(area);
-        painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
-        let lit = options.light.map(|light| self.lit(&options.effects, light, area.size()));
-        let mesh = match &lit {
-            Some(lit) => self.lit_mesh(area, lit),
-            None => self.mesh(area),
-        };
-        painter.add(Shape::Mesh(mesh.clone()));
-        if options.walls_only && options.draft {
-            self.draw_draft_units(&painter, area.min);
-        }
-        self.draw_snake(&painter, &mesh, area.min);
-        if let Some(walls) = self.walls_shape(area, options.wall_width, lit.as_ref()) {
-            painter.add(Shape::Mesh(walls));
-        }
-        self.draw_bridges(&painter, area.min);
-        self.draw_stairs(&painter, area.min);
-        if let Some(floor) = self.floor() {
-            self.draw_floor(&painter, area, floor, options.wall_width);
-        }
-        if options.seam_marks {
-            self.draw_seam_stubs(&painter, area.min);
-        }
-        if options.perimeter {
-            let inset = Vec2::splat(perimeter_inset(1.0));
-            let corner = |world: Vec2| area.min + self.view.offset + world * self.view.scale;
-            painter.rect_stroke(
-                Rect::from_min_max(corner(inset), corner(self.size - inset)),
-                0.0,
-                Stroke::new(1.0, color(self.scheme.color_perimeter)),
-                StrokeKind::Middle,
-            );
-        }
+        self.paint_layers(&painter, area, options);
         let time = ui.input(|input| input.time);
         self.note_ends(&options.pins, time);
         if self.draw_pins(&painter, area.min, &options.pins, time) {
@@ -215,6 +151,89 @@ impl Canvas {
             stroke_ended,
             stroke_cancelled,
             swiped,
+        }
+    }
+
+    /// Pans and zooms as the pointer or fingers ask, no further out than `least`. Whether two fingers are down, and
+    /// the swipes made.
+    fn navigate(
+        &mut self,
+        ui: &egui::Ui,
+        response: &egui::Response,
+        area: Rect,
+        least: f32,
+        options: &View,
+    ) -> (bool, Vec<f32>) {
+        // Two fingers pan and pinch the view, and never paint or pick a cell.
+        let touch = ui
+            .input(|i| i.multi_touch())
+            .filter(|touch| area.contains(touch.center_pos) || response.dragged());
+        if let Some(touch) = touch
+            && !options.locked
+        {
+            self.view.offset += touch.translation_delta;
+            if touch.zoom_delta != 1.0 {
+                self.view.zoom_at(touch.zoom_delta, touch.center_pos - area.min, least);
+            }
+            self.follow_fit = false;
+        }
+        let touching = touch.is_some();
+        let swiped = if options.swipes && !touching { self.swiped(response) } else { vec![] };
+        let pans = if touching || options.swipes {
+            false
+        } else if options.painting {
+            response.dragged_by(PointerButton::Secondary) || response.dragged_by(PointerButton::Middle)
+        } else {
+            response.dragged()
+        };
+        if pans && !options.locked {
+            self.view.offset += response.drag_delta();
+            self.follow_fit = false;
+        }
+        let pointer = response.hover_pos();
+        if let Some(pointer) = pointer.filter(|_| !options.locked && !touching) {
+            let factor = ui.input(|i| i.zoom_delta() * (i.smooth_scroll_delta().y * SCROLL_ZOOM).exp());
+            if factor != 1.0 {
+                self.view.zoom_at(factor, pointer - area.min, least);
+                self.follow_fit = false;
+            }
+        }
+        (touching, swiped)
+    }
+
+    /// The maze and everything over it but the pins, in order.
+    fn paint_layers(&mut self, painter: &egui::Painter, area: Rect, options: &View) {
+        painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
+        let lit = options.light.map(|light| self.lit(&options.effects, light, area.size()));
+        let mesh = match &lit {
+            Some(lit) => self.lit_mesh(area, lit),
+            None => self.mesh(area),
+        };
+        painter.add(Shape::Mesh(mesh.clone()));
+        if options.walls_only && options.draft {
+            self.draw_draft_units(painter, area.min);
+        }
+        self.draw_snake(painter, &mesh, area.min);
+        if let Some(walls) = self.walls_shape(area, options.wall_width, lit.as_ref()) {
+            painter.add(Shape::Mesh(walls));
+        }
+        self.draw_bridges(painter, area.min);
+        self.draw_stairs(painter, area.min);
+        if let Some(floor) = self.floor() {
+            self.draw_floor(painter, area, floor, options.wall_width);
+        }
+        if options.seam_marks {
+            self.draw_seam_stubs(painter, area.min);
+        }
+        if options.perimeter {
+            let inset = Vec2::splat(perimeter_inset(1.0));
+            let corner = |world: Vec2| area.min + self.view.offset + world * self.view.scale;
+            painter.rect_stroke(
+                Rect::from_min_max(corner(inset), corner(self.size - inset)),
+                0.0,
+                Stroke::new(1.0, color(self.scheme.color_perimeter)),
+                StrokeKind::Middle,
+            );
         }
     }
 

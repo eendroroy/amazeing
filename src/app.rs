@@ -40,15 +40,15 @@ pub fn run() {
     let args = AmazeingArgs::parse();
     common::set_quiet(args.quiet);
     match args.command.clone() {
-        Some(ArgCommand::Build(command)) => window::build(&args, command),
+        Some(ArgCommand::Build(command)) => window::build(&args, &command),
         Some(ArgCommand::Solve(command)) => window::solve(&args, command),
-        Some(ArgCommand::Generate(command)) => generate::run(command),
-        Some(ArgCommand::Report(command)) => report::run(command),
-        Some(ArgCommand::Export(command)) => export::run(&args, command),
-        Some(ArgCommand::List(command)) => list::run(command),
-        Some(ArgCommand::ThemePreview(command)) => preview::run(command),
-        Some(ArgCommand::ShapePreview(command)) => shape_preview::run(&args, command),
-        Some(ArgCommand::MazePreview(command)) => maze_preview::run(&args, command),
+        Some(ArgCommand::Generate(command)) => generate::run(&command),
+        Some(ArgCommand::Report(command)) => report::run(&command),
+        Some(ArgCommand::Export(command)) => export::run(&args, &command),
+        Some(ArgCommand::List(command)) => list::run(&command),
+        Some(ArgCommand::ThemePreview(command)) => preview::run(&command),
+        Some(ArgCommand::ShapePreview(command)) => shape_preview::run(&args, &command),
+        Some(ArgCommand::MazePreview(command)) => maze_preview::run(&args, &command),
         None => window::open(&args),
     }
 }

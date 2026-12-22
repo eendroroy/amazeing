@@ -345,6 +345,43 @@ struct App {
     route_asked: bool,
 }
 
+impl Style {
+    /// The look before anything remembered but which sections are open; `custom` colours are shown when given.
+    fn at_launch(custom: Option<ColorScheme>, view_open: bool, themes_open: bool) -> Self {
+        let theme = if custom.is_some() { themes::CUSTOM } else { themes::DEFAULT };
+        let scheme = custom.clone().unwrap_or_default();
+        Self {
+            custom,
+            theme: theme.to_owned(),
+            scheme,
+            effects: Effects {
+                calm: launch_effects() == lighting::EffectMode::Calm,
+                ..Effects::default()
+            },
+            effects_mode: launch_effects(),
+            effect_strength: 1.0,
+            show_perimeter: false,
+            seam_marks: true,
+            keyboard_focus: false,
+            thin_walls: false,
+            walls_only: false,
+            wall_width: crate::geometry::walls::WALL_WIDTH,
+            // A phone's settings start folded, so the maze gets the screen.
+            folded: true,
+            view_open,
+            sheet_view: false,
+            sheet_video: false,
+            themes_open,
+            scroll_to_theme: true,
+            theme_group: themes::category(theme),
+            layout: Layout::Desktop,
+            paint: menus::Tool::Wall,
+            hint: (String::new(), f64::NEG_INFINITY),
+            narrow: false,
+        }
+    }
+}
+
 impl App {
     fn new(options: Options, settings: settings::Settings) -> Self {
         let recorder = recorder::Recorder::new(settings.video);
@@ -362,8 +399,6 @@ impl App {
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
         let view_open = settings.view_panel.unwrap_or(false);
         let themes_open = settings.themes_open.unwrap_or(true);
-        let theme = if options.scheme.is_some() { themes::CUSTOM } else { themes::DEFAULT };
-        let scheme = options.scheme.clone().unwrap_or_default();
         let mut app = Self {
             tab: Tab::Build,
             session: None,
@@ -382,35 +417,7 @@ impl App {
                 speed: 100.0,
                 shown_grid: None,
             },
-            style: Style {
-                custom: options.scheme,
-                theme: theme.to_owned(),
-                scheme,
-                effects: Effects {
-                    calm: launch_effects() == lighting::EffectMode::Calm,
-                    ..Effects::default()
-                },
-                effects_mode: launch_effects(),
-                effect_strength: 1.0,
-                show_perimeter: false,
-                seam_marks: true,
-                keyboard_focus: false,
-                thin_walls: false,
-                walls_only: false,
-                wall_width: crate::geometry::walls::WALL_WIDTH,
-                // A phone's settings start folded, so the maze gets the screen.
-                folded: true,
-                view_open,
-                sheet_view: false,
-                sheet_video: false,
-                themes_open,
-                scroll_to_theme: true,
-                theme_group: themes::category(theme),
-                layout: Layout::Desktop,
-                paint: menus::Tool::Wall,
-                hint: (String::new(), f64::NEG_INFINITY),
-                narrow: false,
-            },
+            style: Style::at_launch(options.scheme, view_open, themes_open),
             run_time: 0.0,
             motion_time: 0.0,
             paused_at: None,

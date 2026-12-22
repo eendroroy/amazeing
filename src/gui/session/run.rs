@@ -76,92 +76,102 @@ impl Session {
     }
 
     pub(super) fn advance(&mut self, whole: usize, options: SolveOptions) {
-        let mut solved = false;
-        let started = Instant::now();
+        match self.view.run {
+            Run::Idle => self.poll_live(options),
+            Run::Generating(_) => self.advance_generating(whole),
+            Run::Solving(_) => self.advance_solving(whole, options),
+        }
+    }
 
-        match &mut self.view.run {
-            Run::Idle => {
-                if !self.draft {
-                    let marks = self.view.live.poll_alternatives(self.canvas.maze(), &self.selection, options);
-                    self.canvas.apply(&marks);
-                    if let Some(summary) = self.view.live.take_summary() {
-                        self.message = Some(summary);
-                    }
+    /// Shows what the live solve has found since the last frame.
+    fn poll_live(&mut self, options: SolveOptions) {
+        if self.draft {
+            return;
+        }
+        let marks = self.view.live.poll_alternatives(self.canvas.maze(), &self.selection, options);
+        self.canvas.apply(&marks);
+        if let Some(summary) = self.view.live.take_summary() {
+            self.message = Some(summary);
+        }
+    }
+
+    fn advance_generating(&mut self, whole: usize) {
+        let started = Instant::now();
+        let Run::Generating(run) = &mut self.view.run else { return };
+        if !run.is_running() {
+            return;
+        }
+        // One at a time, to count the steps that show something.
+        for _ in 0..whole {
+            if self.view.history.forward(&mut self.canvas) {
+                self.view.steps += 1;
+                continue;
+            }
+            let (marks, progress) = run.poll(1, &self.selection);
+            if !marks.is_empty() {
+                self.view.steps += 1;
+                self.view.history.record(self.canvas.apply_recorded(&marks));
+            }
+            match progress {
+                Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
+                Progress::Running => {}
+                Progress::Finished(made) => {
+                    // The watched build's last colours turn into the new maze's.
+                    let before = self.canvas.colours();
+                    self.finish_generation(made.maze, made.outcome);
+                    let start = self.selection.sources.first().copied();
+                    self.canvas.settle_from(before, start);
+                    break;
+                }
+                Progress::Failed => {
+                    self.message = Some(text::generation_failed().to_owned());
+                    break;
                 }
             }
-            Run::Generating(run) => {
-                if !run.is_running() {
-                    return;
-                }
-                // One at a time, to count the steps that show something.
-                for _ in 0..whole {
-                    if self.view.history.forward(&mut self.canvas) {
-                        self.view.steps += 1;
-                        continue;
-                    }
-                    let (marks, progress) = run.poll(1, &self.selection);
-                    if !marks.is_empty() {
-                        self.view.steps += 1;
-                        self.view.history.record(self.canvas.apply_recorded(&marks));
-                    }
-                    match progress {
-                        Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
-                        Progress::Running => {}
-                        Progress::Finished(made) => {
-                            // The watched build's last colours turn into the new maze's.
-                            let before = self.canvas.colours();
-                            self.finish_generation(made.maze, made.outcome);
-                            let start = self.selection.sources.first().copied();
-                            self.canvas.settle_from(before, start);
-                            break;
-                        }
-                        Progress::Failed => {
-                            self.message = Some(text::generation_failed().to_owned());
-                            break;
-                        }
-                    }
-                }
+        }
+    }
+
+    fn advance_solving(&mut self, whole: usize, options: SolveOptions) {
+        let started = Instant::now();
+        let mut solved = false;
+        let Run::Solving(run) = &mut self.view.run else { return };
+        self.canvas.apply(&run.poll_alternatives(&self.selection));
+        if let Some(summary) = run.take_summary() {
+            self.message = Some(summary);
+        }
+        if !run.is_running() {
+            return;
+        }
+        for _ in 0..whole {
+            if self.view.history.forward(&mut self.canvas) {
+                self.view.steps += 1;
+                continue;
             }
-            Run::Solving(run) => {
-                self.canvas.apply(&run.poll_alternatives(&self.selection));
-                if let Some(summary) = run.take_summary() {
-                    self.message = Some(summary);
+            let (marks, progress) = run.poll(1, self.canvas.maze(), &self.selection, options);
+            if !marks.is_empty() {
+                self.view.steps += 1;
+                self.view.history.record(self.canvas.apply_recorded(&marks));
+            }
+            match progress {
+                Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
+                Progress::Running => {}
+                Progress::Finished(path) => {
+                    self.view.history.clear();
+                    solved = true;
+                    self.message = Some(if path.is_empty() {
+                        text::no_path().to_owned()
+                    } else {
+                        text::path_of(path.len())
+                    });
+                    if !path.is_empty() {
+                        self.view.finale = Some(Finale::Burst(self.canvas.motion()));
+                    }
+                    self.view.solved = path;
+                    break;
                 }
-                if !run.is_running() {
-                    return;
-                }
-                for _ in 0..whole {
-                    if self.view.history.forward(&mut self.canvas) {
-                        self.view.steps += 1;
-                        continue;
-                    }
-                    let (marks, progress) = run.poll(1, self.canvas.maze(), &self.selection, options);
-                    if !marks.is_empty() {
-                        self.view.steps += 1;
-                        self.view.history.record(self.canvas.apply_recorded(&marks));
-                    }
-                    match progress {
-                        Progress::Running if started.elapsed() >= FRAME_BUDGET => break,
-                        Progress::Running => {}
-                        Progress::Finished(path) => {
-                            self.view.history.clear();
-                            solved = true;
-                            self.message = Some(if path.is_empty() {
-                                text::no_path().to_owned()
-                            } else {
-                                text::path_of(path.len())
-                            });
-                            if !path.is_empty() {
-                                self.view.finale = Some(Finale::Burst(self.canvas.motion()));
-                            }
-                            self.view.solved = path;
-                            break;
-                        }
-                        Progress::Failed => {
-                            self.message = Some(text::solving_failed().to_owned());
-                            break;
-                        }
-                    }
+                Progress::Failed => {
+                    self.message = Some(text::solving_failed().to_owned());
+                    break;
                 }
             }
         }

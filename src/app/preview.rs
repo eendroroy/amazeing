@@ -37,39 +37,36 @@ struct Panel {
 }
 
 /// Writes the preview of `FILE`, or of every built-in theme, and prints each path written.
-pub(super) fn run(args: ThemePreviewArgs) {
+pub(super) fn run(args: &ThemePreviewArgs) {
     let maze = parse_maze(MAZE).unwrap_or_else(|error| exit_with(&error.to_string()));
     let run = Run::new(&maze);
-    let previews: Vec<(String, ColorScheme, PathBuf)> = match &args.file {
-        Some(file) => {
-            let scheme = ColorScheme::load(file).unwrap_or_else(|error| exit_with(&error.to_string()));
-            // The theme's name key, or the file's name when it sets none.
-            let name = Some(scheme.name_key())
-                .filter(|key| !key.is_empty())
-                .unwrap_or("theme")
-                .to_owned();
-            let out = match (&args.output, args.here) {
-                (_, true) => PathBuf::from(format!("{name}.svg")),
-                (Some(path), false) => path.clone(),
-                (None, false) => Path::new(OUT).join(format!("{name}.svg")),
-            };
-            vec![(name, scheme, out)]
-        }
-        None => {
-            let folder = match (&args.output, args.here) {
-                (_, true) => PathBuf::from("."),
-                (Some(path), false) => path.clone(),
-                (None, false) => PathBuf::from(OUT),
-            };
-            crate::gui::themes::all()
-                .iter()
-                .map(|(_, scheme)| {
-                    let name = scheme.name_key().to_owned();
-                    let out = folder.join(format!("{name}.svg"));
-                    (name, scheme.clone(), out)
-                })
-                .collect()
-        }
+    let previews: Vec<(String, ColorScheme, PathBuf)> = if let Some(file) = &args.file {
+        let scheme = ColorScheme::load(file).unwrap_or_else(|error| exit_with(&error.to_string()));
+        // The theme's name key, or the file's name when it sets none.
+        let name = Some(scheme.name_key())
+            .filter(|key| !key.is_empty())
+            .unwrap_or("theme")
+            .to_owned();
+        let out = match (&args.output, args.here) {
+            (_, true) => PathBuf::from(format!("{name}.svg")),
+            (Some(path), false) => path.clone(),
+            (None, false) => Path::new(OUT).join(format!("{name}.svg")),
+        };
+        vec![(name, scheme, out)]
+    } else {
+        let folder = match (&args.output, args.here) {
+            (_, true) => PathBuf::from("."),
+            (Some(path), false) => path.clone(),
+            (None, false) => PathBuf::from(OUT),
+        };
+        crate::gui::themes::all()
+            .iter()
+            .map(|(_, scheme)| {
+                let name = scheme.name_key().to_owned();
+                let out = folder.join(format!("{name}.svg"));
+                (name, scheme.clone(), out)
+            })
+            .collect()
     };
     for (name, scheme, out) in previews {
         if let Some(folder) = out.parent().filter(|folder| !folder.as_os_str().is_empty()) {
@@ -291,15 +288,7 @@ fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32) -> [Panel; 4] {
     // thinning and fading from the body's colour to the tail's, a bigger head with eyes, the way on to the food it
     // heads for in the path's colour, and round food with a shine, two pieces out of reach faded into the passages.
     // The cells under the snake and the food show their ground.
-    let walk = &run.walk;
-    let head_at = walk.len() * 55 / 100;
-    let body: Vec<Cell> = walk[head_at - walk.len() * 30 / 100..=head_at].iter().rev().copied().collect();
-    let food = walk[walk.len() * 80 / 100];
-    let leg: HashSet<Cell> = walk[head_at + 1..walk.len() * 80 / 100].iter().copied().collect();
-    let stranded: Vec<Cell> = [run.order[run.order.len() * 30 / 100], run.order[run.order.len() * 70 / 100]]
-        .into_iter()
-        .filter(|cell| !run.route.contains(cell))
-        .collect();
+    let (body, food, leg, stranded) = snake_on(run);
     let snake = |cell: Cell| {
         if leg.contains(&cell) && !ends_or_walls(cell) {
             on_ground(cell, colour("path"))
@@ -309,28 +298,28 @@ fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32) -> [Panel; 4] {
     };
     let overlay = snake_shapes(&body, food, &stranded, colour);
     let grid = |paint: &dyn Fn(Cell) -> u32| (0..rows).map(|r| (0..cols).map(|c| paint((r, c))).collect()).collect();
+    let panel = |title, cells, overlay| Panel { title, cells, overlay };
     [
-        Panel {
-            title: "Solved",
-            cells: grid(&solved),
-            overlay: String::new(),
-        },
-        Panel {
-            title: "Searching",
-            cells: grid(&searching),
-            overlay: String::new(),
-        },
-        Panel {
-            title: "Heatmap",
-            cells: grid(&heatmap),
-            overlay: String::new(),
-        },
-        Panel {
-            title: "Snake",
-            cells: grid(&snake),
-            overlay,
-        },
+        panel("Solved", grid(&solved), String::new()),
+        panel("Searching", grid(&searching), String::new()),
+        panel("Heatmap", grid(&heatmap), String::new()),
+        panel("Snake", grid(&snake), overlay),
     ]
+}
+
+/// A snake part way along the walk: its body from the head back, the food it heads for, the way there, and the
+/// food out of reach.
+fn snake_on(run: &Run) -> (Vec<Cell>, Cell, HashSet<Cell>, Vec<Cell>) {
+    let walk = &run.walk;
+    let head_at = walk.len() * 55 / 100;
+    let body: Vec<Cell> = walk[head_at - walk.len() * 30 / 100..=head_at].iter().rev().copied().collect();
+    let food = walk[walk.len() * 80 / 100];
+    let leg: HashSet<Cell> = walk[head_at + 1..walk.len() * 80 / 100].iter().copied().collect();
+    let stranded: Vec<Cell> = [run.order[run.order.len() * 30 / 100], run.order[run.order.len() * 70 / 100]]
+        .into_iter()
+        .filter(|cell| !run.route.contains(cell))
+        .collect();
+    (body, food, leg, stranded)
 }
 
 /// One panel at `(left, panel_top)`: its title, a frame, its cells grouped by colour, then its shapes.

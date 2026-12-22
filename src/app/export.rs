@@ -1,18 +1,18 @@
 use crate::animation::{GifEffects, Style, solve_gif};
 use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
 use crate::app::sheet::{Entry, Layout, sheets};
-use crate::cli::SolveCoordinate;
-use crate::cli::{AmazeingArgs, ExportArgs};
+use crate::cli::{AmazeingArgs, ColorScheme, ExportArgs, SolveCoordinate};
 use crate::engine::SolverKind;
 use crate::engine::{SolveOptions, solve_maze};
 use crate::file::write_atomically;
 use crate::maze::heuristics::Heuristic;
+use crate::maze::{Maze, Node};
 use crate::raster::Painter;
 use crate::svg::{Look, cell_colors, to_svg};
 use std::fs;
 use std::path::Path;
 
-pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
+pub(super) fn run(global: &AmazeingArgs, args: &ExportArgs) {
     let (start, goal): (Option<SolveCoordinate>, Option<SolveCoordinate>) = (args.ends.start, args.ends.goal);
     if fs::canonicalize(&args.output).is_ok_and(|output| fs::canonicalize(&args.maze).is_ok_and(|m| m == output)) {
         exit_with("--output must not be the maze file itself");
@@ -34,92 +34,103 @@ pub(super) fn run(global: &AmazeingArgs, args: ExportArgs) {
         exit_with("--walls-only is available for SVG, PNG and GIF exports");
     }
     if format == Format::Gif {
-        let (Some(start), Some(end)) = (start, end) else {
-            exit_with("a GIF animates a solve; give --start and --goal");
-        };
-        let style = Style {
-            scheme: &scheme,
-            zoom: ZOOM,
-            perimeter: false,
-            seam_marks: !args.no_seam_marks,
-            thin_walls: args.thin_walls,
-            walls_only: args.walls_only,
-            wall_width: args.wall_width,
-            frames: FRAMES,
-            effects: GifEffects::from_names(&args.effects, args.strength, &scheme),
-        };
-        if solve_maze(&maze, start, end, &options(SolverKind::Bfs)).last() != Some(&end) {
-            exit_with("there is no path from --start to --goal");
-        }
-        solve_gif(&args.output, &maze, start, end, &options(SolverKind::Bfs), &style)
-            .unwrap_or_else(|error| exit_with(&error.to_string()));
-        return;
+        return save_gif(args, &maze, &scheme, (start, end));
     }
-    let path = match (start, end) {
-        (Some(start), Some(end)) => {
-            let path = solve_maze(&maze, start, end, &options(SolverKind::Bfs));
-            if path.last() != Some(&end) {
-                exit_with("there is no path from --start to --goal");
-            }
-            path
-        }
-        _ => vec![],
+    let path = match start.zip(end) {
+        Some(ends) => route(&maze, ends),
+        None => vec![],
     };
-
-    let written = if format == Format::Pdf {
-        if args.sheet.solution && path.is_empty() {
-            exit_with("--solution draws the route; give --start and --goal");
-        }
-        let name = args
-            .maze
-            .file_stem()
-            .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-        let entry = Entry {
-            caption: format!("{name}: {} {}x{}", maze.unit_shape, maze.rows(), maze.cols()),
-            ends: start.zip(end),
-            route: path,
-            code: None,
-            maze,
-        };
-        let bytes = sheets(&[entry], Layout::of(&args.sheet));
-        write_atomically(&args.output, |temporary| fs::write(temporary, &bytes))
-    } else if format == Format::Png {
-        let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM)
-            .unwrap_or_else(|error| exit_with(&error.to_string()));
-        painter = painter.with_stairs(&maze);
-        if !args.no_seam_marks {
-            painter = painter.with_seam_stubs(&maze);
-        }
-        if args.walls_only {
-            painter = painter.with_walls_only(&maze, args.wall_width);
-        } else if args.thin_walls {
-            painter = painter.with_thin_walls(&maze, scheme.color_block, args.wall_width);
-        } else {
-            painter = painter.with_bridges(&maze, scheme.color_block);
-        }
-        let colors = cell_colors(&maze, &scheme, &path, &vec![]);
-        let perimeter = false.then_some(scheme.color_perimeter);
-        let picture = painter.draw(&colors, scheme.color_bg, perimeter);
-        write_atomically(&args.output, |temporary| {
-            picture
-                .save_with_format(temporary, image::ImageFormat::Png)
-                .map_err(std::io::Error::other)
-        })
-    } else {
-        let look = Look {
-            zoom: ZOOM,
-            perimeter: false,
-            seam_marks: !args.no_seam_marks,
-            thin_walls: args.thin_walls,
-            walls_only: args.walls_only,
-            wall_width: args.wall_width,
-        };
-        let svg = to_svg(&maze, &scheme, look, &path, &vec![]);
-        write_atomically(&args.output, |temporary| fs::write(temporary, &svg))
+    let written = match format {
+        Format::Pdf => save_pdf(args, maze, start.zip(end), path),
+        Format::Png => save_png(args, &maze, &scheme, &path),
+        _ => save_svg(args, &maze, &scheme, &path),
     };
     if let Err(error) = written {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
     }
+}
+
+/// The shortest route between the ends; there must be one.
+fn route(maze: &Maze, (start, end): (Node, Node)) -> Vec<Node> {
+    let path = solve_maze(maze, start, end, &options(SolverKind::Bfs));
+    if path.last() != Some(&end) {
+        exit_with("there is no path from --start to --goal");
+    }
+    path
+}
+
+fn save_gif(args: &ExportArgs, maze: &Maze, scheme: &ColorScheme, ends: (Option<Node>, Option<Node>)) {
+    let (Some(start), Some(end)) = ends else {
+        exit_with("a GIF animates a solve; give --start and --goal");
+    };
+    let style = Style {
+        scheme,
+        zoom: ZOOM,
+        perimeter: false,
+        seam_marks: !args.no_seam_marks,
+        thin_walls: args.thin_walls,
+        walls_only: args.walls_only,
+        wall_width: args.wall_width,
+        frames: FRAMES,
+        effects: GifEffects::from_names(&args.effects, args.strength, scheme),
+    };
+    route(maze, (start, end));
+    solve_gif(&args.output, maze, start, end, &options(SolverKind::Bfs), &style)
+        .unwrap_or_else(|error| exit_with(&error.to_string()));
+}
+
+fn save_pdf(args: &ExportArgs, maze: Maze, ends: Option<(Node, Node)>, route: Vec<Node>) -> std::io::Result<()> {
+    if args.sheet.solution && route.is_empty() {
+        exit_with("--solution draws the route; give --start and --goal");
+    }
+    let name = args
+        .maze
+        .file_stem()
+        .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+    let entry = Entry {
+        caption: format!("{name}: {} {}x{}", maze.unit_shape, maze.rows(), maze.cols()),
+        ends,
+        route,
+        code: None,
+        maze,
+    };
+    let bytes = sheets(&[entry], Layout::of(&args.sheet));
+    write_atomically(&args.output, |temporary| fs::write(temporary, &bytes))
+}
+
+fn save_png(args: &ExportArgs, maze: &Maze, scheme: &ColorScheme, path: &[Node]) -> std::io::Result<()> {
+    let mut painter = Painter::new(maze.unit_shape, maze.rows(), maze.cols(), ZOOM)
+        .unwrap_or_else(|error| exit_with(&error.to_string()))
+        .with_stairs(maze);
+    if !args.no_seam_marks {
+        painter = painter.with_seam_stubs(maze);
+    }
+    let painter = if args.walls_only {
+        painter.with_walls_only(maze, args.wall_width)
+    } else if args.thin_walls {
+        painter.with_thin_walls(maze, scheme.color_block, args.wall_width)
+    } else {
+        painter.with_bridges(maze, scheme.color_block)
+    };
+    let picture = painter.draw(&cell_colors(maze, scheme, path, &vec![]), scheme.color_bg, None);
+    write_atomically(&args.output, |temporary| {
+        picture
+            .save_with_format(temporary, image::ImageFormat::Png)
+            .map_err(std::io::Error::other)
+    })
+}
+
+fn save_svg(args: &ExportArgs, maze: &Maze, scheme: &ColorScheme, path: &[Node]) -> std::io::Result<()> {
+    let look = Look {
+        zoom: ZOOM,
+        perimeter: false,
+        seam_marks: !args.no_seam_marks,
+        thin_walls: args.thin_walls,
+        walls_only: args.walls_only,
+        wall_width: args.wall_width,
+    };
+    let svg = to_svg(maze, scheme, look, path, &vec![]);
+    write_atomically(&args.output, |temporary| fs::write(temporary, &svg))
 }
 
 /// Pictures are drawn at this size, and a GIF has at most this many frames.

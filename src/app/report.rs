@@ -3,7 +3,7 @@ use crate::cli::ReportArgs;
 use crate::engine::{SolveOptions, SolveReport, maze_stats, rate, ratio, solve_report};
 use serde_json::json;
 
-pub(super) fn run(args: ReportArgs) {
+pub(super) fn run(args: &ReportArgs) {
     let maze = load_maze(&args.maze);
     let resolve = |at, flag| resolve_node(&maze, Some(at), flag).unwrap_or_else(|error| error.exit());
     let (Some(start), Some(goal)) = (resolve(args.start, "--start"), resolve(args.goal, "--goal")) else {

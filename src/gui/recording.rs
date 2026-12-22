@@ -191,15 +191,14 @@ impl App {
                 if let Some(folder) = self.recorder.folder.as_ref().filter(|folder| folder.is_dir()) {
                     dialog = dialog.set_directory(folder);
                 }
-                match dialog.save_file() {
-                    Some(path) => match sink::keep(&file, &path) {
+                if let Some(path) = dialog.save_file() {
+                    match sink::keep(&file, &path) {
                         Ok(()) => self.prompts.notice = Some(text::video_saved(&path, &note)),
                         Err(error) => self.prompts.error = Some(error.to_string()),
-                    },
-                    None => {
-                        let _ = std::fs::remove_file(&file);
-                        self.prompts.notice = Some(text::video_not_saved().to_owned());
                     }
+                } else {
+                    let _ = std::fs::remove_file(&file);
+                    self.prompts.notice = Some(text::video_not_saved().to_owned());
                 }
             }
             #[cfg(target_arch = "wasm32")]
@@ -327,6 +326,30 @@ impl App {
         recorder::draw_border(ctx, seen, colour, self.recorder.is_recording());
     }
 
+    /// What the settings make of `area`, in pixels, and what to look out for.
+    fn video_notes(&self, ui: &mut egui::Ui, area: egui::Vec2, busy: bool) {
+        let fade = self.fade_seconds();
+        let settings = self.recorder.settings;
+        let (width, height) = settings.frame_size(area);
+        let rate = self.recorder.format(area, 0).bit_rate() as f32 / 1e6;
+        ui.weak(text::video_size(area.x, area.y, width, height, rate));
+        if settings.enlargement(area) > recorder::SOFT_ENLARGEMENT {
+            ui.colored_label(ui.visuals().warn_fg_color, text::video_soft());
+        }
+        if settings.resolution == Resolution::P2160 && settings.fps == 60 {
+            ui.weak(text::video_4k_60());
+        }
+        if self.race.is_some() && settings.area == Area::Maze {
+            ui.weak(text::video_race_area());
+        }
+        if fade > 0.0 && f64::from(settings.end_pause) < fade {
+            ui.weak(text::video_fade(fade));
+        }
+        if busy {
+            ui.weak(text::video_settings_wait());
+        }
+    }
+
     /// The video settings, at the bottom of the side panel above the main button while the
     /// recorder is on. They wait while a recording is made.
     pub(super) fn video_section(&mut self, ui: &mut egui::Ui) {
@@ -336,7 +359,6 @@ impl App {
         let busy = self.recorder.is_busy();
         let before = self.recorder.settings;
         let area = self.record_area().size() * ui.ctx().pixels_per_point();
-        let fade = self.fade_seconds();
         ui.strong(text::video());
         ui.separator();
         ui.add_enabled_ui(!busy, |ui| {
@@ -400,25 +422,7 @@ impl App {
             ui.label(text::video_end_pause());
             slide(ui, &mut settings.end_pause, 0.0..=recorder::MAX_PAUSE, 0.5, " s");
         });
-        let settings = self.recorder.settings;
-        let (width, height) = settings.frame_size(area);
-        let rate = self.recorder.format(area, 0).bit_rate() as f32 / 1e6;
-        ui.weak(text::video_size(area.x, area.y, width, height, rate));
-        if settings.enlargement(area) > recorder::SOFT_ENLARGEMENT {
-            ui.colored_label(ui.visuals().warn_fg_color, text::video_soft());
-        }
-        if settings.resolution == Resolution::P2160 && settings.fps == 60 {
-            ui.weak(text::video_4k_60());
-        }
-        if self.race.is_some() && settings.area == Area::Maze {
-            ui.weak(text::video_race_area());
-        }
-        if fade > 0.0 && f64::from(settings.end_pause) < fade {
-            ui.weak(text::video_fade(fade));
-        }
-        if busy {
-            ui.weak(text::video_settings_wait());
-        }
+        self.video_notes(ui, area, busy);
         if self.recorder.settings != before {
             #[cfg(target_arch = "wasm32")]
             if let Err(error) = super::settings::store(&self.current_settings()) {

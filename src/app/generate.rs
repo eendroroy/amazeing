@@ -38,7 +38,7 @@ impl GridArgs {
     }
 }
 
-pub(super) fn run(args: GenerateArgs) {
+pub(super) fn run(args: &GenerateArgs) {
     let pdf = args
         .output
         .extension()
@@ -68,7 +68,7 @@ pub(super) fn run(args: GenerateArgs) {
         exit_with(&format!("--weave: {reason}"));
     }
     if pdf {
-        sheet(&args, &blank, source, seed);
+        sheet(args, &blank, source, seed);
         return;
     }
     let mut maze = blank;

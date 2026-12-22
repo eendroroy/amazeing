@@ -1,6 +1,10 @@
 //! Drawing the snake and the gliding player.
 
 use super::*;
+use crate::util::edges;
+
+/// Parts further apart than this many cells jump rather than slide.
+const JUMP: f32 = 1.6;
 
 impl Canvas {
     /// The snake and its food a point bigger than their cells, drawn over their neighbours: the body, then the food,
@@ -32,10 +36,8 @@ impl Canvas {
             let centre = centre.to_pos2();
             // How far the nearest side is from the middle: moving every corner by grow / inradius of the way
             // moves each side about a point.
-            let inradius = points
-                .iter()
-                .zip(points.iter().cycle().skip(1))
-                .map(|(&a, &b)| {
+            let inradius = edges(&points)
+                .map(|(a, b)| {
                     let side = b - a;
                     ((centre - a).x * side.y - (centre - a).y * side.x).abs() / side.length().max(f32::EPSILON)
                 })
@@ -57,42 +59,11 @@ impl Canvas {
     /// corner or wobbles. The head's colour turns to the body's along it, thinning to the tail; parts that jump,
     /// across a wrapped edge or a shortcut, do not slide.
     pub(super) fn draw_glide(&self, painter: &egui::Painter, glide: &Glide, origin: Pos2) {
-        let cols = self.maze.cols();
         let size = self.cell_size * self.view.scale;
-        let jump = size * 1.6;
-        let centre = |node: &Node| {
-            let at = self.centres.get(node.row * cols + node.col)?;
-            Some(self.to_screen(origin, *at))
-        };
-        let t = glide.along.clamp(0.0, 1.0);
-        // Each point with how far down the body it is, in parts; none where the body breaks.
-        let mut points: Vec<Option<(Pos2, f32)>> = vec![];
-        for (at, node) in glide.body.iter().enumerate() {
-            let Some(now) = centre(node) else {
-                points.push(None);
-                continue;
-            };
-            let was = glide.before.get(at).or(glide.before.last()).and_then(centre);
-            let slides = was.filter(|was| was.distance(now) <= jump);
-            points.push(Some((slides.map_or(now, |was| was.lerp(now, t)), at as f32)));
-            // The cell it came from is where the track bends on the way to the next part.
-            let next = glide.body.get(at + 1).and_then(centre);
-            if let (Some(was), Some(next)) = (slides, next)
-                && was.distance(next) <= jump
-                && t < 1.0
-            {
-                points.push(Some((was, at as f32 + t)));
-            }
-        }
-        // The food as round pieces under the snake, with a shine, out-of-reach food faded as on its cell.
-        for (index, mark) in self.marks.iter().enumerate() {
-            let Some(mark @ Mark::Food(_)) = *mark else { continue };
-            let Some(&at) = self.centres.get(index) else { continue };
-            let (at, r) = (self.to_screen(origin, at), size * 0.52);
-            let paint = fill(&self.scheme, OPEN, Some(mark));
-            painter.circle_filled(at, r, paint);
-            painter.circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, mix(paint, Color32::WHITE, 0.55));
-        }
+        let jump = size * JUMP;
+        let centre = |node: &Node| self.part_at(node, origin);
+        let points = self.glide_points(glide, origin);
+        self.draw_food(painter, origin);
         let last = glide.body.len().saturating_sub(1).max(1) as f32;
         let (head, body, tail) =
             (self.scheme.color_snake_head, self.scheme.color_snake_body, self.scheme.color_snake_tail);
@@ -142,14 +113,65 @@ impl Canvas {
             .or_else(|| points.get(1).copied().flatten().map(|(next, _)| *front - next))
             .filter(|step| step.length() > f32::EPSILON);
         if let Some(toward) = toward {
-            let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
-            for eye in [-1.0, 1.0] {
-                painter.circle_filled(
-                    *front + ahead * r * 0.35 + side * eye * r * 0.45,
-                    r * 0.18,
-                    color(self.scheme.color_bg),
-                );
+            self.draw_eyes(painter, *front, toward, r);
+        }
+    }
+
+    /// Where a body part's cell is on screen.
+    fn part_at(&self, node: &Node, origin: Pos2) -> Option<Pos2> {
+        let at = self.centres.get(node.row * self.maze.cols() + node.col)?;
+        Some(self.to_screen(origin, *at))
+    }
+
+    /// The track of the body from the head back: each point with how far down the body it is, in parts; none where
+    /// the body breaks.
+    fn glide_points(&self, glide: &Glide, origin: Pos2) -> Vec<Option<(Pos2, f32)>> {
+        let jump = self.cell_size * self.view.scale * JUMP;
+        let centre = |node: &Node| self.part_at(node, origin);
+        let t = glide.along.clamp(0.0, 1.0);
+        let mut points: Vec<Option<(Pos2, f32)>> = vec![];
+        for (at, node) in glide.body.iter().enumerate() {
+            let Some(now) = centre(node) else {
+                points.push(None);
+                continue;
+            };
+            let was = glide.before.get(at).or(glide.before.last()).and_then(centre);
+            let slides = was.filter(|was| was.distance(now) <= jump);
+            points.push(Some((slides.map_or(now, |was| was.lerp(now, t)), at as f32)));
+            // The cell it came from is where the track bends on the way to the next part.
+            let next = glide.body.get(at + 1).and_then(centre);
+            if let (Some(was), Some(next)) = (slides, next)
+                && was.distance(next) <= jump
+                && t < 1.0
+            {
+                points.push(Some((was, at as f32 + t)));
             }
+        }
+        points
+    }
+
+    /// The food as round pieces, with a shine, out-of-reach food faded as on its cell.
+    fn draw_food(&self, painter: &egui::Painter, origin: Pos2) {
+        let size = self.cell_size * self.view.scale;
+        for (index, mark) in self.marks.iter().enumerate() {
+            let Some(mark @ Mark::Food(_)) = *mark else { continue };
+            let Some(&at) = self.centres.get(index) else { continue };
+            let (at, r) = (self.to_screen(origin, at), size * 0.52);
+            let paint = fill(&self.scheme, OPEN, Some(mark));
+            painter.circle_filled(at, r, paint);
+            painter.circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, mix(paint, Color32::WHITE, 0.55));
+        }
+    }
+
+    /// Two eyes on a head of radius `r`, looking `toward`.
+    fn draw_eyes(&self, painter: &egui::Painter, front: Pos2, toward: Vec2, r: f32) {
+        let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
+        for eye in [-1.0, 1.0] {
+            painter.circle_filled(
+                front + ahead * r * 0.35 + side * eye * r * 0.45,
+                r * 0.18,
+                color(self.scheme.color_bg),
+            );
         }
     }
 

@@ -68,7 +68,7 @@ fn as_json(kind: ListKind, rows: &[(String, String, String)]) -> Value {
     )
 }
 
-pub(super) fn run(args: ListArgs) {
+pub(super) fn run(args: &ListArgs) {
     let rows = rows(args.kind);
     if args.json {
         println!("{}", as_json(args.kind, &rows));

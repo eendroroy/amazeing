@@ -61,7 +61,7 @@ pub(super) fn open(global: &AmazeingArgs) {
     start(global, prepare_open(global));
 }
 
-pub(super) fn build(global: &AmazeingArgs, args: BuildArgs) {
+pub(super) fn build(global: &AmazeingArgs, args: &BuildArgs) {
     start(global, prepare_build(args));
 }
 
@@ -74,7 +74,7 @@ fn prepare_open(global: &AmazeingArgs) -> Prepared {
     Ok((maze, Launch::Open))
 }
 
-fn prepare_build(args: BuildArgs) -> Prepared {
+fn prepare_build(args: &BuildArgs) -> Prepared {
     let (rows, cols) = (args.rows.map(|n| n as usize), args.cols.map(|n| n as usize));
     let ends = args.start.zip(args.goal);
     if let (Some((start, goal)), Some(rows), Some(cols)) = (ends, rows, cols) {
@@ -212,7 +212,7 @@ mod tests {
         let ArgCommand::Build(ok) = command("amazeing build --rows 5 --cols 5 --start 0,0 --goal 4,4 --seed 3") else {
             panic!("a build");
         };
-        let (maze, launch) = prepare_build(ok).unwrap();
+        let (maze, launch) = prepare_build(&ok).unwrap();
         assert!(maze.is_none() && matches!(launch, Launch::Build(_)));
         for (line, wanted) in [
             ("amazeing build --rows 5 --cols 5 --start 0,0 --goal 5,5", "--goal 5,5 is outside"),
@@ -220,7 +220,7 @@ mod tests {
             ("amazeing build --rows 5 --cols 5 --start 1,1 --goal 1,1", "must differ"),
         ] {
             let ArgCommand::Build(args) = command(line) else { panic!("a build") };
-            assert!(prepare_build(args).unwrap_err().to_string().contains(wanted), "{line}");
+            assert!(prepare_build(&args).unwrap_err().to_string().contains(wanted), "{line}");
         }
     }
 
