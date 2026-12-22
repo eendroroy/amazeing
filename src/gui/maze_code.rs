@@ -89,7 +89,7 @@ impl MazeCode {
 impl App {
     /// The code of the maze shown, if it was made from a plain grid and not changed since.
     pub(super) fn maze_code(&self) -> Option<&str> {
-        let session = self.session.as_ref().filter(|session| !session.draft)?;
+        let session = self.session.as_ref().filter(|session| !session.draft())?;
         session.recipe.as_ref()?.code.as_deref()
     }
 
@@ -657,8 +657,8 @@ mod tests {
         let app = launched("square;9x11;dfs;seed=5;start=0,0;goal=8,10");
         assert!(!app.code_box.open);
         let session = app.session.as_ref().unwrap();
-        assert!(!session.draft);
-        assert_eq!((session.canvas.maze.rows(), session.canvas.maze.cols()), (9, 11));
+        assert!(!session.draft());
+        assert_eq!((session.canvas.maze().rows(), session.canvas.maze().cols()), (9, 11));
         let link = app.maze_link().unwrap();
         assert!(link.starts_with(&format!("{}#code=square;9x11;dfs;seed=5", share_link::WEB_APP)), "{link}");
         assert_eq!(share_link::code_in(link.split_once('#').unwrap().1).as_deref(), app.maze_code());

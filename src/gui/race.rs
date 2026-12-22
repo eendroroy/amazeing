@@ -151,7 +151,7 @@ impl Race {
 
     fn overlay(&self, with: usize, selection: &Selection, scheme: &ColorScheme) -> Option<Overlay> {
         let (source, destination) = selection.endpoints()?;
-        let maze = &self.lanes[0].canvas.maze;
+        let maze = self.lanes[0].canvas.maze();
         let reached = |lane: &Lane| -> HashSet<_> {
             let options = lane.options(self.options);
             visit_order(maze, source, destination, &options).0.into_iter().collect()
@@ -235,7 +235,7 @@ impl Race {
                     continue;
                 }
                 let options = lane.options(self.options);
-                let (marks, progress) = lane.run.poll(1, &lane.canvas.maze, selection, options);
+                let (marks, progress) = lane.run.poll(1, lane.canvas.maze(), selection, options);
                 // Showing landmarks get ready is no step of the search, so it does not count against the lane.
                 if !marks.is_empty() {
                     lane.steps += usize::from(!lane.run.last_was_aside());

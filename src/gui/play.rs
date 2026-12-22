@@ -131,11 +131,11 @@ impl App {
     /// Why play cannot start now, if it cannot.
     pub(super) fn play_refusal(&self) -> Option<&'static str> {
         let session = self.session.as_ref()?;
-        if session.draft {
+        if session.draft() {
             Some(text::play_needs_maze())
         } else if session.is_running() || self.build_watched() {
             Some(text::play_needs_still())
-        } else if session.selection.endpoints().is_none() {
+        } else if session.selection().endpoints().is_none() {
             Some(text::play_needs_ends())
         } else {
             None
@@ -150,13 +150,13 @@ impl App {
         self.route_asked = false;
         let code = self.maze_code().map(str::to_owned);
         let Some(session) = &mut self.session else { return };
-        let Some((start, goal)) = session.selection.endpoints() else { return };
-        match Play::new(&session.canvas.maze, start, goal) {
+        let Some((start, goal)) = session.selection().endpoints() else { return };
+        match Play::new(session.canvas.maze(), start, goal) {
             Ok(play) => {
                 session.stop();
                 self.game = Some(Game {
                     play,
-                    cells: session.canvas.maze.data.clone(),
+                    cells: session.canvas.maze().data.clone(),
                     started: now,
                     now,
                     finished: None,
@@ -186,8 +186,8 @@ impl App {
             && self.race.is_none()
             && self.session.as_ref().is_some_and(|session| {
                 !session.is_running()
-                    && session.canvas.maze.data == game.cells
-                    && session.selection.endpoints().map(|(_, goal)| goal) == Some(game.play.goal())
+                    && session.canvas.maze().data == game.cells
+                    && session.selection().endpoints().map(|(_, goal)| goal) == Some(game.play.goal())
             });
         if !same {
             self.game = None;
@@ -230,7 +230,7 @@ impl App {
             PlayMsg::Start(now) => return self.start_play(now),
             PlayMsg::Stop => return self.stop_play(),
             _ => match (&mut self.game, &self.session) {
-                (Some(game), Some(session)) => game.update(&session.canvas.maze, msg),
+                (Some(game), Some(session)) => game.update(session.canvas.maze(), msg),
                 _ => return,
             },
         };
@@ -239,7 +239,7 @@ impl App {
             if let (Some(game), Some(session)) = (&self.game, &mut self.session)
                 && session.canvas.floor().is_some()
             {
-                let floor = session.canvas.maze.floor_of(game.play.position());
+                let floor = session.canvas.maze().floor_of(game.play.position());
                 session.canvas.show_floor(Some(floor));
             }
         }
@@ -277,7 +277,7 @@ impl App {
             return;
         };
         session.stop();
-        let maze = &session.canvas.maze;
+        let maze = session.canvas.maze();
         let mut marks: Vec<(Node, Mark)> = vec![];
         if game.fog {
             let sight = game.play.in_sight(maze);
@@ -419,7 +419,7 @@ mod tests {
     fn the_game_takes_steps_hints_and_fog_by_its_rules_on_a_maze_alone() {
         let mut app = ready();
         app.play_update(PlayMsg::Start(0.0));
-        let maze = app.session().canvas.maze.clone();
+        let maze = app.session().canvas.maze().clone();
         let mut game = app.game.take().unwrap();
         let start = game.play.position();
         assert_eq!(game.update(&maze, PlayMsg::Fog), Then::Repaint);
@@ -447,7 +447,7 @@ mod tests {
                 .unwrap()
                 .play
                 .clone()
-                .hint(&app.session().canvas.maze)
+                .hint(app.session().canvas.maze())
                 .unwrap();
             app.play_update(PlayMsg::StepAt(next.row, next.col));
         }
@@ -468,9 +468,9 @@ mod tests {
     #[test]
     fn walking_to_the_goal_wins_keeps_the_best_and_leaves_the_maze_alone() {
         let mut app = ready();
-        let before = app.session().canvas.maze.data.clone();
-        let ends = app.session().selection.endpoints();
-        let unsaved = app.session().unsaved;
+        let before = app.session().canvas.maze().data.clone();
+        let ends = app.session().selection().endpoints();
+        let unsaved = app.session().unsaved();
         let code = app.maze_code().unwrap().to_owned();
         app.play_update(PlayMsg::Start(10.0));
         assert!(app.game.is_some());
@@ -485,9 +485,9 @@ mod tests {
         assert!(app.current_settings().best.contains_key(&code), "kept between runs");
 
         let session = app.session();
-        assert_eq!(session.canvas.maze.data, before);
-        assert_eq!(session.selection.endpoints(), ends);
-        assert_eq!(session.unsaved, unsaved);
+        assert_eq!(session.canvas.maze().data, before);
+        assert_eq!(session.selection().endpoints(), ends);
+        assert_eq!(session.unsaved(), unsaved);
 
         // A slower walk is not kept.
         app.play_update(PlayMsg::Start(20.0));

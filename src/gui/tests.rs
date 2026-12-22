@@ -67,7 +67,7 @@ fn draw(app: &mut App) {
 fn made(app: &mut App) -> (String, Vec<Vec<i8>>) {
     app.generate_maze(false);
     let code = app.maze_code().expect("a plain grid has a code").to_owned();
-    (code, app.session().canvas.maze.data.clone())
+    (code, app.session().canvas.maze().data.clone())
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn a_maze_code_makes_the_same_maze_again_in_another_app() {
         if index == 1 {
             // A* heads for a goal: the first and last cells of the layout.
             let canvas = &session.canvas;
-            let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
+            let (rows, cols) = (canvas.maze().rows(), canvas.maze().cols());
             let cells: Vec<_> = (0..rows)
                 .flat_map(|row| (0..cols).map(move |col| (row, col)))
                 .filter(|&(row, col)| canvas.node(row, col).is_some())
@@ -117,7 +117,7 @@ fn a_maze_code_makes_the_same_maze_again_in_another_app() {
         second.forms.create.keep_seed = true;
         second.make_from_code(&maze_code::decode(&code).unwrap());
         assert_eq!(second.maze_code(), Some(code.as_str()), "case {index}");
-        assert_eq!(second.session().canvas.maze.data, cells, "case {index}: {code}");
+        assert_eq!(second.session().canvas.maze().data, cells, "case {index}: {code}");
         assert!(second.forms.create.keep_seed, "the user's Keep stays");
     }
 }
@@ -134,8 +134,8 @@ fn every_shape_makes_the_same_maze_and_start_again_from_its_code() {
         let mut second = app();
         second.make_from_code(&maze_code::decode(&code).unwrap());
         let (one, two) = (first.session.unwrap(), second.session.unwrap());
-        assert_eq!(two.selection.sources, one.selection.sources, "{code}");
-        assert!(two.canvas.maze.data == one.canvas.maze.data, "{code}");
+        assert_eq!(two.selection().sources, one.selection().sources, "{code}");
+        assert!(two.canvas.maze().data == one.canvas.maze().data, "{code}");
     }
 }
 
@@ -145,8 +145,10 @@ fn a_maze_with_an_outline_or_hand_drawn_walls_has_no_code() {
     (app.forms.create.rows, app.forms.create.cols) = (9, 9);
     app.new_grid();
     let session = app.session_mut();
-    let cell = session.canvas.maze.data[4][4];
-    session.canvas.maze.data[4][4] = if cell == OPEN { crate::maze::BLOCK } else { OPEN };
+    let cell = session.canvas.maze().data[4][4];
+    session
+        .canvas
+        .set_cell((4, 4), if cell == OPEN { crate::maze::BLOCK } else { OPEN });
     app.generate_maze(false);
     assert_eq!(app.maze_code(), None);
     assert!(maze_code::decode("square 9x9 nope").is_err());
@@ -165,7 +167,7 @@ fn the_recorder_starts_only_with_a_watched_run_and_holds_it_through_the_lead_in(
     let session = app.session_mut();
     let open: Vec<(usize, usize)> = (0..9)
         .flat_map(|r| (0..9).map(move |c| (r, c)))
-        .filter(|&(r, c)| session.canvas.maze.data[r][c] == OPEN)
+        .filter(|&(r, c)| session.canvas.maze().data[r][c] == OPEN)
         .collect();
     session.pick_for_solving(open[0], false, options);
     session.pick_for_solving(open[open.len() - 1], true, options);
@@ -208,7 +210,7 @@ fn a_generated_maze_can_be_exported_as_a_gif_until_it_is_changed_by_hand() {
     let session = app.session_mut();
     let open = (0..9)
         .flat_map(|r| (0..9).map(move |c| (r, c)))
-        .find(|&(r, c)| session.canvas.maze.data[r][c] == OPEN);
+        .find(|&(r, c)| session.canvas.maze().data[r][c] == OPEN);
     session.paint(open.unwrap(), crate::maze::BLOCK, crate::maze::Terrain::Plain);
     assert!(session.recipe.is_none(), "a maze changed by hand cannot be made again");
 }
@@ -302,7 +304,7 @@ fn the_route_waits_for_solve_and_then_follows_the_ends() {
     let route = |app: &App| app.session().path_len();
     assert_eq!(route(&app), 0, "entering Solve shows no route");
     let cells: Vec<(usize, usize)> = {
-        let maze = &app.session().canvas.maze;
+        let maze = app.session().canvas.maze();
         (0..9)
             .flat_map(|r| (0..9).map(move |c| (r, c)))
             .filter(|&(r, c)| maze.data[r][c] == OPEN)
@@ -450,7 +452,7 @@ fn a_bad_mask_keeps_the_maze() {
     app.forms.create.mask = "/no/such/mask.png".to_owned();
     app.new_grid();
     assert!(app.prompts.error.is_some());
-    assert!(!app.session().draft);
+    assert!(!app.session().draft());
 }
 
 #[test]
@@ -462,8 +464,8 @@ fn built_in_samples_open_from_anywhere_and_save_into_the_folder() {
     for name in crate::samples::names() {
         app.perform(&ctx, Discard::Sample(name));
         let session = app.session();
-        assert_eq!(session.path.as_deref(), Some(Path::new(name)));
-        assert!(!session.unsaved && !session.draft && app.prompts.error.is_none(), "{name}");
+        assert_eq!(session.path(), Some(Path::new(name)));
+        assert!(!session.unsaved() && !session.draft() && app.prompts.error.is_none(), "{name}");
         assert_eq!(app.title().as_deref(), Some(name));
         assert_eq!(PathBuf::from(&app.library.save_as), folder.join(name));
     }
@@ -633,11 +635,11 @@ fn generate_works_again_and_again_and_asks_only_after_drawing() {
     for _ in 0..2 {
         app.request_unless_replaceable(&ctx, Discard::Generate(false));
         let session = app.session();
-        assert!(app.prompts.confirm.is_none() && !session.draft && session.selection.sources.len() == 1);
+        assert!(app.prompts.confirm.is_none() && !session.draft() && session.selection().sources.len() == 1);
     }
     let session = app.session_mut();
     let wall = (0, 0);
-    let value = if session.canvas.maze.data[0][0] == crate::maze::OPEN {
+    let value = if session.canvas.maze().data[0][0] == crate::maze::OPEN {
         crate::maze::BLOCK
     } else {
         crate::maze::OPEN
@@ -646,7 +648,7 @@ fn generate_works_again_and_again_and_asks_only_after_drawing() {
     session.end_stroke();
     session.undo();
     session.redo();
-    assert_eq!(session.canvas.maze.data[0][0], value);
+    assert_eq!(session.canvas.maze().data[0][0], value);
     app.request_unless_replaceable(&ctx, Discard::Generate(false));
     assert!(app.prompts.confirm.is_some(), "drawing would be lost");
 }
@@ -717,18 +719,18 @@ fn a_wrapped_grid_is_built_coded_and_kept_only_for_shapes_that_wrap() {
     (app.forms.create.seed, app.forms.create.keep_seed) = (4, true);
     assert!(app.new_grid());
     app.generate_maze(false);
-    assert_eq!(app.session().canvas.maze.wrap(), Wrap::Both);
+    assert_eq!(app.session().canvas.maze().wrap(), Wrap::Both);
     assert!(app.maze_code().is_some_and(|code| code.ends_with("wrap=both")), "{:?}", app.maze_code());
     // A generator that needs a flat grid is refused, not run.
     app.forms.create.generator = crate::engine::GeneratorKind::BinaryTree;
     assert_eq!(
-        app.forms.create.generator.refusal(&app.session().canvas.maze, 1),
+        app.forms.create.generator.refusal(app.session().canvas.maze(), 1),
         Some("needs a flat grid, not a wrapped one")
     );
     // A circle cannot wrap: its grid is flat, whatever was picked.
     app.forms.create.shape = UnitShape::Circular;
     assert!(app.new_grid());
-    assert_eq!(app.session().canvas.maze.wrap(), Wrap::None);
+    assert_eq!(app.session().canvas.maze().wrap(), Wrap::None);
     // A size a torus of triangles cannot take is refused with a message.
     (app.forms.create.shape, app.forms.create.cols) = (UnitShape::Triangle, 3);
     assert!(!app.new_grid());

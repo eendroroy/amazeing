@@ -157,7 +157,7 @@ fn clicks_pick_the_ends_and_strokes_draw_cells() {
             ..Default::default()
         },
     );
-    let selection = &app.session().selection;
+    let selection = &app.session().selection();
     // Shift adds a second start.
     assert!(selection.sources.len() == 2 && selection.destination.is_some());
 
@@ -171,7 +171,7 @@ fn clicks_pick_the_ends_and_strokes_draw_cells() {
             .as_ref()
             .unwrap()
             .canvas
-            .maze
+            .maze()
             .data
             .iter()
             .flatten()

@@ -80,7 +80,7 @@ impl App {
                 self.recorder.folder = self
                     .session
                     .as_ref()
-                    .and_then(|session| session.path.as_ref())
+                    .and_then(|session| session.path())
                     .and_then(|path| path.parent().map(std::path::Path::to_path_buf))
                     .or_else(|| Some(std::path::PathBuf::from(&self.library.folder)));
                 self.recorder.begin(sink);
@@ -93,7 +93,7 @@ impl App {
     /// What the video shows, for its file name: the run, the algorithms, the shape and the size.
     fn video_words(&self) -> String {
         let Some(session) = &self.session else { return "amazeing".to_owned() };
-        let maze = &session.canvas.maze;
+        let maze = session.canvas.maze();
         let grid = format!("{} {}x{}", maze.unit_shape, maze.rows(), maze.cols());
         if self.snake_started() {
             return format!("snake {} {grid}", self.snake.solver);

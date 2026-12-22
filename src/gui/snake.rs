@@ -243,7 +243,7 @@ impl App {
     pub(super) fn snake_refusal(&self) -> Option<&'static str> {
         match &self.session {
             None => Some(text::play_needs_a_maze()),
-            Some(session) if session.draft => Some(text::play_needs_maze()),
+            Some(session) if session.draft() => Some(text::play_needs_maze()),
             Some(_) if self.build_watched() => Some(text::play_needs_still()),
             Some(_) => None,
         }
@@ -280,9 +280,9 @@ impl App {
     pub(super) fn reset_snake(&mut self) {
         let max_len = self.snake_length();
         let Some(session) = &self.session else { return };
-        let maze = &session.canvas.maze;
+        let maze = session.canvas.maze();
         let start = session
-            .selection
+            .selection()
             .sources
             .first()
             .copied()
@@ -321,7 +321,7 @@ impl App {
             .run
             .as_ref()
             .zip(self.session.as_ref())
-            .is_some_and(|(run, session)| run.cells == session.canvas.maze.data);
+            .is_some_and(|(run, session)| run.cells == session.canvas.maze().data);
         if same {
             self.paint_snake();
         } else {
@@ -344,7 +344,7 @@ impl App {
             return;
         }
         let changed = match (&self.snake.run, &self.session) {
-            (Some(run), Some(session)) => run.cells != session.canvas.maze.data,
+            (Some(run), Some(session)) => run.cells != session.canvas.maze().data,
             // A new maze came while on the tab: a new snake, once it is a made maze.
             (None, Some(_)) => self.snake_refusal().is_none(),
             _ => false,
@@ -397,7 +397,7 @@ impl App {
         let due = owed.min(MAX_CATCH_UP);
         let mut moved = false;
         for _ in 0..due as usize {
-            if let Some(next) = run.snake.stepped(&session.canvas.maze, &options) {
+            if let Some(next) = run.snake.stepped(session.canvas.maze(), &options) {
                 let before = std::mem::replace(&mut run.snake, next);
                 run.before = before.body().collect();
                 keep(&mut self.snake.history, before);
@@ -430,7 +430,7 @@ impl App {
             return;
         };
         let Some(cell) = session.canvas.node(row, col) else { return };
-        match run.snake.drop_food(&session.canvas.maze, cell, &options) {
+        match run.snake.drop_food(session.canvas.maze(), cell, &options) {
             Ok(()) => self.prompts.error = None,
             Err(Refusal::Full) => self.prompts.error = Some(text::snake_full(MAX_FOOD)),
             Err(Refusal::NotOpen | Refusal::Taken) => {}
@@ -462,7 +462,7 @@ impl App {
         let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
             return;
         };
-        if let Some(next) = run.snake.stepped(&session.canvas.maze, &options) {
+        if let Some(next) = run.snake.stepped(session.canvas.maze(), &options) {
             let before = std::mem::replace(&mut run.snake, next);
             run.before.clear();
             keep(&mut self.snake.history, before);
@@ -492,7 +492,7 @@ impl App {
         let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
             return;
         };
-        match run.snake.drop_random(&session.canvas.maze, &options, rand::random()) {
+        match run.snake.drop_random(session.canvas.maze(), &options, rand::random()) {
             Ok(_) => self.prompts.error = None,
             Err(Refusal::Full) => self.prompts.error = Some(text::snake_full(MAX_FOOD)),
             Err(Refusal::NotOpen | Refusal::Taken) => {}
@@ -526,7 +526,7 @@ impl App {
     fn retarget_snake(&mut self) {
         let options = self.snake_options();
         if let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) {
-            run.snake.retarget(&session.canvas.maze, &options);
+            run.snake.retarget(session.canvas.maze(), &options);
         }
         self.paint_snake();
     }
@@ -548,7 +548,7 @@ impl App {
         let mut marks: Vec<(Node, Mark)> = vec![];
         // Every leg in the path's colour, fading by its place; nearer legs drawn last, over farther ones.
         let legs = if all_paths {
-            snake.chain(&session.canvas.maze, &options)
+            snake.chain(session.canvas.maze(), &options)
         } else if next_path {
             vec![snake.route().to_vec()]
         } else {
@@ -591,7 +591,7 @@ impl App {
         let shape = self
             .session
             .as_ref()
-            .map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap(), s.canvas.maze.has_shortcuts()));
+            .map(|s| (s.canvas.maze().unit_shape, s.canvas.maze().wrap(), s.canvas.maze().has_shortcuts()));
         let length = self.settings.snake_length.unwrap_or(DEFAULT_LENGTH);
         for msg in snake_view(ui, &self.snake, length, shape) {
             self.snake_update(msg);
@@ -799,7 +799,7 @@ mod tests {
     }
 
     fn open_cells(app: &App) -> Vec<(usize, usize)> {
-        let maze = &app.session().canvas.maze;
+        let maze = app.session().canvas.maze();
         (0..maze.rows())
             .flat_map(|row| (0..maze.cols()).map(move |col| (row, col)))
             .filter(|&(row, col)| maze.data[row][col] == crate::maze::OPEN)
@@ -811,9 +811,9 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = ready();
         let run = app.snake.run.as_ref().expect("a snake on a made maze");
-        let start = app.session().selection.sources[0];
+        let start = app.session().selection().sources[0];
         assert_eq!(run.snake.head(), start);
-        let before = app.session().canvas.maze.data.clone();
+        let before = app.session().canvas.maze().data.clone();
         let far = *open_cells(&app).last().unwrap();
         app.snake_update(SnakeMsg::drop_at(far));
         assert!(app.snake.run.as_ref().unwrap().snake.moving());
@@ -824,7 +824,7 @@ mod tests {
         }
         let snake = &app.snake.run.as_ref().unwrap().snake;
         assert_eq!(snake.eaten, 1);
-        assert_eq!(app.session().canvas.maze.data, before, "the maze is left alone");
+        assert_eq!(app.session().canvas.maze().data, before, "the maze is left alone");
         assert_eq!(
             app.session()
                 .canvas
@@ -876,7 +876,7 @@ mod tests {
         let start = app.snake.run.as_ref().unwrap().snake.head();
         let wall = (0..9)
             .flat_map(|row| (0..9).map(move |col| (row, col)))
-            .find(|&(row, col)| app.session().canvas.maze.data[row][col] != crate::maze::OPEN)
+            .find(|&(row, col)| app.session().canvas.maze().data[row][col] != crate::maze::OPEN)
             .unwrap();
         app.session_mut().canvas.set_cell(wall, crate::maze::OPEN);
         app.tick_snake(&ctx, 1.0);
@@ -1008,9 +1008,9 @@ mod tests {
         let mut app = ready();
         let open = open_cells(&app);
         let (row, col) = open[open.len() / 2];
-        let index = row * app.session().canvas.maze.cols() + col;
+        let index = row * app.session().canvas.maze().cols() + col;
         let head = app.snake.run.as_ref().unwrap().snake.head();
-        let head = head.row * app.session().canvas.maze.cols() + head.col;
+        let head = head.row * app.session().canvas.maze().cols() + head.col;
         let before = app.session().canvas.colours();
         app.session_mut().canvas.set_dim(0.2);
         let after = app.session().canvas.colours();

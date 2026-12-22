@@ -99,14 +99,14 @@ impl Default for RunView {
 pub(super) struct Session {
     pub(super) canvas: Canvas,
     /// The file the maze was loaded from or last saved to.
-    pub(super) path: Option<PathBuf>,
-    pub(super) selection: Selection,
+    path: Option<PathBuf>,
+    selection: Selection,
     /// Whether the goal was chosen by the app rather than picked, so a new maze may choose again.
-    pub(super) auto_goal: bool,
+    auto_goal: bool,
     /// A blank grid waiting to be generated.
-    pub(super) draft: bool,
+    draft: bool,
     /// Whether the maze differs from the file at `path`.
-    pub(super) unsaved: bool,
+    unsaved: bool,
     pub(super) editor: Editor,
     pub(super) view: RunView,
     /// Cached statistics of the maze; cleared when it changes.
@@ -118,6 +118,52 @@ pub(super) struct Session {
     /// How the maze was made, to make it again for a GIF; none once it is changed by hand.
     pub(super) recipe: Option<Recipe>,
     pub(super) message: Option<String>,
+}
+
+/// What the rest of the window reads of a session; it changes them only through the session's own fns.
+impl Session {
+    /// The file the maze was loaded from or last saved to.
+    pub(super) fn path(&self) -> Option<&std::path::Path> {
+        self.path.as_deref()
+    }
+
+    pub(super) fn selection(&self) -> &Selection {
+        &self.selection
+    }
+
+    /// Whether the goal was chosen by the app rather than picked.
+    pub(super) fn auto_goal(&self) -> bool {
+        self.auto_goal
+    }
+
+    /// A blank grid waiting to be generated.
+    pub(super) fn draft(&self) -> bool {
+        self.draft
+    }
+
+    /// Whether the maze differs from the file it came from.
+    pub(super) fn unsaved(&self) -> bool {
+        self.unsaved
+    }
+
+    /// Picks both ends of a route at once, as the user's own choice.
+    pub(super) fn pick_ends(&mut self, start: Node, goal: Node) {
+        self.selection = Selection {
+            sources: vec![start],
+            destination: Some(goal),
+        };
+        self.auto_goal = false;
+    }
+
+    #[cfg(test)]
+    pub(super) fn mark_unsaved(&mut self) {
+        self.unsaved = true;
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_draft(&mut self, draft: bool) {
+        self.draft = draft;
+    }
 }
 
 /// What a generation started from: the blank grid, the picks and the settings, seed included.
@@ -288,7 +334,7 @@ impl Session {
     }
 
     pub(super) fn save(&mut self, path: &Path) -> Result<(), super::storage::SaveError> {
-        dump_maze_to_file(path, &self.canvas.maze).map_err(|error| super::storage::SaveError::save(path, &error))?;
+        dump_maze_to_file(path, self.canvas.maze()).map_err(|error| super::storage::SaveError::save(path, &error))?;
         self.path = Some(path.to_owned());
         self.unsaved = false;
         self.editor.edited = false;

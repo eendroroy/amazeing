@@ -140,12 +140,12 @@ fn shortcuts() -> [(&'static str, &'static str); 11] {
 impl App {
     /// Whether there is a maze that can be saved.
     fn savable(&self) -> bool {
-        self.session.as_ref().is_some_and(|s| !s.draft && !s.is_running())
+        self.session.as_ref().is_some_and(|s| !s.draft() && !s.is_running())
     }
 
     /// Saves to the maze's own file, or asks where.
     pub(super) fn save_or_ask(&mut self) {
-        let own = self.session.as_ref().and_then(|s| s.path.clone());
+        let own = self.session.as_ref().and_then(|s| s.path().map(std::path::Path::to_path_buf));
         match own {
             Some(path) if path.display().to_string() == self.library.save_as => self.save(),
             _ => self.window = Some(Window::Save),
@@ -164,7 +164,7 @@ impl App {
             ui.separator();
             if let Some(title) = self.title() {
                 let label = ui.label(title);
-                if let Some(path) = self.session.as_ref().and_then(|session| session.path.as_ref()) {
+                if let Some(path) = self.session.as_ref().and_then(|session| session.path()) {
                     label.on_hover_text(path.display().to_string());
                 }
             }
@@ -233,9 +233,9 @@ impl App {
     /// The maze's file name, or `Untitled` until it has one, marked while it has unsaved changes.
     pub(super) fn title(&self) -> Option<String> {
         let session = self.session.as_ref()?;
-        let name = session.path.as_ref().and_then(|path| path.file_name());
+        let name = session.path().and_then(|path| path.file_name());
         let name = name.map_or_else(|| text::untitled().to_owned(), |name| name.to_string_lossy().into_owned());
-        let mark = if session.unsaved { text::unsaved_mark() } else { "" };
+        let mark = if session.unsaved() { text::unsaved_mark() } else { "" };
         Some(format!("{name}{mark}"))
     }
 
@@ -274,7 +274,7 @@ impl App {
                 if ui.button(text::export_png()).clicked() {
                     self.save_image(ui.ctx());
                 }
-                let ends = savable && self.session.as_ref().is_some_and(|s| s.selection.endpoints().is_some());
+                let ends = savable && self.session.as_ref().is_some_and(|s| s.selection().endpoints().is_some());
                 let what = if self.race.is_some() {
                     text::export_gif_race()
                 } else {
@@ -325,7 +325,7 @@ impl App {
         let picked = self
             .session
             .as_ref()
-            .is_some_and(|s| !s.selection.sources.is_empty() || s.selection.destination.is_some());
+            .is_some_and(|s| !s.selection().sources.is_empty() || s.selection().destination.is_some());
         if ui.add_enabled(picked, egui::Button::new(text::clear_ends())).clicked()
             && let Some(session) = &mut self.session
         {
@@ -541,7 +541,7 @@ impl App {
         }
         if narrow {
             return match self.tool {
-                Tool::Start if self.tab == Tab::Build && session.draft => text::hint_pick_start_narrow(),
+                Tool::Start if self.tab == Tab::Build && session.draft() => text::hint_pick_start_narrow(),
                 Tool::Start => text::hint_start_narrow(),
                 Tool::Goal => text::hint_goal_narrow(),
                 Tool::Open => text::hint_open_narrow(),
@@ -552,7 +552,7 @@ impl App {
             };
         }
         match self.tool {
-            Tool::Start if self.tab == Tab::Build && session.draft => text::hint_pick_start(),
+            Tool::Start if self.tab == Tab::Build && session.draft() => text::hint_pick_start(),
             Tool::Start => text::hint_start(),
             Tool::Goal => text::hint_goal(),
             Tool::Open => text::hint_open(),
@@ -632,14 +632,14 @@ impl App {
         }
         ui.separator();
         let mut chosen = None;
-        let current = self.session.as_ref().and_then(|session| session.path.as_ref());
+        let current = self.session.as_ref().and_then(|session| session.path());
         egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
             if self.library.files.is_empty() {
                 ui.weak(text::no_maze_files());
             }
             for path in &self.library.files {
                 let name = path.file_stem().unwrap_or_default().to_string_lossy();
-                if ui.selectable_label(current == Some(path), name).clicked() {
+                if ui.selectable_label(current == Some(path.as_path()), name).clicked() {
                     chosen = Some(path.clone());
                 }
             }
@@ -710,7 +710,7 @@ impl App {
 
 /// The built-in samples, under the folder's files; returns the one clicked.
 #[cfg(not(target_arch = "wasm32"))]
-fn samples_ui(ui: &mut egui::Ui, current: Option<&std::path::PathBuf>) -> Option<&'static str> {
+fn samples_ui(ui: &mut egui::Ui, current: Option<&std::path::Path>) -> Option<&'static str> {
     ui.separator();
     ui.label(text::samples());
     let mut clicked = None;
@@ -726,6 +726,6 @@ fn samples_ui(ui: &mut egui::Ui, current: Option<&std::path::PathBuf>) -> Option
 
 /// A browser lists the samples as its folder already.
 #[cfg(target_arch = "wasm32")]
-fn samples_ui(_: &mut egui::Ui, _: Option<&std::path::PathBuf>) -> Option<&'static str> {
+fn samples_ui(_: &mut egui::Ui, _: Option<&std::path::Path>) -> Option<&'static str> {
     None
 }

@@ -4,7 +4,7 @@ use super::forms::Contender;
 use super::menus::{Tool, Window};
 use super::{App, Tab};
 use crate::cli::ArgHeuristic;
-use crate::engine::{GeneratorKind, Selection, SolverKind};
+use crate::engine::{GeneratorKind, SolverKind};
 use crate::maze::UnitShape;
 
 /// A zero-based row and column.
@@ -97,11 +97,7 @@ impl App {
         let Some(session) = &mut self.session else { return };
         let canvas = &session.canvas;
         if let (Some(start), Some(goal)) = (canvas.node(start.0, start.1), canvas.node(goal.0, goal.1)) {
-            session.selection = Selection {
-                sources: vec![start],
-                destination: Some(goal),
-            };
-            session.auto_goal = false;
+            session.pick_ends(start, goal);
         }
     }
 
@@ -160,9 +156,9 @@ mod tests {
         let app = app(Launch::Build(build));
         assert_eq!(app.tab, Tab::Build);
         let session = app.session();
-        assert!(!session.draft);
-        assert_eq!(session.canvas.maze.rows(), 9);
-        let open = |row, col| session.canvas.maze[session.canvas.node(row, col).unwrap()] == OPEN;
+        assert!(!session.draft());
+        assert_eq!(session.canvas.maze().rows(), 9);
+        let open = |row, col| session.canvas.maze()[session.canvas.node(row, col).unwrap()] == OPEN;
         assert!(open(0, 0) && open(8, 8));
         assert_eq!((app.forms.create.seed, app.forms.create.alternates), (5, 2));
     }
@@ -177,7 +173,7 @@ mod tests {
             ..Default::default()
         };
         let app = app(Launch::Build(build));
-        assert!(app.session().draft);
+        assert!(app.session().draft());
         assert_eq!(
             (app.forms.create.rows, app.forms.create.cols, app.forms.create.generator),
             (7, 11, GeneratorKind::Prim)
@@ -210,7 +206,7 @@ mod tests {
         assert_eq!(chosen, (SolverKind::AStar, ArgHeuristic::Landmarks));
         let compared: Vec<_> = app.forms.compare.iter().map(|c| (c.solver, c.heuristic.clone())).collect();
         assert_eq!(compared, [(SolverKind::Bfs, ArgHeuristic::Hex), (SolverKind::AStar, ArgHeuristic::Dijkstra)]);
-        assert!(app.session().selection.endpoints().is_some());
+        assert!(app.session().selection().endpoints().is_some());
         assert_eq!(app.race.as_ref().map(|race| race.lanes.len()), Some(3));
         assert!(matches!(app.window, Some(Window::Statistics)));
     }

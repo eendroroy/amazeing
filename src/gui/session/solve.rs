@@ -11,7 +11,7 @@ impl Session {
         let Some(node) = self.canvas.node(row, col) else { return };
         if self
             .selection
-            .pick_for_solving(node, self.canvas.maze[node], as_destination)
+            .pick_for_solving(node, self.canvas.maze()[node], as_destination)
             .is_empty()
         {
             return;
@@ -33,7 +33,7 @@ impl Session {
         let Some(node) = self.canvas.node(row, col) else { return };
         if self
             .selection
-            .pick_for_solving(node, self.canvas.maze[node], as_destination)
+            .pick_for_solving(node, self.canvas.maze()[node], as_destination)
             .is_empty()
         {
             return;
@@ -51,7 +51,7 @@ impl Session {
         if self.selection.endpoints().is_none() {
             return;
         }
-        let marks = self.view.live.solve(&self.canvas.maze, &self.selection, options);
+        let marks = self.view.live.solve(self.canvas.maze(), &self.selection, options);
         self.canvas.apply(&marks);
         if self.view.live.path_len() == 0 {
             self.message = Some(text::no_path().to_owned());
@@ -65,7 +65,7 @@ impl Session {
         }
         self.stop();
         let mut run = Solving::default();
-        if run.start(self.canvas.maze.clone(), &self.selection, options) {
+        if run.start(self.canvas.maze().clone(), &self.selection, options) {
             self.view.run = Run::Solving(run);
         }
     }
@@ -75,7 +75,7 @@ impl Session {
         let Some((source, destination)) = self.selection.endpoints() else {
             return;
         };
-        let maze = &self.canvas.maze;
+        let maze = self.canvas.maze();
         self.view.report = Some(solve_report(maze, source, destination, &options));
         let Some(kind) = options.heatmap else { return };
         self.view.heat = heat(maze, source, destination, &options, kind);
@@ -105,7 +105,7 @@ impl Session {
         match self.difficulty {
             Some((rated, difficulty)) if rated == ends => difficulty,
             _ => {
-                let difficulty = rate(&self.canvas.maze, ends.0, ends.1);
+                let difficulty = rate(self.canvas.maze(), ends.0, ends.1);
                 self.difficulty = Some((ends, difficulty));
                 difficulty
             }
@@ -117,6 +117,6 @@ impl Session {
         if self.draft {
             return None;
         }
-        Some(*self.stats.get_or_insert_with(|| maze_stats(&self.canvas.maze)))
+        Some(*self.stats.get_or_insert_with(|| maze_stats(self.canvas.maze())))
     }
 }

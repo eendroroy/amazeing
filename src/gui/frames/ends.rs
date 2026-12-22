@@ -16,7 +16,7 @@ fn made(shape: UnitShape, size: usize) -> App {
 fn end_circles(window: &mut Window_, app: &mut App) -> [Vec<egui::epaint::CircleShape>; 2] {
     let shapes = window.shapes(app);
     let session = app.session();
-    let (start, goal) = session.selection.endpoints().unwrap();
+    let (start, goal) = session.selection().endpoints().unwrap();
     [start, goal].map(|end| {
         let at = session.canvas.screen_of(app.snapshot.area.min, end);
         let circle = |shape: &egui::Shape| match shape {
@@ -31,7 +31,7 @@ fn end_circles(window: &mut Window_, app: &mut App) -> [Vec<egui::epaint::Circle
 fn end_borders(window: &mut Window_, app: &mut App) -> [Option<egui::Color32>; 2] {
     let shapes = window.shapes(app);
     let session = app.session();
-    let (start, goal) = session.selection.endpoints().unwrap();
+    let (start, goal) = session.selection().endpoints().unwrap();
     [start, goal].map(|end| {
         let corners = session.canvas.screen_corners(app.snapshot.area.min, end);
         shapes.iter().find_map(|shape| match shape {
@@ -60,7 +60,7 @@ fn the_ends_show_at_the_smallest_fitted_zoom_on_every_shape_without_hiding_other
         let circles = end_circles(&mut window, &mut app);
         let borders = end_borders(&mut window, &mut app);
         let session = app.session();
-        let (start, goal) = session.selection.endpoints().unwrap();
+        let (start, goal) = session.selection().endpoints().unwrap();
         for (((end, name), circles), border) in [(start, "start"), (goal, "goal")].into_iter().zip(circles).zip(borders)
         {
             // Cells this small have no room for a whole pin, so nothing is drawn over the cells
@@ -93,16 +93,16 @@ fn a_ring_closes_in_on_a_new_end_then_goes() {
     assert!(second < first, "the ring stays at {first} and {second}");
     window.settle(&mut app, 30);
     let session = app.session();
-    let (start, _) = session.selection.endpoints().unwrap();
+    let (start, _) = session.selection().endpoints().unwrap();
     let reach = session.canvas.neighbours_reach(start);
     assert_eq!(end_rings(&mut window, &mut app), [None, None], "the rings stay");
 
     // Picking a start points it out again; the goal stays where it was and gets no ring.
     let canvas = &app.session().canvas;
-    let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
+    let (rows, cols) = (canvas.maze().rows(), canvas.maze().cols());
     let other = (0..rows)
         .flat_map(|row| (0..cols).map(move |col| (row, col)))
-        .find(|&(row, col)| canvas.maze.data[row][col] == OPEN && (row, col) != (start.row, start.col))
+        .find(|&(row, col)| canvas.maze().data[row][col] == OPEN && (row, col) != (start.row, start.col))
         .unwrap();
     app.pick_end(other, false);
     let [start_ring, goal_ring] = end_rings(&mut window, &mut app);
@@ -132,7 +132,7 @@ fn ends_in_cells_with_room_draw_the_whole_pin_inside_the_cell() {
         window.settle(&mut app, 2);
         let circles = end_circles(&mut window, &mut app);
         let session = app.session();
-        let (start, goal) = session.selection.endpoints().unwrap();
+        let (start, goal) = session.selection().endpoints().unwrap();
         for ((end, name), circles) in [(start, "start"), (goal, "goal")].into_iter().zip(circles) {
             let inner = session.canvas.room(end);
             assert!(inner * 0.8 >= PIN_RADIUS + 1.0, "{shape}: the {name}'s cell has room {inner}");
@@ -175,7 +175,7 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     assert_eq!(bars(&mut window, &mut app).0, 0);
     app.style.thin_walls = true;
     window.settle(&mut app, 2);
-    let maze = app.session().canvas.maze.clone();
+    let maze = app.session().canvas.maze().clone();
     let expected = walls::maze_walls(&maze, &walls::outlines(&maze, 1.0), 1.0).len();
     assert!(expected > 0);
     let (count, thin) = bars(&mut window, &mut app);
@@ -202,7 +202,7 @@ fn thin_walls_draw_a_bar_on_every_wall_and_keep_cells_clickable() {
     app.tool = Tool::Open;
     window.click(&mut app, at, egui::Modifiers::NONE);
     window.settle(&mut app, 2);
-    assert_eq!(app.session().canvas.maze[node], OPEN);
+    assert_eq!(app.session().canvas.maze()[node], OPEN);
 }
 
 #[test]
@@ -230,6 +230,6 @@ fn walls_only_shows_units_while_grid_is_blank() {
     };
     window.settle(&mut app, 2);
     assert_eq!(count(&mut window, &mut app), 25);
-    app.session_mut().draft = false;
+    app.session_mut().set_draft(false);
     assert_eq!(count(&mut window, &mut app), 0);
 }

@@ -213,7 +213,7 @@ fn two_fingers_pinch_the_maze_without_painting() {
     app.tool = Tool::Wall;
     window.settle(&mut app, 3);
     let area = app.snapshot.area;
-    let before = app.session().canvas.maze.data.clone();
+    let before = app.session().canvas.maze().data.clone();
     let scale = app.session().canvas.scale();
     let middle = area.center();
     let touch = |id: u64, phase: egui::TouchPhase, x: f32| egui::Event::Touch {
@@ -246,7 +246,7 @@ fn two_fingers_pinch_the_maze_without_painting() {
     window.settle(&mut app, 2);
     let session = app.session();
     assert!(session.canvas.scale() > scale * 1.5, "{} from {scale}", session.canvas.scale());
-    assert_eq!(session.canvas.maze.data, before, "nothing painted");
+    assert_eq!(session.canvas.maze().data, before, "nothing painted");
 }
 
 #[test]
@@ -274,7 +274,7 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
     let mut app = solved(UnitShape::Square);
     app.tool = Tool::Mud;
     window.settle(&mut app, 3);
-    let before = app.session().canvas.maze.data.clone();
+    let before = app.session().canvas.maze().data.clone();
     let undo = app.session().can_undo();
     let middle = app.snapshot.area.center();
     let touch = |id: u64, phase: egui::TouchPhase, x: f32| egui::Event::Touch {
@@ -303,7 +303,7 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
         vec![egui::Event::PointerMoved(middle + egui::vec2(-30.0, 0.0)), touch(1, egui::TouchPhase::Move, -30.0)],
         none,
     );
-    assert_ne!(app.session().canvas.maze.data, before, "the first finger draws");
+    assert_ne!(app.session().canvas.maze().data, before, "the first finger draws");
     window.frame(&mut app, vec![touch(2, egui::TouchPhase::Start, 30.0)], none);
     for step in 1..=4 {
         let d = 30.0 + 10.0 * step as f32;
@@ -323,7 +323,7 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
     window.frame(&mut app, ends, none);
     window.settle(&mut app, 2);
     let session = app.session();
-    assert_eq!(session.canvas.maze.data, before, "the stroke is taken back");
+    assert_eq!(session.canvas.maze().data, before, "the stroke is taken back");
     assert_eq!(session.can_undo(), undo);
 }
 
@@ -365,7 +365,7 @@ fn a_swipe_in_play_on_a_phone_steps_the_way_it_goes_and_does_not_pan() {
     window.settle(&mut app, 3);
     app.play_update(crate::gui::PlayMsg::Start(window.time));
     window.settle(&mut app, 3);
-    let maze = app.session().canvas.maze.clone();
+    let maze = app.session().canvas.maze().clone();
     let play = &app.game.as_ref().unwrap().play;
     let (here, next) = (play.position(), play.next_on_route(&maze).unwrap());
     let way = egui::vec2(next.col as f32 - here.col as f32, next.row as f32 - here.row as f32);

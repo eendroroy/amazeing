@@ -9,7 +9,7 @@ impl App {
         if self.refused_while_watched(&action) {
             return;
         }
-        if self.session.as_ref().is_some_and(|session| session.unsaved) {
+        if self.session.as_ref().is_some_and(|session| session.unsaved()) {
             self.prompts.confirm = Some(action);
         } else {
             self.perform(ctx, action);

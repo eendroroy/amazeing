@@ -482,7 +482,7 @@ impl App {
                 self.prompts.error = Some(text::locked().to_owned());
                 return;
             }
-            if self.session.as_ref().is_some_and(|session| session.unsaved) {
+            if self.session.as_ref().is_some_and(|session| session.unsaved()) {
                 self.prompts.error = Some(text::save_before_drop().to_owned());
                 return;
             }

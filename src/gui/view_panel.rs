@@ -187,7 +187,7 @@ impl App {
             .show_unindented(ui, |ui| self.effects_section(ui))
             .header_response
             .on_hover_text(text::effects_hint());
-        if self.session.as_ref().is_some_and(|s| s.canvas.maze.floors() > 1) {
+        if self.session.as_ref().is_some_and(|s| s.canvas.maze().floors() > 1) {
             ui.add_space(6.0);
             heading(ui, text::floors());
             self.floors_section(ui);
@@ -354,7 +354,7 @@ impl App {
     /// Every floor at once, or one with the floor below it ghosted.
     fn floors_section(&mut self, ui: &mut egui::Ui) {
         let Some(session) = &self.session else { return };
-        let floors = session.canvas.maze.floors();
+        let floors = session.canvas.maze().floors();
         let mut shown = session.canvas.floor();
         let title = |floor: Option<usize>| match floor {
             None => text::all_floors().to_owned(),
@@ -374,7 +374,7 @@ impl App {
         let wrapped = self
             .session
             .as_ref()
-            .is_some_and(|s| s.canvas.maze.wrap() != crate::maze::Wrap::None);
+            .is_some_and(|s| s.canvas.maze().wrap() != crate::maze::Wrap::None);
         for msg in walls_view(ui, &self.style, wrapped) {
             self.view_update(msg);
         }

@@ -120,7 +120,7 @@ const GHOST_ALPHA: f32 = 0.3;
 
 /// A maze laid out for drawing, with the current pan and zoom.
 pub(super) struct Canvas {
-    pub(super) maze: Maze,
+    maze: Maze,
     size: Vec2,
     polygons: Vec<Vec<Point>>,
     /// Each cell as drawn: its polygon with softened corners.
@@ -271,6 +271,11 @@ fn paint(mesh: &mut Mesh, (start, count): (u32, u32), fill: Color32) {
 }
 
 impl Canvas {
+    /// The maze drawn. It changes only through the canvas, which keeps its drawing in step.
+    pub(in crate::gui) fn maze(&self) -> &Maze {
+        &self.maze
+    }
+
     pub(super) fn new(maze: Maze, scheme: &ColorScheme) -> Self {
         let ((width, height), polygons) = maze.grid().layout(1.0);
         let hit_grid = HitGrid::new(polygons.iter().map(Vec::as_slice), BORDER);

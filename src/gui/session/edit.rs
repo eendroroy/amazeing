@@ -15,8 +15,8 @@ impl Session {
 
     /// Opens or blocks a cell of a finished maze. Cells outside the maze stay outside.
     pub(in crate::gui) fn paint(&mut self, (row, col): (usize, usize), value: i8, terrain: Terrain) {
-        let old = self.canvas.maze.data[row][col];
-        let old_terrain = self.canvas.maze.terrain(row, col);
+        let old = self.canvas.maze().data[row][col];
+        let old_terrain = self.canvas.maze().terrain(row, col);
         let terrain = if value == OPEN { terrain } else { Terrain::Plain };
         if self.draft || self.is_running() || (old, old_terrain) == (value, terrain) || old == VOID {
             return;
@@ -100,7 +100,7 @@ impl Session {
         let mut back = vec![];
         for (cell, value, terrain) in stroke.into_iter().rev() {
             let (row, col) = cell;
-            back.push((cell, self.canvas.maze.data[row][col], self.canvas.maze.terrain(row, col)));
+            back.push((cell, self.canvas.maze().data[row][col], self.canvas.maze().terrain(row, col)));
             if value != OPEN {
                 self.drop_pick(cell);
             }

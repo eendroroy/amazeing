@@ -168,7 +168,7 @@ fn solved(shape: UnitShape) -> App {
     (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (shape, 11, 11);
     app.new_grid();
     let canvas = &app.session().canvas;
-    let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
+    let (rows, cols) = (canvas.maze().rows(), canvas.maze().cols());
     let cells: Vec<(usize, usize)> = (0..rows)
         .flat_map(|row| (0..cols).map(move |col| (row, col)))
         .filter(|&(row, col)| canvas.node(row, col).is_some())

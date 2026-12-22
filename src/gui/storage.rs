@@ -158,7 +158,7 @@ impl App {
             walls_only: self.style.walls_only,
             wall_width: self.style.wall_width,
         };
-        let svg = to_svg(&session.canvas.maze, &self.style.scheme, look, session.route(), &session.view.heat);
+        let svg = to_svg(session.canvas.maze(), &self.style.scheme, look, session.route(), &session.view.heat);
         match write_bytes(&path, svg.as_bytes()) {
             Ok(()) => self.prompts.notice = Some(text::exported(&path)),
             Err(error) => self.prompts.error = Some(text::could_not_write(&path, &error)),
@@ -172,7 +172,7 @@ impl App {
         let Some((maze, (source, destination))) = self
             .session
             .as_ref()
-            .and_then(|s| Some((s.canvas.maze.clone(), s.selection.endpoints()?)))
+            .and_then(|s| Some((s.canvas.maze().clone(), s.selection().endpoints()?)))
         else {
             return;
         };
@@ -216,7 +216,7 @@ impl App {
         let Some((recipe, maze, selection)) = self
             .session
             .as_ref()
-            .and_then(|s| Some((s.recipe.clone()?, s.canvas.maze.clone(), s.selection.clone())))
+            .and_then(|s| Some((s.recipe.clone()?, s.canvas.maze().clone(), s.selection().clone())))
         else {
             return;
         };
@@ -256,7 +256,7 @@ impl App {
     pub(super) fn save_image(&self, ctx: &egui::Context) {
         let Some(session) = &self.session else { return };
         let millis = web_time::SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
-        let maze = &session.canvas.maze;
+        let maze = session.canvas.maze();
         let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());
         capture::save_png(ctx, self.snapshot.area, PathBuf::from(name), self.snapshot.saved.0.clone());
     }
@@ -331,7 +331,7 @@ impl App {
         let own = self
             .session
             .as_ref()
-            .is_some_and(|session| session.path.as_ref() == Some(&path));
+            .is_some_and(|session| session.path() == Some(path.as_path()));
         if self.session.is_none() || !self.may_write(&path, own) {
             return;
         }

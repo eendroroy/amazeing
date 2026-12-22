@@ -9,7 +9,8 @@ impl Session {
             return;
         }
         let Some(node) = self.canvas.node(row, col) else { return };
-        self.selection.pick_for_generation(node, self.canvas.maze[node], as_destination);
+        self.selection
+            .pick_for_generation(node, self.canvas.maze()[node], as_destination);
         self.auto_goal &= !as_destination;
         self.redraw();
     }
@@ -19,17 +20,17 @@ impl Session {
         if !self.draft
             || self.is_running()
             || !options.can_start(&self.selection)
-            || options.generator.refusal(&self.canvas.maze, sources).is_some()
+            || options.generator.refusal(self.canvas.maze(), sources).is_some()
         {
             return;
         }
         self.recipe = Some(Recipe {
-            blank: self.canvas.maze.clone(),
+            blank: self.canvas.maze().clone(),
             selection: self.selection.clone(),
             options,
             code,
         });
-        let mut maze = self.canvas.maze.clone();
+        let mut maze = self.canvas.maze().clone();
         let outcome = generate_maze(&mut maze, &self.selection.sources, self.selection.destination, &options);
         self.finish_generation(maze, outcome);
         self.seed = Some(options.seed);
@@ -41,14 +42,14 @@ impl Session {
         }
         let seed = options.seed;
         let mut run = Generation::default();
-        if run.start(self.canvas.maze.clone(), &self.selection, options) {
+        if run.start(self.canvas.maze().clone(), &self.selection, options) {
             self.recipe = Some(Recipe {
-                blank: self.canvas.maze.clone(),
+                blank: self.canvas.maze().clone(),
                 selection: self.selection.clone(),
                 options,
                 code,
             });
-            self.view.before_run = Some(self.canvas.maze.clone());
+            self.view.before_run = Some(self.canvas.maze().clone());
             self.view.steps = 0;
             self.view.watched = 0.0;
             self.view.history.clear();
@@ -67,7 +68,7 @@ impl Session {
         self.view.owed = 0;
         self.view.history.clear();
         // An end the maze could not reach stays a wall, and cannot be solved from.
-        let maze = &self.canvas.maze;
+        let maze = self.canvas.maze();
         let starts = self.selection.sources.len();
         self.selection.sources.retain(|&node| maze[node] == OPEN);
         let start_dropped = self.selection.sources.len() < starts;

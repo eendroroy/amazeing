@@ -56,7 +56,7 @@ fn the_grid_shown_at_start_fills_the_canvas_but_a_chosen_one_keeps_its_size() {
     let cells = app.forms.create.rows * app.forms.create.cols;
     window.settle(&mut app, 3);
     let create = &app.forms.create;
-    let maze = &app.session().canvas.maze;
+    let maze = app.session().canvas.maze();
     assert_eq!((maze.rows(), maze.cols()), (create.rows, create.cols));
     assert!(create.cols > create.rows, "a wide canvas gets more columns: {}×{}", create.rows, create.cols);
     let kept = create.rows * create.cols;
@@ -71,7 +71,7 @@ fn the_grid_shown_at_start_fills_the_canvas_but_a_chosen_one_keeps_its_size() {
 fn a_close_request_asks_before_discarding() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
-    app.session_mut().unsaved = true;
+    app.session_mut().mark_unsaved();
     window.settle(&mut app, 1);
     let mut input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SCREEN.0, SCREEN.1))),
@@ -102,8 +102,8 @@ fn a_goal_the_maze_could_not_open_is_dropped_instead_of_solved_from() {
     for shape in UnitShape::ALL {
         let mut app = solved(shape);
         let session = app.session();
-        for node in session.selection.sources.iter().chain(&session.selection.destination) {
-            assert_eq!(session.canvas.maze[*node], OPEN, "{shape}");
+        for node in session.selection().sources.iter().chain(&session.selection().destination) {
+            assert_eq!(session.canvas.maze()[*node], OPEN, "{shape}");
         }
         go(&mut app, Tab::Solve);
         window.settle(&mut app, 2);
@@ -127,16 +127,16 @@ fn generate_needs_no_picks_and_ends_at_the_farthest_cell() {
         if generator.needs_destination() {
             assert!(app.build_refusal().is_some(), "{generator}");
             app.generate_maze(false);
-            assert!(app.session().draft, "{generator}");
+            assert!(app.session().draft(), "{generator}");
             continue;
         }
         assert_eq!(app.build_refusal(), None, "{generator}");
         app.generate_maze(false);
         let session = app.session();
-        let maze = &session.canvas.maze;
-        let (start, goal) = session.selection.endpoints().unwrap_or_else(|| panic!("{generator}"));
+        let maze = session.canvas.maze();
+        let (start, goal) = session.selection().endpoints().unwrap_or_else(|| panic!("{generator}"));
         assert!(start != goal && maze[start] == OPEN && maze[goal] == OPEN, "{generator}");
-        assert!(session.auto_goal && session.message.is_none(), "{generator}");
+        assert!(session.auto_goal() && session.message.is_none(), "{generator}");
         go(&mut app, Tab::Solve);
         assert_eq!(app.session().path_len(), 0, "the route waits for Solve");
         app.show_route();
@@ -155,29 +155,29 @@ fn a_chosen_goal_is_chosen_again_but_a_picked_one_stays() {
         app.forms.create.seed = seed;
         app.generate_maze(false);
         let session = app.session();
-        let (start, goal) = session.selection.endpoints().unwrap();
-        assert_eq!(Some(goal), farthest_from(&session.canvas.maze, start), "seed {seed}");
-        assert!(session.auto_goal && session.message.is_none(), "seed {seed}");
+        let (start, goal) = session.selection().endpoints().unwrap();
+        assert_eq!(Some(goal), farthest_from(session.canvas.maze(), start), "seed {seed}");
+        assert!(session.auto_goal() && session.message.is_none(), "seed {seed}");
     }
 
     // A goal picked on Solve is kept when the same maze is made again.
     go(&mut app, Tab::Solve);
     let session = app.session();
-    let (start, goal) = session.selection.endpoints().unwrap();
-    let maze = &session.canvas.maze;
+    let (start, goal) = session.selection().endpoints().unwrap();
+    let maze = session.canvas.maze();
     let picked = (0..maze.rows() * maze.cols())
         .map(|index| (index / maze.cols(), index % maze.cols()))
         .find(|&(row, col)| maze.data[row][col] == OPEN && (row, col) != (start.row, start.col))
         .filter(|&(row, col)| (row, col) != (goal.row, goal.col))
         .unwrap();
     app.pick_end(picked, true);
-    assert!(!app.session().auto_goal);
+    assert!(!app.session().auto_goal());
     go(&mut app, Tab::Build);
     app.generate_maze(false);
     let session = app.session();
-    let goal = session.selection.destination.unwrap();
+    let goal = session.selection().destination.unwrap();
     assert_eq!((goal.row, goal.col), picked);
-    assert!(!session.auto_goal && session.message.is_none());
+    assert!(!session.auto_goal() && session.message.is_none());
 }
 
 #[test]

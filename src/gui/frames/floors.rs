@@ -9,10 +9,10 @@ fn stacked() -> App {
     (create.shape, create.rows, create.cols, create.floors) = (UnitShape::Square, 9, 11, 3);
     app.new_grid();
     let canvas = &app.session().canvas;
-    let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
+    let (rows, cols) = (canvas.maze().rows(), canvas.maze().cols());
     let cells: Vec<(usize, usize)> = (0..rows)
         .flat_map(|row| (0..cols).map(move |col| (row, col)))
-        .filter(|&(row, col)| canvas.node(row, col).is_some() && canvas.maze.data[row][col] != crate::maze::VOID)
+        .filter(|&(row, col)| canvas.node(row, col).is_some() && canvas.maze().data[row][col] != crate::maze::VOID)
         .collect();
     let (first, last) = (cells[0], cells[cells.len() - 1]);
     app.pick_end(first, false);
@@ -39,7 +39,7 @@ fn stairs_are_marked_and_page_keys_show_one_floor_at_a_time() {
     let mut window = Window_::new();
     let mut app = stacked();
     window.settle(&mut app, 3);
-    let maze = &app.session().canvas.maze;
+    let maze = app.session().canvas.maze();
     assert_eq!(maze.floors(), 3);
     assert_eq!(maze.live_stairs().count(), 2);
     let shapes = window.shapes(&mut app);
@@ -63,7 +63,7 @@ fn stairs_are_marked_and_page_keys_show_one_floor_at_a_time() {
 fn a_screen_reader_hears_the_floors_and_where_the_ends_are() {
     let app = stacked();
     let canvas = &app.session().canvas;
-    let pins = [(app.session().selection.sources[0], crate::gui::canvas::Pin::Start)];
+    let pins = [(app.session().selection().sources[0], crate::gui::canvas::Pin::Start)];
     let said = canvas.describe(&pins);
     assert!(said.starts_with("Maze, square grid, 3 floors of 9 rows by 11 columns, start on floor 1"), "{said}");
 }

@@ -20,7 +20,7 @@ fn a_wide_window_shows_the_hint_at_the_end_of_the_playback_row_and_the_maze_in_t
     assert!((rect.center().y - reset.1.center().y).abs() < 4.0, "{rect:?} and {:?}", reset.1);
     assert!(rect.min.x > reset.1.max.x);
     // The status names the maze and gives the solve's result and the zoom.
-    let maze = &app.session().canvas.maze;
+    let maze = app.session().canvas.maze();
     let grid = format!("Square {} x {}", maze.rows(), maze.cols());
     for wanted in [grid.as_str(), "route", "visited"] {
         assert!(texts.iter().any(|(text, ..)| text == wanted), "no {wanted} in the status");
@@ -138,9 +138,9 @@ fn a_watched_build_locks_the_maze_settings_until_it_ends_or_is_reset() {
     // Neither a preset nor another maze replaces the one being built, nor do clicks draw on it.
     let preset = Ok((Default::default(), Default::default(), app.look()));
     assert!(!app.apply_preset(preset));
-    let before = app.session().canvas.maze.data.clone();
+    let before = app.session().canvas.maze().data.clone();
     app.request(&window.ctx.clone(), crate::gui::Discard::Sample("demo-square-ring-5x5.maze"));
-    assert_eq!(app.session().canvas.maze.data, before);
+    assert_eq!(app.session().canvas.maze().data, before);
     app.tool = Tool::Wall;
     assert!(!app.drags_cells());
 
@@ -224,14 +224,14 @@ fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
     // A click on a neighbour steps there; the start stays picked where it was.
     let next = {
         let (game, session) = (app.game.as_ref().unwrap(), app.session());
-        game.play.next_on_route(&session.canvas.maze).unwrap()
+        game.play.next_on_route(session.canvas.maze()).unwrap()
     };
     let at = app.session().canvas.screen_of(app.snapshot.area.min, next);
     window.click(&mut app, at, egui::Modifiers::NONE);
     let game = app.game.as_ref().unwrap();
     assert_eq!(game.play.position(), next);
     assert_eq!(game.play.moves, moved + 1);
-    assert_eq!(app.session().selection.source(), Some(start));
+    assert_eq!(app.session().selection().source(), Some(start));
     let texts = window.texts(&mut app);
     assert!(texts.iter().any(|(text, ..)| text == "Moves"), "the play panel stands in for the form");
 

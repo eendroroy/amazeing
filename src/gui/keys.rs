@@ -68,7 +68,7 @@ impl App {
         if command(ui, egui::Key::I) {
             self.save_image(ui.ctx());
         }
-        if command(ui, egui::Key::S) && self.session.as_ref().is_some_and(|s| !s.draft && !s.is_running()) {
+        if command(ui, egui::Key::S) && self.session.as_ref().is_some_and(|s| !s.draft() && !s.is_running()) {
             self.save_or_ask();
         }
         for (tool, _, key) in self.tools() {
@@ -136,7 +136,7 @@ impl App {
             session.canvas.fit();
         }
         // One floor at a time, up the stack and back to all of them.
-        let floors = session.canvas.maze.floors();
+        let floors = session.canvas.maze().floors();
         if floors > 1 && !locked {
             let shown = session.canvas.floor();
             if pressed(ui, egui::Key::PageDown) {

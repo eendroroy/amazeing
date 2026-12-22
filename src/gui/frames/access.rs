@@ -91,6 +91,6 @@ fn a_screen_reader_hears_the_maze_its_ends_and_the_whole_status() {
     assert!(canvas.0.contains(", start at row ") && canvas.0.contains(", goal at row "), "{}", canvas.0);
     let status = labels.iter().find(|(_, live)| *live == Some(egui::accesskit::Live::Polite));
     let (status, _) = status.unwrap_or_else(|| panic!("no live status in {labels:?}"));
-    let maze = app.session().canvas.maze.rows();
+    let maze = app.session().canvas.maze().rows();
     assert!(!status.is_empty() && maze == 11, "{status}");
 }

@@ -9,7 +9,7 @@ impl App {
         let (Some(race), Some(session)) = (&mut self.race, &self.session) else {
             return;
         };
-        race.set_overlay(self.forms.overlay, &session.selection, &self.style.scheme);
+        race.set_overlay(self.forms.overlay, session.selection(), &self.style.scheme);
     }
 
     /// A strip naming what is shown below it, so the name never covers the maze.

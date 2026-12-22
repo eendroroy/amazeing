@@ -268,7 +268,7 @@ impl App {
 /// The maze's pieces: size, seed, difficulty, dead ends and loops.
 fn maze_pieces(session: &Session, stats: Option<MazeStats>, difficulty: Option<Difficulty>) -> Vec<Piece> {
     use Zone::Maze;
-    let maze = &session.canvas.maze;
+    let maze = session.canvas.maze();
     let mut pieces = vec![Piece::new(
         Maze,
         0,
@@ -307,7 +307,7 @@ fn maze_pieces(session: &Session, stats: Option<MazeStats>, difficulty: Option<D
 /// The pointer's pieces: the cell under it, what it is, its role as an end, and its place along the route.
 fn pointer_pieces(session: &Session, (row, col): (usize, usize)) -> Vec<Piece> {
     use Zone::Pointer;
-    let maze = &session.canvas.maze;
+    let maze = session.canvas.maze();
     let mut pieces = vec![];
     pieces.push(Piece::new(Pointer, 1, text::status_cell(), format!("{row},{col}"), text::status_cell_hint()));
     let kind = match (maze.data[row][col], maze.terrain(row, col)) {
@@ -318,7 +318,7 @@ fn pointer_pieces(session: &Session, (row, col): (usize, usize)) -> Vec<Piece> {
         _ => text::status_outside().to_owned(),
     };
     pieces.push(Piece::new(Pointer, 2, "", kind, text::status_kind_hint()));
-    let selection = &session.selection;
+    let selection = session.selection();
     let at = |node: &crate::maze::Node| (node.row, node.col) == (row, col);
     let role = match selection.sources.iter().position(at) {
         Some(0) => Some(text::status_start_word().to_owned()),

@@ -122,7 +122,7 @@ impl App {
         }
         if ui.input(|i| i.viewport().close_requested())
             && !self.prompts.close_confirmed
-            && self.session.as_ref().is_some_and(|session| session.unsaved)
+            && self.session.as_ref().is_some_and(|session| session.unsaved())
         {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.prompts.confirm = Some(Discard::Close);
@@ -161,7 +161,7 @@ impl App {
             session.tick(self.forms.speed * elapsed, options);
             if let Some(race) = &mut self.race {
                 race.set_clocks(self.run_time, self.motion_time);
-                race.tick(self.forms.speed * elapsed, &session.selection);
+                race.tick(self.forms.speed * elapsed, session.selection());
             }
             let advance = effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
             self.run_time += advance;
@@ -290,7 +290,7 @@ impl App {
             seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
             walls_only: self.style.walls_only,
-            draft: self.session.as_ref().is_some_and(|session| session.draft),
+            draft: self.session.as_ref().is_some_and(|session| session.draft()),
             wall_width: self.style.wall_width,
             painting: self.drags_cells(),
             locked: self.view_locked(),
@@ -399,7 +399,7 @@ impl App {
                 session.draw_by_hand();
             }
             for &(row, col) in &pointed.painted {
-                let present = session.canvas.maze.data[row][col];
+                let present = session.canvas.maze().data[row][col];
                 if let Some((value, terrain)) = self.tool.paint(present, shift) {
                     session.paint((row, col), value, terrain);
                 }

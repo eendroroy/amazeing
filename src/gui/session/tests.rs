@@ -82,7 +82,7 @@ fn generate_then_solve_and_save() {
     session.generate(generate_options(), None);
     assert!(!session.draft && session.unsaved);
 
-    let open = open_cells(&session.canvas.maze);
+    let open = open_cells(session.canvas.maze());
     session.clear_selection();
     session.pick_for_solving(open[0], false, SOLVE);
     assert_eq!(session.path_len(), 0);
@@ -98,7 +98,7 @@ fn generate_then_solve_and_save() {
     let path = std::env::temp_dir().join(format!("amazeing-session-{}.maze", std::process::id()));
     session.save(&path).unwrap();
     assert!(!session.unsaved);
-    assert_eq!(load_maze_from_file(&path).unwrap().data, session.canvas.maze.data);
+    assert_eq!(load_maze_from_file(&path).unwrap().data, session.canvas.maze().data);
     std::fs::remove_file(path).unwrap();
 }
 
@@ -109,7 +109,7 @@ fn instant_and_animated_generation_agree_for_a_seed() {
     let mut animated = draft();
     animated.animate_generate(generate_options(), None);
     finish(&mut animated);
-    assert_eq!(instant.canvas.maze.data, animated.canvas.maze.data);
+    assert_eq!(instant.canvas.maze().data, animated.canvas.maze().data);
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn a_paused_run_steps_back_and_forward_over_what_it_showed() {
         if solving {
             session.pick_for_solving((4, 4), false, SOLVE);
             session.generate(generate_options(), None);
-            let open = open_cells(&session.canvas.maze);
+            let open = open_cells(session.canvas.maze());
             session.clear_selection();
             session.pick_for_solving(open[0], false, SOLVE);
             session.pick_for_solving(*open.last().unwrap(), true, SOLVE);
@@ -218,7 +218,7 @@ fn a_blank_grid_can_be_drawn_by_hand() {
     assert!(!session.can_undo(), "a draft is not painted");
     session.draw_by_hand();
     session.paint((2, 2), OPEN, Terrain::Plain);
-    assert_eq!(session.canvas.maze.data[2][2], OPEN);
+    assert_eq!(session.canvas.maze().data[2][2], OPEN);
     assert!(session.unsaved && session.can_undo());
 }
 
@@ -237,14 +237,14 @@ fn terrain_is_painted_removed_and_undone() {
     let mut session = Session::open(PathBuf::from("x.maze"), maze, &ColorScheme::default());
     session.paint((0, 1), OPEN, Terrain::Mud);
     session.end_stroke();
-    assert!(session.unsaved && session.canvas.maze.terrain(0, 1) == Terrain::Mud);
+    assert!(session.unsaved && session.canvas.maze().terrain(0, 1) == Terrain::Mud);
     session.paint((0, 1), BLOCK, Terrain::Water);
     session.end_stroke();
-    assert!(!session.canvas.maze.has_terrain());
+    assert!(!session.canvas.maze().has_terrain());
     session.undo();
-    assert_eq!(session.canvas.maze.terrain(0, 1), Terrain::Mud);
+    assert_eq!(session.canvas.maze().terrain(0, 1), Terrain::Mud);
     session.undo();
-    assert!(!session.canvas.maze.has_terrain());
+    assert!(!session.canvas.maze().has_terrain());
 }
 
 #[test]
@@ -261,20 +261,20 @@ fn painting_edits_cells_and_undoes_by_stroke() {
     session.end_stroke();
     session.paint((1, 0), BLOCK, Terrain::Plain);
     session.end_stroke();
-    assert_eq!(session.canvas.maze.data, [[VOID, BLOCK, BLOCK], [BLOCK, OPEN, OPEN]]);
+    assert_eq!(session.canvas.maze().data, [[VOID, BLOCK, BLOCK], [BLOCK, OPEN, OPEN]]);
     assert!(session.unsaved);
 
     session.undo();
-    assert_eq!(session.canvas.maze.data, [[VOID, BLOCK, BLOCK], [OPEN, OPEN, OPEN]]);
+    assert_eq!(session.canvas.maze().data, [[VOID, BLOCK, BLOCK], [OPEN, OPEN, OPEN]]);
     session.undo();
-    assert_eq!(session.canvas.maze.data, maze.data);
+    assert_eq!(session.canvas.maze().data, maze.data);
     assert!(!session.can_undo());
 }
 
 #[test]
 fn animated_generation_can_pause_stop_and_finish() {
     let mut session = draft();
-    let blank = session.canvas.maze.data.clone();
+    let blank = session.canvas.maze().data.clone();
     session.animate_generate(generate_options(), None);
     session.toggle_pause();
     session.tick(1000.0, SOLVE);
@@ -282,13 +282,13 @@ fn animated_generation_can_pause_stop_and_finish() {
 
     session.stop();
     assert!(!session.is_running() && session.draft);
-    assert_eq!(session.canvas.maze.data, blank);
+    assert_eq!(session.canvas.maze().data, blank);
 
     session.animate_generate(generate_options(), None);
     session.tick(0.5, SOLVE);
     assert_eq!(session.view.steps, 0, "half a step is carried over");
     finish(&mut session);
     assert!(!session.draft && session.unsaved && session.view.steps > 0);
-    assert!(session.canvas.maze.data.iter().flatten().any(|&cell| cell == OPEN));
-    assert!(session.canvas.maze.data.iter().flatten().any(|&cell| cell == BLOCK));
+    assert!(session.canvas.maze().data.iter().flatten().any(|&cell| cell == OPEN));
+    assert!(session.canvas.maze().data.iter().flatten().any(|&cell| cell == BLOCK));
 }

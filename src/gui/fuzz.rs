@@ -40,7 +40,7 @@ fn open_and_solve(maze: crate::maze::Maze, random: &mut Random) {
     app.enter_tab();
     let open: Vec<_> = {
         let canvas = &app.session().canvas;
-        let (rows, cols) = (canvas.maze.rows(), canvas.maze.cols());
+        let (rows, cols) = (canvas.maze().rows(), canvas.maze().cols());
         (0..rows)
             .flat_map(|row| (0..cols).map(move |col| (row, col)))
             .filter(|&(row, col)| canvas.node(row, col).is_some())
@@ -69,7 +69,7 @@ fn shape_files() -> Vec<String> {
             (app.forms.create.seed, app.forms.create.keep_seed) = (3, true);
             app.new_grid();
             app.generate_maze(false);
-            maze_text(&app.session().canvas.maze)
+            maze_text(app.session().canvas.maze())
         })
         .collect()
 }

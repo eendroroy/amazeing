@@ -82,7 +82,7 @@ impl Session {
         match &mut self.view.run {
             Run::Idle => {
                 if !self.draft {
-                    let marks = self.view.live.poll_alternatives(&self.canvas.maze, &self.selection, options);
+                    let marks = self.view.live.poll_alternatives(self.canvas.maze(), &self.selection, options);
                     self.canvas.apply(&marks);
                     if let Some(summary) = self.view.live.take_summary() {
                         self.message = Some(summary);
@@ -135,7 +135,7 @@ impl Session {
                         self.view.steps += 1;
                         continue;
                     }
-                    let (marks, progress) = run.poll(1, &self.canvas.maze, &self.selection, options);
+                    let (marks, progress) = run.poll(1, self.canvas.maze(), &self.selection, options);
                     if !marks.is_empty() {
                         self.view.steps += 1;
                         self.view.history.record(self.canvas.apply_recorded(&marks));
