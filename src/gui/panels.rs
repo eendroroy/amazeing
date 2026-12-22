@@ -303,7 +303,7 @@ impl App {
             self.forms.create.rows,
             self.forms.create.cols,
             self.forms.create.mask.trim().to_owned(),
-            self.forms.create.mask_data.as_ref().map_or(0, Vec::len),
+            self.forms.create.mask_data.as_ref().map_or(0, |data| data.len()),
             self.forms.create.wrap_here(),
             self.forms.create.floors_here(),
             self.forms.create.outline.clone(),
@@ -463,45 +463,13 @@ impl App {
 
     fn build_tab(&mut self, ui: &mut egui::Ui) {
         let locked = self.build_watched();
-        let before = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
         let session = self
             .session
             .as_ref()
             .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         let maze = session.map(|s| (&s.canvas.maze, s.selection.sources.len()));
         let area = self.snapshot.area.size();
-        let create = &mut self.forms.create;
-        let form = ui.add_enabled_ui(!locked, |ui| {
-            look::heading(ui, text::maze());
-            create.shape_ui(ui, area);
-            ui.add_space(GROUP_GAP);
-            look::heading(ui, text::group_method());
-            pickers::generator(ui, &mut create.generator, maze);
-            // The generator's own settings sit under it, as Solve shows the solver's heuristic.
-            let row = create.generator.row();
-            if row.heuristic || row.direction || row.mix.is_some() {
-                ui.indent("build method", |ui| {
-                    create.heuristic_ui(ui);
-                    create.method_extras_ui(ui);
-                });
-            }
-            create.seed_ui(ui);
-            ui.add_space(GROUP_GAP);
-            if group_heading(ui, text::routes_and_loops(), create.routes_loops_changed()) {
-                create.reset_routes_loops();
-            }
-            create.routes_loops_ui(ui);
-            ui.add_space(GROUP_GAP);
-            if group_heading(ui, text::ground(), create.ground_changed()) {
-                create.reset_ground();
-            }
-            create.ground_ui(ui);
-        });
-        if locked {
-            // A disabled block does not sense the pointer, so the reason hovers over its whole area.
-            ui.interact(form.response.rect, egui::Id::unique("build locked"), egui::Sense::hover())
-                .on_hover_text(text::locked());
-        }
+        let msgs = build_view(ui, &self.forms.create, locked, area, maze);
         ui.add_space(GROUP_GAP);
         if locked {
             ui.weak(text::locked());
@@ -510,17 +478,28 @@ impl App {
         } else if let Some(hint) = self.build_hint() {
             ui.weak(hint);
         }
-        // A new shape or size shows at once; hand drawing is not thrown away without asking.
-        let resized = before != (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
-        if resized && !self.session.as_ref().is_some_and(|s| s.is_running()) {
-            self.request_unless_replaceable(ui.ctx(), Discard::Resize);
+        for msg in msgs {
+            self.build_update(ui.ctx(), msg);
+        }
+    }
+
+    /// Does what the user asked on Build: the form's rules first, then what they leave for the maze.
+    pub(super) fn build_update(&mut self, ctx: &egui::Context, msg: BuildMsg) {
+        match self.forms.build_update(msg) {
+            BuildThen::Nothing => {}
+            // A new shape or size shows at once; hand drawing is not thrown away without asking.
+            BuildThen::Resize if !self.session.as_ref().is_some_and(|s| s.is_running()) => {
+                self.request_unless_replaceable(ctx, Discard::Resize);
+            }
+            BuildThen::Resize => {}
+            BuildThen::Generate { watch } => self.request_unless_replaceable(ctx, Discard::Generate(watch)),
         }
     }
 
     fn build_actions(&mut self, ui: &mut egui::Ui) {
         let ready = self.build_refusal().is_none();
         let locked = self.build_watched();
-        let mut animate = None;
+        let mut msgs = vec![];
         ui.horizontal(|ui| {
             let scheme = &self.style.scheme;
             let watch_width = 88.0;
@@ -529,15 +508,15 @@ impl App {
                 look::button(ui, scheme, strong(text::generate()), true, ready, egui::vec2(wide, ACTION_HEIGHT));
             let generate = if locked { generate.on_disabled_reason(text::locked()) } else { generate };
             if generate.clicked() {
-                animate = Some(false);
+                msgs.push(BuildMsg::Generate { watch: false });
             }
             let watch = look::button(ui, scheme, text::watch(), false, ready, egui::vec2(watch_width, ACTION_HEIGHT));
             if watch.on_hover_text(text::watch_build_hint()).clicked() {
-                animate = Some(true);
+                msgs.push(BuildMsg::Generate { watch: true });
             }
         });
-        if let Some(animate) = animate {
-            self.request_unless_replaceable(ui.ctx(), Discard::Generate(animate));
+        for msg in msgs {
+            self.build_update(ui.ctx(), msg);
         }
     }
 
@@ -795,6 +774,85 @@ impl App {
         let selection = &self.session.as_ref()?.selection;
         if goal { selection.destination } else { selection.source() }
     }
+}
+
+/// Something the user does on Build, sent to [`App::build_update`].
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum BuildMsg {
+    /// The maze settings, as edited.
+    Form(super::forms::CreateForm),
+    Generate {
+        watch: bool,
+    },
+}
+
+/// What a Build message leaves for the maze.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum BuildThen {
+    Nothing,
+    /// The shape or size changed: a new grid shows.
+    Resize,
+    Generate {
+        watch: bool,
+    },
+}
+
+impl super::Forms {
+    /// Takes a Build message into the forms. No egui and no maze: tested alone.
+    pub(super) fn build_update(&mut self, msg: BuildMsg) -> BuildThen {
+        match msg {
+            BuildMsg::Form(form) => {
+                let size = |form: &super::forms::CreateForm| (form.shape, form.rows, form.cols);
+                let resized = size(&form) != size(&self.create);
+                self.create = form;
+                if resized { BuildThen::Resize } else { BuildThen::Nothing }
+            }
+            BuildMsg::Generate { watch } => BuildThen::Generate { watch },
+        }
+    }
+}
+
+/// The maze settings drawn from the form, edited on a copy: the copy comes back if the user changed it.
+fn build_view(
+    ui: &mut egui::Ui,
+    form: &super::forms::CreateForm,
+    locked: bool,
+    area: egui::Vec2,
+    maze: Option<(&crate::maze::Maze, usize)>,
+) -> Vec<BuildMsg> {
+    let mut create = form.clone();
+    let drawn = ui.add_enabled_ui(!locked, |ui| {
+        look::heading(ui, text::maze());
+        create.shape_ui(ui, area);
+        ui.add_space(GROUP_GAP);
+        look::heading(ui, text::group_method());
+        pickers::generator(ui, &mut create.generator, maze);
+        // The generator's own settings sit under it, as Solve shows the solver's heuristic.
+        let row = create.generator.row();
+        if row.heuristic || row.direction || row.mix.is_some() {
+            ui.indent("build method", |ui| {
+                create.heuristic_ui(ui);
+                create.method_extras_ui(ui);
+            });
+        }
+        create.seed_ui(ui);
+        ui.add_space(GROUP_GAP);
+        if group_heading(ui, text::routes_and_loops(), create.routes_loops_changed()) {
+            create.reset_routes_loops();
+        }
+        create.routes_loops_ui(ui);
+        ui.add_space(GROUP_GAP);
+        if group_heading(ui, text::ground(), create.ground_changed()) {
+            create.reset_ground();
+        }
+        create.ground_ui(ui);
+    });
+    if locked {
+        // A disabled block does not sense the pointer, so the reason hovers over its whole area.
+        ui.interact(drawn.response.rect, egui::Id::unique("build locked"), egui::Sense::hover())
+            .on_hover_text(text::locked());
+    }
+    if create == *form { vec![] } else { vec![BuildMsg::Form(create)] }
 }
 
 /// Something the user does on Solve, sent to [`App::solve_update`].
@@ -1081,6 +1139,18 @@ mod tests {
             speed: 100.0,
             shown_grid: None,
         }
+    }
+
+    #[test]
+    fn a_new_shape_or_size_asks_for_a_new_grid_and_other_settings_do_not() {
+        let mut forms = forms();
+        let mut edited = forms.create.clone();
+        edited.seed += 1;
+        assert_eq!(forms.build_update(BuildMsg::Form(edited.clone())), BuildThen::Nothing);
+        assert_eq!(forms.create, edited);
+        edited.rows += 2;
+        assert_eq!(forms.build_update(BuildMsg::Form(edited)), BuildThen::Resize);
+        assert_eq!(forms.build_update(BuildMsg::Generate { watch: true }), BuildThen::Generate { watch: true });
     }
 
     #[test]

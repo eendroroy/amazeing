@@ -114,6 +114,7 @@ fn choose<T: Clone + PartialEq + Display>(ui: &mut egui::Ui, label: &str, value:
     look::drop_down(ui, combo, value, values, T::to_string).1
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub(super) struct CreateForm {
     pub(super) shape: UnitShape,
     pub(super) rows: usize,
@@ -136,7 +137,7 @@ pub(super) struct CreateForm {
     /// Path of an outline picture for new grids; empty for none.
     pub(super) mask: String,
     /// A PNG carried by a preset, used while `mask` is empty.
-    pub(super) mask_data: Option<Vec<u8>>,
+    pub(super) mask_data: Option<std::rc::Rc<[u8]>>,
     /// The difficulty to try seeds for while the seed is not kept; none for any.
     pub(super) difficulty: Option<Level>,
     /// Which edges of new grids join.
@@ -222,7 +223,7 @@ impl CreateForm {
         if !path.is_empty() {
             return load_mask(Path::new(path)).map(Some);
         }
-        let decode = |data: &Vec<u8>| {
+        let decode = |data: &std::rc::Rc<[u8]>| {
             image::load_from_memory(data)
                 .map(|image| image.to_rgba8())
                 .map_err(|error| crate::engine::GridError::PresetMask(error.to_string()))

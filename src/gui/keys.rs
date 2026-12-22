@@ -106,7 +106,7 @@ impl App {
         }
         match self.tab {
             Tab::Build if self.build_refusal().is_none() => {
-                self.request_unless_replaceable(ui.ctx(), Discard::Generate(true));
+                self.build_update(ui.ctx(), panels::BuildMsg::Generate { watch: true });
             }
             Tab::Build => {}
             Tab::Solve => self.solve_update(panels::SolveMsg::Watch),

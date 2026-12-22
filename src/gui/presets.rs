@@ -236,10 +236,14 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
     let mask_data = if mask.is_empty() {
         create.mask_data.clone()
     } else {
-        Some(fs::read(mask).map_err(|e| PresetError::ReadMask {
-            mask: mask.to_owned(),
-            error: e.to_string(),
-        })?)
+        Some(
+            fs::read(mask)
+                .map_err(|e| PresetError::ReadMask {
+                    mask: mask.to_owned(),
+                    error: e.to_string(),
+                })?
+                .into(),
+        )
     };
     let preset = Preset {
         mask_png: mask_data.as_deref().map(to_hex),
@@ -318,7 +322,13 @@ pub(super) fn load_from(path: &Path) -> Result<(CreateForm, SolveForm, Look), Pr
         seed: preset.seed,
         keep_seed: preset.keep_seed,
         mask: String::new(),
-        mask_data: preset.mask_png.as_deref().map(from_hex).transpose().map_err(invalid)?,
+        mask_data: preset
+            .mask_png
+            .as_deref()
+            .map(from_hex)
+            .transpose()
+            .map_err(invalid)?
+            .map(Into::into),
         difficulty: preset.difficulty.as_deref().map(parse).transpose().map_err(invalid)?,
         wrap: preset
             .wrap
