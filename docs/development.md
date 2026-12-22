@@ -174,6 +174,11 @@ rewrite the file.
   the cell without moving; `Play::play` applies it). The snake steps to a new value (`Snake::stepped`), so Back
   is the value kept before. Layouts that are slow to make (Voronoi, Penrose, Ammann-Beenker) are pure `new`s kept
   through `memo!` in `src/maze/layout_cache.rs`.
+- **Messages in, rules in `update`.** Each GUI tab and the view panel has a `XxxMsg` enum of what the user does
+  (`SnakeMsg`, `PlayMsg`, `SolveMsg`, `BuildMsg`, `ViewMsg`). Views draw from data (`&State`, or a copy they edit)
+  and return the messages; keys map to the same messages. A pure `update` on the tab's data applies the rules and
+  returns a `Then` (what is left: a new grid, a solve, a repaint); `App::xxx_update` carries that out. Test the
+  rules on the data alone, without egui.
 - **Seeds.** A maze is whatever the generator draws from its seed. A change to a generator that reorders its random
   draws changes the maze behind every seed already used. Compare generated mazes for fixed seeds before and after any generator change.
   `Random` (`src/maze/random.rs`) is kept in the project rather than taken from `rand` for the same reason.
