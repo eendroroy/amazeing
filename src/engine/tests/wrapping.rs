@@ -137,6 +137,24 @@ fn guided_heuristics_are_unsafe_across_a_seam() {
 }
 
 #[test]
+fn landmarks_kept_for_one_wrap_are_not_used_for_another() {
+    // The same cells each time, so only the joined edges tell the mazes apart.
+    let open = |wrap| {
+        let mut maze = wrapped_blank(UnitShape::Square, 10, 11, wrap, 1.0).unwrap();
+        maze.data.iter_mut().flatten().for_each(|cell| *cell = OPEN);
+        maze
+    };
+    let guess = |maze: &Maze| {
+        let factory = maze.factory();
+        Heuristic::Landmarks
+            .estimate(maze)
+            .of(factory.at(0, 0).unwrap(), factory.at(9, 0).unwrap())
+    };
+    assert_eq!(guess(&open(Wrap::Horizontal)), 900);
+    assert_eq!(guess(&open(Wrap::Both)), 100);
+}
+
+#[test]
 fn a_bad_wrap_is_refused_and_a_hand_edited_one_ignored() {
     assert!(wrapped_blank(UnitShape::Circular, 9, 9, Wrap::Both, 1.0).is_err());
     assert!(wrapped_blank(UnitShape::Square, 9, 2, Wrap::Horizontal, 1.0).is_err());

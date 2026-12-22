@@ -7,7 +7,7 @@
 
 use crate::maze::circular::ring_cells;
 use crate::maze::heuristics::SCALE;
-use crate::maze::{Maze, Node, NodeFactory, OPEN, UnitShape};
+use crate::maze::{Maze, Node, NodeFactory, OPEN, UnitShape, Wrap};
 use std::cmp::Reverse;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -174,6 +174,8 @@ pub(crate) struct Landmarks {
     cols: usize,
     /// The maze's cells, row by row, to tell whether a maze is the one these were made for.
     cells: Vec<i8>,
+    /// What joins cells that do not lie side by side, as steps differ with it on the same cells.
+    joins: Joins,
     /// What entering each cell costs, row by row.
     costs: Vec<u32>,
     /// For each landmark, the cheapest cost from it to every cell, or `u32::MAX` where it cannot reach.
@@ -182,9 +184,16 @@ pub(crate) struct Landmarks {
     made_in: Duration,
 }
 
+/// Joined edges, then tunnels and stairs as the maze's file has them.
+type Joins = (Wrap, Option<String>, Option<String>);
+
+fn joins(maze: &Maze) -> Joins {
+    (maze.wrap(), maze.crossings_text(), maze.stairs_text())
+}
+
 impl Landmarks {
     /// Landmarks for `maze`, or none when it has no open cell or is too big for their tables. They are kept for
-    /// reuse while the maze's cells, terrain and shape stay the same.
+    /// reuse while the maze's cells, terrain, shape and joins stay the same.
     pub(super) fn of(maze: &Maze) -> Option<Arc<Landmarks>> {
         let mut kept = KEPT_LANDMARKS.lock().unwrap_or_else(|poison| poison.into_inner());
         // Made under the lock, so that two solves of one maze at once make it only once.
@@ -199,8 +208,13 @@ impl Landmarks {
         let costs: Vec<u32> = (0..rows * cols)
             .map(|cell| factory.at(cell / cols, cell % cols).map_or(1, |node| maze.cost(node)))
             .collect();
+        let joins = joins(maze);
         let made_for = |kept: &Landmarks| {
-            kept.shape == maze.unit_shape && kept.cols == cols && kept.cells == cells && kept.costs == costs
+            kept.shape == maze.unit_shape
+                && kept.cols == cols
+                && kept.joins == joins
+                && kept.cells == cells
+                && kept.costs == costs
         };
         if let Some(at) = kept.iter().position(|landmarks| made_for(landmarks)) {
             let found = kept.remove(at);
@@ -269,6 +283,7 @@ impl Landmarks {
             shape: maze.unit_shape,
             cols: maze.cols(),
             cells: Vec::new(),
+            joins: joins(maze),
             costs,
             from: Vec::with_capacity(count),
             made_in: Duration::ZERO,

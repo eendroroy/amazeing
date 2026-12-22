@@ -29,6 +29,8 @@ What changed in each version of Amazeing, newest first.
   it opens with the tiles that fit.
 - **Wall options fit the View panel**: the three wall boxes wrap onto a second line instead of widening the
   panel.
+- **Landmarks after changing a maze's joins**: solving with **Landmarks** could miss the cheapest route if a maze with
+  the same cells but different joined edges, tunnels or stairs had just been solved. Each now gets its own landmarks.
 - **Seeds**: an Ammann–Beenker maze made from a seed is now the same on every run; before, the same seed
   could give a different maze each time. Mazes of every other shape stay as they were.
 
