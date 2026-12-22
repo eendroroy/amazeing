@@ -25,9 +25,69 @@ pub(super) struct Game {
     record: bool,
 }
 
+/// Something the user does while playing, or to start: keys, clicks, swipes and buttons all come through
+/// [`App::play_update`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum PlayMsg {
+    /// A new game, or the same one again, at this time on the app's clock.
+    Start(f64),
+    Stop,
+    Step(Move),
+    /// A step to the cell at this row and column.
+    StepAt(usize, usize),
+    Hint,
+    Fog,
+}
+
+/// What a message leaves for the window, once the game has taken it in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Then {
+    Nothing,
+    Repaint,
+    /// The player moved: the floor shown follows them.
+    Moved,
+    /// The player reached the goal: the result may be kept.
+    Won,
+}
+
 impl Game {
     pub(super) fn seconds(&self) -> f64 {
         self.finished.unwrap_or(self.now) - self.started
+    }
+
+    /// Takes a step, a hint or the fog in by the game's rules. No egui: tested on a maze alone.
+    pub(super) fn update(&mut self, maze: &crate::maze::Maze, msg: PlayMsg) -> Then {
+        let step = match msg {
+            PlayMsg::Step(step) => step,
+            PlayMsg::StepAt(row, col) => match maze.factory().at(row, col) {
+                Some(node) => Move::To(maze.own(node)),
+                None => return Then::Nothing,
+            },
+            PlayMsg::Hint => {
+                return match self.play.hint(maze) {
+                    Some(next) => {
+                        self.hint = Some(next);
+                        Then::Repaint
+                    }
+                    None => Then::Nothing,
+                };
+            }
+            PlayMsg::Fog => {
+                self.fog = !self.fog;
+                return Then::Repaint;
+            }
+            PlayMsg::Start(_) | PlayMsg::Stop => return Then::Nothing,
+        };
+        if !self.play.play(maze, step) {
+            return Then::Nothing;
+        }
+        self.hint = None;
+        if self.play.won() {
+            self.finished = Some(self.now);
+            Then::Won
+        } else {
+            Then::Moved
+        }
     }
 }
 
@@ -82,7 +142,7 @@ impl App {
         }
     }
 
-    pub(super) fn start_play(&mut self, now: f64) {
+    fn start_play(&mut self, now: f64) {
         if self.play_refusal().is_some() {
             return;
         }
@@ -111,7 +171,7 @@ impl App {
         }
     }
 
-    pub(super) fn stop_play(&mut self) {
+    fn stop_play(&mut self) {
         if self.game.take().is_some()
             && let Some(session) = &mut self.session
         {
@@ -140,74 +200,53 @@ impl App {
     pub(super) fn play_keys(&mut self, ui: &egui::Ui) {
         let pressed = |key| ui.input(|i| i.key_pressed(key) && i.modifiers.is_none());
         if pressed(egui::Key::Escape) {
-            self.stop_play();
+            self.play_update(PlayMsg::Stop);
             return;
         }
+        let mut msgs = vec![];
         if pressed(egui::Key::H) {
-            self.play_hint();
+            msgs.push(PlayMsg::Hint);
         }
         if pressed(egui::Key::F) {
-            self.toggle_fog();
+            msgs.push(PlayMsg::Fog);
         }
         if pressed(egui::Key::N) {
-            self.start_play(ui.input(|i| i.time));
+            msgs.push(PlayMsg::Start(ui.input(|i| i.time)));
         }
         if let Some(angle) = ui.input(direction) {
-            self.play_step(Move::Toward(angle));
+            msgs.push(PlayMsg::Step(Move::Toward(angle)));
         }
         if pressed(egui::Key::Enter) {
-            self.play_step(Move::Climb);
+            msgs.push(PlayMsg::Step(Move::Climb));
+        }
+        for msg in msgs {
+            self.play_update(msg);
         }
     }
 
-    /// A swipe on a phone steps the way it went, as an arrow key would.
-    pub(super) fn play_swipe(&mut self, angle: f32) {
-        self.play_step(Move::Toward(angle));
-    }
-
-    /// A click or tap on a cell next to the player steps there.
-    pub(super) fn play_click(&mut self, (row, col): (usize, usize)) {
-        let Some(node) = self.session.as_ref().and_then(|session| session.canvas.node(row, col)) else {
-            return;
+    /// Does what the user asked while playing: the game's rules first, then what they leave for the window.
+    pub(super) fn play_update(&mut self, msg: PlayMsg) {
+        let then = match msg {
+            PlayMsg::Start(now) => return self.start_play(now),
+            PlayMsg::Stop => return self.stop_play(),
+            _ => match (&mut self.game, &self.session) {
+                (Some(game), Some(session)) => game.update(&session.canvas.maze, msg),
+                _ => return,
+            },
         };
-        self.play_step(Move::To(node));
-    }
-
-    fn play_step(&mut self, step: Move) {
-        let (Some(game), Some(session)) = (&mut self.game, &self.session) else {
-            return;
-        };
-        if !game.play.play(&session.canvas.maze, step) {
-            return;
+        if matches!(then, Then::Moved | Then::Won) {
+            // One floor shown follows the player up and down the stairs.
+            if let (Some(game), Some(session)) = (&self.game, &mut self.session)
+                && session.canvas.floor().is_some()
+            {
+                let floor = session.canvas.maze.floor_of(game.play.position());
+                session.canvas.show_floor(Some(floor));
+            }
         }
-        // One floor shown follows the player up and down the stairs.
-        if let Some(session) = &mut self.session
-            && session.canvas.floor().is_some()
-        {
-            let floor = session.canvas.maze.floor_of(game.play.position());
-            session.canvas.show_floor(Some(floor));
-        }
-        game.hint = None;
-        if game.play.won() {
-            game.finished = Some(game.now);
+        if then == Then::Won {
             self.keep_best();
         }
-        self.paint_play();
-    }
-
-    pub(super) fn play_hint(&mut self) {
-        let (Some(game), Some(session)) = (&mut self.game, &self.session) else {
-            return;
-        };
-        if let Some(next) = game.play.hint(&session.canvas.maze) {
-            game.hint = Some(next);
-            self.paint_play();
-        }
-    }
-
-    pub(super) fn toggle_fog(&mut self) {
-        if let Some(game) = &mut self.game {
-            game.fog = !game.fog;
+        if then != Then::Nothing {
             self.paint_play();
         }
     }
@@ -292,38 +331,18 @@ impl App {
             .on_hover_text(text::play_fog_hint())
             .changed()
         {
-            self.toggle_fog();
+            self.play_update(PlayMsg::Fog);
         }
         ui.weak(text::play_keys(HINT_COST));
     }
 
     /// Hint, Again and Stop, in place of Solve, Watch and Play while playing.
     pub(super) fn play_actions(&mut self, ui: &mut egui::Ui, height: f32) {
-        let scheme = self.style.scheme.clone();
-        if self.game.is_some() {
-            let (mut stop, mut hint, mut again) = (false, false, false);
-            ui.horizontal(|ui| {
-                let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
-                let size = egui::vec2(third, height);
-                hint = look::button(ui, &scheme, text::play_hint(), false, true, size)
-                    .on_hover_text(text::play_hint_hint())
-                    .clicked();
-                again = look::button(ui, &scheme, text::play_again(), false, true, size)
-                    .on_hover_text(text::play_again_hint())
-                    .clicked();
-                stop = look::button(ui, &scheme, text::play_stop(), true, true, size)
-                    .on_hover_text(text::play_stop_hint())
-                    .clicked();
-            });
-            if hint {
-                self.play_hint();
-            }
-            if again {
-                self.start_play(ui.input(|i| i.time));
-            }
-            if stop {
-                self.stop_play();
-            }
+        if self.game.is_none() {
+            return;
+        }
+        for msg in actions_view(ui, &self.style.scheme, height) {
+            self.play_update(msg);
         }
     }
 
@@ -335,9 +354,37 @@ impl App {
             .on_hover_text(text::play_about())
             .on_disabled_reason(refusal.unwrap_or(text::play_needs_a_maze()));
         if button.clicked() {
-            self.start_play(ui.input(|i| i.time));
+            self.play_update(PlayMsg::Start(ui.input(|i| i.time)));
         }
     }
+}
+
+/// Hint, Again and Stop, drawn: only what was pressed comes back.
+fn actions_view(ui: &mut egui::Ui, scheme: &crate::cli::ColorScheme, height: f32) -> Vec<PlayMsg> {
+    let mut msgs = vec![];
+    ui.horizontal(|ui| {
+        let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
+        let size = egui::vec2(third, height);
+        if look::button(ui, scheme, text::play_hint(), false, true, size)
+            .on_hover_text(text::play_hint_hint())
+            .clicked()
+        {
+            msgs.push(PlayMsg::Hint);
+        }
+        if look::button(ui, scheme, text::play_again(), false, true, size)
+            .on_hover_text(text::play_again_hint())
+            .clicked()
+        {
+            msgs.push(PlayMsg::Start(ui.input(|i| i.time)));
+        }
+        if look::button(ui, scheme, text::play_stop(), true, true, size)
+            .on_hover_text(text::play_stop_hint())
+            .clicked()
+        {
+            msgs.push(PlayMsg::Stop);
+        }
+    });
+    msgs
 }
 
 #[cfg(test)]
@@ -368,6 +415,30 @@ mod tests {
         app
     }
 
+    #[test]
+    fn the_game_takes_steps_hints_and_fog_by_its_rules_on_a_maze_alone() {
+        let mut app = ready();
+        app.play_update(PlayMsg::Start(0.0));
+        let maze = app.session().canvas.maze.clone();
+        let mut game = app.game.take().unwrap();
+        let start = game.play.position();
+        assert_eq!(game.update(&maze, PlayMsg::Fog), Then::Repaint);
+        assert!(game.fog);
+        assert_eq!(game.update(&maze, PlayMsg::StepAt(usize::MAX, 0)), Then::Nothing, "off the grid");
+        assert_eq!(game.update(&maze, PlayMsg::Hint), Then::Repaint);
+        let next = game.hint.unwrap();
+        assert_eq!(game.play.hints, 1);
+        assert_eq!(game.update(&maze, PlayMsg::StepAt(next.row, next.col)), Then::Moved);
+        assert_eq!(game.hint, None, "a step clears the hint");
+        assert_ne!(game.play.position(), start);
+        while let Some(next) = game.play.next_on_route(&maze) {
+            let then = game.update(&maze, PlayMsg::Step(Move::To(next)));
+            assert_eq!(then == Then::Won, game.play.won());
+        }
+        assert!(game.finished.is_some());
+        assert_eq!(game.update(&maze, PlayMsg::Hint), Then::Nothing, "no hint once won");
+    }
+
     fn walk_by_hints(app: &mut App) {
         while app.game.as_ref().is_some_and(|game| !game.play.won()) {
             let next = app
@@ -378,7 +449,7 @@ mod tests {
                 .clone()
                 .hint(&app.session().canvas.maze)
                 .unwrap();
-            app.play_click((next.row, next.col));
+            app.play_update(PlayMsg::StepAt(next.row, next.col));
         }
     }
 
@@ -388,7 +459,7 @@ mod tests {
         (app.forms.create.rows, app.forms.create.cols) = (7, 7);
         app.new_grid();
         assert_eq!(app.play_refusal(), Some("Make the maze first"));
-        app.start_play(0.0);
+        app.play_update(PlayMsg::Start(0.0));
         assert!(app.game.is_none());
         let app = ready();
         assert_eq!(app.play_refusal(), None);
@@ -401,7 +472,7 @@ mod tests {
         let ends = app.session().selection.endpoints();
         let unsaved = app.session().unsaved;
         let code = app.maze_code().unwrap().to_owned();
-        app.start_play(10.0);
+        app.play_update(PlayMsg::Start(10.0));
         assert!(app.game.is_some());
         app.tick_play(12.5);
         walk_by_hints(&mut app);
@@ -419,12 +490,12 @@ mod tests {
         assert_eq!(session.unsaved, unsaved);
 
         // A slower walk is not kept.
-        app.start_play(20.0);
+        app.play_update(PlayMsg::Start(20.0));
         app.tick_play(30.0);
         walk_by_hints(&mut app);
         assert_eq!(app.settings.best[&code].seconds, 2.5);
         assert!(!app.game.as_ref().unwrap().record);
-        app.stop_play();
+        app.play_update(PlayMsg::Stop);
         assert!(app.game.is_none());
         assert!(
             app.session
@@ -440,11 +511,11 @@ mod tests {
     #[test]
     fn hints_and_fog_mark_the_canvas() {
         let mut app = ready();
-        app.start_play(0.0);
-        app.play_hint();
+        app.play_update(PlayMsg::Start(0.0));
+        app.play_update(PlayMsg::Hint);
         let marks = app.session().canvas.marks();
         assert_eq!(marks.iter().filter(|mark| **mark == Some(Mark::BestPath)).count(), 1);
-        app.toggle_fog();
+        app.play_update(PlayMsg::Fog);
         let marks = app.session().canvas.marks();
         assert!(marks.contains(&Some(Mark::Block)), "unseen cells are hidden");
         assert_eq!(app.game.as_ref().unwrap().play.hints, 1);
@@ -453,13 +524,13 @@ mod tests {
     #[test]
     fn play_ends_when_the_tab_or_the_maze_changes() {
         let mut app = ready();
-        app.start_play(0.0);
+        app.play_update(PlayMsg::Start(0.0));
         app.tab = Tab::Build;
         app.tick_play(1.0);
         assert!(app.game.is_none());
 
         let mut app = ready();
-        app.start_play(0.0);
+        app.play_update(PlayMsg::Start(0.0));
         let start = app.game.as_ref().unwrap().play.position();
         app.session
             .as_mut()

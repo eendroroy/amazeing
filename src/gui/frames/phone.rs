@@ -363,7 +363,7 @@ fn a_swipe_in_play_on_a_phone_steps_the_way_it_goes_and_does_not_pan() {
     app.tab = Tab::Solve;
     app.enter_tab();
     window.settle(&mut app, 3);
-    app.start_play(window.time);
+    app.play_update(crate::gui::PlayMsg::Start(window.time));
     window.settle(&mut app, 3);
     let maze = app.session().canvas.maze.clone();
     let play = &app.game.as_ref().unwrap().play;

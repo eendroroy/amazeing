@@ -356,7 +356,7 @@ impl App {
     /// A swipe or click on the canvas: a step, a snake turn or a picked end.
     fn canvas_clicks(&mut self, ui: &egui::Ui, pointed: &canvas::Pointed, view: &canvas::View) {
         for &angle in &pointed.swiped {
-            self.play_swipe(angle);
+            self.play_update(PlayMsg::Step(crate::engine::Move::Toward(angle)));
         }
         if let Some(cell) = pointed.clicked
             && !view.painting
@@ -364,7 +364,7 @@ impl App {
             let shift = ui.input(|i| i.modifiers.shift);
             match self.tool {
                 _ if self.tab == Tab::Snake => self.snake_update(SnakeMsg::drop_at(cell)),
-                _ if self.game.is_some() => self.play_click(cell),
+                _ if self.game.is_some() => self.play_update(PlayMsg::StepAt(cell.0, cell.1)),
                 Tool::Start => self.pick_end(cell, shift),
                 Tool::Goal => self.pick_end(cell, true),
                 _ => {}

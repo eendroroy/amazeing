@@ -211,7 +211,7 @@ fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
     let texts = window.texts(&mut app);
     assert!(texts.iter().any(|(text, ..)| text == "Play"), "Solve offers Play");
     assert!(texts.iter().any(|(text, ..)| text == "difficulty"), "the status row rates the walk");
-    app.start_play(window.time);
+    app.play_update(crate::gui::PlayMsg::Start(window.time));
     let start = app.game.as_ref().unwrap().play.position();
 
     // W would pick the Wall tool; while playing it walks up, if there is a way.
@@ -252,7 +252,7 @@ fn the_maze_keeps_its_size_between_build_solve_and_play() {
         let build = area(&mut app, &mut window);
         go(&mut app, Tab::Solve);
         assert_eq!(area(&mut app, &mut window), build, "Solve, {size:?}");
-        app.start_play(window.time);
+        app.play_update(crate::gui::PlayMsg::Start(window.time));
         assert_eq!(area(&mut app, &mut window), build, "playing, {size:?}");
     }
 }
