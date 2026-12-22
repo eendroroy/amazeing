@@ -26,6 +26,124 @@ const STRIP_MARGIN: i8 = 3;
 /// How wide the closed section's strip of the chosen theme is, in points.
 const HEADER_STRIP_WIDTH: f32 = 64.0;
 
+/// Something the user does in the view settings, sent to [`App::view_update`].
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum ViewMsg {
+    ToggleThemes,
+    /// Opens a theme group, or closes them all.
+    ThemeGroup(Option<themes::Category>),
+    Theme(String),
+    Colours,
+    /// Every floor, or one.
+    Floor(Option<usize>),
+    Perimeter(bool),
+    ThinWalls(bool),
+    WallsOnly(bool),
+    SeamMarks(bool),
+    WallWidth(f32),
+    Heatmap(Option<HeatKind>),
+    EffectMode(EffectMode),
+    Strength(f32),
+    /// The effects as set by hand.
+    Effects(Effects),
+}
+
+/// What a view message leaves for the window, once the look has taken it in.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum ViewThen {
+    Nothing,
+    /// A choice a browser keeps at once, as it never closes the app.
+    Keep,
+    Theme(String),
+    Colours,
+    Floor(Option<usize>),
+    Heatmap(Option<HeatKind>),
+}
+
+impl super::Style {
+    /// Takes a view message into the look by its rules. No egui: tested alone.
+    pub(super) fn view_update(&mut self, msg: ViewMsg) -> ViewThen {
+        match msg {
+            ViewMsg::ToggleThemes => {
+                let open = !self.themes_open;
+                self.themes_open = open;
+                self.scroll_to_theme = open;
+                // Opening opens the chosen theme's group and shows its strip.
+                if open {
+                    self.theme_group = themes::category(&self.theme);
+                }
+                return ViewThen::Keep;
+            }
+            // Opening a group only changes what shows; the theme stays.
+            ViewMsg::ThemeGroup(group) => self.theme_group = group,
+            ViewMsg::Theme(name) => return ViewThen::Theme(name),
+            ViewMsg::Colours => return ViewThen::Colours,
+            ViewMsg::Floor(floor) => return ViewThen::Floor(floor),
+            ViewMsg::Perimeter(on) => self.show_perimeter = on,
+            // Thin walls and walls only are drawn one way or the other, never both.
+            ViewMsg::ThinWalls(on) => {
+                self.thin_walls = on;
+                self.walls_only &= !on;
+            }
+            ViewMsg::WallsOnly(on) => {
+                self.walls_only = on;
+                self.thin_walls &= !on;
+            }
+            ViewMsg::SeamMarks(on) => self.seam_marks = on,
+            ViewMsg::WallWidth(width) => self.wall_width = width,
+            ViewMsg::Heatmap(kind) => return ViewThen::Heatmap(kind),
+            // A mode switches on what it allows, or for Custom keeps the effects as they are.
+            ViewMsg::EffectMode(mode) => {
+                self.effects_mode = mode;
+                self.effects = Effects::of_mode(mode).unwrap_or(Effects { calm: false, ..self.effects });
+            }
+            ViewMsg::Strength(strength) => self.effect_strength = strength,
+            ViewMsg::Effects(effects) => {
+                let before = std::mem::replace(&mut self.effects, effects);
+                self.set_by_hand(before);
+            }
+        }
+        ViewThen::Nothing
+    }
+
+    /// A change by hand from `before` makes the mode Custom, keeping the controls as they now are.
+    pub(super) fn set_by_hand(&mut self, before: Effects) {
+        if self.effects != before {
+            self.effects_mode = EffectMode::Custom;
+            self.effects.calm = false;
+        }
+    }
+}
+
+impl App {
+    /// Does what the user asked in the view settings: the look's rules first, then what they leave for the window.
+    pub(super) fn view_update(&mut self, msg: ViewMsg) {
+        match self.style.view_update(msg) {
+            ViewThen::Nothing => {}
+            ViewThen::Keep =>
+            {
+                #[cfg(target_arch = "wasm32")]
+                if let Err(error) = super::settings::store(&self.current_settings()) {
+                    self.prompts.error = Some(error.to_string());
+                }
+            }
+            ViewThen::Theme(name) => self.set_theme(&name),
+            ViewThen::Colours => self.window = Some(super::menus::Window::Colours),
+            ViewThen::Floor(floor) => {
+                if let Some(session) = &mut self.session {
+                    session.canvas.show_floor(floor);
+                }
+            }
+            ViewThen::Heatmap(kind) => {
+                if kind != self.forms.solve.heatmap {
+                    self.forms.solve.heatmap = kind;
+                    self.resolve();
+                }
+            }
+        }
+    }
+}
+
 impl App {
     /// Opens or closes the view settings: the panel on a wide screen, the sheet's View tab on a narrow one.
     pub(super) fn toggle_view(&mut self) {
@@ -108,22 +226,14 @@ impl App {
             })
             .body_unindented(|ui| self.theme_section(ui));
         if toggle.clicked() || title.inner {
-            self.toggle_themes();
+            self.view_update(ViewMsg::ToggleThemes);
         }
     }
 
-    /// Opens or closes the Theme section. Opening opens the chosen theme's group and shows its strip.
+    /// Opens or closes the Theme section.
+    #[cfg(test)]
     pub(super) fn toggle_themes(&mut self) {
-        let open = !self.style.themes_open;
-        self.style.themes_open = open;
-        self.style.scroll_to_theme = open;
-        if open {
-            self.style.theme_group = themes::category(&self.style.theme);
-        }
-        #[cfg(target_arch = "wasm32")]
-        if let Err(error) = super::settings::store(&self.current_settings()) {
-            self.prompts.error = Some(error.to_string());
-        }
+        self.view_update(ViewMsg::ToggleThemes);
     }
 
     /// The theme groups that have themes, in menu order, each with its themes: `custom` only with `--colors`.
@@ -226,25 +336,24 @@ impl App {
                     }
                 });
             });
-        // Opening a group only changes what shows; the theme stays.
         if let Some(group) = toggled {
-            self.style.theme_group = group;
+            self.view_update(ViewMsg::ThemeGroup(group));
         }
         if ui
             .small_button(text::colours_button())
             .on_hover_text(text::colours_hint())
             .clicked()
         {
-            self.window = Some(super::menus::Window::Colours);
+            self.view_update(ViewMsg::Colours);
         }
         if let Some(name) = picked {
-            self.set_theme(&name);
+            self.view_update(ViewMsg::Theme(name));
         }
     }
 
     /// Every floor at once, or one with the floor below it ghosted.
     fn floors_section(&mut self, ui: &mut egui::Ui) {
-        let Some(session) = &mut self.session else { return };
+        let Some(session) = &self.session else { return };
         let floors = session.canvas.maze.floors();
         let mut shown = session.canvas.floor();
         let title = |floor: Option<usize>| match floor {
@@ -252,49 +361,23 @@ impl App {
             Some(floor) => text::floor(floor + 1),
         };
         let choices: Vec<Option<usize>> = std::iter::once(None).chain((0..floors).map(Some)).collect();
+        let before = shown;
         look::drop_down(ui, egui::ComboBox::from_id_salt("floor shown"), &mut shown, &choices, |&floor| title(floor))
             .0
             .on_hover_text(text::floor_hint());
-        session.canvas.show_floor(shown);
+        if shown != before {
+            self.view_update(ViewMsg::Floor(shown));
+        }
     }
 
     fn walls_section(&mut self, ui: &mut egui::Ui) {
-        // Three boxes do not fit on one line of the panel; they wrap.
-        ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut self.style.show_perimeter, text::perimeter());
-            if ui
-                .checkbox(&mut self.style.thin_walls, text::thin_walls())
-                .on_hover_text(text::thin_walls_hint())
-                .changed()
-                && self.style.thin_walls
-            {
-                self.style.walls_only = false;
-            }
-            if ui
-                .checkbox(&mut self.style.walls_only, text::walls_only())
-                .on_hover_text(text::walls_only_hint())
-                .changed()
-                && self.style.walls_only
-            {
-                self.style.thin_walls = false;
-            }
-        });
         let wrapped = self
             .session
             .as_ref()
             .is_some_and(|s| s.canvas.maze.wrap() != crate::maze::Wrap::None);
-        ui.add_enabled(wrapped, egui::Checkbox::new(&mut self.style.seam_marks, text::seam_marks()))
-            .on_hover_text(text::seam_marks_hint())
-            .on_disabled_reason(text::seam_marks_needs_wrap());
-        ui.add_enabled(
-            self.style.thin_walls || self.style.walls_only,
-            egui::Slider::new(&mut self.style.wall_width, WALL_WIDTHS)
-                .digits()
-                .step_by(0.5)
-                .text(text::thickness()),
-        )
-        .on_hover_text(text::thickness_hint())
-        .on_disabled_reason(text::thickness_needs_thin());
+        for msg in walls_view(ui, &self.style, wrapped) {
+            self.view_update(msg);
+        }
     }
 
     /// Off, visit order or distance; a change solves again to colour the cells.
@@ -307,9 +390,8 @@ impl App {
             &[text::heat_off(), text::heat_order(), text::heat_distance()],
             chosen,
         );
-        if let Some(index) = clicked.filter(|index| *index != chosen) {
-            self.forms.solve.heatmap = KINDS[index];
-            self.resolve();
+        if let Some(index) = clicked {
+            self.view_update(ViewMsg::Heatmap(KINDS[index]));
         }
     }
 
@@ -320,129 +402,186 @@ impl App {
     }
 
     /// Picks a mode: it switches on what it allows, or for Custom keeps the effects as they are.
+    #[cfg(test)]
     pub(super) fn set_effect_mode(&mut self, mode: EffectMode) {
-        self.style.effects_mode = mode;
-        self.style.effects = match Effects::of_mode(mode) {
-            Some(effects) => effects,
-            None => Effects {
-                calm: false,
-                ..self.style.effects
-            },
-        };
+        self.view_update(ViewMsg::EffectMode(mode));
     }
 
-    /// The four modes, then every control, each enabled as the mode allows. A control the mode
-    /// disables is off.
     fn effects_section(&mut self, ui: &mut egui::Ui) {
-        let names = EffectMode::ALL.map(EffectMode::name);
-        let chosen = EffectMode::ALL.iter().position(|m| *m == self.style.effects_mode).unwrap_or(0);
-        if let Some(index) = look::segmented(ui, &self.style.scheme, &names, chosen) {
-            self.set_effect_mode(EffectMode::ALL[index]);
+        for msg in effects_view(ui, &self.style, self.tab) {
+            self.view_update(msg);
         }
-        let mode = self.style.effects_mode;
-        let allowed = mode.allows();
-        // What the mode does, under it.
-        ui.add(egui::Label::new(egui::RichText::new(mode.summary()).small().weak()).wrap());
-        ui.add_enabled(
+    }
+
+    /// A change by hand from `before` makes the mode Custom, keeping the controls as they now are.
+    #[cfg(test)]
+    pub(super) fn effects_set_by_hand(&mut self, before: Effects) {
+        self.style.set_by_hand(before);
+    }
+}
+
+/// The wall boxes and thickness drawn from the look: only what the user changed comes back.
+fn walls_view(ui: &mut egui::Ui, style: &super::Style, wrapped: bool) -> Vec<ViewMsg> {
+    let mut msgs = vec![];
+    let (mut perimeter, mut thin, mut only, mut seams, mut width) =
+        (style.show_perimeter, style.thin_walls, style.walls_only, style.seam_marks, style.wall_width);
+    // Three boxes do not fit on one line of the panel; they wrap.
+    ui.horizontal_wrapped(|ui| {
+        if ui.checkbox(&mut perimeter, text::perimeter()).changed() {
+            msgs.push(ViewMsg::Perimeter(perimeter));
+        }
+        if ui
+            .checkbox(&mut thin, text::thin_walls())
+            .on_hover_text(text::thin_walls_hint())
+            .changed()
+        {
+            msgs.push(ViewMsg::ThinWalls(thin));
+        }
+        if ui
+            .checkbox(&mut only, text::walls_only())
+            .on_hover_text(text::walls_only_hint())
+            .changed()
+        {
+            msgs.push(ViewMsg::WallsOnly(only));
+        }
+    });
+    if ui
+        .add_enabled(wrapped, egui::Checkbox::new(&mut seams, text::seam_marks()))
+        .on_hover_text(text::seam_marks_hint())
+        .on_disabled_reason(text::seam_marks_needs_wrap())
+        .changed()
+    {
+        msgs.push(ViewMsg::SeamMarks(seams));
+    }
+    if ui
+        .add_enabled(
+            style.thin_walls || style.walls_only,
+            egui::Slider::new(&mut width, WALL_WIDTHS)
+                .digits()
+                .step_by(0.5)
+                .text(text::thickness()),
+        )
+        .on_hover_text(text::thickness_hint())
+        .on_disabled_reason(text::thickness_needs_thin())
+        .changed()
+    {
+        msgs.push(ViewMsg::WallWidth(width));
+    }
+    msgs
+}
+
+/// The four modes, then every control, each enabled as the mode allows, drawn from the look. A control the mode
+/// disables is off. The toggles are set on a copy, which comes back if the user changed it.
+fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab) -> Vec<ViewMsg> {
+    let mut msgs = vec![];
+    let names = EffectMode::ALL.map(EffectMode::name);
+    let chosen = EffectMode::ALL.iter().position(|m| *m == style.effects_mode).unwrap_or(0);
+    if let Some(index) = look::segmented(ui, &style.scheme, &names, chosen) {
+        msgs.push(ViewMsg::EffectMode(EffectMode::ALL[index]));
+    }
+    let mode = style.effects_mode;
+    let allowed = mode.allows();
+    // What the mode does, under it.
+    ui.add(egui::Label::new(egui::RichText::new(mode.summary()).small().weak()).wrap());
+    let mut strength = style.effect_strength;
+    if ui
+        .add_enabled(
             mode != EffectMode::None,
-            egui::Slider::new(&mut self.style.effect_strength, STRENGTHS)
+            egui::Slider::new(&mut strength, STRENGTHS)
                 .digits()
                 .step_by(0.1)
                 .text(text::strength()),
         )
-        .on_hover_text(text::strength_hint());
-        let before = self.style.effects;
-        let effects = &mut self.style.effects;
-        ui.add_space(4.0);
-        // Which toggles the mode leaves enabled, and why the others are not.
-        // The Build tab lists only the effects a build shows; the others keep their state.
-        let listed = match self.tab {
-            Tab::Build => Along::for_build(),
-            Tab::Snake => Along::for_snake(),
-            Tab::Solve => Along::every(true),
-        };
-        let open = Along {
-            pop: allowed.moving,
-            flow: allowed.moving,
-            ..Along::every(allowed.colours)
-        }
-        .and(listed);
-        let (torch_open, ripple_open) = (allowed.light, allowed.moving);
-        let why = if mode == EffectMode::None {
-            text::effects_off_by_none()
-        } else {
-            text::effects_off_by_calm()
-        };
-        let on = effects.along.and(open).count()
-            + usize::from(torch_open && effects.torch)
-            + usize::from(ripple_open && effects.ripple);
-        let total = open.count() + usize::from(torch_open) + usize::from(ripple_open);
-        let along = &mut effects.along;
-        let toggles = [
-            (&mut effects.torch, text::torch(), text::torch_about(), torch_open),
-            (&mut effects.ripple, text::ripple(), text::ripple_about(), ripple_open),
-            (&mut along.trail, text::trail(), text::trail_about(), open.trail),
-            (&mut along.pop, text::pop(), text::pop_about(), open.pop),
-            (&mut along.reveal, text::reveal(), text::reveal_about(), open.reveal),
-            (&mut along.flow, text::flow(), text::flow_about(), open.flow),
-            (&mut along.frontier, text::frontier(), text::frontier_about(), open.frontier),
-            (&mut along.backtrack, text::backtrack(), text::backtrack_about(), open.backtrack),
-            (&mut along.beacon, text::beacon(), text::beacon_about(), open.beacon),
-        ];
-        let listed = [
-            true,
-            true,
-            listed.trail,
-            listed.pop,
-            listed.reveal,
-            listed.flow,
-            listed.frontier,
-            listed.backtrack,
-            listed.beacon,
-        ];
-        let toggles = toggles
-            .into_iter()
-            .zip(listed)
-            .filter_map(|(toggle, listed)| listed.then_some(toggle));
-        let mut every = total > 0 && on == total;
-        let mut all_changed = false;
-        // All, then the effects listed, two to a row.
-        egui::Grid::new("effects").num_columns(2).show(ui, |ui| {
-            let all = egui::Checkbox::new(&mut every, text::all_effects()).indeterminate(on > 0 && on < total);
-            all_changed = ui
-                .add_enabled(total > 0, all)
-                .on_hover_text(text::all_effects_hint())
-                .on_disabled_reason(why)
-                .changed();
-            for (index, (on, name, hint, enabled)) in toggles.enumerate() {
-                if index % 2 == 1 {
-                    ui.end_row();
-                }
-                ui.add_enabled(enabled, egui::Checkbox::new(on, name))
-                    .on_hover_text(hint)
-                    .on_disabled_reason(why);
-            }
-            ui.end_row();
-        });
-        if all_changed {
-            effects.along = effects.along.with(open, every);
-            if torch_open {
-                effects.torch = every;
-            }
-            if ripple_open {
-                effects.ripple = every;
-            }
-        }
-        self.effects_set_by_hand(before);
+        .on_hover_text(text::strength_hint())
+        .changed()
+    {
+        msgs.push(ViewMsg::Strength(strength));
     }
-
-    /// A change by hand from `before` makes the mode Custom, keeping the controls as they now are.
-    pub(super) fn effects_set_by_hand(&mut self, before: Effects) {
-        if self.style.effects != before {
-            self.style.effects_mode = EffectMode::Custom;
-            self.style.effects.calm = false;
+    let mut effects = style.effects;
+    ui.add_space(4.0);
+    // Which toggles the mode leaves enabled, and why the others are not.
+    // The Build tab lists only the effects a build shows; the others keep their state.
+    let listed = match tab {
+        Tab::Build => Along::for_build(),
+        Tab::Snake => Along::for_snake(),
+        Tab::Solve => Along::every(true),
+    };
+    let open = Along {
+        pop: allowed.moving,
+        flow: allowed.moving,
+        ..Along::every(allowed.colours)
+    }
+    .and(listed);
+    let (torch_open, ripple_open) = (allowed.light, allowed.moving);
+    let why = if mode == EffectMode::None {
+        text::effects_off_by_none()
+    } else {
+        text::effects_off_by_calm()
+    };
+    let on = effects.along.and(open).count()
+        + usize::from(torch_open && effects.torch)
+        + usize::from(ripple_open && effects.ripple);
+    let total = open.count() + usize::from(torch_open) + usize::from(ripple_open);
+    let along = &mut effects.along;
+    let toggles = [
+        (&mut effects.torch, text::torch(), text::torch_about(), torch_open),
+        (&mut effects.ripple, text::ripple(), text::ripple_about(), ripple_open),
+        (&mut along.trail, text::trail(), text::trail_about(), open.trail),
+        (&mut along.pop, text::pop(), text::pop_about(), open.pop),
+        (&mut along.reveal, text::reveal(), text::reveal_about(), open.reveal),
+        (&mut along.flow, text::flow(), text::flow_about(), open.flow),
+        (&mut along.frontier, text::frontier(), text::frontier_about(), open.frontier),
+        (&mut along.backtrack, text::backtrack(), text::backtrack_about(), open.backtrack),
+        (&mut along.beacon, text::beacon(), text::beacon_about(), open.beacon),
+    ];
+    let listed = [
+        true,
+        true,
+        listed.trail,
+        listed.pop,
+        listed.reveal,
+        listed.flow,
+        listed.frontier,
+        listed.backtrack,
+        listed.beacon,
+    ];
+    let toggles = toggles
+        .into_iter()
+        .zip(listed)
+        .filter_map(|(toggle, listed)| listed.then_some(toggle));
+    let mut every = total > 0 && on == total;
+    let mut all_changed = false;
+    // All, then the effects listed, two to a row.
+    egui::Grid::new("effects").num_columns(2).show(ui, |ui| {
+        let all = egui::Checkbox::new(&mut every, text::all_effects()).indeterminate(on > 0 && on < total);
+        all_changed = ui
+            .add_enabled(total > 0, all)
+            .on_hover_text(text::all_effects_hint())
+            .on_disabled_reason(why)
+            .changed();
+        for (index, (on, name, hint, enabled)) in toggles.enumerate() {
+            if index % 2 == 1 {
+                ui.end_row();
+            }
+            ui.add_enabled(enabled, egui::Checkbox::new(on, name))
+                .on_hover_text(hint)
+                .on_disabled_reason(why);
+        }
+        ui.end_row();
+    });
+    if all_changed {
+        effects.along = effects.along.with(open, every);
+        if torch_open {
+            effects.torch = every;
+        }
+        if ripple_open {
+            effects.ripple = every;
         }
     }
+    if effects != style.effects {
+        msgs.push(ViewMsg::Effects(effects));
+    }
+    msgs
 }
 
 /// A theme's colours side by side on its background: open, wall, start, goal, route and the cells

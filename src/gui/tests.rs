@@ -773,3 +773,23 @@ fn opening_the_theme_section_opens_the_chosen_themes_group() {
     assert!(!app.style.themes_open);
     assert_eq!((app.style.theme_group, app.style.theme.as_str()), (None, "grayscale"));
 }
+
+#[test]
+fn the_look_takes_wall_and_effect_choices_by_its_rules_without_a_window() {
+    use view_panel::{ViewMsg, ViewThen};
+    let mut style = app().style;
+    assert_eq!(style.view_update(ViewMsg::ThinWalls(true)), ViewThen::Nothing);
+    assert!(style.thin_walls && !style.walls_only);
+    style.view_update(ViewMsg::WallsOnly(true));
+    assert!(style.walls_only && !style.thin_walls, "one way of drawing walls at a time");
+
+    style.view_update(ViewMsg::EffectMode(lighting::EffectMode::All));
+    let mut effects = style.effects;
+    effects.torch = !effects.torch;
+    style.view_update(ViewMsg::Effects(effects));
+    assert_eq!(style.effects_mode, lighting::EffectMode::Custom, "a change by hand is Custom");
+    assert_eq!(style.effects.torch, effects.torch);
+
+    assert_eq!(style.view_update(ViewMsg::Theme("grayscale".into())), ViewThen::Theme("grayscale".into()));
+    assert_eq!(style.view_update(ViewMsg::Heatmap(None)), ViewThen::Heatmap(None));
+}
