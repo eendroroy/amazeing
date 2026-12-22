@@ -87,7 +87,8 @@ criterion_group! {
         bench_cycle_addition_cairo, bench_solve_dfs_stream, bench_solve_bfs_stream,
         bench_generation_dfs_stream, bench_solve_bfs_voronoi, bench_solve_bfs_penrose,
         bench_solve_dijkstra_terrain, bench_a_star_heuristics, bench_landmarks_preparation,
-        bench_large_generation, bench_large_solve, bench_large_canvas
+        bench_large_generation, bench_large_solve, bench_large_canvas,
+        bench_canvas_frames
 }
 criterion_main!(benches);
 
@@ -496,4 +497,32 @@ fn bench_large_canvas(c: &mut Criterion) {
             group.finish();
         }
     }
+}
+
+/// Frames that do more than pan, on a 1600 × 1000 window: every effect on, the marks drawn over a torus and over
+/// tunnels, and a thousand cells recoloured.
+fn bench_canvas_frames(c: &mut Criterion) {
+    let new = |zoom, thin| Frames::new(large(500), 1600.0, 1000.0, zoom, thin);
+    bench_frame(c, "canvas_lit_zoomed_500x500", new(8.0, false), |frames, _| frames.lit());
+    bench_frame(c, "canvas_lit_fitted_thin_500x500", new(1.0, true), |frames, _| frames.lit());
+    let torus = Frames::torus(500, 1600.0, 1000.0);
+    bench_frame(c, "canvas_overlays_wrapped_500x500", torus, Frames::overlays);
+    let woven = Frames::woven(500, 1600.0, 1000.0);
+    bench_frame(c, "canvas_overlays_woven_500x500", woven, Frames::overlays);
+    bench_frame(c, "canvas_recolour_500x500", new(1.0, false), |frames, _| frames.recolour());
+}
+
+/// Benchmarks `frame`, given a point to pan by, there and back by turns.
+fn bench_frame(c: &mut Criterion, name: &str, mut frames: Frames, frame: fn(&mut Frames, f32) -> usize) {
+    frame(&mut frames, 1.0);
+    within_budget(name, || frame(&mut frames, 1.0));
+    let mut group = configured_group(c, name);
+    let mut step = 1.0;
+    group.bench_function(name, |b| {
+        b.iter(|| {
+            step = -step;
+            black_box(frame(&mut frames, step))
+        })
+    });
+    group.finish();
 }

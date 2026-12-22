@@ -159,3 +159,33 @@ samples = 10
 warm_up_seconds = 1
 measurement_seconds = 3
 budget_ms = 80
+
+[benchmarks.canvas_lit_zoomed_500x500]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 6
+
+[benchmarks.canvas_lit_fitted_thin_500x500]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 90
+
+[benchmarks.canvas_overlays_wrapped_500x500]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 2
+
+[benchmarks.canvas_recolour_500x500]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 2
+
+[benchmarks.canvas_overlays_woven_500x500]
+samples = 20
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 18
