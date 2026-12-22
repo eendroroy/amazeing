@@ -109,6 +109,7 @@ cargo deny check               # cargo-deny is installed first if missing
 cargo cov                      # lines must stay at 90% or more
 ```
 
+- Shorter: `cargo lint` and `cargo lint-web` are the two clippy runs, `cargo bench-check` the benchmark run.
 - CI installs the latest stable Rust. An older local toolchain can pass while CI fails on a new clippy lint;
   `cargo check-ci` compares `cargo clippy --version` with the current stable (via `rustup check`).
 - Lints beyond clippy's defaults are in `Cargo.toml` (`[workspace.lints.clippy]`), for the app and `tools/xtask/`. A
