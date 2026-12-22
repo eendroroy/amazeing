@@ -54,7 +54,7 @@ presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs
 - `recorder/`: `mod.rs` (settings and the recording's phases), `capture.rs` (area, picture, border, buttons),
   `sink_native.rs` and `sink_web.rs` (encoding) and `tests.rs`.
 
-A method shared across a folder's files is `pub(super)`; one used elsewhere in `gui` is `pub(in crate::gui)`.
+A method shared across a folder's files is `pub(super)`; one used elsewhere in `gui` is `pub(in crate::gui)`. Give an item the narrowest visibility that builds, native and wasm: `pub(super)` before `pub(crate)`. The canvas's maze and a session's picks (`path`, `selection`, `draft`, `unsaved`, `auto_goal`) are read through fns and change only through their owner's fns.
 Shared pieces have one home; reuse them rather than write another:
 
 - Colour maths (WCAG luminance and contrast, OKLab, distance) is in `src/cli/colors.rs`; `look::packed` and
@@ -179,6 +179,8 @@ rewrite the file.
   and return the messages; keys map to the same messages. A pure `update` on the tab's data applies the rules and
   returns a `Then` (what is left: a new grid, a solve, a repaint); `App::xxx_update` carries that out. Test the
   rules on the data alone, without egui.
+- **Plain options.** `GenerateOptions::PLAIN` and `SolveOptions::PLAIN` (also their `Default`) are the plain
+  settings; a literal names only what differs, `..Default::default()` (or `..PLAIN` in a `const`).
 - **Seeds.** A maze is whatever the generator draws from its seed. A change to a generator that reorders its random
   draws changes the maze behind every seed already used. Compare generated mazes for fixed seeds before and after any generator change.
   `Random` (`src/maze/random.rs`) is kept in the project rather than taken from `rand` for the same reason.
