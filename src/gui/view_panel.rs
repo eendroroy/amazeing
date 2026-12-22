@@ -526,6 +526,7 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
         (&mut effects.torch, text::torch(), text::torch_about(), torch_open),
         (&mut effects.ripple, text::ripple(), text::ripple_about(), ripple_open),
         (&mut along.trail, text::trail(), text::trail_about(), open.trail),
+        (&mut along.transitions, text::cell_transitions(), text::cell_transitions_about(), open.transitions),
         (&mut along.pop, text::pop(), text::pop_about(), open.pop),
         (&mut along.reveal, text::reveal(), text::reveal_about(), open.reveal),
         (&mut along.flow, text::flow(), text::flow_about(), open.flow),
@@ -537,6 +538,7 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
         true,
         true,
         listed.trail,
+        listed.transitions,
         listed.pop,
         listed.reveal,
         listed.flow,
@@ -551,7 +553,8 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
     let mut every = total > 0 && on == total;
     let mut all_changed = false;
     // All, then the effects listed, two to a row.
-    egui::Grid::new("effects").num_columns(2).show(ui, |ui| {
+    let column = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+    egui::Grid::new("effects").num_columns(2).max_col_width(column).show(ui, |ui| {
         let all = egui::Checkbox::new(&mut every, text::all_effects()).indeterminate(on > 0 && on < total);
         all_changed = ui
             .add_enabled(total > 0, all)

@@ -192,13 +192,16 @@ fn the_build_tab_lists_only_the_effects_a_build_shows() {
     let listed = |window: &mut Window_, app: &mut App| {
         window.settle(app, 2);
         let texts = window.texts(app);
-        ["Trail", "Reveal", "Frontier", "Beacon"].map(|name| texts.iter().any(|(text, ..)| text == name))
+        ["Trail", "Cell transitions", "Reveal", "Frontier", "Beacon"]
+            .map(|name| texts.iter().any(|(text, ..)| text == name))
     };
     go(&mut app, Tab::Build);
-    assert_eq!(listed(&mut window, &mut app), [true, false, false, false]);
+    assert_eq!(listed(&mut window, &mut app), [true, true, false, false, false]);
     assert!(app.style.effects.along.beacon, "a hidden effect keeps its state");
     go(&mut app, Tab::Solve);
-    assert_eq!(listed(&mut window, &mut app), [true; 4]);
+    assert_eq!(listed(&mut window, &mut app), [true; 5]);
+    go(&mut app, Tab::Snake);
+    assert!(!listed(&mut window, &mut app)[1]);
 }
 
 #[test]

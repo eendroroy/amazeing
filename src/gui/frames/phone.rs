@@ -379,3 +379,31 @@ fn a_swipe_in_play_on_a_phone_steps_the_way_it_goes_and_does_not_pan() {
     assert_eq!(app.game.as_ref().unwrap().play.position(), next, "one step toward {way:?}");
     assert_eq!(app.session().canvas.maze_rect(area), placed, "a swipe does not pan");
 }
+
+#[test]
+fn cell_transitions_can_be_toggled_in_both_layouts() {
+    for (width, height) in [(375.0, 812.0), SCREEN] {
+        let mut window = Window_::sized(width, height);
+        let mut app = solved(UnitShape::Square);
+        assert!(!app.style.effects.along.transitions);
+        app.style.view_open = true;
+        app.style.sheet_view = true;
+        app.style.folded = false;
+        app.style.themes_open = false;
+        app.set_effect_mode(EffectMode::All);
+        for tab in [Tab::Build, Tab::Solve] {
+            go(&mut app, tab);
+            window.settle(&mut app, 5);
+            let before = app.style.effects.along.transitions;
+            let (_, rect, visible) = window
+                .texts(&mut app)
+                .into_iter()
+                .find(|(label, ..)| label == "Cell transitions")
+                .expect("Cell transitions checkbox");
+            assert!(visible, "{width} × {height}, {tab:?}, {rect:?}");
+            window.click(&mut app, rect.center(), egui::Modifiers::NONE);
+            assert_eq!(app.style.effects.along.transitions, !before);
+            assert_eq!(app.effect_mode(), EffectMode::Custom);
+        }
+    }
+}

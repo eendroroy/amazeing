@@ -243,7 +243,7 @@ Solver (grouped picker), Heuristic indented under it when the solver takes one �
 paths** · **Longest** (3–200) · **Keep dropping food**, with **Seconds** and **Up to** · Food, Eaten, Steps, Length,
 and how many foods are out of reach. Main buttons: **Start**, **Stop**, half each; Start is off while the snake runs,
 Stop until it does. The tool row's right end holds **Clear food** and **Random food** in place of the tools; Random
-food is off after Stop. The View panel offers no Pop, Flow or heatmap here. On the canvas the snake is one rounded body
+food is off after Stop. The View panel offers no Cell transitions, Pop, Flow or heatmap here. On the canvas the snake is one rounded body
 that glides between cells, its head a little wider with eyes and in its own colour, the body fading from the body
 colour to the tail colour; food is round pieces with a shine.
 
@@ -255,15 +255,15 @@ Effects, top to bottom:
 
 1. Mode: **None · Calm · All · Custom** (segmented).
 2. The mode's one-line summary, small and muted.
-3. **Strength** slider (0.5–2.0), disabled in None.
-4. One grid, two per row: a tri-state **All**, then the effects the tab lists. Solve: Torch, Ripple, Trail, Pop,
-   Reveal, Flow, Frontier, Backtrack, Beacon (five rows). Build: Torch, Ripple, Trail, Pop, Flow, Backtrack (four
-   rows). A disabled toggle's tooltip says why.
+3. **Strength** slider (0.5–2.0), disabled in None. For Cell transitions it scales the fade time set by playback speed.
+4. One grid, two per row: a tri-state **All**, then the effects the tab lists. Solve: Torch, Ripple, Trail,
+   Cell transitions, Pop, Reveal, Flow, Frontier, Backtrack, Beacon (six rows). Build: Torch, Ripple, Trail,
+   Cell transitions, Pop, Flow, Backtrack (four rows). A disabled toggle's tooltip says why.
 
 | ID | Rule |
 |---|---|
 | UI-E1 | Every effect control the tab lists shows; the mode only enables or disables it. A disabled control is off. The Build tab omits Reveal, Frontier and Beacon, which keep their state. |
-| UI-E2 | None disables all. Calm enables Torch, Trail, Reveal, Frontier, Backtrack and Beacon (held still) and turns them on. All enables every control and turns each on. Custom enables every control and keeps it as it was. |
+| UI-E2 | None disables all. Calm enables Torch, Trail, Cell transitions, Reveal, Frontier, Backtrack and Beacon (held still) and turns them on. All enables every control and turns each on. Custom enables every control and keeps it as it was. |
 | UI-E3 | Changing any effect control by hand in None, Calm or All switches to Custom, keeping the controls as they are. Strength does not. |
 | UI-E4 | **All**, first in the grid, switches only the enabled ones the tab lists; its tick and dash count only those; it is disabled when none are. |
 | UI-E5 | A preset opens in Calm if saved in Calm, None with nothing on, All when it matches All, Custom otherwise. Effects are off at each launch; the mode starts at Calm, still all off, where the browser asks for reduced motion. |

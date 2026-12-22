@@ -520,6 +520,8 @@ pub enum ArgEffect {
     Ripple,
     /// Along the run: newly reached cells keep a fading glow in the accent.
     Trail,
+    /// Fade between cell colours during watched runs. Not drawn in standalone GIFs.
+    CellTransitions,
     /// Along the run: newly reached cells grow to full size.
     Pop,
     /// Along the run: cells not reached yet sit sunk toward the background.
@@ -542,6 +544,7 @@ impl Display for ArgEffect {
             ArgEffect::Torch => write!(f, "torch"),
             ArgEffect::Ripple => write!(f, "ripple"),
             ArgEffect::Trail => write!(f, "trail"),
+            ArgEffect::CellTransitions => write!(f, "cell-transitions"),
             ArgEffect::Pop => write!(f, "pop"),
             ArgEffect::Reveal => write!(f, "reveal"),
             ArgEffect::Flow => write!(f, "flow"),

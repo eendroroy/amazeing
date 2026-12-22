@@ -238,6 +238,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l wall-width 
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l effects -d 'Effects to draw into a GIF, comma-separated: torch, ripple (as colour), trail, reveal, flow, frontier, backtrack, beacon, calm; pop moves cells and is left out' -r -f -a "torch\t'Cells fade toward the background away from the newest cell'
 ripple\t'Rings of light and shade travel out from each newly reached cell, pushing cells gently aside where cells may move'
 trail\t'Along the run: newly reached cells keep a fading glow in the accent'
+cell-transitions\t'Fade between cell colours during watched runs. Not drawn in standalone GIFs'
 pop\t'Along the run: newly reached cells grow to full size'
 reveal\t'Along the run: cells not reached yet sit sunk toward the background'
 flow\t'Along the run: a bright band travels along the found route'

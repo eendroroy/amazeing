@@ -11,6 +11,7 @@ impl Canvas {
     }
 
     pub(in crate::gui) fn set_scheme(&mut self, scheme: &ColorScheme) {
+        self.run.clear_transitions();
         self.scheme = scheme.clone();
         self.repaint_all();
         self.cache.walls_changed();
@@ -31,6 +32,21 @@ impl Canvas {
         &self.marks
     }
 
+    /// Change the mark immediately. A second change during a fade starts from the colour
+    /// currently on screen, so a whole batch in one frame has only one destination.
+    fn replace_mark(&mut self, index: usize, new: Option<Mark>) -> Option<Mark> {
+        let old = self.marks[index];
+        if old != new && self.run.transition_duration.is_some() {
+            let previous = self.scene(Rect::ZERO).own_fill(index);
+            self.marks[index] = new;
+            let to = self.scene(Rect::ZERO).own_fill(index);
+            self.run.transition(index, old, new, previous, to);
+        } else {
+            self.marks[index] = new;
+        }
+        old
+    }
+
     /// Like [`Self::apply`], returning what changed so that it can be undone.
     pub(in crate::gui) fn apply_recorded(&mut self, marks: &[(Node, Mark)]) -> Vec<Change> {
         let cols = self.maze.cols();
@@ -38,7 +54,7 @@ impl Canvas {
             .iter()
             .map(|&(node, mark)| {
                 let index = node.row * cols + node.col;
-                let old = self.marks[index].replace(mark);
+                let old = self.replace_mark(index, Some(mark));
                 self.note_change(index, old, Some(mark));
                 (index, old, Some(mark))
             })
@@ -51,11 +67,13 @@ impl Canvas {
     /// Undoes recorded changes, or makes them again.
     pub(in crate::gui) fn replay(&mut self, changes: &[Change], backwards: bool) {
         if backwards {
-            changes.iter().rev().for_each(|&(index, old, _)| self.marks[index] = old);
+            for &(index, old, _) in changes.iter().rev() {
+                self.replace_mark(index, old);
+            }
             self.run.step_back(changes.iter().map(|&(index, _, _)| index));
         } else {
             for &(index, old, new) in changes {
-                self.marks[index] = new;
+                self.replace_mark(index, new);
                 self.note_change(index, old, new);
             }
         }
@@ -70,7 +88,7 @@ impl Canvas {
         let cols = self.maze.cols();
         for &(node, mark) in marks {
             let index = node.row * cols + node.col;
-            let old = self.marks[index].replace(mark);
+            let old = self.replace_mark(index, Some(mark));
             self.note_change(index, old, Some(mark));
         }
         self.repaint(marks.iter().map(|(node, _)| node.row * cols + node.col));
@@ -82,7 +100,7 @@ impl Canvas {
         let cols = self.maze.cols();
         for node in nodes {
             let index = node.row * cols + node.col;
-            let old = self.marks[index].take();
+            let old = self.replace_mark(index, None);
             self.note_change(index, old, None);
         }
         self.repaint(nodes.iter().map(|node| node.row * cols + node.col));
@@ -116,6 +134,10 @@ impl Canvas {
     /// Recolours the given cells of the meshes already built.
     pub(super) fn repaint(&mut self, cells: impl IntoIterator<Item = usize>) {
         self.recolour(|scene, cache| cache.recolour(cells, |index| scene.surface_fill(index)));
+    }
+
+    pub(super) fn repaint_transitions(&mut self) {
+        self.recolour(|scene, cache| cache.recolour(scene.run.changing_cells(), |index| scene.surface_fill(index)));
     }
 
     /// Recolours every cell; the screen mesh is made again from the recoloured one.

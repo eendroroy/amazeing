@@ -2,6 +2,45 @@
 //! settling after a build, flow and the frontier. Nothing here draws.
 
 use super::*;
+use std::collections::HashMap;
+
+/// These tints change with the mark. Fade their weights with the base colour so a
+/// fresh trail or the removal of fog cannot hide the first frame of a transition.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Tints {
+    pub(super) reveal: f32,
+    pub(super) backtrack: f32,
+    pub(super) trail: f32,
+}
+
+impl Tints {
+    fn new(mark: Option<Mark>, age: f32, along: Along) -> Self {
+        Self {
+            reveal: f32::from(along.reveal && mark.is_none()),
+            backtrack: f32::from(along.backtrack && matches!(mark, Some(Mark::Open | Mark::Traversed))),
+            trail: if along.trail && mark != Some(Mark::SnakeHead) {
+                effects::trail_fraction(age)
+            } else {
+                0.0
+            },
+        }
+    }
+
+    fn blend(self, to: Self, t: f32) -> Self {
+        let lerp = |a: f32, b: f32| a + (b - a) * t;
+        Self {
+            reveal: lerp(self.reveal, to.reveal),
+            backtrack: lerp(self.backtrack, to.backtrack),
+            trail: lerp(self.trail, to.trail),
+        }
+    }
+}
+
+struct Transition {
+    from: Color32,
+    tints: Tints,
+    start: f32,
+}
 
 /// What a finished build passes on to the maze it made.
 pub(super) struct Past {
@@ -18,6 +57,9 @@ pub(super) struct Run {
     /// The motion clock, in seconds: it keeps running while the run is paused, so what moves
     /// finishes or goes on.
     motion: f32,
+    pub(super) transition_duration: Option<f32>,
+    pub(super) transition_effects: Along,
+    transitions: HashMap<usize, Transition>,
     /// When the run last reached each cell, on the run's clock, for Trail.
     pub(super) reached: Vec<f32>,
     /// When the run last reached each cell, on the motion clock, for Pop.
@@ -52,6 +94,9 @@ impl Run {
         Self {
             clock: 0.0,
             motion: 0.0,
+            transition_duration: None,
+            transition_effects: Along::default(),
+            transitions: HashMap::new(),
             reached: vec![f32::NEG_INFINITY; cells],
             born: vec![f32::NEG_INFINITY; cells],
             frontier: None,
@@ -83,6 +128,85 @@ impl Run {
     /// The motion clock, in seconds.
     pub(super) fn motion(&self) -> f32 {
         self.motion
+    }
+
+    /// Keep the same fraction of each fade complete when speed or strength changes.
+    pub(super) fn set_transition_duration(&mut self, seconds: Option<f32>) {
+        if let (Some(old), Some(new)) = (self.transition_duration, seconds)
+            && old != new
+        {
+            for fade in self.transitions.values_mut() {
+                fade.start = self.motion - (self.motion - fade.start) * (new / old);
+            }
+        }
+        self.transition_duration = seconds;
+    }
+
+    fn fade(&self, index: usize) -> Option<(&Transition, f32)> {
+        let duration = self.transition_duration?;
+        let fade = self.transitions.get(&index)?;
+        if self.motion >= fade.start + duration {
+            return None;
+        }
+        let progress = 1.0 - effects::smooth_falloff(self.motion - fade.start, duration);
+        Some((fade, progress))
+    }
+
+    pub(super) fn transition(
+        &mut self,
+        index: usize,
+        old: Option<Mark>,
+        new: Option<Mark>,
+        previous: Color32,
+        to: Color32,
+    ) {
+        let along = self.transition_effects;
+        let age = self.clock - self.reached[index];
+        let before = Tints::new(old, age, along);
+        let entering = matches!(new, Some(Mark::Visiting(_))) && !matches!(old, Some(Mark::Visiting(_)));
+        let after = Tints::new(new, if entering { 0.0 } else { age }, along);
+        if previous == to && before == after {
+            return;
+        }
+        let (from, tints) = match self.fade(index) {
+            Some((fade, t)) => (mix(fade.from, previous, t), fade.tints.blend(before, t)),
+            None => (previous, before),
+        };
+        if from == to && tints == after {
+            self.transitions.remove(&index);
+        } else {
+            self.transitions.insert(
+                index,
+                Transition {
+                    from,
+                    tints,
+                    start: self.motion,
+                },
+            );
+        }
+    }
+
+    pub(super) fn tints(&self, index: usize, mark: Option<Mark>, time: f32, along: Along) -> Tints {
+        let target = Tints::new(mark, time - self.reached[index], along);
+        self.fade(index).map_or(target, |(fade, t)| fade.tints.blend(target, t))
+    }
+
+    pub(super) fn transitioning(&self) -> bool {
+        !self.transitions.is_empty()
+    }
+
+    pub(super) fn changing_cells(&self) -> impl Iterator<Item = usize> + '_ {
+        self.transitions.keys().copied()
+    }
+
+    pub(super) fn clear_transitions(&mut self) {
+        self.transitions.clear();
+    }
+
+    pub(super) fn retire_transitions(&mut self) {
+        if let Some(duration) = self.transition_duration {
+            self.transitions.retain(|_, fade| self.motion < fade.start + duration);
+        }
     }
 
     /// Notes the mark of the cell `index`, its middle at `centre`, changing from `old` to `new`.
@@ -125,6 +249,8 @@ impl Run {
 
     /// Forgets the last run. The clocks and the route the flow band travels stay.
     pub(super) fn forget(&mut self) {
+        self.transition_duration = None;
+        self.clear_transitions();
         self.reached.fill(f32::NEG_INFINITY);
         self.born.fill(f32::NEG_INFINITY);
         self.frontier = None;
@@ -168,10 +294,10 @@ impl Run {
 
     /// The colour of a cell whose own is `own`, while the cells settle.
     pub(super) fn settled(&self, index: usize, own: Color32) -> Color32 {
-        match &self.settling {
-            Some((before, start)) => mix(before[index], own, (self.motion - start) / FADE_OUT_SECONDS),
-            None => own,
+        if let Some((before, start)) = &self.settling {
+            return mix(before[index], own, (self.motion - start) / FADE_OUT_SECONDS);
         }
+        self.fade(index).map_or(own, |(fade, t)| mix(fade.from, own, t))
     }
 
     /// Whether Flow's flood is crossing a just-built maze.
@@ -235,7 +361,7 @@ impl Run {
         let popping = shown.along.pop && self.born.iter().any(|&born| (0.0..effects::POP_SECONDS).contains(&age(born)));
         let flowing = shown.along.flow && !self.flow.is_empty();
         let breathing = (shown.along.beacon || shown.along.frontier) && !shown.calm;
-        rippling || popping || flowing || breathing || self.settling.is_some()
+        rippling || popping || flowing || breathing || self.settling.is_some() || self.transitioning()
     }
 
     /// Works out the open doors a solve left behind on `maze`, marked as `marks` say: cells it is

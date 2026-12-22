@@ -260,10 +260,10 @@ amazeing export hex.maze -o print.pdf --paper letter --start 0,0 --goal 40,60 --
 `flow`, a band crossing the route from start to goal after the solve, at the GIF's steps per frame; `calm` leaves out the ripples and `flow` and holds the
 beacon and the frontier still. A GIF draws the frontier as colour only: its cells turn lighter or darker than their
 own colour, without the app's inset door. The beacon lights the open cells beside each end fully and the ring beyond
-them at half. `pop` is accepted
-but not drawn into GIFs. The removed names `glow`, `magnify`, `ripple-colour`, `ripple-shape` and `gravity-well`, and
-their short forms, are rejected. Sizes come
-from the picture's shorter side, and time follows the frames, so the same maze always gives the same GIF.
+them at half. The command accepts `pop` and `cell-transitions` for preset compatibility. GIFs omit both.
+The removed names `glow`, `magnify`, `ripple-colour`, `ripple-shape` and `gravity-well`, and their short forms, are
+rejected. Sizes come from the picture's shorter side, and time follows the frames, so the same maze always gives
+the same GIF.
 
 Export every maze in a folder (POSIX shell):
 

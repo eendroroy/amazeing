@@ -120,6 +120,13 @@ impl Sizes {
     }
 }
 
+/// A 150 ms fade at the default 100 steps/s. A fourth root keeps fades visible across
+/// the logarithmic speed slider: every 16-fold speed increase halves their duration.
+pub(super) fn transition_seconds(steps_per_second: f32, strength: f32) -> f32 {
+    let scale = (100.0 / steps_per_second.max(1.0)).sqrt().sqrt();
+    (0.15 * scale).clamp(0.05, 0.4) * strength
+}
+
 /// 1 at the centre, easing to 0 at `radius` and beyond.
 pub(super) fn smooth_falloff(distance: f32, radius: f32) -> f32 {
     if radius <= 0.0 {
@@ -231,11 +238,18 @@ pub(crate) fn mix(base: [u8; 4], toward: [u8; 3], amount: f32) -> [u8; 4] {
 /// How much of the accent a cell reached `age` seconds ago takes: the most at once, easing out to
 /// none after [`TRAIL_SECONDS`], so the tail stays bright for a while before it goes.
 pub(crate) fn trail(age: f32, sizes: &Sizes) -> f32 {
+    trail_peak(sizes) * trail_fraction(age)
+}
+
+pub(super) fn trail_peak(sizes: &Sizes) -> f32 {
+    (TRAIL_PEAK * sizes.strength).min(MOST_TINT)
+}
+
+pub(super) fn trail_fraction(age: f32) -> f32 {
     if !(0.0..TRAIL_SECONDS).contains(&age) {
         return 0.0;
     }
-    let left = (1.0 - age / TRAIL_SECONDS).powf(TRAIL_EASE);
-    (TRAIL_PEAK * sizes.strength).min(MOST_TINT) * left
+    (1.0 - age / TRAIL_SECONDS).powf(TRAIL_EASE)
 }
 
 /// Whether a cell reached `age` seconds ago still shows its trail or is still growing.

@@ -792,6 +792,8 @@ fixed! {
     ripple_about,
     trail,
     trail_about,
+    cell_transitions,
+    cell_transitions_about,
     pop,
     pop_about,
     reveal,

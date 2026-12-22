@@ -45,6 +45,8 @@ pub(super) const FLOW_TAIL_SECONDS: f32 = 3.0;
 pub(super) struct Along {
     /// Newly reached cells keep a fading glow in the accent.
     pub(super) trail: bool,
+    /// Fade between consecutive cell colours on the motion clock.
+    pub(super) transitions: bool,
     /// Newly reached cells grow to full size.
     pub(super) pop: bool,
     /// Cells not reached yet sit sunk toward the background.
@@ -156,6 +158,7 @@ impl Along {
     pub(super) fn every(on: bool) -> Self {
         Self {
             trail: on,
+            transitions: on,
             pop: on,
             reveal: on,
             flow: on,
@@ -189,6 +192,7 @@ impl Along {
     pub(super) fn and(self, other: Self) -> Self {
         Self {
             trail: self.trail && other.trail,
+            transitions: self.transitions && other.transitions,
             pop: self.pop && other.pop,
             reveal: self.reveal && other.reveal,
             flow: self.flow && other.flow,
@@ -203,6 +207,7 @@ impl Along {
         let set = |was: bool, picked: bool| if picked { on } else { was };
         Self {
             trail: set(self.trail, which.trail),
+            transitions: set(self.transitions, which.transitions),
             pop: set(self.pop, which.pop),
             reveal: set(self.reveal, which.reveal),
             flow: set(self.flow, which.flow),
@@ -212,12 +217,21 @@ impl Along {
         }
     }
 
-    /// How many of the seven are on.
+    /// How many are on.
     pub(super) fn count(&self) -> usize {
-        [self.trail, self.pop, self.reveal, self.flow, self.frontier, self.backtrack, self.beacon]
-            .into_iter()
-            .filter(|on| *on)
-            .count()
+        [
+            self.trail,
+            self.transitions,
+            self.pop,
+            self.reveal,
+            self.flow,
+            self.frontier,
+            self.backtrack,
+            self.beacon,
+        ]
+        .into_iter()
+        .filter(|on| *on)
+        .count()
     }
 }
 
@@ -253,6 +267,7 @@ impl Effects {
                 ArgEffect::Torch => effects.torch = true,
                 ArgEffect::Ripple => effects.ripple = true,
                 ArgEffect::Trail => effects.along.trail = true,
+                ArgEffect::CellTransitions => effects.along.transitions = true,
                 ArgEffect::Pop => effects.along.pop = true,
                 ArgEffect::Reveal => effects.along.reveal = true,
                 ArgEffect::Flow => effects.along.flow = true,
@@ -271,6 +286,7 @@ impl Effects {
         let ripple = self.ripple.then_some(ArgEffect::Ripple);
         let Along {
             trail,
+            transitions,
             pop,
             reveal,
             flow,
@@ -280,6 +296,7 @@ impl Effects {
         } = self.along;
         let along = [
             (trail, ArgEffect::Trail),
+            (transitions, ArgEffect::CellTransitions),
             (pop, ArgEffect::Pop),
             (reveal, ArgEffect::Reveal),
             (flow, ArgEffect::Flow),
@@ -300,6 +317,7 @@ impl Effects {
         }
         let Along {
             trail,
+            transitions,
             reveal,
             frontier,
             backtrack,
@@ -310,6 +328,7 @@ impl Effects {
             torch: self.torch,
             along: Along {
                 trail,
+                transitions,
                 reveal,
                 frontier,
                 backtrack,
@@ -349,6 +368,12 @@ impl Effects {
     pub(super) fn without_frontier(mut self) -> Self {
         self.along.frontier = false;
         self
+    }
+
+    /// Cell transitions update the cached mesh directly, even outside the light.
+    pub(super) fn needs_light(mut self) -> bool {
+        self.along.transitions = false;
+        self.any()
     }
 
     /// Whether any effect shows.
@@ -403,6 +428,7 @@ impl EffectOptions {
             frontier,
             backtrack,
             beacon,
+            ..
         } = self.effects.along;
         trail || pop || reveal || flow || frontier || backtrack || beacon
     }
@@ -665,7 +691,7 @@ mod tests {
         assert!(allowed.light && allowed.colours && !allowed.moving);
         assert_eq!(EffectMode::None.allows(), Allowed::default());
         let all = Effects::of_mode(EffectMode::All).unwrap();
-        assert!(all.along.count() == 7 && all.torch && all.ripple);
+        assert!(all.along.count() == 8 && all.torch && all.ripple);
         assert_eq!(EffectMode::of(&Effects { torch: false, ..all }), EffectMode::Custom);
         // All along the run touches only the enabled ones.
         let open = Along {
@@ -698,6 +724,7 @@ mod tests {
             ArgEffect::Torch,
             ArgEffect::Ripple,
             ArgEffect::Trail,
+            ArgEffect::CellTransitions,
             ArgEffect::Pop,
             ArgEffect::Flow,
             ArgEffect::Reveal,
@@ -707,7 +734,9 @@ mod tests {
         assert_eq!(Effects::from_names(&effects.names()), effects);
         let shown = effects.shown();
         assert_eq!((shown.torch, shown.ripple), (true, false));
-        assert!(shown.along.trail && shown.along.reveal && !shown.along.pop && !shown.along.flow);
+        assert!(
+            shown.along.transitions && shown.along.trail && shown.along.reveal && !shown.along.pop && !shown.along.flow
+        );
         assert!(!shown.options(1.0).bends());
         assert!(!Effects::from_names(&[ArgEffect::Calm, ArgEffect::Ripple]).any(), "nothing left to show");
     }

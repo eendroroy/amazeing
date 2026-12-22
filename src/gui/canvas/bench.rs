@@ -86,6 +86,7 @@ impl Frames {
         self.canvas.set_clocks(self.clock, self.clock);
         let along = Along {
             trail: true,
+            transitions: false,
             pop: true,
             reveal: true,
             flow: true,

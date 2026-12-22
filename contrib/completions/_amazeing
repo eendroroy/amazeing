@@ -148,6 +148,7 @@ _arguments "${_arguments_options[@]}" : \
 '*--effects=[Effects to draw into a GIF, comma-separated\: torch, ripple (as colour), trail, reveal, flow, frontier, backtrack, beacon, calm; pop moves cells and is left out]:EFFECTS:((torch\:"Cells fade toward the background away from the newest cell"
 ripple\:"Rings of light and shade travel out from each newly reached cell, pushing cells gently aside where cells may move"
 trail\:"Along the run\: newly reached cells keep a fading glow in the accent"
+cell-transitions\:"Fade between cell colours during watched runs. Not drawn in standalone GIFs"
 pop\:"Along the run\: newly reached cells grow to full size"
 reveal\:"Along the run\: cells not reached yet sit sunk toward the background"
 flow\:"Along the run\: a bright band travels along the found route"

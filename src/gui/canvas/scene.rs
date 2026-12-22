@@ -176,11 +176,16 @@ impl Scene<'_> {
         let mark = self.marks[index].or_else(|| self.run.left_on(index));
         let mut fill: Option<[u8; 4]> = None;
         let own = |fill: Option<[u8; 4]>| fill.unwrap_or_else(|| self.fill_of(index).to_array());
-        if along.reveal && mark.is_none() {
-            fill = Some(effects::unreached(own(fill), background, sizes));
+        let tints = self.run.tints(index, mark, lit.light.time, along);
+        if along.reveal && tints.reveal > 0.0 {
+            let base = own(fill);
+            let [r, g, b, _] = effects::unreached(base, background, sizes);
+            fill = Some(effects::mix(base, [r, g, b], tints.reveal));
         }
-        if along.backtrack && matches!(mark, Some(Mark::Open | Mark::Traversed)) {
-            fill = Some(effects::left_behind(own(fill), background, sizes));
+        if along.backtrack && tints.backtrack > 0.0 {
+            let base = own(fill);
+            let [r, g, b, _] = effects::left_behind(base, background, sizes);
+            fill = Some(effects::mix(base, [r, g, b], tints.backtrack));
         }
         // Drawn over the cell after everything else, so that a fresh trail does not hide it.
         let mut door = if along.frontier && self.run.on_frontier(index) {
@@ -191,12 +196,8 @@ impl Scene<'_> {
         let mut scale = 1.0;
         // The trail holds while the run is paused; a cell still growing finishes.
         // The snake's head keeps its own colour.
-        let trail = if along.trail && mark != Some(Mark::SnakeHead) {
-            effects::trail(lit.light.time - self.run.reached[index], sizes)
-        } else {
-            0.0
-        };
-        if trail > 0.0 {
+        if along.trail && tints.trail > 0.0 {
+            let trail = tints.trail * effects::trail_peak(sizes);
             let toward = lit.light.trail.map_or(bright, rgb);
             fill = Some(effects::mix(own(fill), toward, trail));
         }

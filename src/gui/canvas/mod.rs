@@ -5,7 +5,7 @@ use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset, soften};
 use crate::gui::effects::{self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, fade};
 use crate::gui::hit_grid::{HitGrid, distance_to};
-use crate::gui::lighting::{EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse};
+use crate::gui::lighting::{Along, EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse};
 use crate::gui::text;
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, OPEN, Rank, Terrain, Topology, UnitShape};

@@ -435,6 +435,7 @@ mod tests {
                 ripple: false,
                 along: Along {
                     trail: true,
+                    transitions: true,
                     flow: true,
                     ..Along::default()
                 },
@@ -484,7 +485,10 @@ mod tests {
         assert_eq!((look_read.theme.as_str(), look_read.speed, look_read.perimeter), ("parchment-night", 50.0, true));
         assert!(!look_read.seam_marks, "hidden seam marks are kept");
         assert_eq!(look_read.effects, look.effects);
-        assert!(saved.contains("effects = [\"torch\", \"trail\", \"flow\", \"calm\"]"), "{saved}");
+        assert!(
+            saved.contains("effects = [\"torch\", \"trail\", \"cell-transitions\", \"flow\", \"calm\"]"),
+            "{saved}"
+        );
         let with_effects = |names: &str| -> String {
             saved
                 .lines()
@@ -500,6 +504,7 @@ mod tests {
         fs::write(folder.join("renamed.toml"), with_effects(r#"["torch", "ripple", "frontier"]"#)).unwrap();
         let effects = load(&folder, "renamed").unwrap().2.effects;
         assert!(effects.torch && effects.ripple && effects.along.frontier && !effects.calm);
+        assert!(!effects.along.transitions, "a preset without cell-transitions leaves it off");
         for gone in ["glow", "magnify", "ripple-colour", "ripple-shape", "fish-eye", "gravity-well", "t"] {
             fs::write(folder.join("renamed.toml"), with_effects(&format!("[\"torch\", \"{gone}\"]"))).unwrap();
             let Err(error) = load(&folder, "renamed") else { panic!("{gone} loaded") };

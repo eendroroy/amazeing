@@ -180,8 +180,17 @@ impl Race {
 
     /// Sets the run's clock and the motion clock on every lane, so that cells reached this frame
     /// are stamped with them.
-    pub(super) fn set_clocks(&mut self, run: f32, motion: f32) {
-        self.lanes.iter_mut().for_each(|lane| lane.canvas.set_clocks(run, motion));
+    pub(super) fn set_clocks(
+        &mut self,
+        run: f32,
+        motion: f32,
+        transitions: Option<f32>,
+        along: crate::gui::lighting::Along,
+    ) {
+        for lane in &mut self.lanes {
+            lane.canvas.set_transitions(transitions.filter(|_| !self.instant), along);
+            lane.canvas.set_clocks(run, motion);
+        }
     }
 
     /// Keeps each running lane's paused newest cell pulsing: ripples and, with `pop`, Pop.

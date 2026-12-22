@@ -305,7 +305,7 @@ The snake glides from cell to cell as one rounded body, widest at the head and t
 where it goes; Step and Back move it a whole cell at once, and it jumps rather than glides across a wrapped edge or a
 shortcut. Food is drawn as round, shiny pieces. Every theme gives the snake three colours: the head
 has its own, and behind it the body fades from the body colour to the tail colour at its tip. Food has a colour of
-its own too, and open ground is a little dimmer here. Effects follow the head; Pop, Flow and the heatmap are not offered on this tab.
+its own too, and open ground is a little dimmer here. Effects follow the head; Cell transitions, Pop, Flow and the heatmap are not offered on this tab.
 
 ## Animations
 
@@ -330,7 +330,8 @@ GIFs draw the effects that show and only change colours: **Light**, **Ripple** (
 **Trail**, **Reveal** and **Flow**, sized from the picture's shorter side. Their time follows the frames, not the clock,
 so the same maze and settings always give the same GIF. With **Flow**, a few frames after the run let the band cross
 each route once; the last frame, held, shows the routes plainly. Thin walls take the light and the ripples, as on the
-canvas. The `export` command draws the same effects with `--effects`.
+canvas. The `export` command draws the same effects with `--effects`. Standalone GIFs omit **Cell transitions**.
+Use the screen recorder to capture the fades.
 
 **GIF of the generation** makes the maze again from the same blank grid, picks and seed, and ends on the finished
 maze. It draws no effects or filled thin-wall view; **Walls only** follows the changing walls as the maze is made. It is offered for a maze
@@ -412,11 +413,11 @@ The view panel holds these, in four sections:
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
 - **Effects:** shown while an animation runs. On the Solve tab every control shows; four modes decide which are enabled, and
   a control a mode disables is turned off. **None** disables them all. **Calm** enables the torch and the effects
-  along the run that only change colours, and switches them on (Torch, Trail, Reveal, Frontier, Backtrack, Beacon, which holds still); **Ripple**, **Pop**
+  along the run that only change colours, and switches them on (Torch, Trail, Cell transitions, Reveal, Frontier, Backtrack and a steady Beacon); **Ripple**, **Pop**
   and **Flow**, which move, are disabled. **All** enables every control and switches each on. **Custom** enables every control and keeps them as
   they were. Changing any effect control by hand in another mode switches to **Custom**, keeping the
-  controls as they are. The nine effects sit in one grid, two to a row, after an **All** box that turns the enabled ones on or off at
-  once, with a dash while only some are on. The Build tab lists only the six a build shows, leaving out **Reveal**,
+  controls as they are. The ten effects sit in one grid, two to a row, after an **All** box that turns the enabled ones on or off at
+  once, with a dash while only some are on. The Build tab lists only the seven a build shows, leaving out **Reveal**,
   **Frontier** and **Beacon**, which keep their state for the Solve tab and are never drawn while building; a disabled one says why when pointed at. A preset opens in Calm if it was
   saved in Calm, None with nothing on, All with everything on, and Custom otherwise. Around the newest cell:
   - **Torch:** fades the cells away from it toward the background.
@@ -428,6 +429,14 @@ The view panel holds these, in four sections:
     runs from the goal back along the route.
 
   Along the whole run:
+  - **Cell transitions** fades each cell into its new colour during **Watch** on Build and Solve, including races.
+    Choose **View → Effects → Custom** to turn it on by itself. At normal **Strength**, fades take
+    150 ms at 100 steps per second. They lengthen at slower speeds (up to 400 ms) and shorten at faster
+    speeds (down to 50 ms). **Strength** scales that duration from half to double. Moving either slider
+    keeps the current colour and adjusts the remaining fade time.
+    **Trail**, **Reveal** and **Backtrack** blend with the cell colour. If the cell changes again,
+    the next fade starts from the colour you see. Pausing lets fades finish.
+    **Step** and **Back** fade in either direction. Switching the effect off shows the current colours immediately.
   - **Trail:** newly reached cells keep a bright glow, the accent halfway to white, that stays strong for a while and
     then fades within two seconds.
   - **Pop:** newly carved or visited cells grow from smaller to full size over 0.6 seconds, overshooting a little

@@ -135,3 +135,83 @@ fn a_paused_solve_holds_its_trail_and_draws_frames_only_while_something_moves() 
     let (effects, _) = app.lighting();
     assert!(!app.moving(&effects), "and holds still under Calm");
 }
+
+#[test]
+fn cell_transitions_finish_while_paused_and_in_each_race_lane() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    app.style.effects.along.transitions = true;
+    app.forms.speed = 20.0;
+    app.watch_solve();
+    window.settle(&mut app, 8);
+    app.session_mut().toggle_pause();
+    assert!(app.session().canvas.transitioning());
+    let steps = app.session().view.steps;
+    window.settle(&mut app, 12);
+    assert_eq!(app.session().view.steps, steps);
+    assert!(!app.session().canvas.transitioning());
+    assert!(!app.moving(&app.lighting().0));
+    app.session_mut().step_back();
+    assert!(app.session().canvas.transitioning());
+    app.set_effect_mode(EffectMode::None);
+    window.settle(&mut app, 1);
+    assert!(!app.session().canvas.transitioning());
+    app.session_mut().stop();
+    app.style.effects.along.transitions = true;
+    app.forms.compare = vec![SolverKind::Bfs.into(), SolverKind::Dfs.into()];
+    app.start_race();
+    window.settle(&mut app, 8);
+    assert!(app.race.as_ref().unwrap().lanes.iter().all(|lane| lane.canvas.transitioning()));
+    app.race.as_mut().unwrap().paused = true;
+    window.settle(&mut app, 12);
+    assert!(app.race.as_ref().unwrap().lanes.iter().all(|lane| !lane.canvas.transitioning()));
+}
+
+#[test]
+fn cell_transitions_preserve_the_hexagon_build_and_solution() {
+    let run = |enabled| {
+        let mut app = app();
+        let mut window = Window_::new();
+        app.set_theme("high-contrast");
+        app.style.effects.torch = true;
+        app.style.effects.along.transitions = enabled;
+        app.style.effects.along.reveal = true;
+        app.style.effects.along.beacon = true;
+        app.style.effects.along.frontier = true;
+        let form = &mut app.forms.create;
+        (form.shape, form.rows, form.cols) = (UnitShape::Hexagon, 17, 95);
+        (form.generator, form.seed, form.keep_seed) = (GeneratorKind::Dfs, 87, true);
+        app.forms.speed = 2000.0;
+        app.new_grid();
+        app.pick_end((8, 47), false);
+        app.generate_maze(true);
+        let mut finish = |app: &mut App| {
+            let mut fading = false;
+            for _ in 0..250 {
+                window.settle(app, 1);
+                fading |= app.session().canvas.transitioning();
+                if !app.session().is_running() {
+                    break;
+                }
+            }
+            assert!(!app.session().is_running());
+            assert_eq!(fading, enabled);
+            window.settle(app, 24);
+            assert!(!app.session().canvas.transitioning());
+        };
+        finish(&mut app);
+        go(&mut app, Tab::Solve);
+        app.pick_end((8, 0), false);
+        app.pick_end((8, 94), true);
+        app.forms.solve.solver = SolverKind::AStar;
+        app.forms.solve.heuristic = crate::cli::ArgHeuristic::Manhattan;
+        app.watch_solve();
+        finish(&mut app);
+        let session = app.session();
+        let path = session.view.report.as_ref().unwrap().path.clone();
+        assert_eq!(path.len(), 254);
+        (session.canvas.maze().data.clone(), path, session.canvas.colours())
+    };
+    assert_eq!(run(true), run(false));
+}

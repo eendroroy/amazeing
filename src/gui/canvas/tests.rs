@@ -1443,3 +1443,192 @@ impl Canvas {
         on_screen(self.view, origin, point)
     }
 }
+
+#[test]
+fn cell_transitions_follow_the_motion_clock_and_retarget_without_a_jump() {
+    let scheme = ColorScheme::default();
+    let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
+    let node = canvas.node(0, 1).unwrap();
+    let open = color(scheme.color_open);
+    let path = color(scheme.color_path);
+    let halfway = mix(open, path, 0.5);
+    canvas.set_transitions(Some(effects::transition_seconds(100.0, 1.0)), Along::default());
+    canvas.apply(&[(node, Mark::Open)]);
+    assert!(!canvas.transitioning(), "same colour");
+    canvas.apply(&[(node, Mark::Traversed), (node, Mark::Path)]);
+    assert_eq!(canvas.mark_of(node), Some(Mark::Path));
+    assert_eq!(canvas.colours()[1], open);
+    canvas.set_clocks(0.0, 0.075);
+    assert_eq!(canvas.colours()[1], halfway);
+    canvas.apply(&[(node, Mark::Traversed)]);
+    assert_eq!(canvas.colours()[1], halfway);
+    canvas.set_clocks(0.0, 0.23);
+    assert_eq!(canvas.colours()[1], color(scheme.color_traversed));
+    assert!(!canvas.transitioning());
+    canvas.unmark(&[node]);
+    assert!(canvas.transitioning());
+    canvas.set_transitions(None, Along::default());
+    assert_eq!(canvas.colours()[1], open);
+    assert!(!canvas.transitioning());
+}
+
+#[test]
+fn cell_transitions_follow_speed_changes_without_restarting() {
+    let duration = |speed| effects::transition_seconds(speed, 1.0);
+    assert_eq!(duration(1.0), 0.4);
+    assert_eq!(duration(100.0), 0.15);
+    assert_eq!(duration(1600.0), 0.075);
+    assert_eq!(duration(20_000.0), 0.05);
+
+    let scheme = ColorScheme::default();
+    let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
+    let node = canvas.node(0, 1).unwrap();
+    canvas.set_transitions(Some(duration(100.0)), Along::default());
+    canvas.apply(&[(node, Mark::Path)]);
+    canvas.set_clock(0.075);
+    let halfway = canvas.colours()[1];
+    canvas.set_transitions(Some(duration(1600.0)), Along::default());
+    assert_eq!(canvas.colours()[1], halfway);
+    canvas.set_clock(0.113);
+    assert_eq!(canvas.colours()[1], color(scheme.color_path));
+    assert!(!canvas.transitioning());
+
+    canvas.unmark(&[node]);
+    canvas.set_clock(0.15);
+    let before = canvas.colours()[1];
+    canvas.set_transitions(Some(duration(1.0)), Along::default());
+    assert_eq!(canvas.colours()[1], before);
+    canvas.set_clock(0.25);
+    assert!(canvas.transitioning());
+    canvas.set_clock(0.36);
+    assert_eq!(canvas.colours()[1], color(scheme.color_open));
+    assert!(!canvas.transitioning());
+}
+
+#[test]
+fn cell_transitions_refresh_cached_terrain_and_walls_on_step_and_back() {
+    let scheme = ColorScheme::default();
+    for (thin, walls, strength) in [(false, false, 1.0), (true, false, 0.5), (true, true, 2.0)] {
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 3, 3, OPEN), &scheme);
+        canvas.set_terrain((1, 1), Terrain::Mud);
+        canvas.set_thin(thin);
+        canvas.set_walls_only(walls);
+        let node = canvas.node(1, 1).unwrap();
+        canvas.mesh(whole(Pos2::ZERO));
+        canvas.set_transitions(Some(effects::transition_seconds(100.0, strength)), Along::default());
+        let changes = canvas.apply_recorded(&[(node, Mark::Path)]);
+        let mud = color(scheme.color_mud);
+        let path = canvas.scene(Rect::ZERO).own_fill(4);
+        let duration = 0.15 * strength;
+        assert_eq!(canvas.colours()[4], mud);
+        canvas.set_clock(duration / 2.0);
+        assert_eq!(canvas.colours()[4], mix(mud, path, 0.5));
+        assert_fresh(&mut canvas, Pos2::ZERO, "mid-transition");
+        canvas.set_clock(duration);
+        assert_eq!(canvas.colours()[4], path);
+        assert!(!canvas.transitioning());
+        canvas.replay(&changes, true);
+        assert_eq!(canvas.colours()[4], path);
+        canvas.set_clock(duration * 2.0);
+        assert_eq!(canvas.colours()[4], mud);
+        assert_fresh(&mut canvas, Pos2::ZERO, "back");
+        canvas.replay(&changes, false);
+        assert!(canvas.transitioning());
+        canvas.set_scheme(&scheme);
+        assert!(!canvas.transitioning());
+        assert_eq!(canvas.colours()[4], path);
+        canvas.replay(&changes, true);
+        canvas.reset_colors();
+        assert!(!canvas.transitioning());
+        assert_fresh(&mut canvas, Pos2::ZERO, "reset");
+    }
+}
+
+#[test]
+#[ignore = "a measurement, not a check"]
+fn cell_transition_frame_cost() {
+    for seconds in [None, Some(effects::transition_seconds(20_000.0, 1.0))] {
+        let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 200, 200, OPEN), &ColorScheme::default());
+        canvas.set_transitions(seconds, Along::default());
+        let area = whole(Pos2::ZERO);
+        canvas.mesh(area);
+        let batches = [Mark::Path, Mark::Traversed].map(|mark| {
+            (0..1_000)
+                .map(|i| (canvas.node(i / 200, i % 200).unwrap(), mark))
+                .collect::<Vec<_>>()
+        });
+        let mut started = std::time::Instant::now();
+        for i in 0..110 {
+            if i == 10 {
+                started = std::time::Instant::now();
+            }
+            canvas.set_clock(i as f32 / 60.0);
+            canvas.apply(&batches[i % 2]);
+            canvas.mesh(area);
+        }
+        println!("{seconds:?}, 1000 changes in 40000 cells: {:.3} ms/frame", started.elapsed().as_secs_f64() * 10.);
+        assert_eq!(canvas.run.changing_cells().count(), if seconds.is_some() { 1000 } else { 0 });
+    }
+}
+
+#[test]
+fn cell_transitions_blend_the_mark_tints_without_a_flash() {
+    use ArgEffect::{Backtrack, Beacon, Frontier, Reveal, Torch, Trail};
+    for names in [
+        &[Reveal][..],
+        &[Trail],
+        &[Backtrack],
+        &[Torch, Reveal, Frontier, Beacon],
+        &[Reveal, Trail, Backtrack],
+    ] {
+        let (mut canvas, light) = along_canvas();
+        let effects = EffectOptions::from_args(names, 1.0);
+        canvas.set_transitions(Some(0.15), effects.along());
+        let node = canvas.node(0, 1).unwrap();
+        canvas.note_ends(&[(canvas.node(0, 0).unwrap(), Pin::Start)], 0.0);
+        let draw = |canvas: &mut Canvas, time| {
+            canvas.set_clock(time);
+            let lit = canvas.lit(&effects, Light { time, motion: time, ..light }, vec2(600.0, 600.0));
+            let mesh = canvas.lit_mesh(whole(Pos2::ZERO), &lit);
+            let vertex = canvas.cache.world().unwrap().cells[1].0;
+            mesh.vertices[vertex as usize].color
+        };
+        let initial = draw(&mut canvas, 0.0);
+        canvas.apply(&[(node, Mark::Visiting(Rank::MAX))]);
+        assert_eq!(draw(&mut canvas, 0.0), initial, "{names:?} at first visit");
+        let halfway = draw(&mut canvas, 0.075);
+        assert_ne!(halfway, initial, "{names:?} outside the torch");
+        canvas.apply(&[(node, Mark::Traversed)]);
+        assert_eq!(draw(&mut canvas, 0.075), halfway, "{names:?} during backtracking");
+        let end = draw(&mut canvas, 0.24);
+        canvas.set_transitions(None, effects.along());
+        assert_eq!(draw(&mut canvas, 0.24), end, "{names:?} at rest");
+    }
+}
+
+#[test]
+fn cell_transitions_preserve_geometry_and_settle_to_the_same_lit_mesh() {
+    use ArgEffect::{Backtrack, Beacon, Flow, Frontier, Pop, Reveal, Ripple, Torch, Trail};
+    let effects =
+        EffectOptions::from_args(&[Torch, Ripple, Trail, Pop, Reveal, Flow, Frontier, Backtrack, Beacon], 1.0);
+    let draw = |seconds| {
+        let (mut canvas, light) = along_canvas();
+        canvas.set_transitions(seconds, effects.along());
+        let route: Vec<_> = (0..20).map(|col| canvas.node(0, col).unwrap()).collect();
+        canvas.note_ends(&[(route[0], Pin::Start), (route[19], Pin::Goal)], 0.0);
+        canvas.set_flow(&route);
+        canvas.advance_flow(0.25, 10.0);
+        canvas.apply(&[(route[1], Mark::Visiting(Rank::MAX)), (route[2], Mark::Traversed)]);
+        [0.075, 0.16].map(|time| {
+            canvas.set_clock(time);
+            let lit = canvas.lit(&effects, Light { time, motion: time, ..light }, vec2(600.0, 600.0));
+            canvas.lit_mesh(whole(Pos2::ZERO), &lit)
+        })
+    };
+    let [middle, end] = draw(Some(0.15));
+    let [instant, expected] = draw(None);
+    assert_eq!(middle.indices, instant.indices);
+    assert!(middle.vertices.iter().zip(&instant.vertices).all(|(a, b)| a.pos == b.pos));
+    assert_ne!(middle.vertices, instant.vertices);
+    assert_eq!(end.vertices, expected.vertices);
+}

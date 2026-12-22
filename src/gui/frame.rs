@@ -144,6 +144,10 @@ impl App {
         let options = self.forms.solve.options();
         let frozen = self.frozen();
         let shown = self.effects_shown();
+        let transitions = shown
+            .along
+            .transitions
+            .then(|| effects::transition_seconds(self.forms.speed, self.style.effect_strength));
         let glide = self.snake_glide(ui.input(|i| i.time));
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
@@ -152,6 +156,11 @@ impl App {
             if session.is_running() && !session.is_paused() {
                 session.view.watched += elapsed;
             }
+            let watched = !matches!(session.view.run, session::Run::Idle);
+            session.canvas.set_transitions(
+                transitions.filter(|_| watched),
+                if session.build_watched() { shown.for_build().along } else { shown.along },
+            );
             session.canvas.set_clocks(self.run_time, self.motion_time);
             // The passages step back a little on Snake, so the snake and its food stand out.
             session.canvas.set_dim(if self.tab == Tab::Snake { SNAKE_DIM } else { 0.0 });
@@ -160,7 +169,7 @@ impl App {
             session.canvas.set_glide(glide);
             session.tick(self.forms.speed * elapsed, options);
             if let Some(race) = &mut self.race {
-                race.set_clocks(self.run_time, self.motion_time);
+                race.set_clocks(self.run_time, self.motion_time, transitions, shown.along);
                 race.tick(self.forms.speed * elapsed, session.selection());
             }
             let advance = effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);
@@ -170,7 +179,7 @@ impl App {
             if frozen {
                 let since = self.motion_time - *self.paused_at.get_or_insert(self.motion_time);
                 // For a while after pausing, the newest cell keeps pulsing.
-                if since < lighting::PAUSED_PULSE_SECONDS && shown.any() {
+                if since < lighting::PAUSED_PULSE_SECONDS && shown.needs_light() {
                     let (ripple, pop) = (shown.ripple, shown.along.pop);
                     if let Some(cell) = session.focus().filter(|_| session.is_running()) {
                         session.canvas.pulse_at(cell, ripple, pop);
@@ -190,15 +199,15 @@ impl App {
                 .filter(|_| self.tab == Tab::Snake && !session.is_running());
             let focus = if let Some(run) = snake {
                 session.canvas.set_flow(&[]);
-                (run.snake.moving() && shown.any()).then_some(run.snake.head())
+                (run.snake.moving() && shown.needs_light()).then_some(run.snake.head())
             } else {
                 session.follow_route();
                 session.canvas.advance_flow(elapsed, self.forms.speed);
-                session.focus().filter(|_| session.is_running() && shown.any())
+                session.focus().filter(|_| session.is_running() && shown.needs_light())
             };
             self.fade.follow(focus, session.is_solving() || snake.is_some(), elapsed);
             if let Some(race) = &mut self.race {
-                race.follow_lights(shown.any(), elapsed);
+                race.follow_lights(shown.needs_light(), elapsed);
             }
         }
     }
@@ -422,7 +431,14 @@ impl App {
         }
         // While a run is paused the maze holds still: new frames only while something moves.
         let lit = view.light.is_some() || self.race.as_ref().is_some_and(Race::is_lit);
-        let settling = self.session.as_ref().is_some_and(|session| session.canvas.is_settling());
+        let settling = self
+            .session
+            .as_ref()
+            .is_some_and(|session| session.canvas.is_settling() || session.canvas.transitioning())
+            || self
+                .race
+                .as_ref()
+                .is_some_and(|race| race.lanes.iter().any(|lane| lane.canvas.transitioning()));
         let moving = self.frozen() && self.moving(&view.effects);
         if (lit && (!self.frozen() || moving)) || settling || self.session.as_ref().is_some_and(Session::is_busy) {
             ctx.request_repaint();
@@ -463,7 +479,7 @@ impl App {
             return (effects.options(strength), Some(light(run.snake.head(), self.fade.level)));
         }
         if session.is_running()
-            && chosen.any()
+            && chosen.needs_light()
             && let Some(cell) = session.focus()
         {
             let effects = if session.is_solving() { chosen } else { chosen.for_build() };
@@ -471,7 +487,7 @@ impl App {
         }
         // A run just ended: its effects go around its last newest cell, while the band along the
         // route and the ripples go on in their own time.
-        if chosen.any()
+        if chosen.needs_light()
             && let Some(cell) = self.fade.fading()
         {
             let mut effects = if self.fade.solving { chosen } else { chosen.for_build() };

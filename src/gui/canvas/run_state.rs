@@ -14,7 +14,23 @@ impl Canvas {
     pub(in crate::gui) fn set_clocks(&mut self, run: f32, motion: f32) {
         if self.run.set_clocks(run, motion) {
             self.repaint_all();
+        } else if self.run.transitioning() {
+            self.repaint_transitions();
+            self.run.retire_transitions();
         }
+    }
+
+    pub(in crate::gui) fn set_transitions(&mut self, seconds: Option<f32>, along: Along) {
+        self.run.transition_effects = along;
+        self.run.set_transition_duration(seconds);
+        if seconds.is_none() && self.run.transitioning() {
+            self.repaint_transitions();
+            self.run.clear_transitions();
+        }
+    }
+
+    pub(in crate::gui) fn transitioning(&self) -> bool {
+        self.run.transitioning()
     }
 
     /// Notes a cell's mark changing from `old` to `new`, for the effects along the run.

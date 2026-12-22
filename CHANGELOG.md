@@ -6,6 +6,8 @@ What changed in each version of Amazeing, newest first.
 
 ### Added
 
+- **Cell transitions** in **View → Effects** fades cells between colours during watched builds, solves and races.
+  Fades follow the speed slider. Adjust Strength to fine-tune their duration.
 - **Share a maze as a link**: **Maze code ▸ Copy link** copies a link that opens the same maze in the browser version,
   with the solver and theme you have chosen. Whoever opens it keeps their own theme for next time. From the desktop
   app the link goes to the published browser version.
