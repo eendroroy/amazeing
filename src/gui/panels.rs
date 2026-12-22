@@ -574,55 +574,29 @@ impl App {
         }
     }
 
+    /// The solver, the compared ones and their settings, then the results.
     pub(super) fn solve_tab(&mut self, ui: &mut egui::Ui) {
         let shape = self
             .session
             .as_ref()
             .map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap(), s.canvas.maze.has_shortcuts()));
-        let mut changed = self.forms.solve.solver_ui(ui, shape);
-        let mut removed = None;
-        for (index, contender) in self.forms.compare.iter_mut().enumerate() {
-            ui.horizontal(|ui| {
-                let picker = egui::ComboBox::from_id_salt(("compare", index));
-                changed |= pickers::solver(ui, picker, &mut contender.solver);
-                let stop = look::button(ui, &self.style.scheme, "×", false, true, egui::vec2(28.0, 24.0));
-                if stop.on_hover_text(text::stop_comparing_hint()).clicked() {
-                    removed = Some(index);
-                }
-            });
-            if contender.solver.row().heuristic {
-                ui.indent(("compare heuristic", index), |ui| {
-                    changed |= heuristic_ui(ui, ("compare heuristic", index), &mut contender.heuristic, shape);
-                });
-            }
-        }
-        if let Some(index) = removed {
-            self.forms.compare.remove(index);
-            // Lanes after the removed one move up; the overlay keeps its solver or goes.
-            self.forms.overlay = match self.forms.overlay {
-                Some(with) if with == index + 1 => None,
-                Some(with) if with > index + 1 => Some(with - 1),
-                kept => kept,
-            };
-            changed = true;
-        }
-        let room = self.forms.compare.len() + 1 < MAX_LANES;
-        if side_button(ui, &self.style.scheme, text::compare_another(), room).clicked() {
-            let used = self.solvers();
-            let next = SolverKind::value_variants()
-                .iter()
-                .find(|s| !used.iter().any(|c| c.solver == **s));
-            let heuristic = self.forms.solve.heuristic.clone();
-            self.forms.compare.extend(next.map(|&solver| Contender { solver, heuristic }));
-            changed = true;
-        }
-        let others = self.forms.compare.clone();
-        changed |= self.forms.solve.settings_ui(ui, &others);
-        if changed {
-            self.resolve();
+        for msg in solve_view(ui, &self.forms.solve, &self.forms.compare, &self.style.scheme, shape) {
+            self.solve_update(msg);
         }
         ui.separator();
         self.results_ui(ui);
+    }
+
+    /// Does what the user asked on Solve: the form's rules first, then what they leave for the maze.
+    pub(super) fn solve_update(&mut self, msg: SolveMsg) {
+        match self.forms.solve_update(msg) {
+            SolveThen::Nothing => {}
+            SolveThen::Resolve => self.resolve(),
+            SolveThen::Overlay => self.sync_overlay(),
+            SolveThen::ShowRoute => self.show_route(),
+            SolveThen::Watch => self.watch_solve(),
+            SolveThen::Statistics => self.window = Some(Window::Statistics),
+        }
     }
 
     /// Which compared solvers are still being watched, whose numbers would give their run away.
@@ -693,7 +667,7 @@ impl App {
             });
         });
         if side_button(ui, &self.style.scheme, text::more_statistics(), true).clicked() {
-            self.window = Some(Window::Statistics);
+            self.solve_update(SolveMsg::Statistics);
         }
         self.overlay_ui(ui, &solvers, watched.contains(&true));
     }
@@ -721,8 +695,7 @@ impl App {
                 .on_hover_text(text::overlay_hint(first));
         });
         if choice != self.forms.overlay {
-            self.forms.overlay = choice;
-            self.sync_overlay();
+            self.solve_update(SolveMsg::Overlay(choice));
         }
         let Some(overlay) = self.race.as_ref().and_then(|race| race.overlay.as_ref()) else {
             return;
@@ -789,10 +762,10 @@ impl App {
             self.play_button(ui, size);
         });
         if solve {
-            self.show_route();
+            self.solve_update(SolveMsg::Solve);
         }
         if watch {
-            self.watch_solve();
+            self.solve_update(SolveMsg::Watch);
         }
     }
 
@@ -822,6 +795,124 @@ impl App {
         let selection = &self.session.as_ref()?.selection;
         if goal { selection.destination } else { selection.source() }
     }
+}
+
+/// Something the user does on Solve, sent to [`App::solve_update`].
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum SolveMsg {
+    /// The chosen solver and its settings, as edited.
+    Form(super::forms::SolveForm),
+    /// A compared solver, or its heuristic, as edited.
+    Contender(usize, Contender),
+    StopComparing(usize),
+    CompareAnother,
+    /// The compared solver laid over the chosen one, or none.
+    Overlay(Option<usize>),
+    Solve,
+    Watch,
+    Statistics,
+}
+
+/// What a Solve message leaves for the maze.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum SolveThen {
+    Nothing,
+    /// The solvers changed: the shown route and numbers are worked out again.
+    Resolve,
+    Overlay,
+    ShowRoute,
+    Watch,
+    Statistics,
+}
+
+impl super::Forms {
+    /// Takes a Solve message into the forms by their rules. No egui and no maze: tested alone.
+    pub(super) fn solve_update(&mut self, msg: SolveMsg) -> SolveThen {
+        match msg {
+            SolveMsg::Form(form) => {
+                self.solve = form;
+                SolveThen::Resolve
+            }
+            SolveMsg::Contender(index, contender) => match self.compare.get_mut(index) {
+                Some(kept) => {
+                    *kept = contender;
+                    SolveThen::Resolve
+                }
+                None => SolveThen::Nothing,
+            },
+            SolveMsg::StopComparing(index) if index < self.compare.len() => {
+                self.compare.remove(index);
+                // Lanes after the removed one move up; the overlay keeps its solver or goes.
+                self.overlay = match self.overlay {
+                    Some(with) if with == index + 1 => None,
+                    Some(with) if with > index + 1 => Some(with - 1),
+                    kept => kept,
+                };
+                SolveThen::Resolve
+            }
+            SolveMsg::StopComparing(_) => SolveThen::Nothing,
+            SolveMsg::CompareAnother if self.compare.len() + 1 < MAX_LANES => {
+                let chosen = self.solve.contender();
+                let used =
+                    |solver: &SolverKind| chosen.solver == *solver || self.compare.iter().any(|c| c.solver == *solver);
+                let next = SolverKind::value_variants().iter().find(|s| !used(s));
+                let heuristic = self.solve.heuristic.clone();
+                self.compare.extend(next.map(|&solver| Contender { solver, heuristic }));
+                SolveThen::Resolve
+            }
+            SolveMsg::CompareAnother => SolveThen::Nothing,
+            SolveMsg::Overlay(with) => {
+                self.overlay = with;
+                SolveThen::Overlay
+            }
+            SolveMsg::Solve => SolveThen::ShowRoute,
+            SolveMsg::Watch => SolveThen::Watch,
+            SolveMsg::Statistics => SolveThen::Statistics,
+        }
+    }
+}
+
+/// The solver pickers and settings drawn from the forms: only what the user changed comes back.
+fn solve_view(
+    ui: &mut egui::Ui,
+    form: &super::forms::SolveForm,
+    compare: &[Contender],
+    scheme: &crate::cli::ColorScheme,
+    shape: Option<(crate::maze::UnitShape, crate::maze::Wrap, bool)>,
+) -> Vec<SolveMsg> {
+    let mut msgs = vec![];
+    let mut edited = form.clone();
+    let mut changed = edited.solver_ui(ui, shape);
+    for (index, contender) in compare.iter().enumerate() {
+        let mut contender = contender.clone();
+        let mut edit = false;
+        ui.horizontal(|ui| {
+            let picker = egui::ComboBox::from_id_salt(("compare", index));
+            edit |= pickers::solver(ui, picker, &mut contender.solver);
+            let stop = look::button(ui, scheme, "×", false, true, egui::vec2(28.0, 24.0));
+            if stop.on_hover_text(text::stop_comparing_hint()).clicked() {
+                msgs.push(SolveMsg::StopComparing(index));
+            }
+        });
+        if contender.solver.row().heuristic {
+            ui.indent(("compare heuristic", index), |ui| {
+                edit |= heuristic_ui(ui, ("compare heuristic", index), &mut contender.heuristic, shape);
+            });
+        }
+        if edit {
+            msgs.push(SolveMsg::Contender(index, contender));
+        }
+    }
+    let room = compare.len() + 1 < MAX_LANES;
+    if side_button(ui, scheme, text::compare_another(), room).clicked() {
+        msgs.push(SolveMsg::CompareAnother);
+    }
+    changed |= edited.settings_ui(ui, compare);
+    if changed {
+        // The form goes first, so a stop or a new solver below applies to the edited one.
+        msgs.insert(0, SolveMsg::Form(edited));
+    }
+    msgs
 }
 
 fn length(report: &SolveReport) -> String {
@@ -973,4 +1064,48 @@ fn about_maze(ui: &mut egui::Ui, stats: crate::engine::MazeStats, solution: Opti
             row(text::about_branches(), solution.branches.to_string());
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Forms;
+    use super::super::forms::{CreateForm, SolveForm};
+    use super::*;
+
+    fn forms() -> Forms {
+        Forms {
+            create: CreateForm::default(),
+            solve: SolveForm::default(),
+            compare: vec![],
+            overlay: None,
+            speed: 100.0,
+            shown_grid: None,
+        }
+    }
+
+    #[test]
+    fn compared_solvers_come_and_go_by_the_rules_without_a_window() {
+        let mut forms = forms();
+        let chosen = forms.solve.solver;
+        for _ in 1..MAX_LANES {
+            assert_eq!(forms.solve_update(SolveMsg::CompareAnother), SolveThen::Resolve);
+        }
+        assert_eq!(forms.compare.len(), MAX_LANES - 1);
+        assert!(forms.compare.iter().all(|c| c.solver != chosen), "each compared solver is another");
+        assert_eq!(forms.solve_update(SolveMsg::CompareAnother), SolveThen::Nothing, "no lane left");
+
+        forms.overlay = Some(3);
+        forms.solve_update(SolveMsg::StopComparing(0));
+        assert_eq!(forms.overlay, Some(2), "lanes after the removed one move up");
+        forms.solve_update(SolveMsg::StopComparing(1));
+        assert_eq!(forms.overlay, None, "the overlaid solver went");
+        assert_eq!(forms.solve_update(SolveMsg::StopComparing(99)), SolveThen::Nothing);
+
+        let mut edited = forms.compare[0].clone();
+        edited.solver = chosen;
+        assert_eq!(forms.solve_update(SolveMsg::Contender(0, edited.clone())), SolveThen::Resolve);
+        assert_eq!(forms.compare[0], edited);
+        assert_eq!(forms.solve_update(SolveMsg::Overlay(Some(1))), SolveThen::Overlay);
+        assert_eq!(forms.solve_update(SolveMsg::Watch), SolveThen::Watch);
+    }
 }

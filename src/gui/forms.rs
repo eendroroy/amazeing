@@ -546,6 +546,7 @@ impl CreateForm {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub(super) struct SolveForm {
     pub(super) solver: SolverKind,
     pub(super) heuristic: ArgHeuristic,

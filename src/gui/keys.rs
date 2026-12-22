@@ -88,7 +88,7 @@ impl App {
         if pressed(ui, egui::Key::Space) && running {
             race.paused = !race.paused;
         } else if pressed(ui, egui::Key::Space) {
-            self.watch_solve();
+            self.solve_update(panels::SolveMsg::Watch);
         }
         if pressed(ui, egui::Key::R) {
             self.resolve();
@@ -109,7 +109,7 @@ impl App {
                 self.request_unless_replaceable(ui.ctx(), Discard::Generate(true));
             }
             Tab::Build => {}
-            Tab::Solve => self.watch_solve(),
+            Tab::Solve => self.solve_update(panels::SolveMsg::Watch),
             Tab::Snake => {}
         }
         true
