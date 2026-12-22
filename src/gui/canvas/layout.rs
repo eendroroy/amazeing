@@ -35,34 +35,6 @@ impl Canvas {
         }
     }
 
-    /// The part of the maze in view, in maze units: one floor's cells, or the whole maze.
-    pub(super) fn focus(&self) -> Rect {
-        let whole = Rect::from_min_size(Pos2::ZERO, self.size);
-        let Some(floor) = self.floor() else { return whole };
-        let cols = self.maze.cols();
-        let points = self
-            .maze
-            .floor_rows(floor)
-            .flat_map(|row| (0..cols).map(move |col| row * cols + col))
-            .flat_map(|index| self.polygons[index].iter());
-        let mut rect = Rect::NOTHING;
-        for &(x, y) in points {
-            rect.extend_with(egui::pos2(x, y));
-        }
-        if rect.is_positive() { rect } else { whole }
-    }
-
-    /// How far the same cell lies from one floor to the next, in maze units.
-    pub(super) fn floor_step(&self) -> Vec2 {
-        let cols = self.maze.cols();
-        let band = self.maze.floor_band();
-        let (a, b) = (0, band * cols);
-        match (self.centres.get(a), self.centres.get(b)) {
-            (Some(a), Some(b)) => vec2(b.0 - a.0, b.1 - a.1),
-            _ => Vec2::ZERO,
-        }
-    }
-
     #[cfg(test)]
     pub(in crate::gui) fn scale(&self) -> f32 {
         self.view.scale
@@ -82,7 +54,7 @@ impl Canvas {
     /// Where a cell's middle is drawn, in a canvas whose corner is at `origin`.
     #[cfg(test)]
     pub(in crate::gui) fn screen_of(&self, origin: Pos2, node: Node) -> Pos2 {
-        self.to_screen(origin, self.centre_of(node))
+        on_screen(self.view, origin, self.centre_of(node))
     }
 
     /// Where a cell's corners are drawn, as a highlight follows them.
@@ -90,7 +62,7 @@ impl Canvas {
     pub(in crate::gui) fn screen_corners(&self, origin: Pos2, node: Node) -> Vec<Pos2> {
         let index = node.row * self.maze.cols() + node.col;
         let corners = self.thin.as_ref().map_or(&self.shapes[index], |thin| &thin.outlines[index]);
-        corners.iter().map(|&corner| self.to_screen(origin, corner)).collect()
+        corners.iter().map(|&corner| on_screen(self.view, origin, corner)).collect()
     }
 
     /// How far from a cell's middle the cells next to it reach on screen, in points.

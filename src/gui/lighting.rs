@@ -547,6 +547,8 @@ impl Lit<'_> {
     }
 
     /// Whether an effect around the lit cell, or a ripple, reaches the cell centred at `centre`.
+    /// Asked of every cell of a lit frame: left as a call, such a frame takes half as long again.
+    #[inline]
     pub(super) fn touches(&self, centre: Point) -> bool {
         if self.distance(centre) <= self.effects.reach(&self.sizes) {
             return true;

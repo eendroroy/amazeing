@@ -25,6 +25,7 @@ mod paint;
 mod pins;
 mod run;
 mod run_state;
+mod scene;
 mod show;
 mod snake;
 #[cfg(test)]
@@ -34,6 +35,7 @@ use cache::{Bars, MeshCache, Painted, Span};
 pub(super) use paint::contrast;
 use paint::*;
 use run::Run;
+use scene::{Scene, on_screen};
 
 /// Scroll distance to zoom factor.
 const SCROLL_ZOOM: f32 = 0.002;
@@ -233,20 +235,44 @@ impl Canvas {
         }
     }
 
+    /// The canvas as it is now, shown in `area`; anywhere will do to ask how cells look.
+    fn scene(&self, area: Rect) -> Scene<'_> {
+        Scene {
+            maze: &self.maze,
+            marks: &self.marks,
+            polygons: &self.polygons,
+            shapes: &self.shapes,
+            centres: &self.centres,
+            thin: self.thin.as_ref(),
+            scheme: &self.scheme,
+            run: &self.run,
+            glide: self.glide.as_ref(),
+            halo: &self.halo.0,
+            size: self.size,
+            cell_size: self.cell_size,
+            seam: self.seam,
+            view: self.view,
+            area,
+            floor: self.floor(),
+            dim: self.dim,
+            walls_only: self.walls_only,
+        }
+    }
+
+    /// Lets `draw` use what is kept between frames beside the scene in `area`.
+    fn with_cache<T>(&mut self, area: Rect, draw: impl FnOnce(&Scene, &mut MeshCache) -> T) -> T {
+        let mut cache = std::mem::take(&mut self.cache);
+        let drawn = draw(&self.scene(area), &mut cache);
+        self.cache = cache;
+        drawn
+    }
+
     /// Changes rendering without changing maze cells or editing history.
     pub(super) fn set_walls_only(&mut self, on: bool) {
         if self.walls_only != on {
             self.walls_only = on;
             self.cache.cells_changed();
             self.cache.walls_changed();
-        }
-    }
-
-    fn surface_fill(&self, index: usize) -> Color32 {
-        if self.walls_only {
-            mix(color(self.scheme.color_bg), self.fill_of(index), f32::from(WALL_ONLY_TINT) / 255.0)
-        } else {
-            self.fill_of(index)
         }
     }
 
@@ -270,15 +296,6 @@ impl Canvas {
         self.cache.walls_changed();
     }
 
-    /// Whether a cell shows as a passage when walls are thin: open ground, or any cell a
-    /// highlight has opened up, as the cells a generator carves are.
-    fn passage(&self, index: usize) -> bool {
-        match self.marks[index] {
-            None => self.maze.data[index / self.maze.cols()][index % self.maze.cols()] == OPEN,
-            Some(mark) => mark != Mark::Block,
-        }
-    }
-
     /// Finds the walls again around `cells` and their neighbours.
     fn refresh_walls(&mut self, cells: impl IntoIterator<Item = usize>) {
         let Some(mut thin) = self.thin.take() else {
@@ -292,7 +309,8 @@ impl Canvas {
         changed.dedup();
         let cols = self.maze.cols();
         let drawn = |cell: usize| matches!(self.maze.data[cell / cols][cell % cols], OPEN | BLOCK);
-        let covers = |cell: usize| drawn(cell) && self.passage(cell);
+        let scene = self.scene(Rect::ZERO);
+        let covers = |cell: usize| drawn(cell) && scene.passage(cell);
         let mut moved = false;
         for cell in changed {
             let walls = if covers(cell) {

@@ -6,11 +6,11 @@ use crate::util::edges;
 /// Parts further apart than this many cells jump rather than slide.
 const JUMP: f32 = 1.6;
 
-impl Canvas {
+impl Scene<'_> {
     /// The snake and its food a point bigger than their cells, drawn over their neighbours: the body, then the food,
     /// then the head on top; each from its cell as drawn, so the effects still show.
-    pub(super) fn draw_snake(&self, painter: &egui::Painter, mesh: &Mesh, origin: Pos2) {
-        let (Some(world), Some(shown)) = (self.cache.world(), self.cache.shown()) else {
+    pub(super) fn draw_snake(&self, cache: &MeshCache, painter: &egui::Painter, mesh: &Mesh) {
+        let (Some(world), Some(shown)) = (cache.world(), cache.shown()) else {
             return;
         };
         let gliding = self.glide.is_some();
@@ -51,8 +51,8 @@ impl Canvas {
             let moved: Vec<Pos2> = points.iter().map(|&p| centre + (p - centre) * factor).collect();
             painter.add(Shape::convex_polygon(moved, cell[0].color, egui::Stroke::NONE));
         }
-        if let Some(glide) = &self.glide {
-            self.draw_glide(painter, glide, origin);
+        if let Some(glide) = self.glide {
+            self.draw_glide(painter, glide);
         }
     }
 
@@ -60,12 +60,12 @@ impl Canvas {
     /// where it was to where it is, and the body bends only at the cells it passes through, so it never cuts a
     /// corner or wobbles. The head's colour turns to the body's along it, thinning to the tail; parts that jump,
     /// across a wrapped edge or a shortcut, do not slide.
-    pub(super) fn draw_glide(&self, painter: &egui::Painter, glide: &Glide, origin: Pos2) {
+    pub(super) fn draw_glide(&self, painter: &egui::Painter, glide: &Glide) {
         let size = self.cell_size * self.view.scale;
         let jump = size * JUMP;
-        let centre = |node: &Node| self.part_at(node, origin);
-        let points = self.glide_points(glide, origin);
-        self.draw_food(painter, origin);
+        let centre = |node: &Node| self.part_at(node);
+        let points = self.glide_points(glide);
+        self.draw_food(painter);
         let last = glide.body.len().saturating_sub(1).max(1) as f32;
         let (head, body, tail) =
             (self.scheme.color_snake_head, self.scheme.color_snake_body, self.scheme.color_snake_tail);
@@ -120,16 +120,16 @@ impl Canvas {
     }
 
     /// Where a body part's cell is on screen.
-    fn part_at(&self, node: &Node, origin: Pos2) -> Option<Pos2> {
+    fn part_at(&self, node: &Node) -> Option<Pos2> {
         let at = self.centres.get(node.row * self.maze.cols() + node.col)?;
-        Some(self.to_screen(origin, *at))
+        Some(self.to_screen(*at))
     }
 
     /// The track of the body from the head back: each point with how far down the body it is, in parts; none where
     /// the body breaks.
-    fn glide_points(&self, glide: &Glide, origin: Pos2) -> Vec<Option<(Pos2, f32)>> {
+    fn glide_points(&self, glide: &Glide) -> Vec<Option<(Pos2, f32)>> {
         let jump = self.cell_size * self.view.scale * JUMP;
-        let centre = |node: &Node| self.part_at(node, origin);
+        let centre = |node: &Node| self.part_at(node);
         let t = glide.along.clamp(0.0, 1.0);
         let mut points: Vec<Option<(Pos2, f32)>> = vec![];
         for (at, node) in glide.body.iter().enumerate() {
@@ -153,13 +153,13 @@ impl Canvas {
     }
 
     /// The food as round pieces, with a shine, out-of-reach food faded as on its cell.
-    fn draw_food(&self, painter: &egui::Painter, origin: Pos2) {
+    fn draw_food(&self, painter: &egui::Painter) {
         let size = self.cell_size * self.view.scale;
         for (index, mark) in self.marks.iter().enumerate() {
             let Some(mark @ Mark::Food(_)) = *mark else { continue };
             let Some(&at) = self.centres.get(index) else { continue };
-            let (at, r) = (self.to_screen(origin, at), size * 0.52);
-            let paint = fill(&self.scheme, OPEN, Some(mark));
+            let (at, r) = (self.to_screen(at), size * 0.52);
+            let paint = fill(self.scheme, OPEN, Some(mark));
             painter.circle_filled(at, r, paint);
             painter.circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, mix(paint, Color32::WHITE, 0.55));
         }
@@ -176,7 +176,9 @@ impl Canvas {
             );
         }
     }
+}
 
+impl Canvas {
     /// Draws the snake gliding, or on its cells when given none; the cells it is on are recoloured when that changes.
     pub(in crate::gui) fn set_glide(&mut self, glide: Option<Glide>) {
         let changed = self.glide.is_some() != glide.is_some();

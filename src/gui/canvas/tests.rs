@@ -339,7 +339,7 @@ fn thin_walls_follow_carved_cells() {
     assert_eq!(walls(&canvas, 2, 2), 4);
     canvas.apply(&[(canvas.node(2, 3).unwrap(), Mark::Open)]);
     assert_eq!((walls(&canvas, 2, 2), walls(&canvas, 2, 3)), (3, 3));
-    assert_eq!(canvas.fills()[0], color(scheme.color_bg));
+    assert_eq!(canvas.colours()[0], color(scheme.color_bg));
 
     let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
     canvas.set_thin(true);
@@ -374,11 +374,11 @@ fn open_terrain_has_its_own_colour_and_shows_through_marks() {
     let mut canvas = Canvas::new(Maze::new(UnitShape::Square, 1, 3, OPEN), &scheme);
     canvas.set_terrain((0, 1), Terrain::Mud);
     canvas.set_terrain((0, 2), Terrain::Water);
-    let fills = canvas.fills();
+    let fills = canvas.colours();
     assert_eq!(fills, [color(scheme.color_open), color(scheme.color_mud), color(scheme.color_water)]);
     let path = [0, 1, 2].map(|col| (canvas.node(0, col).unwrap(), Mark::Path));
     canvas.apply(&path);
-    let [plain, mud, water] = canvas.fills()[..] else { unreachable!() };
+    let [plain, mud, water] = canvas.colours()[..] else { unreachable!() };
     // Plain ground takes the mark; mud and water mix theirs in, and stay apart.
     assert_eq!(plain, color(scheme.color_path));
     assert!(mud != plain && water != plain && mud != water);
@@ -488,7 +488,7 @@ fn effects_cover_the_same_share_of_the_canvas_at_any_cell_count() {
         .map(|side| {
             let canvas = lit_square(side);
             let lit = canvas.lit(&effects, light_at(&canvas, side), vec2(600.0, 600.0));
-            canvas.in_reach(&lit).count() as f32 / (side * side) as f32
+            canvas.in_reach(&lit).len() as f32 / (side * side) as f32
         })
         .collect();
     assert!((shares[0] - shares[1]).abs() < 0.08, "share of cells in reach: {shares:?}");
@@ -501,11 +501,11 @@ fn zooming_keeps_the_effects_size_on_screen() {
     let mut canvas = lit_square(30);
     let light = light_at(&canvas, 30);
     let before = canvas.lit(&effects, light, vec2(600.0, 600.0));
-    let (screen, cells) = (before.reach() * before.scale, canvas.in_reach(&before).count());
+    let (screen, cells) = (before.reach() * before.scale, canvas.in_reach(&before).len());
     canvas.view.scale *= 2.0;
     let after = canvas.lit(&effects, light, vec2(600.0, 600.0));
     assert!((after.reach() * after.scale - screen).abs() < 1e-3, "the same size on screen");
-    assert!(canvas.in_reach(&after).count() < cells / 2, "fewer, larger cells inside it");
+    assert!(canvas.in_reach(&after).len() < cells / 2, "fewer, larger cells inside it");
 }
 
 #[test]
@@ -515,7 +515,7 @@ fn only_cells_in_reach_are_drawn_again() {
     let plain = canvas.mesh(whole(Pos2::ZERO));
     let lit = canvas.lit(&effects, light_at(&canvas, 40), vec2(600.0, 600.0));
     assert!(lit.bends);
-    let reached: std::collections::HashSet<usize> = canvas.in_reach(&lit).collect();
+    let reached: std::collections::HashSet<usize> = canvas.in_reach(&lit).into_iter().collect();
     let drawn = canvas.lit_mesh(whole(Pos2::ZERO), &lit);
     let world = canvas.cache.world().unwrap();
     for (index, &(start, count)) in world.cells.iter().enumerate() {
@@ -532,7 +532,7 @@ fn too_many_cells_in_reach_keep_cells_still() {
     let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Ripple], 2.0);
     let canvas = lit_square(400);
     let lit = canvas.lit(&effects, light_at(&canvas, 400), vec2(600.0, 600.0));
-    assert!(canvas.in_reach(&lit).count() > MOST_BENT_CELLS);
+    assert!(canvas.in_reach(&lit).len() > MOST_BENT_CELLS);
     assert!(!lit.bends, "only colours change");
 }
 
@@ -978,7 +978,7 @@ fn effects_cover_the_same_share_of_the_canvas_on_every_shape() {
                 // Cells in reach as a share of the canvas: each covers the maze's area on
                 // screen over the cells drawn.
                 let on_screen = canvas.size.x * canvas.size.y * canvas.view.scale.powi(2);
-                canvas.in_reach(&lit).count() as f32 / drawn as f32 * on_screen / (600.0 * 600.0)
+                canvas.in_reach(&lit).len() as f32 / drawn as f32 * on_screen / (600.0 * 600.0)
             })
             .collect();
         assert!((shares[0] - shares[1]).abs() < 0.1, "{shape:?}: {shares:?}");
@@ -1139,7 +1139,7 @@ fn the_light_and_the_ripples_cross_joined_edges() {
             at: canvas.centres[cell],
             age: 0.5,
         }];
-        canvas.in_reach(&lit).collect()
+        canvas.in_reach(&lit).into_iter().collect()
     };
     for shape in [UnitShape::Square, UnitShape::Hexagon] {
         // In a corner, and in the middle, moved by half the grid both ways.
@@ -1353,4 +1353,93 @@ fn overlays_follow_the_cells_and_the_maze() {
     canvas.set_cell((stair.row, stair.col), BLOCK);
     let [_, fewer, _] = assert_overlays_fresh(&mut canvas);
     assert!(fewer < stairs, "{fewer} of {stairs}");
+}
+
+/// The shapes painted for one frame, in order.
+fn painted(canvas: &mut Canvas, options: &View) -> Vec<Shape> {
+    let mut output = egui::Context::default().run_ui(egui::RawInput::default(), |ui| {
+        canvas.with_cache(whole(Pos2::ZERO), |scene, cache| draw::paint(scene, cache, ui.painter(), options));
+    });
+    output.textures_delta.clear();
+    output.shapes.into_iter().map(|clipped| clipped.shape).collect()
+}
+
+#[test]
+fn a_frame_paints_its_layers_in_order_and_the_next_reuses_its_meshes() {
+    let mut maze = crate::engine::wrapped_blank(UnitShape::Square, 8, 8, crate::maze::Wrap::Both, 1.0).unwrap();
+    maze.data.iter_mut().flatten().for_each(|cell| *cell = OPEN);
+    maze.data[4][4] = BLOCK;
+    let mut canvas = Canvas::new(maze, &ColorScheme::default());
+    canvas.set_thin(true);
+    let options = View { perimeter: true, ..view() };
+    let meshes = |shapes: &[Shape]| -> Vec<Arc<Mesh>> {
+        shapes
+            .iter()
+            .filter_map(|shape| if let Shape::Mesh(mesh) = shape { Some(mesh.clone()) } else { None })
+            .collect()
+    };
+    let first = painted(&mut canvas, &options);
+    assert!(matches!(first[..3], [Shape::Rect(_), Shape::Mesh(_), Shape::Mesh(_)]), "background, cells, walls");
+    assert!(matches!(first[3], Shape::LineSegment { .. }), "then the seam marks");
+    assert!(matches!(first.last(), Some(Shape::Rect(_))), "and the perimeter on top");
+    let (cells, walls) =
+        (canvas.mesh(whole(Pos2::ZERO)), canvas.walls_shape(whole(Pos2::ZERO), view().wall_width, None));
+    let second = painted(&mut canvas, &options);
+    for drawn in [meshes(&first), meshes(&second)] {
+        assert!(Arc::ptr_eq(&drawn[0], &cells) && Arc::ptr_eq(&drawn[1], walls.as_ref().unwrap()));
+    }
+    let bare = View { seam_marks: false, ..view() };
+    assert_eq!(painted(&mut canvas, &bare).len(), 3, "only what is asked for");
+}
+
+/// Short ways to ask a canvas's scene, for the tests that change the canvas between frames.
+impl Canvas {
+    fn at_origin(&self, size: Vec2) -> Scene<'_> {
+        self.scene(Rect::from_min_size(Pos2::ZERO, size))
+    }
+
+    fn mesh(&mut self, area: Rect) -> Arc<Mesh> {
+        self.with_cache(area, |scene, cache| scene.mesh(cache))
+    }
+
+    fn lit<'a>(&self, effects: &'a EffectOptions, light: Light, size: Vec2) -> Lit<'a> {
+        self.at_origin(size).lit(effects, light, self.cache.world())
+    }
+
+    fn lit_mesh(&mut self, area: Rect, lit: &Lit) -> Arc<Mesh> {
+        self.refresh_effects(lit.effects);
+        self.with_cache(area, |scene, cache| scene.lit_mesh(cache, lit))
+    }
+
+    fn walls_shape(&mut self, area: Rect, width: f32, lit: Option<&Lit>) -> Option<Arc<Mesh>> {
+        self.with_cache(area, |scene, cache| scene.walls(cache, width, lit))
+    }
+
+    fn build_walls(&self, area: Rect, width: f32, lit: Option<&Lit>) -> Mesh {
+        self.scene(area).build_walls(width, lit, self.cache.world())
+    }
+
+    fn build_mesh(&self, place: impl Fn(Point) -> Pos2) -> Painted {
+        self.at_origin(Vec2::ZERO).build_mesh(place)
+    }
+
+    fn in_reach(&self, lit: &Lit) -> Vec<usize> {
+        self.at_origin(Vec2::ZERO).in_reach(lit, self.cache.world()).collect()
+    }
+
+    fn run_look(&self, index: usize, lit: &Lit) -> (Option<Color32>, f32, f32) {
+        self.at_origin(Vec2::ZERO).run_look(index, lit)
+    }
+
+    fn fill_of(&self, index: usize) -> Color32 {
+        self.at_origin(Vec2::ZERO).fill_of(index)
+    }
+
+    fn surface_fill(&self, index: usize) -> Color32 {
+        self.at_origin(Vec2::ZERO).surface_fill(index)
+    }
+
+    fn to_screen(&self, origin: Pos2, point: Point) -> Pos2 {
+        on_screen(self.view, origin, point)
+    }
 }

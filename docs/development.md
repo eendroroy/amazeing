@@ -55,10 +55,11 @@ presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs
 `share_link.rs` (links that carry a code, solver and theme). Tests are in `tests.rs`. Larger parts are folders split the same way:
 
 - `canvas/`: `mod.rs` (state, walls), `layout.rs` (cells to screen, floors, zoom, hit-testing), `marks.rs` (marks and
-  fills), `cache.rs` (the meshes and overlays kept between frames, and the only ways to drop them), `run.rs` (what the
-  effects remember of a run: clocks, pulses, flow; no egui drawing), `run_state.rs` (the canvas's side of it), `show.rs`
-  (a frame: input, pan, zoom, swipes, drawing order), `snake.rs`, `pins.rs`, `draw.rs` (meshes and
-  walls), `paint.rs` (colours and mesh pieces) and `tests.rs`.
+  repainting), `scene.rs` (a frame as a value: how each cell looks and the meshes made from it; testable without a
+  canvas), `cache.rs` (the meshes and overlays kept between frames, and the only ways to drop them), `draw.rs`
+  (`paint`: a scene's layers, in order), `run.rs` (what the effects remember of a run: clocks, pulses, flow; no egui
+  drawing), `run_state.rs` (the canvas's side of it), `show.rs` (a frame: input, pan, zoom, swipes, strokes),
+  `snake.rs`, `pins.rs`, `paint.rs` (colours and mesh pieces) and `tests.rs`.
 - `session/`: `mod.rs` (state and queries), `build.rs`, `solve.rs`, `run.rs` (a watched run over time), `edit.rs`
   (drawing by hand, undo) and `tests.rs`.
 - `recorder/`: `mod.rs` (settings and the recording's phases), `capture.rs` (area, picture, border, buttons),

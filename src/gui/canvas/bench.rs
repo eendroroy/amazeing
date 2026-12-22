@@ -111,10 +111,14 @@ impl Frames {
             fade: 1.0,
             breath: 1.0,
         };
-        let lit = self.canvas.lit(&effects, light, self.area.size());
-        let mesh = self.canvas.lit_mesh(self.area, &lit);
-        let walls = self.canvas.walls_shape(self.area, self.width, Some(&lit));
-        mesh.vertices.len() + walls.map_or(0, |walls| walls.vertices.len())
+        let width = self.width;
+        self.canvas.refresh_effects(&effects);
+        self.canvas.with_cache(self.area, |scene, cache| {
+            let lit = scene.lit(&effects, light, cache.world());
+            let mesh = scene.lit_mesh(cache, &lit);
+            let walls = scene.walls(cache, width, Some(&lit));
+            mesh.vertices.len() + walls.map_or(0, |walls| walls.vertices.len())
+        })
     }
 
     /// Moves the view `by` points and draws the bridges, stairs and stubs over the maze; the shapes drawn.
@@ -123,9 +127,11 @@ impl Frames {
         let (canvas, area) = (&mut self.canvas, self.area);
         let output = self.ctx.run_ui(egui::RawInput::default(), |ui| {
             let painter = ui.painter().with_clip_rect(area);
-            canvas.draw_bridges(&painter, area.min);
-            canvas.draw_stairs(&painter, area.min);
-            canvas.draw_seam_stubs(&painter, area.min);
+            canvas.with_cache(area, |scene, cache| {
+                scene.draw_bridges(cache, &painter);
+                scene.draw_stairs(cache, &painter);
+                scene.draw_seam_stubs(cache, &painter);
+            });
         });
         output.shapes.len()
     }
@@ -138,8 +144,11 @@ impl Frames {
     }
 
     fn draw(&mut self) -> usize {
-        let mesh = self.canvas.mesh(self.area);
-        let walls = self.canvas.walls_shape(self.area, self.width, None);
-        mesh.vertices.len() + walls.map_or(0, |walls| walls.vertices.len())
+        let width = self.width;
+        self.canvas.with_cache(self.area, |scene, cache| {
+            let mesh = scene.mesh(cache);
+            let walls = scene.walls(cache, width, None);
+            mesh.vertices.len() + walls.map_or(0, |walls| walls.vertices.len())
+        })
     }
 }

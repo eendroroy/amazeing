@@ -24,7 +24,8 @@ impl Canvas {
 
     /// Every cell's colour as drawn now, before the effects.
     pub(in crate::gui) fn colours(&self) -> Vec<Color32> {
-        (0..self.marks.len()).map(|index| self.fill_of(index)).collect()
+        let scene = self.scene(Rect::ZERO);
+        (0..self.marks.len()).map(|index| scene.fill_of(index)).collect()
     }
 
     /// Turns the cells from the colours `before` to their own over a second, as a watched build ends.
@@ -115,6 +116,13 @@ impl Canvas {
     /// Moves the flow band on by `seconds` at `speed` route cells a second.
     pub(in crate::gui) fn advance_flow(&mut self, seconds: f32, speed: f32) {
         self.run.advance_flow(seconds, speed);
+    }
+
+    /// Works out what `effects` need of the marks before a lit frame.
+    pub(super) fn refresh_effects(&mut self, effects: &EffectOptions) {
+        if effects.along().frontier {
+            self.run.refresh_frontier(&self.maze, &self.marks);
+        }
     }
 
     /// Whether something drawn moves on its own while the run is paused, with `effects` at

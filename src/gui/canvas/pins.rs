@@ -46,7 +46,7 @@ impl Canvas {
         for &(node, pin) in pins {
             let index = node.row * self.maze.cols() + node.col;
             if self.room(node) * PIN_SHARE >= PIN_RADIUS + PIN_OUTLINE {
-                let at = self.to_screen(origin, self.centre_of(node));
+                let at = on_screen(self.view, origin, self.centre_of(node));
                 self.draw_pin(painter, at, pin, PIN_RADIUS, edge);
             } else {
                 self.draw_highlight(painter, origin, index, pin, edge, time);
@@ -57,7 +57,7 @@ impl Canvas {
                     .find(|&&(n, p, _)| (n, p) == (node, pin))
                     .map(|&(_, _, since)| since);
                 if let Some(age) = since.map(|since| time - since).filter(|&age| age < FLASH_TIME) {
-                    let at = self.to_screen(origin, self.centre_of(node));
+                    let at = on_screen(self.view, origin, self.centre_of(node));
                     let settle = self.neighbours_reach(node) + RING_GAP;
                     draw_flash(painter, at, self.pin_color(pin), edge, settle, (age / FLASH_TIME) as f32);
                 }
@@ -110,7 +110,7 @@ impl Canvas {
     ) {
         let paint = self.pin_color(pin);
         let corners = self.thin.as_ref().map_or(&self.shapes[index], |thin| &thin.outlines[index]);
-        let points: Vec<Pos2> = corners.iter().map(|&corner| self.to_screen(origin, corner)).collect();
+        let points: Vec<Pos2> = corners.iter().map(|&corner| on_screen(self.view, origin, corner)).collect();
         let mut mesh = Mesh::default();
         let light = shade(paint, &self.scheme);
         mesh.vertices.extend(points.iter().map(|&pos| epaint::Vertex {
@@ -118,7 +118,7 @@ impl Canvas {
             uv: epaint::WHITE_UV,
             color: light,
         }));
-        triangulate(self.is_ring_cell(index), 0, corners, &mut mesh.indices);
+        triangulate(self.scene(Rect::ZERO).is_ring_cell(index), 0, corners, &mut mesh.indices);
         painter.add(Shape::mesh(mesh));
         let phase = (time / SHIFT_PERIOD * std::f64::consts::TAU).sin() * 0.5 + 0.5;
         let border = mix(paint, edge, phase as f32);

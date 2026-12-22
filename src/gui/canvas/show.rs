@@ -32,87 +32,6 @@ impl Canvas {
         said
     }
 
-    /// A faint outline for each uncarved unit of a draft grid.
-    pub(super) fn draw_draft_units(&self, painter: &egui::Painter, origin: Pos2) {
-        let background = color(self.scheme.color_bg);
-        let stroke = Stroke::new(1.0, mix(background, color(self.scheme.color_block), 0.28));
-        for (index, polygon) in self.shapes.iter().enumerate() {
-            if self.maze.data[index / self.maze.cols()][index % self.maze.cols()] != BLOCK || polygon.len() < 3 {
-                continue;
-            }
-            let corners = polygon.iter().map(|&point| self.to_screen(origin, point)).collect();
-            painter.add(Shape::closed_line(corners, stroke));
-        }
-    }
-
-    /// Covers every floor but the one shown, and lays the open cells of the floor below it in
-    /// the stack faintly over it.
-    pub(super) fn draw_floor(&self, painter: &egui::Painter, area: Rect, floor: usize, width: f32) {
-        let origin = area.min;
-        let focus = self.focus();
-        let shown = Rect::from_min_max(
-            self.to_screen(origin, (focus.min.x, focus.min.y)),
-            self.to_screen(origin, (focus.max.x, focus.max.y)),
-        );
-        let background = color(self.scheme.color_bg);
-        painter.rect_filled(Rect::from_min_max(area.min, egui::pos2(area.max.x, shown.min.y)), 0.0, background);
-        painter.rect_filled(Rect::from_min_max(egui::pos2(area.min.x, shown.max.y), area.max), 0.0, background);
-        painter.rect_filled(
-            Rect::from_min_max(egui::pos2(area.min.x, shown.min.y), egui::pos2(shown.min.x, shown.max.y)),
-            0.0,
-            background,
-        );
-        painter.rect_filled(
-            Rect::from_min_max(egui::pos2(shown.max.x, shown.min.y), egui::pos2(area.max.x, shown.max.y)),
-            0.0,
-            background,
-        );
-        let Some(below) = floor.checked_sub(1) else { return };
-        let cols = self.maze.cols();
-        let rows = self.maze.floor_rows(below);
-        if rows.len() * cols > GHOST_CELLS {
-            return;
-        }
-        let step = self.floor_step();
-        let ghost = color(self.scheme.color_open).gamma_multiply(GHOST_ALPHA);
-        let mut mesh = Mesh::default();
-        for row in rows {
-            for col in 0..cols {
-                if self.maze.data[row][col] != OPEN {
-                    continue;
-                }
-                if self.walls_only {
-                    if let Some(thin) = &self.thin {
-                        let index = row * cols + col;
-                        let stroke = egui::Stroke::new(
-                            (width * self.view.scale).max(1.0),
-                            self.fill_of(index).gamma_multiply(GHOST_ALPHA),
-                        );
-                        for &(a, b) in &thin.walls[index] {
-                            painter.with_clip_rect(shown.intersect(area)).line_segment(
-                                [
-                                    self.to_screen(origin, (a.0 + step.x, a.1 + step.y)),
-                                    self.to_screen(origin, (b.0 + step.x, b.1 + step.y)),
-                                ],
-                                stroke,
-                            );
-                        }
-                    }
-                    continue;
-                }
-                let corners = &self.shapes[row * cols + col];
-                let first = mesh.vertices.len() as u32;
-                for &(x, y) in corners {
-                    mesh.colored_vertex(self.to_screen(origin, (x + step.x, y + step.y)), ghost);
-                }
-                for corner in 1..corners.len().saturating_sub(1) as u32 {
-                    mesh.add_triangle(first, first + corner, first + corner + 1);
-                }
-            }
-        }
-        painter.with_clip_rect(shown.intersect(area)).add(Shape::mesh(mesh));
-    }
-
     /// Draws the maze into the remaining space, handling pan, zoom and painting.
     pub(in crate::gui) fn show(&mut self, ui: &mut egui::Ui, options: &View) -> Pointed {
         self.set_walls_only(options.walls_only);
@@ -121,7 +40,7 @@ impl Canvas {
         let described = self.describe(&options.pins);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &described));
         // No room at all unless a video is being framed.
-        let focus = self.focus();
+        let focus = self.scene(area).focus();
         let mut fitted = match options.margin {
             Some(margin) => Viewport::fit_with_margin(focus.size(), area.size(), margin),
             None => Viewport::fit(focus.size(), area.size()),
@@ -134,7 +53,10 @@ impl Canvas {
         let (touching, swiped) = self.navigate(ui, &response, area, fitted.scale, options);
         let pointer = response.hover_pos();
         let painter = ui.painter_at(area);
-        self.paint_layers(&painter, area, options);
+        if options.light.is_some() {
+            self.refresh_effects(&options.effects);
+        }
+        self.with_cache(area, |scene, cache| draw::paint(scene, cache, &painter, options));
         let time = ui.input(|input| input.time);
         self.note_ends(&options.pins, time);
         if self.draw_pins(&painter, area.min, &options.pins, time) {
@@ -201,42 +123,6 @@ impl Canvas {
         (touching, swiped)
     }
 
-    /// The maze and everything over it but the pins, in order.
-    fn paint_layers(&mut self, painter: &egui::Painter, area: Rect, options: &View) {
-        painter.rect_filled(area, 0.0, color(self.scheme.color_bg));
-        let lit = options.light.map(|light| self.lit(&options.effects, light, area.size()));
-        let mesh = match &lit {
-            Some(lit) => self.lit_mesh(area, lit),
-            None => self.mesh(area),
-        };
-        painter.add(Shape::Mesh(mesh.clone()));
-        if options.walls_only && options.draft {
-            self.draw_draft_units(painter, area.min);
-        }
-        self.draw_snake(painter, &mesh, area.min);
-        if let Some(walls) = self.walls_shape(area, options.wall_width, lit.as_ref()) {
-            painter.add(Shape::Mesh(walls));
-        }
-        self.draw_bridges(painter, area.min);
-        self.draw_stairs(painter, area.min);
-        if let Some(floor) = self.floor() {
-            self.draw_floor(painter, area, floor, options.wall_width);
-        }
-        if options.seam_marks {
-            self.draw_seam_stubs(painter, area.min);
-        }
-        if options.perimeter {
-            let inset = Vec2::splat(perimeter_inset(1.0));
-            let corner = |world: Vec2| area.min + self.view.offset + world * self.view.scale;
-            painter.rect_stroke(
-                Rect::from_min_max(corner(inset), corner(self.size - inset)),
-                0.0,
-                Stroke::new(1.0, color(self.scheme.color_perimeter)),
-                StrokeKind::Middle,
-            );
-        }
-    }
-
     /// A step each time a one-finger drag has crossed a cell, at least [`SWIPE_LEAST`] points, the way it went.
     pub(super) fn swiped(&mut self, response: &egui::Response) -> Vec<f32> {
         if response.drag_started() || !response.dragged() {
@@ -254,5 +140,35 @@ impl Canvas {
             self.swipe -= way * step;
         }
         steps
+    }
+
+    pub(super) fn cell_under(&self, area: Rect, pointer: Pos2) -> Option<(usize, usize)> {
+        self.cell_at(self.view.to_world(pointer - area.min))
+    }
+
+    /// Cells crossed since the last frame while the primary button is held.
+    pub(super) fn paint_stroke(
+        &mut self,
+        ui: &egui::Ui,
+        response: &egui::Response,
+        area: Rect,
+        painting: bool,
+    ) -> (Vec<(usize, usize)>, bool) {
+        let down = painting && response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down());
+        let Some(now) = response.interact_pointer_pos().filter(|_| down) else {
+            // A press and release within one frame arrives only as a click.
+            if painting && response.clicked() && self.stroke.is_none() {
+                let cell = response.interact_pointer_pos().and_then(|p| self.cell_under(area, p));
+                return (cell.into_iter().collect(), true);
+            }
+            return (vec![], self.stroke.take().is_some());
+        };
+        let from = self.stroke.replace(now).unwrap_or(now);
+        let samples = (from.distance(now) / STROKE_SPACING).ceil().max(1.0) as usize;
+        let mut cells: Vec<_> = (1..=samples)
+            .filter_map(|i| self.cell_under(area, from.lerp(now, i as f32 / samples as f32)))
+            .collect();
+        cells.dedup();
+        (cells, false)
     }
 }
