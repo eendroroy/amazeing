@@ -42,7 +42,7 @@ Security problems go through the [security policy](SECURITY.md), not a public is
 ### What a change brings with it
 
 - **Tests** for new behaviour. Panels, menus and the canvas can be tested without a window through
-  `src/gui/frames.rs`.
+  `src/gui/frames/`.
 - **Docs** that match: the [app guide](docs/gui.md), the [command line guide](docs/cli.md) or
   [Algorithms](docs/algorithms.md). The algorithm tables and the README's lists and counts are checked against the
   catalog, so a test fails while they disagree.

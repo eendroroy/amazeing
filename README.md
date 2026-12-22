@@ -33,7 +33,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Make mazes** with 31 generators on 25 cell shapes, from squares and hexagons to circles, Voronoi cells, and
   the aperiodic Penrose and Ammann–Beenker tilings. The same seed always makes the same maze.
 - **Solve them** with 27 solvers, from simple wall followers to A* with smart heuristics, and see the route at once.
-- **Play them yourself**: walk from start to goal by keys, clicks or taps, with hints, fog and a best score per maze.
+- **Play them yourself**: walk from start to goal by keys, clicks, taps or swipes, with hints, fog and a best score per maze.
 - **Rate the difficulty** of a maze, or ask for an Easy, Medium, Hard or Expert one.
 - **Wrap the grid** into a cylinder or a torus: passages leave one edge and come back at the other.
 - **Weave** square and hexagon mazes: passages cross over and under each other on bridges.
@@ -43,6 +43,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Export** SVG and PNG pictures and animated GIFs of solves, races and generations.
 - **Record videos**: turn on **Record** and every watched run is saved as an MP4, ready for YouTube, in HD or 4K.
 - **Share a maze as one line**: its maze code makes the same maze again anywhere.
+- **Share a maze as a link**: it opens in the browser, with your solver and theme.
 - **21 themes** in five groups, night, single hue, high contrast, e-ink and light, all checked for contrast,
   including one safe for red-green colour blindness.
 - **Script it**: generate, solve and draw mazes from the command line, without a window.
@@ -74,7 +75,7 @@ macOS or Windows instead.
 ### Your first maze
 
 1. Click **Generate** on the **Build** tab.
-2. Switch to **Solve**: the route appears.
+2. Switch to the **Solve** tab and click **Solve**: the route appears.
 3. Click **Watch** to see the search, step by step.
 
 ## Usage
@@ -97,6 +98,7 @@ The [app guide](docs/gui.md) covers building, drawing, solving, comparing, the S
 | `amazeing generate` | no | Write a new maze file |
 | `amazeing report` | no | Solve a maze and print statistics |
 | `amazeing export` | no | Draw a maze as SVG, PNG, GIF or a printable PDF |
+| `amazeing list` | no | List the shapes, generators, solvers or themes |
 
 ```sh
 amazeing build --rows 41 --cols 61 --start 0,0 --goal 40,60          # make a maze in the app
