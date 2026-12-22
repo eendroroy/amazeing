@@ -326,12 +326,12 @@ generation brings back the blank grid.
 | Animated GIF of a race of compared solvers | **File ▸ Export ▸ GIF of the race**, while the lanes are shown | The maze's path with a `.gif` extension; lanes side by side in the order of the Solve list, unlabelled |
 | Picture of the canvas | **File ▸ Export ▸ PNG of the view** (`Ctrl`/`Cmd`+`I`) | `maze_<time>_<rows>_<cols>.png` in the current directory |
 
-GIFs draw the effects that show and only change colours: **Light**, **Ripple** (shape ripples drawn as colour),
-**Trail**, **Reveal** and **Flow**, sized from the picture's shorter side. Their time follows the frames, not the clock,
-so the same maze and settings always give the same GIF. With **Flow**, a few frames after the run let the band cross
-each route once; the last frame, held, shows the routes plainly. Thin walls take the light and the ripples, as on the
-canvas. The `export` command draws the same effects with `--effects`. Standalone GIFs omit **Cell transitions**.
-Use the screen recorder to capture the fades.
+GIFs draw the effects that show and only change colours: **Torch**, **Ripple** (drawn as colour), **Trail**,
+**Reveal**, **Flow**, **Frontier** (as colour, without its inset door), **Backtrack** and **Beacon**, sized from the
+picture's shorter side. Their time follows the frames, not the clock, so the same maze and settings always give the
+same GIF. With **Flow**, a few frames after the run let the band cross each route once; the last frame, held, shows the routes plainly. Thin walls take the light and the ripples, as on the
+canvas. The `export` command draws the same effects with `--effects`. GIFs omit **Pop** and
+**Cell transitions**; use the screen recorder to capture them.
 
 **GIF of the generation** makes the maze again from the same blank grid, picks and seed, and ends on the finished
 maze. It draws no effects or filled thin-wall view; **Walls only** follows the changing walls as the maze is made. It is offered for a maze

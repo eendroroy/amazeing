@@ -21,7 +21,6 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - [Shapes](#shapes)
 - [Algorithms](#algorithms)
 - [Themes and effects](#themes-and-effects)
-- [Demo videos](#demo-videos)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
 - [License](#license)
@@ -156,34 +155,12 @@ the high-contrast themes bright sunlight or low vision, and `paper-day` and `lin
 **Colours…** in the **View** panel shows what each colour of a theme means.
 
 While a run plays, effects make the search easier to follow: a **Torch** and **Ripples** around the newest cell,
-**Trail**, **Pop**, **Reveal**, **Flow**, **Frontier** and **Backtrack** along the run, and a **Beacon** around the
-start and goal. Four modes pick them at once: **None**, **Calm** (only the gentle ones), **All** and
-**Custom**. GIF exports draw them too. On a phone the maze takes the screen, settings open over it, and two fingers
-pan and pinch.
+**Trail**, **Cell transitions**, **Pop**, **Reveal**, **Flow**, **Frontier** and **Backtrack** along the run, and a
+**Beacon** around the start and goal. Four modes pick them at once: **None**, **Calm** (only the gentle ones), **All**
+and **Custom**. GIF exports draw all but **Pop** and **Cell transitions**. On a phone the maze takes the screen,
+settings open over it, and two fingers pan and pinch.
 
 See [Themes](docs/themes.md) for every theme and the scheme file format.
-
-## Demo videos
-
-### Generating mazes
-
-| Algorithm | Maze shape | Cell shape | Video |
-|---|---|---|---|
-| DFS | Rectangle | Hexagon | [![DFS on hexagons](https://img.youtube.com/vi/twafvSeVQOs/0.jpg)](https://www.youtube.com/watch?v=twafvSeVQOs) |
-| DFS (several starts) | Rectangle | Square | [![DFS from several starts](https://img.youtube.com/vi/fL93bHyf6-M/0.jpg)](https://www.youtube.com/watch?v=fL93bHyf6-M) |
-| DFS | Rectangle | Square | [![DFS on squares](https://img.youtube.com/vi/iyxUARc2T2g/0.jpg)](https://www.youtube.com/watch?v=iyxUARc2T2g) |
-| BFS | Rectangle | Square | [![BFS on squares](https://img.youtube.com/vi/st8RLTgAuuE/0.jpg)](https://www.youtube.com/watch?v=st8RLTgAuuE) |
-| DFS | Triangle | Hexagon | [![DFS in a triangle](https://img.youtube.com/vi/0c4s49G1RAk/0.jpg)](https://www.youtube.com/watch?v=0c4s49G1RAk) |
-| A* (Manhattan) | Circle | Hexagon | [![A* in a circle](https://img.youtube.com/vi/CZanPMEyYZE/0.jpg)](https://www.youtube.com/shorts/CZanPMEyYZE) |
-
-### Solving mazes
-
-| Algorithm | Maze shape | Cell shape | Video |
-|---|---|---|---|
-| A* (Octile) | Rectangle | Hexagon | [![A* on hexagons](https://img.youtube.com/vi/MRt7X6JGDuo/0.jpg)](https://www.youtube.com/watch?v=MRt7X6JGDuo) |
-| A* (Manhattan) | Rectangle | Square | [![A* on squares](https://img.youtube.com/vi/LkxyikxTX6Y/0.jpg)](https://www.youtube.com/watch?v=LkxyikxTX6Y) |
-| DFS | Rectangle | Square | [![DFS solve](https://img.youtube.com/vi/9F8XRL7lnIU/0.jpg)](https://www.youtube.com/shorts/9F8XRL7lnIU) |
-| BFS | Rectangle | Square | [![BFS solve](https://img.youtube.com/vi/h8q5vi68fz0/0.jpg)](https://www.youtube.com/shorts/h8q5vi68fz0) |
 
 ## Documentation
 
@@ -197,6 +174,7 @@ See [Themes](docs/themes.md) for every theme and the scheme file format.
 | [Browser version](docs/web.md) | Building it and how it differs from the desktop |
 | [Weighted terrain](docs/terrain.md) | How mud and water work |
 | [Sample mazes](docs/mazes.md) | The mazes built into the app |
+| [Demo videos](docs/demos.md) | Mazes being generated and solved, on YouTube |
 | [Specifications](docs/specs/README.md) | Requirements, user journeys and user stories |
 | [Developer guide](docs/development.md) | Code layout, checks, benchmarks, and adding algorithms, themes and samples |
 | [Changelog](CHANGELOG.md) | What changed in each release |

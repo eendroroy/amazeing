@@ -47,6 +47,7 @@ everything else is internal.
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
 | `tools/xtask/` | `xtask` package, helper programs: `check-ci` (the CI checks, run locally: `cargo check-ci`), `theme-colours` (theme colour generator: `cargo colours`) and `tool` (runs an outside tool, installing it if missing) |
+| `web/` | The Trunk page; `trunk build --release --cargo-profile web-release` writes `web/dist` |
 
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
 `frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
@@ -57,9 +58,10 @@ presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs
 - `canvas/`: `mod.rs` (state, walls), `layout.rs` (cells to screen, floors, zoom, hit-testing), `marks.rs` (marks and
   repainting), `scene.rs` (a frame as a value: how each cell looks and the meshes made from it; testable without a
   canvas), `cache.rs` (the meshes and overlays kept between frames, and the only ways to drop them), `draw.rs`
-  (`paint`: a scene's layers, in order), `run.rs` (what the effects remember of a run: clocks, pulses, flow; no egui
-  drawing), `run_state.rs` (the canvas's side of it), `show.rs` (a frame: input, pan, zoom, swipes, strokes),
-  `snake.rs`, `pins.rs`, `paint.rs` (colours and mesh pieces) and `tests.rs`.
+  (`paint`: a scene's layers, in order), `run.rs` (what the effects remember of a run: clocks, pulses, cell fades,
+  flow; no egui drawing), `run_state.rs` (the canvas's side of it), `show.rs` (a frame: input, pan, zoom, swipes, strokes),
+  `snake.rs`, `pins.rs`, `paint.rs` (colours and mesh pieces), `bench.rs` (frames without a window, for the
+  benchmarks) and `tests.rs`.
 - `session/`: `mod.rs` (state and queries), `build.rs`, `solve.rs`, `run.rs` (a watched run over time), `edit.rs`
   (drawing by hand, undo) and `tests.rs`.
 - `recorder/`: `mod.rs` (settings and the recording's phases), `capture.rs` (area, picture, border, buttons),
@@ -93,7 +95,6 @@ ids, key glyphs) stay where they are, and so do the engine's names and descripti
 `App.session` is `None` until a grid or maze is shown, so app code takes it with `let Some(session) = … else`. Tests
 use `app.session()` and `app.session_mut()` (test-only, in `gui/mod.rs`), which fail with a message when no grid is
 shown, rather than `session.as_ref().unwrap()`.
-| `web/` | The Trunk page; `trunk build --release --cargo-profile web-release` writes `web/dist` |
 
 ## Checks
 
@@ -124,8 +125,8 @@ cargo cov                      # lines must stay at 90% or more
   assertions and overflow checks stay on. Do not set `panic = "abort"`: playback relies on `catch_unwind`.
 - Run one test with `cargo test --lib NAME`.
 - `src/gui/frames/` runs whole frames of the app without a window, so panels, menus and the canvas are tested
-  like everything else. `mod.rs` holds the harness (`Window_`, `app`, `solved`); tests sit by topic in `drawing`,
-  `ends`, `runs`, `phone`, `motion` and `forms`.
+  like everything else. `mod.rs` holds the harness (`Window_`, `app`, `solved`); tests sit by topic in `access`,
+  `drawing`, `ends`, `floors`, `forms`, `motion`, `phone` and `runs`.
 
 ### Coverage
 
