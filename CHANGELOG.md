@@ -19,6 +19,8 @@ What changed in each version of Amazeing, newest first.
 
 ### Changed
 
+- **Effects cross joined edges**: on wrapped mazes, the torch's light and the ripples now carry on over a joined edge
+  and come in at the other side, on screen and in GIFs, instead of stopping there.
 - **Quicker solving on wrapped square mazes**: the **Manhattan**, **Euclidean** and **Auto** heuristics now know that
   the joined edges can be a shorter way, so solvers that use them look at fewer cells and still find a cheapest route
   where they promise one. Seeds and maze codes make the same mazes as before.

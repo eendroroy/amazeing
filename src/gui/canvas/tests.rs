@@ -1122,3 +1122,84 @@ fn walls_only_refreshes_colors_and_closed_neighbours() {
             .any(|v| v.color == color(scheme.color_mud))
     );
 }
+
+#[test]
+fn the_light_and_the_ripples_cross_joined_edges() {
+    use crate::maze::Wrap;
+    let effects = EffectOptions::from_args(&[ArgEffect::Torch, ArgEffect::Ripple], 1.0);
+    let side = 40;
+    let reached = |wrap: Wrap, shape: UnitShape, cell: usize| -> std::collections::BTreeSet<usize> {
+        let maze = crate::engine::wrapped_blank(shape, side, side, wrap, 1.0).unwrap();
+        let mut canvas = Canvas::new(maze, &ColorScheme::default());
+        canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
+        let mut light = light_at(&canvas, side);
+        light.cell = canvas.node(cell / side, cell % side).unwrap();
+        let mut lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+        lit.pulses = vec![Pulse {
+            at: canvas.centres[cell],
+            age: 0.5,
+        }];
+        canvas.in_reach(&lit).collect()
+    };
+    for shape in [UnitShape::Square, UnitShape::Hexagon] {
+        // In a corner, and in the middle, moved by half the grid both ways.
+        let (corner, middle) = (0, side / 2 * side + side / 2);
+        let moved: std::collections::BTreeSet<usize> = reached(Wrap::Both, shape, middle)
+            .into_iter()
+            .map(|cell| (cell / side + side / 2) % side * side + (cell % side + side / 2) % side)
+            .collect();
+        assert_eq!(reached(Wrap::Both, shape, corner), moved, "{shape}: as far in a corner as in the middle");
+        let flat = reached(Wrap::None, shape, corner);
+        assert!(flat.len() * 3 < moved.len() && flat.is_subset(&moved), "{shape}: a flat grid ends at its edge");
+        let tube = reached(Wrap::Horizontal, shape, corner);
+        assert!(tube.contains(&(side - 1)) && !tube.contains(&((side - 1) * side)), "{shape}: a tube joins two edges");
+    }
+}
+
+#[test]
+fn a_ring_over_a_joined_edge_pushes_away_from_where_it_started() {
+    let effects = EffectOptions::from_args(&[ArgEffect::Ripple], 1.0);
+    let maze = crate::engine::wrapped_blank(UnitShape::Square, 20, 20, crate::maze::Wrap::Both, 1.0).unwrap();
+    let mut canvas = Canvas::new(maze, &ColorScheme::default());
+    canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
+    let light = light_at(&canvas, 20);
+    let mut lit = canvas.lit(&effects, light, vec2(600.0, 600.0));
+    let mut pushed = |from: usize, cell: usize| {
+        let (at, centre) = (canvas.centres[from], canvas.centres[cell]);
+        // Old enough for its ring to have come just to the cell.
+        lit.pulses = vec![Pulse {
+            at,
+            age: lit.seam.distance(at, centre) * lit.scale / lit.sizes.speed,
+        }];
+        let mut point = [centre];
+        lit.deform(centre, &mut point);
+        (point[0].0 - centre.0, point[0].1 - centre.1)
+    };
+    let (over, inside) = (pushed(5 * 20, 5 * 20 + 18), pushed(5 * 20 + 10, 5 * 20 + 8));
+    assert!(over.0 < 0.0, "left, over the left edge: {over:?}");
+    assert!((over.0 - inside.0).abs() < 1e-3 && (over.1 - inside.1).abs() < 1e-3, "{over:?} {inside:?}");
+    let met = pushed(5 * 20, 5 * 20 + 10);
+    assert!(met.0.abs() < 1e-3, "halfway round, both sides cancel out: {met:?}");
+}
+
+#[test]
+fn a_route_over_a_joined_edge_is_as_long_as_its_steps() {
+    let maze = crate::engine::wrapped_blank(UnitShape::Square, 20, 20, crate::maze::Wrap::Both, 1.0).unwrap();
+    let mut canvas = Canvas::new(maze, &ColorScheme::default());
+    let mut length = |cols: [usize; 4]| {
+        let route: Vec<Node> = cols.iter().map(|&col| canvas.node(3, col).unwrap()).collect();
+        canvas.set_flow(&route);
+        canvas.flow.last().unwrap().1
+    };
+    let (over, inside) = (length([18, 19, 0, 1]), length([5, 6, 7, 8]));
+    assert!((over - inside).abs() < 1e-2, "{over} {inside}");
+}
+
+#[test]
+fn a_new_maze_on_the_canvas_brings_its_own_joined_edges() {
+    let blank = |wrap| crate::engine::wrapped_blank(UnitShape::Square, 12, 12, wrap, 1.0).unwrap();
+    let mut canvas = Canvas::new(blank(crate::maze::Wrap::None), &ColorScheme::default());
+    let far = canvas.seam.distance(canvas.centres[0], canvas.centres[11]);
+    canvas.set_maze(blank(crate::maze::Wrap::Horizontal));
+    assert!(canvas.seam.distance(canvas.centres[0], canvas.centres[11]) < far / 5.0);
+}

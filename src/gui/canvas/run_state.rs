@@ -204,8 +204,7 @@ impl Canvas {
         self.flow = indices
             .map(|index| {
                 if let Some(last) = last {
-                    let ((x0, y0), (x1, y1)) = (self.centres[last], self.centres[index]);
-                    along += (x1 - x0).hypot(y1 - y0);
+                    along += self.seam.distance(self.centres[last], self.centres[index]);
                 }
                 last = Some(index);
                 (index, along)

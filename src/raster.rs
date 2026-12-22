@@ -1,6 +1,6 @@
 //! Maze pictures as pixels, drawn without a window.
 
-use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, bridge_sides, pair_color, seam_stubs, stair_marks};
+use crate::geometry::centres::{BRIDGE_INSET, BRIDGE_WIDTH, Seam, bridge_sides, pair_color, seam_stubs, stair_marks};
 use crate::geometry::walls::{Segment, outlines, owned_walls};
 use crate::geometry::{Point, cell_layout, factory_for, perimeter_inset, soften};
 use crate::maze::{Maze, OPEN, UnitShape};
@@ -224,6 +224,12 @@ impl Painter {
                 (x / count / samples, y / count / samples)
             })
             .collect()
+    }
+
+    /// How far the picture repeats across `maze`'s joined edges, in pixels.
+    pub(crate) fn seam(&self, maze: &Maze) -> Seam {
+        let (_, polygons) = cell_layout(maze.unit_shape, maze.rows(), maze.cols(), self.zoom);
+        Seam::of(maze, &polygons)
     }
 
     /// How wide a cell is, in pixels.

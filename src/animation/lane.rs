@@ -22,8 +22,6 @@ pub(super) struct Lane<'a> {
     pub(super) pulses: Vec<(usize, usize)>,
     /// The frame the route was first shown on.
     pub(super) routed_at: Option<usize>,
-    /// How far along the route each cell lies, in pixels, or NaN off it.
-    pub(super) route_at: Vec<f32>,
     /// Each cell's place on the route, counted in cells from the start, or NaN off it.
     pub(super) route_place: Vec<f32>,
     /// Each cell's open neighbours, for the frontier.
@@ -35,6 +33,8 @@ pub(super) struct Lane<'a> {
 /// What the effects of every lane are drawn on: the cells' centres and the effects' sizes.
 pub(super) struct Scene {
     pub(super) centres: Vec<Point>,
+    /// The joined edges of the grid, which the light and the ripples cross.
+    pub(super) seam: Seam,
     pub(super) sizes: Sizes,
     pub(super) background: u32,
     /// How many steps a frame shows, in steps a second: the pace the band along the route keeps.
@@ -50,10 +50,6 @@ pub(super) fn accent(scheme: &ColorScheme) -> u32 {
 pub(super) fn channels(color: u32) -> [u8; 3] {
     let [_, r, g, b] = color.to_be_bytes();
     [r, g, b]
-}
-
-pub(super) fn distance(a: Point, b: Point) -> f32 {
-    (a.0 - b.0).hypot(a.1 - b.1)
 }
 
 impl<'a> Lane<'a> {
@@ -101,7 +97,6 @@ impl<'a> Lane<'a> {
             head: None,
             pulses: vec![],
             routed_at: None,
-            route_at: vec![],
             route_place: vec![],
             neighbours,
             halo,
@@ -118,21 +113,11 @@ impl<'a> Lane<'a> {
         self.neighbours[index].iter().any(|&next| self.reached[next].is_none())
     }
 
-    /// Notes how far along the route each cell lies, from the cells' `centres`.
-    pub(super) fn place_route(&mut self, centres: &[Point]) {
-        self.route_at = vec![f32::NAN; centres.len()];
-        self.route_place = vec![f32::NAN; centres.len()];
+    /// Notes each cell's place on the route.
+    pub(super) fn place_route(&mut self) {
+        self.route_place = vec![f32::NAN; self.ground.len()];
         for (place, node) in self.route.iter().enumerate() {
             self.route_place[node.row * self.cols + node.col] = place as f32;
-        }
-        let mut along = 0.0;
-        let mut last: Option<Point> = None;
-        for node in &self.route {
-            let index = node.row * self.cols + node.col;
-            let centre = centres[index];
-            along += last.map_or(0.0, |last| distance(last, centre));
-            self.route_at[index] = along;
-            last = Some(centre);
         }
     }
 
@@ -218,6 +203,7 @@ impl Lane<'_> {
                 torch: chosen.torch && focus.is_some(),
             },
             pulses,
+            seam: scene.seam,
             accent: channels(chosen.accent),
             background: channels(scene.background),
         }
@@ -295,6 +281,7 @@ pub(super) struct Light {
     pub(super) tints: Tints,
     /// The ripples running: where each started, and how long ago.
     pub(super) pulses: Vec<(Point, f32)>,
+    pub(super) seam: Seam,
     pub(super) accent: [u8; 3],
     pub(super) background: [u8; 3],
 }
@@ -305,10 +292,10 @@ impl Light {
         let ripple: f32 = self
             .pulses
             .iter()
-            .map(|&(from, age)| ring(distance(at, from), age, sizes))
+            .map(|&(from, age)| ring(self.seam.distance(from, at), age, sizes))
             .sum();
         let [r, g, b, _] = if self.tints.torch || ripple > 0.0 {
-            let distance = self.focus.map_or(f32::MAX, |focus| distance(at, focus));
+            let distance = self.focus.map_or(f32::MAX, |focus| self.seam.distance(focus, at));
             color_effect(fill, self.background, effects::bright(self.accent), distance, ripple, sizes, self.tints)
         } else {
             fill

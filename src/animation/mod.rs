@@ -6,6 +6,7 @@ use crate::engine::{
 };
 use crate::file::write_bytes;
 use crate::geometry::Point;
+use crate::geometry::centres::Seam;
 use crate::gui::effects::{
     self, FLOW_BAND_CELLS, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, left_behind,
     recent, ring, trail, unreached,
@@ -219,11 +220,12 @@ fn lanes_gif(
     let (width, height) = painter.size();
     let scene = Scene {
         centres: painter.centres(),
+        seam: painter.seam(maze),
         sizes: Sizes::new(width.min(height) as f32, painter.cell_size(), chosen.strength),
         background: scheme.color_bg,
         pace: 0.0,
     };
-    lanes.iter_mut().for_each(|lane| lane.place_route(&scene.centres));
+    lanes.iter_mut().for_each(|lane| lane.place_route());
     // With Flow, frames after the run let the band cross the longest route from start to goal, at
     // the run's pace, as far as a quarter of the frames allow.
     let longest = lanes.iter().map(|lane| lane.route.len()).max().unwrap_or(0) as f32;

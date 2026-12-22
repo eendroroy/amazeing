@@ -141,6 +141,7 @@ impl Canvas {
             scale: self.view.scale,
             bends: true,
             pulses: vec![],
+            seam: self.seam,
         };
         if effects.effects.ripple {
             lit.pulses = self

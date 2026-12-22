@@ -407,3 +407,43 @@ fn a_gif_draws_the_frontier_and_backtrack() {
     assert_eq!(frontier.last(), plain.last(), "the held picture is plain");
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn a_gifs_light_and_rings_cross_joined_edges() {
+    let blank = |wrap| crate::engine::wrapped_blank(UnitShape::Square, 12, 12, wrap, 1.0).unwrap();
+    let scheme = ColorScheme::default();
+    let effects = GifEffects::from_names(&[ArgEffect::Torch, ArgEffect::Ripple], 1.0, &scheme);
+    // The far end of row 5 while the newest cell is at its start, lit and with a ring just starting.
+    let shown = |wrap| {
+        let maze = blank(wrap);
+        let style = Style {
+            scheme: &scheme,
+            zoom: 1.0,
+            perimeter: false,
+            seam_marks: false,
+            thin_walls: false,
+            walls_only: false,
+            wall_width: crate::geometry::walls::WALL_WIDTH,
+            frames: 20,
+            effects,
+        };
+        let painter = painter_for(&maze, &style).unwrap();
+        let (width, height) = painter.size();
+        let scene = Scene {
+            centres: painter.centres(),
+            seam: painter.seam(&maze),
+            sizes: Sizes::new(width.min(height) as f32, painter.cell_size(), 1.0),
+            background: scheme.color_bg,
+            pace: 1.0,
+        };
+        let node = |row, col| maze.factory().at(row, col).unwrap();
+        let mut lane = Lane::new(&maze, (node(0, 0), node(11, 5)), vec![node(5, 0)], vec![], &scheme);
+        lane.show(0..1, 0);
+        let light = lane.light(0, &effects, &scene);
+        lane.lit(0, &effects, &scene, &light)[5].clone()
+    };
+    let (flat, joined) = (shown(crate::maze::Wrap::None), shown(crate::maze::Wrap::Horizontal));
+    assert_ne!(flat[11], flat[1], "the far end of a flat row is in the dark");
+    assert_eq!(joined[11], joined[1], "over the joined edge it is as near as the next cell");
+    assert_eq!(joined[1], flat[1]);
+}

@@ -30,12 +30,28 @@ impl Seam {
     }
 
     /// The way from `from` to `to`, the short way round a joined edge.
-    pub(super) fn fold(&self, from: Point, to: Point) -> Point {
+    pub(crate) fn fold(&self, from: Point, to: Point) -> Point {
         let fold = |delta: f32, span: Option<f32>| match span {
             Some(span) if span > 0.0 => delta - span * (delta / span).round(),
             _ => delta,
         };
         (fold(to.0 - from.0, self.across), fold(to.1 - from.1, self.down))
+    }
+
+    /// How far apart two points lie, the short way round a joined edge.
+    pub(crate) fn distance(&self, a: Point, b: Point) -> f32 {
+        let (dx, dy) = self.fold(a, b);
+        dx.hypot(dy)
+    }
+
+    /// How much of a push along `way`, as [`Seam::fold`] gives it, is left on each axis: all of it, but none halfway
+    /// round, where what comes from both sides meets and cancels out.
+    pub(crate) fn meeting(&self, way: Point) -> Point {
+        let left = |delta: f32, span: Option<f32>| match span {
+            Some(span) if span > 0.0 => 1.0 - (2.0 * delta / span).abs().min(1.0).powi(8),
+            _ => 1.0,
+        };
+        (left(way.0, self.across), left(way.1, self.down))
     }
 
     /// `point` brought into the first span, so points one span apart come out the same.

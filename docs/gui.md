@@ -457,6 +457,8 @@ The view panel holds these, in four sections:
   keep their own time, and **Flow** goes on along the route, as described above. With **Thin walls**, the walls take the light and the ripples too, and
   move with their cells.
   Their size follows the canvas, not the cell count, so they look the same on every shape, maze size and zoom.
+  On a [wrapped grid](algorithms.md#wrapped-grids) the torch, the ripples and the burst go on over the joined edges and
+  come in at the far side, in GIFs too.
   **Strength** (0.5 to 2.0) makes them weaker or stronger. Presets keep the chosen effects, **Calm** and the
   strength, by the names `export --effects` takes; effects are off at each launch, and the web app starts the mode
   at **Calm**, still with every effect off, when the browser asks for reduced motion. When more than 20,000 cells are in

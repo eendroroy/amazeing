@@ -1,5 +1,6 @@
 use crate::cli::{self, ColorScheme, apart};
 use crate::engine::{Mark, Share};
+use crate::geometry::centres::Seam;
 use crate::geometry::walls::{self, Segment};
 use crate::geometry::{BORDER, Point, perimeter_inset, soften};
 use crate::gui::effects::{self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, fade};
@@ -127,6 +128,8 @@ pub(super) struct Canvas {
     shapes: Vec<Vec<Point>>,
     /// The middle of each cell, in maze coordinates.
     centres: Vec<Point>,
+    /// How far the drawing repeats across the grid's joined edges.
+    seam: Seam,
     /// How wide a typical cell is, in maze units.
     cell_size: f32,
     /// What is highlighted on every cell, row by row.
@@ -202,7 +205,7 @@ struct Thin {
     outlines: Vec<Vec<Point>>,
     neighbours: Vec<Vec<usize>>,
     /// How far a neighbour across a joined edge lies from where it is drawn.
-    seam: crate::geometry::centres::Seam,
+    seam: Seam,
     /// The walls around each passage, in maze coordinates.
     walls: Vec<Vec<Segment>>,
 }
@@ -287,6 +290,7 @@ impl Canvas {
             .map(|polygon| if polygon.is_empty() { (0.0, 0.0) } else { centre(polygon) })
             .collect();
         let cell_size = typical_size(&polygons);
+        let seam = Seam::of(&maze, &polygons);
         Self {
             maze,
             marks,
@@ -296,6 +300,7 @@ impl Canvas {
             polygons,
             shapes,
             centres,
+            seam,
             cell_size,
             hit_grid,
             view: Viewport { scale: 1.0, offset: Vec2::ZERO },
@@ -355,7 +360,7 @@ impl Canvas {
         self.thin = on.then(|| {
             let outlines = walls::outlines(&self.maze, 1.0);
             Thin {
-                seam: crate::geometry::centres::Seam::of(&self.maze, &outlines),
+                seam: Seam::of(&self.maze, &outlines),
                 outlines,
                 neighbours: (0..self.polygons.len()).map(|cell| walls::touching(&self.maze, cell)).collect(),
                 walls: vec![vec![]; self.polygons.len()],
@@ -417,6 +422,7 @@ impl Canvas {
         debug_assert_eq!((maze.rows(), maze.cols()), (self.maze.rows(), self.maze.cols()));
         let reshaped = maze.unit_shape != self.maze.unit_shape;
         self.maze = maze;
+        self.seam = Seam::of(&self.maze, &self.polygons);
         self.marks.fill(None);
         self.halo = (vec![], vec![]);
         self.forget_run();

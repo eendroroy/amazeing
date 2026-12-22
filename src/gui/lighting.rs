@@ -3,6 +3,7 @@
 use super::text;
 use crate::cli::ArgEffect;
 use crate::geometry::Point;
+use crate::geometry::centres::Seam;
 use crate::gui::effects::{FINALE_SECONDS, Sizes, Tints, ambient, bright, color_effect, mix, ring, ring_reach};
 use crate::maze::Node;
 use eframe::egui::Color32;
@@ -529,12 +530,14 @@ pub(super) struct Lit<'a> {
     pub(super) bends: bool,
     /// The ripples running, when Ripple is on.
     pub(super) pulses: Vec<Pulse>,
+    /// The joined edges of the grid, which the light and the ripples cross.
+    pub(super) seam: Seam,
 }
 
 impl Lit<'_> {
     /// How far a point in maze coordinates is from the lit cell, in points on screen.
     pub(super) fn distance(&self, at: Point) -> f32 {
-        (at.0 - self.focus.0).hypot(at.1 - self.focus.1) * self.scale
+        self.seam.distance(self.focus, at) * self.scale
     }
 
     /// How far the effects around the lit cell reach, in maze units.
@@ -551,7 +554,7 @@ impl Lit<'_> {
         let reach = ring_reach(&self.sizes);
         self.pulses
             .iter()
-            .any(|pulse| (centre.0 - pulse.at.0).hypot(centre.1 - pulse.at.1) * self.scale <= reach)
+            .any(|pulse| self.seam.distance(pulse.at, centre) * self.scale <= reach)
     }
 
     /// Whether the band crossing the maze at a run's end shows this frame.
@@ -576,12 +579,13 @@ impl Lit<'_> {
     fn ripples(&self, centre: Point) -> (f32, (f32, f32)) {
         let (mut strength, mut push) = (0.0, (0.0, 0.0));
         for pulse in &self.pulses {
-            let (dx, dy) = (centre.0 - pulse.at.0, centre.1 - pulse.at.1);
+            let (dx, dy) = self.seam.fold(pulse.at, centre);
             let length = dx.hypot(dy);
             let ring = ring(length * self.scale, pulse.age, &self.sizes);
             strength += ring;
             if length > 0.001 {
-                push = (push.0 + ring * dx / length, push.1 + ring * dy / length);
+                let left = self.seam.meeting((dx, dy));
+                push = (push.0 + ring * left.0 * dx / length, push.1 + ring * left.1 * dy / length);
             }
         }
         // Rings that meet push no further than one ring would, so cells never crash.
