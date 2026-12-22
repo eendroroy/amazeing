@@ -387,14 +387,14 @@ impl App {
                         .on_hover_text(text::snake_clear_hint())
                         .clicked();
                     let random = ui
-                        .add_enabled(self.snake_takes_food(), button(text::snake_random()))
+                        .add_enabled(self.snake.takes_food(), button(text::snake_random()))
                         .on_hover_text(text::snake_random_hint())
                         .clicked();
                     if clear {
-                        self.clear_snake_food();
+                        self.snake_update(super::SnakeMsg::ClearFood);
                     }
                     if random {
-                        self.drop_random_food();
+                        self.snake_update(super::SnakeMsg::DropRandom);
                     }
                 });
             });

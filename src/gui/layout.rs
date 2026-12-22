@@ -96,7 +96,8 @@ pub(super) const SPEED_LABELS_WIDTH: f32 = 210.0;
 
 /// The animation speed. In a wrapping row it starts a new line when the rest of this one is too
 /// short, since a row only wraps a widget that does not fit as a whole.
-pub(super) fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool) {
+/// True when the user moved it.
+pub(super) fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool) -> bool {
     let needed = ui.spacing().slider_width + SPEED_LABELS_WIDTH;
     if ui.layout().main_wrap && ui.available_size_before_wrap().x < needed {
         ui.end_row();
@@ -108,9 +109,9 @@ pub(super) fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool) {
         let valued = room >= SPEED_VALUE_WIDTH + 60.0;
         let track = if valued { room - SPEED_VALUE_WIDTH } else { room - 8.0 };
         ui.spacing_mut().slider_width = track.max(24.0);
-        ui.add(slider.show_value(valued)).on_hover_text(text::speed_hint());
+        ui.add(slider.show_value(valued)).on_hover_text(text::speed_hint()).changed()
     } else {
-        ui.add(slider.text(text::speed()));
+        ui.add(slider.text(text::speed())).changed()
     }
 }
 

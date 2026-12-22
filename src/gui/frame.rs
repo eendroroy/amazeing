@@ -363,7 +363,7 @@ impl App {
         {
             let shift = ui.input(|i| i.modifiers.shift);
             match self.tool {
-                _ if self.tab == Tab::Snake => self.snake_click(cell),
+                _ if self.tab == Tab::Snake => self.snake_update(SnakeMsg::drop_at(cell)),
                 _ if self.game.is_some() => self.play_click(cell),
                 Tool::Start => self.pick_end(cell, shift),
                 Tool::Goal => self.pick_end(cell, true),

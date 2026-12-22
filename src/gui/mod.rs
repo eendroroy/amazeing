@@ -37,6 +37,7 @@ mod session;
 mod settings;
 mod share_link;
 mod snake;
+use snake::SnakeMsg;
 mod status;
 mod storage;
 mod text;

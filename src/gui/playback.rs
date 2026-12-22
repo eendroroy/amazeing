@@ -91,19 +91,22 @@ impl App {
         let ready = self.snake.run.is_some();
         let started = self.snake_started();
         if control(ui, compact, Control::Pause { paused: self.snake.paused }, started && !held) {
-            self.toggle_snake_pause();
+            self.snake_update(SnakeMsg::Pause);
         }
         if control(ui, compact, Control::Back, self.can_step_snake_back() && !held) {
-            self.step_snake_back();
+            self.snake_update(SnakeMsg::Back);
         }
         if control(ui, compact, Control::Step, started && self.snake.paused && !held) {
-            self.step_snake();
+            self.snake_update(SnakeMsg::Step);
             ui.ctx().request_repaint();
         }
         if control(ui, compact, Control::Reset, ready) {
-            self.reset_snake();
+            self.snake_update(SnakeMsg::Reset);
         }
-        speed_slider(ui, &mut self.snake.speed, compact);
+        let mut speed = self.snake.speed;
+        if speed_slider(ui, &mut speed, compact) {
+            self.snake_update(SnakeMsg::Speed(speed));
+        }
         hint_ui(ui, hint);
     }
 

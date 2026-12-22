@@ -2,15 +2,12 @@
 
 use super::*;
 
-/// Something a key does to the app.
-type Act = fn(&mut App);
-
 /// The playback keys on Snake, and what each does to the snake.
-const SNAKE_KEYS: [(egui::Key, Act); 4] = [
-    (egui::Key::Space, App::toggle_snake_pause),
-    (egui::Key::Period, App::step_snake),
-    (egui::Key::Comma, App::step_snake_back),
-    (egui::Key::R, App::reset_snake),
+const SNAKE_KEYS: [(egui::Key, SnakeMsg); 4] = [
+    (egui::Key::Space, SnakeMsg::Pause),
+    (egui::Key::Period, SnakeMsg::Step),
+    (egui::Key::Comma, SnakeMsg::Back),
+    (egui::Key::R, SnakeMsg::Reset),
 ];
 
 /// Whether a key was pressed with no modifier.
@@ -52,15 +49,15 @@ impl App {
     /// Food, and the playback keys moving the snake unless a run started from a menu is going.
     fn snake_keys(&mut self, ui: &egui::Ui) {
         if pressed(ui, egui::Key::Escape) {
-            self.clear_snake_food();
+            self.snake_update(SnakeMsg::ClearFood);
         }
         if pressed(ui, egui::Key::F) {
-            self.drop_random_food();
+            self.snake_update(SnakeMsg::DropRandom);
         }
         if !self.session.as_ref().is_some_and(Session::is_running) {
-            for (key, act) in SNAKE_KEYS {
+            for (key, msg) in SNAKE_KEYS {
                 if pressed(ui, key) {
-                    act(self);
+                    self.snake_update(msg);
                 }
             }
         }

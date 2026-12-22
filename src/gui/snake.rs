@@ -90,7 +90,155 @@ pub(super) struct Run {
     before: Vec<Node>,
 }
 
+/// Something the user does on Snake. Every button, key, menu entry, click and setting comes through
+/// [`App::snake_update`], so the rules live in one place.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum SnakeMsg {
+    Solver(SolverKind),
+    Heuristic(ArgHeuristic),
+    Length(u16),
+    Paths {
+        next: bool,
+        all: bool,
+    },
+    Auto(bool),
+    Every(f32),
+    Keep(usize),
+    Speed(f32),
+    Start,
+    Stop,
+    Pause,
+    Step,
+    Back,
+    Reset,
+    /// Food on the cell at this row and column.
+    DropAt(usize, usize),
+    DropRandom,
+    ClearFood,
+}
+
+impl SnakeMsg {
+    /// Food on the cell at `(row, col)`.
+    pub(super) fn drop_at((row, col): (usize, usize)) -> Self {
+        Self::DropAt(row, col)
+    }
+}
+
+/// What a message leaves to do on the maze, once the tab's own data has taken it in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Then {
+    Nothing,
+    Repaint,
+    Retarget,
+    Resize(u16),
+    Step,
+    Back,
+    Reset,
+    DropAt(usize, usize),
+    DropRandom,
+    ClearFood,
+}
+
+impl SnakeTab {
+    /// Whether food may be dropped now: on a new snake or a started one, not a stopped one.
+    pub(super) fn takes_food(&self) -> bool {
+        self.run.is_some() && self.state != State::Stopped
+    }
+
+    /// Takes `msg` into the tab's data by the rules of the game, and says what is left to do on the maze.
+    /// `started` is whether the snake counts as going ([`App::snake_started`]). No egui and no maze: tested alone.
+    pub(super) fn update(&mut self, msg: SnakeMsg, started: bool) -> Then {
+        let still = self.paused && started;
+        match msg {
+            SnakeMsg::Solver(solver) => {
+                self.solver = solver;
+                Then::Retarget
+            }
+            SnakeMsg::Heuristic(heuristic) => {
+                self.heuristic = heuristic;
+                Then::Retarget
+            }
+            SnakeMsg::Length(length) => Then::Resize(length),
+            SnakeMsg::Paths { next, all } => {
+                (self.next_path, self.all_paths) = (next, all);
+                Then::Repaint
+            }
+            SnakeMsg::Auto(auto) => {
+                self.auto = auto;
+                if !auto {
+                    self.dropped_at = None;
+                }
+                Then::Nothing
+            }
+            SnakeMsg::Every(every) => {
+                self.every = every;
+                Then::Nothing
+            }
+            SnakeMsg::Keep(keep) => {
+                self.keep = keep;
+                Then::Nothing
+            }
+            SnakeMsg::Speed(speed) => {
+                self.speed = speed;
+                Then::Nothing
+            }
+            SnakeMsg::Start => {
+                if self.run.is_some() && self.state != State::Running {
+                    self.state = State::Running;
+                    self.paused = false;
+                    self.dropped_at = None;
+                }
+                Then::Nothing
+            }
+            SnakeMsg::Stop => {
+                if self.state == State::Running {
+                    self.state = State::Stopped;
+                    self.dropped_at = None;
+                }
+                Then::Nothing
+            }
+            SnakeMsg::Pause => {
+                if started {
+                    self.paused = !self.paused;
+                }
+                Then::Nothing
+            }
+            SnakeMsg::Step if still => Then::Step,
+            SnakeMsg::Back if still && !self.history.is_empty() => Then::Back,
+            SnakeMsg::Step | SnakeMsg::Back => Then::Nothing,
+            SnakeMsg::Reset => Then::Reset,
+            SnakeMsg::DropAt(row, col) if self.takes_food() => Then::DropAt(row, col),
+            SnakeMsg::DropRandom if self.takes_food() => Then::DropRandom,
+            SnakeMsg::DropAt(..) | SnakeMsg::DropRandom => Then::Nothing,
+            SnakeMsg::ClearFood => Then::ClearFood,
+        }
+    }
+}
+
 impl App {
+    /// Does what the user asked on Snake: the tab's rules first, then what they leave to do on the maze.
+    pub(super) fn snake_update(&mut self, msg: SnakeMsg) {
+        let started = self.snake_started();
+        match self.snake.update(msg, started) {
+            Then::Nothing => {}
+            Then::Repaint => self.paint_snake(),
+            Then::Retarget => self.retarget_snake(),
+            Then::Resize(length) => {
+                self.settings.snake_length = Some(length);
+                if let Some(run) = &mut self.snake.run {
+                    run.snake.set_max_len(usize::from(length));
+                }
+                self.paint_snake();
+            }
+            Then::Step => self.step_snake(),
+            Then::Back => self.step_snake_back(),
+            Then::Reset => self.reset_snake(),
+            Then::DropAt(row, col) => self.drop_food_at(row, col),
+            Then::DropRandom => self.drop_random_food(),
+            Then::ClearFood => self.clear_snake_food(),
+        }
+    }
+
     /// Why the Snake tab cannot open now, if it cannot.
     pub(super) fn snake_refusal(&self) -> Option<&'static str> {
         match &self.session {
@@ -275,11 +423,8 @@ impl App {
         })
     }
 
-    /// A click or tap on the Snake tab drops food on the cell.
-    pub(super) fn snake_click(&mut self, (row, col): (usize, usize)) {
-        if !self.snake_takes_food() {
-            return;
-        }
+    /// Food on the cell, if it may go there.
+    fn drop_food_at(&mut self, row: usize, col: usize) {
         let options = self.snake_options();
         let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
             return;
@@ -311,40 +456,8 @@ impl App {
         }
     }
 
-    /// Sets the snake going, from a new snake or a stopped one.
-    pub(super) fn start_snake(&mut self) {
-        if self.snake.run.is_none() || self.snake.state == State::Running {
-            return;
-        }
-        self.snake.state = State::Running;
-        self.snake.paused = false;
-        self.snake.dropped_at = None;
-    }
-
-    /// Stops the food: nothing more drops until Start, while the snake eats what is down.
-    pub(super) fn stop_snake(&mut self) {
-        if self.snake.state == State::Running {
-            self.snake.state = State::Stopped;
-            self.snake.dropped_at = None;
-        }
-    }
-
-    /// Whether food may be dropped now: on a new snake or a started one, not a stopped one.
-    pub(super) fn snake_takes_food(&self) -> bool {
-        self.snake.run.is_some() && self.snake.state != State::Stopped
-    }
-
-    pub(super) fn toggle_snake_pause(&mut self) {
-        if self.snake_started() {
-            self.snake.paused = !self.snake.paused;
-        }
-    }
-
-    /// One cell on, while paused.
-    pub(super) fn step_snake(&mut self) {
-        if !(self.snake.paused && self.snake_started()) {
-            return;
-        }
+    /// One cell on.
+    fn step_snake(&mut self) {
         let options = self.snake_options();
         let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
             return;
@@ -358,10 +471,7 @@ impl App {
     }
 
     /// The snake as it was before its last step, its food too.
-    pub(super) fn step_snake_back(&mut self) {
-        if !self.can_step_snake_back() {
-            return;
-        }
+    fn step_snake_back(&mut self) {
         let Some(before) = self.snake.history.pop_back() else { return };
         if let Some(run) = &mut self.snake.run {
             run.snake = before;
@@ -377,10 +487,7 @@ impl App {
     }
 
     /// Drops food on a random cell the snake can reach.
-    pub(super) fn drop_random_food(&mut self) {
-        if !self.snake_takes_food() {
-            return;
-        }
+    fn drop_random_food(&mut self) {
         let options = self.snake_options();
         let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
             return;
@@ -403,12 +510,12 @@ impl App {
         let last = *self.snake.dropped_at.get_or_insert(now);
         if down < self.snake.keep && now - last >= f64::from(self.snake.every) {
             self.snake.dropped_at = Some(now);
-            self.drop_random_food();
+            self.snake_update(SnakeMsg::DropRandom);
         }
         ctx.request_repaint_after(std::time::Duration::from_secs_f32(0.1));
     }
 
-    pub(super) fn clear_snake_food(&mut self) {
+    fn clear_snake_food(&mut self) {
         if let Some(run) = &mut self.snake.run {
             run.snake.clear_food();
         }
@@ -479,98 +586,127 @@ impl App {
     }
 
     /// The form of the Snake tab.
+    /// The Snake tab's settings and numbers.
     pub(super) fn snake_tab(&mut self, ui: &mut egui::Ui) {
-        ui.label(text::snake_how());
-        ui.add_space(6.0);
-        let mut changed = pickers::solver(ui, egui::ComboBox::from_label(text::solver()), &mut self.snake.solver);
-        if self.snake.solver.row().heuristic {
-            let shape = self
-                .session
-                .as_ref()
-                .map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap(), s.canvas.maze.has_shortcuts()));
-            ui.indent("snake heuristic", |ui| {
-                changed |= super::forms::heuristic_ui(ui, "snake heuristic", &mut self.snake.heuristic, shape);
-            });
-        }
-        if changed {
-            self.retarget_snake();
-        }
-        let mut length = self.settings.snake_length.unwrap_or(DEFAULT_LENGTH);
-        let slider = egui::Slider::new(&mut length, LENGTHS).digits().text(text::snake_length());
-        if ui.add(slider).on_hover_text(text::snake_length_hint()).changed() {
-            self.settings.snake_length = Some(length);
-            if let Some(run) = &mut self.snake.run {
-                run.snake.set_max_len(usize::from(length));
-            }
-            self.paint_snake();
-        }
-        ui.add_space(6.0);
-        let mut paths = (self.snake.next_path, self.snake.all_paths);
-        let next = ui.checkbox(&mut paths.0, text::snake_next_path()).changed();
-        let all = ui
-            .checkbox(&mut paths.1, text::snake_all_paths())
-            .on_hover_text(text::snake_all_paths_hint())
-            .changed();
-        if next || all {
-            (self.snake.next_path, self.snake.all_paths) = paths;
-            self.paint_snake();
-        }
-        ui.add_space(6.0);
-        ui.checkbox(&mut self.snake.auto, text::snake_auto())
-            .on_hover_text(text::snake_auto_hint());
-        ui.add_enabled_ui(self.snake.auto, |ui| {
-            let every = egui::Slider::new(&mut self.snake.every, EVERY_RANGE)
-                .digits()
-                .step_by(0.5)
-                .text(text::snake_every());
-            ui.add(every).on_hover_text(text::snake_every_hint());
-            let keep = egui::Slider::new(&mut self.snake.keep, 1..=MAX_FOOD)
-                .digits()
-                .text(text::snake_keep());
-            ui.add(keep).on_hover_text(text::snake_keep_hint());
-        });
-        ui.add_space(6.0);
-        let Some(run) = &self.snake.run else { return };
-        let snake = &run.snake;
-        egui::Grid::new("snake stats").num_columns(2).show(ui, |ui| {
-            let mut row = |name: &str, value: String| {
-                ui.label(name);
-                ui.label(text::number(&value));
-                ui.end_row();
-            };
-            row(text::snake_food(), format!("{}/{MAX_FOOD}", snake.foods().len()));
-            row(text::snake_eaten(), snake.eaten.to_string());
-            row(text::snake_steps(), snake.steps.to_string());
-            row(text::snake_long(), snake.body().count().to_string());
-        });
-        if !snake.stranded().is_empty() {
-            ui.weak(text::snake_stranded(snake.stranded().len()));
+        let shape = self
+            .session
+            .as_ref()
+            .map(|s| (s.canvas.maze.unit_shape, s.canvas.maze.wrap(), s.canvas.maze.has_shortcuts()));
+        let length = self.settings.snake_length.unwrap_or(DEFAULT_LENGTH);
+        for msg in snake_view(ui, &self.snake, length, shape) {
+            self.snake_update(msg);
         }
     }
 
-    /// Clear food and Reset, in the actions row.
+    /// Start and Stop, in the actions row.
     pub(super) fn snake_actions(&mut self, ui: &mut egui::Ui, height: f32) {
-        let scheme = self.style.scheme.clone();
-        let can_start = self.snake.run.is_some() && self.snake.state != State::Running;
-        let can_stop = self.snake.state == State::Running;
-        let (mut start, mut stop) = (false, false);
-        ui.horizontal(|ui| {
-            let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-            let size = egui::vec2(half, height);
-            start = look::button(ui, &scheme, text::snake_start(), true, can_start, size)
-                .on_hover_text(text::snake_start_hint())
-                .clicked();
-            stop = look::button(ui, &scheme, text::snake_stop(), false, can_stop, size)
-                .on_hover_text(text::snake_stop_hint())
-                .clicked();
-        });
-        if start {
-            self.start_snake();
-        }
-        if stop {
-            self.stop_snake();
+        for msg in actions_view(ui, &self.snake, &self.style.scheme, height) {
+            self.snake_update(msg);
         }
     }
+}
+
+/// The Snake tab drawn from its data: only what the user did comes back.
+fn snake_view(
+    ui: &mut egui::Ui,
+    tab: &SnakeTab,
+    mut length: u16,
+    shape: Option<(crate::maze::UnitShape, crate::maze::Wrap, bool)>,
+) -> Vec<SnakeMsg> {
+    let mut msgs = vec![];
+    ui.label(text::snake_how());
+    ui.add_space(6.0);
+    let mut solver = tab.solver;
+    if pickers::solver(ui, egui::ComboBox::from_label(text::solver()), &mut solver) {
+        msgs.push(SnakeMsg::Solver(solver));
+    }
+    if solver.row().heuristic {
+        let mut heuristic = tab.heuristic.clone();
+        ui.indent("snake heuristic", |ui| {
+            if super::forms::heuristic_ui(ui, "snake heuristic", &mut heuristic, shape) {
+                msgs.push(SnakeMsg::Heuristic(heuristic));
+            }
+        });
+    }
+    let slider = egui::Slider::new(&mut length, LENGTHS).digits().text(text::snake_length());
+    if ui.add(slider).on_hover_text(text::snake_length_hint()).changed() {
+        msgs.push(SnakeMsg::Length(length));
+    }
+    ui.add_space(6.0);
+    let (mut next, mut all) = (tab.next_path, tab.all_paths);
+    let next_changed = ui.checkbox(&mut next, text::snake_next_path()).changed();
+    let all_changed = ui
+        .checkbox(&mut all, text::snake_all_paths())
+        .on_hover_text(text::snake_all_paths_hint())
+        .changed();
+    if next_changed || all_changed {
+        msgs.push(SnakeMsg::Paths { next, all });
+    }
+    ui.add_space(6.0);
+    let mut auto = tab.auto;
+    if ui
+        .checkbox(&mut auto, text::snake_auto())
+        .on_hover_text(text::snake_auto_hint())
+        .changed()
+    {
+        msgs.push(SnakeMsg::Auto(auto));
+    }
+    ui.add_enabled_ui(tab.auto, |ui| {
+        let (mut every, mut keep) = (tab.every, tab.keep);
+        let slider = egui::Slider::new(&mut every, EVERY_RANGE)
+            .digits()
+            .step_by(0.5)
+            .text(text::snake_every());
+        if ui.add(slider).on_hover_text(text::snake_every_hint()).changed() {
+            msgs.push(SnakeMsg::Every(every));
+        }
+        let slider = egui::Slider::new(&mut keep, 1..=MAX_FOOD).digits().text(text::snake_keep());
+        if ui.add(slider).on_hover_text(text::snake_keep_hint()).changed() {
+            msgs.push(SnakeMsg::Keep(keep));
+        }
+    });
+    ui.add_space(6.0);
+    let Some(run) = &tab.run else { return msgs };
+    let snake = &run.snake;
+    egui::Grid::new("snake stats").num_columns(2).show(ui, |ui| {
+        let mut row = |name: &str, value: String| {
+            ui.label(name);
+            ui.label(text::number(&value));
+            ui.end_row();
+        };
+        row(text::snake_food(), format!("{}/{MAX_FOOD}", snake.foods().len()));
+        row(text::snake_eaten(), snake.eaten.to_string());
+        row(text::snake_steps(), snake.steps.to_string());
+        row(text::snake_long(), snake.body().count().to_string());
+    });
+    if !snake.stranded().is_empty() {
+        ui.weak(text::snake_stranded(snake.stranded().len()));
+    }
+    msgs
+}
+
+/// Start and Stop drawn from the tab's data.
+fn actions_view(ui: &mut egui::Ui, tab: &SnakeTab, scheme: &crate::cli::ColorScheme, height: f32) -> Vec<SnakeMsg> {
+    let can_start = tab.run.is_some() && tab.state != State::Running;
+    let can_stop = tab.state == State::Running;
+    let mut msgs = vec![];
+    ui.horizontal(|ui| {
+        let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+        let size = egui::vec2(half, height);
+        if look::button(ui, scheme, text::snake_start(), true, can_start, size)
+            .on_hover_text(text::snake_start_hint())
+            .clicked()
+        {
+            msgs.push(SnakeMsg::Start);
+        }
+        if look::button(ui, scheme, text::snake_stop(), false, can_stop, size)
+            .on_hover_text(text::snake_stop_hint())
+            .clicked()
+        {
+            msgs.push(SnakeMsg::Stop);
+        }
+    });
+    msgs
 }
 
 fn first_open(maze: &Maze) -> Option<Node> {
@@ -594,6 +730,56 @@ mod tests {
     use super::*;
     use crate::maze::UnitShape;
 
+    /// The tab's data with a snake on one cell, as the rules see it: no window and no maze.
+    fn tab_with_snake() -> SnakeTab {
+        let start = crate::maze::NodeFactory::new(3, 3).at(1, 1).unwrap();
+        SnakeTab {
+            run: Some(Run {
+                snake: Snake::new(start, 3),
+                cells: vec![],
+                since: None,
+                before: vec![],
+            }),
+            ..SnakeTab::default()
+        }
+    }
+
+    #[test]
+    fn start_stop_and_pause_follow_the_rules_without_a_window() {
+        let mut tab = SnakeTab::default();
+        assert_eq!(tab.update(SnakeMsg::Start, false), Then::Nothing);
+        assert_eq!(tab.state, State::Ready, "no snake, no start");
+
+        let mut tab = tab_with_snake();
+        assert_eq!(tab.update(SnakeMsg::DropAt(0, 0), false), Then::DropAt(0, 0), "a ready snake takes food");
+        assert_eq!(tab.update(SnakeMsg::Pause, false), Then::Nothing);
+        assert!(!tab.paused, "only a started snake pauses");
+        tab.update(SnakeMsg::Start, false);
+        assert_eq!((tab.state, tab.paused), (State::Running, false));
+        tab.update(SnakeMsg::Pause, true);
+        assert!(tab.paused);
+        assert_eq!(tab.update(SnakeMsg::Step, true), Then::Step);
+        assert_eq!(tab.update(SnakeMsg::Back, true), Then::Nothing, "nothing to go back to");
+        tab.update(SnakeMsg::Stop, true);
+        assert_eq!(tab.state, State::Stopped);
+        assert_eq!(tab.update(SnakeMsg::DropRandom, true), Then::Nothing, "a stopped snake takes no food");
+        tab.update(SnakeMsg::Start, true);
+        assert_eq!((tab.state, tab.paused), (State::Running, false), "start again unpauses");
+    }
+
+    #[test]
+    fn settings_land_in_the_tab_and_say_what_the_maze_needs() {
+        let mut tab = tab_with_snake();
+        assert_eq!(tab.update(SnakeMsg::Solver(SolverKind::Dfs), false), Then::Retarget);
+        assert_eq!(tab.solver, SolverKind::Dfs);
+        assert_eq!(tab.update(SnakeMsg::Paths { next: false, all: true }, false), Then::Repaint);
+        assert_eq!((tab.next_path, tab.all_paths), (false, true));
+        assert_eq!(tab.update(SnakeMsg::Length(9), false), Then::Resize(9));
+        tab.dropped_at = Some(1.0);
+        tab.update(SnakeMsg::Auto(false), false);
+        assert_eq!(tab.dropped_at, None, "turning dropping off forgets when food last fell");
+    }
+
     fn ready() -> App {
         let options = Options {
             maze: None,
@@ -608,7 +794,7 @@ mod tests {
         app.generate_maze(false);
         app.tab = Tab::Snake;
         app.enter_tab();
-        app.start_snake();
+        app.snake_update(SnakeMsg::Start);
         app
     }
 
@@ -629,7 +815,7 @@ mod tests {
         assert_eq!(run.snake.head(), start);
         let before = app.session().canvas.maze.data.clone();
         let far = *open_cells(&app).last().unwrap();
-        app.snake_click(far);
+        app.snake_update(SnakeMsg::drop_at(far));
         assert!(app.snake.run.as_ref().unwrap().snake.moving());
         let mut now = 0.0;
         while app.snake.run.as_ref().unwrap().snake.moving() {
@@ -656,7 +842,7 @@ mod tests {
         let mut app = ready();
         let cells = open_cells(&app);
         for &cell in cells.iter().rev().take(MAX_FOOD + 1) {
-            app.snake_click(cell);
+            app.snake_update(SnakeMsg::drop_at(cell));
         }
         assert_eq!(app.snake.run.as_ref().unwrap().snake.foods().len(), MAX_FOOD);
         assert!(app.prompts.error.is_some());
@@ -686,7 +872,7 @@ mod tests {
 
         let ctx = egui::Context::default();
         let mut app = ready();
-        app.snake_click(*open_cells(&app).last().unwrap());
+        app.snake_update(SnakeMsg::drop_at(*open_cells(&app).last().unwrap()));
         let start = app.snake.run.as_ref().unwrap().snake.head();
         let wall = (0..9)
             .flat_map(|row| (0..9).map(move |col| (row, col)))
@@ -703,9 +889,9 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = ready();
         assert_eq!((app.snake.speed, app.snake_length()), (5.0, 3), "the defaults");
-        app.drop_random_food();
+        app.snake_update(SnakeMsg::DropRandom);
         assert_eq!(app.snake.run.as_ref().unwrap().snake.foods().len(), 1);
-        app.clear_snake_food();
+        app.snake_update(SnakeMsg::ClearFood);
         (app.snake.auto, app.snake.every, app.snake.keep) = (true, 1.0, 2);
         // A huge pace walks to each food the moment it drops, so stop the snake from eating.
         app.snake.speed = 1e-9;
@@ -746,7 +932,7 @@ mod tests {
             ..Default::default()
         };
         let far = *open_cells(&app).last().unwrap();
-        app.snake_click(far);
+        app.snake_update(SnakeMsg::drop_at(far));
         let food = app.snake.run.as_ref().unwrap().snake.foods()[0];
         let mut now = 0.0;
         for _ in 0..3 {
@@ -765,19 +951,19 @@ mod tests {
     fn a_paused_snake_steps_by_hand_and_back() {
         let ctx = egui::Context::default();
         let mut app = ready();
-        app.snake_click(*open_cells(&app).last().unwrap());
-        app.toggle_snake_pause();
+        app.snake_update(SnakeMsg::drop_at(*open_cells(&app).last().unwrap()));
+        app.snake_update(SnakeMsg::Pause);
         app.tick_snake(&ctx, 0.0);
         app.tick_snake(&ctx, 10.0);
         let head = |app: &App| app.snake.run.as_ref().unwrap().snake.head();
         let start = head(&app);
         assert_eq!(app.snake.run.as_ref().unwrap().snake.steps, 0, "paused");
-        app.step_snake();
-        app.step_snake();
+        app.snake_update(SnakeMsg::Step);
+        app.snake_update(SnakeMsg::Step);
         assert_eq!(app.snake.run.as_ref().unwrap().snake.steps, 2);
         assert!(app.can_step_snake_back());
-        app.step_snake_back();
-        app.step_snake_back();
+        app.snake_update(SnakeMsg::Back);
+        app.snake_update(SnakeMsg::Back);
         assert_eq!((head(&app), app.snake.run.as_ref().unwrap().snake.steps), (start, 0));
         assert!(!app.can_step_snake_back());
     }
@@ -785,25 +971,25 @@ mod tests {
     #[test]
     fn a_running_snake_cannot_step_back() {
         let mut app = ready();
-        app.snake_click(*open_cells(&app).last().unwrap());
-        app.toggle_snake_pause();
-        app.step_snake();
-        app.toggle_snake_pause();
+        app.snake_update(SnakeMsg::drop_at(*open_cells(&app).last().unwrap()));
+        app.snake_update(SnakeMsg::Pause);
+        app.snake_update(SnakeMsg::Step);
+        app.snake_update(SnakeMsg::Pause);
         assert!(!app.snake.paused && !app.can_step_snake_back(), "Back waits for a pause");
         let steps = app.snake.run.as_ref().unwrap().snake.steps;
-        app.step_snake_back();
+        app.snake_update(SnakeMsg::Back);
         assert_eq!(app.snake.run.as_ref().unwrap().snake.steps, steps);
-        app.toggle_snake_pause();
+        app.snake_update(SnakeMsg::Pause);
         assert!(app.can_step_snake_back());
     }
 
     #[test]
     fn the_body_fades_from_its_own_colour_to_the_tail_colour() {
         let mut app = ready();
-        app.snake_click(*open_cells(&app).last().unwrap());
-        app.toggle_snake_pause();
+        app.snake_update(SnakeMsg::drop_at(*open_cells(&app).last().unwrap()));
+        app.snake_update(SnakeMsg::Pause);
         for _ in 0..3 {
-            app.step_snake();
+            app.snake_update(SnakeMsg::Step);
         }
         let marks = app.session().canvas.marks();
         let levels: Vec<u8> = marks
@@ -837,9 +1023,9 @@ mod tests {
     fn a_new_maze_starts_the_snake_afresh_even_with_the_same_cells() {
         let ctx = egui::Context::default();
         let mut app = ready();
-        app.snake_click(*open_cells(&app).last().unwrap());
-        app.toggle_snake_pause();
-        app.step_snake();
+        app.snake_update(SnakeMsg::drop_at(*open_cells(&app).last().unwrap()));
+        app.snake_update(SnakeMsg::Pause);
+        app.snake_update(SnakeMsg::Step);
         // The same seed makes the same cells again.
         app.generate_maze(false);
         assert!(app.snake.run.is_none() && !app.snake.paused && !app.can_step_snake_back());
@@ -864,18 +1050,18 @@ mod tests {
         app.reset_snake();
         assert_eq!(app.snake.state, State::Ready);
         let cells = open_cells(&app);
-        app.snake_click(*cells.last().unwrap());
-        app.snake_click(cells[cells.len() / 2]);
+        app.snake_update(SnakeMsg::drop_at(*cells.last().unwrap()));
+        app.snake_update(SnakeMsg::drop_at(cells[cells.len() / 2]));
         app.tick_snake(&ctx, 0.0);
         app.tick_snake(&ctx, 5.0);
         let snake = |app: &App| app.snake.run.as_ref().unwrap().snake.clone();
         assert_eq!((snake(&app).steps, snake(&app).foods().len()), (0, 2), "food waits, the snake too");
         assert!(!app.snake_started());
-        app.start_snake();
+        app.snake_update(SnakeMsg::Start);
         assert!(app.snake_started(), "a run going, for the recorder");
-        app.stop_snake();
-        app.drop_random_food();
-        app.snake_click(cells[0]);
+        app.snake_update(SnakeMsg::Stop);
+        app.snake_update(SnakeMsg::DropRandom);
+        app.snake_update(SnakeMsg::drop_at(cells[0]));
         assert_eq!(snake(&app).foods().len(), 2, "no new food once stopped");
         assert!(app.snake_started(), "still going while food is down");
         let mut now = 1.0;
@@ -896,12 +1082,12 @@ mod tests {
         app.recorder.on = true;
         app.record(&ctx);
         assert_eq!(app.recorder.phase(), Phase::Idle, "nothing before Start");
-        app.snake_click(*open_cells(&app).last().unwrap());
-        app.start_snake();
+        app.snake_update(SnakeMsg::drop_at(*open_cells(&app).last().unwrap()));
+        app.snake_update(SnakeMsg::Start);
         app.record(&ctx);
         assert!(matches!(app.recorder.phase(), Phase::LeadIn(_)));
         assert!(app.snake.paused, "the lead-in holds the snake");
-        app.stop_snake();
+        app.snake_update(SnakeMsg::Stop);
         app.record(&ctx);
         assert!(app.recorder.is_recording(), "the snake still has food to eat");
         // As if the lead-in were over.
