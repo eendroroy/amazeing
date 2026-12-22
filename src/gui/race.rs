@@ -255,18 +255,15 @@ impl Race {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{DEFAULT_WEIGHT, SolverKind};
+    use crate::engine::SolverKind;
     use crate::maze::{NodeFactory, OPEN, UnitShape};
     use clap::ValueEnum;
 
     const OPTIONS: SolveOptions = SolveOptions {
         solver: SolverKind::Bfs,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        weight: DEFAULT_WEIGHT,
         all_paths: true,
         max_paths: 10,
-        heatmap: None,
-        show_landmarks: false,
+        ..SolveOptions::PLAIN
     };
 
     fn setup() -> (Maze, Selection) {
@@ -295,18 +292,10 @@ mod tests {
         let mut maze = blank_maze(UnitShape::Square, 11, 11, 1.0);
         let options = GenerateOptions {
             generator: GeneratorKind::Dfs,
-            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-            jumble_factor: 0,
-            weight_direction: crate::maze::node::WeightDirection::Forward,
             max_extra_cycles: 1,
             braid: 30,
-            sparse: 0,
-            weave: 0,
-            stairs: 1,
-            terrain: 0,
-            mix: 50,
             seed: 7,
-            routes: Default::default(),
+            ..Default::default()
         };
         generate_maze(&mut maze, &[factory.at(5, 5).unwrap()], None, &options);
         let open: Vec<_> = (0..121)

@@ -1,34 +1,19 @@
 use super::*;
-use crate::engine::{DEFAULT_WEIGHT, GeneratorKind, HeatKind, SolverKind};
+use crate::engine::{GeneratorKind, HeatKind, SolverKind};
 use crate::file::load_maze_from_file;
 use crate::maze::BLOCK;
-use crate::maze::node::WeightDirection;
 
 const SOLVE: SolveOptions = SolveOptions {
     solver: SolverKind::Bfs,
-    heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-    weight: DEFAULT_WEIGHT,
-    all_paths: false,
     max_paths: 10,
-    heatmap: None,
-    show_landmarks: false,
+    ..SolveOptions::PLAIN
 };
 
 fn generate_options() -> GenerateOptions {
     GenerateOptions {
         generator: GeneratorKind::Dfs,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        jumble_factor: 0,
-        weight_direction: WeightDirection::Forward,
-        max_extra_cycles: 0,
-        braid: 0,
-        sparse: 0,
-        weave: 0,
-        stairs: 1,
-        terrain: 0,
-        mix: 50,
         seed: 5,
-        routes: Default::default(),
+        ..Default::default()
     }
 }
 

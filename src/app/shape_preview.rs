@@ -6,8 +6,8 @@
 use super::common::{exit_with, load_scheme};
 use crate::cli::{AmazeingArgs, ColorScheme, ShapePreviewArgs};
 use crate::engine::{
-    DEFAULT_WEIGHT, GenerateOptions, GeneratorKind, SolveOptions, SolverKind, farthest_from, generate_maze,
-    middle_cell, solve_maze, stacked_blank,
+    GenerateOptions, GeneratorKind, SolveOptions, SolverKind, farthest_from, generate_maze, middle_cell, solve_maze,
+    stacked_blank,
 };
 use crate::file::write_atomically;
 use crate::maze::heuristics::Heuristic;
@@ -71,15 +71,8 @@ fn draw(shape: UnitShape, scheme: &ColorScheme) -> String {
         heuristic: Heuristic::Dijkstra,
         jumble_factor: 2,
         weight_direction: WeightDirection::Backward,
-        max_extra_cycles: 0,
-        braid: 0,
-        sparse: 0,
-        weave: 0,
-        stairs: 1,
-        terrain: 0,
-        mix: 50,
         seed: SEED,
-        routes: Default::default(),
+        ..Default::default()
     };
     generate_maze(&mut maze, &[source], None, &options);
     let route = farthest_from(&maze, source)
@@ -101,10 +94,6 @@ fn solve_options() -> SolveOptions {
     SolveOptions {
         solver: SolverKind::Bfs,
         heuristic: Heuristic::Auto,
-        weight: DEFAULT_WEIGHT,
-        all_paths: false,
-        max_paths: 0,
-        heatmap: None,
-        show_landmarks: false,
+        ..Default::default()
     }
 }

@@ -1,9 +1,9 @@
 use crate::app::common::{exit_with, note, quiet};
 use crate::app::sheet::{Entry, Layout, sheets};
-use crate::cli::GenerateArgs;
+use crate::cli::{GenerateArgs, GridArgs};
 use crate::engine::{
-    DEFAULT_WEIGHT, GenerateOptions, SolveOptions, SolverKind, TRIES, farthest_from, generate_maze, middle_cell, seek,
-    solve_maze, stacked_blank,
+    GenerateOptions, SolveOptions, SolverKind, TRIES, farthest_from, generate_maze, middle_cell, seek, solve_maze,
+    stacked_blank,
 };
 use crate::file::{dump_maze_to_file, write_atomically};
 use crate::gui::maze_code::printed;
@@ -11,6 +11,32 @@ use crate::maze::Random;
 use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
 use crate::maze::{Maze, Node};
+
+impl GridArgs {
+    /// The blank grid these flags ask for, or why there is none.
+    fn blank(&self) -> Result<Maze, String> {
+        let floors = usize::from(self.floors);
+        if let Some(refusal) = crate::maze::floors::refusal(self.shape, self.wrap, floors) {
+            return Err(format!("--floors {floors}: {refusal}"));
+        }
+        let (rows, cols) = (self.rows as usize, self.cols as usize);
+        match crate::cli::outline_of(self.outline, &self.text) {
+            Some(_) if self.wrap != crate::maze::Wrap::None || floors > 1 => {
+                Err("--outline and --text cut a flat grid of one floor; leave out --wrap and --floors".to_owned())
+            }
+            Some(outline) => {
+                let (blank, dropped) = crate::engine::outline::outlined_blank(self.shape, rows, cols, &outline)
+                    .map_err(|refusal| format!("the outline: {refusal}"))?;
+                if dropped > 0 {
+                    note(&format!("note: left out {dropped} unconnected part(s) of the outline"));
+                }
+                Ok(blank)
+            }
+            None => stacked_blank(self.shape, rows, cols, self.wrap, floors, 1.0)
+                .map_err(|refusal| format!("--wrap {}: {refusal}", self.wrap)),
+        }
+    }
+}
 
 pub(super) fn run(args: GenerateArgs) {
     let pdf = args
@@ -26,27 +52,7 @@ pub(super) fn run(args: GenerateArgs) {
         }
     }
     let seed = args.seed.unwrap_or_else(Random::fresh_seed);
-    let floors = usize::from(args.floors);
-    if let Some(refusal) = crate::maze::floors::refusal(args.shape, args.wrap, floors) {
-        exit_with(&format!("--floors {floors}: {refusal}"));
-    }
-    let outline = crate::cli::outline_of(args.outline, &args.text);
-    let blank = match &outline {
-        Some(_) if args.wrap != crate::maze::Wrap::None || floors > 1 => {
-            exit_with("--outline and --text cut a flat grid of one floor; leave out --wrap and --floors")
-        }
-        Some(outline) => {
-            let (rows, cols) = (args.rows as usize, args.cols as usize);
-            let (blank, dropped) = crate::engine::outline::outlined_blank(args.shape, rows, cols, outline)
-                .unwrap_or_else(|refusal| exit_with(&format!("the outline: {refusal}")));
-            if dropped > 0 {
-                note(&format!("note: left out {dropped} unconnected part(s) of the outline"));
-            }
-            blank
-        }
-        None => stacked_blank(args.shape, args.rows as usize, args.cols as usize, args.wrap, floors, 1.0)
-            .unwrap_or_else(|refusal| exit_with(&format!("--wrap {}: {refusal}", args.wrap))),
-    };
+    let blank = args.grid.blank().unwrap_or_else(|refusal| exit_with(&refusal));
     let Some(source) = middle_cell(&blank) else {
         exit_with("the grid is too small to hold a maze");
     };
@@ -56,7 +62,7 @@ pub(super) fn run(args: GenerateArgs) {
     if let Some(reason) = args.generator.refusal(&blank, 1) {
         exit_with(&format!("--generator {} {reason}", args.generator));
     }
-    if args.weave > 0
+    if args.grid.weave > 0
         && let Some(reason) = crate::maze::weave::refusal(&blank)
     {
         exit_with(&format!("--weave: {reason}"));
@@ -71,15 +77,10 @@ pub(super) fn run(args: GenerateArgs) {
         heuristic: Heuristic::Dijkstra,
         jumble_factor: 2,
         weight_direction: WeightDirection::Backward,
-        max_extra_cycles: 0,
-        braid: 0,
-        sparse: 0,
-        weave: args.weave,
-        stairs: args.stairs,
-        terrain: 0,
-        mix: 50,
+        weave: args.grid.weave,
+        stairs: args.grid.stairs,
         seed,
-        routes: Default::default(),
+        ..Default::default()
     };
     let mut rated = None;
     let options = match args.difficulty {
@@ -112,12 +113,12 @@ pub(super) fn run(args: GenerateArgs) {
 /// Makes `--count` mazes, one seed each from `seed` on, as the window makes the maze code printed
 /// under each, and writes them as a printable sheet.
 fn sheet(args: &GenerateArgs, blank: &Maze, source: Node, seed: u32) {
-    let size = (args.rows as usize, args.cols as usize);
+    let size = (args.grid.rows as usize, args.grid.cols as usize);
     let start = (source.row, source.col);
-    let outline = crate::cli::outline_of(args.outline, &args.text);
+    let outline = crate::cli::outline_of(args.grid.outline, &args.grid.text);
     let made = |seed: u32| {
-        let (shape, generator) = (args.shape, args.generator);
-        printed(shape, size, generator, seed, args.wrap, args.weave, outline.clone(), start)
+        let (shape, generator) = (args.grid.shape, args.generator);
+        printed(shape, size, generator, seed, args.grid.wrap, args.grid.weave, outline.clone(), start)
     };
     let mut entries = vec![];
     for number in 0..args.count {
@@ -143,7 +144,10 @@ fn sheet(args: &GenerateArgs, blank: &Maze, source: Node, seed: u32) {
             println!("seed {seed}");
         }
         entries.push(Entry {
-            caption: format!("{} {}x{} {}, seed {seed}", args.shape, args.rows, args.cols, args.generator),
+            caption: format!(
+                "{} {}x{} {}, seed {seed}",
+                args.grid.shape, args.grid.rows, args.grid.cols, args.generator
+            ),
             ends: goal.map(|goal| (source, goal)),
             route,
             code: Some(code),
@@ -160,10 +164,6 @@ fn route_options() -> SolveOptions {
     SolveOptions {
         solver: SolverKind::Bfs,
         heuristic: Heuristic::Dijkstra,
-        weight: DEFAULT_WEIGHT,
-        all_paths: false,
-        max_paths: 0,
-        heatmap: None,
-        show_landmarks: false,
+        ..Default::default()
     }
 }

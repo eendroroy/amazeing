@@ -266,18 +266,8 @@ mod tests {
             let start = start_cell(&maze).unwrap();
             let options = GenerateOptions {
                 generator: crate::engine::GeneratorKind::Dfs,
-                heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-                jumble_factor: 0,
-                weight_direction: crate::maze::node::WeightDirection::Forward,
-                max_extra_cycles: 0,
-                braid: 0,
-                sparse: 0,
-                weave: 0,
-                stairs: 1,
-                terrain: 0,
-                mix: 50,
                 seed: 3,
-                routes: Default::default(),
+                ..Default::default()
             };
             generate_maze(&mut maze, &[start], None, &options);
             let goal = crate::engine::farthest_from(&maze, start).unwrap();

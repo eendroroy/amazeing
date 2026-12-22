@@ -7,7 +7,7 @@
 
 use super::common::{exit_with, load_scheme};
 use crate::cli::{AmazeingArgs, ColorScheme, MazePreviewArgs};
-use crate::engine::{DEFAULT_WEIGHT, SolveOptions, SolverKind, solve_maze};
+use crate::engine::{SolveOptions, SolverKind, solve_maze};
 use crate::file::{load_maze_from_file, parse_maze, write_atomically};
 use crate::maze::heuristics::Heuristic;
 use crate::maze::{Maze, Node, NodeFactory, OPEN};
@@ -163,11 +163,7 @@ fn solve_options() -> SolveOptions {
     SolveOptions {
         solver: SolverKind::Bfs,
         heuristic: Heuristic::Auto,
-        weight: DEFAULT_WEIGHT,
-        all_paths: false,
-        max_paths: 0,
-        heatmap: None,
-        show_landmarks: false,
+        ..Default::default()
     }
 }
 

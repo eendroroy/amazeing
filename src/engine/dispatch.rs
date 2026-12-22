@@ -47,6 +47,31 @@ pub(crate) struct GenerateOptions {
 }
 
 impl GenerateOptions {
+    /// The default generator, plain: no loops, braids, tunnels or terrain, one stair, seed 1.
+    pub(crate) const PLAIN: Self = Self {
+        generator: GeneratorKind::Dfs,
+        heuristic: Heuristic::Manhattan,
+        jumble_factor: 0,
+        weight_direction: WeightDirection::Forward,
+        max_extra_cycles: 0,
+        braid: 0,
+        sparse: 0,
+        weave: 0,
+        stairs: 1,
+        terrain: 0,
+        mix: 50,
+        seed: 1,
+        routes: Routes::AsMade,
+    };
+}
+
+impl Default for GenerateOptions {
+    fn default() -> Self {
+        Self::PLAIN
+    }
+}
+
+impl GenerateOptions {
     pub(crate) fn can_start(&self, selection: &Selection) -> bool {
         !selection.sources.is_empty() && (!self.generator.needs_destination() || selection.destination.is_some())
     }
@@ -110,6 +135,25 @@ pub(crate) struct SolveOptions {
     pub(crate) heatmap: Option<HeatKind>,
     /// Whether a watched solve first shows how `landmarks` got ready.
     pub(crate) show_landmarks: bool,
+}
+
+impl SolveOptions {
+    /// The default solver, one route, no heatmap.
+    pub(crate) const PLAIN: Self = Self {
+        solver: SolverKind::Dfs,
+        heuristic: Heuristic::Manhattan,
+        weight: DEFAULT_WEIGHT,
+        all_paths: false,
+        max_paths: 0,
+        heatmap: None,
+        show_landmarks: false,
+    };
+}
+
+impl Default for SolveOptions {
+    fn default() -> Self {
+        Self::PLAIN
+    }
 }
 
 /// Adds up to `limit` loops, saying so when the maze has room for fewer.

@@ -1,6 +1,6 @@
 use crate::app::common::{exit_with, load_maze, note, resolve_node};
 use crate::cli::ReportArgs;
-use crate::engine::{DEFAULT_WEIGHT, SolveOptions, SolveReport, maze_stats, rate, ratio, solve_report};
+use crate::engine::{SolveOptions, SolveReport, maze_stats, rate, ratio, solve_report};
 use serde_json::json;
 
 pub(super) fn run(args: ReportArgs) {
@@ -12,11 +12,7 @@ pub(super) fn run(args: ReportArgs) {
     let options = SolveOptions {
         solver: args.solver,
         heuristic: args.heuristic.kind(),
-        weight: DEFAULT_WEIGHT,
-        all_paths: false,
-        max_paths: 0,
-        heatmap: None,
-        show_landmarks: false,
+        ..Default::default()
     };
     let report = solve_report(&maze, start, goal, &options);
     if report.path.is_empty() {

@@ -139,17 +139,9 @@ fn every_algorithm_runs_on(shape: UnitShape) {
         let options = GenerateOptions {
             generator: kind,
             heuristic: crate::maze::heuristics::Heuristic::Dijkstra,
-            jumble_factor: 0,
-            weight_direction: WeightDirection::Forward,
-            max_extra_cycles: 0,
-            braid: 0,
-            sparse: 0,
-            weave: 0,
-            stairs: 1,
             terrain: 10,
-            mix: 50,
             seed: 5,
-            routes: Default::default(),
+            ..Default::default()
         };
         let mut maze = blank.clone();
         generating(&mut maze, &[source], Some(goal), &options).run();
@@ -166,11 +158,8 @@ fn every_algorithm_runs_on(shape: UnitShape) {
             let options = SolveOptions {
                 solver,
                 heuristic: crate::maze::heuristics::Heuristic::Dijkstra,
-                weight: DEFAULT_WEIGHT,
-                all_paths: false,
                 max_paths: 10,
-                heatmap: None,
-                show_landmarks: false,
+                ..Default::default()
             };
             let path = solve_maze(&maze, from, to, &options);
             // Some solvers give up honestly on a maze with loops, but a route given must be one.

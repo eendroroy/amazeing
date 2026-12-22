@@ -16,32 +16,13 @@ mod weaving;
 mod wrapping;
 
 fn solve_options(solver: SolverKind) -> SolveOptions {
-    SolveOptions {
-        solver,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        weight: DEFAULT_WEIGHT,
-        all_paths: false,
-        max_paths: 0,
-        heatmap: None,
-        show_landmarks: false,
-    }
+    SolveOptions { solver, ..Default::default() }
 }
 
 fn generate_options(generator: GeneratorKind) -> GenerateOptions {
     GenerateOptions {
         generator,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        jumble_factor: 0,
-        weight_direction: WeightDirection::Forward,
-        max_extra_cycles: 0,
-        braid: 0,
-        sparse: 0,
-        weave: 0,
-        stairs: 1,
-        terrain: 0,
-        mix: 50,
-        seed: 1,
-        routes: Default::default(),
+        ..Default::default()
     }
 }
 

@@ -231,19 +231,15 @@ impl Snake {
 mod tests {
     use super::*;
     use crate::engine::{GenerateOptions, GeneratorKind, SolverKind, blank_maze, generate_maze, start_cell};
-    use crate::maze::heuristics::Heuristic;
+
     use crate::maze::{BLOCK, NodeFactory, UnitShape};
     use clap::ValueEnum;
 
     fn options(solver: SolverKind) -> SolveOptions {
         SolveOptions {
             solver,
-            heuristic: Heuristic::Manhattan,
-            weight: crate::engine::DEFAULT_WEIGHT,
-            all_paths: false,
             max_paths: 1,
-            heatmap: None,
-            show_landmarks: false,
+            ..Default::default()
         }
     }
 
@@ -357,18 +353,10 @@ mod tests {
                 let start = start_cell(&maze).unwrap();
                 let generate = GenerateOptions {
                     generator: GeneratorKind::Dfs,
-                    heuristic: Heuristic::Manhattan,
-                    jumble_factor: 0,
-                    weight_direction: crate::maze::node::WeightDirection::Forward,
                     max_extra_cycles: 3,
-                    braid: 0,
-                    sparse: 0,
                     weave,
-                    stairs: 1,
-                    terrain: 0,
-                    mix: 50,
                     seed: 5,
-                    routes: Default::default(),
+                    ..Default::default()
                 };
                 generate_maze(&mut maze, &[start], None, &generate);
                 (name, maze, start)

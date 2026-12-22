@@ -1,7 +1,5 @@
 use super::*;
-use crate::engine::DEFAULT_WEIGHT;
 use crate::engine::{GenerateOptions, GeneratorKind, SolverKind, blank_maze};
-use crate::maze::node::WeightDirection;
 use crate::maze::{NodeFactory, OPEN, UnitShape};
 use image::AnimationDecoder;
 use image::codecs::gif::GifDecoder;
@@ -85,18 +83,8 @@ fn a_generation_gif_carves_from_the_blank_grid_and_ends_on_the_maze_the_seed_mak
     let node = |r, c| NodeFactory::new(9, 9).at(r, c).unwrap();
     let options = GenerateOptions {
         generator: GeneratorKind::Dfs,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        jumble_factor: 0,
-        weight_direction: WeightDirection::Forward,
-        max_extra_cycles: 0,
-        braid: 0,
-        sparse: 0,
-        weave: 0,
-        stairs: 1,
-        terrain: 0,
-        mix: 50,
         seed: 7,
-        routes: Default::default(),
+        ..Default::default()
     };
     let selection = Selection {
         sources: vec![node(4, 4)],
@@ -154,18 +142,9 @@ fn gifs_respect_the_frame_limit() {
     let node = |r, c| NodeFactory::new(9, 9).at(r, c).unwrap();
     let options = GenerateOptions {
         generator: GeneratorKind::Dfs,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        jumble_factor: 0,
-        weight_direction: WeightDirection::Forward,
         max_extra_cycles: 1,
-        braid: 0,
-        sparse: 0,
-        weave: 0,
-        stairs: 1,
-        terrain: 0,
-        mix: 50,
         seed: 4,
-        routes: Default::default(),
+        ..Default::default()
     };
     let a = folder.join("a.gif");
     let mut maze = blank.clone();
@@ -174,12 +153,7 @@ fn gifs_respect_the_frame_limit() {
     let open: Vec<Node> = (0..81).map(|i| node(i / 9, i % 9)).filter(|&n| maze[n] == OPEN).collect();
     let solve = SolveOptions {
         solver: SolverKind::Bfs,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        weight: DEFAULT_WEIGHT,
-        all_paths: false,
-        max_paths: 0,
-        heatmap: None,
-        show_landmarks: false,
+        ..Default::default()
     };
     solve_gif(&a, &maze, open[0], open[open.len() - 1], &solve, &style).unwrap();
     let drawn = frames(&a);
@@ -219,29 +193,15 @@ fn sample() -> (Maze, Node, Node, SolveOptions) {
     let mut maze = blank_maze(UnitShape::Square, 15, 15, 1.0);
     let options = GenerateOptions {
         generator: GeneratorKind::Dfs,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        jumble_factor: 0,
-        weight_direction: WeightDirection::Forward,
         max_extra_cycles: 1,
-        braid: 0,
-        sparse: 0,
-        weave: 0,
-        stairs: 1,
-        terrain: 0,
-        mix: 50,
         seed: 7,
-        routes: Default::default(),
+        ..Default::default()
     };
     crate::engine::generate_maze(&mut maze, &[node(7, 7)], None, &options);
     let open: Vec<Node> = (0..225).map(|i| node(i / 15, i % 15)).filter(|&n| maze[n] == OPEN).collect();
     let solve = SolveOptions {
         solver: SolverKind::Bfs,
-        heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-        weight: DEFAULT_WEIGHT,
-        all_paths: false,
-        max_paths: 0,
-        heatmap: None,
-        show_landmarks: false,
+        ..Default::default()
     };
     (maze, open[0], open[open.len() - 1], solve)
 }

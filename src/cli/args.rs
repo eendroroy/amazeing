@@ -235,12 +235,9 @@ pub struct SolveArgs {
     pub stats: bool,
 }
 
+/// The grid `generate` covers: its shape, size, floors and outline, and how its passages cross.
 #[derive(Debug, Clone, PartialEq, Parser)]
-pub struct GenerateArgs {
-    /// Maze file to write
-    #[clap(long, short)]
-    pub output: PathBuf,
-
+pub struct GridArgs {
     /// A cell shape, such as square, hexagon or deltoidal
     #[clap(long, default_value = "square", value_parser = shape)]
     pub shape: UnitShape,
@@ -276,6 +273,16 @@ pub struct GenerateArgs {
     /// Columns of the area to cover
     #[clap(long, value_parser = clap::value_parser!(u32).range(1..=1000))]
     pub cols: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Parser)]
+pub struct GenerateArgs {
+    /// Maze file to write
+    #[clap(long, short)]
+    pub output: PathBuf,
+
+    #[clap(flatten)]
+    pub grid: GridArgs,
 
     #[clap(long, value_enum, default_value_t)]
     pub generator: GeneratorKind,

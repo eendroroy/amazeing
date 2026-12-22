@@ -183,22 +183,14 @@ pub(crate) fn solve_report(maze: &Maze, source: Node, destination: Node, options
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::DEFAULT_WEIGHT;
+
     use crate::engine::SolverKind;
     use crate::maze::NodeFactory;
     use crate::maze::{BLOCK, Terrain, UnitShape};
     use clap::ValueEnum;
 
     fn options(solver: SolverKind) -> SolveOptions {
-        SolveOptions {
-            solver,
-            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-            weight: DEFAULT_WEIGHT,
-            all_paths: false,
-            max_paths: 0,
-            heatmap: None,
-            show_landmarks: false,
-        }
+        SolveOptions { solver, ..Default::default() }
     }
 
     /// A plus-shaped corridor: one junction and four dead ends.

@@ -322,7 +322,7 @@ impl LiveSolve {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::DEFAULT_WEIGHT;
+
     use crate::maze::{NodeFactory, OPEN, UnitShape};
 
     fn setup(all_paths: bool) -> (Maze, Selection, SolveOptions) {
@@ -330,12 +330,9 @@ mod tests {
         let selection = Selection::new(factory.at(0, 0), factory.at(2, 2));
         let options = SolveOptions {
             solver: SolverKind::Bfs,
-            heuristic: crate::maze::heuristics::Heuristic::Manhattan,
-            weight: DEFAULT_WEIGHT,
             all_paths,
             max_paths: 10,
-            heatmap: None,
-            show_landmarks: false,
+            ..Default::default()
         };
         (Maze::new(UnitShape::Square, 3, 3, OPEN), selection, options)
     }
