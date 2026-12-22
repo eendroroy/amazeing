@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 /// The most food on the maze at once.
 pub(crate) const MAX_FOOD: usize = 10;
 /// How long a new snake is, its head counted.
-pub(crate) const START_LENGTH: usize = 3;
+pub(super) const START_LENGTH: usize = 3;
 
 /// Why food cannot go on a cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -187,7 +187,7 @@ impl Snake {
     }
 
     /// One cell along the route; eats food stepped on and then heads for the next. False while idle.
-    pub(crate) fn step(&mut self, maze: &Maze, options: &SolveOptions) -> bool {
+    pub(super) fn step(&mut self, maze: &Maze, options: &SolveOptions) -> bool {
         if !self.moving() {
             return false;
         }

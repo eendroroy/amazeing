@@ -7,7 +7,7 @@ use crate::maze::{BLOCK, Maze, Node, UnitShape, VOID, Wrap};
 use crate::util::IsDivisible;
 
 /// The rows and columns a grid of `shape` lays out to cover a `rows` x `cols` area.
-pub(crate) fn laid_out(shape: UnitShape, rows: usize, cols: usize) -> (usize, usize) {
+pub(super) fn laid_out(shape: UnitShape, rows: usize, cols: usize) -> (usize, usize) {
     match shape {
         UnitShape::Triangle | UnitShape::OctagonSquare => ((rows * 2).odd_floor(), cols),
         UnitShape::Herringbone => (rows, cols * 2),

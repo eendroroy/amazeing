@@ -21,34 +21,34 @@ use std::pin::Pin;
 /// Dijkstra's search is a-star with no estimate.
 static NO_ESTIMATE: Estimate = Estimate::plain(dijkstra_heuristic);
 
-pub(crate) type Running<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
+pub(super) type Running<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
 /// What a generator works with.
-pub(crate) struct Carving<'a> {
-    pub(crate) maze: &'a mut Maze,
+pub(super) struct Carving<'a> {
+    pub(super) maze: &'a mut Maze,
     /// Shared with what follows the generator, such as loops and braiding.
-    pub(crate) random: &'a mut Random,
-    pub(crate) sources: &'a [Node],
-    pub(crate) destination: Option<Node>,
-    pub(crate) options: GenerateOptions,
+    pub(super) random: &'a mut Random,
+    pub(super) sources: &'a [Node],
+    pub(super) destination: Option<Node>,
+    pub(super) options: GenerateOptions,
     /// The options' heuristic, made ready for this grid.
-    pub(crate) heuristic: &'a Estimate,
-    pub(crate) steps: &'a Emitter,
+    pub(super) heuristic: &'a Estimate,
+    pub(super) steps: &'a Emitter,
 }
 
 /// What a solver works with.
-pub(crate) struct Search<'a> {
-    pub(crate) maze: &'a Maze,
-    pub(crate) source: Node,
-    pub(crate) destination: Node,
-    pub(crate) options: SolveOptions,
+pub(super) struct Search<'a> {
+    pub(super) maze: &'a Maze,
+    pub(super) source: Node,
+    pub(super) destination: Node,
+    pub(super) options: SolveOptions,
     /// The options' heuristic, made ready for this maze.
-    pub(crate) heuristic: &'a Estimate,
-    pub(crate) steps: &'a Emitter,
+    pub(super) heuristic: &'a Estimate,
+    pub(super) steps: &'a Emitter,
 }
 
-pub(crate) type Generate = for<'a> fn(Carving<'a>) -> Running<'a, ()>;
-pub(crate) type Solve = for<'a> fn(Search<'a>) -> Running<'a, Vec<Node>>;
+pub(super) type Generate = for<'a> fn(Carving<'a>) -> Running<'a, ()>;
+pub(super) type Solve = for<'a> fn(Search<'a>) -> Running<'a, Vec<Node>>;
 
 /// Where a generator is listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,7 +62,7 @@ pub(crate) enum GeneratorGroup {
 }
 
 impl GeneratorGroup {
-    pub(crate) const ALL: [Self; 6] =
+    pub(super) const ALL: [Self; 6] =
         [Self::Carving, Self::Guided, Self::Walks, Self::Rooms, Self::Cellular, Self::Labyrinths];
 
     pub(crate) fn heading(self) -> &'static str {
@@ -87,7 +87,7 @@ pub(crate) enum SolverGroup {
 }
 
 impl SolverGroup {
-    pub(crate) const ALL: [Self; 4] = [Self::Shortest, Self::AnyRoute, Self::Walkers, Self::Filling];
+    pub(super) const ALL: [Self; 4] = [Self::Shortest, Self::AnyRoute, Self::Walkers, Self::Filling];
 
     pub(crate) fn heading(self) -> &'static str {
         match self {
@@ -101,7 +101,7 @@ impl SolverGroup {
 
 /// The grids a generator works on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Limits {
+pub(super) enum Limits {
     /// Every shape, mask and number of sources.
     Any,
     /// Square grids.
@@ -126,10 +126,10 @@ pub(crate) struct GeneratorRow {
     pub(crate) kind: GeneratorKind,
     pub(crate) group: GeneratorGroup,
     /// Its place in the group's list.
-    pub(crate) place: u8,
+    pub(super) place: u8,
     /// What its mazes are like, as the docs' table says.
     pub(crate) about: &'static str,
-    pub(crate) limits: Limits,
+    pub(super) limits: Limits,
     /// Cannot start until a goal is chosen.
     pub(crate) needs_goal: bool,
     /// Uses the heuristic and the jumble setting.
@@ -140,8 +140,8 @@ pub(crate) struct GeneratorRow {
     /// Its mazes may hold loops or open areas, so not every solver gets through them.
     /// Read by the engine tests, which skip or weaken checks by it.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) loops: bool,
-    pub(crate) run: Generate,
+    pub(super) loops: bool,
+    pub(super) run: Generate,
 }
 
 const fn generator_row(
@@ -192,7 +192,7 @@ pub(crate) struct SolverRow {
     pub(crate) kind: SolverKind,
     pub(crate) group: SolverGroup,
     /// Its place in the group's list.
-    pub(crate) place: u8,
+    pub(super) place: u8,
     /// What it finds, as the docs' table says.
     pub(crate) about: &'static str,
     /// Uses the chosen heuristic.
@@ -201,16 +201,16 @@ pub(crate) struct SolverRow {
     pub(crate) weight: bool,
     /// How it moves through the maze. Read by the engine tests, which skip or weaken checks by it.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) walk: Walk,
+    pub(super) walk: Walk,
     /// Its route is always one of the shortest in steps, on ground of one cost and with a safe heuristic.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) shortest: bool,
-    pub(crate) run: Solve,
+    pub(super) shortest: bool,
+    pub(super) run: Solve,
 }
 
 /// How a solver moves, which says where it may fail to arrive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Walk {
+pub(super) enum Walk {
     /// Searches the maze, and arrives whenever there is a way.
     Search,
     /// Wanders, and may give up or circle where there is a way.

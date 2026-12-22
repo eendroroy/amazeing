@@ -242,13 +242,13 @@ struct Shown {
 }
 
 /// A snake drawn on its way from one step to the next.
-pub(crate) struct Glide {
+pub(super) struct Glide {
     /// Its body now, the head first.
-    pub(crate) body: Vec<Node>,
+    pub(super) body: Vec<Node>,
     /// Its body before the last step, the head first; empty when it stands still.
-    pub(crate) before: Vec<Node>,
+    pub(super) before: Vec<Node>,
     /// How far from `before` to `body`, from 0 to 1.
-    pub(crate) along: f32,
+    pub(super) along: f32,
 }
 
 impl Shown {

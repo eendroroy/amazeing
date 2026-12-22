@@ -79,7 +79,7 @@ impl GeneratorKind {
 
     /// Whether the generator links rooms on every other row and column.
     #[cfg(test)]
-    pub(crate) fn works_on_rooms(self) -> bool {
+    pub(super) fn works_on_rooms(self) -> bool {
         matches!(self.row().limits, Limits::Rooms | Limits::RoomsFourByFour)
     }
 

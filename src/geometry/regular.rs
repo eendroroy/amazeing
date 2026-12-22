@@ -2,7 +2,7 @@ use crate::geometry::Point;
 use std::f32::consts::PI;
 
 /// Corners of a regular polygon centred in grid slot `(r, c)`, shifted by `(xs, ys)`.
-pub(crate) fn regular_polygon(
+pub(super) fn regular_polygon(
     (margin, border, radius): (f32, f32, f32),
     (width, height): (f32, f32),
     sides: u8,

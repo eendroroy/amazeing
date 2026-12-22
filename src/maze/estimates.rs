@@ -21,7 +21,7 @@ const KEPT: usize = 4;
 
 /// Steps from each cell of one period to every cell of a grid big enough to hold the maze from there.
 #[derive(Debug)]
-pub(crate) struct Lattice {
+pub(super) struct Lattice {
     /// Rows and columns after which the shape repeats.
     period: (usize, usize),
     /// Where the maze's first period sits in the big grid.
@@ -37,7 +37,7 @@ static LATTICES: Mutex<Vec<(Key, Arc<Lattice>)>> = Mutex::new(Vec::new());
 impl Lattice {
     /// The lattice for mazes of `shape` with `rows` and `cols`, or none when the shape does not repeat or its
     /// tables would be too big.
-    pub(crate) fn of(shape: UnitShape, rows: usize, cols: usize) -> Option<Arc<Lattice>> {
+    pub(super) fn of(shape: UnitShape, rows: usize, cols: usize) -> Option<Arc<Lattice>> {
         let key = (shape, rows, cols);
         let mut kept = LATTICES.lock().unwrap_or_else(|poison| poison.into_inner());
         if let Some(at) = kept.iter().position(|(k, _)| *k == key) {
@@ -93,7 +93,7 @@ impl Lattice {
 
     /// Steps from `node` to `goal` (× `SCALE`), at most those of any route in a maze of this grid.
     #[inline]
-    pub(crate) fn estimate(&self, node: Node, goal: Node) -> u32 {
+    pub(super) fn estimate(&self, node: Node, goal: Node) -> u32 {
         let (p, q) = self.period;
         let (row, col) = (node.row % p, node.col % q);
         let goal_row = goal.row + self.origin.0 + row - node.row;
@@ -137,7 +137,7 @@ fn period(shape: UnitShape) -> Option<(usize, usize)> {
 /// Steps from `node` to `goal` (× `SCALE`), at most those of any route in a circular maze. A route either passes the
 /// centre, crossing every ring from both ends, or stays out at some least ring `m`, where no step turns further than
 /// one cell of ring `m`.
-pub(crate) fn ring_heuristic(node: Node, goal: Node) -> u32 {
+pub(super) fn ring_heuristic(node: Node, goal: Node) -> u32 {
     let (a, b) = (node.row, goal.row);
     if a == 0 || b == 0 {
         return a.abs_diff(b) as u32 * SCALE;
@@ -185,7 +185,7 @@ pub(crate) struct Landmarks {
 impl Landmarks {
     /// Landmarks for `maze`, or none when it has no open cell or is too big for their tables. They are kept for
     /// reuse while the maze's cells, terrain and shape stay the same.
-    pub(crate) fn of(maze: &Maze) -> Option<Arc<Landmarks>> {
+    pub(super) fn of(maze: &Maze) -> Option<Arc<Landmarks>> {
         let mut kept = KEPT_LANDMARKS.lock().unwrap_or_else(|poison| poison.into_inner());
         // Made under the lock, so that two solves of one maze at once make it only once.
         Landmarks::kept_or_made(&mut kept, maze)
@@ -217,7 +217,7 @@ impl Landmarks {
     }
 
     /// How long making these landmarks took, when they were first made.
-    pub(crate) fn made_in(&self) -> Duration {
+    pub(super) fn made_in(&self) -> Duration {
         self.made_in
     }
 
@@ -353,7 +353,7 @@ impl Landmarks {
     /// `node → goal ≥ D(goal) − D(node)`. A step costs the cell entered, so going back along a route costs
     /// `D(x) + c(L) − c(x)`, and `node → L ≤ node → goal → L` gives `node → goal ≥ D(node) − D(goal) + c(goal) − c(node)`.
     #[inline]
-    pub(crate) fn estimate(&self, node: Node, goal: Node) -> u32 {
+    pub(super) fn estimate(&self, node: Node, goal: Node) -> u32 {
         let (at, to) = (node.row * self.cols + node.col, goal.row * self.cols + goal.col);
         let (at_cost, to_cost) = (self.costs[at], self.costs[to]);
         let mut best = 0;

@@ -167,7 +167,7 @@ fn dead_end_depth(maze: &Maze, route: &[Node]) -> f64 {
 }
 
 /// The goal a rating uses: the one given, or else the cell farthest from the start.
-pub(crate) fn goal_for(maze: &Maze, start: Node, goal: Option<Node>) -> Option<Node> {
+pub(super) fn goal_for(maze: &Maze, start: Node, goal: Option<Node>) -> Option<Node> {
     goal.or_else(|| farthest_from(maze, start))
 }
 

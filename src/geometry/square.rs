@@ -6,11 +6,11 @@ const SIDES: f32 = 4.;
 
 #[derive(Debug, Copy, Clone)]
 pub(crate) struct SquareUnitShapeFactory {
-    pub(crate) m: f32,
-    pub(crate) b: f32,
-    pub(crate) r: f32,
-    pub(crate) w: f32,
-    pub(crate) h: f32,
+    pub(super) m: f32,
+    pub(super) b: f32,
+    pub(super) r: f32,
+    pub(super) w: f32,
+    pub(super) h: f32,
 }
 
 impl UnitShapeFactory for SquareUnitShapeFactory {

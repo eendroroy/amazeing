@@ -92,7 +92,7 @@ impl FromStr for Wrap {
 }
 
 /// `value` moved by `step` along an axis of `len` cells; joined at the ends when `wraps`.
-pub(crate) fn along(value: usize, step: isize, len: usize, wraps: bool) -> Option<usize> {
+pub(super) fn along(value: usize, step: isize, len: usize, wraps: bool) -> Option<usize> {
     if wraps && len > 0 {
         Some((value as isize + step).rem_euclid(len as isize) as usize)
     } else {

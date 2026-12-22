@@ -95,7 +95,7 @@ impl Play {
 
     /// The cell `step` would take the player to, without moving them: none if it goes nowhere. Nothing moves
     /// once won.
-    pub(crate) fn target(&self, maze: &Maze, step: Move) -> Option<Node> {
+    pub(super) fn target(&self, maze: &Maze, step: Move) -> Option<Node> {
         if self.won() {
             return None;
         }

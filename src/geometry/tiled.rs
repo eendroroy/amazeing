@@ -13,7 +13,7 @@ pub(crate) struct TiledFactory {
 }
 
 impl TiledFactory {
-    pub(crate) fn of(tiling: &'static Tiling, zoom: f32) -> Self {
+    pub(super) fn of(tiling: &'static Tiling, zoom: f32) -> Self {
         Self {
             tiling,
             m: MARGIN * zoom,
@@ -22,7 +22,7 @@ impl TiledFactory {
         }
     }
 
-    pub(crate) fn corners(&self, r: usize, c: usize) -> Vec<Point> {
+    pub(super) fn corners(&self, r: usize, c: usize) -> Vec<Point> {
         let (low, _) = self.tiling.bounds();
         let place = |value: f64, least: f64| self.m + (value - least) as f32 * self.edge;
         self.tiling

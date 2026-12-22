@@ -48,7 +48,7 @@ pub(crate) struct GenerateOptions {
 
 impl GenerateOptions {
     /// The default generator, plain: no loops, braids, tunnels or terrain, one stair, seed 1.
-    pub(crate) const PLAIN: Self = Self {
+    pub(super) const PLAIN: Self = Self {
         generator: GeneratorKind::Dfs,
         heuristic: Heuristic::Manhattan,
         jumble_factor: 0,

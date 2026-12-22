@@ -29,7 +29,7 @@ impl Seam {
     }
 
     /// The way from `from` to `to`, the short way round a joined edge.
-    pub(crate) fn fold(&self, from: Point, to: Point) -> Point {
+    pub(super) fn fold(&self, from: Point, to: Point) -> Point {
         let fold = |delta: f32, span: Option<f32>| match span {
             Some(span) if span > 0.0 => delta - span * (delta / span).round(),
             _ => delta,
@@ -38,7 +38,7 @@ impl Seam {
     }
 
     /// `point` brought into the first span, so points one span apart come out the same.
-    pub(crate) fn wrapped(&self, (x, y): Point) -> Point {
+    pub(super) fn wrapped(&self, (x, y): Point) -> Point {
         let wrap = |value: f32, span: Option<f32>| match span {
             Some(span) if span > 0.0 => value.rem_euclid(span),
             _ => value,
@@ -78,7 +78,7 @@ impl Centres {
         }
     }
 
-    pub(crate) fn at(&self, node: Node) -> Point {
+    pub(super) fn at(&self, node: Node) -> Point {
         self.points[node.row * self.cols + node.col]
     }
 

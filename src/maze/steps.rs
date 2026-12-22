@@ -30,7 +30,7 @@ fn rank_at(distance: usize) -> Rank {
 
 /// Whose routes the steps of a run belong to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Walkers {
+pub(super) enum Walkers {
     /// One walker: each route replaces the one before, as a solver's do.
     One,
     /// A walker for each first cell, as when a generator grows from several sources.
@@ -233,12 +233,12 @@ pub struct Emitter(Option<Rc<Shared>>);
 
 impl Emitter {
     /// Whether anyone is looking; steps need not be built otherwise.
-    pub(crate) fn wants(&self) -> bool {
+    pub(super) fn wants(&self) -> bool {
         self.0.is_some()
     }
 
     /// Shows the route from where `parent` leads back to, up to `head`, and waits.
-    pub(crate) async fn emit_chain(&self, head: Node, parent: impl Fn(Node) -> Option<Node>) {
+    pub(super) async fn emit_chain(&self, head: Node, parent: impl Fn(Node) -> Option<Node>) {
         let Some(shared) = &self.0 else { return };
         if shared.walkers == Walkers::Heads {
             return self.show(shared.step(&[head])).await;
@@ -258,7 +258,7 @@ impl Emitter {
     }
 
     /// Shows a route, first cell to head, and waits. Shows nothing for an empty one.
-    pub(crate) async fn emit_route(&self, route: &[Node]) {
+    pub(super) async fn emit_route(&self, route: &[Node]) {
         let Some(shared) = &self.0 else { return };
         if route.is_empty() {
             return;
@@ -268,7 +268,7 @@ impl Emitter {
     }
 
     /// Shows cells closed again, and waits. Shows nothing for none.
-    pub(crate) async fn emit_blocked(&self, cells: &[Node]) {
+    pub(super) async fn emit_blocked(&self, cells: &[Node]) {
         let (Some(_), Some(&head)) = (&self.0, cells.last()) else { return };
         let step = Trace {
             root: head,
@@ -383,12 +383,12 @@ fn streamed_by<T>(walkers: Walkers, emit: &mut dyn FnMut(Trace), work: impl Asyn
 }
 
 /// Runs `work` to its end, handing `reached` the cell each step reaches.
-pub(crate) fn heads<T>(reached: &mut dyn FnMut(Node), work: impl AsyncFnOnce(&Emitter) -> T) -> T {
+pub(super) fn heads<T>(reached: &mut dyn FnMut(Node), work: impl AsyncFnOnce(&Emitter) -> T) -> T {
     streamed_by(Walkers::Heads, &mut |step| reached(step.head), work)
 }
 
 /// Runs `work` to its end without building any steps.
-pub(crate) fn finished<T>(work: impl AsyncFnOnce(&Emitter) -> T) -> T {
+pub(super) fn finished<T>(work: impl AsyncFnOnce(&Emitter) -> T) -> T {
     let emitter = Emitter(None);
     let mut future = pin!(work(&emitter));
     match advance(future.as_mut(), &Cell::new(None)) {
@@ -446,7 +446,7 @@ impl<T, F: AsyncFnOnce(&Emitter) -> T> Algorithm<F> {
 
 /// What a single walker shows after each of `steps`, with ranks, for tests to compare.
 #[cfg(test)]
-pub(crate) fn replay(steps: &[Trace]) -> Vec<HashMap<Node, Rank>> {
+pub(super) fn replay(steps: &[Trace]) -> Vec<HashMap<Node, Rank>> {
     let mut shown = HashMap::new();
     let mut after = vec![];
     for step in steps {

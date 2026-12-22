@@ -6,12 +6,12 @@ use std::rc::Rc;
 const KEPT: usize = 4;
 
 /// Layouts by key, newest first. Each layout keeps one on each thread.
-pub(crate) struct LayoutCache<K, V> {
+pub(super) struct LayoutCache<K, V> {
     kept: Vec<(K, Rc<V>)>,
 }
 
 impl<K, V> LayoutCache<K, V> {
-    pub(crate) const fn new() -> Self {
+    pub(super) const fn new() -> Self {
         Self { kept: Vec::new() }
     }
 }
@@ -19,7 +19,7 @@ impl<K, V> LayoutCache<K, V> {
 impl<K: PartialEq, V> LayoutCache<K, V> {
     /// The layout for `key`, made with `make` if it is not kept. Making one drops the oldest
     /// once [`KEPT`] are kept.
-    pub(crate) fn get_or_make(&mut self, key: K, make: impl FnOnce() -> V) -> Rc<V> {
+    pub(super) fn get_or_make(&mut self, key: K, make: impl FnOnce() -> V) -> Rc<V> {
         if let Some((_, layout)) = self.kept.iter().find(|(other, _)| *other == key) {
             return layout.clone();
         }
@@ -44,7 +44,7 @@ macro_rules! memo {
         KEPT.with_borrow_mut(|kept| kept.get_or_make($key, || $make))
     }};
 }
-pub(crate) use memo;
+pub(super) use memo;
 
 #[cfg(test)]
 mod tests {

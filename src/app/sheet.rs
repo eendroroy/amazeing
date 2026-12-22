@@ -18,29 +18,29 @@ fn page_size(paper: Paper) -> (f32, f32) {
 
 /// How the mazes go on the pages.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Layout {
-    pub(crate) paper: Paper,
+pub(super) struct Layout {
+    pub(super) paper: Paper,
     /// Mazes across and down each page.
-    pub(crate) across: usize,
-    pub(crate) down: usize,
+    pub(super) across: usize,
+    pub(super) down: usize,
     /// Pages of solutions after the mazes.
-    pub(crate) solutions: bool,
+    pub(super) solutions: bool,
 }
 
 /// One maze for a sheet.
-pub(crate) struct Entry {
-    pub(crate) maze: Maze,
+pub(super) struct Entry {
+    pub(super) maze: Maze,
     /// Where the walk starts and ends, marked on the maze, and the route between them.
-    pub(crate) ends: Option<(Node, Node)>,
-    pub(crate) route: Vec<Node>,
+    pub(super) ends: Option<(Node, Node)>,
+    pub(super) route: Vec<Node>,
     /// The words under the maze.
-    pub(crate) caption: String,
+    pub(super) caption: String,
     /// A maze code, shown as text and as a QR code to open the same maze in the window.
-    pub(crate) code: Option<String>,
+    pub(super) code: Option<String>,
 }
 
 impl Layout {
-    pub(crate) fn of(args: &SheetArgs) -> Self {
+    pub(super) fn of(args: &SheetArgs) -> Self {
         Self {
             paper: args.paper,
             across: usize::from(args.per_page.0),
@@ -50,7 +50,7 @@ impl Layout {
     }
 
     /// Says which sheet option was given for an output that is not a PDF.
-    pub(crate) fn misplaced(args: &SheetArgs) -> Option<&'static str> {
+    pub(super) fn misplaced(args: &SheetArgs) -> Option<&'static str> {
         if args.solution {
             Some("--solution")
         } else if args.per_page != (1, 1) {
@@ -73,7 +73,7 @@ const GOAL: u32 = 0x00d6_3232;
 const ROUTE: u32 = 0xe0_7b_1a;
 
 /// The sheets as the bytes of a PDF.
-pub(crate) fn sheets(entries: &[Entry], layout: Layout) -> Vec<u8> {
+pub(super) fn sheets(entries: &[Entry], layout: Layout) -> Vec<u8> {
     let size = page_size(layout.paper);
     let mut document = Document::new(size);
     let per_page = (layout.across * layout.down).max(1);

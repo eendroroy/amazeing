@@ -3,20 +3,20 @@
 //! `https://eendroroy.github.io/amazeing/app/#code=hexagon;41x61;dfs;seed=42`
 
 /// The browser app, for links made outside a browser.
-pub(crate) const WEB_APP: &str = "https://eendroroy.github.io/amazeing/app/";
+pub(super) const WEB_APP: &str = "https://eendroroy.github.io/amazeing/app/";
 /// Chat apps and mail can cut longer links; such a maze is better shared as a file.
-pub(crate) const MAX_LINK: usize = 2000;
+pub(super) const MAX_LINK: usize = 2000;
 const KEY: &str = "code=";
 
 /// The link that opens `code` in the app at `page`; any `#` part of `page` is dropped.
-pub(crate) fn link(page: &str, code: &str) -> String {
+pub(super) fn link(page: &str, code: &str) -> String {
     let page = page.split('#').next().unwrap_or(page);
     format!("{page}#{KEY}{}", escape(code))
 }
 
 /// The maze code in an address's `#` part (with or without the `#`), if it has one that reads.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-pub(crate) fn code_in(hash: &str) -> Option<String> {
+pub(super) fn code_in(hash: &str) -> Option<String> {
     let hash = hash.strip_prefix('#').unwrap_or(hash);
     let value = hash.split('&').find_map(|part| part.strip_prefix(KEY))?;
     unescape(value).filter(|code| !code.trim().is_empty())

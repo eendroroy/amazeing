@@ -15,7 +15,7 @@ pub(crate) struct VoronoiFactory {
 }
 
 impl VoronoiFactory {
-    pub(crate) fn of(seed: u32, zoom: f32) -> Self {
+    pub(super) fn of(seed: u32, zoom: f32) -> Self {
         Self {
             seed,
             m: MARGIN * zoom,

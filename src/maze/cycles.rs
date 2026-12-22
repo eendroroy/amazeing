@@ -2,27 +2,27 @@ use crate::maze::{BLOCK, Maze, Node, OPEN, Random};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
-pub(crate) struct Components {
+pub(super) struct Components {
     parent: Vec<usize>,
     size: Vec<usize>,
 }
 
 impl Components {
-    pub(crate) fn new(count: usize) -> Self {
+    pub(super) fn new(count: usize) -> Self {
         Self {
             parent: (0..count).collect(),
             size: vec![1; count],
         }
     }
 
-    pub(crate) fn root(&mut self, node: usize) -> usize {
+    pub(super) fn root(&mut self, node: usize) -> usize {
         if self.parent[node] != node {
             self.parent[node] = self.root(self.parent[node]);
         }
         self.parent[node]
     }
 
-    pub(crate) fn union(&mut self, a: usize, b: usize) {
+    pub(super) fn union(&mut self, a: usize, b: usize) {
         let mut a = self.root(a);
         let mut b = self.root(b);
         if a == b {
@@ -145,7 +145,7 @@ pub(crate) fn count_routes(maze: &Maze, source: Node, destination: Node, cap: us
 /// The cells on any route from `source` to `destination` that visits no cell twice: with a link
 /// from the goal back to the start, these are the cells that share a block (a part with no single
 /// cell whose loss splits it) with both ends. Empty when the ends are not joined.
-pub(crate) fn route_area(maze: &Maze, source: Node, destination: Node) -> Vec<bool> {
+pub(super) fn route_area(maze: &Maze, source: Node, destination: Node) -> Vec<bool> {
     let (rows, cols) = (maze.rows(), maze.cols());
     let index = |node: Node| node.row * cols + node.col;
     let mut area = vec![false; rows * cols];

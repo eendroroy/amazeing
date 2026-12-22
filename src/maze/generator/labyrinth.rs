@@ -27,11 +27,11 @@ pub(crate) enum Labyrinth {
 }
 
 /// The fewest rings `classical` draws on: its 3-circuit form.
-pub(crate) const CLASSICAL_RINGS: usize = 7;
+pub(super) const CLASSICAL_RINGS: usize = 7;
 /// The fewest rings `chartres` draws on.
-pub(crate) const CHARTRES_RINGS: usize = 26;
+pub(super) const CHARTRES_RINGS: usize = 26;
 /// The fewest rows and columns `classical` draws on a square grid, whatever the source.
-pub(crate) const CLASSICAL_SQUARE: (usize, usize) = (14, 18);
+pub(super) const CLASSICAL_SQUARE: (usize, usize) = (14, 18);
 
 impl Labyrinth {
     /// Why this labyrinth cannot be drawn on `maze` from this many sources, if it cannot.

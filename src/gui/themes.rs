@@ -45,7 +45,7 @@ pub(super) fn names() -> impl Iterator<Item = &'static str> {
 }
 
 /// The group a theme sits in: `custom` its own, a built-in one its category.
-pub(crate) fn category(name: &str) -> Option<Category> {
+pub(super) fn category(name: &str) -> Option<Category> {
     if name == CUSTOM {
         return Some(Category::Custom);
     }

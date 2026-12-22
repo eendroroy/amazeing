@@ -305,9 +305,9 @@ pub trait DNodeWeighted: Ord {
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct DNodeWeightedForward {
-    pub(crate) node: Node,
-    pub(crate) cost: u32,
-    pub(crate) heu_cost: u32,
+    pub(super) node: Node,
+    pub(super) cost: u32,
+    pub(super) heu_cost: u32,
 }
 
 impl PartialOrd for DNodeWeightedForward {
@@ -339,9 +339,9 @@ impl DNodeWeighted for DNodeWeightedForward {
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct DNodeWeightedBackward {
-    pub(crate) node: Node,
-    pub(crate) cost: u32,
-    pub(crate) heu_cost: u32,
+    pub(super) node: Node,
+    pub(super) cost: u32,
+    pub(super) heu_cost: u32,
 }
 
 impl PartialOrd for DNodeWeightedBackward {

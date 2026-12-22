@@ -8,7 +8,7 @@ use crate::engine::{GeneratorKind, SolverKind};
 use crate::maze::UnitShape;
 
 /// A zero-based row and column.
-pub(crate) type Cell = (usize, usize);
+pub(super) type Cell = (usize, usize);
 
 #[derive(Debug, Clone, Default)]
 pub(crate) enum Launch {

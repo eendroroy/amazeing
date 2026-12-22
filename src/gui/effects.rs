@@ -30,7 +30,7 @@ pub(crate) const PULSE_GAP: f32 = 1.0;
 pub(crate) const MOST_PULSES: usize = 4;
 /// How long the burst along the route takes when a solve ends, in
 /// seconds.
-pub(crate) const FINALE_SECONDS: f32 = 1.0;
+pub(super) const FINALE_SECONDS: f32 = 1.0;
 /// How long that burst's band is, as a share of the canvas's shorter side.
 const FINALE_BAND: f32 = 0.15;
 /// How much of the bright colour the middle of that band takes, at strength 1.
@@ -51,7 +51,7 @@ const TRAIL_PEAK: f32 = 0.9;
 /// How the trail eases out: under 1, a cell keeps most of its trail for longer, then lets it go.
 const TRAIL_EASE: f32 = 0.6;
 /// How long a newly reached cell takes to grow to full size, in seconds.
-pub(crate) const POP_SECONDS: f32 = 0.6;
+pub(super) const POP_SECONDS: f32 = 0.6;
 /// How large a newly reached cell starts, at strength 1.
 const POP_FROM: f32 = 0.35;
 /// The smallest a newly reached cell may start, however strong.
@@ -74,7 +74,7 @@ const FRONTIER_HERTZ: f32 = 0.5;
 /// How far the doors dim between breaths, as a share of their brightest.
 const FRONTIER_DIP: f32 = 0.3;
 /// How large a door is drawn inside its cell, leaving a ring of the cell's own colour around it.
-pub(crate) const FRONTIER_INSET: f32 = 0.8;
+pub(super) const FRONTIER_INSET: f32 = 0.8;
 /// How long the band travelling along the route is, in route cells.
 pub(crate) const FLOW_BAND_CELLS: f32 = 6.0;
 /// The least time a pass of the band takes, in seconds, so no cell lights more than three times
@@ -91,12 +91,12 @@ pub(crate) const STRENGTHS: RangeInclusive<f32> = 0.5..=2.0;
 /// The effects' sizes and amounts on one canvas, in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Sizes {
-    pub(crate) torch: f32,
-    pub(crate) ripple: f32,
+    pub(super) torch: f32,
+    pub(super) ripple: f32,
     wavelength: f32,
     /// How fast ripples travel, in points per second.
-    pub(crate) speed: f32,
-    pub(crate) push: f32,
+    pub(super) speed: f32,
+    pub(super) push: f32,
     strength: f32,
     /// How long the band of the burst at a solve's end is, in points.
     finale_band: f32,
@@ -121,7 +121,7 @@ impl Sizes {
 }
 
 /// 1 at the centre, easing to 0 at `radius` and beyond.
-pub(crate) fn smooth_falloff(distance: f32, radius: f32) -> f32 {
+pub(super) fn smooth_falloff(distance: f32, radius: f32) -> f32 {
     if radius <= 0.0 {
         return 0.0;
     }
@@ -143,21 +143,21 @@ pub(crate) fn ring(distance: f32, age: f32, sizes: &Sizes) -> f32 {
 }
 
 /// How far from where it started a ripple's ring can show, in points.
-pub(crate) fn ring_reach(sizes: &Sizes) -> f32 {
+pub(super) fn ring_reach(sizes: &Sizes) -> f32 {
     (PULSE_SECONDS * sizes.speed + sizes.wavelength / 2.0).min(sizes.ripple)
 }
 
 /// Where the band of the burst that started `age` seconds ago has come to, in points
 /// from where it started, on a way `length` points long; none before it starts or once it has
 /// passed the end.
-pub(crate) fn finale_front(age: f32, length: f32, sizes: &Sizes) -> Option<f32> {
+pub(super) fn finale_front(age: f32, length: f32, sizes: &Sizes) -> Option<f32> {
     (0.0..FINALE_SECONDS)
         .contains(&age)
         .then(|| age / FINALE_SECONDS * (length + sizes.finale_band))
 }
 
 /// How much of the bright colour a cell `behind` points behind the burst's front takes.
-pub(crate) fn finale(behind: f32, sizes: &Sizes) -> f32 {
+pub(super) fn finale(behind: f32, sizes: &Sizes) -> f32 {
     if !(0.0..=sizes.finale_band).contains(&behind) {
         return 0.0;
     }
@@ -194,17 +194,17 @@ pub(crate) fn color_effect(
 }
 
 /// How much of the bright accent the ripples' rings give a cell they show on with `ripple`.
-pub(crate) fn ripple_tint(ripple: f32, sizes: &Sizes) -> f32 {
+pub(super) fn ripple_tint(ripple: f32, sizes: &Sizes) -> f32 {
     (RIPPLE_PEAK * sizes.strength).min(MOST_TINT) * ripple.clamp(0.0, 1.0)
 }
 
 /// How much of their own colour the torch leaves cells beyond its reach.
-pub(crate) fn ambient(sizes: &Sizes) -> f32 {
+pub(super) fn ambient(sizes: &Sizes) -> f32 {
     (1.0 - (1.0 - TORCH_AMBIENT) * sizes.strength).max(DARKEST_AMBIENT)
 }
 
 /// A colour channel moved toward the background's, keeping `kept` of its own (1 = untouched).
-pub(crate) fn fade(channel: f32, background: u8, kept: f32) -> f32 {
+pub(super) fn fade(channel: f32, background: u8, kept: f32) -> f32 {
     background as f32 + (channel - background as f32) * kept
 }
 
@@ -245,7 +245,7 @@ pub(crate) fn recent(age: f32) -> bool {
 
 /// How large a cell reached `age` seconds ago is drawn: small at once, growing a little past full
 /// size (never beyond [`POP_LARGEST`]) and settling at full size after [`POP_SECONDS`].
-pub(crate) fn pop(age: f32, sizes: &Sizes) -> f32 {
+pub(super) fn pop(age: f32, sizes: &Sizes) -> f32 {
     if !(0.0..POP_SECONDS).contains(&age) {
         return 1.0;
     }
@@ -269,7 +269,7 @@ pub(crate) fn left_behind(base: [u8; 4], background: [u8; 3], sizes: &Sizes) -> 
 }
 
 /// How light a colour looks, from 0 to 255.
-pub(crate) fn luma(colour: [u8; 4]) -> f32 {
+pub(super) fn luma(colour: [u8; 4]) -> f32 {
     0.299 * colour[0] as f32 + 0.587 * colour[1] as f32 + 0.114 * colour[2] as f32
 }
 
@@ -341,7 +341,7 @@ const FLOOD_PEAK: f32 = 0.6;
 /// How much of the bright colour the flood gives a cell `share` of the way to the farthest cell,
 /// `progress` of the way through the flood (0 = starting, 1 = done): one wave from the start
 /// outward, gone when it ends.
-pub(crate) fn flood(progress: f32, share: f32, sizes: &Sizes) -> f32 {
+pub(super) fn flood(progress: f32, share: f32, sizes: &Sizes) -> f32 {
     if !(0.0..1.0).contains(&progress) {
         return 0.0;
     }
@@ -355,7 +355,7 @@ pub(crate) fn flood(progress: f32, share: f32, sizes: &Sizes) -> f32 {
 /// How many route cells one pass of the band covers, its gap included, on a route of `cells`
 /// cells crossed at `speed` cells a second: the route, the band entering and leaving, and one band
 /// length of gap, but never less than [`FLOW_LEAST_PASS`] of travel.
-pub(crate) fn flow_period(cells: f32, speed: f32) -> f32 {
+pub(super) fn flow_period(cells: f32, speed: f32) -> f32 {
     (cells + 2.0 * FLOW_BAND_CELLS).max(speed * FLOW_LEAST_PASS)
 }
 

@@ -20,7 +20,7 @@ impl Generation {
     }
 
     #[cfg(test)]
-    pub(crate) fn is_finished(&self) -> bool {
+    pub(super) fn is_finished(&self) -> bool {
         self.finished
     }
 

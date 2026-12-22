@@ -3,20 +3,20 @@ use crate::maze::steps::Emitter;
 use std::collections::HashMap;
 
 /// Shows the route `parent` leads back along from `current`, and waits.
-pub(crate) async fn emit_step(current: Node, parent: &HashMap<Node, Node>, steps: &Emitter) {
+pub(super) async fn emit_step(current: Node, parent: &HashMap<Node, Node>, steps: &Emitter) {
     if steps.wants() {
         steps.emit_chain(current, |node| parent.get(&node).copied()).await;
     }
 }
 
 /// Shows the route an indexed `parent` leads back along from `current`, and waits.
-pub(crate) async fn emit_indexed_step(current: Node, parent: &[Option<Node>], cols: usize, steps: &Emitter) {
+pub(super) async fn emit_indexed_step(current: Node, parent: &[Option<Node>], cols: usize, steps: &Emitter) {
     if steps.wants() {
         steps.emit_chain(current, |node| parent[node.row * cols + node.col]).await;
     }
 }
 
-pub(crate) fn validate_node(maze: &Maze, node: Node) {
+pub(super) fn validate_node(maze: &Maze, node: Node) {
     if node.row >= maze.rows() || node.col >= maze.cols() {
         panic!(
             "Invalid node({},{}), available nodes (0,0 - {},{})",
@@ -28,13 +28,13 @@ pub(crate) fn validate_node(maze: &Maze, node: Node) {
     }
 }
 
-pub(crate) fn validate_node_open(maze: &Maze, node: Node) {
+pub(super) fn validate_node_open(maze: &Maze, node: Node) {
     if maze[node] != OPEN {
         panic!("Invalid node({},{} [{}])", node.row, node.col, maze[node])
     }
 }
 
-pub(crate) fn reconstruct_path(destination: Node, parent: &HashMap<Node, Node>) -> Vec<Node> {
+pub(super) fn reconstruct_path(destination: Node, parent: &HashMap<Node, Node>) -> Vec<Node> {
     let mut path = Vec::new();
     let mut current = destination;
     while let Some(&prev) = parent.get(&current) {
@@ -46,7 +46,7 @@ pub(crate) fn reconstruct_path(destination: Node, parent: &HashMap<Node, Node>) 
     path
 }
 
-pub(crate) fn reconstruct_indexed_path(destination: Node, parent: &[Option<Node>], cols: usize) -> Vec<Node> {
+pub(super) fn reconstruct_indexed_path(destination: Node, parent: &[Option<Node>], cols: usize) -> Vec<Node> {
     let mut path = Vec::new();
     let mut current = destination;
     path.push(current);
@@ -58,7 +58,7 @@ pub(crate) fn reconstruct_indexed_path(destination: Node, parent: &[Option<Node>
     path
 }
 
-pub(crate) fn validate(maze: &Maze, source: Node, destination: Node) {
+pub(super) fn validate(maze: &Maze, source: Node, destination: Node) {
     validate_node(maze, source);
     validate_node_open(maze, source);
     validate_node(maze, destination);

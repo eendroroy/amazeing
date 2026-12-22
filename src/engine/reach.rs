@@ -29,7 +29,7 @@ pub(crate) fn farthest_from(maze: &Maze, from: Node) -> Option<Node> {
 }
 
 /// Steps from every open cell to `to`; none for a cell that cannot reach it.
-pub(crate) fn distances(maze: &Maze, to: Node) -> Vec<Option<usize>> {
+pub(super) fn distances(maze: &Maze, to: Node) -> Vec<Option<usize>> {
     let to = maze.own(to);
     let index = |node: Node| node.row * maze.cols() + node.col;
     let mut distance = vec![None; maze.rows() * maze.cols()];

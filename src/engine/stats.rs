@@ -19,8 +19,8 @@ pub(crate) struct MazeStats {
     /// Independent loops: links between open neighbours beyond what a tree would need.
     pub(crate) loops: usize,
     /// Open cells with two open neighbours, and the runs they form.
-    pub(crate) corridor_cells: usize,
-    pub(crate) corridors: usize,
+    pub(super) corridor_cells: usize,
+    pub(super) corridors: usize,
 }
 
 impl MazeStats {
@@ -44,7 +44,7 @@ pub(crate) struct RouteStats {
     pub(crate) branches: usize,
 }
 
-pub(crate) fn route_stats(maze: &Maze, route: &[Node]) -> RouteStats {
+pub(super) fn route_stats(maze: &Maze, route: &[Node]) -> RouteStats {
     let centres = Centres::of(maze);
     let heading = |a: Node, b: Node| centres.heading(a, b);
     let turns = route

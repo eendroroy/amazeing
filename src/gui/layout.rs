@@ -47,7 +47,7 @@ pub(super) const LANDSCAPE_WIDTH: f32 = 1000.0;
 
 /// How the window is laid out, from its size.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum Layout {
+pub(super) enum Layout {
     /// Side panels beside the maze.
     #[default]
     Desktop,
@@ -58,7 +58,7 @@ pub(crate) enum Layout {
 }
 
 impl Layout {
-    pub(crate) fn of(size: egui::Vec2) -> Self {
+    pub(super) fn of(size: egui::Vec2) -> Self {
         if size.x < NARROW {
             Self::Portrait
         } else if size.y < SHORT && size.x < LANDSCAPE_WIDTH {
@@ -69,7 +69,7 @@ impl Layout {
     }
 
     /// Whether this is a phone's layout, with bigger buttons and folded menus.
-    pub(crate) fn compact(self) -> bool {
+    pub(super) fn compact(self) -> bool {
         self != Self::Desktop
     }
 }

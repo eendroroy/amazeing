@@ -25,7 +25,7 @@ pub fn ring_cells(ring: usize) -> usize {
 
 /// The cells touching `(ring, place)` in a grid of `rings` rings, clockwise: the next in the ring,
 /// the one inward, the one before, then those outward. A place past the end of its ring has none.
-pub(crate) fn neighbours(ring: usize, place: usize, rings: usize) -> impl Iterator<Item = (usize, usize)> {
+pub(super) fn neighbours(ring: usize, place: usize, rings: usize) -> impl Iterator<Item = (usize, usize)> {
     let count = ring_cells(ring);
     let exists = place < count;
     let around = (exists && ring > 0).then(|| {

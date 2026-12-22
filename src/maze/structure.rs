@@ -51,19 +51,19 @@ impl Maze {
         }
     }
 
-    pub(crate) fn crossings_map(&self) -> &BTreeMap<(usize, usize), crate::maze::weave::Axis> {
+    pub(super) fn crossings_map(&self) -> &BTreeMap<(usize, usize), crate::maze::weave::Axis> {
         &self.crossings
     }
 
-    pub(crate) fn crossings_mut(&mut self) -> &mut BTreeMap<(usize, usize), crate::maze::weave::Axis> {
+    pub(super) fn crossings_mut(&mut self) -> &mut BTreeMap<(usize, usize), crate::maze::weave::Axis> {
         &mut self.crossings
     }
 
-    pub(crate) fn stairs_set(&self) -> &std::collections::BTreeSet<(usize, usize)> {
+    pub(super) fn stairs_set(&self) -> &std::collections::BTreeSet<(usize, usize)> {
         &self.stairs
     }
 
-    pub(crate) fn stairs_mut(&mut self) -> &mut std::collections::BTreeSet<(usize, usize)> {
+    pub(super) fn stairs_mut(&mut self) -> &mut std::collections::BTreeSet<(usize, usize)> {
         &mut self.stairs
     }
 

@@ -1,13 +1,13 @@
-pub(crate) use crate::geometry::Point;
+pub(super) use crate::geometry::Point;
 
 /// Moves every edge of a convex polygon inward by `gap` so neighbouring cells leave a uniform border.
-pub(crate) fn inset(corners: &[Point], gap: f32) -> Vec<Point> {
+pub(super) fn inset(corners: &[Point], gap: f32) -> Vec<Point> {
     shift_edges(corners, |_| gap)
 }
 
 /// Moves edge `i` of a convex polygon, from corner `i` to the next, inward by `gap(i)`; a
 /// negative gap moves it outward.
-pub(crate) fn shift_edges(corners: &[Point], gap: impl Fn(usize) -> f32) -> Vec<Point> {
+pub(super) fn shift_edges(corners: &[Point], gap: impl Fn(usize) -> f32) -> Vec<Point> {
     let n = corners.len();
     let centre = corners
         .iter()
@@ -117,12 +117,12 @@ macro_rules! polygon_unit_shape {
         }
     };
 }
-pub(crate) use polygon_unit_shape;
+pub(super) use polygon_unit_shape;
 
 /// Test helpers shared by the tiling modules: checks that the neighbour table of a shape matches
 /// the cells that actually share an edge segment in its geometry.
 #[cfg(test)]
-pub(crate) mod testing {
+pub(super) mod testing {
     use super::Point;
     use crate::maze::{NodeFactory, UnitShape};
     use std::collections::BTreeSet;
@@ -155,7 +155,7 @@ pub(crate) mod testing {
             / 2.
     }
 
-    pub(crate) fn is_convex(p: &[Point]) -> bool {
+    pub(super) fn is_convex(p: &[Point]) -> bool {
         let signs: Vec<f32> = (0..p.len())
             .map(|i| {
                 let (a, b, c) = (p[i], p[(i + 1) % p.len()], p[(i + 2) % p.len()]);

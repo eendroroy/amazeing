@@ -12,7 +12,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn traverse_impl(
+pub(super) async fn traverse_impl(
     maze: &Maze,
     source: Node,
     destination: Node,
@@ -101,7 +101,7 @@ pub(crate) async fn weighted_traverse_impl(
 }
 
 /// Shows the walk so far, first cell to the one just reached, and waits.
-pub(crate) async fn wall_follower_step(path: &[Node], steps: &Emitter) {
+pub(super) async fn wall_follower_step(path: &[Node], steps: &Emitter) {
     steps.emit_route(path).await;
 }
 

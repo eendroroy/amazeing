@@ -2,7 +2,7 @@ type Point = (f32, f32);
 
 /// Uniform bucket grid over cell polygons: a point query only inspects the few cells whose
 /// (tolerance-expanded) bounding box overlaps the bucket, instead of scanning every cell.
-pub(crate) struct HitGrid {
+pub(super) struct HitGrid {
     origin: Point,
     bucket: f32,
     nx: usize,
@@ -14,7 +14,7 @@ pub(crate) struct HitGrid {
 impl HitGrid {
     /// `polygons` are convex; `tolerance` is how far outside a polygon a click still selects it
     /// (so clicks in the gap between cells pick the closest cell).
-    pub(crate) fn new<'a>(polygons: impl Iterator<Item = &'a [Point]> + Clone, tolerance: f32) -> Self {
+    pub(super) fn new<'a>(polygons: impl Iterator<Item = &'a [Point]> + Clone, tolerance: f32) -> Self {
         let boxes: Vec<(Point, Point)> = polygons.map(bounding_box).collect();
         let (mut lo, mut hi) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
         let mut extent_sum = 0.;
@@ -64,7 +64,7 @@ impl HitGrid {
     }
 
     /// Index of the cell under `p`; failing that, the closest cell within the tolerance.
-    pub(crate) fn query<'a>(&self, p: Point, polygon: impl Fn(usize) -> &'a [Point]) -> Option<usize> {
+    pub(super) fn query<'a>(&self, p: Point, polygon: impl Fn(usize) -> &'a [Point]) -> Option<usize> {
         if self.buckets.is_empty() {
             return None;
         }
@@ -93,7 +93,7 @@ fn bounding_box(poly: &[Point]) -> (Point, Point) {
 
 /// Whether `p` is in the polygon, of either winding order. In a convex one, points on an edge count
 /// as inside.
-pub(crate) fn contains(poly: &[Point], p: Point) -> bool {
+pub(super) fn contains(poly: &[Point], p: Point) -> bool {
     let n = poly.len();
     if n < 3 {
         return false;
