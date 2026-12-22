@@ -33,6 +33,10 @@ single_match_else = "warn"
 too_many_lines = "warn"
 uninlined_format_args = "warn"
 
+# Set by cargo-fuzz when it builds the targets in fuzz/.
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
+
 [lints]
 workspace = true
 

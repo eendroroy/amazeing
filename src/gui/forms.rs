@@ -224,9 +224,7 @@ impl CreateForm {
             return load_mask(Path::new(path)).map(Some);
         }
         let decode = |data: &std::rc::Rc<[u8]>| {
-            image::load_from_memory(data)
-                .map(|image| image.to_rgba8())
-                .map_err(|error| crate::engine::GridError::PresetMask(error.to_string()))
+            crate::engine::decode_mask(data).map_err(|error| crate::engine::GridError::PresetMask(error.to_string()))
         };
         self.mask_data.as_ref().map(decode).transpose()
     }

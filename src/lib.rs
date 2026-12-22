@@ -20,6 +20,11 @@ pub(crate) mod util;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
+/// What the fuzz targets in `fuzz/` run, not a stable interface; only in their builds and in tests.
+#[cfg(any(test, fuzzing))]
+#[doc(hidden)]
+pub mod fuzzing;
+
 /// Hooks for the benchmarks, not a stable interface.
 #[doc(hidden)]
 pub mod bench {

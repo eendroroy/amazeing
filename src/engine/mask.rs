@@ -16,6 +16,11 @@ pub(crate) fn load_mask(path: &Path) -> Result<RgbaImage, GridError> {
         })
 }
 
+/// The picture held in `data`, as a file of one holds it.
+pub(crate) fn decode_mask(data: &[u8]) -> image::ImageResult<RgbaImage> {
+    image::load_from_memory(data).map(|image| image.to_rgba8())
+}
+
 /// Whether the picture marks this point, given as fractions of its size, as part of the maze.
 fn is_dark(mask: &RgbaImage, x: f32, y: f32) -> bool {
     let along = |fraction: f32, length: u32| ((fraction * length as f32).max(0.0) as u32).min(length - 1);

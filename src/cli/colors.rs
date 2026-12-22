@@ -277,7 +277,7 @@ impl ColorScheme {
             path: path.to_owned(),
             error: e.to_string(),
         })?;
-        let mut scheme: Self = toml::from_str(&content).map_err(|e| SchemeError::Invalid {
+        let mut scheme = Self::parse(&content).map_err(|e| SchemeError::Invalid {
             path: path.to_owned(),
             error: e.to_string(),
         })?;
@@ -285,6 +285,11 @@ impl ColorScheme {
             scheme.name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned());
         }
         Ok(scheme)
+    }
+
+    /// Reads a scheme from the text of a TOML file.
+    pub(crate) fn parse(text: &str) -> Result<Self, toml::de::Error> {
+        toml::from_str(text)
     }
 
     /// The theme's name key: its `name`, else the file name it was loaded from, else nothing.

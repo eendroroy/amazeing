@@ -423,6 +423,12 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, CodeError> {
     Ok(code)
 }
 
+/// Reads a code for the fuzz targets, or gives the words for what is wrong with it.
+#[cfg(any(test, fuzzing))]
+pub(crate) fn check(text: &str) -> Result<(), String> {
+    decode(text).map(drop).map_err(|error| error.to_string())
+}
+
 /// The settings that lay out the grid, on which the others are read.
 fn read_grid(code: &mut MazeCode, settings: &[(&str, &str)]) -> Result<(), CodeError> {
     // Ends are read on the grid as laid out, which a wrap can trim; so the wrap comes first.

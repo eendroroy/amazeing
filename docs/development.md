@@ -34,6 +34,7 @@ everything else is internal.
 | `src/svg.rs`, `src/raster.rs`, `src/animation/` | SVG, PNG and GIF output without a window; GIFs draw effects frame by frame |
 | `src/file.rs` | Reading and writing `.maze` files |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
+| `src/fuzzing.rs`, `fuzz/` | What the [fuzz targets](#fuzzing) run, and the targets with their seeds |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
 | `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [docs/mazes.md](mazes.md)) languages (`language/`) and their fonts (`font/`); also the theme colour rules (`rule/`) the tests and `cargo colours` read |
 | `contrib/` | Everything else, laid out as `assets/` is: large mazes (`maze/`), images and the icon (`image/`), and committed shell completions (`completions/`) |
@@ -136,6 +137,22 @@ through `amazeing::bench`, a hidden hook that is not a stable interface. Each ha
 timed before its samples, also in test mode, and the run fails when even the fastest takes longer. Budgets sit about three times above
 a run on an M-series Mac; raise one only with a reason.
 
+### Fuzzing
+
+`fuzz/` holds [`cargo-fuzz`](https://github.com/rust-fuzz/cargo-fuzz) targets for what users bring in: `maze_file`,
+`maze_code`, `theme` and `map_picture`. Each calls the function of its name in `src/fuzzing.rs`, built only for fuzzing
+and tests. They need nightly Rust and `cargo install cargo-fuzz`:
+
+```sh
+mkdir -p fuzz/corpus/maze_file
+cargo +nightly fuzz run maze_file fuzz/corpus/maze_file fuzz/seeds/maze_file -- -max_total_time=60
+```
+
+The Fuzz workflow (`.github/workflows/fuzz.yml`) runs all four, ten minutes each unless told otherwise, only when started
+by hand; the inputs that failed are kept with the run. Fix what an input breaks, then add the input to
+`fuzz/seeds/<target>/`: `cargo test` replays the seeds on stable, whole, cut short and with bytes changed. `fuzz/` is a
+workspace of its own, so other commands leave it alone.
+
 ### Shell completions
 
 The scripts in `contrib/completions/` are committed. After changing command-line options, regenerate them with
@@ -163,7 +180,7 @@ rewrite the file.
 - **No panic on input.** Maze files, maze codes, presets and outline pictures come from users. Code reading them
   returns an error for the message row; `unwrap`/`expect` stay for invariants the program itself keeps.
   `src/gui/fuzz.rs` opens mangled files, codes and presets of every shape, seeded so a failure repeats; add a case
-  there when a new input or setting is read.
+  there when a new input or setting is read. [Fuzz targets](#fuzzing) try many more inputs on nightly.
 - **Errors are values.** What can fail returns an enum saying what went wrong: maze files (`FileError`), maze codes
   (`CodeError`), grids, masks and outlines (`GridError`), games (`PlayError`), races (`RaceError`), pictures and GIFs
   (`PictureError`, `GifError`), videos (`VideoError`, `RecordError`), presets (`PresetError`), saves (`SaveError`)

@@ -1,0 +1,47 @@
+# Fuzz targets, run with cargo-fuzz on nightly Rust: see "Fuzzing" in docs/development.md.
+[package]
+name = "amazeing-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# On its own, so that no stable command on the app builds it.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.amazeing]
+path = ".."
+
+[[bin]]
+name = "maze_file"
+path = "fuzz_targets/maze_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "maze_code"
+path = "fuzz_targets/maze_code.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "theme"
+path = "fuzz_targets/theme.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "map_picture"
+path = "fuzz_targets/map_picture.rs"
+test = false
+doc = false
+bench = false

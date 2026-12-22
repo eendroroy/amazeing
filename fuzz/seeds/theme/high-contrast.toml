@@ -1,0 +1,23 @@
+[metadata]
+name = "high_contrast"
+category = "high_contrast"
+
+[colors]
+color_bg = 0x0b0b0b
+color_block = 0x222222
+color_open = 0xdddddd
+color_visiting = 0x07b1c7
+color_visiting_peak = 0x964391
+color_path = 0x3165be
+color_source = 0x61a039
+color_destination = 0xdca619
+color_traversed = 0x6bbccb
+color_perimeter = 0x9e9e9e
+color_mud = 0xb06f23
+color_water = 0x3886c3
+color_heat_low = 0x7a5daa
+color_heat_high = 0xf7e785
+color_snake_head = 0x016c1a
+color_snake_body = 0x428e8e
+color_snake_tail = 0x015883
+color_food = 0xc76708
