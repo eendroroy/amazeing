@@ -2,7 +2,7 @@
 
 What changed in each version of Amazeing, newest first.
 
-## Unreleased
+## 0.16.0
 
 ### Added
 
