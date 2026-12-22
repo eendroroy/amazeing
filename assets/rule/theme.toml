@@ -1,7 +1,7 @@
 # Colour rules every built-in theme must pass. Edit by hand.
 #
 # Read by the tests (`bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs`) and by
-# `cargo colours` (`scripts/theme-colours/`). After a change: `cargo colours` shows which themes
+# `cargo colours` (`tools/xtask/src/bin/theme-colours.rs`). After a change: `cargo colours` shows which themes
 # break, `cargo colours --write` rebuilds them, then `cargo test -q theme`.
 #
 # Keys are theme colours without `color_`: bg block open traversed perimeter visiting visiting_peak path source

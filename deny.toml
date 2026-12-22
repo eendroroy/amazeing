@@ -39,7 +39,7 @@ expression = "AGPL-3.0-only"
 license-files = []
 
 [licenses.private]
-# The scripts helper is not published.
+# The xtask package is not published.
 ignore = true
 
 [bans]

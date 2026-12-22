@@ -1,8 +1,9 @@
-# Test coverage needs `cargo install cargo-llvm-cov` and `rustup component add llvm-tools-preview`.
+# Aliases with `--bin tool` run a tool listed in tools/xtask/Cargo.toml, installed the first time if missing.
+# Test coverage also needs `rustup component add llvm-tools-preview`.
 [alias]
-cov = "llvm-cov --summary-only"
-cov-html = "llvm-cov --html"
-cov-lcov = "llvm-cov --lcov --output-path lcov.info"
+cov = "run --quiet --release -p xtask --bin tool -- cargo-llvm-cov --summary-only"
+cov-html = "run --quiet --release -p xtask --bin tool -- cargo-llvm-cov --html"
+cov-lcov = "run --quiet --release -p xtask --bin tool -- cargo-llvm-cov --lcov --output-path lcov.info"
 # Draws docs/themes/<name_key>.svg for every built-in theme, or for the scheme file given.
 themes = "run --quiet --release -- theme-preview"
 # Draws docs/shapes/<slug>.svg for every cell shape.
@@ -10,6 +11,10 @@ shapes = "run --quiet --release -- shape-preview"
 # Draws docs/mazes/<name>.svg for every built-in sample maze.
 mazes = "run --quiet --release -- maze-preview"
 # Derives every built-in theme's colours from assets/rule/theme.toml; prints them, `--write` saves them.
-colours = "run --quiet --release -p scripts --bin theme-colours --"
-# Runs the CI checks locally (scripts/src/bin/check-ci.rs); `--fast` skips the tests and the benchmark run.
-check-ci = "run --quiet --release -p scripts --bin check-ci --"
+colours = "run --quiet --release -p xtask --bin theme-colours --"
+# Runs the CI checks locally (tools/xtask/src/bin/check-ci.rs); `--fast` skips the tests and the benchmark run.
+check-ci = "run --quiet --release -p xtask --bin check-ci --"
+# Runs a fuzz target of tools/fuzz/ on nightly: `cargo +nightly fuzz-run TARGET [FOLDER...] [-- OPTIONS]`.
+fuzz-run = "run --quiet --release -p xtask --bin tool -- cargo-fuzz run --fuzz-dir tools/fuzz"
+# The browser build, such as `cargo trunk serve`.
+trunk = "run --quiet --release -p xtask --bin tool -- trunk"

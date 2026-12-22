@@ -30,12 +30,12 @@ jobs:
           TARGET: ${{ matrix.target }}
           SECONDS_EACH: ${{ inputs.seconds }}
         run: |
-          mkdir -p "fuzz/corpus/$TARGET"
-          cargo fuzz run "$TARGET" "fuzz/corpus/$TARGET" "fuzz/seeds/$TARGET" -- -max_total_time="$SECONDS_EACH" -timeout=20
+          mkdir -p "tools/fuzz/corpus/$TARGET"
+          cargo fuzz-run "$TARGET" "tools/fuzz/corpus/$TARGET" "tools/fuzz/seeds/$TARGET" -- -max_total_time="$SECONDS_EACH" -timeout=20
       - name: Keep the inputs that failed
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: fuzz-${{ matrix.target }}
-          path: fuzz/artifacts/
+          path: tools/fuzz/artifacts/
           if-no-files-found: ignore

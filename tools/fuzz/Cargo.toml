@@ -16,7 +16,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 
 [dependencies.amazeing]
-path = ".."
+path = "../.."
 
 [[bin]]
 name = "maze_file"

@@ -1,5 +1,5 @@
-//! What each fuzz target in `fuzz/` runs on its bytes: whatever they are, reading them gives a value or an error,
-//! never a panic, and what was read holds together. Tests run the same on the seeds in `fuzz/seeds/`.
+//! What each fuzz target in `tools/fuzz/` runs on its bytes: whatever they are, reading them gives a value or an error,
+//! never a panic, and what was read holds together. Tests run the same on the seeds in `tools/fuzz/seeds/`.
 
 use crate::cli::ColorScheme;
 use crate::engine::{apply_mask, blank_maze, decode_mask};
@@ -90,21 +90,21 @@ mod tests {
 
     #[test]
     fn fuzz_seeds_of_maze_files_are_read_or_refused() {
-        replay("fuzz/seeds/maze_file", super::maze_file);
+        replay("tools/fuzz/seeds/maze_file", super::maze_file);
     }
 
     #[test]
     fn fuzz_seeds_of_maze_codes_are_read_or_refused() {
-        replay("fuzz/seeds/maze_code", super::maze_code);
+        replay("tools/fuzz/seeds/maze_code", super::maze_code);
     }
 
     #[test]
     fn fuzz_seeds_of_themes_are_read_or_refused() {
-        replay("fuzz/seeds/theme", super::theme);
+        replay("tools/fuzz/seeds/theme", super::theme);
     }
 
     #[test]
     fn fuzz_seeds_of_map_pictures_are_read_or_refused() {
-        replay("fuzz/seeds/map_picture", super::map_picture);
+        replay("tools/fuzz/seeds/map_picture", super::map_picture);
     }
 }

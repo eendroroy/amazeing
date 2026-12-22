@@ -14,10 +14,10 @@ keywords = ["maze"]
 categories = ["algorithms", "visualization"]
 exclude = ["target", "make-dmg.sh", "contrib/image", "contrib/maze"]
 
-# Helper programs in scripts/ (`cargo check-ci`, `cargo colours`); plain `cargo build`, `test` and `clippy` act
-# on the app alone.
+# Helper programs in tools/xtask/ (`cargo check-ci`, `cargo colours`); plain `cargo build`, `test` and `clippy` act
+# on the app alone. tools/fuzz/ is a workspace of its own: it builds only under cargo-fuzz (`cargo +nightly fuzz-run`).
 [workspace]
-members = ["scripts"]
+members = ["tools/xtask"]
 default-members = ["."]
 
 # Beyond clippy's defaults; CI turns warnings into errors. `too_many_lines` counts to 80 (clippy.toml).
@@ -33,7 +33,7 @@ single_match_else = "warn"
 too_many_lines = "warn"
 uninlined_format_args = "warn"
 
-# Set by cargo-fuzz when it builds the targets in fuzz/.
+# Set by cargo-fuzz when it builds the targets in tools/fuzz/.
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 

@@ -9,12 +9,14 @@ rustup target add wasm32-unknown-unknown
 ```
 
 ```sh
-trunk serve                    # try it locally
+cargo trunk serve                    # try it locally
 ```
 
 ```sh
-trunk build --release --cargo-profile web-release   # write web/dist, as published
+cargo trunk build --release --cargo-profile web-release   # write web/dist, as published
 ```
+
+`cargo trunk` installs Trunk the first time, if it is missing.
 
 The GitHub Pages workflow publishes it under `/app/`.
 

@@ -1,0 +1,42 @@
+# Helper programs for working on the app; a workspace member, so they build without the app and run from any
+# folder of the repository:
+#   cargo check-ci [--fast]                     the CI checks, run locally (src/bin/check-ci.rs)
+#   cargo colours [--write] [THEME...]          built-in theme colours from assets/rule/theme.toml
+#   cargo cov | fuzz-run | trunk [ARGUMENTS]    a tool listed below, installed first if missing (src/bin/tool.rs)
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95.0"
+publish = false
+
+[[bin]]
+name = "check-ci"
+path = "src/bin/check-ci.rs"
+
+[[bin]]
+name = "theme-colours"
+path = "src/bin/theme-colours.rs"
+
+[[bin]]
+name = "tool"
+path = "src/bin/tool.rs"
+
+# Outside programs the tasks install when first run and missing (src/lib.rs); never by a build of the app. The format
+# is cargo-run-bin's.
+[package.metadata.bin]
+# For `cargo check-ci`.
+cargo-deny = { version = "0.22.3", locked = true }
+# For `cargo +nightly fuzz-run`.
+cargo-fuzz = { version = "0.13.2", locked = true }
+# For `cargo cov`, `cov-html` and `cov-lcov`; also needs `rustup component add llvm-tools-preview`.
+cargo-llvm-cov = { version = "0.8.7", locked = true }
+# For `cargo trunk`; also needs `rustup target add wasm32-unknown-unknown`.
+trunk = { version = "0.21.14", locked = true }
+
+[dependencies]
+toml = "1"
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

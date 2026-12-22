@@ -7,16 +7,22 @@ How the code is laid out, how to build and check it, and how to add algorithms, 
 ## Setup
 
 - Rust 1.95 or newer (`rust-version` in `Cargo.toml`), edition 2024.
-- For the browser build: `rustup target add wasm32-unknown-unknown` and `Trunk`.
-- For coverage: `cargo install cargo-llvm-cov` and `rustup component add llvm-tools-preview`.
+- For the browser build: `rustup target add wasm32-unknown-unknown`.
+- For coverage: `rustup component add llvm-tools-preview`.
+- For [fuzzing](#fuzzing): nightly Rust.
+
+Building or installing the app needs nothing else. The tools the tasks use (`cargo-deny`, `cargo-fuzz`,
+`cargo-llvm-cov`, `trunk`) are listed with their versions in `tools/xtask/Cargo.toml`. A task (`cargo check-ci`,
+`cargo cov`, `cargo fuzz-run`, `cargo trunk`) installs the one it needs with `cargo install` the first time, if it is
+missing; one you already have is used, whatever its version.
 
 ```sh
 cargo run                      # the app
 cargo run -- --help            # the command line
-trunk serve                    # the browser build, locally
+cargo trunk serve              # the browser build, locally
 ```
 
-`trunk serve` watches `web/index.html`, its target; restart it after changes in `src/` if the page does not rebuild.
+`cargo trunk serve` watches `web/index.html`, its target; restart it after changes in `src/` if the page does not rebuild.
 
 ## Layout
 
@@ -34,13 +40,13 @@ everything else is internal.
 | `src/svg.rs`, `src/raster.rs`, `src/animation/` | SVG, PNG and GIF output without a window; GIFs draw effects frame by frame |
 | `src/file.rs` | Reading and writing `.maze` files |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
-| `src/fuzzing.rs`, `fuzz/` | What the [fuzz targets](#fuzzing) run, and the targets with their seeds |
+| `src/fuzzing.rs`, `tools/fuzz/` | What the [fuzz targets](#fuzzing) run, and the targets with their seeds |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
 | `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [docs/mazes.md](mazes.md)) languages (`language/`) and their fonts (`font/`); also the theme colour rules (`rule/`) the tests and `cargo colours` read |
 | `contrib/` | Everything else, laid out as `assets/` is: large mazes (`maze/`), images and the icon (`image/`), and committed shell completions (`completions/`) |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
-| `scripts/` | `scripts` package, helper programs: `check-ci` (the CI checks, run locally: `cargo check-ci`) and `theme-colours` (theme colour generator: `cargo colours`) |
+| `tools/xtask/` | `xtask` package, helper programs: `check-ci` (the CI checks, run locally: `cargo check-ci`), `theme-colours` (theme colour generator: `cargo colours`) and `tool` (runs an outside tool, installing it if missing) |
 
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
 `frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
@@ -89,7 +95,7 @@ shown, rather than `session.as_ref().unwrap()`.
 ## Checks
 
 CI (`.github/workflows/ci.yml`) runs only when started by hand from GitHub, so run the same checks locally before
-committing. `cargo check-ci` (`scripts/src/bin/check-ci.rs`, in the small `scripts` package) runs them all, goes on past a failure and names every failed step at the end; it
+committing. `cargo check-ci` (`tools/xtask/src/bin/check-ci.rs`, in the small `xtask` package) runs them all, goes on past a failure and names every failed step at the end; it
 warns when the local clippy is older than the latest stable or the `wasm32-unknown-unknown` target is missing.
 `cargo check-ci --fast` skips the tests and the benchmark run. Coverage stays a separate step. The script runs:
 
@@ -99,18 +105,17 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy --target wasm32-unknown-unknown -- -D warnings
 cargo test
 cargo bench --bench benchmarks -- --test
-cargo deny check               # skipped with a note when cargo-deny is not installed
+cargo deny check               # cargo-deny is installed first if missing
 cargo cov                      # lines must stay at 90% or more
 ```
 
 - CI installs the latest stable Rust. An older local toolchain can pass while CI fails on a new clippy lint;
   `cargo check-ci` compares `cargo clippy --version` with the current stable (via `rustup check`).
-- Lints beyond clippy's defaults are in `Cargo.toml` (`[workspace.lints.clippy]`), for the app and `scripts/`. A
+- Lints beyond clippy's defaults are in `Cargo.toml` (`[workspace.lints.clippy]`), for the app and `tools/xtask/`. A
   function has at most 80 lines of code (`clippy.toml`): split it by step rather than allow it. An exception is an
   `#[expect(..., reason = "...")]` on the item.
 - `cargo deny check` reads `deny.toml`: security advisories, licences that fit AGPL-3.0, crates.io as the only
-  source; duplicate crate versions only warn. Install with `cargo install --locked cargo-deny`. An advisory with
-  no fix goes in `[advisories] ignore` with a reason.
+  source; duplicate crate versions only warn. An advisory with no fix goes in `[advisories] ignore` with a reason.
 - Tests build with `opt-level = 2` (`[profile.test]`), since the suite runs every algorithm on every shape. Debug
   assertions and overflow checks stay on. Do not set `panic = "abort"`: playback relies on `catch_unwind`.
 - Run one test with `cargo test --lib NAME`.
@@ -140,18 +145,18 @@ a run on an M-series Mac; raise one only with a reason.
 
 ### Fuzzing
 
-`fuzz/` holds [`cargo-fuzz`](https://github.com/rust-fuzz/cargo-fuzz) targets for what users bring in: `maze_file`,
+`tools/fuzz/` holds [`cargo-fuzz`](https://github.com/rust-fuzz/cargo-fuzz) targets for what users bring in: `maze_file`,
 `maze_code`, `theme` and `map_picture`. Each calls the function of its name in `src/fuzzing.rs`, built only for fuzzing
-and tests. They need nightly Rust and `cargo install cargo-fuzz`:
+and tests. They need nightly Rust:
 
 ```sh
-mkdir -p fuzz/corpus/maze_file
-cargo +nightly fuzz run maze_file fuzz/corpus/maze_file fuzz/seeds/maze_file -- -max_total_time=60
+mkdir -p tools/fuzz/corpus/maze_file
+cargo +nightly fuzz-run maze_file tools/fuzz/corpus/maze_file tools/fuzz/seeds/maze_file -- -max_total_time=60
 ```
 
 The Fuzz workflow (`.github/workflows/fuzz.yml`) runs all four, ten minutes each unless told otherwise, only when started
 by hand; the inputs that failed are kept with the run. Fix what an input breaks, then add the input to
-`fuzz/seeds/<target>/`: `cargo test` replays the seeds on stable, whole, cut short and with bytes changed. `fuzz/` is a
+`tools/fuzz/seeds/<target>/`: `cargo test` replays the seeds on stable, whole, cut short and with bytes changed. `tools/fuzz/` is a
 workspace of its own, so other commands leave it alone.
 
 ### Shell completions

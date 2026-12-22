@@ -150,7 +150,7 @@ pub(super) mod rules {
     }
 
     /// The hand-editable rules in `assets/rule/theme.toml`, which `cargo colours`
-    /// (`scripts/src/bin/theme-colours.rs`) reads too.
+    /// (`tools/xtask/src/bin/theme-colours.rs`) reads too.
     /// Pairs are keyed `"a/b"` (contrast ratio) or `"a~b"` (OKLab distance).
     #[derive(serde::Deserialize)]
     struct Rules {

@@ -403,7 +403,7 @@ fn family(name: &str) -> (Family, f64, f64) {
         "linen-day" => (Family::Light, 0.17, 0.012),
         "grayscale" => (Family::Single, 0.0, 0.0),
         _ if name.ends_with("-biased") => (Family::Single, 0.14, 0.03),
-        _ => panic!("{name}: add it to `family` in scripts/src/bin/theme-colours.rs"),
+        _ => panic!("{name}: add it to `family` in tools/xtask/src/bin/theme-colours.rs"),
     }
 }
 
@@ -890,8 +890,8 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let save = args.iter().any(|a| a == "--write");
     let only: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
-    // The scripts package sits in scripts/ of the repository.
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    // The xtask package sits in tools/xtask/ of the repository.
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let rules = Rules::load(&root);
     let themes = root.join("assets/theme");
     let mut files: Vec<PathBuf> = std::fs::read_dir(&themes).unwrap().map(|e| e.unwrap().path()).collect();

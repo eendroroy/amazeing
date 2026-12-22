@@ -302,7 +302,7 @@ difference.
 - **Snake body and tail:** 0.12 apart where the theme has room.
 
 Past these rules, every bundled theme's colours come from one formula, worked out in the OKLCH colour space by
-`cargo colours` (`scripts/src/bin/theme-colours.rs`). Add `--write` to rebuild the theme files, then run
+`cargo colours` (`tools/xtask/src/bin/theme-colours.rs`). Add `--write` to rebuild the theme files, then run
 `cargo themes` to redraw the pictures:
 
 - Large areas (background, walls, passages, visited cells, edge) are near-neutral, tinted with the theme's own hue,

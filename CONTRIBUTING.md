@@ -33,7 +33,7 @@ Security problems go through the [security policy](SECURITY.md), not a public is
    cargo clippy --target wasm32-unknown-unknown -- -D warnings
    cargo test
    cargo bench --bench benchmarks -- --test
-   cargo deny check               # advisories, licences, sources (cargo install --locked cargo-deny)
+   cargo deny check               # advisories, licences, sources
    cargo cov                      # lines must stay at 90% or more
    ```
 

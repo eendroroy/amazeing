@@ -6,6 +6,7 @@
 
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
+use xtask::{cargo, tool};
 
 fn main() -> ExitCode {
     let mut fast = false;
@@ -23,8 +24,8 @@ fn main() -> ExitCode {
             }
         }
     }
-    // The scripts package sits in scripts/ of the repository.
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    // The xtask package sits in tools/xtask/ of the repository.
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
 
     warn_about_toolchain();
 
@@ -33,16 +34,6 @@ fn main() -> ExitCode {
         ("clippy (native)", &["clippy", "--all-targets", "--", "-D", "warnings"]),
         ("clippy (wasm32)", &["clippy", "--target", "wasm32-unknown-unknown", "--", "-D", "warnings"]),
     ];
-    // cargo-deny is a separate install; skipped with a note when missing.
-    if Command::new(cargo())
-        .args(["deny", "--version"])
-        .output()
-        .is_ok_and(|o| o.status.success())
-    {
-        steps.push(("deny", &["deny", "check"]));
-    } else {
-        println!("note: cargo-deny not installed (cargo install --locked cargo-deny); skipping deny");
-    }
     if !fast {
         steps.push(("test", &["test"]));
         steps.push(("bench (test mode)", &["bench", "--bench", "benchmarks", "--", "--test"]));
@@ -51,14 +42,20 @@ fn main() -> ExitCode {
     let mut failed = Vec::new();
     for (name, args) in steps {
         println!("\n==> {name}");
-        let ok = Command::new(cargo())
-            .args(args)
-            .current_dir(&root)
-            .status()
-            .is_ok_and(|s| s.success());
-        if !ok {
+        if !passes(Command::new(cargo()).args(args).current_dir(&root)) {
             failed.push(name);
         }
+    }
+    println!("\n==> deny");
+    let denied = match tool("cargo-deny") {
+        Ok(mut deny) => !passes(deny.arg("check").current_dir(&root)),
+        Err(error) => {
+            eprintln!("error: {error}");
+            true
+        }
+    };
+    if denied {
+        failed.push("deny");
     }
 
     println!();
@@ -71,9 +68,8 @@ fn main() -> ExitCode {
     }
 }
 
-/// The cargo that started this run, so the checks use the same toolchain.
-fn cargo() -> String {
-    std::env::var("CARGO").unwrap_or_else(|_| "cargo".into())
+fn passes(command: &mut Command) -> bool {
+    command.status().is_ok_and(|status| status.success())
 }
 
 /// The output of a command, or None when it cannot run. A failing exit is fine: `rustup check` exits non-zero
