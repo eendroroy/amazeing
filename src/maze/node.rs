@@ -284,7 +284,9 @@ impl Node {
     }
 
     pub fn neighbours_block_iter<'a>(self, maze: &'a Maze, unit_shape: &UnitShape) -> impl Iterator<Item = Node> + 'a {
-        self.neighbours_iter(unit_shape).filter(move |node| maze[*node] == BLOCK)
+        // A wall by a bridge stays, whichever cells are opened.
+        self.neighbours_iter(unit_shape)
+            .filter(move |node| maze[*node] == BLOCK && !maze.walled_off(self, *node))
     }
 
     pub fn neighbours_open(self, maze: &Maze, unit_shape: &UnitShape) -> Vec<Node> {

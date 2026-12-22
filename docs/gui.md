@@ -116,7 +116,7 @@ presets and recording file names keep too.
    something in it differs, which sets that group back. **Extra loops** opens some alternative routes (the
    message row says so when the maze has room for fewer), and **Braid** removes about that share of the dead ends, which
    also adds loops. A few dead ends have no cell that can be opened and stay. **Sparse** takes back about that share of
-   the open cells from the ends of dead ends, leaving more wall. **Weave**, on flat square grids, lays tunnels under
+   the open cells from the ends of dead ends, leaving more wall. **Weave**, on flat square and hexagon grids, lays tunnels under
    about that share of the places where one fits, so passages cross over and under each other
    ([weave crossings](algorithms.md#weave-crossings)). **Terrain** turns about that share of the open cells
    into [mud or water](terrain.md) once the maze is made, the same way each time for a seed. During an animation it
@@ -166,7 +166,7 @@ those options that differ from their defaults and that the method uses:
 | `mix=` | For growing-tree and growing-forest, 0 to 100 |
 | `loops=`, `braid=`, `routes=`, `sparse=`, `terrain=` | Extra loops, braid, alternate routes, sparse, terrain |
 | `wrap=` | `horizontal` or `both`, for a [wrapped grid](algorithms.md#wrapped-grids); read before `start=` and `goal=`, which count the cells of the wrapped grid |
-| `weave=` | 0 to 100, for [weave crossings](algorithms.md#weave-crossings) on a flat square grid |
+| `weave=` | 0 to 100, for [weave crossings](algorithms.md#weave-crossings) on a flat square or hexagon grid |
 | `floors=` | 1 to 8, for [floors](algorithms.md#floors) on a flat square or hexagon grid; read before the ends |
 | `stairs=` | 1 to 20 stairs between each floor and the next |
 | `outline=` | `heart`, `star` or `circle`: cut the grid to that shape; read before the ends, which must fall inside |

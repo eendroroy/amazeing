@@ -1,6 +1,7 @@
-//! Weave crossings: on a square grid a passage may run under another. The cell where they cross,
+//! Weave crossings: on a square or hexagon grid a passage may run under another. The cell where they cross,
 //! the bridge, carries the passage over; the passage under it joins the cells on either side of the
-//! bridge directly, as a tunnel.
+//! bridge directly, as a tunnel. On hexagons the ends of a tunnel also touch cells beside the bridge: a
+//! wall closes each off, or the two passages would meet there.
 
 use crate::maze::{BLOCK, Maze, Node, OPEN, Random, UnitShape, Wrap};
 use std::collections::{HashSet, VecDeque};
@@ -8,18 +9,50 @@ use std::collections::{HashSet, VecDeque};
 /// Which way a tunnel runs under its bridge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Axis {
-    /// Left to right: the bridge carries a passage up and down.
+    /// Left to right: on squares, the bridge carries a passage up and down.
     Across,
-    /// Top to bottom: the bridge carries a passage left and right.
+    /// Top to bottom, on squares: the bridge carries a passage left and right.
     Down,
+    /// Upper left to lower right, on hexagons.
+    DownRight,
+    /// Upper right to lower left, on hexagons.
+    DownLeft,
 }
 
 impl Axis {
-    /// One step along the axis, as (rows, columns).
-    pub fn step(self) -> (isize, isize) {
+    /// The axes of `shape`; on hexagons in turning order, so that each is a sixth of a turn from the next.
+    fn of(shape: UnitShape) -> &'static [Axis] {
+        match shape {
+            UnitShape::Square => &[Axis::Across, Axis::Down],
+            UnitShape::Hexagon => &[Axis::Across, Axis::DownRight, Axis::DownLeft],
+            _ => &[],
+        }
+    }
+
+    /// One step along the axis from a cell in `row`, forwards (right or down) or back, as (rows, columns). Odd rows
+    /// of hexagons sit half a cell to the right.
+    pub fn step(self, row: usize, forwards: bool) -> (isize, isize) {
+        let odd = (row % 2) as isize;
+        match (self, forwards) {
+            (Axis::Across, true) => (0, 1),
+            (Axis::Across, false) => (0, -1),
+            (Axis::Down, true) => (1, 0),
+            (Axis::Down, false) => (-1, 0),
+            (Axis::DownRight, true) => (1, odd),
+            (Axis::DownRight, false) => (-1, odd - 1),
+            (Axis::DownLeft, true) => (1, odd - 1),
+            (Axis::DownLeft, false) => (-1, odd),
+        }
+    }
+
+    /// The way forwards along the axis as drawn: right, then down.
+    pub(crate) fn drawn(self) -> (f32, f32) {
+        let tall = 3f32.sqrt() / 2.0;
         match self {
-            Axis::Across => (0, 1),
-            Axis::Down => (1, 0),
+            Axis::Across => (1.0, 0.0),
+            Axis::Down => (0.0, 1.0),
+            Axis::DownRight => (0.5, tall),
+            Axis::DownLeft => (-0.5, tall),
         }
     }
 
@@ -27,6 +60,8 @@ impl Axis {
         match self {
             Axis::Across => 'a',
             Axis::Down => 'd',
+            Axis::DownRight => 'r',
+            Axis::DownLeft => 'l',
         }
     }
 }
@@ -36,13 +71,13 @@ pub const WEAVE_KEY: &str = "weave";
 
 /// Whether a grid of `shape` can weave at all, joined as `wrap` says.
 pub fn allows(shape: UnitShape, wrap: Wrap) -> bool {
-    shape == UnitShape::Square && wrap == Wrap::None
+    !Axis::of(shape).is_empty() && wrap == Wrap::None
 }
 
 /// Why `maze` cannot be woven, if it cannot.
 pub fn refusal(maze: &Maze) -> Option<&'static str> {
-    if maze.unit_shape != UnitShape::Square {
-        Some("weaves square grids only")
+    if Axis::of(maze.unit_shape).is_empty() {
+        Some("weaves square and hexagon grids only")
     } else if maze.wrap() != Wrap::None {
         Some("weaves flat grids only, not wrapped ones")
     } else {
@@ -50,17 +85,21 @@ pub fn refusal(maze: &Maze) -> Option<&'static str> {
     }
 }
 
-/// The cell `steps` of `axis` away from `node`, if it is on the grid.
-fn along(maze: &Maze, node: Node, axis: Axis, steps: isize) -> Option<Node> {
-    let (dr, dc) = axis.step();
-    let row = node.row.checked_add_signed(dr * steps)?;
-    let col = node.col.checked_add_signed(dc * steps)?;
+/// The cell beside `node` along `axis`, if it is on the grid.
+fn along(maze: &Maze, node: Node, axis: Axis, forwards: bool) -> Option<Node> {
+    let (dr, dc) = axis.step(node.row, forwards);
+    let row = node.row.checked_add_signed(dr)?;
+    let col = node.col.checked_add_signed(dc)?;
     maze.factory().at(row, col)
 }
 
-/// The axis of the step from `from` to the cell `to` beside it.
-fn axis_of(from: Node, to: Node) -> Axis {
-    if from.row == to.row { Axis::Across } else { Axis::Down }
+/// The axis of the step from `from` to the cell `to` beside it, and whether it goes forwards.
+fn heading(maze: &Maze, from: Node, to: Node) -> Option<(Axis, bool)> {
+    let step = (to.row as isize - from.row as isize, to.col as isize - from.col as isize);
+    Axis::of(maze.unit_shape)
+        .iter()
+        .flat_map(|&axis| [(axis, true), (axis, false)])
+        .find(|&(axis, forwards)| axis.step(from.row, forwards) == step)
 }
 
 impl Maze {
@@ -93,24 +132,58 @@ impl Maze {
     }
 
     /// Where a step from `from` to the cell `to` beside it leads: under a bridge to the far end of
-    /// its tunnel (open or not), nowhere from a bridge into its own tunnel, and otherwise to `to`.
+    /// its tunnel (open or not), nowhere from a bridge into its own tunnel or past a wall by one
+    /// ([`Maze::walled_off`]), and otherwise to `to`.
     pub fn step_through(&self, from: Node, to: Node) -> Option<Node> {
         if self.crossings_map().is_empty() {
             return Some(to);
         }
-        let axis = axis_of(from, to);
+        let Some((axis, forwards)) = heading(self, from, to) else {
+            return Some(to);
+        };
         if self.live(to) == Some(axis) {
-            let toward = if (axis == Axis::Across && to.col > from.col) || (axis == Axis::Down && to.row > from.row) {
-                1
-            } else {
-                -1
-            };
-            return along(self, to, axis, toward);
+            return along(self, to, axis, forwards);
         }
-        if self.live(from) == Some(axis) {
+        if self.live(from) == Some(axis) || self.walled_off(from, to) {
             return None;
         }
         Some(to)
+    }
+
+    /// Whether a wall by a standing bridge parts two cells beside each other: an end of its tunnel and a cell beside
+    /// the bridge. Only on hexagons do such cells touch.
+    pub(crate) fn walled_off(&self, a: Node, b: Node) -> bool {
+        if self.unit_shape != UnitShape::Hexagon || self.crossings_map().is_empty() {
+            return false;
+        }
+        let axes = Axis::of(self.unit_shape);
+        let Some((axis, forwards)) = heading(self, a, b) else { return false };
+        // The two cells beside both lie a sixth of a turn to either side. From there `a` and `b` lie along the two
+        // other axes, so a tunnel along either ends at one of them.
+        let turn = axes.iter().position(|&other| other == axis).unwrap_or(0) + if forwards { 0 } else { 3 };
+        [turn + 1, turn + 5].into_iter().any(|turn| {
+            along(self, a, axes[turn % 3], turn % 6 < 3)
+                .and_then(|bridge| self.live(bridge))
+                .is_some_and(|tunnel| tunnel != axis)
+        })
+    }
+
+    /// The open cells parted by the walls of the bridge at `bridge`: each end of its tunnel with each cell beside
+    /// both it and the bridge.
+    pub(crate) fn parted_by(&self, bridge: Node) -> Vec<(Node, Node)> {
+        let Some(axis) = self.live(bridge) else { return vec![] };
+        let open = |node: &Node| self[*node] == OPEN;
+        [false, true]
+            .into_iter()
+            .filter_map(|forwards| along(self, bridge, axis, forwards).filter(open))
+            .flat_map(|end| {
+                let beside = end.neighbours_iter(&self.unit_shape).filter(open);
+                beside
+                    .filter(|&next| heading(self, bridge, next).is_some())
+                    .map(move |next| (end, next))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
     }
 
     /// The cells a step from `node` can reach, open or not, tunnels taken; stairs only while open.
@@ -120,7 +193,7 @@ impl Maze {
             .chain(self.stair_from(node))
     }
 
-    /// The bridges as the file keeps them: `row,col` and `a` or `d`, split by `/`.
+    /// The bridges as the file keeps them: `row,col` and the letter of the tunnel's axis, split by `/`.
     pub(crate) fn crossings_text(&self) -> Option<String> {
         let text: Vec<String> = self
             .crossings_map()
@@ -130,7 +203,7 @@ impl Maze {
         (!text.is_empty()).then(|| text.join("/"))
     }
 
-    /// Reads the bridges from the file's setting, keeping only those a square, flat grid can
+    /// Reads the bridges from the file's setting, keeping only those the grid can
     /// hold away from its edge; the rest are left out.
     pub(crate) fn read_crossings(&mut self, text: &str) {
         if !allows(self.unit_shape, self.wrap()) {
@@ -140,10 +213,8 @@ impl Maze {
             let Some((place, letter)) = word.trim().split_at_checked(word.trim().len().saturating_sub(1)) else {
                 continue;
             };
-            let axis = match letter {
-                "a" => Axis::Across,
-                "d" => Axis::Down,
-                _ => continue,
+            let Some(&axis) = (Axis::of(self.unit_shape).iter()).find(|axis| letter.starts_with(axis.letter())) else {
+                continue;
             };
             let Some((row, col)) = place
                 .split_once(',')
@@ -152,7 +223,7 @@ impl Maze {
                 continue;
             };
             let Some(node) = self.factory().at(row, col) else { continue };
-            if along(self, node, axis, -1).is_some() && along(self, node, axis, 1).is_some() {
+            if along(self, node, axis, false).is_some() && along(self, node, axis, true).is_some() {
                 self.set_crossing(node, Some(axis));
             }
         }
@@ -166,9 +237,11 @@ fn near_crossing(maze: &Maze, node: Node) -> bool {
         .any(|cell| maze.crossings_map().contains_key(&(cell.row, cell.col)))
 }
 
-/// The open cells beside `end` other than `bridge`.
+/// The open cells a tunnel's `end` would join: those beside it, but not the bridge nor cells beside the bridge.
 fn ways(maze: &Maze, end: Node, bridge: Node) -> Vec<Node> {
-    maze.linked(end).filter(|&next| next != bridge && maze[next] == OPEN).collect()
+    maze.linked(end)
+        .filter(|&next| next != bridge && maze[next] == OPEN && heading(maze, bridge, next).is_none())
+        .collect()
 }
 
 /// A place where a tunnel can go under a straight passage, and the tunnel's axis.
@@ -177,23 +250,24 @@ fn candidate(maze: &Maze, bridge: Node, ends: &[Node]) -> Option<Axis> {
         return None;
     }
     let open: Vec<Node> = maze.linked(bridge).filter(|&next| maze[next] == OPEN).collect();
-    if open.len() != 2 || axis_of(bridge, open[0]) != axis_of(bridge, open[1]) {
+    let &[one, other] = &open[..] else { return None };
+    let over = heading(maze, bridge, one)?.0;
+    if heading(maze, bridge, other)?.0 != over {
         return None;
     }
     // The tunnel crosses the passage.
-    let axis = match axis_of(bridge, open[0]) {
-        Axis::Across => Axis::Down,
-        Axis::Down => Axis::Across,
-    };
-    let fits = [-1, 1].into_iter().all(|sign| {
-        along(maze, bridge, axis, sign).is_some_and(|end| {
-            maze[end] == BLOCK
-                && !ends.contains(&end)
-                && !near_crossing(maze, end)
-                && !ways(maze, end, bridge).is_empty()
+    let fits = |axis: Axis| {
+        [false, true].into_iter().all(|forwards| {
+            along(maze, bridge, axis, forwards).is_some_and(|end| {
+                maze[end] == BLOCK
+                    && !ends.contains(&end)
+                    && !near_crossing(maze, end)
+                    && !ways(maze, end, bridge).is_empty()
+            })
         })
-    });
-    fits.then_some(axis)
+    };
+    let mut across = Axis::of(maze.unit_shape).iter().copied();
+    across.find(|&axis| axis != over && fits(axis))
 }
 
 /// The cells of a route from `from` to `to`, tunnels taken, that keeps off `avoid`, or none.
@@ -297,7 +371,7 @@ pub(crate) fn weave(maze: &mut Maze, random: &mut Random, density: u8, ends: &[N
             break;
         }
         let Some(axis) = candidate(maze, bridge, ends) else { continue };
-        let (Some(west), Some(east)) = (along(maze, bridge, axis, -1), along(maze, bridge, axis, 1)) else {
+        let (Some(west), Some(east)) = (along(maze, bridge, axis, false), along(maze, bridge, axis, true)) else {
             continue;
         };
         let (from_west, from_east) = (ways(maze, west, bridge), ways(maze, east, bridge));

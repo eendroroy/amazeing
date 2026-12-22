@@ -14,6 +14,8 @@ What changed in each version of Amazeing, newest first.
   download it without installing Rust.
 - **Swipe to walk, on a phone**: in **Play** on a phone, swipe the way you want to go; a long swipe takes a step for
   each cell it crosses. Two fingers still move and zoom the maze.
+- **Woven hexagon mazes**: the **Weave** slider now works on flat hexagon mazes too, so their passages cross over and
+  under each other on little bridges.
 
 ### Changed
 

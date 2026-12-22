@@ -41,8 +41,8 @@ edge as a neighbour, so passages leave one side and come back on the other. A to
 
 ### Weave crossings
 
-On a flat square grid a passage can run **under** another. The cell where they cross is a **bridge**: it carries one
-straight passage over, and the cells on its two other sides are joined to each other by a **tunnel** under it, as one
+On a flat square or hexagon grid a passage can run **under** another. The cell where they cross is a **bridge**: it carries one
+straight passage over, and the cells on two other, opposite sides are joined to each other by a **tunnel** under it, as one
 step. The bridge and the tunnel do not meet.
 
 - `weave` (0–100%) runs once the generator is done, on every generator: it finds blocked cells on both sides of a
@@ -52,11 +52,13 @@ step. The bridge and the tunnel do not meet.
   in one step, so distances on the plane overestimate across it: only `dijkstra`, `auto`,
   `geometric` and `landmarks` stay safe, and `auto` and `geometric` count steps.
 - Drawn with thin walls, a wall line closes each side of the bridge that faces the tunnel; with block walls the
-  bridge tile gets two rails along the passage it carries. A watched build shows the bridges once the maze is done.
+  bridge tile gets two rails along the passage it carries. On hexagons an end of the tunnel can also touch a cell of
+  the passage beside the bridge; a wall, drawn the same way, parts them, so the passages never meet there. A watched build shows the bridges once the maze is done.
 - A bridge stands while its cell is open: blocking it by hand takes its tunnel away, and opening it again brings
   both back. A tunnel end blocked by hand just ends the tunnel.
-- The maze file keeps the bridges in the first line, as `weave=row,col` and `a` (the tunnel runs across) or `d`
-  (down), split by `/`: `square weave=4,7a/9,2d`. Old files open unchanged, and bridges on another shape, on the
+- The maze file keeps the bridges in the first line, as `weave=row,col` and a letter for the way the tunnel runs, split
+  by `/`: `square weave=4,7a/9,2d`. `a` is across; `d` is down, on squares; `r` and `l` are down to the right and
+  down to the left, on hexagons. Old files open unchanged, and bridges on another shape, on the
   edge, or malformed are left out.
 
 ## Floors
@@ -366,7 +368,7 @@ the closest if none is. The maze and its code keep the seed found, so it makes t
   leaves sources and the destination alone, and a few dead ends with no suitable cell remain.
 - **Sparse** (0–100%) turns that share of the open cells back into walls, a tip of a dead end at a time. Nothing is cut
   apart, and sources and the destination stay. It never takes a bridge.
-- **Weave** (0–100%), on flat square grids, lays a tunnel under about that share of the places where one fits, so
+- **Weave** (0–100%), on flat square and hexagon grids, lays a tunnel under about that share of the places where one fits, so
   passages cross; see [weave crossings](#weave-crossings).
 
 Weave runs first, right after the generator, then extra loops and braid, and sparse last. A maze without loops has exactly one path between two connected cells.

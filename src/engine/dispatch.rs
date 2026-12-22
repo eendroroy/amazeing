@@ -32,7 +32,7 @@ pub(crate) struct GenerateOptions {
     pub(crate) braid: u8,
     /// Percentage of open cells to take back from the ends of dead ends afterwards.
     pub(crate) sparse: u8,
-    /// Percentage of straight passages a tunnel is laid under, on a flat square grid.
+    /// Percentage of straight passages a tunnel is laid under, on a flat square or hexagon grid.
     pub(crate) weave: u8,
     /// Stairs between each floor and the next, on a maze of floors; at least one is laid.
     pub(crate) stairs: u8,

@@ -449,7 +449,7 @@ code_cannot_wrap = "মোড়ানো যাচ্ছে না: {refusal}�
 code_cannot_stack = "তলা সাজানো যাচ্ছে না: {refusal}।"
 # A setting's value that is not one it takes.
 code_bad_value = "“{value}” {key}-এর মান নয়।"
-code_weave_flat = "শুধু সমতল বর্গ গ্রিডেই বুনন হয়।"
+code_weave_flat = "শুধু সমতল বর্গ ও ষড়ভুজ গ্রিডেই বুনন হয়।"
 # A setting no code has.
 code_unknown_setting = "“{key}” গোলকধাঁধা কোডের কোনো সেটিং নয়।"
 
@@ -492,7 +492,7 @@ sparse = "বিরল"
 sparse_hint = "কানাগলি থেকে খোলা ঘর ফিরিয়ে নেয়, বেশি দেয়াল রেখে"
 weave = "বুনন"
 weave_hint = "প্রায় এই অংশ সোজা পথের নিচে সুড়ঙ্গ বসায়: পথগুলো ওপর-নিচ দিয়ে পার হয়"
-weave_shapes = "শুধু সমতল বর্গ গ্রিডে বুনন হয়"
+weave_shapes = "শুধু সমতল বর্গ ও ষড়ভুজ গ্রিডে বুনন হয়"
 outline_picture = "ছবি"
 outline_heart = "হৃদয়"
 outline_star = "তারা"

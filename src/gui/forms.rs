@@ -142,7 +142,7 @@ pub(super) struct CreateForm {
     pub(super) difficulty: Option<Level>,
     /// Which edges of new grids join.
     pub(super) wrap: Wrap,
-    /// Percentage of straight passages a tunnel is laid under, on flat square grids.
+    /// Percentage of straight passages a tunnel is laid under, on flat square and hexagon grids.
     pub(super) weave: u8,
     /// Floors of new grids, stacked and joined by stairs.
     pub(super) floors: u8,

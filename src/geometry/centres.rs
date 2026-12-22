@@ -206,39 +206,37 @@ pub(crate) const BRIDGE_WIDTH: f32 = 0.12;
 /// its middle: the gaps between block cells would hide them on the sides.
 pub(crate) const BRIDGE_INSET: f32 = 0.3;
 
-/// The two sides of each standing bridge that face its tunnel, from the cells' `polygons` (or
-/// outlines), drawn as walls so the passage over the bridge reads as closed to the one under it;
-/// moved `inset` of the way toward the bridge's middle.
+/// The two sides of each standing bridge that face its tunnel, and on hexagons the sides its walls close beside
+/// the tunnel's ends, from the cells' `polygons` (or outlines), drawn as walls so the passage over the bridge
+/// reads as closed to the one under it; moved `inset` of the way toward the middle of their cell.
 pub(crate) fn bridge_sides(maze: &Maze, polygons: &[Vec<Point>], inset: f32) -> Vec<(Point, Point)> {
-    let cols = maze.cols();
+    let corners = |node: Node| &polygons[node.row * maze.cols() + node.col][..];
     let mut sides = vec![];
     for (bridge, axis) in maze.crossings() {
-        if maze.live(bridge).is_none() {
+        if maze.live(bridge).is_none() || corners(bridge).len() < 3 {
             continue;
         }
-        let corners = &polygons[bridge.row * cols + bridge.col];
-        if corners.len() < 3 {
-            continue;
-        }
-        let middle = centre(corners);
-        let (dr, dc) = axis.step();
-        // The sides whose middles lie farthest along the tunnel, one each way.
-        for sign in [-1.0f32, 1.0] {
-            let toward = (dc as f32 * sign, dr as f32 * sign);
-            let side = edges(corners).max_by(|a, b| {
-                let reach = |(p, q): &(Point, Point)| {
-                    ((p.0 + q.0) / 2.0 - middle.0) * toward.0 + ((p.1 + q.1) / 2.0 - middle.1) * toward.1
-                };
-                reach(a).total_cmp(&reach(b))
-            });
-            sides.extend(side.map(|(p, q)| {
-                let (mx, my) = ((p.0 + q.0) / 2.0, (p.1 + q.1) / 2.0);
-                let (dx, dy) = ((middle.0 - mx) * inset, (middle.1 - my) * inset);
-                ((p.0 + dx, p.1 + dy), (q.0 + dx, q.1 + dy))
-            }));
+        let (x, y) = axis.drawn();
+        sides.extend([(-x, -y), (x, y)].map(|toward| side_facing(corners(bridge), toward, inset)));
+        for (end, beside) in maze.parted_by(bridge) {
+            let (from, to) = (centre(corners(end)), centre(corners(beside)));
+            sides.push(side_facing(corners(end), (to.0 - from.0, to.1 - from.1), inset));
         }
     }
     sides
+}
+
+/// The side of a cell whose middle lies farthest `toward` a direction, moved `inset` of the way to the cell's middle.
+fn side_facing(corners: &[Point], toward: Point, inset: f32) -> (Point, Point) {
+    let middle = centre(corners);
+    let reach =
+        |(p, q): &(Point, Point)| ((p.0 + q.0) / 2.0 - middle.0) * toward.0 + ((p.1 + q.1) / 2.0 - middle.1) * toward.1;
+    let (p, q) = edges(corners)
+        .max_by(|a, b| reach(a).total_cmp(&reach(b)))
+        .expect("a cell has sides");
+    let (mx, my) = ((p.0 + q.0) / 2.0, (p.1 + q.1) / 2.0);
+    let (dx, dy) = ((middle.0 - mx) * inset, (middle.1 - my) * inset);
+    ((p.0 + dx, p.1 + dy), (q.0 + dx, q.1 + dy))
 }
 
 #[cfg(test)]

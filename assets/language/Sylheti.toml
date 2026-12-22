@@ -450,7 +450,7 @@ code_cannot_wrap = "মোড়ানি যার না: {refusal}।"
 code_cannot_stack = "তলা হাজানি যার না: {refusal}।"
 # A setting's value that is not one it takes.
 code_bad_value = "“{value}” {key}-র মান নায়।"
-code_weave_flat = "খালি হমান চাইরকোনা গ্রিডো বুনন অয়।"
+code_weave_flat = "খালি হমান চাইরকোনা আর ছকোনা গ্রিডো বুনন অয়।"
 # A setting no code has.
 code_unknown_setting = "“{key}” গোলকধাঁধার কোডর কোনো সেটিং নায়।"
 
@@ -493,7 +493,7 @@ sparse = "ফাতলা"
 sparse_hint = "কানাগলি থাকি খোলা ঘর ফিরত লয়, দেওয়াল বেশি রাখে"
 weave = "বুনন"
 weave_hint = "মোটামুটি ই ভাগ হিদা ফথর তলে হুড়ঙ্গ বয়ায়: ফথগুইন উপর-তল দিয়া ফার অয়"
-weave_shapes = "খালি হমান চাইরকোনা গ্রিডো বুনন অয়"
+weave_shapes = "খালি হমান চাইরকোনা আর ছকোনা গ্রিডো বুনন অয়"
 outline_picture = "ছবি"
 outline_heart = "দিল"
 outline_star = "তারা"

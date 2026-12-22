@@ -42,7 +42,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l shape -d 'A 
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l wrap -d 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle' -r -f -a "none\t'A flat grid'
 horizontal\t'The left and right edges join: a cylinder'
 both\t'Left to right and top to bottom: a torus'"
-complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l weave -d 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l weave -d 'Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l floors -d 'Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l outline -d 'Cut the grid to a built-in shape (flat grids of one floor)' -r -f -a "heart\t''
 star\t''
@@ -138,7 +138,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l shape -d 
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l wrap -d 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle' -r -f -a "none\t'A flat grid'
 horizontal\t'The left and right edges join: a cylinder'
 both\t'Left to right and top to bottom: a torus'"
-complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l weave -d 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)' -r
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l weave -d 'Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l floors -d 'Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l outline -d 'Cut the grid to a built-in shape (flat grids of one floor)' -r -f -a "heart\t''
 star\t''

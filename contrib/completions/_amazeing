@@ -39,7 +39,7 @@ _arguments "${_arguments_options[@]}" : \
 '--wrap=[Join the left and right edges (horizontal\: a cylinder) or all four (both\: a torus); square, hexagon and triangle]:WRAP:((none\:"A flat grid"
 horizontal\:"The left and right edges join\: a cylinder"
 both\:"Left to right and top to bottom\: a torus"))' \
-'--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)]:PERCENT:_default' \
+'--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)]:PERCENT:_default' \
 '--floors=[Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)]:FLOORS:_default' \
 '(--text)--outline=[Cut the grid to a built-in shape (flat grids of one floor)]:SHAPE:(heart star circle)' \
 '--text=[Cut the grid to these letters, at most 24 (flat grids of one floor)]:LETTERS:_default' \
@@ -93,7 +93,7 @@ _arguments "${_arguments_options[@]}" : \
 '--wrap=[Join the left and right edges (horizontal\: a cylinder) or all four (both\: a torus); square, hexagon and triangle]:WRAP:((none\:"A flat grid"
 horizontal\:"The left and right edges join\: a cylinder"
 both\:"Left to right and top to bottom\: a torus"))' \
-'--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)]:PERCENT:_default' \
+'--weave=[Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)]:PERCENT:_default' \
 '--floors=[Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)]:FLOORS:_default' \
 '(--text)--outline=[Cut the grid to a built-in shape (flat grids of one floor)]:SHAPE:(heart star circle)' \
 '--text=[Cut the grid to these letters, at most 24 (flat grids of one floor)]:LETTERS:_default' \

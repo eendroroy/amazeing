@@ -40,7 +40,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
         &'amazeing;build'= {
             cand --shape 'A cell shape, such as square, hexagon or deltoidal'
             cand --wrap 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle'
-            cand --weave 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)'
+            cand --weave 'Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)'
             cand --floors 'Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)'
             cand --outline 'Cut the grid to a built-in shape (flat grids of one floor)'
             cand --text 'Cut the grid to these letters, at most 24 (flat grids of one floor)'
@@ -79,7 +79,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --output 'Maze file to write'
             cand --shape 'A cell shape, such as square, hexagon or deltoidal'
             cand --wrap 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle'
-            cand --weave 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)'
+            cand --weave 'Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)'
             cand --floors 'Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)'
             cand --outline 'Cut the grid to a built-in shape (flat grids of one floor)'
             cand --text 'Cut the grid to these letters, at most 24 (flat grids of one floor)'

@@ -447,7 +447,7 @@ code_cannot_wrap = "Cannot wrap: {refusal}."
 code_cannot_stack = "Cannot stack floors: {refusal}."
 # A setting's value that is not one it takes.
 code_bad_value = "“{value}” is not a value for {key}."
-code_weave_flat = "Only flat square grids weave."
+code_weave_flat = "Only flat square and hexagon grids weave."
 # A setting no code has.
 code_unknown_setting = "“{key}” is not a setting of a maze code."
 
@@ -490,7 +490,7 @@ sparse = "Sparse"
 sparse_hint = "Takes back open cells from dead ends, leaving more wall"
 weave = "Weave"
 weave_hint = "Lays tunnels under about this share of straight passages: passages cross over and under"
-weave_shapes = "Weaves flat square grids only"
+weave_shapes = "Weaves flat square and hexagon grids only"
 outline_picture = "Picture"
 outline_heart = "Heart"
 outline_star = "Star"

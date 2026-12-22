@@ -157,7 +157,7 @@ pub struct BuildArgs {
     #[clap(long, value_enum)]
     pub wrap: Option<Wrap>,
 
-    /// Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)
+    /// Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)
     #[clap(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
     pub weave: Option<u8>,
 
@@ -246,7 +246,7 @@ pub struct GridArgs {
     #[clap(long, value_enum, default_value_t)]
     pub wrap: Wrap,
 
-    /// Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)
+    /// Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)
     #[clap(long, value_name = "PERCENT", default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=100))]
     pub weave: u8,
 

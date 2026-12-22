@@ -44,7 +44,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
         'amazeing;build' {
             [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'A cell shape, such as square, hexagon or deltoidal')
             [CompletionResult]::new('--wrap', '--wrap', [CompletionResultType]::ParameterName, 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle')
-            [CompletionResult]::new('--weave', '--weave', [CompletionResultType]::ParameterName, 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)')
+            [CompletionResult]::new('--weave', '--weave', [CompletionResultType]::ParameterName, 'Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)')
             [CompletionResult]::new('--floors', '--floors', [CompletionResultType]::ParameterName, 'Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)')
             [CompletionResult]::new('--outline', '--outline', [CompletionResultType]::ParameterName, 'Cut the grid to a built-in shape (flat grids of one floor)')
             [CompletionResult]::new('--text', '--text', [CompletionResultType]::ParameterName, 'Cut the grid to these letters, at most 24 (flat grids of one floor)')
@@ -85,7 +85,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Maze file to write')
             [CompletionResult]::new('--shape', '--shape', [CompletionResultType]::ParameterName, 'A cell shape, such as square, hexagon or deltoidal')
             [CompletionResult]::new('--wrap', '--wrap', [CompletionResultType]::ParameterName, 'Join the left and right edges (horizontal: a cylinder) or all four (both: a torus); square, hexagon and triangle')
-            [CompletionResult]::new('--weave', '--weave', [CompletionResultType]::ParameterName, 'Lay tunnels under about this percent of straight passages, so passages cross (flat square grids)')
+            [CompletionResult]::new('--weave', '--weave', [CompletionResultType]::ParameterName, 'Lay tunnels under about this percent of straight passages, so passages cross (flat square and hexagon grids)')
             [CompletionResult]::new('--floors', '--floors', [CompletionResultType]::ParameterName, 'Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)')
             [CompletionResult]::new('--outline', '--outline', [CompletionResultType]::ParameterName, 'Cut the grid to a built-in shape (flat grids of one floor)')
             [CompletionResult]::new('--text', '--text', [CompletionResultType]::ParameterName, 'Cut the grid to these letters, at most 24 (flat grids of one floor)')
