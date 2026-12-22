@@ -93,8 +93,8 @@ fn in_background(work: impl FnOnce() + Send + 'static) {
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Result<(), wasm_bindgen::JsValue> {
     let launch = crate::web::hash()
-        .and_then(|hash| share_link::code_in(&hash))
-        .map_or(Launch::Open, Launch::Code);
+        .and_then(|hash| share_link::read(&hash))
+        .map_or(Launch::Open, Launch::Link);
     let options = Options {
         maze: None,
         scheme: None,
@@ -264,6 +264,8 @@ struct Style {
     themes_open: bool,
     /// Whether the Theme section should scroll the chosen theme into view at its next frame.
     scroll_to_theme: bool,
+    /// Whether the theme came with a link: shown, but not kept as the user's own.
+    theme_from_link: bool,
     /// The one theme group open in the Theme section, if any.
     theme_group: Option<themes::Category>,
     /// How the window was laid out at the last frame.
@@ -373,6 +375,7 @@ impl Style {
             sheet_video: false,
             themes_open,
             scroll_to_theme: true,
+            theme_from_link: false,
             theme_group: themes::category(theme),
             layout: Layout::Desktop,
             paint: menus::Tool::Wall,
@@ -506,7 +509,7 @@ impl App {
         settings.view_panel = Some(self.style.view_open);
         settings.themes_open = Some(self.style.themes_open);
         settings.video = self.recorder.settings;
-        if self.style.theme != themes::CUSTOM {
+        if self.style.theme != themes::CUSTOM && !self.style.theme_from_link {
             settings.theme = Some(self.style.theme.clone());
         }
         settings

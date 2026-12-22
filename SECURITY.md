@@ -14,7 +14,7 @@ that someone else could have made are the most likely to matter:
 
 - `.maze` files, presets and colour scheme (`.toml`) files,
 - mask images,
-- maze codes,
+- maze codes, typed or in a link to the browser app,
 - command-line arguments, in scripts that pass untrusted input to `amazeing`.
 
 A crash, hang or runaway memory use from such input, or a file written outside the place you chose, is worth

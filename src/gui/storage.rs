@@ -345,13 +345,34 @@ impl App {
         }
     }
 
+    /// Shows the theme and keeps it as the user's choice.
     pub(super) fn set_theme(&mut self, name: &str) {
+        if !self.show_theme(name) {
+            return;
+        }
+        self.style.theme_from_link = false;
+        // A browser never closes the app, so it keeps the theme as soon as it changes.
+        #[cfg(target_arch = "wasm32")]
+        if let Err(error) = settings::store(&self.current_settings()) {
+            self.prompts.error = Some(error.to_string());
+        }
+    }
+
+    /// Shows the theme a link names, leaving the user's own to come back next time.
+    pub(super) fn borrow_theme(&mut self, name: &str) {
+        if self.show_theme(name) {
+            self.style.theme_from_link = true;
+        }
+    }
+
+    /// Whether there is a theme of that name to show.
+    fn show_theme(&mut self, name: &str) -> bool {
         let scheme = if name == themes::CUSTOM {
             self.style.custom.clone()
         } else {
             themes::bundled(name)
         };
-        let Some(scheme) = scheme else { return };
+        let Some(scheme) = scheme else { return false };
         if let Some(session) = &mut self.session {
             session.canvas.set_scheme(&scheme);
         }
@@ -362,11 +383,7 @@ impl App {
         self.style.theme = name.to_owned();
         self.style.theme_group = themes::category(name);
         self.style.scroll_to_theme = true;
-        // A browser never closes the app, so it keeps the theme as soon as it changes.
-        #[cfg(target_arch = "wasm32")]
-        if let Err(error) = settings::store(&self.current_settings()) {
-            self.prompts.error = Some(error.to_string());
-        }
+        true
     }
 
     pub(super) fn save_preset(&mut self) {

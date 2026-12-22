@@ -293,7 +293,7 @@ Effects, top to bottom:
 
 | ID | Rule |
 |---|---|
-| UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. The maze code box has **Copy**, **Copy link** and **Close**, and **Update** while the code is edited. |
+| UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. The maze code box has **Copy**, **Copy link** (the maze with the chosen solver and theme) and **Close**, and **Update** while the code is edited. |
 | UI-W2 | Disabled controls and menu items say why on hover; on a phone, a tap on one shows the reason in the status row for a few seconds. |
 | UI-W3 | Shortcuts lists the keys of [the guide](../gui.md#shortcuts). |
 | UI-W4 | Only one window shows at a time; a modal blocks the rest of the window. |
@@ -366,7 +366,7 @@ food; `Space`, `.`, `,` and `R` work the snake.
 
 Kept between launches: window size, library folder, theme, whether the view panel and its Theme section are open,
 and the video settings. Not kept: effects (off at launch), the folded state of phone settings (folded at launch), the
-tool in hand.
+tool in hand, a theme that came with a link.
 
 ## 12. Checks
 

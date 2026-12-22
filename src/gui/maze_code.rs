@@ -5,9 +5,11 @@
 //! `hexagon;49x50;dfs;seed=1392627385;start=24,25;goal=3,7;braid=10`
 
 use super::forms::{CreateForm, MAX_ALTERNATES, MAX_SIDE};
+use super::presets;
 use super::reasons::DisabledReason;
-use super::share_link;
+use super::share_link::{self, Shared};
 use super::text;
+use super::themes;
 use super::{App, Discard};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::outline::{Outline, Silhouette, outlined_blank};
@@ -209,9 +211,20 @@ impl App {
         }
     }
 
-    /// Makes the maze of a code given at start, as from a link; a code that does not read opens in the code box,
-    /// with what is wrong with it.
-    pub(super) fn launch_code(&mut self, text: String) {
+    /// Opens a link. A solver or theme this version does not know is left as it is.
+    pub(super) fn launch_link(&mut self, shared: Shared) {
+        if let Some(solver) = shared.solver.and_then(|name| presets::parse(&name).ok()) {
+            self.forms.solve.solver = solver;
+        }
+        if let Some(theme) = shared.theme {
+            self.borrow_theme(&theme);
+        }
+        self.launch_code(shared.code);
+    }
+
+    /// Makes the maze of a code given at start; a code that does not read opens in the code box, with what is
+    /// wrong with it.
+    fn launch_code(&mut self, text: String) {
         match decode(&text) {
             Ok(code) => self.make_from_code(&code),
             Err(error) => {
@@ -224,13 +237,19 @@ impl App {
         }
     }
 
-    /// The link that opens the shown maze in the browser app: this page in a browser, the published app elsewhere.
+    /// The link that opens the shown maze, with the chosen solver and theme, in the browser app: this page in a browser, the published app elsewhere.
     pub(super) fn maze_link(&self) -> Option<String> {
         #[cfg(target_arch = "wasm32")]
         let page = crate::web::page().unwrap_or_else(|| share_link::WEB_APP.to_owned());
         #[cfg(not(target_arch = "wasm32"))]
         let page = share_link::WEB_APP.to_owned();
-        self.maze_code().map(|code| share_link::link(&page, code))
+        let shared = Shared {
+            code: self.maze_code()?.to_owned(),
+            solver: Some(presets::name_of(&self.forms.solve.solver)),
+            // Colours of one's own have no name another browser knows.
+            theme: Some(self.style.theme.clone()).filter(|theme| theme != themes::CUSTOM),
+        };
+        Some(share_link::link(&page, &shared))
     }
 
     /// Shows the grid a code describes, picks its ends and makes the maze at once.
@@ -546,6 +565,7 @@ fn parse_cells(text: &str, (rows, cols): Cell) -> Option<Vec<Cell>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::SolverKind;
 
     #[test]
     fn a_code_lists_only_what_differs_and_what_the_method_uses() {
@@ -674,10 +694,14 @@ mod tests {
     }
 
     fn launched(code: &str) -> App {
+        launched_with(share_link::read(&format!("#code={code}")).unwrap())
+    }
+
+    fn launched_with(shared: Shared) -> App {
         let options = super::super::Options {
             maze: None,
             scheme: None,
-            launch: super::super::launch::Launch::Code(code.to_owned()),
+            launch: super::super::launch::Launch::Link(shared),
         };
         App::new(options, super::super::settings::Settings::default())
     }
@@ -691,7 +715,26 @@ mod tests {
         assert_eq!((session.canvas.maze().rows(), session.canvas.maze().cols()), (9, 11));
         let link = app.maze_link().unwrap();
         assert!(link.starts_with(&format!("{}#code=square;9x11;dfs;seed=5", share_link::WEB_APP)), "{link}");
-        assert_eq!(share_link::code_in(link.split_once('#').unwrap().1).as_deref(), app.maze_code());
+        let shared = share_link::read(link.split_once('#').unwrap().1).unwrap();
+        assert_eq!(Some(shared.code.as_str()), app.maze_code());
+    }
+
+    #[test]
+    fn a_link_opens_with_its_solver_and_theme_but_keeps_neither_unknown_names_nor_the_theme() {
+        let shared = share_link::read("#code=square;9x11;dfs;seed=5&solve=a-star&theme=fjord").unwrap();
+        let mut app = launched_with(shared.clone());
+        assert_eq!((app.forms.solve.solver, app.style.theme.as_str()), (SolverKind::AStar, "fjord"));
+        let link = app.maze_link().unwrap();
+        let again = share_link::read(link.split_once('#').unwrap().1).unwrap();
+        assert_eq!((again.solver, again.theme), (shared.solver, shared.theme));
+        assert_eq!(app.current_settings().theme, None, "a link's theme is not kept");
+        app.set_theme("fjord");
+        assert_eq!(app.current_settings().theme.as_deref(), Some("fjord"), "a chosen one is");
+
+        let app = launched_with(share_link::read("#code=square;9x11;dfs&solve=nope&theme=custom").unwrap());
+        assert!(!app.session.as_ref().unwrap().draft());
+        assert_eq!(app.forms.solve.solver, SolverKind::default());
+        assert_eq!(app.style.theme, themes::DEFAULT);
     }
 
     #[test]

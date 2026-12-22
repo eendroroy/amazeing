@@ -45,7 +45,8 @@ everything else is internal.
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
 `frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
 presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
-`race_view.rs`, `panels.rs`, `play.rs`. Tests are in `tests.rs`. Larger parts are folders split the same way:
+`race_view.rs`, `panels.rs`, `play.rs`, `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and
+`share_link.rs` (links that carry a code, solver and theme). Tests are in `tests.rs`. Larger parts are folders split the same way:
 
 - `canvas/`: `mod.rs` (state, walls), `layout.rs` (cells to screen, floors, zoom, hit-testing), `marks.rs` (marks and
   fills), `run_state.rs` (clocks, pulses, flow), `show.rs` (a frame: input, pan, zoom, swipes, drawing order),

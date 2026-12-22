@@ -42,7 +42,7 @@ local server, so download time is left out. About 2.2 MB of the file is data, mo
 - Saving a maze, SVG, PNG or GIF downloads the file. A recorded video downloads too, as MP4 where the browser can
   make one and WebM otherwise; `Ctrl`/`Cmd`+`R` reloads the page there, so `R` stops a recording instead.
 - Presets, system file dialogs and mask paths are not available.
-- The theme in use is kept in the browser's local storage.
+- The theme you pick is kept in the browser's local storage; one that came with a [link](#links-to-a-maze) is not.
 - There are no background threads. Animated runs are worked out as they are shown, as on the desktop, but showing a
   solve at once and searching for all paths can pause the page on a large maze.
 - There is no command line.
@@ -50,7 +50,17 @@ local server, so download time is left out. About 2.2 MB of the file is data, mo
 ## Links to a maze
 
 **Maze code ▸ Copy link** copies the page's address with the maze code after `#code=`, such as
-`https://eendroroy.github.io/amazeing/app/#code=hexagon;41x61;dfs;seed=42`. Opening the link starts the app on that
-maze. A code that does not read opens in the **Maze code** box with the reason. Changing only the part after `#` in an
-open page does not reload it; reload the page to open the new maze. A link carries the maze only, not the theme,
-the solver or effects.
+`https://eendroroy.github.io/amazeing/app/#code=hexagon;41x61;dfs;seed=42&solve=bfs&theme=fjord`. Opening
+the link starts the app on that maze, with the solver picked and the theme shown. A code that does not read opens in
+the **Maze code** box with the reason. Changing only the part after `#` in an open page does not reload it; reload the
+page to open the new maze.
+
+After the code, a link carries two optional parts:
+
+| Part | Meaning |
+|---|---|
+| `&solve=` | The solver chosen on **Solve**, such as `&solve=bfs`; picked, not run |
+| `&theme=` | The built-in theme shown, such as `&theme=fjord`; your own theme is back next time, unless you pick one |
+
+A name the app does not know is ignored, and links without these parts work as before. A theme from a file, the
+heuristic, compared solvers and effects are not carried.
