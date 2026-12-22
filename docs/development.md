@@ -103,6 +103,9 @@ cargo cov                      # lines must stay at 90% or more
 
 - CI installs the latest stable Rust. An older local toolchain can pass while CI fails on a new clippy lint;
   `cargo check-ci` compares `cargo clippy --version` with the current stable (via `rustup check`).
+- Lints beyond clippy's defaults are in `Cargo.toml` (`[workspace.lints.clippy]`), for the app and `scripts/`. A
+  function has at most 80 lines of code (`clippy.toml`): split it by step rather than allow it. An exception is an
+  `#[expect(..., reason = "...")]` on the item.
 - `cargo deny check` reads `deny.toml`: security advisories, licences that fit AGPL-3.0, crates.io as the only
   source; duplicate crate versions only warn. Install with `cargo install --locked cargo-deny`. An advisory with
   no fix goes in `[advisories] ignore` with a reason.
@@ -179,6 +182,8 @@ rewrite the file.
   and return the messages; keys map to the same messages. A pure `update` on the tab's data applies the rules and
   returns a `Then` (what is left: a new grid, a solve, a repaint); `App::xxx_update` carries that out. Test the
   rules on the data alone, without egui.
+- **Iterators where they read better.** Walk a polygon's sides with `util::edges`, not `corners[(i + 1) % n]`. Keep
+  an index loop where the loop changes what it indexes, or the index is the point (pixels, grid cells).
 - **Plain options.** `GenerateOptions::PLAIN` and `SolveOptions::PLAIN` (also their `Default`) are the plain
   settings; a literal names only what differs, `..Default::default()` (or `..PLAIN` in a `const`).
 - **Seeds.** A maze is whatever the generator draws from its seed. A change to a generator that reorders its random
