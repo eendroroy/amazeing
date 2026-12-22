@@ -55,8 +55,10 @@ presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs
 `share_link.rs` (links that carry a code, solver and theme). Tests are in `tests.rs`. Larger parts are folders split the same way:
 
 - `canvas/`: `mod.rs` (state, walls), `layout.rs` (cells to screen, floors, zoom, hit-testing), `marks.rs` (marks and
-  fills), `run_state.rs` (clocks, pulses, flow), `show.rs` (a frame: input, pan, zoom, swipes, drawing order),
-  `snake.rs`, `pins.rs`, `draw.rs` (meshes and walls), `paint.rs` (colours and mesh pieces) and `tests.rs`.
+  fills), `cache.rs` (the meshes and overlays kept between frames, and the only ways to drop them), `run.rs` (what the
+  effects remember of a run: clocks, pulses, flow; no egui drawing), `run_state.rs` (the canvas's side of it), `show.rs`
+  (a frame: input, pan, zoom, swipes, drawing order), `snake.rs`, `pins.rs`, `draw.rs` (meshes and
+  walls), `paint.rs` (colours and mesh pieces) and `tests.rs`.
 - `session/`: `mod.rs` (state and queries), `build.rs`, `solve.rs`, `run.rs` (a watched run over time), `edit.rs`
   (drawing by hand, undo) and `tests.rs`.
 - `recorder/`: `mod.rs` (settings and the recording's phases), `capture.rs` (area, picture, border, buttons),
@@ -139,10 +141,11 @@ each benchmark runs, without timing it. Sample counts, warm-up and measurement t
 and durations must be positive. For a performance change, record a run before and after.
 
 The large-maze benchmarks (500×500 and 1000×1000) time generation, a breadth-first solve, and a canvas frame after a
-pan, with the maze fitted or eight times closer, filled or with thin walls; the canvas is driven without a window
-through `amazeing::bench`, a hidden hook that is not a stable interface. Each has a `budget_ms`: up to three runs are
-timed before its samples, also in test mode, and the run fails when even the fastest takes longer. Budgets sit about three times above
-a run on an M-series Mac; raise one only with a reason.
+pan, with the maze fitted or eight times closer, filled or with thin walls. At 500×500 they also time a frame with
+every effect on, the overlays of a torus and of tunnels, and a thousand cells recoloured. The canvas is driven without
+a window through `amazeing::bench`, a hidden hook that is not a stable interface. Each has a `budget_ms`: up to three
+runs are timed before its samples, also in test mode, and the run fails when even the fastest takes longer. Budgets
+sit about three times above a run on an M-series Mac; raise one only with a reason.
 
 ### Fuzzing
 

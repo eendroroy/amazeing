@@ -41,6 +41,8 @@ What changed in each version of Amazeing, newest first.
   the same cells but different joined edges, tunnels or stairs had just been solved. Each now gets its own landmarks.
 - **Seeds**: an Ammann–Beenker maze made from a seed is now the same on every run; before, the same seed
   could give a different maze each time. Mazes of every other shape stay as they were.
+- **Walls only keeps up with a new maze**: when a new maze had its walls in the same places as the last, the walls could
+  keep the colours of the last run. They now start clean.
 
 ## 0.15.3
 

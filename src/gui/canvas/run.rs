@@ -1,0 +1,393 @@
+//! What the effects along a run remember: its clocks, when it reached each cell, ripples, the
+//! settling after a build, flow and the frontier. Nothing here draws.
+
+use super::*;
+
+/// What a finished build passes on to the maze it made.
+pub(super) struct Past {
+    reached: Vec<f32>,
+    born: Vec<f32>,
+    pulses: Vec<(Point, f32)>,
+}
+
+/// The state of the effects along a run, apart from the marks.
+pub(super) struct Run {
+    /// The run's clock, in seconds: it stands still while the run is paused. Marks applied now
+    /// arrive at this time.
+    clock: f32,
+    /// The motion clock, in seconds: it keeps running while the run is paused, so what moves
+    /// finishes or goes on.
+    motion: f32,
+    /// When the run last reached each cell, on the run's clock, for Trail.
+    pub(super) reached: Vec<f32>,
+    /// When the run last reached each cell, on the motion clock, for Pop.
+    pub(super) born: Vec<f32>,
+    /// Which cells a solve may grow from next, worked out again once the marks change.
+    frontier: Option<Vec<bool>>,
+    /// The ripples newly reached cells started: where, and when on the motion clock.
+    pub(super) pulses: Vec<(Point, f32)>,
+    /// The marks a build left when it finished, which the effects along the run go on reading
+    /// while they fade, so Reveal and Backtrack go out as gently as the rest.
+    left: Option<Vec<Option<Mark>>>,
+    /// Each cell's colour as a watched build finished, and when on the motion clock: the cells
+    /// turn from it to their own over a second.
+    settling: Option<(Vec<Color32>, f32)>,
+    /// How far each cell of a just-built maze lies from the start, as a share of the farthest, or
+    /// NaN where it cannot be reached: Flow's flood crosses the maze by it while the cells settle.
+    flood: Option<Vec<f32>>,
+    /// The route the flow band travels: each cell on it and how far along it lies, in maze units.
+    pub(super) flow: Vec<(usize, f32)>,
+    /// How far along that route each cell lies, or NaN off it; empty without a route.
+    flow_at: Vec<f32>,
+    /// Each cell's place on that route, counted in cells from the start, or NaN off it.
+    flow_index: Vec<f32>,
+    /// Where the flow band's head is, in route cells since the route was set, and how fast it
+    /// moves, in cells a second: the run's speed.
+    pub(super) flow_head: (f32, f32),
+}
+
+impl Run {
+    /// Nothing run yet over a maze of `cells` cells.
+    pub(super) fn new(cells: usize) -> Self {
+        Self {
+            clock: 0.0,
+            motion: 0.0,
+            reached: vec![f32::NEG_INFINITY; cells],
+            born: vec![f32::NEG_INFINITY; cells],
+            frontier: None,
+            pulses: vec![],
+            left: None,
+            settling: None,
+            flood: None,
+            flow: vec![],
+            flow_at: vec![],
+            flow_index: vec![],
+            flow_head: (0.0, 0.0),
+        }
+    }
+
+    /// Sets the run's clock and the motion clock, in seconds. Whether every cell's colour changes
+    /// with them, as the cells settle.
+    #[must_use]
+    pub(super) fn set_clocks(&mut self, run: f32, motion: f32) -> bool {
+        self.clock = run;
+        self.motion = motion;
+        let Some((_, start)) = self.settling else { return false };
+        if motion - start >= FADE_OUT_SECONDS {
+            self.settling = None;
+            self.flood = None;
+        }
+        true
+    }
+
+    /// The motion clock, in seconds.
+    pub(super) fn motion(&self) -> f32 {
+        self.motion
+    }
+
+    /// Notes the mark of the cell `index`, its middle at `centre`, changing from `old` to `new`.
+    pub(super) fn note_change(&mut self, index: usize, centre: Point, old: Option<Mark>, new: Option<Mark>) {
+        // The snake's head reaches cells as a search does, for the same effects, but ripples start from its food.
+        let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_) | Mark::SnakeHead));
+        if visiting(new) && !visiting(old) {
+            self.reached[index] = self.clock;
+            self.born[index] = self.motion;
+            if !matches!(new, Some(Mark::SnakeHead)) {
+                self.ripple(centre);
+            }
+        }
+        self.frontier = None;
+    }
+
+    /// Starts a ripple at `centre`, once the last has had its gap.
+    fn ripple(&mut self, centre: Point) {
+        if !self.may_ripple() {
+            return;
+        }
+        self.pulses.push((centre, self.motion));
+        if self.pulses.len() > MOST_PULSES {
+            self.pulses.remove(0);
+        }
+    }
+
+    fn may_ripple(&self) -> bool {
+        self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP)
+    }
+
+    /// Forgets that `cells` were reached, as a step back takes their marks away.
+    pub(super) fn step_back(&mut self, cells: impl IntoIterator<Item = usize>) {
+        for index in cells {
+            (self.reached[index], self.born[index]) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+        }
+        self.frontier = None;
+        self.pulses.clear();
+    }
+
+    /// Forgets the last run. The clocks and the route the flow band travels stay.
+    pub(super) fn forget(&mut self) {
+        self.reached.fill(f32::NEG_INFINITY);
+        self.born.fill(f32::NEG_INFINITY);
+        self.frontier = None;
+        self.pulses.clear();
+        self.left = None;
+        self.settling = None;
+        self.flood = None;
+    }
+
+    /// Takes out what a finished build's effects need to fade; give it back with [`Self::keep_past`].
+    pub(super) fn take_past(&mut self) -> Past {
+        Past {
+            reached: std::mem::take(&mut self.reached),
+            born: std::mem::take(&mut self.born),
+            pulses: std::mem::take(&mut self.pulses),
+        }
+    }
+
+    /// Goes on from a finished build's `past` and the marks it `left`.
+    pub(super) fn keep_past(&mut self, past: Past, left: Vec<Option<Mark>>) {
+        (self.reached, self.born, self.pulses) = (past.reached, past.born, past.pulses);
+        self.left = Some(left);
+    }
+
+    /// Whether a build just finished and its marks are still read.
+    pub(super) fn has_left(&self) -> bool {
+        self.left.is_some()
+    }
+
+    /// The mark a finished build left on a cell.
+    pub(super) fn left_on(&self, index: usize) -> Option<Mark> {
+        self.left.as_ref().and_then(|left| left[index])
+    }
+
+    /// Turns the cells from the colours `before` to their own over a second, Flow's flood crossing
+    /// them by `flood` meanwhile.
+    pub(super) fn settle(&mut self, before: Vec<Color32>, flood: Option<Vec<f32>>) {
+        self.settling = Some((before, self.motion));
+        self.flood = flood;
+    }
+
+    /// The colour of a cell whose own is `own`, while the cells settle.
+    pub(super) fn settled(&self, index: usize, own: Color32) -> Color32 {
+        match &self.settling {
+            Some((before, start)) => mix(before[index], own, (self.motion - start) / FADE_OUT_SECONDS),
+            None => own,
+        }
+    }
+
+    /// Whether Flow's flood is crossing a just-built maze.
+    pub(super) fn is_flooding(&self) -> bool {
+        self.flood.is_some() && self.settling.is_some()
+    }
+
+    /// Whether the cells are still turning to their own colours.
+    pub(super) fn is_settling(&self) -> bool {
+        self.settling.is_some()
+    }
+
+    /// How far Flow's flood has come at `motion` seconds, as a share of a settling, and how far
+    /// off the cell `index` lies, as a share of the farthest; none where it does not reach.
+    pub(super) fn flood_at(&self, index: usize, motion: f32) -> Option<(f32, f32)> {
+        let (flood, (_, start)) = (self.flood.as_ref()?, self.settling.as_ref()?);
+        let share = flood.get(index).copied().filter(|share| !share.is_nan())?;
+        Some(((motion - start) / FADE_OUT_SECONDS, share))
+    }
+
+    /// Keeps the paused newest cell `index` alive, its middle at `centre`: it starts a ripple as
+    /// often as ripples may start and, with `pop`, grows again every
+    /// [`PAUSED_POP_SECONDS`](crate::gui::lighting::PAUSED_POP_SECONDS).
+    pub(super) fn pulse_at(&mut self, index: usize, centre: Point, ripple: bool, pop: bool) {
+        if ripple {
+            self.ripple(centre);
+        }
+        if pop && self.motion - self.born[index] >= crate::gui::lighting::PAUSED_POP_SECONDS {
+            self.born[index] = self.motion;
+        }
+    }
+
+    /// Which of `count` cells taking turns may start a ripple now, if any may.
+    pub(super) fn ripple_turn(&self, count: usize) -> Option<usize> {
+        (count > 0 && self.may_ripple()).then(|| (self.motion / PULSE_GAP) as usize % count)
+    }
+
+    /// The ripples running at `motion` seconds of the motion clock.
+    pub(super) fn pulses_at(&self, motion: f32) -> Vec<Pulse> {
+        self.pulses
+            .iter()
+            .map(|&(at, born)| Pulse { at, age: motion - born })
+            .filter(|pulse| (0.0..PULSE_SECONDS).contains(&pulse.age))
+            .collect()
+    }
+
+    /// Moves the flow band on by `seconds` at `speed` route cells a second.
+    pub(super) fn advance_flow(&mut self, seconds: f32, speed: f32) {
+        if !self.flow.is_empty() {
+            self.flow_head = (self.flow_head.0 + seconds * speed, speed);
+        }
+    }
+
+    /// Whether something drawn moves on its own while the run is paused, with `effects` at
+    /// `motion` seconds of the motion clock: a ripple still running, a cell still growing, the
+    /// cells settling, the band along a route, or the beacon or the frontier doors breathing.
+    pub(super) fn is_moving(&self, effects: &EffectOptions, motion: f32) -> bool {
+        let shown = effects.effects;
+        let age = |born: f32| motion - born;
+        let rippling = shown.ripple && self.pulses.iter().any(|&(_, born)| age(born) < PULSE_SECONDS);
+        let popping = shown.along.pop && self.born.iter().any(|&born| (0.0..effects::POP_SECONDS).contains(&age(born)));
+        let flowing = shown.along.flow && !self.flow.is_empty();
+        let breathing = (shown.along.beacon || shown.along.frontier) && !shown.calm;
+        rippling || popping || flowing || breathing || self.settling.is_some()
+    }
+
+    /// Works out the open doors a solve left behind on `maze`, marked as `marks` say: cells it is
+    /// done with, not among those it is visiting now, that still have an open neighbour it has not
+    /// reached.
+    pub(super) fn refresh_frontier(&mut self, maze: &Maze, marks: &[Option<Mark>]) {
+        if self.frontier.is_some() {
+            return;
+        }
+        let (grid, cols) = (maze.grid(), maze.cols());
+        let reached = |mark: Option<Mark>| matches!(mark, Some(Mark::Traversed));
+        let unreached = |cell: usize| {
+            maze.data[cell / cols][cell % cols] == OPEN && matches!(marks[cell], None | Some(Mark::Destination))
+        };
+        let frontier = (0..marks.len())
+            .map(|cell| reached(marks[cell]) && grid.neighbours(cell).into_iter().any(unreached))
+            .collect();
+        self.frontier = Some(frontier);
+    }
+
+    /// Whether a cell is on the frontier last worked out.
+    pub(super) fn on_frontier(&self, index: usize) -> bool {
+        self.frontier.as_ref().is_some_and(|frontier| frontier[index])
+    }
+
+    /// Sets the `route` the flow band travels along, through cells with their middles at `centres`
+    /// and across `seam`; an empty one leaves no band. Returns whether it changed.
+    pub(super) fn set_flow(
+        &mut self,
+        route: impl ExactSizeIterator<Item = usize> + Clone,
+        centres: &[Point],
+        seam: &Seam,
+    ) -> bool {
+        if self.flow.len() == route.len() && self.flow.iter().map(|&(index, _)| index).eq(route.clone()) {
+            return false;
+        }
+        let mut along = 0.0;
+        let mut last: Option<usize> = None;
+        self.flow = route
+            .map(|index| {
+                if let Some(last) = last {
+                    along += seam.distance(centres[last], centres[index]);
+                }
+                last = Some(index);
+                (index, along)
+            })
+            .collect();
+        self.flow_at.clear();
+        self.flow_index.clear();
+        self.flow_head = (0.0, self.flow_head.1);
+        if !self.flow.is_empty() {
+            self.flow_at.resize(centres.len(), f32::NAN);
+            self.flow_index.resize(centres.len(), f32::NAN);
+            for (place, &(index, along)) in self.flow.iter().enumerate() {
+                self.flow_at[index] = along;
+                self.flow_index[index] = place as f32;
+            }
+        }
+        true
+    }
+
+    /// How long the flow band's route is, in maze units.
+    pub(super) fn flow_length(&self) -> f32 {
+        self.flow.last().map_or(0.0, |&(_, along)| along)
+    }
+
+    /// How far along that route a cell lies, in maze units, if it is on it.
+    pub(super) fn flow_along(&self, index: usize) -> Option<f32> {
+        self.flow_at.get(index).copied().filter(|at| !at.is_nan())
+    }
+
+    /// A cell's place on that route, counted in cells from the start, if it is on it.
+    pub(super) fn flow_place(&self, index: usize) -> Option<f32> {
+        self.flow_index.get(index).copied().filter(|place| !place.is_nan())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::maze::Wrap;
+
+    const VISITING: Option<Mark> = Some(Mark::Visiting(Rank::MAX));
+
+    #[test]
+    fn ripples_keep_their_gap_and_their_limit() {
+        let mut run = Run::new(100);
+        let _ = run.set_clocks(1.0, 1.0);
+        run.note_change(0, (0.0, 0.0), None, VISITING);
+        run.note_change(1, (1.0, 0.0), None, VISITING);
+        assert_eq!(run.pulses, [((0.0, 0.0), 1.0)], "the second comes too soon");
+        assert_eq!(run.ripple_turn(3), None);
+        assert_eq!((run.reached[1], run.born[1]), (1.0, 1.0), "though it is reached");
+        for step in 0..2 * MOST_PULSES {
+            let _ = run.set_clocks(1.0, 2.0 + step as f32 * (PULSE_GAP + 0.001));
+            run.note_change(2 + step, (step as f32, 0.0), None, VISITING);
+        }
+        assert_eq!(run.pulses.len(), MOST_PULSES);
+        assert_eq!(run.pulses.last().unwrap().0.0, (2 * MOST_PULSES - 1) as f32, "the newest stay");
+        run.step_back([0]);
+        assert!(run.pulses.is_empty() && run.reached[0] == f32::NEG_INFINITY && run.reached[1] == 1.0);
+        assert!(run.ripple_turn(3).is_some_and(|turn| turn < 3));
+        assert_eq!(run.ripple_turn(0), None);
+    }
+
+    #[test]
+    fn settling_ends_after_its_second_and_takes_the_flood_along() {
+        let mut run = Run::new(1);
+        assert!(!run.set_clocks(5.0, 5.0), "nothing to recolour");
+        run.settle(vec![Color32::BLACK], Some(vec![0.5]));
+        assert!(run.is_settling() && run.is_flooding());
+        assert_eq!(run.settled(0, Color32::WHITE), Color32::BLACK);
+        assert!(run.set_clocks(5.0, 5.0 + FADE_OUT_SECONDS / 2.0));
+        assert_eq!(run.flood_at(0, 5.0 + FADE_OUT_SECONDS / 2.0), Some((0.5, 0.5)));
+        assert!(run.set_clocks(5.0, 5.0 + FADE_OUT_SECONDS), "once more, for the cells' own colours");
+        assert!(!run.is_settling() && !run.is_flooding());
+        assert_eq!(run.settled(0, Color32::WHITE), Color32::WHITE);
+        assert!(!run.set_clocks(5.0, 9.0));
+    }
+
+    #[test]
+    fn a_route_over_a_joined_edge_counts_the_short_way_and_outlives_a_run() {
+        let maze = crate::engine::wrapped_blank(UnitShape::Square, 20, 20, Wrap::Both, 1.0).unwrap();
+        let (_, polygons) = maze.grid().layout(1.0);
+        let centres: Vec<Point> = polygons.iter().map(|polygon| centre(polygon)).collect();
+        let seam = Seam::of(&maze, &polygons);
+        let mut run = Run::new(centres.len());
+        let mut length = |route: [usize; 4]| {
+            assert!(run.set_flow(route.into_iter(), &centres, &seam));
+            assert!(!run.set_flow(route.into_iter(), &centres, &seam), "the same route");
+            run.flow_length()
+        };
+        let (inside, over) = (length([5, 6, 7, 8]), length([18, 19, 0, 1]));
+        assert!((over - inside).abs() < 1e-2, "{over} {inside}");
+        run.forget();
+        assert_eq!((run.flow_place(0), run.flow_place(5)), (Some(2.0), None));
+        assert!((run.flow_along(1).unwrap() - over).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_frontier_is_worked_out_again_once_marks_change() {
+        let maze = Maze::new(UnitShape::Square, 1, 4, OPEN);
+        let mut marks = vec![None; 4];
+        let mut run = Run::new(4);
+        let frontier = |run: &Run| (0..4).filter(|&cell| run.on_frontier(cell)).collect::<Vec<_>>();
+        marks[0] = Some(Mark::Traversed);
+        run.refresh_frontier(&maze, &marks);
+        assert_eq!(frontier(&run), [0]);
+        marks[1] = Some(Mark::Traversed);
+        run.note_change(1, (0.0, 0.0), None, marks[1]);
+        assert!(frontier(&run).is_empty(), "dropped until asked for");
+        run.refresh_frontier(&maze, &marks);
+        assert_eq!(frontier(&run), [1], "the first has no unreached neighbour left");
+    }
+}

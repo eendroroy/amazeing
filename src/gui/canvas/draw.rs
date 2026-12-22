@@ -2,9 +2,6 @@
 
 use super::*;
 
-/// A run of mesh indices or vertices: where it starts and how many.
-type Span = (u32, u32);
-
 impl Canvas {
     /// Whether a cell is one of a circular maze's ring cells, which are not convex.
     pub(super) fn is_ring_cell(&self, index: usize) -> bool {
@@ -41,13 +38,13 @@ impl Canvas {
         (cells, false)
     }
 
-    /// Where a point of the maze is on screen.
     /// Marks each passage across a joined edge with a bar on both sides, a colour per passage,
     /// so the two openings that lead into each other can be matched.
-    pub(super) fn draw_seam_stubs(&self, painter: &egui::Painter, origin: Pos2) {
-        for stub in crate::geometry::centres::seam_stubs(&self.maze, &self.polygons) {
+    pub(super) fn draw_seam_stubs(&mut self, painter: &egui::Painter, origin: Pos2) {
+        let view = self.view;
+        for stub in self.cache.stubs(&self.maze, &self.polygons) {
             let paint = super::color(crate::geometry::centres::pair_color(stub.pair));
-            let (from, to) = (self.to_screen(origin, stub.from), self.to_screen(origin, stub.to));
+            let (from, to) = (on_screen(view, origin, stub.from), on_screen(view, origin, stub.to));
             let width = ((to - from).length() * 0.45).clamp(1.5, 8.0);
             painter.line_segment([from, to], egui::Stroke::new(width, paint));
             painter.circle_filled(to, width * 0.8, paint);
@@ -56,32 +53,34 @@ impl Canvas {
 
     /// A triangle at both ends of each stair, a colour per stair, pointing toward the floor it
     /// leads to, so the two ends can be matched.
-    pub(super) fn draw_stairs(&self, painter: &egui::Painter, origin: Pos2) {
-        for mark in crate::geometry::centres::stair_marks(&self.maze, &self.polygons) {
+    pub(super) fn draw_stairs(&mut self, painter: &egui::Painter, origin: Pos2) {
+        let view = self.view;
+        for mark in self.cache.stairs(&self.maze, &self.polygons) {
             let paint = super::color(crate::geometry::centres::pair_color(mark.pair));
-            let points = mark.points.iter().map(|&point| self.to_screen(origin, point)).collect();
+            let points = mark.points.iter().map(|&point| on_screen(view, origin, point)).collect();
             painter.add(egui::Shape::convex_polygon(points, paint, egui::Stroke::NONE));
         }
     }
 
     /// Lines across the sides of each bridge that face the tunnel under it, when walls are blocks.
-    pub(super) fn draw_bridges(&self, painter: &egui::Painter, origin: Pos2) {
+    pub(super) fn draw_bridges(&mut self, painter: &egui::Painter, origin: Pos2) {
         if self.thin.is_some() {
             return;
         }
-        let sides =
-            crate::geometry::centres::bridge_sides(&self.maze, &self.polygons, crate::geometry::centres::BRIDGE_INSET);
+        let view = self.view;
+        let sides = self.cache.bridges(&self.maze, &self.polygons);
         let Some(&(a, b)) = sides.first() else { return };
-        let cell = (b.0 - a.0).hypot(b.1 - a.1) * self.view.scale;
+        let cell = (b.0 - a.0).hypot(b.1 - a.1) * view.scale;
         let stroke =
             egui::Stroke::new((cell * crate::geometry::centres::BRIDGE_WIDTH).max(1.0), color(self.scheme.color_block));
-        for (from, to) in sides {
-            painter.line_segment([self.to_screen(origin, from), self.to_screen(origin, to)], stroke);
+        for &(from, to) in sides {
+            painter.line_segment([on_screen(view, origin, from), on_screen(view, origin, to)], stroke);
         }
     }
 
-    pub(super) fn to_screen(&self, origin: Pos2, (x, y): Point) -> Pos2 {
-        origin + self.view.offset + vec2(x, y) * self.view.scale
+    /// Where a point of the maze is on screen.
+    pub(super) fn to_screen(&self, origin: Pos2, point: Point) -> Pos2 {
+        on_screen(self.view, origin, point)
     }
 
     /// A triangle fan per cell; void cells are left to the background.
@@ -144,12 +143,7 @@ impl Canvas {
             seam: self.seam,
         };
         if effects.effects.ripple {
-            lit.pulses = self
-                .pulses
-                .iter()
-                .map(|&(at, born)| Pulse { at, age: light.motion - born })
-                .filter(|pulse| (0.0..PULSE_SECONDS).contains(&pulse.age))
-                .collect();
+            lit.pulses = self.run.pulses_at(light.motion);
         }
         lit.bends = self.in_reach(&lit).count() <= MOST_BENT_CELLS;
         lit
@@ -157,7 +151,7 @@ impl Canvas {
 
     /// The drawn cells an effect around the lit cell, or a ripple, reaches.
     pub(super) fn in_reach<'a>(&'a self, lit: &'a Lit) -> impl Iterator<Item = usize> + 'a {
-        let cells = self.world.as_ref().map(|world| world.cells.as_slice());
+        let cells = self.cache.world().map(|world| world.cells.as_slice());
         self.centres.iter().enumerate().filter_map(move |(index, &centre)| {
             let drawn = cells.is_none_or(|cells| cells.get(index).is_some_and(|&(_, count)| count > 0));
             (drawn && lit.touches(centre)).then_some(index)
@@ -169,21 +163,18 @@ impl Canvas {
     /// again.
     pub(super) fn lit_mesh(&mut self, area: Rect, lit: &Lit) -> Arc<Mesh> {
         if lit.effects.along().frontier {
-            self.refresh_frontier();
+            self.run.refresh_frontier(&self.maze, &self.marks);
         }
         let origin = area.min;
         let base = self.mesh(area);
         if self.walls_only {
             return base;
         }
-        let shown = self.mesh.take();
-        let mesh = self.light_up(&base, shown.as_ref(), origin, lit);
-        self.mesh = shown;
-        mesh
+        self.light_up(&base, origin, lit)
     }
 
-    /// `base` with the light on, its cells where `shown` put them.
-    fn light_up(&self, base: &Mesh, shown: Option<&Shown>, origin: Pos2, lit: &Lit) -> Arc<Mesh> {
+    /// `base` with the light on, its cells where the mesh last drawn put them.
+    fn light_up(&self, base: &Mesh, origin: Pos2, lit: &Lit) -> Arc<Mesh> {
         let mut mesh = base.clone();
         let ambient = lit.ambient();
         let background = lit.light.background;
@@ -192,7 +183,8 @@ impl Canvas {
                 vertex.color = toward(vertex.color, background, ambient);
             }
         }
-        let Some(world) = &self.world else { return Arc::new(mesh) };
+        let Some(world) = self.cache.world() else { return Arc::new(mesh) };
+        let shown = self.cache.shown();
         let cells: Box<dyn Iterator<Item = usize>> = if lit.effects.reaches_every_cell() || lit.finale().is_some() {
             Box::new(0..self.centres.len())
         } else {
@@ -273,7 +265,7 @@ impl Canvas {
         // Halfway from the accent to white, so the effects stand out on what they cross.
         let bright = effects::bright(rgb(lit.light.accent));
         // After a build, the marks it left, until a new run marks the cell.
-        let mark = self.marks[index].or_else(|| self.left.as_ref().and_then(|left| left[index]));
+        let mark = self.marks[index].or_else(|| self.run.left_on(index));
         let mut fill: Option<[u8; 4]> = None;
         let own = |fill: Option<[u8; 4]>| fill.unwrap_or_else(|| self.fill_of(index).to_array());
         if along.reveal && mark.is_none() {
@@ -283,7 +275,7 @@ impl Canvas {
             fill = Some(effects::left_behind(own(fill), background, sizes));
         }
         // Drawn over the cell after everything else, so that a fresh trail does not hide it.
-        let mut door = if along.frontier && self.frontier.as_ref().is_some_and(|frontier| frontier[index]) {
+        let mut door = if along.frontier && self.run.on_frontier(index) {
             effects::frontier(lit.light.motion, lit.effects.effects.calm, sizes)
         } else {
             0.0
@@ -292,7 +284,7 @@ impl Canvas {
         // The trail holds while the run is paused; a cell still growing finishes.
         // The snake's head keeps its own colour.
         let trail = if along.trail && mark != Some(Mark::SnakeHead) {
-            effects::trail(lit.light.time - self.reached[index], sizes)
+            effects::trail(lit.light.time - self.run.reached[index], sizes)
         } else {
             0.0
         };
@@ -301,7 +293,7 @@ impl Canvas {
             fill = Some(effects::mix(own(fill), toward, trail));
         }
         if along.pop {
-            scale = effects::pop(lit.light.motion - self.born[index], sizes);
+            scale = effects::pop(lit.light.motion - self.run.born[index], sizes);
         }
         if along.beacon
             && let Some(&ring) = self.halo.0.get(index).filter(|&&ring| ring > 0.0)
@@ -319,21 +311,18 @@ impl Canvas {
         }
         // After a watched build, one wave crosses the new maze by distance from the start.
         if along.flow
-            && let (Some(flood), Some((_, start))) = (&self.flood, &self.settling)
-            && let Some(&share) = flood.get(index).filter(|share| !share.is_nan())
+            && let Some((through, share)) = self.run.flood_at(index, lit.light.motion)
         {
-            let amount = effects::flood((lit.light.motion - start) / FADE_OUT_SECONDS, share, sizes);
+            let amount = effects::flood(through, share, sizes);
             if amount > 0.0 {
                 fill = Some(effects::mix(own(fill), bright, amount));
             }
         }
-        let route_at = self.flow_at.get(index).copied().filter(|at| !at.is_nan());
-        let route_length = self.flow.last().map_or(0.0, |&(_, along)| along) * lit.scale;
         if along.flow
-            && let Some(&place) = self.flow_index.get(index).filter(|place| !place.is_nan())
+            && let Some(place) = self.run.flow_place(index)
         {
-            let (head, speed) = self.flow_head;
-            let amount = effects::flow(head, place, self.flow.len() as f32, speed, sizes);
+            let (head, speed) = self.run.flow_head;
+            let amount = effects::flow(head, place, self.run.flow.len() as f32, speed, sizes);
             if amount > 0.0 {
                 fill = Some(effects::mix(own(fill), bright, amount));
             }
@@ -342,7 +331,8 @@ impl Canvas {
             let age = finale.age(lit.light.motion);
             // How far the band has gone past this cell, from where it started.
             let Finale::Burst(_) = finale;
-            let behind = route_at.and_then(|at| {
+            let route_length = self.run.flow_length() * lit.scale;
+            let behind = self.run.flow_along(index).and_then(|at| {
                 let from_goal = route_length - at * lit.scale;
                 effects::finale_front(age, route_length, sizes).map(|front| front - from_goal)
             });
@@ -362,18 +352,20 @@ impl Canvas {
 
     /// `mesh`, in maze coordinates, moved to where the view puts it in `area`: each cell's vertices
     /// and triangles from the pair given, kept only when its box in `boxes` is in sight, unless
-    /// all of `extent` is. Where each kept cell's vertices went, when some were left out.
-    fn on_screen(
+    /// all of `extent` is. Where each kept cell's vertices went, when some were left out and `spots` are asked for.
+    fn place(
         &self,
         area: Rect,
         mesh: &Mesh,
         (cells, triangles): (&[Span], &[Span]),
         boxes: &Painted,
         extent: Rect,
+        spots: bool,
     ) -> (Mesh, Option<Vec<Span>>) {
         let visible = self.visible(area);
+        let view = self.view;
         let place = |vertex: &epaint::Vertex| epaint::Vertex {
-            pos: self.to_screen(area.min, (vertex.pos.x, vertex.pos.y)),
+            pos: on_screen(view, area.min, (vertex.pos.x, vertex.pos.y)),
             ..*vertex
         };
         if visible.contains_rect(extent) {
@@ -381,8 +373,13 @@ impl Canvas {
             mesh.vertices.iter_mut().for_each(|vertex| *vertex = place(vertex));
             return (mesh, None);
         }
+        // Room for the share of the maze in sight, so that the mesh seldom grows as it fills.
+        let share = (visible.intersect(extent).area() / extent.area()).clamp(0.0, 1.0);
+        let room = |all: usize| (all as f32 * share) as usize;
         let mut shown = Mesh::default();
-        let mut placed = vec![(0, 0); cells.len()];
+        shown.vertices.reserve(room(mesh.vertices.len()));
+        shown.indices.reserve(room(mesh.indices.len()));
+        let mut placed = if spots { vec![(0, 0); cells.len()] } else { vec![] };
         let width = self.maze.cols().max(1);
         let in_sight = boxes.rows.iter().enumerate().filter(|(_, row)| row.intersects(visible));
         for index in in_sight.flat_map(|(row, _)| row * width..((row + 1) * width).min(cells.len())) {
@@ -397,33 +394,24 @@ impl Canvas {
                 .extend(mesh.vertices[start as usize..(start + count) as usize].iter().map(place));
             let indices = &mesh.indices[first as usize..(first + length) as usize];
             shown.indices.extend(indices.iter().map(|&at| at - start + base));
-            placed[index] = (base, count);
+            if let Some(spot) = placed.get_mut(index) {
+                *spot = (base, count);
+            }
         }
-        (shown, Some(placed))
+        (shown, spots.then_some(placed))
     }
 
     /// The maze on screen: the mesh in maze coordinates, moved to where the view puts it. When
     /// part of the maze is out of `area`, only the cells in sight are drawn.
     pub(super) fn mesh(&mut self, area: Rect) -> Arc<Mesh> {
-        if let Some(shown) = &self.mesh
-            && shown.view == self.view
-            && shown.area == area
-        {
-            return shown.mesh.clone();
-        }
-        let world = match self.world.take() {
-            Some(world) => world,
-            None => self.build_mesh(|(x, y)| Pos2::new(x, y)),
-        };
-        let (mesh, cells) = self.on_screen(area, &world.mesh, (&world.cells, &world.triangles), &world, world.extent);
-        self.world = Some(world);
-        let mesh = Arc::new(mesh);
-        self.mesh = Some(Shown {
-            view: self.view,
+        let mut cache = std::mem::take(&mut self.cache);
+        let mesh = cache.mesh(
+            self.view,
             area,
-            mesh: mesh.clone(),
-            cells,
-        });
+            || self.build_mesh(|(x, y)| Pos2::new(x, y)),
+            |world| self.place(area, &world.mesh, (&world.cells, &world.triangles), world, world.extent, true),
+        );
+        self.cache = cache;
         mesh
     }
 
@@ -433,35 +421,25 @@ impl Canvas {
         if let Some(lit) = lit {
             return Some(Arc::new(self.build_walls(area, width, Some(lit))));
         }
-        if let Some((view, at, drawn, mesh)) = &self.walls_mesh
-            && *view == self.view
-            && *at == area
-            && *drawn == width
-        {
-            return Some(mesh.clone());
-        }
         // Bars at least a point thick are as thick in maze units as `width` or one point, so
         // they are kept in maze units until that changes, and only moved as the view pans.
         let thick = width.max(1.0 / self.view.scale);
-        let mesh = match &self.world {
-            Some(world) => {
-                if self.bars.as_ref().is_none_or(|bars| bars.width != thick) {
-                    self.bars = Some(self.build_bars(thick));
-                }
-                let bars = self.bars.as_ref().unwrap();
-                let extent = Rect::from_min_size(Pos2::ZERO, self.size).expand(thick);
-                self.on_screen(area, &bars.mesh, (&bars.cells, &bars.triangles), world, extent)
+        let extent = Rect::from_min_size(Pos2::ZERO, self.size).expand(thick);
+        let mut cache = std::mem::take(&mut self.cache);
+        let mesh = cache.walls(
+            (self.view, area),
+            (width, thick),
+            || self.build_bars(thick),
+            |bars, world| {
+                self.place(area, &bars.mesh, (&bars.cells, &bars.triangles), world, extent, false)
                     .0
-            }
-            None => self.build_walls(area, width, None),
-        };
-        let mesh = Arc::new(mesh);
-        self.walls_mesh = Some((self.view, area, width, mesh.clone()));
+            },
+            || self.build_walls(area, width, None),
+        );
+        self.cache = cache;
         Some(mesh)
     }
 
-    /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved and
-    /// lit as the light moves and lights its cell. Exports use the same units, so they match.
     /// The thin walls in maze coordinates, `width` thick, unlit.
     fn build_bars(&self, width: f32) -> Bars {
         let mut mesh = Mesh::default();
@@ -488,13 +466,15 @@ impl Canvas {
         Bars { width, mesh, cells, triangles }
     }
 
+    /// A bar `width` maze units thick along every thin wall, and at least a point thick, moved and
+    /// lit as the light moves and lights its cell. Exports use the same units, so they match.
     /// Only the walls of cells in sight in `area` are drawn.
     pub(super) fn build_walls(&self, area: Rect, width: f32, lit: Option<&Lit>) -> Mesh {
         let mut mesh = Mesh::default();
         let Some(thin) = &self.thin else { return mesh };
         let origin = area.min;
         let visible = self.visible(area);
-        let bounds = self.world.as_ref().map(|world| world.bounds.as_slice());
+        let bounds = self.cache.world().map(|world| world.bounds.as_slice());
         let width = (width * self.view.scale).max(1.0);
         let plain = color(self.scheme.color_block);
         let ambient = lit.map_or(1.0, Lit::ambient);
@@ -525,4 +505,9 @@ impl Canvas {
         }
         mesh
     }
+}
+
+/// Where a point of the maze is on screen, on a canvas at `origin` with this `view`.
+fn on_screen(view: Viewport, origin: Pos2, (x, y): Point) -> Pos2 {
+    origin + view.offset + vec2(x, y) * view.scale
 }

@@ -17,19 +17,23 @@ use std::sync::Arc;
 
 #[doc(hidden)]
 pub(crate) mod bench;
+mod cache;
 mod draw;
 mod layout;
 mod marks;
 mod paint;
 mod pins;
+mod run;
 mod run_state;
 mod show;
 mod snake;
 #[cfg(test)]
 mod tests;
 
+use cache::{Bars, MeshCache, Painted, Span};
 pub(super) use paint::contrast;
 use paint::*;
+use run::Run;
 
 /// Scroll distance to zoom factor.
 const SCROLL_ZOOM: f32 = 0.002;
@@ -145,10 +149,8 @@ pub(super) struct Canvas {
     swipe: Vec2,
     /// The one floor shown of a maze of floors, the one below it ghosted; none shows them all.
     floor: Option<usize>,
-    /// The maze drawn in maze coordinates, kept until its cells come or go.
-    world: Option<Painted>,
-    /// The mesh last drawn, reused while nothing moves.
-    mesh: Option<Shown>,
+    /// The drawing kept between frames.
+    cache: MeshCache,
     /// Kept while walls are drawn thin.
     thin: Option<Thin>,
     walls_only: bool,
@@ -156,47 +158,13 @@ pub(super) struct Canvas {
     dim: f32,
     /// The snake drawn gliding over its cells, which then show the ground beneath.
     glide: Option<Glide>,
-    /// The thin walls last drawn and how thick, reused while nothing moves.
-    walls_mesh: Option<(Viewport, Rect, f32, Arc<Mesh>)>,
-    /// The thin walls in maze coordinates, kept while they and their thickness stay.
-    bars: Option<Bars>,
     /// The start and goal last drawn, each with when it came there.
     ends: Vec<(Node, Pin, f64)>,
     /// The open cells beside the start or the goal, where Beacon's halo shows, and the cells of
     /// the ends it was worked out for.
     halo: (Vec<f32>, Vec<usize>),
-    /// The run's clock, in seconds: it stands still while the run is paused. Marks applied now
-    /// arrive at this time.
-    clock: f32,
-    /// The motion clock, in seconds: it keeps running while the run is paused, so what moves
-    /// finishes or goes on.
-    motion: f32,
-    /// When the run last reached each cell, on the run's clock, for Trail.
-    reached: Vec<f32>,
-    /// When the run last reached each cell, on the motion clock, for Pop.
-    born: Vec<f32>,
-    /// Which cells a solve may grow from next, worked out again once the marks change.
-    frontier: Option<Vec<bool>>,
-    /// The ripples newly reached cells started: where, and when on the motion clock.
-    pulses: Vec<(Point, f32)>,
-    /// The marks a build left when it finished, which the effects along the run go on reading
-    /// while they fade, so Reveal and Backtrack go out as gently as the rest.
-    left: Option<Vec<Option<Mark>>>,
-    /// Each cell's colour as a watched build finished, and when on the motion clock: the cells
-    /// turn from it to their own over a second.
-    settling: Option<(Vec<Color32>, f32)>,
-    /// How far each cell of a just-built maze lies from the start, as a share of the farthest, or
-    /// NaN where it cannot be reached: Flow's flood crosses the maze by it while the cells settle.
-    flood: Option<Vec<f32>>,
-    /// The route the flow band travels: each cell on it and how far along it lies, in maze units.
-    flow: Vec<(usize, f32)>,
-    /// How far along that route each cell lies, or NaN off it; empty without a route.
-    flow_at: Vec<f32>,
-    /// Each cell's place on that route, counted in cells from the start, or NaN off it.
-    flow_index: Vec<f32>,
-    /// Where the flow band's head is, in route cells since the route was set, and how fast it
-    /// moves, in cells a second: the run's speed.
-    flow_head: (f32, f32),
+    /// What the effects along the run remember of it.
+    run: Run,
 }
 
 /// What thin walls are drawn from.
@@ -210,40 +178,6 @@ struct Thin {
     walls: Vec<Vec<Segment>>,
 }
 
-/// A mesh with a triangle fan per drawn cell, and where each cell's vertices are.
-struct Painted {
-    mesh: Mesh,
-    /// The first vertex of each cell and how many it has; none for cells left out.
-    cells: Vec<(u32, u32)>,
-    /// The first index of each cell's triangles and how many there are.
-    triangles: Vec<(u32, u32)>,
-    /// Each cell's outline as laid out, boxed; nothing for a cell without one.
-    bounds: Vec<Rect>,
-    /// The box around each row of cells.
-    rows: Vec<Rect>,
-    /// The box around every drawn cell.
-    extent: Rect,
-}
-
-/// The thin walls in maze coordinates, as `Painted` keeps the cells.
-struct Bars {
-    /// How thick, in maze units.
-    width: f32,
-    mesh: Mesh,
-    cells: Vec<(u32, u32)>,
-    triangles: Vec<(u32, u32)>,
-}
-
-/// The maze mesh on screen, for one view of one area.
-struct Shown {
-    view: Viewport,
-    area: Rect,
-    mesh: Arc<Mesh>,
-    /// Where each cell's vertices are in `mesh`, when only the cells in sight were drawn; the
-    /// world's own places when every cell was.
-    cells: Option<Vec<(u32, u32)>>,
-}
-
 /// A snake drawn on its way from one step to the next.
 pub(super) struct Glide {
     /// Its body now, the head first.
@@ -252,25 +186,6 @@ pub(super) struct Glide {
     pub(super) before: Vec<Node>,
     /// How far from `before` to `body`, from 0 to 1.
     pub(super) along: f32,
-}
-
-impl Shown {
-    fn spot(&self, world: &Painted, index: usize) -> (u32, u32) {
-        self.cells.as_ref().map_or(world.cells[index], |cells| cells[index])
-    }
-}
-
-impl Painted {
-    fn paint(&mut self, index: usize, fill: Color32) {
-        paint(&mut self.mesh, self.cells[index], fill);
-    }
-}
-
-/// Colours the vertices `start..start + count`.
-fn paint(mesh: &mut Mesh, (start, count): (u32, u32), fill: Color32) {
-    for vertex in &mut mesh.vertices[start as usize..(start + count) as usize] {
-        vertex.color = fill;
-    }
 }
 
 impl Canvas {
@@ -283,7 +198,7 @@ impl Canvas {
         let ((width, height), polygons) = maze.grid().layout(1.0);
         let hit_grid = HitGrid::new(polygons.iter().map(Vec::as_slice), BORDER);
         let marks = vec![None; polygons.len()];
-        let marks_len = marks.len();
+        let run = Run::new(marks.len());
         let shapes = soften(&polygons, 1.0);
         let centres = polygons
             .iter()
@@ -307,29 +222,14 @@ impl Canvas {
             follow_fit: true,
             swipe: Vec2::ZERO,
             floor: None,
-            world: None,
-            mesh: None,
+            cache: MeshCache::default(),
             thin: None,
             walls_only: false,
             dim: 0.0,
             glide: None,
-            walls_mesh: None,
-            bars: None,
             ends: vec![],
-            clock: 0.0,
-            reached: vec![f32::NEG_INFINITY; marks_len],
-            born: vec![f32::NEG_INFINITY; marks_len],
-            motion: 0.0,
-            frontier: None,
-            pulses: vec![],
-            left: None,
-            settling: None,
-            flood: None,
             halo: (vec![], vec![]),
-            flow: vec![],
-            flow_at: vec![],
-            flow_index: vec![],
-            flow_head: (0.0, 0.0),
+            run,
         }
     }
 
@@ -337,10 +237,8 @@ impl Canvas {
     pub(super) fn set_walls_only(&mut self, on: bool) {
         if self.walls_only != on {
             self.walls_only = on;
-            self.world = None;
-            self.mesh = None;
-            self.walls_mesh = None;
-            self.bars = None;
+            self.cache.cells_changed();
+            self.cache.walls_changed();
         }
     }
 
@@ -368,10 +266,8 @@ impl Canvas {
         });
         self.refresh_walls(0..self.polygons.len());
         // The cells change shape, and wall cells colour.
-        self.world = None;
-        self.mesh = None;
-        self.walls_mesh = None;
-        self.bars = None;
+        self.cache.cells_changed();
+        self.cache.walls_changed();
     }
 
     /// Whether a cell shows as a passage when walls are thin: open ground, or any cell a
@@ -412,8 +308,7 @@ impl Canvas {
         self.thin = Some(thin);
         // A solver's marks leave the walls as they are, so the bars are kept.
         if moved {
-            self.walls_mesh = None;
-            self.bars = None;
+            self.cache.walls_changed();
         }
     }
 
@@ -425,9 +320,8 @@ impl Canvas {
         self.seam = Seam::of(&self.maze, &self.polygons);
         self.marks.fill(None);
         self.halo = (vec![], vec![]);
-        self.forget_run();
-        self.world = None;
-        self.mesh = None;
+        self.run.forget();
+        self.cache.maze_changed();
         // The ends of a new maze are new, even where they were before.
         self.ends.clear();
         if reshaped && self.thin.is_some() {

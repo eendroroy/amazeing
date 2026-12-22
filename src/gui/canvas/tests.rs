@@ -517,7 +517,7 @@ fn only_cells_in_reach_are_drawn_again() {
     assert!(lit.bends);
     let reached: std::collections::HashSet<usize> = canvas.in_reach(&lit).collect();
     let drawn = canvas.lit_mesh(whole(Pos2::ZERO), &lit);
-    let world = canvas.world.as_ref().unwrap();
+    let world = canvas.cache.world().unwrap();
     for (index, &(start, count)) in world.cells.iter().enumerate() {
         let range = start as usize..(start + count) as usize;
         if !reached.contains(&index) {
@@ -546,7 +546,7 @@ fn along_canvas() -> (Canvas, Light) {
 
 /// The cells whose drawing differs between two meshes of the same canvas.
 fn changed(canvas: &Canvas, plain: &Mesh, drawn: &Mesh) -> std::collections::BTreeSet<usize> {
-    let world = canvas.world.as_ref().unwrap();
+    let world = canvas.cache.world().unwrap();
     (0..world.cells.len())
         .filter(|&index| {
             let (start, count) = world.cells[index];
@@ -620,9 +620,9 @@ fn a_finished_build_keeps_its_trail_and_the_marks_its_effects_read() {
     let (mut canvas, light) = along_canvas();
     canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1)]));
     canvas.apply(&[(canvas.node(0, 2).unwrap(), Mark::Open)]);
-    let reached = canvas.reached.clone();
+    let reached = canvas.run.reached.clone();
     canvas.finish_maze(canvas.maze.clone());
-    assert_eq!(canvas.reached, reached, "the trail fades in its own time");
+    assert_eq!(canvas.run.reached, reached, "the trail fades in its own time");
     assert!(canvas.is_marked());
     let plain = canvas.mesh(whole(Pos2::ZERO));
     let effects = EffectOptions::from_args(&[ArgEffect::Reveal], 1.0);
@@ -673,7 +673,7 @@ fn the_beacon_lights_two_rings_of_open_cells_around_the_ends_only() {
     let around: std::collections::BTreeSet<usize> = inner.into_iter().chain(outer).collect();
     assert_eq!(changed(&canvas, &plain, &drawn), around, "never the ends themselves");
     let tint = |index: usize| {
-        let world = canvas.world.as_ref().unwrap();
+        let world = canvas.cache.world().unwrap();
         let start = world.cells[index].0 as usize;
         let (a, b) = (plain.vertices[start].color, drawn.vertices[start].color);
         (a.r().abs_diff(b.r()) as u32) + (a.g().abs_diff(b.g()) as u32) + (a.b().abs_diff(b.b()) as u32)
@@ -809,16 +809,16 @@ fn a_paused_newest_cell_starts_ripples_and_pops_again_slowly() {
     let index = 5 * 20 + 5;
     canvas.set_clock(1.0);
     canvas.pulse_at(cell, true, true);
-    assert_eq!((canvas.pulses.len(), canvas.born[index]), (1, 1.0));
+    assert_eq!((canvas.run.pulses.len(), canvas.run.born[index]), (1, 1.0));
     canvas.set_clocks(1.0, 1.1);
     canvas.pulse_at(cell, true, true);
-    assert_eq!((canvas.pulses.len(), canvas.born[index]), (1, 1.0), "not before the gaps are up");
+    assert_eq!((canvas.run.pulses.len(), canvas.run.born[index]), (1, 1.0), "not before the gaps are up");
     canvas.set_clocks(1.0, 2.0);
     canvas.pulse_at(cell, true, true);
-    assert_eq!((canvas.pulses.len(), canvas.born[index]), (2, 2.0));
+    assert_eq!((canvas.run.pulses.len(), canvas.run.born[index]), (2, 2.0));
     canvas.set_clocks(1.0, 3.0);
     canvas.pulse_at(cell, false, false);
-    assert_eq!((canvas.pulses.len(), canvas.born[index]), (2, 2.0), "only what is switched on");
+    assert_eq!((canvas.run.pulses.len(), canvas.run.born[index]), (2, 2.0), "only what is switched on");
 }
 
 #[test]
@@ -826,14 +826,14 @@ fn ripples_start_at_reached_cells_a_few_at_a_time() {
     let (mut canvas, _) = along_canvas();
     canvas.set_clock(1.0);
     canvas.apply(&visiting(&canvas, &[(0, 0), (0, 1), (0, 2)]));
-    assert_eq!(canvas.pulses.len(), 1, "one ripple at a time");
+    assert_eq!(canvas.run.pulses.len(), 1, "one ripple at a time");
     for step in 0..40 {
         canvas.set_clock(2.0 + step as f32 * (PULSE_GAP + 0.001));
         canvas.apply(&visiting(&canvas, &[(1 + step / 20, step % 20)]));
     }
-    assert_eq!(canvas.pulses.len(), MOST_PULSES);
+    assert_eq!(canvas.run.pulses.len(), MOST_PULSES);
     canvas.reset_colors();
-    assert!(canvas.pulses.is_empty());
+    assert!(canvas.run.pulses.is_empty());
 }
 
 #[test]
@@ -956,8 +956,8 @@ fn effects_cover_the_same_share_of_the_canvas_on_every_shape() {
                 canvas.view = Viewport::fit(canvas.size, vec2(600.0, 600.0));
                 canvas.mesh(whole(Pos2::ZERO));
                 let drawn = canvas
-                    .world
-                    .as_ref()
+                    .cache
+                    .world()
                     .unwrap()
                     .cells
                     .iter()
@@ -969,7 +969,7 @@ fn effects_cover_the_same_share_of_the_canvas_on_every_shape() {
                     .centres
                     .iter()
                     .enumerate()
-                    .filter(|&(index, _)| canvas.world.as_ref().unwrap().cells[index].1 > 0)
+                    .filter(|&(index, _)| canvas.cache.world().unwrap().cells[index].1 > 0)
                     .map(|(index, c)| (index, (c.0 - middle.0).hypot(c.1 - middle.1)))
                     .fold((0, f32::MAX), |best, next| if next.1 < best.1 { next } else { best });
                 let cell = canvas.node(index / side, index % side).unwrap();
@@ -1001,7 +1001,7 @@ fn a_close_view_draws_only_the_cells_in_sight_and_draws_them_as_a_full_one_does(
     let fitted = canvas.view.scale;
     // Seen whole, every cell is drawn.
     let all = canvas.mesh(area);
-    assert!(canvas.mesh.as_ref().unwrap().cells.is_none());
+    assert!(canvas.cache.shown().unwrap().cells.is_none());
     let all_walls = canvas.walls_shape(area, 0.1, None).unwrap();
 
     canvas.view.zoom_at(6.0, area.size() * 0.5, fitted);
@@ -1009,7 +1009,7 @@ fn a_close_view_draws_only_the_cells_in_sight_and_draws_them_as_a_full_one_does(
     let close = canvas.mesh(area);
     assert!(close.vertices.len() * 4 < all.vertices.len(), "{} of {}", close.vertices.len(), all.vertices.len());
     assert!(canvas.walls_shape(area, 0.1, None).unwrap().vertices.len() * 4 < all_walls.vertices.len());
-    let shown = canvas.mesh.as_ref().unwrap().cells.clone().unwrap();
+    let shown = canvas.cache.shown().unwrap().cells.clone().unwrap();
     for (index, &(start, count)) in full.cells.iter().enumerate() {
         let vertices = &full.mesh.vertices[start as usize..(start + count) as usize];
         let on_screen = vertices.iter().any(|vertex| area.contains(vertex.pos));
@@ -1027,7 +1027,7 @@ fn a_close_view_draws_only_the_cells_in_sight_and_draws_them_as_a_full_one_does(
     let middle = canvas.node(20, 20).unwrap();
     canvas.apply(&[(middle, Mark::Path)]);
     let marked = canvas.mesh(area);
-    let (at, count) = canvas.mesh.as_ref().unwrap().cells.as_ref().unwrap()[20 * 40 + 20];
+    let (at, count) = canvas.cache.shown().unwrap().cells.as_ref().unwrap()[20 * 40 + 20];
     assert!(count > 0);
     let fill = canvas.fill_of(20 * 40 + 20);
     assert!(
@@ -1189,7 +1189,7 @@ fn a_route_over_a_joined_edge_is_as_long_as_its_steps() {
     let mut length = |cols: [usize; 4]| {
         let route: Vec<Node> = cols.iter().map(|&col| canvas.node(3, col).unwrap()).collect();
         canvas.set_flow(&route);
-        canvas.flow.last().unwrap().1
+        canvas.run.flow.last().unwrap().1
     };
     let (over, inside) = (length([18, 19, 0, 1]), length([5, 6, 7, 8]));
     assert!((over - inside).abs() < 1e-2, "{over} {inside}");
@@ -1202,4 +1202,155 @@ fn a_new_maze_on_the_canvas_brings_its_own_joined_edges() {
     let far = canvas.seam.distance(canvas.centres[0], canvas.centres[11]);
     canvas.set_maze(blank(crate::maze::Wrap::Horizontal));
     assert!(canvas.seam.distance(canvas.centres[0], canvas.centres[11]) < far / 5.0);
+}
+
+/// How a canvas draws its walls, for the tests of what it keeps.
+const LOOKS: [(&str, bool, bool); 3] = [("plain", false, false), ("thin", true, false), ("walls only", true, true)];
+
+/// A maze with a wall at every third cell, `shift` cells along.
+fn spotted(shift: usize) -> Maze {
+    let mut maze = Maze::new(UnitShape::Square, 8, 8, OPEN);
+    for (index, cell) in maze.data.iter_mut().flatten().enumerate() {
+        if (index + shift).is_multiple_of(3) {
+            *cell = BLOCK;
+        }
+    }
+    maze
+}
+
+fn drawn_as(maze: Maze, (_, thin, walls_only): (&str, bool, bool)) -> Canvas {
+    let mut canvas = Canvas::new(maze, &ColorScheme::default());
+    canvas.set_walls_only(walls_only);
+    canvas.set_thin(thin);
+    canvas
+}
+
+/// What a canvas draws: the cells and the walls, each with its colours and triangles.
+fn frame(canvas: &mut Canvas) -> [(Vec<epaint::Vertex>, Vec<u32>); 2] {
+    let area = whole(Pos2::ZERO);
+    let walls = canvas.walls_shape(area, 0.1, None).unwrap_or_default();
+    let cells = canvas.mesh(area);
+    // The walls are drawn from what is kept only once the cells are, so ask again.
+    let kept = canvas.walls_shape(area, 0.1, None).unwrap_or_default();
+    assert_eq!((&walls.vertices, &walls.indices), (&kept.vertices, &kept.indices));
+    [&cells, &kept].map(|mesh| (mesh.vertices.clone(), mesh.indices.clone()))
+}
+
+#[test]
+fn a_new_maze_with_the_same_walls_loses_the_old_marks_colours() {
+    for look in LOOKS {
+        let mut canvas = drawn_as(spotted(0), look);
+        canvas.apply(&[(canvas.node(0, 1).unwrap(), Mark::Path)]);
+        canvas.mesh(whole(Pos2::ZERO));
+        frame(&mut canvas);
+        canvas.set_maze(spotted(0));
+        assert!(frame(&mut canvas) == frame(&mut drawn_as(spotted(0), look)), "{}", look.0);
+    }
+}
+
+/// A canvas that has drawn nothing yet, in the same state as `canvas`.
+fn anew(canvas: &Canvas, look: (&str, bool, bool)) -> Canvas {
+    let mut new = drawn_as(canvas.maze.clone(), look);
+    new.scheme = canvas.scheme.clone();
+    new.dim = canvas.dim;
+    new.marks.clone_from(&canvas.marks);
+    new.refresh_walls(0..new.polygons.len());
+    new.cache = MeshCache::default();
+    new
+}
+
+#[test]
+fn what_is_kept_draws_as_a_new_canvas_would_after_every_kind_of_change() {
+    type Step = (&'static str, fn(&mut Canvas));
+    let steps: [Step; 14] = [
+        ("a mark", |c| c.apply(&visiting(c, &[(0, 1), (0, 3)]))),
+        ("marks that open and close cells", |c| {
+            let (wall, floor) = (c.node(0, 0).unwrap(), c.node(2, 0).unwrap());
+            c.apply(&[(wall, Mark::Open), (floor, Mark::Block)]);
+        }),
+        ("a step back and forward", |c| {
+            let changes = c.apply_recorded(&[(c.node(4, 4).unwrap(), Mark::Path)]);
+            c.replay(&changes, true);
+            c.replay(&changes, false);
+        }),
+        ("marks taken off", |c| c.unmark(&[c.node(0, 1).unwrap(), c.node(0, 0).unwrap()])),
+        ("a cell closed", |c| c.set_cell((5, 5), BLOCK)),
+        ("a cell opened", |c| c.set_cell((5, 5), OPEN)),
+        ("a cell gone", |c| c.set_cell((3, 3), VOID)),
+        ("a cell come", |c| c.set_cell((3, 3), OPEN)),
+        ("terrain", |c| c.set_terrain((1, 0), Terrain::Mud)),
+        ("dimming", |c| c.set_dim(0.4)),
+        ("a theme", |c| c.set_scheme(&cli::light_example())),
+        ("cleared marks", Canvas::reset_colors),
+        ("a mark on the cleared maze", |c| c.apply(&visiting(c, &[(7, 7), (6, 1)]))),
+        ("another maze", |c| c.set_maze(spotted(1))),
+    ];
+    for look in LOOKS {
+        let mut canvas = drawn_as(spotted(0), look);
+        frame(&mut canvas);
+        for (name, step) in steps {
+            step(&mut canvas);
+            let new = frame(&mut anew(&canvas, look));
+            assert!(frame(&mut canvas) == new, "{} after {name}", look.0);
+        }
+        // Drawn as each of the others, and back.
+        for other in LOOKS.into_iter().chain([look]) {
+            canvas.set_walls_only(other.2);
+            canvas.set_thin(other.1);
+            assert!(frame(&mut canvas) == frame(&mut anew(&canvas, other)), "{} drawn {}", look.0, other.0);
+        }
+    }
+}
+
+/// Checks the overlays kept against ones made afresh; how many stubs, stair marks and bridge sides there are.
+fn assert_overlays_fresh(canvas: &mut Canvas) -> [usize; 3] {
+    use crate::geometry::centres::{BRIDGE_INSET, bridge_sides, seam_stubs, stair_marks};
+    let (maze, polygons) = (&canvas.maze, &canvas.polygons);
+    let stubs = canvas.cache.stubs(maze, polygons).to_vec();
+    assert_eq!(stubs, seam_stubs(maze, polygons));
+    let stairs = canvas.cache.stairs(maze, polygons).to_vec();
+    assert_eq!(stairs, stair_marks(maze, polygons));
+    let bridges = canvas.cache.bridges(maze, polygons).to_vec();
+    assert_eq!(bridges, bridge_sides(maze, polygons, BRIDGE_INSET));
+    [stubs.len(), stairs.len(), bridges.len()]
+}
+
+#[test]
+fn overlays_follow_the_cells_and_the_maze() {
+    use crate::maze::{Wrap, weave::Axis};
+    let scheme = ColorScheme::default();
+    let torus = |cell| {
+        let mut maze = crate::engine::wrapped_blank(UnitShape::Square, 8, 8, Wrap::Both, 1.0).unwrap();
+        maze.data.iter_mut().flatten().for_each(|kind| *kind = cell);
+        maze
+    };
+    let mut canvas = Canvas::new(torus(OPEN), &scheme);
+    let [all, ..] = assert_overlays_fresh(&mut canvas);
+    canvas.set_cell((0, 3), BLOCK);
+    let [fewer, ..] = assert_overlays_fresh(&mut canvas);
+    assert!(0 < fewer && fewer < all, "{fewer} of {all}");
+    canvas.set_maze(torus(BLOCK));
+    assert_eq!(assert_overlays_fresh(&mut canvas), [0; 3]);
+
+    let mut woven = Maze::new(UnitShape::Square, 8, 8, OPEN);
+    woven.set_crossing(woven.factory().at(4, 4).unwrap(), Some(Axis::Down));
+    let mut canvas = Canvas::new(woven, &scheme);
+    assert_eq!(assert_overlays_fresh(&mut canvas), [0, 0, 2]);
+    canvas.set_cell((4, 4), BLOCK);
+    assert_eq!(assert_overlays_fresh(&mut canvas), [0; 3]);
+
+    let mut floors = crate::engine::stacked_blank(UnitShape::Square, 6, 6, Wrap::None, 2, 1.0).unwrap();
+    floors
+        .data
+        .iter_mut()
+        .flatten()
+        .filter(|cell| **cell == BLOCK)
+        .for_each(|cell| *cell = OPEN);
+    crate::maze::floors::lay_stairs(&mut floors, &mut crate::maze::Random::new(3), 2, &[]);
+    let (stair, _) = floors.live_stairs().next().unwrap();
+    let mut canvas = Canvas::new(floors, &scheme);
+    let [_, stairs, _] = assert_overlays_fresh(&mut canvas);
+    canvas.set_cell((stair.row, stair.col), BLOCK);
+    let [_, fewer, _] = assert_overlays_fresh(&mut canvas);
+    assert!(fewer < stairs, "{fewer} of {stairs}");
 }

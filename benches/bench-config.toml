@@ -188,4 +188,4 @@ budget_ms = 2
 samples = 20
 warm_up_seconds = 1
 measurement_seconds = 3
-budget_ms = 18
+budget_ms = 4

@@ -1,4 +1,4 @@
-//! Effects state over a run: the clocks, the run's changes, pulses, flow and the frontier.
+//! The canvas's side of the effects along a run: what it tells and asks its [`Run`].
 
 use super::*;
 
@@ -12,44 +12,14 @@ impl Canvas {
     /// Sets the run's clock and the motion clock, in seconds; marks applied from now on arrive at
     /// these times.
     pub(in crate::gui) fn set_clocks(&mut self, run: f32, motion: f32) {
-        self.clock = run;
-        self.motion = motion;
-        if let Some((_, start)) = self.settling {
-            if motion - start >= FADE_OUT_SECONDS {
-                self.settling = None;
-                self.flood = None;
-            }
+        if self.run.set_clocks(run, motion) {
             self.repaint_all();
         }
     }
 
     /// Notes a cell's mark changing from `old` to `new`, for the effects along the run.
     pub(super) fn note_change(&mut self, index: usize, old: Option<Mark>, new: Option<Mark>) {
-        // The snake's head reaches cells as a search does, for the same effects, but ripples start from its food.
-        let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_) | Mark::SnakeHead));
-        if visiting(new) && !visiting(old) {
-            self.reached[index] = self.clock;
-            self.born[index] = self.motion;
-            let head = matches!(new, Some(Mark::SnakeHead));
-            if !head && self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP) {
-                self.pulses.push((self.centres[index], self.motion));
-                if self.pulses.len() > MOST_PULSES {
-                    self.pulses.remove(0);
-                }
-            }
-        }
-        self.frontier = None;
-    }
-
-    /// Forgets what the effects along the run kept of the last run.
-    pub(super) fn forget_run(&mut self) {
-        self.reached.fill(f32::NEG_INFINITY);
-        self.born.fill(f32::NEG_INFINITY);
-        self.frontier = None;
-        self.pulses.clear();
-        self.left = None;
-        self.settling = None;
-        self.flood = None;
+        self.run.note_change(index, self.centres[index], old, new);
     }
 
     /// Every cell's colour as drawn now, before the effects.
@@ -61,8 +31,8 @@ impl Canvas {
     /// Flow's flood crosses the new maze from `start` meanwhile.
     pub(in crate::gui) fn settle_from(&mut self, before: Vec<Color32>, start: Option<Node>) {
         if before.len() == self.marks.len() {
-            self.settling = Some((before, self.motion));
-            self.flood = start.map(|start| self.distances_from(start));
+            let flood = start.map(|start| self.distances_from(start));
+            self.run.settle(before, flood);
             self.repaint_all();
         }
     }
@@ -99,27 +69,26 @@ impl Canvas {
 
     /// Whether Flow's flood is crossing a just-built maze.
     pub(in crate::gui) fn is_flooding(&self) -> bool {
-        self.flood.is_some() && self.settling.is_some()
+        self.run.is_flooding()
     }
 
     /// Whether the cells are still turning to their own colours.
     pub(in crate::gui) fn is_settling(&self) -> bool {
-        self.settling.is_some()
+        self.run.is_settling()
     }
 
     /// Puts in the maze a build has just made, keeping what its effects need to fade out as a
     /// solve's do: when each cell was reached, the ripples, and the marks it left.
     pub(in crate::gui) fn finish_maze(&mut self, maze: Maze) {
         let left = self.marks.clone();
-        let (reached, born) = (std::mem::take(&mut self.reached), std::mem::take(&mut self.born));
-        let pulses = std::mem::take(&mut self.pulses);
+        let past = self.run.take_past();
         self.set_maze(maze);
-        (self.reached, self.born, self.pulses, self.left) = (reached, born, pulses, Some(left));
+        self.run.keep_past(past, left);
     }
 
     /// The motion clock, in seconds.
     pub(in crate::gui) fn motion(&self) -> f32 {
-        self.motion
+        self.run.motion()
     }
 
     /// Keeps the paused newest cell `cell` alive: it starts a ripple as often as ripples may start
@@ -127,100 +96,38 @@ impl Canvas {
     pub(in crate::gui) fn pulse_at(&mut self, cell: Node, ripple: bool, pop: bool) {
         let index = cell.row * self.maze.cols() + cell.col;
         let Some(&centre) = self.centres.get(index) else { return };
-        if ripple && self.pulses.last().is_none_or(|&(_, born)| self.motion - born >= PULSE_GAP) {
-            self.pulses.push((centre, self.motion));
-            if self.pulses.len() > MOST_PULSES {
-                self.pulses.remove(0);
-            }
-        }
-        if pop && self.motion - self.born[index] >= crate::gui::lighting::PAUSED_POP_SECONDS {
-            self.born[index] = self.motion;
-        }
+        self.run.pulse_at(index, centre, ripple, pop);
     }
 
     /// Starts a ripple from one of `cells` once the last has had its gap, taking them in turn.
     pub(in crate::gui) fn ripple_from(&mut self, cells: &[Node]) {
-        if cells.is_empty() || self.pulses.last().is_some_and(|&(_, born)| self.motion - born < PULSE_GAP) {
-            return;
+        if let Some(turn) = self.run.ripple_turn(cells.len()) {
+            self.pulse_at(cells[turn], true, false);
         }
-        let cell = cells[(self.motion / PULSE_GAP) as usize % cells.len()];
-        self.pulse_at(cell, true, false);
     }
 
     /// Where the running ripples started.
     #[cfg(test)]
     pub(in crate::gui) fn pulse_centres(&self) -> Vec<Point> {
-        self.pulses.iter().map(|&(at, _)| at).collect()
+        self.run.pulses.iter().map(|&(at, _)| at).collect()
     }
 
     /// Moves the flow band on by `seconds` at `speed` route cells a second.
     pub(in crate::gui) fn advance_flow(&mut self, seconds: f32, speed: f32) {
-        if !self.flow.is_empty() {
-            self.flow_head = (self.flow_head.0 + seconds * speed, speed);
-        }
+        self.run.advance_flow(seconds, speed);
     }
 
     /// Whether something drawn moves on its own while the run is paused, with `effects` at
     /// `motion` seconds of the motion clock: a ripple still running, a cell still growing, the
     /// cells settling, the band along a route, or the beacon or the frontier doors breathing.
     pub(in crate::gui) fn is_moving(&self, effects: &EffectOptions, motion: f32) -> bool {
-        let shown = effects.effects;
-        let age = |born: f32| motion - born;
-        let rippling = shown.ripple && self.pulses.iter().any(|&(_, born)| age(born) < PULSE_SECONDS);
-        let popping = shown.along.pop && self.born.iter().any(|&born| (0.0..effects::POP_SECONDS).contains(&age(born)));
-        let flowing = shown.along.flow && !self.flow.is_empty();
-        let breathing = (shown.along.beacon || shown.along.frontier) && !shown.calm;
-        rippling || popping || flowing || breathing || self.settling.is_some()
-    }
-
-    /// Works out the open doors a solve left behind: cells it is done with, not among those it is
-    /// visiting now, that still have an open neighbour it has not reached.
-    pub(super) fn refresh_frontier(&mut self) {
-        if self.frontier.is_some() {
-            return;
-        }
-        let grid = self.maze.grid();
-        let cols = self.maze.cols();
-        let marks = &self.marks;
-        let reached = |mark: Option<Mark>| matches!(mark, Some(Mark::Traversed));
-        let unreached = |cell: usize| {
-            self.maze.data[cell / cols][cell % cols] == OPEN && matches!(marks[cell], None | Some(Mark::Destination))
-        };
-        let frontier = (0..marks.len())
-            .map(|cell| reached(marks[cell]) && grid.neighbours(cell).into_iter().any(unreached))
-            .collect();
-        self.frontier = Some(frontier);
+        self.run.is_moving(effects, motion)
     }
 
     /// Sets the route the flow band travels along; an empty one leaves no band. Returns whether it changed.
     pub(in crate::gui) fn set_flow(&mut self, route: &[Node]) -> bool {
         let cols = self.maze.cols();
-        let indices = route.iter().map(|node| node.row * cols + node.col);
-        if self.flow.len() == route.len() && self.flow.iter().map(|&(index, _)| index).eq(indices.clone()) {
-            return false;
-        }
-        let mut along = 0.0;
-        let mut last: Option<usize> = None;
-        self.flow = indices
-            .map(|index| {
-                if let Some(last) = last {
-                    along += self.seam.distance(self.centres[last], self.centres[index]);
-                }
-                last = Some(index);
-                (index, along)
-            })
-            .collect();
-        self.flow_at.clear();
-        self.flow_index.clear();
-        self.flow_head = (0.0, self.flow_head.1);
-        if !self.flow.is_empty() {
-            self.flow_at.resize(self.marks.len(), f32::NAN);
-            self.flow_index.resize(self.marks.len(), f32::NAN);
-            for (place, &(index, along)) in self.flow.iter().enumerate() {
-                self.flow_at[index] = along;
-                self.flow_index[index] = place as f32;
-            }
-        }
-        true
+        let route = route.iter().map(|node| node.row * cols + node.col);
+        self.run.set_flow(route, &self.centres, &self.seam)
     }
 }

@@ -5,7 +5,7 @@ use super::*;
 impl Canvas {
     pub(in crate::gui) fn reset_colors(&mut self) {
         self.marks.fill(None);
-        self.forget_run();
+        self.run.forget();
         self.repaint_all();
         self.refresh_walls(0..self.polygons.len());
     }
@@ -13,13 +13,12 @@ impl Canvas {
     pub(in crate::gui) fn set_scheme(&mut self, scheme: &ColorScheme) {
         self.scheme = scheme.clone();
         self.repaint_all();
-        self.walls_mesh = None;
-        self.bars = None;
+        self.cache.walls_changed();
     }
 
     /// Whether a run has marked any cell, or a build just finished.
     pub(in crate::gui) fn is_marked(&self) -> bool {
-        self.left.is_some() || self.marks.iter().any(Option::is_some)
+        self.run.has_left() || self.marks.iter().any(Option::is_some)
     }
 
     /// The mark on one cell, if any.
@@ -53,11 +52,7 @@ impl Canvas {
     pub(in crate::gui) fn replay(&mut self, changes: &[Change], backwards: bool) {
         if backwards {
             changes.iter().rev().for_each(|&(index, old, _)| self.marks[index] = old);
-            changes.iter().for_each(|&(index, _, _)| {
-                (self.reached[index], self.born[index]) = (f32::NEG_INFINITY, f32::NEG_INFINITY)
-            });
-            self.frontier = None;
-            self.pulses.clear();
+            self.run.step_back(changes.iter().map(|&(index, _, _)| index));
         } else {
             for &(index, old, new) in changes {
                 self.marks[index] = new;
@@ -108,23 +103,19 @@ impl Canvas {
         let was_drawn = drawn(self.maze.data[row][col]);
         self.maze.data[row][col] = value;
         self.marks[row * self.maze.cols() + col] = None;
+        self.cache.ground_changed();
         if was_drawn == drawn(value) {
             self.repaint([row * self.maze.cols() + col]);
         } else {
             // The cell comes or goes, so the mesh is laid out again.
-            self.world = None;
-            self.mesh = None;
+            self.cache.cells_changed();
         }
         self.refresh_walls([row * self.maze.cols() + col]);
     }
 
     /// The colour of a cell, by its index.
     pub(super) fn fill_of(&self, index: usize) -> Color32 {
-        let own = self.own_fill(index);
-        match &self.settling {
-            Some((before, start)) => mix(before[index], own, (self.motion - start) / FADE_OUT_SECONDS),
-            None => own,
-        }
+        self.run.settled(index, self.own_fill(index))
     }
 
     /// Open ground's colour, dimmed as set.
@@ -175,39 +166,22 @@ impl Canvas {
 
     /// Recolours the given cells of the meshes already built.
     pub(super) fn repaint(&mut self, cells: impl IntoIterator<Item = usize>) {
-        if self.walls_only {
-            self.walls_mesh = None;
-            self.bars = None;
-        }
-        let Some(mut world) = self.world.take() else {
-            return;
-        };
-        let mut screen = self.mesh.take();
-        for index in cells {
-            let fill = self.surface_fill(index);
-            world.paint(index, fill);
-            if let Some(shown) = &mut screen {
-                let spot = shown.spot(&world, index);
-                paint(Arc::make_mut(&mut shown.mesh), spot, fill);
-            }
-        }
-        self.world = Some(world);
-        self.mesh = screen;
+        self.recolour(|canvas, cache| cache.recolour(cells, |index| canvas.surface_fill(index)));
     }
 
     /// Recolours every cell; the screen mesh is made again from the recoloured one.
     pub(super) fn repaint_all(&mut self) {
+        self.recolour(|canvas, cache| cache.recolour_all(canvas.marks.len(), |index| canvas.surface_fill(index)));
+    }
+
+    /// Lets `recolour` change the colours in the meshes kept, and the walls with them where they show the marks.
+    fn recolour(&mut self, recolour: impl FnOnce(&Self, &mut MeshCache)) {
+        let mut cache = std::mem::take(&mut self.cache);
         if self.walls_only {
-            self.walls_mesh = None;
-            self.bars = None;
+            cache.walls_changed();
         }
-        self.mesh = None;
-        if let Some(mut world) = self.world.take() {
-            for index in 0..self.marks.len() {
-                world.paint(index, self.surface_fill(index));
-            }
-            self.world = Some(world);
-        }
+        recolour(self, &mut cache);
+        self.cache = cache;
     }
 
     pub(in crate::gui) fn set_terrain(&mut self, (row, col): (usize, usize), terrain: Terrain) {

@@ -10,7 +10,9 @@ impl Canvas {
     /// The snake and its food a point bigger than their cells, drawn over their neighbours: the body, then the food,
     /// then the head on top; each from its cell as drawn, so the effects still show.
     pub(super) fn draw_snake(&self, painter: &egui::Painter, mesh: &Mesh, origin: Pos2) {
-        let (Some(world), Some(shown)) = (&self.world, &self.mesh) else { return };
+        let (Some(world), Some(shown)) = (self.cache.world(), self.cache.shown()) else {
+            return;
+        };
         let gliding = self.glide.is_some();
         let layer = |mark: &Option<Mark>| match mark {
             Some(Mark::SnakeBody(_)) if !gliding => Some(0),
