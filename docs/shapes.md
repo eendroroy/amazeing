@@ -18,6 +18,7 @@ Some options work on some shapes only; the [algorithms guide](algorithms.md) say
 - **Wrap** (cylinder or torus): square, hexagon and triangle. See [wrapped grids](algorithms.md#wrapped-grids).
 - **Floors**: flat square and hexagon grids. See [floors](algorithms.md#floors).
 - **Weave**: flat square and hexagon grids. See [weave crossings](algorithms.md#weave-crossings).
+- **Symmetry**: flat square grids. See [symmetric mazes](algorithms.md#symmetric-mazes).
 - **Generators**: most work on every shape. Those that link rooms (`recursive-division`, `eller`, `wilson`, `roman`
   and others), and `cellular` and `mazectric`, need a square grid; `classical` a square or circular one, `chartres`
   a circular one. The [Limits column](algorithms.md#generators) lists each.

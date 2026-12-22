@@ -1,7 +1,7 @@
 use super::frame::effect_advance;
 use super::*;
-use crate::engine::SolverKind;
-use crate::maze::OPEN;
+use crate::engine::{SolverKind, Symmetry};
+use crate::maze::{OPEN, UnitShape};
 use clap::ValueEnum;
 
 fn app() -> App {
@@ -617,6 +617,46 @@ fn no_tab_makes_the_side_panel_wider() {
     // However long the outline picture's name.
     app.forms.create.mask = format!("/pictures/{}.png", "a-very-long-outline-name".repeat(8));
     check(&mut app, &[Tab::Build]);
+}
+
+#[test]
+fn symmetry_moves_a_start_nobody_picked_and_says_why_it_cannot_be() {
+    let mut app = app();
+    let create = &mut app.forms.create;
+    (create.shape, create.rows, create.cols, create.keep_seed) = (UnitShape::Square, 21, 31, true);
+    app.new_grid();
+    let ends = |app: &App| app.session().selection().endpoints().unwrap();
+    app.generate_maze(false);
+    let middle = ends(&app).0;
+    assert_eq!((middle.row, middle.col), (10, 15));
+    for symmetry in [Symmetry::Mirrored, Symmetry::HalfTurn] {
+        app.forms.create.symmetry = symmetry;
+        assert!(app.build_refusal().is_none(), "{symmetry}");
+        app.generate_maze(false);
+        let (start, goal) = ends(&app);
+        assert!(start.col < 15 && goal.col > 15, "{symmetry}: {start:?} to {goal:?}");
+    }
+    app.forms.create.symmetry = Symmetry::None;
+    app.generate_maze(false);
+    assert_eq!(ends(&app).0, middle, "back in the middle");
+
+    // A picked start stays, and a half turn refuses one on the middle line.
+    app.new_grid();
+    app.pick_end((3, 15), false);
+    app.forms.create.symmetry = Symmetry::Mirrored;
+    app.generate_maze(false);
+    assert_eq!((ends(&app).0.row, ends(&app).0.col), (3, 15));
+    app.new_grid();
+    app.pick_end((3, 15), false);
+    app.forms.create.symmetry = Symmetry::HalfTurn;
+    assert!(app.build_refusal().unwrap().contains("middle line"));
+    app.generate_maze(false);
+    assert!(app.session().draft() && app.prompts.error.take().unwrap().contains("middle line"));
+    (app.forms.create.rows, app.forms.create.cols) = (20, 30);
+    assert!(app.build_refusal().unwrap().contains("odd number"));
+    // Another shape leaves the setting out.
+    app.forms.create.shape = UnitShape::Hexagon;
+    assert!(app.build_refusal().is_none());
 }
 
 #[test]

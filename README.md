@@ -34,6 +34,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Rate the difficulty** of a maze, or ask for an Easy, Medium, Hard or Expert one.
 - **Wrap the grid** into a cylinder or a torus: passages leave one edge and come back at the other.
 - **Weave** square and hexagon mazes: passages cross over and under each other on bridges.
+- **Symmetric** square mazes: mirrored, or the same after a half turn.
 - **Race up to nine solvers** side by side, or overlay two searches to see where they differ.
 - **Watch every step**: pause, step forward or back, change speed, and add effects such as torches, trails and ripples.
 - **Draw your own**: paint walls, passages, mud and water by hand, with undo and redo.

@@ -459,6 +459,19 @@ code_unknown_setting = "“{key}” গোলকধাঁধার কোডর 
 # Build and Solve forms
 # A preset's mask picture that would not read.
 could_not_read_preset_mask = "প্রিসেটর মাস্ক ফড়া গেছে না: {error}"
+# Why the maze cannot be symmetric.
+symmetry_refused = "দুই ভাগর মিল অইতো না: {refusal}।"
+# A method that cannot work on half of the grid.
+symmetry_half_refused = "আধা গ্রিডো কায়দা: {reason}"
+symmetry = "দুই ভাগর মিল"
+symmetry_hint = "গোলকধাঁধার এক ভাগ বানাইয়া আরেক ভাগো নকল করে: আয়নার লাখান বাউ থাকি ডাইনে, নাইলে আধা পাক ঘুরাইয়া"
+symmetry_none = "কিচ্ছু না"
+symmetry_mirrored = "আয়না"
+symmetry_half_turn = "আধা পাক"
+symmetry_not_plain = "এক তলার পুরা হমান চাইরকোনা গ্রিড লাগবো, আউটলাইন বা বুনন ছাড়া"
+symmetry_too_small = "দুই ভাগর লাগি গ্রিডটা বেশি ছোটো"
+symmetry_even_sides = "আধা পাকর লাগি সারি বা কলাম বেজোড় অইতে অইবো"
+symmetry_end_on_line = "হুরু বা লক্ষ্য মাঝর দাগো আছে; এক দিকে হরাইন"
 layout_seed = "হাজর সিড"
 size = "মাপ"
 size_hint = "সারি × কলাম। গোলর চওড়া ছোটোটার হমান।"

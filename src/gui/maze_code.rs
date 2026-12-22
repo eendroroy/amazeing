@@ -13,7 +13,7 @@ use super::themes;
 use super::{App, Discard};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::outline::{Outline, Silhouette, outlined_blank};
-use crate::engine::{GeneratorKind, stacked_blank};
+use crate::engine::{GenerateOptions, GeneratorKind, Symmetry, SymmetryRefusal, stacked_blank};
 use crate::maze::{Maze, UnitShape, Wrap};
 use clap::ValueEnum;
 use eframe::egui;
@@ -52,6 +52,7 @@ pub(super) struct MazeCode {
     floors: u8,
     stairs: u8,
     outline: Option<Outline>,
+    symmetry: Symmetry,
     /// None draws a new seed.
     seed: Option<u32>,
     pub(super) starts: Vec<Cell>,
@@ -81,6 +82,7 @@ impl MazeCode {
         form.mask.clear();
         form.mask_data = None;
         form.outline = self.outline.clone();
+        form.symmetry = self.symmetry;
         form.keep_seed = self.seed.is_some();
         if let Some(seed) = self.seed {
             form.seed = seed;
@@ -157,7 +159,8 @@ impl App {
             ui.strong(text::maze_code());
             ui.weak(
                 "shape; rows x columns; method; then any of seed= start=row,col goal=row,col heuristic= \
-                 jumble= weighting= mix= loops= braid= routes= sparse= terrain= wrap= weave= floors= stairs= outline= text=",
+                 jumble= weighting= mix= loops= braid= routes= sparse= terrain= wrap= weave= floors= stairs= outline= text= \
+                 symmetry=",
             );
             if current.is_empty() {
                 ui.weak(text::code_none());
@@ -319,6 +322,7 @@ pub(super) fn encode(form: &CreateForm, starts: &[Cell], goal: Option<Cell>) -> 
         Some(Outline::Text(text)) => add("text", text.trim().to_owned(), true),
         None => {}
     }
+    add("symmetry", form.symmetry_here().to_string(), form.symmetry_here() != Symmetry::None);
     parts.join(";")
 }
 
@@ -333,8 +337,9 @@ pub(crate) fn printed(
     wrap: Wrap,
     weave: u8,
     outline: Option<Outline>,
+    symmetry: Symmetry,
     start: Cell,
-) -> (String, crate::engine::GenerateOptions) {
+) -> (String, GenerateOptions) {
     let form = CreateForm {
         shape,
         rows,
@@ -344,6 +349,7 @@ pub(crate) fn printed(
         wrap,
         weave,
         outline,
+        symmetry,
         ..CreateForm::default()
     };
     (encode(&form, &[start], None), form.options())
@@ -384,6 +390,8 @@ pub(super) enum CodeError {
     BadValue { key: String, value: String },
     /// Weave asked of a grid that cannot weave.
     WeaveFlat,
+    /// A maze that cannot be symmetric this way.
+    NotSymmetric(SymmetryRefusal),
     /// A setting no code has.
     UnknownSetting(String),
 }
@@ -421,6 +429,7 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, CodeError> {
         floors: 1,
         stairs: usual.stairs,
         outline: None,
+        symmetry: Symmetry::None,
         seed: None,
         starts: vec![],
         goal: None,
@@ -439,7 +448,24 @@ pub(super) fn decode(text: &str) -> Result<MazeCode, CodeError> {
     for (key, value) in settings {
         read_setting(&mut code, &blank, key, value)?;
     }
-    Ok(code)
+    match symmetry_refusal(&code, &blank) {
+        Some(refusal) => Err(CodeError::NotSymmetric(refusal)),
+        None => Ok(code),
+    }
+}
+
+/// Why the maze of a code cannot be symmetric as it asks, if it cannot.
+fn symmetry_refusal(code: &MazeCode, blank: &Maze) -> Option<SymmetryRefusal> {
+    let options = GenerateOptions {
+        generator: code.generator,
+        weave: code.weave,
+        symmetry: code.symmetry,
+        ..GenerateOptions::default()
+    };
+    let factory = blank.factory();
+    let node = |&(row, col): &Cell| factory.at(row, col);
+    let starts: Vec<_> = code.starts.iter().filter_map(node).collect();
+    options.symmetry_refusal(blank, &starts, code.goal.as_ref().and_then(node))
 }
 
 /// Reads a code for the fuzz targets, or gives the words for what is wrong with it.
@@ -524,6 +550,7 @@ fn read_setting(code: &mut MazeCode, blank: &Maze, key: &str, value: &str) -> Re
         "routes" => code.alternates = number(MAX_ALTERNATES.into())? as u8,
         "sparse" => code.sparse = number(100)? as u8,
         "terrain" => code.terrain = number(50)? as u8,
+        "symmetry" => code.symmetry = Symmetry::from_str(value, true).map_err(|_| bad())?,
         "wrap" | "floors" | "outline" | "text" => {}
         "stairs" => code.stairs = number(20)?.max(1) as u8,
         "weave" if !crate::maze::weave::allows(code.shape, code.wrap) => {
@@ -636,6 +663,59 @@ mod tests {
     }
 
     #[test]
+    fn a_symmetry_is_kept_in_the_code_where_the_grid_can_have_one() {
+        for symmetry in [Symmetry::Mirrored, Symmetry::HalfTurn] {
+            let form = CreateForm {
+                shape: UnitShape::Square,
+                rows: 21,
+                cols: 31,
+                symmetry,
+                ..CreateForm::default()
+            };
+            let text = encode(&form, &[(10, 7)], None);
+            assert!(text.ends_with(&format!(";symmetry={symmetry}")), "{text}");
+            let mut back = CreateForm::default();
+            decode(&text).unwrap().apply(&mut back);
+            assert_eq!((back.symmetry, back.options().symmetry), (symmetry, symmetry));
+            for plain in [
+                CreateForm {
+                    shape: UnitShape::Hexagon,
+                    ..form.clone()
+                },
+                CreateForm {
+                    wrap: Wrap::Both,
+                    ..form.clone()
+                },
+                CreateForm { floors: 2, ..form.clone() },
+                CreateForm { weave: 20, ..form.clone() },
+                CreateForm {
+                    outline: Some(Outline::Shape(Silhouette::Heart)),
+                    ..form
+                },
+            ] {
+                assert!(!encode(&plain, &[], None).contains("symmetry"), "{plain:?}");
+                assert_eq!(plain.options().symmetry, Symmetry::None);
+            }
+        }
+    }
+
+    #[test]
+    fn a_link_to_a_symmetric_maze_makes_matching_halves() {
+        let app = launched("square;21x31;dfs;seed=5;symmetry=half-turn");
+        assert!(!app.code_box.open);
+        let session = app.session.as_ref().unwrap();
+        assert!(!session.draft());
+        let maze = session.canvas.maze();
+        for (row, cells) in maze.data.iter().enumerate() {
+            assert!(cells.iter().eq(maze.data[20 - row].iter().rev()), "row {row}");
+        }
+        // The start is on the left, so the goal is on the right.
+        let (start, goal) = session.selection().endpoints().unwrap();
+        assert!(start.col < 15 && goal.col > 15, "{start:?} to {goal:?}");
+        assert!(app.maze_code().unwrap().ends_with(";symmetry=half-turn"), "{:?}", app.maze_code());
+    }
+
+    #[test]
     fn a_bad_code_says_what_is_wrong() {
         for (text, says) in [
             ("", "empty"),
@@ -652,6 +732,12 @@ mod tests {
             ("square;4x4;dfs;wrap=torus", "not a value for wrap"),
             ("circular;9x9;dfs;wrap=both", "Cannot wrap"),
             ("square;21x21;dfs;outline=moon", "not an outline"),
+            ("square;9x9;dfs;symmetry=thirds", "not a value for symmetry"),
+            ("hexagon;9x9;dfs;symmetry=mirrored", "flat square grid"),
+            ("square;9x9;dfs;symmetry=mirrored;weave=5", "flat square grid"),
+            ("square;8x10;dfs;symmetry=half-turn", "odd number of rows or columns"),
+            ("square;9x9;dfs;symmetry=half-turn;start=1,4", "on the middle line"),
+            ("square;20x20;classical;symmetry=mirrored", "on half of the grid"),
             ("square;21x21;dfs;outline=heart;wrap=both", "flat grid of one floor"),
             ("square;21x21;dfs;text=   ", "Cannot cut the outline"),
             // A corner falls outside a heart.
@@ -683,7 +769,8 @@ mod tests {
     #[test]
     fn a_printed_code_opens_the_same_maze_in_the_window() {
         for generator in [GeneratorKind::Dfs, GeneratorKind::Kruskal, GeneratorKind::Prim] {
-            let (text, options) = printed(UnitShape::Square, (15, 15), generator, 9, Wrap::None, 30, None, (7, 7));
+            let (text, options) =
+                printed(UnitShape::Square, (15, 15), generator, 9, Wrap::None, 30, None, Symmetry::None, (7, 7));
             let code = decode(&text).unwrap();
             let mut form = CreateForm::default();
             code.apply(&mut form);

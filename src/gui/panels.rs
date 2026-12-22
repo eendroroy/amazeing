@@ -337,6 +337,12 @@ impl App {
             if let Some(reason) = options.generator.refusal(session.canvas.maze(), sources) {
                 return Some(text::generator_refused(&generator, &reason));
             }
+            let (sources, goal) = (&session.selection().sources, session.selection().destination);
+            if let Some(refusal) = options.symmetry_refusal(session.canvas.maze(), sources, goal) {
+                return Some(text::symmetry_refused(&refusal));
+            }
+        } else if let Some(refusal) = options.symmetry.size_refusal(self.forms.create.rows, self.forms.create.cols) {
+            return Some(text::symmetry_refused(&refusal));
         }
         // The picks belong to the grid made from these settings.
         let Some(session) = session else {
@@ -378,15 +384,19 @@ impl App {
         let reuse = self.forms.shown_grid.as_ref() == Some(&self.grid_key())
             && self.session.as_ref().is_some_and(|s| s.draft());
         if !reuse {
-            // Picks carry over to a grid of the same make; a goal the app chose is chosen again.
+            // Picks carry over to a grid of the same make; ends the app chose are chosen again.
             let picks = (self.forms.shown_grid.as_ref() == Some(&self.grid_key()))
-                .then(|| self.session.as_ref().map(|s| (s.selection().clone(), s.auto_goal())))
+                .then(|| {
+                    self.session
+                        .as_ref()
+                        .map(|s| (s.selection().clone(), s.auto_start(), s.auto_goal()))
+                })
                 .flatten();
             if !self.new_grid() {
                 return;
             }
-            if let (Some((picks, auto_goal)), Some(session)) = (picks, &mut self.session) {
-                for node in picks.sources {
+            if let (Some((picks, auto_start, auto_goal)), Some(session)) = (picks, &mut self.session) {
+                for node in picks.sources.into_iter().filter(|_| !auto_start) {
                     session.pick_for_generation((node.row, node.col), false);
                 }
                 if let Some(node) = picks.destination.filter(|_| !auto_goal) {
@@ -395,10 +405,10 @@ impl App {
             }
         }
         let Some(session) = &mut self.session else { return };
-        if session.selection().sources.is_empty()
-            && let Some(start) = start_cell(session.canvas.maze())
-        {
-            session.pick_for_generation((start.row, start.col), false);
+        let maze = session.canvas.maze();
+        let symmetry = self.forms.create.symmetry_here();
+        if let Some(start) = symmetry.start_cell(maze).or_else(|| start_cell(maze)) {
+            session.choose_start(start);
         }
         let generator = self.forms.create.generator;
         if session.selection().sources.is_empty()
@@ -407,11 +417,14 @@ impl App {
             return;
         }
         let mut options = self.forms.create.next_options();
+        let (sources, goal) = (&session.selection().sources, session.selection().destination);
+        let symmetry_refusal = options.symmetry_refusal(session.canvas.maze(), sources, goal);
         if let Some(level) = self.forms.create.difficulty.filter(|_| !self.forms.create.keep_seed)
             && options
                 .generator
                 .refusal(session.canvas.maze(), session.selection().sources.len())
                 .is_none()
+            && symmetry_refusal.is_none()
         {
             let (sources, goal) = (&session.selection().sources, session.selection().destination);
             if let Some(sought) = seek(session.canvas.maze(), sources, goal, &options, level, TRIES) {
@@ -432,6 +445,8 @@ impl App {
             .refusal(session.canvas.maze(), session.selection().sources.len())
         {
             self.prompts.error = Some(text::generator_refused(&options.generator.title(), &reason));
+        } else if let Some(refusal) = symmetry_refusal {
+            self.prompts.error = Some(text::symmetry_refused(&refusal));
         } else if animate {
             session.animate_generate(options, code);
         } else {

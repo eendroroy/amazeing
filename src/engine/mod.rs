@@ -19,6 +19,7 @@ mod selection;
 mod snake;
 mod solving;
 mod stats;
+mod symmetry;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use blank::middle_cell;
@@ -47,3 +48,4 @@ pub(crate) use selection::Selection;
 pub(crate) use snake::{MAX_FOOD, Refusal, Snake};
 pub(crate) use solving::{LiveSolve, Solving};
 pub(crate) use stats::{MazeStats, RouteStats, SolveReport, maze_stats, ratio, solve_report};
+pub(crate) use symmetry::{Symmetry, SymmetryRefusal};

@@ -76,7 +76,7 @@ fn cheapest_way(maze: &Maze, source: Node, destination: Node, banned: &[Node]) -
 }
 
 /// Opens whatever walls are needed to get from `source` to `destination`, and returns the way.
-fn join(maze: &mut Maze, source: Node, destination: Node) -> Option<Vec<Node>> {
+pub(crate) fn join(maze: &mut Maze, source: Node, destination: Node) -> Option<Vec<Node>> {
     maze[source] = OPEN;
     let way = cheapest_way(maze, source, destination, &[])?;
     way.iter().for_each(|&node| maze[node] = OPEN);
@@ -93,6 +93,131 @@ fn one_route(maze: &mut Maze, source: Node, destination: Node) {
     let Some(way) = cheapest_way(maze, source, destination, &[]) else {
         return;
     };
+    keep_tree(maze, way);
+}
+
+/// Joins `source` and up to two `others` in one area without loops: opens what walls that takes, then breaks each loop
+/// it closed where that cuts off the least, which in a corridor is nothing.
+pub(crate) fn one_tree(maze: &mut Maze, source: Node, others: &[Node]) {
+    maze[source] = OPEN;
+    // Loops from before, of which a generator may leave many.
+    keep_tree(maze, vec![source]);
+    let mut ends = vec![source];
+    for &end in others {
+        if ends.contains(&end) || join(maze, source, end).is_none() {
+            continue;
+        }
+        ends.push(end);
+        while let Some(round) = find_loop(maze, source) {
+            // A loop has at least four cells, and each end is one of them or hangs from one, so one is free to go.
+            let Some(node) = loosest(maze, &round, &ends) else { return };
+            let before = reached(maze, source);
+            maze[node] = BLOCK;
+            rejoin(maze, source, node, &before);
+        }
+    }
+}
+
+/// Joins what the loss of `lost` cut off from `source` again through other walls, each beside one cell of both parts;
+/// walls up what cannot be. `before` is what could be reached with it.
+fn rejoin(maze: &mut Maze, source: Node, lost: Node, before: &[bool]) {
+    let (cols, factory) = (maze.cols(), maze.factory());
+    let index = |node: Node| node.row * cols + node.col;
+    let apart = |maze: &Maze| -> Option<Vec<bool>> {
+        let after = reached(maze, source);
+        let cut = |(index, was): (usize, &bool)| *was && !after[index] && index != lost.row * cols + lost.col;
+        before.iter().enumerate().any(cut).then_some(after)
+    };
+    while let Some(after) = apart(maze) {
+        let link = (0..before.len()).filter_map(|at| factory.at(at / cols, at % cols)).find(|&wall| {
+            let mut open = wall.neighbours_open_iter(maze, &maze.unit_shape);
+            let pair = (open.next(), open.next(), open.next());
+            wall != lost
+                && maze[wall] == BLOCK
+                && matches!(pair, (Some(a), Some(b), None) if before[index(a)] && before[index(b)] && after[index(a)] != after[index(b)])
+        });
+        let Some(link) = link else {
+            for at in (0..before.len()).filter(|&at| before[at] && !after[at]) {
+                maze.data[at / cols][at % cols] = BLOCK;
+            }
+            return;
+        };
+        maze[link] = OPEN;
+    }
+}
+
+/// The cell of the loop `round` whose loss cuts off the fewest cells and none of `ends`.
+fn loosest(maze: &mut Maze, round: &[Node], ends: &[Node]) -> Option<Node> {
+    let free = || round.iter().copied().filter(|node| !ends.contains(node));
+    let corridor = free().find(|node| node.neighbours_open_iter(maze, &maze.unit_shape).count() == 2);
+    if corridor.is_some() {
+        return corridor;
+    }
+    let mut best = None;
+    for node in free() {
+        maze[node] = BLOCK;
+        let left = reached(maze, ends[0]);
+        maze[node] = OPEN;
+        let count = left.iter().filter(|&&is| is).count();
+        if ends.iter().all(|end| left[end.row * maze.cols() + end.col]) && best.is_none_or(|(most, _)| count > most) {
+            best = Some((count, node));
+        }
+    }
+    best.map(|(_, node)| node)
+}
+
+/// Which cells can be reached from `source`, row by row.
+fn reached(maze: &Maze, source: Node) -> Vec<bool> {
+    let index = |node: Node| node.row * maze.cols() + node.col;
+    let mut seen = vec![false; maze.rows() * maze.cols()];
+    seen[index(source)] = true;
+    let mut stack = vec![source];
+    while let Some(node) = stack.pop() {
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            if !std::mem::replace(&mut seen[index(next)], true) {
+                stack.push(next);
+            }
+        }
+    }
+    seen
+}
+
+/// The cells of a loop that can be reached from `source`, if there is one.
+fn find_loop(maze: &Maze, source: Node) -> Option<Vec<Node>> {
+    let cols = maze.cols();
+    let index = |node: Node| node.row * cols + node.col;
+    let mut from: Vec<Option<(Node, usize)>> = vec![None; maze.rows() * cols];
+    from[index(source)] = Some((source, 0));
+    let mut queue = VecDeque::from([source]);
+    while let Some(node) = queue.pop_front() {
+        let (parent, steps) = from[index(node)].expect("a queued cell was reached");
+        for next in node.neighbours_open_iter(maze, &maze.unit_shape) {
+            let Some((_, there)) = from[index(next)] else {
+                from[index(next)] = Some((node, steps + 1));
+                queue.push_back(next);
+                continue;
+            };
+            if next == parent {
+                continue;
+            }
+            // Back along both ways to where they part.
+            let (mut a, mut b) = ((node, steps), (next, there));
+            let mut round = vec![a.0, b.0];
+            while a.0 != b.0 {
+                let farther = if a.1 >= b.1 { &mut a } else { &mut b };
+                let (back, _) = from[index(farther.0)].expect("the way back was reached");
+                *farther = (back, farther.1 - 1);
+                round.push(back);
+            }
+            return Some(round);
+        }
+    }
+    None
+}
+
+/// Keeps the open cells that can be reached from `way`, which has no loops, without closing one; walls up the rest
+/// of its area.
+fn keep_tree(maze: &mut Maze, way: Vec<Node>) {
     let cols = maze.cols();
     let index = |node: Node| node.row * cols + node.col;
     let mut kept = vec![false; maze.rows() * cols];
@@ -334,7 +459,17 @@ impl RouteGuard {
     /// The guard for the routes from `source` to `destination`, or none when there are `cap`
     /// routes or more, or too many to walk.
     pub fn new(maze: &Maze, source: Node, destination: Node, cap: usize) -> Option<Self> {
-        let on_route = route_cells(maze, source, destination, cap)?;
+        Self::over(maze, &[(source, destination)], cap)
+    }
+
+    /// The guard for the routes between each pair of `ends`, or none when any has `cap` routes or more, or too many
+    /// to walk.
+    pub(crate) fn over(maze: &Maze, ends: &[(Node, Node)], cap: usize) -> Option<Self> {
+        let mut on_route = vec![false; maze.rows() * maze.cols()];
+        for &(source, destination) in ends {
+            let cells = route_cells(maze, source, destination, cap)?;
+            on_route.iter_mut().zip(cells).for_each(|(on, also)| *on |= also);
+        }
         let (rows, cols) = (maze.rows(), maze.cols());
         let factory = maze.factory();
         let mut anchor = vec![None; rows * cols];

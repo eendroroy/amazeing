@@ -103,6 +103,8 @@ pub(super) struct Session {
     selection: Selection,
     /// Whether the goal was chosen by the app rather than picked, so a new maze may choose again.
     auto_goal: bool,
+    /// Whether the start was chosen by the app, likewise.
+    auto_start: bool,
     /// A blank grid waiting to be generated.
     draft: bool,
     /// Whether the maze differs from the file at `path`.
@@ -136,6 +138,11 @@ impl Session {
         self.auto_goal
     }
 
+    /// Whether the start was chosen by the app rather than picked.
+    pub(super) fn auto_start(&self) -> bool {
+        self.auto_start
+    }
+
     /// A blank grid waiting to be generated.
     pub(super) fn draft(&self) -> bool {
         self.draft
@@ -153,6 +160,7 @@ impl Session {
             destination: Some(goal),
         };
         self.auto_goal = false;
+        self.auto_start = false;
     }
 
     #[cfg(test)]
@@ -183,6 +191,7 @@ impl Session {
             path,
             selection: Selection::default(),
             auto_goal: false,
+            auto_start: false,
             draft,
             unsaved: false,
             editor: Editor::default(),
@@ -330,6 +339,7 @@ impl Session {
     pub(super) fn clear_selection(&mut self) {
         self.selection = Selection::default();
         self.auto_goal = false;
+        self.auto_start = false;
         self.stop();
     }
 

@@ -276,6 +276,41 @@ fn generate_wraps_a_grid_and_report_solves_it() {
 }
 
 #[test]
+fn generate_makes_matching_halves_and_says_when_it_cannot() {
+    let folder = Folder::new("symmetry");
+    let run = |size: (&str, &str), symmetry: &str, more: &[&str]| {
+        let mut args = vec!["generate", "--rows", size.0, "--cols", size.1, "--symmetry", symmetry, "--seed", "3"];
+        args.extend(["-o", "a.maze"]);
+        args.extend(more);
+        folder.run(&args)
+    };
+    for (symmetry, size) in [("mirrored", ("12", "20")), ("half-turn", ("13", "20"))] {
+        let made = run(size, symmetry, &[]);
+        assert!(made.status.success(), "{}", text(&made.stderr));
+        let maze = folder.read("a.maze");
+        let rows: Vec<Vec<&str>> = maze.lines().skip(1).map(|line| line.split_whitespace().collect()).collect();
+        assert_eq!(rows.len().to_string(), size.0);
+        for (index, row) in rows.iter().enumerate() {
+            let twin = if symmetry == "mirrored" { index } else { rows.len() - 1 - index };
+            assert!(row.iter().eq(rows[twin].iter().rev()), "{symmetry}: row {index}");
+        }
+        std::fs::remove_file(folder.0.join("a.maze")).unwrap();
+    }
+    for (symmetry, more, says) in [
+        ("half-turn", &[][..], "odd number of rows or columns"),
+        ("mirrored", &["--shape", "hexagon"][..], "flat square grid"),
+        ("mirrored", &["--weave", "20"][..], "flat square grid"),
+        ("mirrored", &["--floors", "2"][..], "flat square grid"),
+        ("mirrored", &["--generator", "classical"][..], "on half of the grid"),
+    ] {
+        let refused = run(("20", "20"), symmetry, more);
+        let said = text(&refused.stderr);
+        assert!(!refused.status.success() && said.contains(says) && said.contains("--symmetry"), "{more:?}: {said}");
+        assert!(!folder.0.join("a.maze").exists());
+    }
+}
+
+#[test]
 fn printable_sheets_lay_out_a_set_of_mazes_and_their_solutions() {
     let folder = Folder::new("sheets");
     let pages = |name: &str| {

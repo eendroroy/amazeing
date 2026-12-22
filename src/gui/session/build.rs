@@ -12,7 +12,19 @@ impl Session {
         self.selection
             .pick_for_generation(node, self.canvas.maze()[node], as_destination);
         self.auto_goal &= !as_destination;
+        self.auto_start &= as_destination;
         self.redraw();
+    }
+
+    /// Starts from `start` until a start is picked, in place of the one the app chose before.
+    pub(in crate::gui) fn choose_start(&mut self, start: Node) {
+        if self.auto_start {
+            self.selection.sources.clear();
+        }
+        if self.selection.sources.is_empty() {
+            self.pick_for_generation((start.row, start.col), false);
+            self.auto_start = !self.selection.sources.is_empty();
+        }
     }
 
     pub(in crate::gui) fn generate(&mut self, options: GenerateOptions, code: Option<String>) {
@@ -21,6 +33,9 @@ impl Session {
             || self.is_running()
             || !options.can_start(&self.selection)
             || options.generator.refusal(self.canvas.maze(), sources).is_some()
+            || options
+                .symmetry_refusal(self.canvas.maze(), &self.selection.sources, self.selection.destination)
+                .is_some()
         {
             return;
         }

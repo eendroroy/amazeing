@@ -9,7 +9,7 @@ use super::recorder::RecordError;
 use super::storage::SaveError;
 use super::text;
 use crate::animation::GifError;
-use crate::engine::{GridError, PlayError};
+use crate::engine::{GridError, PlayError, SymmetryRefusal};
 use crate::file::FileError;
 use crate::raster::PictureError;
 use crate::video::VideoError;
@@ -89,6 +89,18 @@ impl Display for GridError {
     }
 }
 
+impl Display for SymmetryRefusal {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+        match self {
+            Self::NotPlain => f.write_str(text::symmetry_not_plain()),
+            Self::TooSmall => f.write_str(text::symmetry_too_small()),
+            Self::EvenSides => f.write_str(text::symmetry_even_sides()),
+            Self::EndOnLine => f.write_str(text::symmetry_end_on_line()),
+            Self::Half(reason) => f.write_str(&text::symmetry_half_refused(reason)),
+        }
+    }
+}
+
 impl Display for PlayError {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         f.write_str(match self {
@@ -119,6 +131,7 @@ impl Display for CodeError {
             Self::CannotStack(refusal) => text::code_cannot_stack(refusal),
             Self::BadValue { key, value } => text::code_bad_value(value, key),
             Self::WeaveFlat => text::code_weave_flat().to_owned(),
+            Self::NotSymmetric(refusal) => text::symmetry_refused(refusal),
             Self::UnknownSetting(key) => text::code_unknown_setting(key),
         };
         f.write_str(&said)

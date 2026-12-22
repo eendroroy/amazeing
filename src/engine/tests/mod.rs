@@ -12,6 +12,7 @@ mod runs;
 mod seeds;
 mod solving;
 mod stacking;
+mod symmetry;
 mod weaving;
 mod wrapping;
 

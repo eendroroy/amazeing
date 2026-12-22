@@ -936,7 +936,24 @@ pub(super) fn code_unknown_setting(key: &str) -> String {
 pub(super) fn could_not_read_preset_mask(error: &dyn Display) -> String {
     fill_in("could_not_read_preset_mask", &[("error", &error)])
 }
+/// Why the maze cannot be symmetric.
+pub(super) fn symmetry_refused(refusal: &dyn Display) -> String {
+    fill_in("symmetry_refused", &[("refusal", &refusal)])
+}
+/// A method that cannot work on half of the grid.
+pub(super) fn symmetry_half_refused(reason: &str) -> String {
+    fill_in("symmetry_half_refused", &[("reason", &reason)])
+}
 fixed! {
+    symmetry,
+    symmetry_hint,
+    symmetry_none,
+    symmetry_mirrored,
+    symmetry_half_turn,
+    symmetry_not_plain,
+    symmetry_too_small,
+    symmetry_even_sides,
+    symmetry_end_on_line,
     layout_seed,
     size,
     size_hint,

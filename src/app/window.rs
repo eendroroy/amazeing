@@ -98,6 +98,7 @@ fn prepare_build(args: &BuildArgs) -> Prepared {
         floors: args.floors,
         stairs: args.stairs,
         outline: crate::cli::outline_of(args.outline, &args.text),
+        symmetry: args.symmetry,
         rows,
         cols,
         generator: args.generator,

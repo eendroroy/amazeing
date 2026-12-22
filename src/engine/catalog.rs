@@ -138,8 +138,6 @@ pub(crate) struct GeneratorRow {
     pub(crate) direction: bool,
     pub(crate) mix: Option<Mix>,
     /// Its mazes may hold loops or open areas, so not every solver gets through them.
-    /// Read by the engine tests, which skip or weaken checks by it.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) loops: bool,
     pub(super) run: Generate,
 }

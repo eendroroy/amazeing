@@ -53,7 +53,8 @@ pub(super) fn run(args: &GenerateArgs) {
     }
     let seed = args.seed.unwrap_or_else(Random::fresh_seed);
     let blank = args.grid.blank().unwrap_or_else(|refusal| exit_with(&refusal));
-    let Some(source) = middle_cell(&blank) else {
+    let symmetry = args.grid.symmetry;
+    let Some(source) = symmetry.start_cell(&blank).or_else(|| middle_cell(&blank)) else {
         exit_with("the grid is too small to hold a maze");
     };
     if args.generator.needs_destination() {
@@ -67,20 +68,27 @@ pub(super) fn run(args: &GenerateArgs) {
     {
         exit_with(&format!("--weave: {reason}"));
     }
+    let asked = GenerateOptions {
+        generator: args.generator,
+        weave: args.grid.weave,
+        symmetry,
+        ..Default::default()
+    };
+    if let Some(refusal) = asked.symmetry_refusal(&blank, &[source], None) {
+        exit_with(&format!("--symmetry {symmetry}: {refusal}"));
+    }
     if pdf {
         sheet(args, &blank, source, seed);
         return;
     }
     let mut maze = blank;
     let options = GenerateOptions {
-        generator: args.generator,
         heuristic: Heuristic::Dijkstra,
         jumble_factor: 2,
         weight_direction: WeightDirection::Backward,
-        weave: args.grid.weave,
         stairs: args.grid.stairs,
         seed,
-        ..Default::default()
+        ..asked
     };
     let mut rated = None;
     let options = match args.difficulty {
@@ -118,7 +126,8 @@ fn sheet(args: &GenerateArgs, blank: &Maze, source: Node, seed: u32) {
     let outline = crate::cli::outline_of(args.grid.outline, &args.grid.text);
     let made = |seed: u32| {
         let (shape, generator) = (args.grid.shape, args.generator);
-        printed(shape, size, generator, seed, args.grid.wrap, args.grid.weave, outline.clone(), start)
+        let (wrap, weave, symmetry) = (args.grid.wrap, args.grid.weave, args.grid.symmetry);
+        printed(shape, size, generator, seed, wrap, weave, outline.clone(), symmetry, start)
     };
     let mut entries = vec![];
     for number in 0..args.count {

@@ -187,6 +187,9 @@ fn random_maze_codes_are_refused_or_make_a_maze() {
         "text=Hi",
         "text=",
         "text=ÄÖ✓",
+        "symmetry=mirrored",
+        "symmetry=half-turn",
+        "symmetry=thirds",
     ];
     for round in 0..300u32 {
         let shape = shapes[random.below(shapes.len())];

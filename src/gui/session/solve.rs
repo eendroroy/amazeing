@@ -17,6 +17,7 @@ impl Session {
             return;
         }
         self.auto_goal &= !as_destination;
+        self.auto_start &= as_destination;
         self.stop();
     }
 
@@ -39,6 +40,7 @@ impl Session {
             return;
         }
         self.auto_goal &= !as_destination;
+        self.auto_start &= as_destination;
         self.solve(options);
     }
 

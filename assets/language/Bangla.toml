@@ -458,6 +458,19 @@ code_unknown_setting = "“{key}” গোলকধাঁধা কোডের 
 # Build and Solve forms
 # A preset's mask picture that would not read.
 could_not_read_preset_mask = "প্রিসেটের মাস্ক পড়া যায়নি: {error}"
+# Why the maze cannot be symmetric.
+symmetry_refused = "প্রতিসম গোলকধাঁধা হবে না: {refusal}।"
+# A method that cannot work on half of the grid.
+symmetry_half_refused = "অর্ধেক গ্রিডে পদ্ধতি: {reason}"
+symmetry = "প্রতিসাম্য"
+symmetry_hint = "গোলকধাঁধার এক অর্ধেক বানিয়ে অন্য অর্ধেকে নকল করে: আয়নার মতো বাম থেকে ডানে, অথবা আধ পাক ঘুরিয়ে"
+symmetry_none = "কিছুই না"
+symmetry_mirrored = "আয়না"
+symmetry_half_turn = "আধ পাক"
+symmetry_not_plain = "এক তলার পুরো সমতল বর্গ গ্রিড লাগে, আউটলাইন বা বুনন ছাড়া"
+symmetry_too_small = "দুটি অর্ধেকের জন্য গ্রিডটি অনেক ছোট"
+symmetry_even_sides = "আধ পাকের জন্য সারি বা কলামের সংখ্যা বেজোড় হতে হবে"
+symmetry_end_on_line = "শুরু বা লক্ষ্য মাঝের রেখায় আছে; এক পাশে সরান"
 layout_seed = "বিন্যাসের সিড"
 size = "মাপ"
 size_hint = "সারি × কলাম। বৃত্ত ছোটটির সমান চওড়া।"

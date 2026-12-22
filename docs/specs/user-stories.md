@@ -40,6 +40,7 @@ Each story reads: *As a …, I want …, so that …*. Acceptance criteria use *
 - [US-34. Use the app without a mouse](stories/US-34-use-the-app-without-a-mouse.md)
 - [US-35. Climb a maze of floors](stories/US-35-climb-a-maze-of-floors.md)
 - [US-36. Cut a maze to a shape or word](stories/US-36-cut-a-maze-to-a-shape-or-word.md)
+- [US-41. Make a symmetric maze](stories/US-41-make-a-symmetric-maze.md)
 
 ### Drawing
 

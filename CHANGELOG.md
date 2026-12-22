@@ -2,6 +2,15 @@
 
 What changed in each version of Amazeing, newest first.
 
+## Unreleased
+
+### Added
+
+- **Symmetric mazes**: **Symmetry** on Build makes a square maze whose two halves match, either **Mirrored** left to
+  right or the same after a **Half turn**. It works with nearly every method, and one doorway in the middle joins the
+  halves, so there is still a single way through unless you ask for more. **Watch** shows both halves growing
+  together. Maze codes, links and presets keep it, and `--symmetry` does the same on the command line.
+
 ## 0.16.0
 
 ### Added

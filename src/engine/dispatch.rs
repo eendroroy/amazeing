@@ -1,4 +1,5 @@
 use crate::engine::catalog::{Carving, Search};
+use crate::engine::symmetry::{self, Fold, Symmetry, SymmetryRefusal};
 use crate::engine::{GeneratorKind, HeatKind, Selection, SolverKind, farthest_from};
 use crate::maze::cycles::RouteGuard;
 use crate::maze::estimates::Landmarks;
@@ -44,6 +45,8 @@ pub(crate) struct GenerateOptions {
     pub(crate) seed: u32,
     /// Applied once a goal is known.
     pub(crate) routes: Routes,
+    /// How the two halves match, on a flat square grid.
+    pub(crate) symmetry: Symmetry,
 }
 
 impl GenerateOptions {
@@ -62,6 +65,7 @@ impl GenerateOptions {
         mix: 50,
         seed: 1,
         routes: Routes::AsMade,
+        symmetry: Symmetry::None,
     };
 }
 
@@ -74,6 +78,18 @@ impl Default for GenerateOptions {
 impl GenerateOptions {
     pub(crate) fn can_start(&self, selection: &Selection) -> bool {
         !selection.sources.is_empty() && (!self.generator.needs_destination() || selection.destination.is_some())
+    }
+
+    /// Why a maze on `maze` with these ends cannot be symmetric as asked, if it cannot.
+    pub(crate) fn symmetry_refusal(
+        &self,
+        maze: &Maze,
+        sources: &[Node],
+        destination: Option<Node>,
+    ) -> Option<SymmetryRefusal> {
+        (self.symmetry != Symmetry::None)
+            .then(|| Fold::of(maze, self, sources, destination).err())
+            .flatten()
     }
 }
 
@@ -90,6 +106,11 @@ fn braid_requested(
     protected.extend(destination);
     let guarded = guard.is_some();
     let (wanted, removed) = crate::maze::cycles::braid(maze, random, percent, &protected, guard);
+    braid_note(removed, wanted, guarded)
+}
+
+/// What to say when the routes kept braiding from some dead ends.
+pub(super) fn braid_note(removed: usize, wanted: usize, guarded: bool) -> Option<String> {
     (guarded && removed < wanted).then(|| {
         format!("Braided {removed} of the {wanted} dead ends asked for; the rest would add routes between the ends.")
     })
@@ -104,7 +125,7 @@ fn thin_requested(maze: &mut Maze, random: &mut Random, sources: &[Node], destin
 /// Keeps the terrain's random numbers apart from the generator's.
 const TERRAIN_SALT: u32 = 0x7e11_a100;
 
-fn scatter_terrain(maze: &mut Maze, seed: u32, percent: u8) {
+pub(super) fn scatter_terrain(maze: &mut Maze, seed: u32, percent: u8) {
     if percent == 0 {
         return;
     }
@@ -170,14 +191,23 @@ fn add_requested_cycles(
     }
     let mut protected = sources.to_vec();
     protected.extend(destination);
-    let why = if guard.is_some() {
+    let guarded = guard.is_some();
+    let added = crate::maze::cycles::add_sparse_cycles(maze, random, limit, &protected, guard);
+    loops_note(added, limit, guarded)
+}
+
+/// What to say when fewer loops were added than asked for.
+pub(super) fn loops_note(added: usize, limit: usize, guarded: bool) -> Option<String> {
+    let why = if guarded {
         "more would add routes between the ends"
     } else {
         "the maze has no room for more"
     };
-    let added = crate::maze::cycles::add_sparse_cycles(maze, random, limit, &protected, guard);
     (added < limit).then(|| format!("Added {added} of {limit} extra loops; {why}."))
 }
+
+/// What to say when the routes are too many to add loops beside them.
+pub(super) const TOO_MANY_ROUTES: &str = "Too many routes to keep loops off them; no loops or braiding added.";
 
 /// The most bands one landmark's measuring is shown in, so a big maze's preparation stays short.
 const LANDMARK_BANDS: usize = 30;
@@ -325,6 +355,11 @@ async fn generate_with(
     let sources: Vec<Node> = sources.iter().map(|&node| maze.own(node)).collect();
     let sources = &sources[..];
     let destination = destination.map(|node| maze.own(node));
+    if options.symmetry != Symmetry::None
+        && let Ok(fold) = Fold::of(maze, &options, sources, destination)
+    {
+        return symmetry::generate(maze, &fold, sources, destination, options, steps).await;
+    }
     let random = &mut Random::new(options.seed);
     // On the plane, so that a wrapped grid's seeds keep their mazes.
     let heuristic = &options.heuristic.on_plane(maze);
@@ -376,7 +411,7 @@ async fn generate_with(
                 notes.extend(add_requested_cycles(maze, random, sources, destination, limit, Some(&mut guard)));
                 notes.extend(braid_requested(maze, random, sources, destination, options.braid, Some(&mut guard)));
             } else {
-                notes.push("Too many routes to keep loops off them; no loops or braiding added.".to_owned());
+                notes.push(TOO_MANY_ROUTES.to_owned());
             }
         }
     } else {

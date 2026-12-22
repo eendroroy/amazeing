@@ -105,7 +105,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__build)
-            opts="-C -q -h --shape --wrap --weave --floors --outline --text --stairs --rows --cols --generator --seed --start --goal --routes --watch --colors --quiet --help"
+            opts="-C -q -h --shape --wrap --weave --floors --outline --text --symmetry --stairs --rows --cols --generator --seed --start --goal --routes --watch --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -133,6 +133,10 @@ _amazeing() {
                     ;;
                 --text)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --symmetry)
+                    COMPREPLY=($(compgen -W "none mirrored half-turn" -- "${cur}"))
                     return 0
                     ;;
                 --stairs)
@@ -241,7 +245,7 @@ _amazeing() {
             return 0
             ;;
         amazeing__subcmd__generate)
-            opts="-o -C -q -h --output --shape --wrap --weave --floors --outline --text --stairs --rows --cols --generator --seed --difficulty --count --paper --per-page --solution --colors --quiet --help"
+            opts="-o -C -q -h --output --shape --wrap --weave --floors --outline --text --symmetry --stairs --rows --cols --generator --seed --difficulty --count --paper --per-page --solution --colors --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -277,6 +281,10 @@ _amazeing() {
                     ;;
                 --text)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --symmetry)
+                    COMPREPLY=($(compgen -W "none mirrored half-turn" -- "${cur}"))
                     return 0
                     ;;
                 --stairs)

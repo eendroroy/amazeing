@@ -110,6 +110,9 @@ struct Preset {
     /// A built-in silhouette's name, or `text:` and the letters, used in place of a mask image.
     #[serde(default)]
     outline: Option<String>,
+    /// How the halves of new mazes match; missing from presets saved before it, and for none.
+    #[serde(default)]
+    symmetry: Option<String>,
 }
 
 fn one() -> u8 {
@@ -284,6 +287,7 @@ pub(super) fn save_to(path: &Path, create: &CreateForm, solve: &SolveForm, look:
         floors: create.floors,
         stairs: create.stairs,
         outline: create.outline.as_ref().map(crate::engine::outline::Outline::stored),
+        symmetry: (create.symmetry != crate::engine::Symmetry::None).then(|| name_of(&create.symmetry)),
     };
     let text = toml::to_string(&preset).map_err(|e| PresetError::Encode(e.to_string()))?;
     write_bytes(path, text.as_bytes()).map_err(|e| PresetError::Save {
@@ -341,6 +345,7 @@ fn create_form(preset: &Preset) -> Result<CreateForm, Fault> {
                     .ok_or_else(|| Fault::UnknownOutline(stored.to_owned()))
             })
             .transpose()?,
+        symmetry: preset.symmetry.as_deref().map(parse).transpose()?.unwrap_or_default(),
     })
 }
 
@@ -415,6 +420,7 @@ mod tests {
             difficulty: Some(crate::engine::Level::Hard),
             wrap: crate::maze::Wrap::Both,
             weave: 30,
+            symmetry: crate::engine::Symmetry::HalfTurn,
             seed: u32::MAX,
             keep_seed: true,
             outline: Some(crate::engine::outline::Outline::Text("a=b".to_owned())),
@@ -458,6 +464,7 @@ mod tests {
         assert_eq!((create_read.sparse, create_read.mix), (15, 80));
         assert_eq!(create_read.terrain, 20);
         assert_eq!(create_read.outline, create.outline);
+        assert_eq!(create_read.symmetry, create.symmetry);
         assert_eq!((solve_read.heatmap, solve_read.weight), (Some(HeatKind::Distance), 3.5));
         assert!(solve_read.show_landmarks);
         assert_eq!((create_read.seed, create_read.keep_seed), (u32::MAX, true));

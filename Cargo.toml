@@ -14,13 +14,10 @@ keywords = ["maze"]
 categories = ["algorithms", "visualization"]
 exclude = ["target", "make-dmg.sh", "contrib/image", "contrib/maze"]
 
-# Helper programs in tools/xtask/ (`cargo check-ci`, `cargo colours`); plain `cargo build`, `test` and `clippy` act
-# on the app alone. tools/fuzz/ is a workspace of its own: it builds only under cargo-fuzz (`cargo +nightly fuzz-run`).
 [workspace]
 members = ["tools/xtask"]
 default-members = ["."]
 
-# Beyond clippy's defaults; CI turns warnings into errors. `too_many_lines` counts to 80 (clippy.toml).
 [workspace.lints.clippy]
 collection_is_never_read = "warn"
 explicit_iter_loop = "warn"
@@ -33,7 +30,6 @@ single_match_else = "warn"
 too_many_lines = "warn"
 uninlined_format_args = "warn"
 
-# Set by cargo-fuzz when it builds the targets in tools/fuzz/.
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 
@@ -89,13 +85,9 @@ clap_complete = "4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 criterion = "0.8"
 
-# Tests run optimised: the suite walks every algorithm over every shape and is slow without it.
-# Debug assertions and overflow checks stay on, as in the dev profile this inherits from.
 [profile.test]
 opt-level = 2
 
-# The browser build (`trunk build --release --cargo-profile web-release`): a third smaller than `release`, drawing as
-# fast. "z" is smaller still but slows frames on large mazes by a third. docs/web.md has the numbers.
 [profile.web-release]
 inherits = "release"
 opt-level = "s"

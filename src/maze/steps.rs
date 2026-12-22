@@ -306,6 +306,20 @@ impl Emitter {
         self.emit_route(&[node]).await;
     }
 
+    /// Runs `work` with steps of its own, showing what `turn` makes of each.
+    pub(crate) async fn relay<T>(&self, turn: impl Fn(Trace) -> Trace, work: impl AsyncFnOnce(&Emitter) -> T) -> T {
+        let Some(shared) = &self.0 else { return work(self).await };
+        let own = Shared::new(shared.walkers);
+        let emitter = Emitter(Some(own.clone()));
+        let mut future = pin!(work(&emitter));
+        loop {
+            match advance(future.as_mut(), &own.slot) {
+                Step::Trace(step) => self.show(turn(step)).await,
+                Step::Done(result) => return result,
+            }
+        }
+    }
+
     /// Hands on a step and waits until the next one is asked for.
     async fn show(&self, step: Trace) {
         let Some(shared) = &self.0 else { return };

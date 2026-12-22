@@ -7,7 +7,8 @@ use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::outline::{Outline, Silhouette};
 use crate::engine::{DEFAULT_WEIGHT, Level, MAX_WEIGHT, TRIES};
 use crate::engine::{
-    GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, blank_maze, load_mask,
+    GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, Symmetry, SymmetryRefusal, blank_maze,
+    load_mask,
 };
 use crate::maze::topology::Topology;
 use crate::maze::{Random, UnitShape, Wrap};
@@ -150,6 +151,8 @@ pub(super) struct CreateForm {
     pub(super) stairs: u8,
     /// A built-in silhouette or typed text to cut new grids to; none uses the picture, if any.
     pub(super) outline: Option<Outline>,
+    /// How the halves of new mazes match, on plain square grids.
+    pub(super) symmetry: Symmetry,
 }
 
 impl Default for CreateForm {
@@ -178,6 +181,7 @@ impl Default for CreateForm {
             floors: 1,
             stairs: 1,
             outline: None,
+            symmetry: Symmetry::None,
         }
     }
 }
@@ -202,6 +206,7 @@ impl CreateForm {
             } else {
                 Routes::AsMade
             },
+            symmetry: self.symmetry_here(),
         }
     }
 
@@ -256,6 +261,50 @@ impl CreateForm {
         });
         self.wrap_ui(ui);
         self.floors_ui(ui);
+        self.symmetry_ui(ui);
+    }
+
+    /// How the halves of new mazes match, for the grids that can.
+    fn symmetry_ui(&mut self, ui: &mut egui::Ui) {
+        let title = |symmetry: Symmetry| match symmetry {
+            Symmetry::None => text::symmetry_none(),
+            Symmetry::Mirrored => text::symmetry_mirrored(),
+            Symmetry::HalfTurn => text::symmetry_half_turn(),
+        };
+        ui.horizontal(|ui| {
+            ui.add_enabled_ui(self.can_be_symmetric(), |ui| {
+                egui::ComboBox::from_id_salt("symmetry")
+                    .selected_text(title(self.symmetry_here()))
+                    .show_ui(ui, |ui| {
+                        for symmetry in [Symmetry::None, Symmetry::Mirrored, Symmetry::HalfTurn] {
+                            let refusal = symmetry.size_refusal(self.rows, self.cols);
+                            let button = egui::Button::selectable(self.symmetry == symmetry, title(symmetry));
+                            let mut response = ui.add_enabled(refusal.is_none(), button);
+                            if let Some(refusal) = refusal {
+                                response = response.on_disabled_reason(text::symmetry_refused(&refusal));
+                            }
+                            if response.clicked() {
+                                self.symmetry = symmetry;
+                            }
+                        }
+                    })
+                    .response
+                    .on_hover_text(text::symmetry_hint())
+                    .on_disabled_reason(text::symmetry_refused(&SymmetryRefusal::NotPlain));
+            });
+            ui.label(text::symmetry());
+        });
+    }
+
+    /// Whether new mazes can be symmetric: on flat square grids of one floor, whole and not woven.
+    fn can_be_symmetric(&self) -> bool {
+        let cut = self.outline.is_some() || !self.mask.trim().is_empty() || self.mask_data.is_some();
+        Symmetry::allows(self.shape, self.wrap_here(), self.floors_here(), self.weave_here(), cut)
+    }
+
+    /// How the halves of new mazes match: they need not where the grid cannot be symmetric.
+    pub(super) fn symmetry_here(&self) -> Symmetry {
+        if self.can_be_symmetric() { self.symmetry } else { Symmetry::None }
     }
 
     /// How many floors to stack and how many stairs join each to the next.

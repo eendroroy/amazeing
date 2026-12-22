@@ -185,7 +185,7 @@ the changelog.
 finishing step (jumble, loops, braid, sparse, terrain, weave, floors, wrap), into `tests/fixtures/seeds/golden.txt`.
 A change that alters one fails `cargo test`. If it is meant, add a `- **Seeds**` entry under Unreleased in the
 changelog naming the generators and shapes that change; only then does `UPDATE_GOLDEN=1 cargo test --lib seeds_keep`
-rewrite the file.
+rewrite the file. Symmetric mazes are pinned by hashes in `src/engine/tests/symmetry.rs` instead.
 
 ## Rules that are easy to break
 
