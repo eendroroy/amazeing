@@ -58,7 +58,7 @@ fn live(app: &mut App, clock: &mut Easel, now: f64) {
 }
 
 fn look(app: &mut App, now: f64, look: Look) -> Still {
-    let scheme = themes::bundled(look.theme).expect("a built-in theme");
+    let scheme = scheme_of(look.theme);
     let effects = std::mem::replace(&mut app.style.effects, if look.busy { busy() } else { Effects::default() });
     app.style.scheme = scheme.clone();
     let (view, glide) = (app.canvas_view(), app.walker_glide(now));
@@ -278,7 +278,7 @@ fn measure(themes: &[&'static str], cells: &[f32], folder: &std::path::Path) -> 
                     }
                     let look = format!("{} {cell} px", if busy { "busy" } else { "plain" });
                     let eyes = still.eyes();
-                    all.extend(still.outlines(RIM).into_iter().map(|outline| Measured {
+                    all.extend(still.outlines(rim(cell)).into_iter().map(|outline| Measured {
                         theme,
                         moment: format!("{name} {quarter}%"),
                         look: look.clone(),
@@ -310,8 +310,25 @@ fn measure(themes: &[&'static str], cells: &[f32], folder: &std::path::Path) -> 
 
 /// Fewer pixels than this show too little of a part to judge its outline by.
 const SLIVER: usize = 6;
-/// How far into a part its outline may stand out, in pixels.
-const RIM: usize = 2;
+/// How far into a part its outline may stand out, in pixels: as far as two lines around it reach at this cell width.
+fn rim(cell: f32) -> usize {
+    match cell {
+        24.0.. => 4,
+        12.0.. => 3,
+        _ => 2,
+    }
+}
+
+/// The theme's colours as built in, or from a file of its name in `SIGHT_SCHEMES`, to look at them before they are.
+fn scheme_of(theme: &str) -> ColorScheme {
+    match std::env::var("SIGHT_SCHEMES") {
+        Ok(folder) => {
+            let text = std::fs::read_to_string(std::path::Path::new(&folder).join(format!("{theme}.toml"))).unwrap();
+            toml::from_str(&text).unwrap()
+        }
+        Err(_) => themes::bundled(theme).unwrap(),
+    }
+}
 
 /// Prints how each theme's own colours stand to each other, before anything is drawn.
 #[test]
@@ -330,7 +347,7 @@ fn palette_report() {
     for (name, a, b, least) in pairs {
         let mut found: Vec<(f64, &str)> = themes::names()
             .map(|theme| {
-                let scheme = themes::bundled(theme).unwrap();
+                let scheme = scheme_of(theme);
                 (crate::cli::contrast(a(&scheme), b(&scheme)), theme)
             })
             .collect();
@@ -341,7 +358,8 @@ fn palette_report() {
 }
 
 /// Prints the worst look at each part by theme, saves every measure as `sight.csv` and the pilots' pictures, in
-/// `SIGHT_DIR` or `target/sight`. `SIGHT_THEMES` names other themes than all, `SIGHT_CELLS` other cell widths than 16.
+/// `SIGHT_DIR` or `target/sight`. `SIGHT_THEMES` names other themes than all, `SIGHT_CELLS` other cell widths than 16,
+/// `SIGHT_SCHEMES` a folder of theme files to measure in place of the built-in ones.
 #[test]
 #[ignore = "a measurement, not a check"]
 fn sight_report() {

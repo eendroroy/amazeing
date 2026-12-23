@@ -12,6 +12,10 @@ pub(super) struct Scene<'a> {
     pub(super) centres: &'a [Point],
     pub(super) thin: Option<&'a Thin>,
     pub(super) scheme: &'a ColorScheme,
+    pub(super) dress: &'a Dress,
+    /// How much of the snake and the mouse to draw, and the pixels in a point.
+    pub(super) detail: Detail,
+    pub(super) density: f32,
     pub(super) run: &'a Run,
     pub(super) glide: Option<&'a Glide>,
     /// How strongly Beacon's halo shows on each cell.
@@ -59,9 +63,11 @@ impl Scene<'_> {
         match self.marks[index] {
             // Thin walls leave everything but the passages to the background.
             _ if self.thin.is_some() && !self.passage(index) => color(self.scheme.color_bg),
-            // Unmarked open ground shows its terrain, as does ground under a gliding snake.
+            // Unmarked open ground shows its terrain, as does ground under a gliding snake or mouse.
             None | Some(Mark::Open) if cell == OPEN => self.ground(row, col),
-            Some(Mark::SnakeHead | Mark::SnakeBody(_) | Mark::Food(_)) if cell == OPEN && self.glide.is_some() => {
+            Some(Mark::SnakeHead | Mark::Mouse | Mark::SnakeBody(_) | Mark::Food(_))
+                if cell == OPEN && self.glide.is_some() =>
+            {
                 self.ground(row, col)
             }
             // A run's mark on mud or water lets the ground show through.
@@ -560,6 +566,7 @@ mod tests {
         polygons: Vec<Vec<Point>>,
         centres: Vec<Point>,
         scheme: ColorScheme,
+        dress: Dress,
         run: Run,
         halo: Vec<f32>,
     }
@@ -573,6 +580,7 @@ mod tests {
                 centres: polygons.iter().map(|polygon| centre(polygon)).collect(),
                 polygons,
                 scheme: ColorScheme::default(),
+                dress: Dress::new(&ColorScheme::default()),
                 run: Run::new(5),
                 halo: vec![0.0; 5],
                 maze,
@@ -595,6 +603,9 @@ mod tests {
                 centres: &self.centres,
                 thin: None,
                 scheme: &self.scheme,
+                dress: &self.dress,
+                detail: Detail::Full,
+                density: 1.0,
                 run: &self.run,
                 glide: None,
                 halo: &self.halo,

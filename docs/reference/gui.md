@@ -343,6 +343,9 @@ lies. It sees the walls to its left, its right and ahead, and:
 The panel shows how many rooms it has visited and the moves and quarter turns each part took. If the goal cannot be
 reached, the mouse says so once it has seen every room it can get to, and stays there.
 
+The mouse is seen from above, its nose the way it looks, with a line around it that shows on walls, passages and route
+alike in every theme. Zoomed far out it becomes a ring around its place, with a point the way it looks.
+
 **Explore with** starts on **Auto**, the way described above, and picks others. Those go back as soon as they reach the
 goal, so their speed run is the best route they saw, which may not be the shortest; **Shortest** shows the difference
 once the run is over. Picking another puts a new mouse on the start. The app opens on **Auto** each time.

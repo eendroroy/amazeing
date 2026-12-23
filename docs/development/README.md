@@ -62,7 +62,7 @@ itself; `walker.rs` answers for whichever is shown, so that playback, keys, ligh
   canvas), `cache.rs` (the meshes and overlays kept between frames, and the only ways to drop them), `draw.rs`
   (`paint`: a scene's layers, in order), `run.rs` (what the effects remember of a run: clocks, pulses, cell fades,
   flow; no egui drawing), `run_state.rs` (the canvas's side of it), `show.rs` (a frame: input, pan, zoom, swipes, strokes),
-  `snake.rs`, `rim.rs` (the line that keeps the snake, mouse and food clear of any ground, and how much detail their
+  `snake.rs`, `mouse.rs`, `rim.rs` (the line that keeps the snake, mouse and food clear of any ground, and how much detail their
   size has room for), `pins.rs`, `paint.rs` (colours and mesh pieces), `bench.rs` (frames without a window, for the
   benchmarks) and `tests.rs`.
 - `session/`: `mod.rs` (state and queries), `build.rs`, `solve.rs`, `run.rs` (a watched run over time), `edit.rs`
@@ -134,7 +134,8 @@ cargo cov                      # lines must stay at 90% or more
 - `src/gui/sight.rs` measures how well the snake, the mouse and the food stand out. It draws fixed moments of play
   without a window, compares the outline of each part with the ground beside it, and saves pictures of six themes.
   `cargo test --lib sight_report -- --ignored --nocapture` covers every theme and writes `target/sight/`; pick others
-  with `SIGHT_DIR`, `SIGHT_THEMES` and `SIGHT_CELLS` (cell widths in pixels). `palette_report` compares the colours alone.
+  with `SIGHT_DIR`, `SIGHT_THEMES`, `SIGHT_CELLS` (cell widths in pixels) and `SIGHT_SCHEMES` (a folder of theme files to
+  use in place of the built-in ones). `palette_report` compares the colours alone.
 
 ### Coverage
 

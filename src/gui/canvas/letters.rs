@@ -35,7 +35,7 @@ impl Scene<'_> {
     pub(super) fn paper(&self, index: usize) -> Color32 {
         let background = color(self.scheme.color_bg);
         match self.marks[index] {
-            None | Some(Mark::Open | Mark::Block | Mark::SnakeHead) => background,
+            None | Some(Mark::Open | Mark::Block | Mark::Mouse) => background,
             Some(mark @ (Mark::Source | Mark::Destination | Mark::Path)) => fill(self.scheme, OPEN, Some(mark)),
             Some(mark) => mix(background, fill(self.scheme, OPEN, Some(mark)), TINT),
         }

@@ -14,6 +14,7 @@ impl Canvas {
     pub(in crate::gui) fn set_scheme(&mut self, scheme: &ColorScheme) {
         self.run.clear_transitions();
         self.scheme = scheme.clone();
+        self.dress = Dress::new(scheme);
         self.repaint_all();
         self.cache.walls_changed();
     }

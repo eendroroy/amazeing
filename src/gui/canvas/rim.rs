@@ -3,12 +3,13 @@
 use super::*;
 
 /// The least contrast that makes an edge stand out, as WCAG asks of shapes.
-const EDGE: f64 = 3.0;
+pub(super) const EDGE: f64 = 3.0;
 
 /// Who walks the maze, and so which colours lie around them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Walker {
     Mouse,
+    #[cfg_attr(not(test), expect(dead_code, reason = "the snake takes it up next"))]
     Snake,
 }
 
@@ -43,14 +44,16 @@ impl Detail {
         }
     }
 
-    /// The width of one line of a rim, in physical pixels.
-    const fn line(self) -> f32 {
+    /// The width of a rim's inner line, in physical pixels: it has ground, or an outer line, on one side and the fill
+    /// on the other, so it needs a pixel that neither blends with. The outer line only has to meet the ground.
+    const fn inner(self) -> f32 {
         match self {
-            Self::Full => 2.0,
-            Self::Plain | Self::Locator => 1.5,
-            Self::Bold => 1.0,
+            Self::Full | Self::Plain => 2.0,
+            Self::Bold | Self::Locator => 1.25,
         }
     }
+
+    const OUTER: f32 = 1.0;
 }
 
 /// Lines around a shape, the innermost first.
@@ -118,9 +121,24 @@ impl Rim {
     /// Each line with how far it reaches beyond the shape, in points, the outermost first: drawn in this order under
     /// the shape, they lie around it.
     pub(super) fn lines(&self, detail: Detail, density: f32) -> impl Iterator<Item = (f32, Color32)> + '_ {
-        let line = detail.line() / density;
-        let reach = move |(at, &colour): (usize, &Color32)| ((at + 1) as f32 * line, colour);
+        let reach =
+            move |(at, &colour): (usize, &Color32)| ((detail.inner() + at as f32 * Detail::OUTER) / density, colour);
         self.0.iter().enumerate().rev().map(reach)
+    }
+}
+
+/// The lines that suit a scheme, worked out once when it is chosen.
+pub(super) struct Dress {
+    /// Around the mouse's coat and tail.
+    pub(super) mouse: Rim,
+}
+
+impl Dress {
+    pub(super) fn new(scheme: &ColorScheme) -> Self {
+        let mouse = [scheme.color_mouse_coat, scheme.color_mouse_tail].map(color);
+        Self {
+            mouse: Rim::around(&mouse, &grounds(Walker::Mouse, scheme), scheme),
+        }
     }
 }
 
@@ -221,7 +239,7 @@ mod tests {
     fn lines_go_from_the_outermost_in() {
         let rim = Rim(vec![Color32::BLACK, Color32::WHITE]);
         let lines: Vec<_> = rim.lines(Detail::Full, 2.0).collect();
-        assert_eq!(lines, [(2.0, Color32::WHITE), (1.0, Color32::BLACK)]);
+        assert_eq!(lines, [(1.5, Color32::WHITE), (1.0, Color32::BLACK)]);
     }
 
     #[test]

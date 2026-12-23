@@ -23,9 +23,9 @@ mod draw;
 mod layout;
 mod letters;
 mod marks;
+mod mouse;
 mod paint;
 mod pins;
-#[cfg_attr(not(test), expect(dead_code, reason = "the walkers take it up next"))]
 mod rim;
 mod run;
 mod run_state;
@@ -40,6 +40,7 @@ mod tests;
 use cache::{Bars, MeshCache, Painted, Span};
 pub(super) use paint::contrast;
 use paint::*;
+use rim::{Detail, Dress, ink};
 use run::Run;
 use scene::{Scene, on_screen};
 #[cfg(test)]
@@ -156,6 +157,11 @@ pub(super) struct Canvas {
     /// Where the current paint stroke was last seen.
     stroke: Option<Pos2>,
     scheme: ColorScheme,
+    /// The lines around the snake, the mouse and the food in this scheme.
+    dress: Dress,
+    /// How much of them the cells had room for when last drawn, and the pixels in a point then.
+    detail: Option<Detail>,
+    density: f32,
     hit_grid: HitGrid,
     view: Viewport,
     /// Keeps the maze fitted to the window until the user pans or zooms.
@@ -241,6 +247,9 @@ impl Canvas {
             marks,
             stroke: None,
             scheme: scheme.clone(),
+            dress: Dress::new(scheme),
+            detail: None,
+            density: 1.0,
             size: vec2(width as f32, height as f32),
             polygons,
             shapes,
@@ -274,6 +283,9 @@ impl Canvas {
             centres: &self.centres,
             thin: self.thin.as_ref(),
             scheme: &self.scheme,
+            dress: &self.dress,
+            detail: self.detail.unwrap_or(Detail::Full),
+            density: self.density,
             run: &self.run,
             glide: self.glide.as_ref(),
             halo: &self.halo.0,

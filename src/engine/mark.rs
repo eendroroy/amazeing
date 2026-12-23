@@ -20,6 +20,8 @@ pub(crate) enum Mark {
     /// A cell a landmark has measured, from 0 (nearest) to 255 (farthest).
     Measured(u8),
     SnakeHead,
+    /// Where the mouse of the Mouse tab is.
+    Mouse,
     /// A cell of the snake's body, from 0 (the head's colour) to 255 (the body's).
     SnakeBody(u8),
     /// Food for the snake; false when no route reaches it.

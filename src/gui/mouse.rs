@@ -289,7 +289,7 @@ impl Run {
         for &goal in &rooms.goals {
             put(Some(rooms.cell(goal)), Mark::Destination);
         }
-        put(Some(rooms.cell(mouse.at())), Mark::SnakeHead);
+        put(Some(rooms.cell(mouse.at())), Mark::Mouse);
         marks
     }
 }
@@ -445,7 +445,7 @@ impl App {
         // Something else redrew the maze, as a new theme or an export does: the mouse comes back.
         let wiped = self
             .mouse_node()
-            .is_some_and(|node| session.canvas.mark_of(node) != Some(Mark::SnakeHead));
+            .is_some_and(|node| session.canvas.mark_of(node) != Some(Mark::Mouse));
         if changed {
             self.reset_mouse();
         } else if wiped {
@@ -923,7 +923,7 @@ mod tests {
             Path::new(&app.library.folder).join("contest_16x16_4.txt").display().to_string()
         );
         assert!(app.session().unsaved() && app.session().path().is_none());
-        assert_eq!((marked(&app, Mark::SnakeHead), marked(&app, Mark::Destination)), (1, 4));
+        assert_eq!((marked(&app, Mark::Mouse), marked(&app, Mark::Destination)), (1, 4));
         assert!(marked(&app, Mark::Unseen) > 400, "it knows its own room only");
         let cells = app.session().canvas.maze().data.clone();
         app.tick_mouse(&ctx, 0.0);
@@ -1100,7 +1100,7 @@ mod tests {
         // A new theme redraws the maze without marks; the mouse and all it knows come back.
         app.session_mut().canvas.reset_colors();
         app.tick_mouse(&egui::Context::default(), 1.0);
-        assert_eq!(marked(&app, Mark::SnakeHead), 1);
+        assert_eq!(marked(&app, Mark::Mouse), 1);
         assert!(marked(&app, Mark::Unseen) > 0);
     }
 
@@ -1124,7 +1124,7 @@ mod tests {
         app.enter_tab();
         app.tick_mouse(&ctx, 51.0);
         assert_eq!(app.mouse.history.len(), taken, "it goes on where it was");
-        assert_eq!((marked(&app, Mark::SnakeHead), marked(&app, Mark::SnakeBody(255))), (1, 0));
+        assert_eq!((marked(&app, Mark::Mouse), marked(&app, Mark::SnakeBody(255))), (1, 0));
         // A new maze forgets it.
         app.show_contest_maze(16, 5);
         assert!(app.mouse.history.is_empty() && !app.mouse_started());

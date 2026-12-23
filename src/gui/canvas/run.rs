@@ -18,7 +18,7 @@ impl Tints {
         Self {
             reveal: f32::from(along.reveal && mark.is_none()),
             backtrack: f32::from(along.backtrack && matches!(mark, Some(Mark::Open | Mark::Traversed))),
-            trail: if along.trail && mark != Some(Mark::SnakeHead) {
+            trail: if along.trail && !matches!(mark, Some(Mark::SnakeHead | Mark::Mouse)) {
                 effects::trail_fraction(age)
             } else {
                 0.0
@@ -211,12 +211,12 @@ impl Run {
 
     /// Notes the mark of the cell `index`, its middle at `centre`, changing from `old` to `new`.
     pub(super) fn note_change(&mut self, index: usize, centre: Point, old: Option<Mark>, new: Option<Mark>) {
-        // The snake's head reaches cells as a search does, for the same effects, but ripples start from its food. The mouse,
-        // which shares its mark, starts its own.
-        let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_) | Mark::SnakeHead));
+        // The snake's head reaches cells as a search does, for the same effects, but ripples start from its food. The mouse
+        // starts its own.
+        let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_) | Mark::SnakeHead | Mark::Mouse));
         if visiting(new) && !visiting(old) {
             self.reach(index);
-            if !matches!(new, Some(Mark::SnakeHead)) {
+            if !matches!(new, Some(Mark::SnakeHead | Mark::Mouse)) {
                 self.ripple(centre);
             }
         }

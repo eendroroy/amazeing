@@ -35,7 +35,7 @@ impl Scene<'_> {
         let layer = |mark: &Option<Mark>| match mark {
             Some(Mark::SnakeBody(_)) if !gliding => Some(0),
             Some(Mark::Food(_)) if !gliding => Some(1),
-            Some(Mark::SnakeHead) if !gliding => Some(2),
+            Some(Mark::SnakeHead | Mark::Mouse) if !gliding => Some(2),
             _ => None,
         };
         let mut cells: Vec<(usize, u8)> = (self.marks.iter().enumerate())
@@ -83,6 +83,14 @@ impl Scene<'_> {
         let jump = size * JUMP;
         let centre = |node: &Node| self.part_at(node);
         let points = self.glide_points(glide);
+        if let Some(look) = glide.look {
+            // A mouse walks alone.
+            return points
+                .first()
+                .copied()
+                .flatten()
+                .map_or(vec![], |(middle, _)| self.mouse_parts(middle, look));
+        }
         let mut parts = self.food_parts();
         let last = glide.body.len().saturating_sub(1).max(1) as f32;
         let (head, body, tail) =
@@ -122,11 +130,6 @@ impl Scene<'_> {
         // The head a little bigger, over the body, with eyes looking where it goes.
         let Some(Some((front, _))) = points.first() else { return parts };
         let r = size * 0.48;
-        if let Some(look) = glide.look {
-            // Larger than its cell, to be found on a maze of many rooms.
-            parts.extend(self.mouse_parts(*front, look, r * 1.25));
-            return parts;
-        }
         parts.push((Part::Head, Shape::circle_filled(*front, r, colour(0.0))));
         let toward = glide
             .body
@@ -204,32 +207,6 @@ impl Scene<'_> {
         parts
     }
 
-    /// A mouse from above, looking `toward`: a tail, two round ears, a nose and eyes on a body of radius `r`.
-    fn mouse_parts(&self, front: Pos2, toward: Vec2, r: f32) -> Parts {
-        let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
-        let coat = color(self.scheme.color_mouse_coat);
-        let pink = color(self.scheme.color_mouse_accent);
-        let tail = [front - ahead * r * 0.6, front - ahead * r * 1.9];
-        // Narrowing to the nose.
-        let shoulders = [front + side * r * 0.72, front - side * r * 0.72, front + ahead * r * 1.25];
-        let mut parts = vec![
-            (Part::Tail, Shape::line_segment(tail, Stroke::new(r * 0.16, color(self.scheme.color_mouse_tail)))),
-            (Part::Coat, Shape::circle_filled(front - ahead * r * 0.1, r * 0.75, coat)),
-            (Part::Coat, Shape::convex_polygon(shoulders.to_vec(), coat, Stroke::NONE)),
-            (Part::Accent, Shape::circle_filled(front + ahead * r * 1.2, r * 0.15, pink)),
-        ];
-        for ear in [-1.0, 1.0] {
-            let at = front + ahead * r * 0.1 + side * ear * r * 0.72;
-            parts.push((Part::Coat, Shape::circle_filled(at, r * 0.42, coat)));
-            parts.push((Part::Accent, Shape::circle_filled(at, r * 0.26, pink)));
-        }
-        for eye in [-1.0, 1.0] {
-            let at = front + ahead * r * 0.62 + side * eye * r * 0.24;
-            parts.push((Part::Eyes, Shape::circle_filled(at, r * 0.12, color(self.scheme.color_bg))));
-        }
-        parts
-    }
-
     /// Two eyes on a head of radius `r`, looking `toward`.
     fn eye_parts(&self, front: Pos2, toward: Vec2, r: f32) -> Parts {
         let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
@@ -248,7 +225,9 @@ impl Canvas {
         self.glide = glide;
         if changed {
             let snake = (self.marks.iter().enumerate())
-                .filter(|(_, mark)| matches!(mark, Some(Mark::SnakeHead | Mark::SnakeBody(_) | Mark::Food(_))))
+                .filter(|(_, mark)| {
+                    matches!(mark, Some(Mark::SnakeHead | Mark::Mouse | Mark::SnakeBody(_) | Mark::Food(_)))
+                })
                 .map(|(index, _)| index)
                 .collect::<Vec<_>>();
             self.repaint(snake);

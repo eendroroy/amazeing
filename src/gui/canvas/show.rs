@@ -54,6 +54,8 @@ impl Canvas {
         }
 
         let (touching, swiped) = self.navigate(ui, &response, area, fitted.scale, options);
+        self.density = ui.ctx().pixels_per_point();
+        self.detail = Some(Detail::of(self.cell_size * self.view.scale * self.density, self.detail));
         let pointer = response.hover_pos();
         let painter = ui.painter_at(area);
         if options.light.is_some() {
