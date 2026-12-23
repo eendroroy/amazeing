@@ -63,7 +63,7 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 | ID | Rule |
 |---|---|
 | UI-D1 | Menu bar across the top. Left: **File**, **Edit**, a separator, the title (`Untitled` or the file name, with `(unsaved)`), hovering it shows the full path. Right, from the edge inward: the language button, **?**, **Fit**, **View** (pressed while the view panel shows), **Maze code**. |
-| UI-D2 | Tool row under it, from the window's left edge: the Build/Solve tabs as a segmented control, then, pushed to the right end, the tool groups (ends, then drawing tools on Build). |
+| UI-D2 | Tool row under it, from the window's left edge: the Build, Solve, Snake and Mouse tabs as a segmented control, then, pushed to the right end, the tool groups (ends, then drawing tools on Build). On Snake the food buttons stand there instead ([5.2a](#52a-snake-tab)); on Mouse nothing does, and the row keeps its height. |
 | UI-D3 | Side panel at the left, 220 wide to start, resizable by dragging its edge except while recording. It scrolls; the video settings, when the recorder is on, sit at its foot outside the scroll. |
 | UI-D4 | View panel at the right, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |
 | UI-D5 | Bottom bar from the window's left edge: the tab's main buttons in a column at the left, a separator, then the playback row over the status row. |
@@ -88,7 +88,7 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 │ ●  ⏸  ⏮  ⏭  ⟲  ───●── 100   │  playback row (drawn icons), 36 tall
 │ hexagon 53 × 29        31%  │  status row
 ├─────────────────────────────┤
-│ [Build|Solve|View] Settings │  sheet: tabs and the settings toggle
+│ [Build|…|View]    Settings  │  sheet: five tabs and the settings toggle
 │ [   Generate    ] [ Watch ] │  main buttons, under the thumb
 └─────────────────────────────┘
 ```
@@ -99,8 +99,8 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 | UI-M2 | Tool row: Start and Goal, then one drawing tool (the one in hand, or the last used) with a painted ▼ button listing the others in a pop-up. The row never wraps. |
 | UI-M3 | Playback row is one line, exactly 36 tall whatever it holds ([UI-R4](#9-recording)). Icons are painted; the speed slider takes the rest of the width, showing its value only when at least 124 points are left. |
 | UI-M4 | Status row shows a new hint for 4 seconds, or a run's message, before the usual pieces return. |
-| UI-M5 | Sheet at the bottom: Build / Solve / View tabs and a **Settings** toggle, then the tab's main buttons. |
-| UI-M6 | Settings start folded. Open, they float over the lower 60% of the canvas with a 60-alpha black veil over the rest; the canvas does not shrink. A tap or drag on the veil folds them. Starting a run folds them. |
+| UI-M5 | Sheet at the bottom: Build / Solve / Snake / Mouse / View tabs and a **Settings** toggle, then the tab's main buttons. The toggle takes the room it needs first and the tabs share the rest, so none covers it at 360 wide. |
+| UI-M6 | Settings start folded. Open, they float over the lower 60% of the canvas with a 60-alpha black veil over the rest; the canvas does not shrink. A tap or drag on the veil folds them. Starting a run, the snake or the mouse folds them. |
 | UI-M7 | With the canvas folded open, it fills at least 60% of the screen's height at 375 × 812. |
 | UI-M8 | The View tab shows the view panel's sections in the overlay; `V` and Menu ▸ View settings switch to it. |
 
@@ -250,13 +250,25 @@ colour to the tail colour; food is round pieces with a shine.
 ### 5.2b Mouse tab
 
 What the mouse does, in a sentence · the maze's size in rooms, or why the mouse cannot run it · **New contest maze**, its
-size (16 × 16 or 32 × 32), **Open map…** (not in a browser) · **Explore with**, a list of six with **Auto** first · what the mouse is doing,
-rooms visited, and moves and turns of Exploring, Going back and Speed run, with **Shortest** below once it has finished · **Only what the mouse knows**, **Best route so far** · **Contest rules**: how
-many the maze keeps; folded, each with a tick · **Maps** (not in a browser): **Folder**, a button with
-its name that opens a folder picker, **Filter by name**, a list that scrolls. Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tool row's right end is empty, a click on
-the maze does nothing, and the View panel offers what it does on Snake. The tab opens whatever the maze, except while a
-build is watched. The mouse is drawn from above, a little larger than a cell, gliding through the openings and turning on
-the spot.
+size (16 × 16 or 32 × 32), **Open map…** (not in a browser) · **Explore with**, its label above a list of six: **Auto**
+first and chosen at the start, then five named as on Solve, each with a tooltip · what the mouse is doing, or how it
+ended · rooms visited, and moves and turns of Exploring, Going back and Speed run, with **Shortest** below once it has
+finished · **Only what the mouse knows**, **Best route so far** · **Contest rules**: how many the maze keeps; folded,
+each with a tick · **Maps** (not in a browser): **Folder**, a button with the folder's name that opens a folder picker,
+**Filter by name**, a list that scrolls.
+
+Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tool row's right end is empty, a click on the maze
+does nothing, and the View panel offers what it does on Snake. The tab opens whatever the maze, except while a build is
+watched. The start and goal rooms are coloured in place of the pins. The mouse is drawn from above in the snake head's
+colour, a little larger than a cell, gliding through the openings and turning on the spot.
+
+| Ending | Text |
+|---|---|
+| After the speed run | Finished |
+| Every room it can reach is seen, no goal among them | No way to the goal |
+| A wall follower is back where it was, facing the same way | Going round in circles |
+| `random-mouse` is out of patience | Gave up after N moves |
+| **Stop** | Stopped |
 
 ### 5.3 View panel or View tab
 

@@ -98,7 +98,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-EDT-1 | On Build, the tools **Open**, **Wall**, **Mud**, **Water** and **Erase** paint cells by click or drag. | Must | T |
-| FR-EDT-2 | **Start** and **Goal** pick the ends on every tab. `Shift`+click with **Start** sets the goal. | Must | T |
+| FR-EDT-2 | **Start** and **Goal** pick the ends on Build and Solve; Snake and Mouse start where the maze says (FR-SNK-1, FR-MMS-4). `Shift`+click with **Start** sets the goal. | Must | T |
 | FR-EDT-3 | Each tool has a key: `S`, `G`, `O`, `W`, `M`, `A`, `E`. | Should | T |
 | FR-EDT-4 | **Undo** and **Redo** go through strokes one at a time. | Must | T |
 | FR-EDT-5 | A start or goal that is walled over is removed. | Must | T |
@@ -245,14 +245,14 @@ line tool and a Rust library.
 | FR-MMS-1 | A **Mouse** tab, after Snake, puts a mouse on the start of a flat square maze laid out in rooms; for any other it says why and offers a map or a contest maze. It opens on any maze, except while a build is watched. | Should | T |
 | FR-MMS-2 | The mouse knows the maze's size and the goal, and sees the walls left, right and ahead of it only; it never goes through a side it has not seen. A step is a move to the next room or a quarter turn. | Must | T |
 | FR-MMS-3 | On **Start** it explores to the goal, goes back to the start, and runs the shortest route through the sides it has seen, with the fewest turns of those as short. With **Auto** it explores on after the goal until no unseen wall could make the route shorter, so that is the shortest route of the maze. Where no goal can be reached it says so and stays. | Must | T |
-| FR-MMS-4 | The start and goals are those the map marks, or the bottom left room and the middle ones. | Must | T |
+| FR-MMS-4 | The start and goals are those the map marks, or the bottom left room and the middle ones. Their rooms are coloured as start and goal; the pins of Solve are hidden. | Must | T |
 | FR-MMS-5 | **Only what the mouse knows** draws unseen sides of rooms in a colour of their own; **Best route so far** draws the shortest route known; rooms visited are marked. Moves and turns of each part and rooms visited are counted. | Should | T |
 | FR-MMS-6 | Pause, Back, Step, Reset and the speed slider (default 20 steps a second) work as on Snake (FR-SNK-6); **Stop** ends the run. A new maze resets the mouse; the tab's settings stay. | Should | T |
 | FR-MMS-7 | **New contest maze** makes a maze of 16 × 16 or 32 × 32 rooms, the same for a seed, that keeps every contest rule: all rooms reached, three walls at the start, one way into the goal, a goal of two by two rooms open inside, a wall at every other post, and no way to the goal by following a wall. | Should | T |
 | FR-MMS-8 | **Contest rules** says which of those the maze shown keeps. | Could | T |
 | FR-MMS-9 | On the desktop, **Maps** lists the micromouse maps of a folder and of the folders in it, narrowed by name; the folder is picked in a dialog and remembered. Nothing is fetched from the network. | Should | T |
-| FR-MMS-10 | With **Record** on, Start begins the recording and it ends after the run; the video is offered as `mouse <method> <rows>x<cols>`, in rooms. | Should | T |
-| FR-MMS-11 | **Explore with** picks how it explores: **Auto** (default, first in the list: `flood-fill` that explores on, FR-MMS-3), `flood-fill`, `tremaux`, `wall-follower`, `left-wall-follower` or `random-mouse`, the same walk each time in the same maze. Another one puts a new mouse on the start. A wall follower that comes to a room the way it came before stops and says it goes in circles; `random-mouse` gives up after 100 moves for each room. Once the run is done, the moves of the maze's shortest route show beside its own. | Should | T |
+| FR-MMS-10 | With **Record** on, Start begins the recording and it ends after the run, however that ends; the video is offered as `mouse <way> <rows>x<cols>`, in rooms, the way being `auto` or a solver's name. | Should | T |
+| FR-MMS-11 | **Explore with** picks how it explores: **Auto** (default, first in the list: `flood-fill` that explores on, FR-MMS-3), `flood-fill`, `tremaux`, `wall-follower`, `left-wall-follower` or `random-mouse`, the same walk each time in the same maze. Another one puts a new mouse on the start; a new maze keeps the way picked, and the app starts on **Auto**. A wall follower that comes to a room the way it came before stops and says it goes in circles; `random-mouse` gives up after 100 moves for each room. Once the run is done, the moves of the maze's shortest route show beside its own. | Should | T |
 
 ## 4. Non-functional requirements
 
@@ -273,7 +273,7 @@ line tool and a Rust library.
 | NFR-13 | **Robust**: a damaged or hand-edited maze file, maze code or preset is refused with a message, or opens, draws and solves; none ends the program. Seeded tests open thousands of mangled inputs on every shape. | Must | T |
 | NFR-14 | **Large mazes**: at 1000×1000 cells, a canvas frame after a pan, generation and a solve stay within the budgets in `benches/bench-config.toml`; the canvas draws only the cells in sight, and GIF frames hold only what changed. | Should | T |
 | NFR-15 | **Accessible**: Tab reaches every control in reading order with a focus ring of at least 3:1 in every theme; the canvas and the status row are labelled for screen readers through AccessKit, and run results and errors are announced. | Should | T |
-| NFR-16 | **Localized**: the window shows in English, Bangla, Chittagonian or Sylheti, one file each in `assets/language/`; a key a language lacks shows in English. Numbers in text, the status row, statistics, the Play and Snake panels, sliders and number fields use the language's own digits, and number fields read them back; the seed and maze codes keep ASCII digits. | Should | T |
+| NFR-16 | **Localized**: the window shows in English, Bangla, Chittagonian or Sylheti, one file each in `assets/language/`; a key a language lacks shows in English. Numbers in text, the status row, statistics, the Play, Snake and Mouse panels, sliders and number fields use the language's own digits, and number fields read them back; the seed and maze codes keep ASCII digits. | Should | T |
 | NFR-17 | **Light in the browser**: the published browser build is made with the `web-release` profile and `wasm-opt`, which keep it near 3.3 MB gzipped with frames on a 500×500 maze no slower than the `release` build; [Browser version](../web.md#size-and-speed) records the numbers. | Should | M |
 
 ## 5. Traceability

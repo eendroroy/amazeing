@@ -33,7 +33,7 @@ everything else is internal.
 |---|---|
 | `src/maze/` | The library: `Maze`, nodes and neighbours, every generator and solver, layouts (circular, Voronoi, Penrose, tilings), loops and braiding (`cycles.rs`), terrain, and the project's own `Random` |
 | `src/maze/generator/`, `src/maze/solver/` | Algorithms by family; each public `foo` comes from the `forms!` macro and returns an `Algorithm` (`.run()`, `.traced()`, `.each(emit)`) |
-| `src/engine/` | Run logic shared by every front end: the algorithm catalog, dispatch, stepped runs, playback, stats, heatmaps |
+| `src/engine/` | Run logic shared by every front end: the algorithm catalog, dispatch, stepped runs, playback, stats, heatmaps; the walkers of the Snake and Mouse tabs (`snake.rs`, `mouse.rs`) and contest mazes (`contest.rs`) |
 | `src/geometry/` | Where each cell is drawn, as plain points, for every shape; thin walls |
 | `src/gui/` | The `eframe` app: panels, menus, canvas, races, themes, presets, settings; effects in `lighting.rs` (the controls and how a frame is lit) and `effects.rs` (sizes and formulas, shared with GIFs) |
 | `src/app/`, `src/cli/` | The command line: arguments, colour files, completions, and the `generate`, `report` and `export` commands |
@@ -44,7 +44,7 @@ everything else is internal.
 | `src/fuzzing.rs`, `tools/fuzz/` | What the [fuzz targets](#fuzzing) run, and the targets with their seeds |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
 | `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [docs/mazes.md](mazes.md)) languages (`language/`) and their fonts (`font/`); also the theme colour rules (`rule/`) the tests and `cargo colours` read |
-| `contrib/` | Everything else, laid out as `assets/` is: large mazes (`maze/`), images and the icon (`image/`), and committed shell completions (`completions/`) |
+| `contrib/` | Everything else, laid out as `assets/` is: large mazes (`maze/`), images and the icon (`image/`), and committed shell completions (`completions/`). `contrib/mms/`, ignored by git, is where Mouse looks first for micromouse maps |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
 | `tools/xtask/` | `xtask` package, helper programs: `check-ci` (the CI checks, run locally: `cargo check-ci`), `theme-colours` (theme colour generator: `cargo colours`) and `tool` (runs an outside tool, installing it if missing) |

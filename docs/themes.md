@@ -187,7 +187,7 @@ are optional.
 | `color_water` | Water cells, and a little of every mark on them | no (`0x2f6fb0`) |
 | `color_heat_low` | Low end of the heatmap gradient | no (`0x4b2e83`) |
 | `color_heat_high` | High end of the heatmap gradient | no (`0x4fd1a5`) |
-| `color_snake_head` | The snake's head on the Snake tab | no (`0x3cd895`) |
+| `color_snake_head` | The snake's head on the Snake tab, and the mouse on the Mouse tab | no (`0x3cd895`) |
 | `color_snake_body` | The snake just behind its head; the body fades from it to the tail colour | no (`0xb4f3fe`) |
 | `color_snake_tail` | The end of the snake's tail | no (`0x0560ba`) |
 | `color_food` | Food dropped for the snake; faded when out of reach | no (`0xffa6ad`) |

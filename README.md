@@ -41,7 +41,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Export** SVG and PNG pictures and animated GIFs of solves, races and generations.
 - **Record videos**: turn on **Record** and every watched run is saved as an MP4, ready for YouTube, in HD or 4K.
 - **Micromouse mazes**: open and save the text maps of contests and the `mms` simulator, make contest mazes, and watch
-  a mouse learn one and run it.
+  a mouse learn one and run it, exploring in any of six ways.
 - **Share a maze as one line**: its maze code makes the same maze again anywhere.
 - **Share a maze as a link**: it opens in the browser, with your solver and theme.
 - **21 themes** in five groups, night, single hue, high contrast, e-ink and light, all checked for contrast,

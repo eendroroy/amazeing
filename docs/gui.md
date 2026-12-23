@@ -24,7 +24,8 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
   edge resizes or closes it. It starts closed; the app remembers whether you left it open.
 - **Playback and status** (bottom, from the window's left edge): the tab's main buttons (**Generate** and **Watch**,
-  or **Solve** and **Watch**) at the left end, then pause, **Back**, **Step**, reset, speed, how long the run has been watched and messages
+  **Solve** and **Watch**, or **Start** and **Stop**) at the left end, then pause, **Back**, **Step**, reset, speed,
+  how long the run has been watched and messages
   (each button's key is in its tooltip), ending with the hint, what the current tool will do; when the row is short
   the hint is cut, and hovering it shows it whole. The status row below gives the shape and size, the seed behind a
   generated maze, the [difficulty](algorithms.md#difficulty) of the walk between the picked ends, its dead ends and loops, then the step of a watched run or the solve's route, visited cells, cost
@@ -328,16 +329,18 @@ lies. It sees the walls to its left, its right and ahead, and:
 3. Makes a **speed run** along the shortest route there is, with the fewest turns of those as short.
 
 The panel shows how many rooms it has visited and the moves and quarter turns each part took. If the goal cannot be
-reached, the mouse says so once it has seen every room it can get to.
+reached, the mouse says so once it has seen every room it can get to, and stays there.
 
 **Explore with** starts on **Auto**, the way described above, and picks others. Those go back as soon as they reach the
-goal, so their speed run is the best route they saw, which may not be the shortest; **Shortest** shows the difference once the run is over.
+goal, so their speed run is the best route they saw, which may not be the shortest; **Shortest** shows the difference
+once the run is over. Picking another puts a new mouse on the start. The app opens on **Auto** each time.
 
 - **flood-fill** heads for the goal as **Auto** does, but does not look on for a shorter way.
 - **tremaux** takes ways it has not been, and turns back where there are none. It always finds the goal if there is a way.
 - **wall-follower** and **left-wall-follower** keep a hand on a wall. Contest mazes are made to defeat them: they end up
   **going round in circles**, and the mouse stops there.
-- **random-mouse** takes any way but back. It finds the goal in the end, or gives up after 100 moves for each room.
+- **random-mouse** takes any way but back. It finds the goal in the end, or gives up after 100 moves for each room. In
+  the same maze it always takes the same walk.
 
 The mouse needs a flat square maze laid out in rooms, which any [micromouse map](cli.md#micromouse-maps) is:
 
@@ -359,7 +362,7 @@ A map opened while on Mouse stays there; other mazes open on Solve.
 - **Start** sets the mouse going, and once it has ended starts it over; **Stop** ends the run where it is. The speed
   slider sets its steps a second (20 at first); a move to the next room and a quarter turn are a step each. Pause
   (`Space`), **Back** (`,`), **Step** (`.`) and **Reset** (`R`) work as on Snake. Leaving the tab pauses it.
-- With [Record](#record-videos) on, Start begins the video, which ends after the speed run.
+- With [Record](#record-videos) on, Start begins the video, which ends after the speed run, or where the mouse gives up.
 
 ## Animations
 
@@ -411,10 +414,11 @@ races included.
 2. Press **Watch** on **Build** or **Solve**. Recording starts at once; the run waits through the **lead-in pause**
    ("Starting in 2"), then plays. The dot pulses and the border turns solid while recording.
    On **Snake**, **Start** starts it the same way; after **Stop**, the run ends once the snake has eaten the last food.
-   On **Mouse**, **Start** starts it too, and the run ends after the speed run.
+   On **Mouse**, **Start** starts it too, and the run ends after the speed run, or where the mouse gives up.
 3. When the run ends, recording goes on through the **end pause**, then stops by itself.
-4. A save dialog opens with a name made from the run, for example `solve-astar-manhattan-square-21x21.mp4` or
-   `generate-dfs-square-31x31-seed-42.mp4`. **Cancel** throws the video away. A browser downloads it instead.
+4. A save dialog opens with a name made from the run, for example `solve-astar-manhattan-square-21x21.mp4`,
+   `generate-dfs-square-31x31-seed-42.mp4` or `mouse-auto-16x16.mp4`. **Cancel** throws the video away. A browser
+   downloads it instead.
 
 While recording:
 

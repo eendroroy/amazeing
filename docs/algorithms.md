@@ -538,6 +538,10 @@ rest is open, and updates its distances each time it finds a wall. It is slow on
 back the way they came, so their step counts in a race are not directly comparable with the searches. The fillers take
 one step for each cell they fill.
 
+`flood-fill`, `tremaux`, both wall followers and `random-mouse` are also ways to explore on the app's
+[Mouse tab](gui.md#mouse), where the mouse sees only the walls beside and ahead of it, then goes back and runs the best
+route it found.
+
 ## Heuristics
 
 A heuristic estimates the distance left to the destination. It is **safe** when it never overestimates, which the
