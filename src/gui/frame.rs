@@ -64,7 +64,7 @@ impl App {
     }
 
     /// Games move on, and the clock and stale messages are kept up to date.
-    fn tick_games(&mut self, ui: &egui::Ui) {
+    pub(super) fn tick_games(&mut self, ui: &egui::Ui) {
         self.fill_start_grid(ui.ctx());
         self.tick_play(ui.input(|i| i.time));
         let now = ui.input(|i| i.time);
@@ -141,7 +141,7 @@ impl App {
     }
 
     /// Moves a watched run and its effects on by the time since the last frame.
-    fn advance_run(&mut self, ui: &egui::Ui) {
+    pub(super) fn advance_run(&mut self, ui: &egui::Ui) {
         let options = self.forms.solve.options();
         let frozen = self.frozen();
         let shown = self.effects_shown();
@@ -291,7 +291,7 @@ impl App {
     }
 
     /// How the canvas is to show the maze this frame.
-    fn canvas_view(&self) -> canvas::View {
+    pub(super) fn canvas_view(&self) -> canvas::View {
         let (effects, light) = self.lighting();
         canvas::View {
             perimeter: self.style.show_perimeter,

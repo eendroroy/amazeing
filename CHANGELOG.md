@@ -30,6 +30,7 @@ What changed in each version of Amazeing, newest first.
 - **Pictures from the command line**: `amazeing theme-preview`, `shape-preview` and `maze-preview` now save into
   folders under `docs/assets/` unless you choose a place. To keep using your old folder, name it with `--output`.
   The files are smaller and look the same.
+- **For developers**: a new report measures how well the snake, the mouse and the food stand out in each theme.
 
 ## 0.16.0
 

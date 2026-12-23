@@ -39,6 +39,8 @@ mod requests;
 mod session;
 mod settings;
 mod share_link;
+#[cfg(test)]
+mod sight;
 mod snake;
 use play::PlayMsg;
 use snake::SnakeMsg;

@@ -29,6 +29,8 @@ mod run;
 mod run_state;
 mod scene;
 mod show;
+#[cfg(test)]
+pub(in crate::gui) mod sight;
 mod snake;
 #[cfg(test)]
 mod tests;
@@ -38,6 +40,8 @@ pub(super) use paint::contrast;
 use paint::*;
 use run::Run;
 use scene::{Scene, on_screen};
+#[cfg(test)]
+pub(in crate::gui) use snake::Part;
 
 /// Scroll distance to zoom factor.
 const SCROLL_ZOOM: f32 = 0.002;

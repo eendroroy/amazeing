@@ -130,6 +130,10 @@ cargo cov                      # lines must stay at 90% or more
 - `src/gui/frames/` runs whole frames of the app without a window, so panels, menus and the canvas are tested
   like everything else. `mod.rs` holds the harness (`Window_`, `app`, `solved`); tests sit by topic in `access`,
   `drawing`, `ends`, `floors`, `forms`, `motion`, `phone` and `runs`.
+- `src/gui/sight.rs` measures how well the snake, the mouse and the food stand out. It draws fixed moments of play
+  without a window, compares the outline of each part with the ground beside it, and saves pictures of six themes.
+  `cargo test --lib sight_report -- --ignored --nocapture` covers every theme and writes `target/sight/`; pick others
+  with `SIGHT_DIR`, `SIGHT_THEMES` and `SIGHT_CELLS` (cell widths in pixels). `palette_report` compares the colours alone.
 
 ### Coverage
 

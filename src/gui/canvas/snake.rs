@@ -6,6 +6,24 @@ use crate::util::edges;
 /// Parts further apart than this many cells jump rather than slide.
 const JUMP: f32 = 1.6;
 
+/// A part of what walks the maze that the eye has to find.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(in crate::gui) enum Part {
+    Food,
+    Body,
+    Head,
+    /// The mouse's body and ears.
+    Coat,
+    /// The insides of the mouse's ears, and its nose.
+    Accent,
+    /// The mouse's.
+    Tail,
+    Eyes,
+}
+
+/// Shapes by the part they show, the last on top.
+pub(super) type Parts = Vec<(Part, Shape)>;
+
 impl Scene<'_> {
     /// The snake and its food a point bigger than their cells, drawn over their neighbours: the body, then the food,
     /// then the head on top; each from its cell as drawn, so the effects still show.
@@ -52,7 +70,7 @@ impl Scene<'_> {
             painter.add(Shape::convex_polygon(moved, cell[0].color, egui::Stroke::NONE));
         }
         if let Some(glide) = self.glide {
-            self.draw_glide(painter, glide);
+            painter.extend(self.glide_parts(glide).into_iter().map(|(_, shape)| shape));
         }
     }
 
@@ -60,12 +78,12 @@ impl Scene<'_> {
     /// where it was to where it is, and the body bends only at the cells it passes through, so it never cuts a
     /// corner or wobbles. The head's colour turns to the body's along it, thinning to the tail; parts that jump,
     /// across a wrapped edge or a shortcut, do not slide.
-    pub(super) fn draw_glide(&self, painter: &egui::Painter, glide: &Glide) {
+    pub(super) fn glide_parts(&self, glide: &Glide) -> Parts {
         let size = self.cell_size * self.view.scale;
         let jump = size * JUMP;
         let centre = |node: &Node| self.part_at(node);
         let points = self.glide_points(glide);
-        self.draw_food(painter);
+        let mut parts = self.food_parts();
         let last = glide.body.len().saturating_sub(1).max(1) as f32;
         let (head, body, tail) =
             (self.scheme.color_snake_head, self.scheme.color_snake_body, self.scheme.color_snake_tail);
@@ -82,7 +100,7 @@ impl Scene<'_> {
         let mut tube = Mesh::default();
         for at in (0..points.len()).rev() {
             let Some((a, ua)) = points[at] else { continue };
-            painter.circle_filled(a, radius(ua), colour(ua));
+            parts.push((Part::Body, Shape::circle_filled(a, radius(ua), colour(ua))));
             let Some((b, ub)) = points.get(at + 1).copied().flatten() else {
                 continue;
             };
@@ -100,16 +118,16 @@ impl Scene<'_> {
             tube.add_triangle(base, base + 1, base + 2);
             tube.add_triangle(base, base + 2, base + 3);
         }
-        painter.add(Shape::mesh(tube));
+        parts.push((Part::Body, Shape::mesh(tube)));
         // The head a little bigger, over the body, with eyes looking where it goes.
-        let Some(Some((front, _))) = points.first() else { return };
+        let Some(Some((front, _))) = points.first() else { return parts };
         let r = size * 0.48;
         if let Some(look) = glide.look {
             // Larger than its cell, to be found on a maze of many rooms.
-            self.draw_mouse(painter, *front, look, r * 1.25);
-            return;
+            parts.extend(self.mouse_parts(*front, look, r * 1.25));
+            return parts;
         }
-        painter.circle_filled(*front, r, colour(0.0));
+        parts.push((Part::Head, Shape::circle_filled(*front, r, colour(0.0))));
         let toward = glide
             .body
             .first()
@@ -120,8 +138,21 @@ impl Scene<'_> {
             .or_else(|| points.get(1).copied().flatten().map(|(next, _)| *front - next))
             .filter(|step| step.length() > f32::EPSILON);
         if let Some(toward) = toward {
-            self.draw_eyes(painter, *front, toward, r);
+            parts.extend(self.eye_parts(*front, toward, r));
         }
+        parts
+    }
+
+    /// Where the last piece of the body is on screen.
+    #[cfg(test)]
+    pub(super) fn glide_tip(&self, glide: &Glide) -> Option<Pos2> {
+        Some(
+            self.glide_points(glide)
+                .into_iter()
+                .flatten()
+                .max_by(|a, b| a.1.total_cmp(&b.1))?
+                .0,
+        )
     }
 
     /// Where a body part's cell is on screen.
@@ -158,50 +189,55 @@ impl Scene<'_> {
     }
 
     /// The food as round pieces, with a shine, out-of-reach food faded as on its cell.
-    fn draw_food(&self, painter: &egui::Painter) {
+    fn food_parts(&self) -> Parts {
         let size = self.cell_size * self.view.scale;
+        let mut parts = vec![];
         for (index, mark) in self.marks.iter().enumerate() {
             let Some(mark @ Mark::Food(_)) = *mark else { continue };
             let Some(&at) = self.centres.get(index) else { continue };
             let (at, r) = (self.to_screen(at), size * 0.52);
             let paint = fill(self.scheme, OPEN, Some(mark));
-            painter.circle_filled(at, r, paint);
-            painter.circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, mix(paint, Color32::WHITE, 0.55));
+            let shine = mix(paint, Color32::WHITE, 0.55);
+            parts.push((Part::Food, Shape::circle_filled(at, r, paint)));
+            parts.push((Part::Food, Shape::circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, shine)));
         }
+        parts
     }
 
     /// A mouse from above, looking `toward`: a tail, two round ears, a nose and eyes on a body of radius `r`.
-    fn draw_mouse(&self, painter: &egui::Painter, front: Pos2, toward: Vec2, r: f32) {
+    fn mouse_parts(&self, front: Pos2, toward: Vec2, r: f32) -> Parts {
         let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
         let coat = color(self.scheme.color_snake_head);
         let pink = color(self.scheme.color_snake_body);
-        painter.line_segment([front - ahead * r * 0.6, front - ahead * r * 1.9], Stroke::new(r * 0.16, pink));
+        let tail = [front - ahead * r * 0.6, front - ahead * r * 1.9];
         // Narrowing to the nose.
         let shoulders = [front + side * r * 0.72, front - side * r * 0.72, front + ahead * r * 1.25];
-        painter.circle_filled(front - ahead * r * 0.1, r * 0.75, coat);
-        painter.add(Shape::convex_polygon(shoulders.to_vec(), coat, Stroke::NONE));
-        painter.circle_filled(front + ahead * r * 1.2, r * 0.15, pink);
+        let mut parts = vec![
+            (Part::Tail, Shape::line_segment(tail, Stroke::new(r * 0.16, pink))),
+            (Part::Coat, Shape::circle_filled(front - ahead * r * 0.1, r * 0.75, coat)),
+            (Part::Coat, Shape::convex_polygon(shoulders.to_vec(), coat, Stroke::NONE)),
+            (Part::Accent, Shape::circle_filled(front + ahead * r * 1.2, r * 0.15, pink)),
+        ];
         for ear in [-1.0, 1.0] {
             let at = front + ahead * r * 0.1 + side * ear * r * 0.72;
-            painter.circle_filled(at, r * 0.42, coat);
-            painter.circle_filled(at, r * 0.26, pink);
+            parts.push((Part::Coat, Shape::circle_filled(at, r * 0.42, coat)));
+            parts.push((Part::Accent, Shape::circle_filled(at, r * 0.26, pink)));
         }
         for eye in [-1.0, 1.0] {
             let at = front + ahead * r * 0.62 + side * eye * r * 0.24;
-            painter.circle_filled(at, r * 0.12, color(self.scheme.color_bg));
+            parts.push((Part::Eyes, Shape::circle_filled(at, r * 0.12, color(self.scheme.color_bg))));
         }
+        parts
     }
 
     /// Two eyes on a head of radius `r`, looking `toward`.
-    fn draw_eyes(&self, painter: &egui::Painter, front: Pos2, toward: Vec2, r: f32) {
+    fn eye_parts(&self, front: Pos2, toward: Vec2, r: f32) -> Parts {
         let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
-        for eye in [-1.0, 1.0] {
-            painter.circle_filled(
-                front + ahead * r * 0.35 + side * eye * r * 0.45,
-                r * 0.18,
-                color(self.scheme.color_bg),
-            );
-        }
+        let eye = |eye: f32| {
+            let at = front + ahead * r * 0.35 + side * eye * r * 0.45;
+            (Part::Eyes, Shape::circle_filled(at, r * 0.18, color(self.scheme.color_bg)))
+        };
+        vec![eye(-1.0), eye(1.0)]
     }
 }
 
