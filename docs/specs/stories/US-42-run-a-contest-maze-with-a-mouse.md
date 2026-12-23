@@ -17,7 +17,8 @@ how ways of exploring compare.
 - When I pick a size and press **New**, then I get a new contest maze that keeps every contest rule.
 - When I open any maze here, then I can see which contest rules it keeps.
 - Given a folder of maps, when I pick it, then I can filter the maps in it and open one with a click.
-- Given a maze that a mouse cannot run, when I open **Mouse**, then it tells me why.
+- Given a maze that a mouse cannot run, when I open **Mouse**, then the canvas is blank and it tells me why, and
+  my maze is there again on the other tabs.
 - Given **Record** is on, when I press **Start**, then the video starts, and it ends after the speed run, or where the
   mouse gives up.
 - Requirements: FR-MMS-1 to FR-MMS-12, FR-FIL-1, FR-FIL-8, FR-FIL-11.

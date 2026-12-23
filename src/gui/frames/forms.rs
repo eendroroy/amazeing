@@ -107,15 +107,84 @@ fn jumble_shows_only_for_a_generator_that_takes_a_heuristic() {
 /// An app watching a 9 × 9 square maze being built, slowly enough that it is still going.
 fn watching() -> (Window_, App) {
     let mut window = Window_::sized(1200.0, 1600.0);
-    let mut app = app();
-    (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 9, 9);
-    app.new_grid();
+    let mut app = app_with_grid();
     app.pick_end((0, 0), false);
     app.forms.speed = 1.0;
     app.generate_maze(true);
     window.settle(&mut app, 2);
     assert!(app.build_watched());
     (window, app)
+}
+
+/// Clicks the tab named `name`, and gives the tab shown after.
+fn click_tab(window: &mut Window_, app: &mut App, name: &str) -> Tab {
+    window.settle(app, 2);
+    let texts = window.texts(app);
+    let tab = texts.iter().find(|(text, ..)| text == name).unwrap().1.center();
+    window.click(app, tab, egui::Modifiers::NONE);
+    window.settle(app, 1);
+    app.tab
+}
+
+#[test]
+fn solve_and_snake_open_only_once_a_maze_is_made() {
+    let (mut window, mut app) = watching();
+    for name in ["Solve", "Snake"] {
+        assert_eq!(click_tab(&mut window, &mut app, name), Tab::Build, "{name} while a build is watched");
+    }
+    for (width, height) in [SCREEN, (375.0, 812.0)] {
+        let mut window = Window_::sized(width, height);
+        let mut app = app_with_grid();
+        for name in ["Solve", "Snake"] {
+            assert_eq!(click_tab(&mut window, &mut app, name), Tab::Build, "{name} on a blank grid");
+        }
+        app.generate_maze(false);
+        assert_eq!(click_tab(&mut window, &mut app, "Solve"), Tab::Solve);
+        // A new blank grid leaves nothing to solve.
+        app.new_grid();
+        window.settle(&mut app, 1);
+        assert_eq!(app.tab, Tab::Build);
+    }
+}
+
+#[test]
+fn mouse_opens_on_a_blank_canvas_until_it_has_a_maze_to_run() {
+    use crate::gui::text;
+    let mut window = Window_::new();
+    let mut app = app_with_grid();
+    let shows = |window: &mut Window_, app: &mut App, what: &str| {
+        window.settle(app, 2);
+        window.texts(app).iter().any(|(text, ..)| text == what)
+    };
+    assert!(shows(&mut window, &mut app, "Square 9 x 9"), "Build shows its grid");
+    assert_eq!(click_tab(&mut window, &mut app, "Mouse"), Tab::Mouse);
+    assert!(shows(&mut window, &mut app, text::no_maze_yet()));
+    assert!(!shows(&mut window, &mut app, "Square 9 x 9"), "nor does the status row speak of the grid");
+
+    // A maze made for the other tabs is kept, and is on the canvas again there.
+    assert_eq!(click_tab(&mut window, &mut app, "Build"), Tab::Build);
+    app.forms.create.shape = UnitShape::Hexagon;
+    app.new_grid();
+    app.generate_maze(false);
+    let made = app.session().canvas.maze().data.clone();
+    assert_eq!(click_tab(&mut window, &mut app, "Mouse"), Tab::Mouse);
+    assert!(app.on_canvas().is_none() && !shows(&mut window, &mut app, text::no_maze_yet()));
+    window.press(&mut app, egui::Key::Z, egui::Modifiers::COMMAND);
+    assert_eq!(click_tab(&mut window, &mut app, "Solve"), Tab::Solve);
+    assert!(app.on_canvas().is_some_and(|session| session.canvas.maze().data == made));
+
+    // A maze the mouse can run shows at once.
+    assert_eq!(click_tab(&mut window, &mut app, "Mouse"), Tab::Mouse);
+    app.show_contest_maze(16, 4);
+    assert!(app.on_canvas().is_some() && app.tab == Tab::Mouse);
+}
+
+/// An app on a blank 9 × 9 square grid.
+fn app_with_grid() -> App {
+    let mut app = app();
+    (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) = (UnitShape::Square, 9, 9);
+    app.new_grid();
+    app
 }
 
 #[test]

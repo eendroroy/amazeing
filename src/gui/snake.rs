@@ -345,8 +345,8 @@ impl App {
         }
     }
 
-    /// Why the Snake tab cannot open now, if it cannot.
-    pub(super) fn snake_refusal(&self) -> Option<&'static str> {
+    /// Why the tabs that need a made maze, Solve and Snake, cannot open now, if they cannot.
+    pub(super) fn maze_refusal(&self) -> Option<&'static str> {
         match &self.session {
             None => Some(text::play_needs_a_maze()),
             Some(session) if session.draft() => Some(text::play_needs_maze()),
@@ -461,7 +461,7 @@ impl App {
         let changed = match (&self.snake.run, &self.session) {
             (Some(run), Some(session)) => !run.is_on(&session.canvas),
             // A new maze came while on the tab: a new snake, once it is a made maze.
-            (None, Some(_)) => self.snake_refusal().is_none(),
+            (None, Some(_)) => self.maze_refusal().is_none(),
             _ => false,
         };
         // Something else redrew the maze, as Reset in the playback row does: the snake comes back.
@@ -1014,7 +1014,7 @@ mod tests {
         let mut app = App::new(options, settings::Settings::default());
         (app.forms.create.rows, app.forms.create.cols) = (7, 7);
         app.new_grid();
-        assert!(app.snake_refusal().is_some());
+        assert!(app.maze_refusal().is_some());
 
         let ctx = egui::Context::default();
         let mut app = ready();
@@ -1405,7 +1405,7 @@ mod tests {
             end(&mut app);
             assert!(!app.session().canvas.is_lent(), "{name}");
             // Coming back to it, a new snake waits on the user's maze.
-            if app.tab != Tab::Snake && app.snake_refusal().is_none() {
+            if app.tab != Tab::Snake && app.maze_refusal().is_none() {
                 app.tab = Tab::Snake;
                 app.enter_tab();
                 assert_eq!((app.snake.state, shown(&app)), (State::Ready, own(&app)), "{name}");

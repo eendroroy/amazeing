@@ -195,7 +195,7 @@ impl App {
         stats: Option<MazeStats>,
         difficulty: Option<Difficulty>,
     ) -> Vec<Piece> {
-        let Some(session) = &self.session else { return vec![] };
+        let Some(session) = self.on_canvas() else { return vec![] };
         let mut pieces = maze_pieces(session, stats, difficulty);
         pieces.extend(self.run_pieces(session));
         if let Some(cell) = cell {

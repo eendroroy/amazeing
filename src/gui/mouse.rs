@@ -319,6 +319,19 @@ impl App {
         }
     }
 
+    /// Whether the canvas is blank: on Mouse, until there is a maze there the mouse can run. The maze of the other
+    /// tabs is kept, and shows again there.
+    pub(super) fn mouse_waits(&self) -> bool {
+        self.tab == Tab::Mouse
+            && self.mouse_refusal().is_some()
+            && !self.session.as_ref().is_some_and(Session::is_running)
+    }
+
+    /// The maze on the canvas, if one is drawn there.
+    pub(super) fn on_canvas(&self) -> Option<&Session> {
+        self.session.as_ref().filter(|_| !self.mouse_waits())
+    }
+
     /// Whether the mouse counts as a run going, for the recorder.
     pub(super) fn mouse_started(&self) -> bool {
         self.tab == Tab::Mouse && self.mouse.started()

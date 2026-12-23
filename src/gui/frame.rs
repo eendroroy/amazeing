@@ -318,6 +318,7 @@ impl App {
     /// Draws the maze, the race or the empty canvas, and returns what the pointer did on it.
     fn show_canvas(&mut self, ui: &mut egui::Ui, view: &canvas::View) -> canvas::Pointed {
         let mut pointed = canvas::Pointed::default();
+        let blank = self.mouse_waits();
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| match &mut self.session {
@@ -325,14 +326,16 @@ impl App {
                     self.snapshot.area = ui.available_rect_before_wrap();
                     pointed = self.show_race(ui, view);
                 }
-                Some(session) => {
+                Some(session) if !blank => {
                     self.snapshot.area = ui.available_rect_before_wrap();
                     pointed = session.canvas.show(ui, view);
                 }
-                None => {
+                session => {
                     ui.painter()
                         .rect_filled(ui.max_rect(), 0.0, canvas::color(self.style.scheme.color_bg));
-                    ui.centered_and_justified(|ui| ui.label(text::no_maze_yet()));
+                    let made = session.as_ref().is_some_and(|session| !session.draft());
+                    let why = if made { text::mouse_needs_rooms() } else { text::no_maze_yet() };
+                    ui.centered_and_justified(|ui| ui.label(why));
                 }
             });
         pointed

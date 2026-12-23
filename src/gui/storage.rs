@@ -279,7 +279,7 @@ impl App {
     }
 
     pub(super) fn save_image(&self, ctx: &egui::Context) {
-        let Some(session) = &self.session else { return };
+        let Some(session) = self.on_canvas() else { return };
         let millis = web_time::SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
         let maze = session.canvas.maze();
         let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());

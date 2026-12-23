@@ -198,11 +198,23 @@ impl App {
         let tabs = [Tab::Build, Tab::Solve, Tab::Snake, Tab::Mouse];
         let names = [text::tab_build(), text::tab_solve(), text::tab_snake(), text::tab_mouse(), text::tab_view()];
         let names = if view { &names[..] } else { &names[..tabs.len()] };
+        let refusal = self.maze_refusal();
+        if self.tab == Tab::Solve && refusal.is_some() {
+            // The maze is gone, as after a code that made none: Build is where to make another.
+            self.tab = Tab::Build;
+            self.enter_tab();
+        }
+        // Mouse opens without a maze, to make or open one there.
+        let refusals = tabs.map(|tab| match tab {
+            Tab::Solve | Tab::Snake => refusal,
+            Tab::Mouse if self.build_watched() => Some(text::play_needs_still()),
+            _ => None,
+        });
         let chosen = match tabs.iter().position(|tab| *tab == self.tab) {
             _ if view && self.style.sheet_view => tabs.len(),
             at => at.unwrap_or(0),
         };
-        let Some(index) = look::segmented(ui, &self.style.scheme, names, chosen) else {
+        let Some(index) = look::segmented_or(ui, &self.style.scheme, names, chosen, &refusals) else {
             return;
         };
         self.style.sheet_video = false;
@@ -213,16 +225,6 @@ impl App {
             return;
         }
         self.style.sheet_view = false;
-        // Snake needs a made maze to walk; Mouse opens without one, to make or open one there.
-        let refusal = match tabs[index] {
-            Tab::Snake => self.snake_refusal(),
-            Tab::Mouse if self.build_watched() => Some(text::play_needs_still()),
-            _ => None,
-        };
-        if let Some(refusal) = refusal {
-            self.prompts.error = Some(refusal.to_owned());
-            return;
-        }
         if tabs[index] != self.tab {
             self.tab = tabs[index];
             self.enter_tab();

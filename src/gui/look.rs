@@ -3,6 +3,7 @@
 //! the accent: the colour halfway between the maze theme's start and goal colours.
 
 use super::canvas::color;
+use super::reasons::DisabledReason;
 use crate::cli::ColorScheme;
 use crate::cli::{contrast, from_oklab, oklab};
 use eframe::egui::{self, Color32, CornerRadius, Response, Shape, Stroke, Ui, Vec2, epaint, vec2};
@@ -503,10 +504,18 @@ pub(super) fn drop_down<T: Clone + PartialEq, S: Into<egui::WidgetText>>(
 /// Side-by-side choices in a sunken track, the chosen one raised and filled with the accent.
 /// Returns the one clicked.
 pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
-    segmented_sized(ui, scheme, names, chosen, SEGMENT_HEIGHT)
+    segmented_or(ui, scheme, names, chosen, &[])
 }
 
-fn segmented_sized(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize, height: f32) -> Option<usize> {
+/// As [`segmented`], with the choices that have a reason in `refusals` greyed out, saying it.
+pub(super) fn segmented_or(
+    ui: &mut Ui,
+    scheme: &ColorScheme,
+    names: &[&str],
+    chosen: usize,
+    refusals: &[Option<&str>],
+) -> Option<usize> {
+    let height = SEGMENT_HEIGHT;
     let mut clicked = None;
     let sizes = segment_widths(ui, names).map(|width| vec2(width, height));
     segment_frame(scheme).show(ui, |ui| {
@@ -526,7 +535,16 @@ fn segmented_sized(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: us
                         .frame_when_inactive(false)
                         .corner_radius(RAISED_ROUNDING)
                         .min_size(size);
-                    ui.add(quiet)
+                    let refusal = refusals.get(index).copied().flatten();
+                    let quiet = if refusal.is_some() {
+                        // A flat grey plate, so an off choice does not pass for one that only rests.
+                        let grey = Palette::of(scheme).muted.gamma_multiply(0.35);
+                        quiet.frame_when_inactive(true).fill(grey).stroke(Stroke::NONE)
+                    } else {
+                        quiet
+                    };
+                    let response = ui.add_enabled(refusal.is_none(), quiet);
+                    response.on_disabled_reason(refusal.unwrap_or_default())
                 };
                 if response.clicked() {
                     clicked = Some(index);

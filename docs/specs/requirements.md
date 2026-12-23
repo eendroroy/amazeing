@@ -122,6 +122,7 @@ line tool and a Rust library.
 | FR-SOL-10 | `ida-star` gives up after 100,000 steps instead of running on. | Should | T |
 | FR-SOL-11 | Once a made maze has both ends, the status row shows the walk's difficulty, 0 to 100 and Easy, Medium, Hard or Expert, from branching off a shortest route, dead-end depth, the share of cells off the route, size and turns. A corridor or labyrinth walked end to end is Easy. | Should | T |
 | FR-SOL-12 | With **Show landmarks getting ready** ticked (off by default, saved in presets), a watched solve or race lane using `landmarks` first shows its landmarks getting ready: each landmark picked in turn, then the maze measured outwards from it in at most 30 bands, while the status row shows **landmark** *k/n*. These steps are no steps of the search: the step count, a race's fairness and the command line's counts leave them out. | Should | T |
+| FR-SOL-13 | The **Solve** tab is enabled for a made maze; on a blank grid or while a build is watched it is greyed out and says why, and a maze lost while it is open goes back to **Build**. | Should | T |
 
 ### 3.5 Comparing solvers
 
@@ -247,7 +248,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-MMS-1 | A **Mouse** tab, after Snake, puts a mouse on the start of a flat square maze laid out in rooms; for any other it says why and offers a map or a contest maze. It opens on any maze, except while a build is watched. | Should | T |
+| FR-MMS-1 | A **Mouse** tab, after Snake, puts a mouse on the start of a flat square maze laid out in rooms; for any other the canvas is blank, and it says why and offers a map or a contest maze; the grid or maze of the other tabs is kept and shows again there. It opens on any maze, except while a build is watched. | Should | T |
 | FR-MMS-2 | The mouse knows the maze's size and the goal, and sees the walls left, right and ahead of it only; it never goes through a side it has not seen. A step is a move to the next room or a quarter turn. | Must | T |
 | FR-MMS-3 | On **Start** it explores to the goal, goes back to the start, and runs the shortest route through the sides it has seen, with the fewest turns of those as short. With **Auto** it explores on after the goal until no unseen wall could make the route shorter, so that is the shortest route of the maze. Where no goal can be reached it says so and stays. | Must | T |
 | FR-MMS-4 | The start and goals are those the map marks, or the bottom left room and the middle ones. Their rooms are coloured as start and goal; the pins of Solve are hidden. | Must | T |

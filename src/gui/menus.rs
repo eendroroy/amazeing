@@ -178,7 +178,7 @@ impl App {
                     self.window = Some(Window::Help);
                 }
                 let locked = self.view_locked();
-                let fit = bar_button(ui, &scheme, text::fit(), false, self.session.is_some() && !locked);
+                let fit = bar_button(ui, &scheme, text::fit(), false, self.on_canvas().is_some() && !locked);
                 let fit = fit.on_disabled_reason(if locked { text::locked_recording() } else { text::no_maze() });
                 if fit.on_hover_text(text::fit_hint()).clicked() {
                     self.fit();
@@ -220,7 +220,7 @@ impl App {
                     self.window = Some(Window::Help);
                 }
                 let locked = self.view_locked();
-                let fit = bar_button(ui, &scheme, text::fit(), false, self.session.is_some() && !locked);
+                let fit = bar_button(ui, &scheme, text::fit(), false, self.on_canvas().is_some() && !locked);
                 if fit.on_hover_text(text::fit_screen_hint()).clicked() {
                     self.fit();
                 }
@@ -272,7 +272,8 @@ impl App {
                 if ui.add_enabled(savable, egui::Button::new(text::export_svg())).clicked() {
                     self.export_svg();
                 }
-                if ui.button(text::export_png()).clicked() {
+                let png = ui.add_enabled(self.on_canvas().is_some(), egui::Button::new(text::export_png()));
+                if png.clicked() {
                     self.save_image(ui.ctx());
                 }
                 let ends = savable && self.session.as_ref().is_some_and(|s| s.selection().endpoints().is_some());
@@ -306,8 +307,8 @@ impl App {
     }
 
     pub(super) fn edit_menu(&mut self, ui: &mut egui::Ui) {
-        let undo = self.session.as_ref().is_some_and(|s| s.can_undo());
-        let redo = self.session.as_ref().is_some_and(|s| s.can_redo());
+        let undo = self.on_canvas().is_some_and(|s| s.can_undo());
+        let redo = self.on_canvas().is_some_and(|s| s.can_redo());
         if ui.add_enabled(undo, egui::Button::new(text::undo())).clicked()
             && let Some(session) = &mut self.session
         {
@@ -324,8 +325,7 @@ impl App {
             self.open_code();
         }
         let picked = self
-            .session
-            .as_ref()
+            .on_canvas()
             .is_some_and(|s| !s.selection().sources.is_empty() || s.selection().destination.is_some());
         if ui.add_enabled(picked, egui::Button::new(text::clear_ends())).clicked()
             && let Some(session) = &mut self.session
@@ -531,6 +531,9 @@ impl App {
     /// What a click on the maze will do. The narrow layout's hint is one short line about taps,
     /// with no keys, Shift or right-drag.
     pub(super) fn hint(&self, narrow: bool) -> &'static str {
+        if self.mouse_waits() {
+            return text::mouse_needs_rooms();
+        }
         let Some(session) = &self.session else {
             return if narrow { text::hint_empty_narrow() } else { text::hint_empty() };
         };

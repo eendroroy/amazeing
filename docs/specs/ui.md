@@ -197,7 +197,7 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 | UI-K1 | **Bar button** | Text button in the menu bar at global style, at least 24 wide; pressed state for toggles (View). |
 | UI-K2 | **Bar menu** | A bar button that opens a pop-up menu 4 below it; hovering another bar menu while one is open switches to it. |
 | UI-K3 | **Raised button** | Soft shadow below, faint light above; chosen ones filled with accent and ink text. Used for tools, tabs' chosen choice and the main buttons. Disabled ones rest like the others, never as a faded chosen one. |
-| UI-K4 | **Segmented control** | Choices in a sunken frame; the chosen one raised. Equal widths up to 76 when all names fit, otherwise each as wide as its name, sharing what is left, never wider than the space. Used for tabs, effect modes, heatmap, area. |
+| UI-K4 | **Segmented control** | Choices in a sunken frame; the chosen one raised. Equal widths up to 76 when all names fit, otherwise each as wide as its name, sharing what is left, never wider than the space. A choice that cannot be taken now has a flat grey plate and faded text, with the reason as tooltip. Used for tabs, effect modes, heatmap, area. |
 | UI-K6 | **Tool button** | Colour dot (theme colour of what it picks or paints; an empty ring for Erase) then the name. Chosen: raised, accent. Tooltip gives the key. Tools group in segment frames: ends, drawing. |
 | UI-K7 | **Paint tools** (phones) | One tool button plus a ▼ button painted as a triangle; the pop-up lists every drawing tool; picking one makes it the shown tool. |
 | UI-K8 | **Icon button** | Painted icon (Play, Pause, Back, Step, Reset, More) in the widget's text colour, muted when disabled. |
@@ -260,7 +260,7 @@ each with a tick · **Maps** (not in a browser): **Folder**, a button with the f
 
 Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tool row's right end is empty, a click on the maze
 does nothing, and the View panel offers what it does on Snake. The tab opens whatever the maze, except while a build is
-watched. The start and goal rooms are coloured in place of the pins. The mouse is drawn from above in the snake head's
+watched; until there is a maze the mouse can run, the canvas is blank, and **Fit** and **PNG of the view** are off. The start and goal rooms are coloured in place of the pins. The mouse is drawn from above in the snake head's
 colour, a little larger than a cell, gliding through the openings and turning on the spot.
 
 | Ending | Text |

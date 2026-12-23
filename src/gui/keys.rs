@@ -128,6 +128,10 @@ impl App {
         if pressed(ui, egui::Key::R) {
             self.stop_recording();
         }
+        // A maze that is not on the canvas is not to change unseen.
+        if self.mouse_waits() {
+            return;
+        }
         let Some(session) = &mut self.session else { return };
         if command(ui, egui::Key::Z) {
             if redo {
