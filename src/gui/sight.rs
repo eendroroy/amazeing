@@ -251,26 +251,18 @@ struct Measured {
 }
 
 /// Every part at every moment in each of `themes`, plain and with every effect, with cells `cells` pixels wide. The
-/// pilots' pictures go to `folder` at the widest.
-fn measure(themes: &[&'static str], cells: &[f32], folder: &std::path::Path) -> Vec<Measured> {
+/// pilots' pictures go to `folder`, if any, at the widest.
+fn measure(themes: &[&'static str], cells: &[f32], density: f32, folder: Option<&std::path::Path>) -> Vec<Measured> {
     let one = |theme: &'static str| {
         let mut all = vec![];
         let mut see = |name: &'static str, app: &mut App, now: f64| {
             let quarter = (now.fract() * 100.0).round();
             for busy in [false, true] {
                 for &cell in cells {
-                    let still = look(
-                        app,
-                        now,
-                        Look {
-                            theme,
-                            busy,
-                            cell,
-                            density: 1.0,
-                        },
-                    );
+                    let still = look(app, now, Look { theme, busy, cell, density });
                     let widest = cells.iter().all(|&other| other <= cell);
-                    if widest && PILOTS.contains(&theme) && (quarter == 50.0 || !name.contains(" the ")) {
+                    let pictured = widest && PILOTS.contains(&theme) && (quarter == 50.0 || !name.contains(" the "));
+                    if let Some(folder) = folder.filter(|_| pictured) {
                         let effects = if busy { "busy" } else { "plain" };
                         still
                             .frame
@@ -312,11 +304,7 @@ fn measure(themes: &[&'static str], cells: &[f32], folder: &std::path::Path) -> 
 const SLIVER: usize = 6;
 /// How far into a part its outline may stand out, in pixels: as far as two lines around it reach at this cell width.
 fn rim(cell: f32) -> usize {
-    match cell {
-        24.0.. => 4,
-        12.0.. => 3,
-        _ => 2,
-    }
+    if cell >= 12.0 { 4 } else { 3 }
 }
 
 /// The theme's colours as built in, or from a file of its name in `SIGHT_SCHEMES`, to look at them before they are.
@@ -359,6 +347,7 @@ fn palette_report() {
 
 /// Prints the worst look at each part by theme, saves every measure as `sight.csv` and the pilots' pictures, in
 /// `SIGHT_DIR` or `target/sight`. `SIGHT_THEMES` names other themes than all, `SIGHT_CELLS` other cell widths than 16,
+/// `SIGHT_DENSITY` the pixels in a point,
 /// `SIGHT_SCHEMES` a folder of theme files to measure in place of the built-in ones.
 #[test]
 #[ignore = "a measurement, not a check"]
@@ -371,7 +360,8 @@ fn sight_report() {
         .collect();
     let cells = std::env::var("SIGHT_CELLS").unwrap_or_else(|_| "16".into());
     let cells: Vec<f32> = cells.split(',').map(|cell| cell.parse().unwrap()).collect();
-    let all = measure(&themes, &cells, &folder);
+    let density = std::env::var("SIGHT_DENSITY").map_or(1.0, |density| density.parse().unwrap());
+    let all = measure(&themes, &cells, density, Some(&folder));
 
     let mut lines = vec!["theme,moment,look,part,length,clear,gap,contrast,eye pixels,eye contrast".to_string()];
     for Measured {

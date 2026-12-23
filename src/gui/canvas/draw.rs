@@ -15,6 +15,10 @@ pub(super) fn paint(scene: &Scene, cache: &mut MeshCache, painter: &egui::Painte
         scene.draw_draft_units(painter);
     }
     scene.draw_text(painter, lit.as_ref());
+    // Under the snake, which crosses them.
+    if options.seam_marks {
+        scene.draw_seam_stubs(cache, painter);
+    }
     scene.draw_snake(cache, painter, &mesh);
     if let Some(walls) = scene.walls(cache, options.wall_width, lit.as_ref()) {
         painter.add(Shape::Mesh(walls));
@@ -23,9 +27,6 @@ pub(super) fn paint(scene: &Scene, cache: &mut MeshCache, painter: &egui::Painte
     scene.draw_stairs(cache, painter);
     if let Some(floor) = scene.floor {
         scene.draw_floor(painter, floor, options.wall_width);
-    }
-    if options.seam_marks {
-        scene.draw_seam_stubs(cache, painter);
     }
     if options.perimeter && scene.text.is_none() {
         scene.draw_perimeter(painter);

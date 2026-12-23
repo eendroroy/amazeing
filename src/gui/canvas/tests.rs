@@ -1381,8 +1381,9 @@ fn a_frame_paints_its_layers_in_order_and_the_next_reuses_its_meshes() {
             .collect()
     };
     let first = painted(&mut canvas, &options);
-    assert!(matches!(first[..3], [Shape::Rect(_), Shape::Mesh(_), Shape::Mesh(_)]), "background, cells, walls");
-    assert!(matches!(first[3], Shape::LineSegment { .. }), "then the seam marks");
+    assert!(matches!(first[..2], [Shape::Rect(_), Shape::Mesh(_)]), "background, cells");
+    assert!(matches!(first[2], Shape::LineSegment { .. }), "then the seam marks, for the snake to cross");
+    assert!(matches!(first[first.len() - 2], Shape::Mesh(_)), "the walls");
     assert!(matches!(first.last(), Some(Shape::Rect(_))), "and the perimeter on top");
     let (cells, walls) =
         (canvas.mesh(whole(Pos2::ZERO)), canvas.walls_shape(whole(Pos2::ZERO), view().wall_width, None));

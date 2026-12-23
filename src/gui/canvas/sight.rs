@@ -194,6 +194,8 @@ pub(in crate::gui) struct Still {
     owners: Vec<Option<Part>>,
     /// The body's last piece, and how far around it counts as its tip, in pixels.
     tip: Option<(Pos2, f32)>,
+    /// The colour of the head or the coat, which the eyes lie on.
+    face: u32,
 }
 
 /// The parts found by their outline.
@@ -349,18 +351,7 @@ impl Still {
                 .filter(move |(_, part)| **part == Some(wanted))
                 .map(|(at, _)| at)
         };
-        let faces: Vec<u32> = [Part::Head, Part::Coat]
-            .into_iter()
-            .flat_map(owned)
-            .map(|at| hex(self.frame.pixels[at]))
-            .collect();
-        // The commonest colour of the face, not its blended edges.
-        let mut counts = std::collections::HashMap::<u32, usize>::new();
-        faces.iter().for_each(|&face| *counts.entry(face).or_default() += 1);
-        let Some((&face, _)) = counts.iter().max_by_key(|&(&face, &count)| (count, face)) else {
-            return (0, 1.0);
-        };
-        let contrasts = owned(Part::Eyes).map(|at| cli::contrast(hex(self.frame.pixels[at]), face));
+        let contrasts = owned(Part::Eyes).map(|at| cli::contrast(hex(self.frame.pixels[at]), self.face));
         contrasts.fold((0, 1.0), |(count, most), contrast| (count + 1, most.max(contrast)))
     }
 }
@@ -414,7 +405,17 @@ impl Canvas {
         let ground = self.picture(easel, size, time, view);
         (self.glide, self.marks) = (glide, marks);
         self.repaint_all();
-        Still { frame, ground, owners, tip }
+        let face = match &self.glide {
+            Some(Glide { look: Some(_), .. }) => self.scheme.color_mouse_coat,
+            _ => self.scheme.color_snake_head,
+        };
+        Still {
+            frame,
+            ground,
+            owners,
+            tip,
+            face,
+        }
     }
 
     fn picture(&mut self, easel: &mut Easel, size: Vec2, time: f64, view: &View) -> Frame {

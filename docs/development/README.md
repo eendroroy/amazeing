@@ -134,7 +134,7 @@ cargo cov                      # lines must stay at 90% or more
 - `src/gui/sight.rs` measures how well the snake, the mouse and the food stand out. It draws fixed moments of play
   without a window, compares the outline of each part with the ground beside it, and saves pictures of six themes.
   `cargo test --lib sight_report -- --ignored --nocapture` covers every theme and writes `target/sight/`; pick others
-  with `SIGHT_DIR`, `SIGHT_THEMES`, `SIGHT_CELLS` (cell widths in pixels) and `SIGHT_SCHEMES` (a folder of theme files to
+  with `SIGHT_DIR`, `SIGHT_THEMES`, `SIGHT_CELLS` (cell widths in pixels), `SIGHT_DENSITY` (pixels in a point) and `SIGHT_SCHEMES` (a folder of theme files to
   use in place of the built-in ones). `palette_report` compares the colours alone.
 
 ### Coverage

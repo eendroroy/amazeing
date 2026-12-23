@@ -48,11 +48,17 @@ impl Detail {
     const fn inner(self) -> f32 {
         match self {
             Self::Full | Self::Plain => 2.0,
-            Self::Bold | Self::Locator => 1.25,
+            Self::Bold | Self::Locator => 1.5,
         }
     }
 
-    const OUTER: f32 = 1.0;
+    /// Wide enough to fill three quarters of some pixel wherever it falls.
+    const fn outer(self) -> f32 {
+        match self {
+            Self::Full | Self::Plain => 1.5,
+            Self::Bold | Self::Locator => 1.25,
+        }
+    }
 }
 
 /// Lines around a shape, the innermost first.
@@ -126,7 +132,7 @@ impl Rim {
     /// the shape, they lie around it.
     pub(super) fn lines(&self, detail: Detail, density: f32) -> impl Iterator<Item = (f32, Color32)> + '_ {
         let reach =
-            move |(at, &colour): (usize, &Color32)| ((detail.inner() + at as f32 * Detail::OUTER) / density, colour);
+            move |(at, &colour): (usize, &Color32)| ((detail.inner() + at as f32 * detail.outer()) / density, colour);
         self.0.iter().enumerate().rev().map(reach)
     }
 }
@@ -254,7 +260,7 @@ mod tests {
     fn lines_go_from_the_outermost_in() {
         let rim = Rim(vec![Color32::BLACK, Color32::WHITE]);
         let lines: Vec<_> = rim.lines(Detail::Full, 2.0).collect();
-        assert_eq!(lines, [(1.5, Color32::WHITE), (1.0, Color32::BLACK)]);
+        assert_eq!(lines, [(1.75, Color32::WHITE), (1.0, Color32::BLACK)]);
     }
 
     #[test]

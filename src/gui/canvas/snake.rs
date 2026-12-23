@@ -131,7 +131,16 @@ impl Scene<'_> {
         let mut tube = Mesh::default();
         for at in (0..points.len()).rev() {
             let Some((a, ua)) = points[at] else { continue };
-            parts.push((Part::Body, Shape::circle_filled(a, radius(ua), colour(ua))));
+            // Round where it ends or bends; between, its sides meet by themselves.
+            let next = |at: Option<usize>| points.get(at?).copied().flatten().map(|(p, _)| p - a);
+            let joined = |step: &Vec2| step.length() <= jump && step.length() > f32::EPSILON;
+            let (ahead, behind) = (next(at.checked_sub(1)).filter(joined), next(Some(at + 1)).filter(joined));
+            let straight = ahead
+                .zip(behind)
+                .is_some_and(|(p, q)| (p.normalized() + q.normalized()).length() < 0.02);
+            if !straight {
+                parts.push((Part::Body, Shape::circle_filled(a, radius(ua), colour(ua))));
+            }
             let Some((b, ub)) = points.get(at + 1).copied().flatten() else {
                 continue;
             };
@@ -183,7 +192,11 @@ impl Scene<'_> {
             return self.locator(front, toward, paint, &self.dress.snake, Part::Head);
         }
         let reach = self.dress.snake.reach(self.detail, self.density);
-        let share = if self.detail == Detail::Bold { 0.75 } else { 0.58 };
+        let share = match self.detail {
+            Detail::Full => 0.58,
+            Detail::Plain => 0.64,
+            _ => 0.75,
+        };
         let r = (size * share - reach).max(2.0 / self.density);
         let mut parts: Parts = (self.dress.snake.lines(self.detail, self.density))
             .map(|(grow, line)| (Part::Head, Shape::circle_filled(front, r + grow, line)))
@@ -202,10 +215,12 @@ impl Scene<'_> {
             parts.push((Part::Eyes, Shape::convex_polygon(mouth, ink, Stroke::NONE)));
             return parts;
         }
-        let eye = if self.detail == Detail::Full { 0.2 } else { 0.24 };
+        // At least a pixel each, or they blur away.
+        let eye = (r * 0.2).max(1.2 / self.density);
+        let apart = (r * 0.47).max(eye + 0.4 / self.density);
         for left in [-1.0, 1.0] {
-            let at = front + (ahead * 0.35 + side * left * 0.47) * r;
-            parts.push((Part::Eyes, Shape::circle_filled(at, r * eye, ink)));
+            let at = front + ahead * 0.35 * r + side * left * apart;
+            parts.push((Part::Eyes, Shape::circle_filled(at, eye, ink)));
         }
         parts
     }

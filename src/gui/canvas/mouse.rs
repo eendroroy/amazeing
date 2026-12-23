@@ -117,8 +117,10 @@ impl Scene<'_> {
                 }),
             )
         }));
-        let eye = (EYE.2 * pose.reach).max(pixel);
-        let eyes = [-1.0, 1.0].map(|side| pose.at(EYE.0, EYE.1 * side));
+        // At least a pixel each, or they blur away.
+        let eye = (EYE.2 * pose.reach).max(1.2 * pixel);
+        let apart = EYE.1.max((eye + 0.4 * pixel) / pose.reach);
+        let eyes = [-1.0, 1.0].map(|side| pose.at(EYE.0, apart * side));
         parts.extend(eyes.map(|at| (Part::Eyes, Shape::circle_filled(at, eye, ink(coat, self.scheme)))));
         parts
     }
