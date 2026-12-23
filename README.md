@@ -5,6 +5,7 @@ Build a maze, race pathfinding algorithms, or walk it yourself as the passages c
 [![CI](https://github.com/eendroroy/amazeing/actions/workflows/ci.yml/badge.svg)](https://github.com/eendroroy/amazeing/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/amazeing.svg)](https://crates.io/crates/amazeing)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![Demo videos on YouTube](https://img.shields.io/badge/YouTube-demos-FF0000.svg?logo=youtube)](docs/examples/demos.md)
 
 [![Depth-first search builds a hexagonal maze, then A* finds a route through it.](contrib/image/hexagon_dfs_astar_manhattan.gif)](https://eendroroy.github.io/amazeing/app/)
 
