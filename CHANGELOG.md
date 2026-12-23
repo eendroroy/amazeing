@@ -30,6 +30,8 @@ What changed in each version of Amazeing, newest first.
 
 - **Solve and Snake wait for a maze**: both tabs are greyed out until you make or open a maze. Point at one, or tap it,
   to see why.
+- **A snake and food you can always find**: they now have an outline that shows on walls, passages and the path alike, and
+  the body fades and thins evenly from head to tail. Zoom far out and a ring with a pointer marks the head.
 - **Pictures from the command line**: `amazeing theme-preview`, `shape-preview` and `maze-preview` now save into
   folders under `docs/assets/` unless you choose a place. To keep using your old folder, name it with `--output`.
   The files are smaller and look the same.

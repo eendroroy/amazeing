@@ -305,7 +305,8 @@ again or stop. Saving, exporting and sharing use yours all along; a video shows 
 On **Snake**, with a made maze, a snake 3 cells long waits on the start. Drop food by clicking or tapping open cells,
 with **Random food** or `F` (it lands only where the snake can reach), up to 10 at a time. Press **Start** and the
 snake heads for the closest food by the **Solver** you pick (and its **Heuristic**, when it takes one), eats it and
-grows by a cell, up to **Longest**. Food it cannot reach is faded and counted as out of reach.
+grows by a cell, up to **Longest**. Food it cannot reach is faded and counted as out of reach. The snake and its food
+have an outline that shows on walls, passages and the path alike; zoomed far out, a ring with a point marks the head.
 
 - **Show the next path** draws its way to the next food; **Show all paths** draws on through every food, nearest
   first, each later leg a little fainter.

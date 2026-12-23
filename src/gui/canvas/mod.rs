@@ -40,11 +40,12 @@ mod tests;
 use cache::{Bars, MeshCache, Painted, Span};
 pub(super) use paint::contrast;
 use paint::*;
-use rim::{Detail, Dress, ink};
+use rim::{Detail, Dress, Rim, ink};
 use run::Run;
 use scene::{Scene, on_screen};
 #[cfg(test)]
 pub(in crate::gui) use snake::Part;
+pub(super) use snake::body_level;
 
 /// Scroll distance to zoom factor.
 const SCROLL_ZOOM: f32 = 0.002;

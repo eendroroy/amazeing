@@ -9,7 +9,6 @@ pub(super) const EDGE: f64 = 3.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Walker {
     Mouse,
-    #[cfg_attr(not(test), expect(dead_code, reason = "the snake takes it up next"))]
     Snake,
 }
 
@@ -118,6 +117,11 @@ impl Rim {
         worst
     }
 
+    /// How far the outermost line reaches beyond the shape, in points.
+    pub(super) fn reach(&self, detail: Detail, density: f32) -> f32 {
+        self.lines(detail, density).next().map_or(0.0, |(grow, _)| grow)
+    }
+
     /// Each line with how far it reaches beyond the shape, in points, the outermost first: drawn in this order under
     /// the shape, they lie around it.
     pub(super) fn lines(&self, detail: Detail, density: f32) -> impl Iterator<Item = (f32, Color32)> + '_ {
@@ -131,13 +135,24 @@ impl Rim {
 pub(super) struct Dress {
     /// Around the mouse's coat and tail.
     pub(super) mouse: Rim,
+    /// Around the snake, all of it alike.
+    pub(super) snake: Rim,
+    pub(super) food: Rim,
+    /// The body from behind the head to the tail's tip.
+    pub(super) ramp: [Color32; 256],
 }
 
 impl Dress {
     pub(super) fn new(scheme: &ColorScheme) -> Self {
         let mouse = [scheme.color_mouse_coat, scheme.color_mouse_tail].map(color);
+        let ramp = std::array::from_fn(|level| body_shade(scheme, level as u8));
+        let snake = [color(scheme.color_snake_head), ramp[0], ramp[64], ramp[128], ramp[192], ramp[255]];
+        let ways = grounds(Walker::Snake, scheme);
         Self {
             mouse: Rim::around(&mouse, &grounds(Walker::Mouse, scheme), scheme),
+            snake: Rim::around(&snake, &ways, scheme),
+            food: Rim::around(&[color(scheme.color_food)], &ways, scheme),
+            ramp,
         }
     }
 }

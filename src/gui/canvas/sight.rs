@@ -253,7 +253,7 @@ impl Still {
             Part::Head => Seen::Head,
             Part::Coat | Part::Accent => Seen::Coat,
             Part::Tail => Seen::Tail,
-            Part::Eyes => return None,
+            Part::Eyes | Part::Stranded => return None,
         })
     }
 

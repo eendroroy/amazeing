@@ -7,7 +7,7 @@ use super::*;
 const REACH: f32 = 0.6;
 /// The same where a cell is only a few pixels.
 const BOLD_REACH: f32 = 0.75;
-/// The ring that stands for a mouse too small to draw, in pixels.
+/// The ring that stands for a mouse, or a snake's head, too small to draw, in pixels.
 const RING: f32 = 3.5;
 
 /// A shape from two circles and the tangents between them, along the way the mouse looks: where each middle is, and its
@@ -73,7 +73,7 @@ impl Scene<'_> {
         let [coat, accent, tail] =
             [self.scheme.color_mouse_coat, self.scheme.color_mouse_accent, self.scheme.color_mouse_tail].map(color);
         if self.detail == Detail::Locator {
-            return self.locator(pose, coat);
+            return self.locator(middle, Some(pose.ahead), coat, &self.dress.mouse, Part::Coat);
         }
         let pixel = 1.0 / self.density;
         let polygon = |points: Vec<Pos2>, paint: Color32| Shape::convex_polygon(points, paint, Stroke::NONE);
@@ -123,19 +123,21 @@ impl Scene<'_> {
         parts
     }
 
-    /// A ring around the mouse's place, which it leaves in sight, with a point the way it looks.
-    fn locator(&self, pose: Pose, coat: Color32) -> Parts {
+    /// A ring around a walker's place, which it leaves in sight, with a point the way it looks if it is known.
+    pub(super) fn locator(&self, middle: Pos2, ahead: Option<Vec2>, paint: Color32, rim: &Rim, part: Part) -> Parts {
         let pixel = 1.0 / self.density;
         let (ring, line) = (RING * pixel, 1.5 * pixel);
-        let side = pose.ahead.rot90() * ring * 0.7;
-        let base = pose.middle + pose.ahead * ring * 1.3;
-        let point = vec![base + side, base - side, pose.middle + pose.ahead * ring * 2.9];
-        let lines: Vec<(f32, Color32)> = self.dress.mouse.lines(self.detail, self.density).collect();
+        let point = ahead.map(|ahead| {
+            let (side, base) = (ahead.rot90() * ring * 0.7, middle + ahead * ring * 1.3);
+            vec![base + side, base - side, middle + ahead * ring * 2.9]
+        });
         let mut parts = vec![];
-        for (grow, paint) in lines.into_iter().chain([(0.0, coat)]) {
-            let edge = Stroke::new(2.0 * grow, paint);
-            parts.push((Part::Coat, Shape::convex_polygon(point.clone(), paint, edge)));
-            parts.push((Part::Coat, Shape::circle_stroke(pose.middle, ring, Stroke::new(line + 2.0 * grow, paint))));
+        for (grow, paint) in rim.lines(self.detail, self.density).chain([(0.0, paint)]) {
+            if let Some(point) = &point {
+                let edge = Stroke::new(2.0 * grow, paint);
+                parts.push((part, Shape::convex_polygon(point.clone(), paint, edge)));
+            }
+            parts.push((part, Shape::circle_stroke(middle, ring, Stroke::new(line + 2.0 * grow, paint))));
         }
         parts
     }

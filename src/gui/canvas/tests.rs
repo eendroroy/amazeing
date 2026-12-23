@@ -1734,3 +1734,78 @@ fn changing_frame_cost() {
         println!("200x200 one change, thin {thin}: {:.2} ms a frame", started.elapsed().as_secs_f64() * 10.0);
     }
 }
+
+/// A snake drawn standing or on its way, without a window.
+fn snake_parts(body: &[(usize, usize)], before: &[(usize, usize)], detail: Detail) -> snake::Parts {
+    let mut canvas = Canvas::new(crate::engine::blank_maze(UnitShape::Square, 9, 9, 1.0), &ColorScheme::default());
+    canvas.view = Viewport::fit(canvas.size, Vec2::splat(400.0));
+    canvas.detail = Some(detail);
+    let nodes = |cells: &[(usize, usize)]| {
+        let node = |&(row, col): &(usize, usize)| canvas.node(row, col).unwrap();
+        cells.iter().map(node).collect()
+    };
+    let glide = Glide {
+        body: nodes(body),
+        before: nodes(before),
+        along: 1.0,
+        look: None,
+    };
+    canvas
+        .scene(Rect::from_min_size(Pos2::ZERO, Vec2::splat(400.0)))
+        .glide_parts(&glide)
+}
+
+#[test]
+fn a_snake_looks_only_where_it_is_known_to_look() {
+    let eyes = |body: &[(usize, usize)], before: &[(usize, usize)]| {
+        let parts = snake_parts(body, before, Detail::Full);
+        parts.iter().filter(|(part, _)| *part == Part::Eyes).count()
+    };
+    assert_eq!(eyes(&[(4, 4), (4, 3)], &[(4, 3), (4, 2)]), 2, "moving");
+    assert_eq!(eyes(&[(4, 4), (4, 3)], &[]), 2, "standing, away from its neck");
+    assert_eq!(eyes(&[(4, 0), (4, 8), (4, 7)], &[(4, 8), (4, 7), (4, 6)]), 2, "as before it crossed the edge");
+    assert_eq!(eyes(&[(4, 0), (4, 8)], &[]), 1, "a jump tells no way");
+    assert_eq!(eyes(&[(4, 4)], &[]), 1, "a head alone");
+    assert_eq!(eyes(&[(4, 4), (4, 4)], &[]), 1, "curled up");
+}
+
+#[test]
+fn a_snake_leaves_a_gap_where_it_jumps_and_ends_in_the_tail_colour() {
+    let triangles = |body: &[(usize, usize)]| {
+        let parts = snake_parts(body, &[], Detail::Full);
+        let mesh = |shape: &Shape| match shape {
+            Shape::Mesh(mesh) => mesh.indices.len() / 3,
+            _ => 0,
+        };
+        parts.iter().map(|(_, shape)| mesh(shape)).max().unwrap()
+    };
+    assert_eq!((triangles(&[(4, 1), (4, 0), (4, 8)]), triangles(&[(4, 2), (4, 1), (4, 0)])), (6, 12));
+
+    let tail = color(ColorScheme::default().color_snake_tail);
+    for body in [&[(4, 4), (4, 3)][..], &[(4, 4), (4, 3), (4, 2), (4, 1)]] {
+        let parts = snake_parts(body, &[], Detail::Full);
+        let tips = parts.iter().filter_map(|(part, shape)| match shape {
+            Shape::Circle(circle) if *part == Part::Body && circle.fill == tail => Some(circle.center),
+            _ => None,
+        });
+        // A body of one part is all tail, from under the head on.
+        assert_eq!(tips.count(), if body.len() == 2 { 2 } else { 1 }, "{body:?}");
+    }
+}
+
+#[test]
+fn the_body_fades_in_even_steps_in_every_theme() {
+    let hex = crate::gui::look::packed;
+    assert_eq!([1.0, 2.0, 3.0].map(|at| body_level(at, 4)), [0, 128, 255]);
+    assert_eq!((body_level(1.0, 2), body_level(0.5, 4)), (255, 0));
+    for (name, scheme) in crate::gui::themes::all() {
+        let shades: Vec<u32> = (0..=16)
+            .map(|step| hex(body_shade(scheme, u8::try_from(step * 255 / 16).unwrap())))
+            .collect();
+        let steps: Vec<f64> = shades.windows(2).map(|pair| apart(pair[0], pair[1])).collect();
+        let mean = steps.iter().sum::<f64>() / 16.0;
+        // Rounding to the screen's 256 levels is all that may make a step longer.
+        assert!(steps.iter().all(|step| *step <= 1.3 * mean + 0.006), "{name}: {steps:?}");
+        assert_eq!((shades[0], shades[16]), (scheme.color_snake_body, scheme.color_snake_tail), "{name}");
+    }
+}

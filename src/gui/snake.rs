@@ -1,6 +1,6 @@
 //! Snake: drop food on a made maze and watch a snake go for the closest, by the solver picked.
 
-use super::canvas::{Canvas, Glide};
+use super::canvas::{Canvas, Glide, body_level};
 use super::text::{self, Digits};
 use super::{App, Tab, changing, look, pickers};
 use crate::cli::ArgHeuristic;
@@ -719,11 +719,9 @@ impl App {
                 .map(|food| (*food, Mark::Food(!snake.stranded().contains(food)))),
         );
         // Behind the head, the body fades from its own colour to the tail's.
-        let last = snake.body().count().saturating_sub(2).max(1);
-        marks.extend(snake.body().enumerate().skip(1).map(|(at, node)| {
-            let level = u8::try_from((at - 1) * 255 / last).unwrap_or(u8::MAX);
-            (node, Mark::SnakeBody(level))
-        }));
+        let count = snake.body().count();
+        let body = snake.body().enumerate().skip(1);
+        marks.extend(body.map(|(at, node)| (node, Mark::SnakeBody(body_level(at as f32, count)))));
         marks.push((snake.head(), Mark::SnakeHead));
         // Only the snake's own marks that are not put back come off, so the effects keep what they remember of
         // its walk and the head pops only where it is new.

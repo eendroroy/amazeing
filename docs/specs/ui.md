@@ -245,8 +245,12 @@ Play · Food, Eaten, Steps, Length,
 and how many foods are out of reach. Main buttons: **Start**, **Stop**, half each; Start is off while the snake runs,
 Stop until it does. The tool row's right end holds **Clear food** and **Random food** in place of the tools; Random
 food is off after Stop. The View panel offers no Cell transitions, Pop, Flow or heatmap here. On the canvas the snake is one rounded body
-that glides between cells, its head a little wider with eyes and in its own colour, the body fading from the body
-colour to the tail colour; food is round pieces with a shine.
+that glides between cells, its head a little wider with eyes and in its own colour, the body fading and thinning evenly
+from the body colour behind the head to the tail colour at the tip; food is round pieces with a shine. All of it lies
+inside an outline of one or two lines, chosen per theme so that the edge keeps 3:1 against every ground of the tab. A
+head whose way is not known shows a dot in place of eyes. By the physical pixels a cell takes: from 24 every detail,
+from 12 larger eyes, from 6 a head with an open mouth and no shine, below that a ring with a point where the head is
+and a line for the body.
 
 ### 5.2b Mouse tab
 
@@ -260,8 +264,10 @@ each with a tick · **Maps** (not in a browser): **Folder**, a button with the f
 
 Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tool row's right end is empty, a click on the maze
 does nothing, and the View panel offers what it does on Snake. The tab opens whatever the maze, except while a build is
-watched; until there is a maze the mouse can run, the canvas is blank, and **Fit** and **PNG of the view** are off. The start and goal rooms are coloured in place of the pins. The mouse is drawn from above in the snake head's
-colour, a little larger than a cell, gliding through the openings and turning on the spot.
+watched; until there is a maze the mouse can run, the canvas is blank, and **Fit** and **PNG of the view** are off. The start and goal rooms are coloured in place of the pins. The mouse is drawn from above in its coat, accent
+and tail colours, a little larger than a cell, gliding through the openings and turning on the spot. Its outline and the
+sizes follow the snake's rules, on the map's text too: below 12 pixels a cell it loses eyes, nose and ear insets, and
+below 6 it is a ring with a point the way it looks.
 
 In **Text**, each cell holds its piece of the map in the monospace font, a character half a cell wide, on the background
 colour. The text takes the colour of walls or of passages, whichever stands out more from the background. Start, goal and

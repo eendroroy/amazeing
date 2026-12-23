@@ -38,6 +38,20 @@ pub(super) fn bar(mesh: &mut Mesh, a: Pos2, b: Pos2, width: f32, fill: Color32) 
     mesh.indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
 }
 
+/// How far food out of reach fades into the passages.
+pub(super) const STRANDED: f32 = 0.6;
+
+/// The snake's body, from its own colour at 0 to the tail's at 255, in steps that look even.
+pub(super) fn body_shade(scheme: &ColorScheme, level: u8) -> Color32 {
+    let (body, tail) = (cli::oklab(scheme.color_snake_body), cli::oklab(scheme.color_snake_tail));
+    let along = f64::from(level) / 255.0;
+    match level {
+        0 => color(scheme.color_snake_body),
+        u8::MAX => color(scheme.color_snake_tail),
+        _ => color(cli::from_oklab([0, 1, 2].map(|axis| body[axis] + (tail[axis] - body[axis]) * along))),
+    }
+}
+
 pub(super) fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color32 {
     let Some(mark) = mark else {
         return color(match cell {
@@ -69,10 +83,10 @@ pub(super) fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color3
         Mark::Measured(level) => color(blend(scheme.color_heat_low, scheme.color_heat_high, level)),
         Mark::SnakeHead => color(scheme.color_snake_head),
         Mark::Mouse => color(scheme.color_mouse_coat),
-        Mark::SnakeBody(level) => color(blend(scheme.color_snake_body, scheme.color_snake_tail, level)),
+        Mark::SnakeBody(level) => body_shade(scheme, level),
         Mark::Food(true) => color(scheme.color_food),
         // Out of reach: faded most of the way into the passages.
-        Mark::Food(false) => mix(color(scheme.color_food), color(scheme.color_open), 0.6),
+        Mark::Food(false) => mix(color(scheme.color_food), color(scheme.color_open), STRANDED),
         // Neither a wall nor a passage, so halfway between them.
         Mark::Unseen => mix(color(scheme.color_open), color(scheme.color_block), 0.5),
         Mark::Leg(rank) => mix(color(scheme.color_path), color(scheme.color_open), leg_fade(rank)),
