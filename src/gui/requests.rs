@@ -38,6 +38,7 @@ impl App {
             }
             Discard::Generate(animate) => self.generate_maze(animate),
             Discard::Code(code) => self.make_from_code(&code),
+            Discard::Contest { size, seed } => self.show_contest_maze(size, seed),
             Discard::Close => {
                 self.prompts.close_confirmed = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);

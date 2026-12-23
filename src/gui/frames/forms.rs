@@ -200,8 +200,10 @@ fn the_build_tab_lists_only_the_effects_a_build_shows() {
     assert!(app.style.effects.along.beacon, "a hidden effect keeps its state");
     go(&mut app, Tab::Solve);
     assert_eq!(listed(&mut window, &mut app), [true; 5]);
-    go(&mut app, Tab::Snake);
-    assert!(!listed(&mut window, &mut app)[1]);
+    for tab in [Tab::Snake, Tab::Mouse] {
+        go(&mut app, tab);
+        assert!(!listed(&mut window, &mut app)[1]);
+    }
 }
 
 #[test]
@@ -258,4 +260,39 @@ fn the_maze_keeps_its_size_between_build_solve_and_play() {
         app.play_update(crate::gui::PlayMsg::Start(window.time));
         assert_eq!(area(&mut app, &mut window), build, "playing, {size:?}");
     }
+}
+
+#[test]
+fn a_map_is_filtered_opened_and_run_from_the_mouse_tab() {
+    let folder = std::env::temp_dir().join(format!("amazeing-mouse-maps-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("classic")).unwrap();
+    let map = "+---+---+\n|       |\n+   +---+\n| S | G |\n+---+---+\n";
+    let way = "+---+---+\n|       |\n+   +   +\n| S | G |\n+---+---+\n";
+    std::fs::write(folder.join("classic/closed.txt"), map).unwrap();
+    std::fs::write(folder.join("classic/open.txt"), way).unwrap();
+
+    let mut window = Window_::new();
+    let mut app = app();
+    app.settings.map_folder = Some(folder.display().to_string());
+    go(&mut app, Tab::Mouse);
+    window.settle(&mut app, 3);
+    let spot = |window: &mut Window_, app: &mut App, name: &str| {
+        let texts = window.texts(app);
+        texts.iter().find(|(text, ..)| text == name).map(|(_, rect, _)| rect.center())
+    };
+    let name = |file: &str| std::path::Path::new("classic").join(file).display().to_string();
+    let open = spot(&mut window, &mut app, &name("open")).expect("the map in the folder's folder is listed");
+    assert!(spot(&mut window, &mut app, &name("closed")).is_some());
+
+    window.click(&mut app, open, egui::Modifiers::NONE);
+    window.settle(&mut app, 2);
+    assert_eq!(app.session().path(), Some(folder.join("classic/open.txt").as_path()));
+    assert_eq!(app.tab, Tab::Mouse, "it stays here");
+
+    let start = spot(&mut window, &mut app, "Start").unwrap();
+    window.click(&mut app, start, egui::Modifiers::NONE);
+    assert!(app.walker_started());
+    window.settle(&mut app, 60);
+    assert!(spot(&mut window, &mut app, "Finished").is_some());
+    std::fs::remove_dir_all(&folder).unwrap();
 }

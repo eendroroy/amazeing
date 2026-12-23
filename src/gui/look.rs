@@ -564,6 +564,8 @@ fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> +
 }
 /// How tall each choice of a segmented control is, in points.
 const SEGMENT_HEIGHT: f32 = 24.0;
+/// How tall a segmented control is with its frame, in points.
+pub(super) const SEGMENTED_HEIGHT: f32 = SEGMENT_HEIGHT + 6.0;
 
 /// The window palette's contrast targets for `scheme`, measured, as `docs/themes.md` lists them.
 /// A group's title in a side panel tab: strong text.

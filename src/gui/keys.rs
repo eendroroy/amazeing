@@ -2,12 +2,12 @@
 
 use super::*;
 
-/// The playback keys on Snake, and what each does to the snake.
-const SNAKE_KEYS: [(egui::Key, SnakeMsg); 4] = [
-    (egui::Key::Space, SnakeMsg::Pause),
-    (egui::Key::Period, SnakeMsg::Step),
-    (egui::Key::Comma, SnakeMsg::Back),
-    (egui::Key::R, SnakeMsg::Reset),
+/// The playback keys on Snake and Mouse, and what each does to the snake or mouse.
+const WALK_KEYS: [(egui::Key, Walk); 4] = [
+    (egui::Key::Space, Walk::Pause),
+    (egui::Key::Period, Walk::Step),
+    (egui::Key::Comma, Walk::Back),
+    (egui::Key::R, Walk::Reset),
 ];
 
 /// Whether a key was pressed with no modifier.
@@ -31,8 +31,8 @@ impl App {
             self.play_keys(ui);
             return;
         }
-        if self.tab == Tab::Snake {
-            self.snake_keys(ui);
+        if self.tab.has_walker() {
+            self.walker_keys(ui);
         }
         self.window_keys(ui);
         // While a race is shown, the playback keys act on it.
@@ -46,18 +46,19 @@ impl App {
         self.session_keys(ui);
     }
 
-    /// Food, and the playback keys moving the snake unless a run started from a menu is going.
-    fn snake_keys(&mut self, ui: &egui::Ui) {
-        if pressed(ui, egui::Key::Escape) {
+    /// Food on Snake, and the playback keys moving the snake or mouse unless a run started from a menu is going.
+    fn walker_keys(&mut self, ui: &egui::Ui) {
+        let feeds = self.tab == Tab::Snake;
+        if feeds && pressed(ui, egui::Key::Escape) {
             self.snake_update(SnakeMsg::ClearFood);
         }
-        if pressed(ui, egui::Key::F) {
+        if feeds && pressed(ui, egui::Key::F) {
             self.snake_update(SnakeMsg::DropRandom);
         }
         if !self.session.as_ref().is_some_and(Session::is_running) {
-            for (key, msg) in SNAKE_KEYS {
+            for (key, walk) in WALK_KEYS {
                 if pressed(ui, key) {
-                    self.snake_update(msg);
+                    self.walk(walk);
                 }
             }
         }
@@ -110,7 +111,7 @@ impl App {
             }
             Tab::Build => {}
             Tab::Solve => self.solve_update(panels::SolveMsg::Watch),
-            Tab::Snake => {}
+            Tab::Snake | Tab::Mouse => {}
         }
         true
     }

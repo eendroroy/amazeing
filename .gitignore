@@ -13,6 +13,9 @@ lcov.info
 # Generated docs (drawn by `cargo mazes`)
 /docs/mazes/
 
+# Downloaded contest mazes; their collection states no licence
+/contrib/mms/
+
 # Local plans and knowledge graph
 /plan/*
 !/plan/.keep

@@ -354,7 +354,7 @@ impl App {
         });
     }
 
-    /// The tools of the tab. Only Build changes cells; Snake takes clicks for food.
+    /// The tools of the tab. Only Build changes cells; Snake takes clicks for food, and Mouse none.
     pub(super) fn tools(&self) -> impl Iterator<Item = (Tool, &'static str, egui::Key)> + use<> {
         let tab = self.tab;
         Tool::ALL
@@ -370,6 +370,11 @@ impl App {
         }
         // A thin strip for a mouse; fingers on a narrow screen get taller buttons.
         let height = if self.style.layout.compact() { 32.0 } else { 24.0 };
+        // Mouse has nothing to pick; the row keeps its height, so the maze keeps its size.
+        if self.tab == Tab::Mouse {
+            ui.allocate_space(egui::vec2(0.0, height + 6.0));
+            return;
+        }
         // Snake has no tools; its strip drops food at random.
         if self.tab == Tab::Snake {
             ui.spacing_mut().interact_size.y = height + 6.0;
@@ -539,6 +544,9 @@ impl App {
         }
         if self.tab == Tab::Snake {
             return text::hint_snake();
+        }
+        if self.tab == Tab::Mouse {
+            return text::hint_mouse();
         }
         if narrow {
             return match self.tool {

@@ -1,0 +1,21 @@
+# US-42. Run a contest maze with a mouse
+
+[User journeys and stories](../user-stories.md) · [Requirements](../requirements.md) · Area: Playing
+
+As a micromouse builder or teacher, I want to watch a mouse learn a contest maze and run it, so that I can see how the
+contest works and compare mazes.
+
+- Given a micromouse map or a maze laid out in rooms, when I open **Mouse**, then a mouse waits on the start and walls it
+  has not seen are shown as not known.
+- When I press **Start**, then it explores, goes back to the start and runs the shortest route it found, and I see the moves and
+  turns of each part.
+- When I pick another way to explore, then a new mouse waits on the start, and after its run I can compare its route with
+  the shortest there is.
+- When I explore by following a wall in a contest maze, then the mouse tells me it goes in circles.
+- When I pause, then **Back** and **Step** move it one step, and what it knows goes back with it.
+- When I press **New contest maze**, then I get a new maze that keeps every contest rule.
+- When I open any maze here, then I can see which contest rules it keeps.
+- Given a folder of maps, when I pick it, then I can filter the maps in it and open one with a click.
+- Given a maze that a mouse cannot run, when I open **Mouse**, then it tells me why.
+- Given **Record** is on, when I press **Start**, then the video starts, and it ends after the speed run.
+- Requirements: FR-MMS-1 to FR-MMS-11, FR-FIL-1, FR-FIL-8, FR-FIL-11.

@@ -247,6 +247,17 @@ food is off after Stop. The View panel offers no Cell transitions, Pop, Flow or 
 that glides between cells, its head a little wider with eyes and in its own colour, the body fading from the body
 colour to the tail colour; food is round pieces with a shine.
 
+### 5.2b Mouse tab
+
+What the mouse does, in a sentence · the maze's size in rooms, or why the mouse cannot run it · **New contest maze**, its
+size (16 × 16 or 32 × 32), **Open map…** (not in a browser) · **Explore with**, a list of six with **Auto** first · what the mouse is doing,
+rooms visited, and moves and turns of Exploring, Going back and Speed run, with **Shortest** below once it has finished · **Only what the mouse knows**, **Best route so far** · **Contest rules**: how
+many the maze keeps; folded, each with a tick · **Maps** (not in a browser): **Folder**, a button with
+its name that opens a folder picker, **Filter by name**, a list that scrolls. Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tool row's right end is empty, a click on
+the maze does nothing, and the View panel offers what it does on Snake. The tab opens whatever the maze, except while a
+build is watched. The mouse is drawn from above, a little larger than a cell, gliding through the openings and turning on
+the spot.
+
 ### 5.3 View panel or View tab
 
 Theme · Effects · Floors (on a maze of floors: All floors or Floor 1…N; `Page Up`/`Page Down`) · Walls (Perimeter, Thin walls, Walls only, then Seam marks on its own row, enabled only on a wrapped grid, then Thickness) · Heatmap (Off, Order, Distance). Thin walls and Walls only exclude each other. A blank grid in Walls only shows faint unit outlines until it is generated or edited.
@@ -319,7 +330,7 @@ Keys as in [the guide](../gui.md#shortcuts). Shortcuts are ignored while a text 
 arrows, `W` `A` `S` `D`, `H`, `F`, `N` and `Esc` belong to the game and every other shortcut waits; a click or tap on
 the canvas steps instead of using the tool. In a browser
 `Ctrl`/`Cmd`+`R` reloads the page, so `R` stops a recording there. On Snake, `F` drops random food and `Esc` clears
-food; `Space`, `.`, `,` and `R` work the snake.
+food; `Space`, `.`, `,` and `R` work the snake, and on Mouse the mouse.
 
 ### 7.3 Touch
 
@@ -335,7 +346,7 @@ food; `Space`, `.`, `,` and `R` work the snake.
 | State | What changes |
 |---|---|
 | Running | Pause enabled; Step and Back disabled; settings overlay folds on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the hint row reads "Locked while the build is watched: press Reset or let it finish". |
-| Paused | Build stays locked as when running. Step and Back enabled (only here, in every mode, Snake included); the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple and a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
+| Paused | Build stays locked as when running. Step and Back enabled (only here, in every mode, Snake and Mouse included); the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple and a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
 | Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows. |
 | Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
 | Lead-in | `Starting in N`; Pause and Step disabled; run held. |

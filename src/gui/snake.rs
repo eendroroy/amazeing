@@ -420,6 +420,7 @@ impl App {
             body: run.snake.body().collect(),
             before: run.before.clone(),
             along: along as f32,
+            look: None,
         })
     }
 

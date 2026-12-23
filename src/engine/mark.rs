@@ -26,6 +26,8 @@ pub(crate) enum Mark {
     Food(bool),
     /// A cell of the snake's way through its food, by the leg's place: 0 is the leg walked now.
     Leg(u8),
+    /// A side of a room the mouse has not seen, wall or not.
+    Unseen,
 }
 
 /// Which of two compared solvers reached a cell.

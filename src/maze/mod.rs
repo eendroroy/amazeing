@@ -31,6 +31,7 @@ pub mod wrap;
 pub use constants::{BLOCK, OPEN, VOID};
 pub use node::{DNodeWeightedBackward, DNodeWeightedForward, Node, NodeFactory};
 pub use random::Random;
+pub(crate) use structure::Ends;
 pub use structure::Maze;
 pub use terrain::Terrain;
 pub use topology::{Grid, Topology};

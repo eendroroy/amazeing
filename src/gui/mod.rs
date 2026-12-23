@@ -22,6 +22,7 @@ mod lighting;
 mod look;
 pub(crate) mod maze_code;
 mod menus;
+mod mouse;
 mod panels;
 mod pickers;
 mod play;
@@ -45,6 +46,7 @@ mod text;
 pub(crate) mod themes;
 mod view_panel;
 mod viewport;
+mod walker;
 
 use crate::animation;
 use crate::cli::ColorScheme;
@@ -69,6 +71,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use text::Digits;
+use walker::Walk;
 
 /// The most solvers the window compares at once.
 pub(crate) const MAX_COMPARED: usize = race::MAX_LANES;
@@ -196,6 +199,8 @@ enum Tab {
     Build,
     Solve,
     Snake,
+    /// A micromouse learns the maze and runs it.
+    Mouse,
 }
 
 /// Something that would throw away unsaved changes, waiting for the user to agree.
@@ -210,6 +215,11 @@ enum Discard {
     Generate(bool),
     /// Makes the maze a maze code describes.
     Code(maze_code::MazeCode),
+    /// Makes a micromouse contest maze, of `size` rooms a side.
+    Contest {
+        size: usize,
+        seed: u32,
+    },
     Close,
 }
 
@@ -317,6 +327,8 @@ struct App {
     game: Option<play::Game>,
     /// The snake of the Snake tab, and how it is shown.
     snake: snake::SnakeTab,
+    /// The mouse of the Mouse tab, and how it is shown.
+    mouse: mouse::MouseTab,
     tool: Tool,
     window: Option<Window>,
     settings: settings::Settings,
@@ -408,6 +420,7 @@ impl App {
             race: None,
             game: None,
             snake: snake::SnakeTab::default(),
+            mouse: mouse::MouseTab::default(),
             tool: Tool::Start,
             window: None,
             settings,

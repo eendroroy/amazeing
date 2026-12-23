@@ -4,7 +4,7 @@
 //! `|` between them. Here walls are cells of their own, so a map of 16 × 16 rooms is a grid of 33 × 33 cells.
 
 use crate::file::FileError;
-use crate::maze::{BLOCK, Maze, MazeData, OPEN, Terrain, UnitShape, Wrap};
+use crate::maze::{BLOCK, Ends, Maze, MazeData, OPEN, Terrain, UnitShape, Wrap};
 use std::path::Path;
 
 /// The file extension of a map.
@@ -65,9 +65,12 @@ pub(crate) fn parse_map(text: &str) -> Result<Maze, FileError> {
     Ok(maze)
 }
 
-/// The cells a solve goes between: the rooms marked `S` and `G`, or as in a contest from the bottom left to the
-/// middle. Of several goals the nearest to the start; none in a map of one room.
-fn ends(lines: &[Vec<char>]) -> Option<((usize, usize), (usize, usize))> {
+/// A room as (row, column), counted in rooms.
+type Room = (usize, usize);
+
+/// The rooms marked `S` and `G`, or as in a contest the bottom left one and those in the middle, as cells; none in a
+/// map of one room.
+fn ends(lines: &[Vec<char>]) -> Option<Ends> {
     let (height, width) = (lines.len() / 2, lines[0].len() / 4);
     let marked = |mark: char| -> Vec<(usize, usize)> {
         (0..height)
@@ -76,20 +79,39 @@ fn ends(lines: &[Vec<char>]) -> Option<((usize, usize), (usize, usize))> {
             .collect()
     };
     let start = marked(START).first().copied().unwrap_or((height - 1, 0));
-    let mut goals = marked(GOAL);
-    if goals.is_empty() {
-        // An even side has two rooms in the middle.
-        goals = [(height - 1) / 2, height / 2]
-            .into_iter()
-            .flat_map(|row| [(width - 1) / 2, width / 2].map(|col| (row, col)))
-            .collect();
-    }
-    let goal = goals
-        .into_iter()
-        .filter(|&goal| goal != start)
-        .min_by_key(|goal| goal.0.abs_diff(start.0) + goal.1.abs_diff(start.1))?;
+    let marked = marked(GOAL);
+    let goals = if marked.is_empty() { middle(height, width) } else { marked };
+    let goals = nearest_first(start, goals);
     let cell = |(row, col): (usize, usize)| (row * 2 + 1, col * 2 + 1);
-    Some((cell(start), cell(goal)))
+    (!goals.is_empty()).then(|| Ends {
+        start: cell(start),
+        goals: goals.into_iter().map(cell).collect(),
+    })
+}
+
+/// The start and goals of a contest maze that names none, as rooms; none for a maze of one room.
+pub(crate) fn contest_ends(height: usize, width: usize) -> Option<(Room, Vec<Room>)> {
+    if height == 0 || width == 0 {
+        return None;
+    }
+    let start = (height - 1, 0);
+    let goals = nearest_first(start, middle(height, width));
+    (!goals.is_empty()).then_some((start, goals))
+}
+
+/// The rooms in the middle: an even side has two.
+fn middle(height: usize, width: usize) -> Vec<Room> {
+    let halves = |side: usize| (side - 1) / 2..=side / 2;
+    halves(height)
+        .flat_map(|row| halves(width).map(move |col| (row, col)))
+        .collect()
+}
+
+/// The goals but the start itself, the nearest to it first.
+fn nearest_first(start: Room, mut goals: Vec<Room>) -> Vec<Room> {
+    goals.retain(|&goal| goal != start);
+    goals.sort_by_key(|goal| goal.0.abs_diff(start.0) + goal.1.abs_diff(start.1));
+    goals
 }
 
 /// Writes the maze as a map, adding the outer walls it lacks; none when a map cannot hold it.
@@ -126,7 +148,7 @@ pub(crate) fn fits(maze: &Maze) -> bool {
 
 /// The first room of a flat square maze laid out in rooms: open cells on every other row and column, with walls where
 /// their corners meet. None for any other maze, or one with terrain, bridges, floors or cells left out.
-fn first_room(maze: &Maze) -> Option<(usize, usize)> {
+pub(crate) fn first_room(maze: &Maze) -> Option<(usize, usize)> {
     if maze.unit_shape != UnitShape::Square
         || maze.wrap() != Wrap::None
         || maze.floors() > 1
@@ -159,6 +181,11 @@ mod tests {
     use crate::engine::{GenerateOptions, GeneratorKind, blank_maze};
     use crate::file::{maze_text, parse_maze};
 
+    /// The start, and the goal nearest to it.
+    fn nearest(maze: &Maze) -> Option<((usize, usize), (usize, usize))> {
+        maze.ends.as_ref().map(|ends| (ends.start, ends.goals[0]))
+    }
+
     const MAP: &str = "\
 +---+---+---+
 |       |   |
@@ -178,7 +205,7 @@ mod tests {
             .map(|row| row.iter().map(|&cell| if cell == OPEN { '.' } else { '#' }).collect())
             .collect();
         assert_eq!(cells, ["#######", "#...#.#", "#.###.#", "#.#...#", "#.#.###", "#.....#", "#######"]);
-        assert_eq!((maze.unit_shape, maze.ends), (UnitShape::Square, Some(((5, 1), (3, 3)))));
+        assert_eq!((maze.unit_shape, nearest(&maze)), (UnitShape::Square, Some(((5, 1), (3, 3)))));
         assert_eq!(map_text(&maze).as_deref(), Some(MAP));
     }
 
@@ -187,7 +214,7 @@ mod tests {
         let marked = MAP.replace('+', "o").replacen("|       |   |", "| G     | S |", 1);
         let maze = parse_maze(&marked).unwrap();
         assert_eq!(maze.data, parse_maze(MAP).unwrap().data);
-        assert_eq!(maze.ends, Some(((1, 5), (1, 1))));
+        assert_eq!(nearest(&maze), Some(((1, 5), (1, 1))));
         // Windows line ends, spaces after a line and lines after the map change nothing.
         let spaced = format!("{}\r\n  \r\n", MAP.replace('\n', "  \r\n"));
         assert_eq!(parse_maze(&spaced).unwrap().data, maze.data);
@@ -204,9 +231,11 @@ mod tests {
         let map = map_text(&maze).unwrap();
         assert_eq!((map.lines().count(), map.lines().next().unwrap().len()), (33, 65));
         // The middle four rooms are 7 and 8 each way; the one by the start is on the left, below.
-        assert_eq!(parse_maze(&map).unwrap().ends, Some(((31, 1), (17, 15))));
+        let read = parse_maze(&map).unwrap();
+        assert_eq!(nearest(&read), Some(((31, 1), (17, 15))));
+        assert_eq!(read.ends.unwrap().goals.len(), 4);
         let two = "+---+---+\n|       |\n+   +   +\n|       |\n+---+---+";
-        let (start, goal) = parse_maze(two).unwrap().ends.unwrap();
+        let (start, goal) = nearest(&parse_maze(two).unwrap()).unwrap();
         assert_ne!(start, goal);
         assert_eq!(parse_maze("+---+\n|   |\n+---+").unwrap().ends, None, "one room is no route");
     }

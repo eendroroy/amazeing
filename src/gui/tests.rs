@@ -48,7 +48,7 @@ fn the_folder_and_theme_are_remembered() {
 
 /// Lays out every panel once, without a window.
 fn draw(app: &mut App) {
-    for tab in [Tab::Build, Tab::Solve, Tab::Snake] {
+    for tab in [Tab::Build, Tab::Solve, Tab::Snake, Tab::Mouse] {
         app.tab = tab;
         egui::__run_test_ui(|ui| {
             app.menu_bar(ui);
@@ -238,7 +238,7 @@ fn a_maze_of_rooms_is_saved_as_a_micromouse_map_and_opens_with_its_ends() {
         .selection()
         .endpoints()
         .map(|(start, goal)| ((start.row, start.col), (goal.row, goal.col)));
-    assert_eq!(ends, session.canvas.maze().ends);
+    assert_eq!(ends, session.canvas.maze().ends.as_ref().map(|ends| (ends.start, ends.goals[0])));
     assert!(ends.is_some() && session.auto_start() && session.auto_goal() && !session.unsaved());
     app.show_route();
     assert!(app.session().path_len() > 0, "the middle can be reached");
@@ -650,7 +650,7 @@ fn no_tab_makes_the_side_panel_wider() {
             assert!(width <= CONTENT_WIDTH + 0.5, "tab {} is {width} wide", tab as u8);
         }
     };
-    check(&mut app, &[Tab::Build, Tab::Solve, Tab::Snake]);
+    check(&mut app, &[Tab::Build, Tab::Solve, Tab::Snake, Tab::Mouse]);
     draft(&mut app);
     check(&mut app, &[Tab::Build]);
     // However long the outline picture's name.
@@ -779,7 +779,7 @@ fn generate_works_again_and_again_and_asks_only_after_drawing() {
 #[test]
 fn only_build_offers_drawing_tools() {
     let mut app = app();
-    for (tab, count) in [(Tab::Build, 7), (Tab::Solve, 2), (Tab::Snake, 0)] {
+    for (tab, count) in [(Tab::Build, 7), (Tab::Solve, 2), (Tab::Snake, 0), (Tab::Mouse, 0)] {
         (app.tab, app.tool) = (tab, Tool::Wall);
         assert_eq!(app.tools().count(), count);
         egui::__run_test_ui(|ui| app.tool_strip(ui));

@@ -180,7 +180,7 @@ struct Thin {
     walls: Vec<Vec<Segment>>,
 }
 
-/// A snake drawn on its way from one step to the next.
+/// A snake, or a mouse, drawn on its way from one step to the next.
 pub(super) struct Glide {
     /// Its body now, the head first.
     pub(super) body: Vec<Node>,
@@ -188,6 +188,8 @@ pub(super) struct Glide {
     pub(super) before: Vec<Node>,
     /// How far from `before` to `body`, from 0 to 1.
     pub(super) along: f32,
+    /// Which way a mouse looks, as it turns on the spot; none for a snake, which looks where it goes.
+    pub(super) look: Option<egui::Vec2>,
 }
 
 impl Canvas {

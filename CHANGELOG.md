@@ -15,6 +15,11 @@ What changed in each version of Amazeing, newest first.
   left and the goal in the middle, as in a contest, or where the file marks them. A square maze laid out in rooms, such
   as one made with Eller, can be saved the same way: end its name in `.txt`, or tick **Micromouse map** when saving.
   `amazeing export` writes them too.
+- **Mouse**, a new tab that runs a maze as in a micromouse contest: the mouse explores without knowing the walls, goes
+  back to the start, then races along the shortest route. Watch what it has learned so far, pause, step back and forth,
+  or record it. **Explore with** picks how it looks for the goal, such as keeping a hand on the wall, which contest
+  mazes are made to defeat. **New contest maze** makes a maze by the contest rules, and the tab shows which rules any
+  maze keeps. On the desktop, pick a folder and a list finds its maps by name.
 
 ## 0.16.0
 

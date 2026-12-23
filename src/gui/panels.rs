@@ -65,9 +65,11 @@ impl App {
     /// settings as a third, a toggle for the settings, which open over the maze, and the main
     /// buttons under the thumb.
     pub(super) fn sheet(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            self.tab_row(ui, true);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| self.settings_toggle(ui));
+        let row = egui::vec2(ui.available_width(), look::SEGMENTED_HEIGHT);
+        ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            // The toggle first, so that the tabs share what room it leaves.
+            self.settings_toggle(ui);
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| self.tab_row(ui, true));
         });
         self.actions_folding(ui);
     }
@@ -142,7 +144,9 @@ impl App {
 
     /// The main buttons; starting a run folds the settings away, so the run has the screen.
     fn actions_folding(&mut self, ui: &mut egui::Ui) {
-        let running = |app: &Self| app.session.as_ref().is_some_and(|s| s.is_running()) || app.race.is_some();
+        let running = |app: &Self| {
+            app.session.as_ref().is_some_and(|s| s.is_running()) || app.race.is_some() || app.mouse_started()
+        };
         let before = running(self);
         self.tab_actions(ui);
         if running(self) && !before {
@@ -191,12 +195,9 @@ impl App {
 
     /// The Build and Solve tabs, and with `view` a third for the view settings.
     pub(super) fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
-        let tabs = [Tab::Build, Tab::Solve, Tab::Snake];
-        let names: &[&str] = if view {
-            &[text::tab_build(), text::tab_solve(), text::tab_snake(), text::tab_view()]
-        } else {
-            &[text::tab_build(), text::tab_solve(), text::tab_snake()]
-        };
+        let tabs = [Tab::Build, Tab::Solve, Tab::Snake, Tab::Mouse];
+        let names = [text::tab_build(), text::tab_solve(), text::tab_snake(), text::tab_mouse(), text::tab_view()];
+        let names = if view { &names[..] } else { &names[..tabs.len()] };
         let chosen = match tabs.iter().position(|tab| *tab == self.tab) {
             _ if view && self.style.sheet_view => tabs.len(),
             at => at.unwrap_or(0),
@@ -212,10 +213,13 @@ impl App {
             return;
         }
         self.style.sheet_view = false;
-        // Snake needs a made maze to walk.
-        if tabs[index] == Tab::Snake
-            && let Some(refusal) = self.snake_refusal()
-        {
+        // Snake needs a made maze to walk; Mouse opens without one, to make or open one there.
+        let refusal = match tabs[index] {
+            Tab::Snake => self.snake_refusal(),
+            Tab::Mouse if self.build_watched() => Some(text::play_needs_still()),
+            _ => None,
+        };
+        if let Some(refusal) = refusal {
             self.prompts.error = Some(refusal.to_owned());
             return;
         }
@@ -230,6 +234,7 @@ impl App {
             Tab::Build => self.build_actions(ui),
             Tab::Solve => self.solve_actions(ui),
             Tab::Snake => self.snake_actions(ui, ACTION_HEIGHT),
+            Tab::Mouse => self.mouse_actions(ui, ACTION_HEIGHT),
         }
     }
 
@@ -241,6 +246,7 @@ impl App {
             Tab::Solve if self.game.is_some() => self.play_panel(ui),
             Tab::Solve => self.solve_tab(ui),
             Tab::Snake => self.snake_tab(ui),
+            Tab::Mouse => self.mouse_tab(ui),
         }
     }
 
@@ -249,7 +255,7 @@ impl App {
         self.race = None;
         // The route waits for Solve or Watch.
         self.route_asked = false;
-        self.enter_snake_tab();
+        self.enter_walker_tab();
         let Some(session) = &mut self.session else { return };
         if self.tab == Tab::Solve && !session.is_running() {
             session.stop();
@@ -439,7 +445,7 @@ impl App {
     /// Makes a maze from the settings, making the blank grid first if need be.
     pub(super) fn generate_maze(&mut self, animate: bool) {
         self.prompts.notice = None;
-        self.forget_snake();
+        self.forget_walkers();
         let reuse = self.forms.shown_grid.as_ref() == Some(&self.grid_key())
             && self.session.as_ref().is_some_and(|s| s.draft());
         if !reuse && !self.new_grid_with_picks() {

@@ -15,8 +15,16 @@ pub struct Maze {
     crossings: BTreeMap<(usize, usize), crate::maze::weave::Axis>,
     /// Stairs, by the (row, column) of their lower end; the upper end is one floor further down.
     stairs: std::collections::BTreeSet<(usize, usize)>,
-    /// The (row, column) of the start and the goal its file asks for; only micromouse maps do.
-    pub(crate) ends: Option<((usize, usize), (usize, usize))>,
+    /// Where its file asks to start and end; only micromouse maps do.
+    pub(crate) ends: Option<Ends>,
+}
+
+/// The cells a micromouse starts from and may end in, as (row, column).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Ends {
+    pub(crate) start: (usize, usize),
+    /// The nearest to the start first.
+    pub(crate) goals: Vec<(usize, usize)>,
 }
 
 impl Maze {

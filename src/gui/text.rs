@@ -1078,6 +1078,7 @@ fixed! {
     tab_solve,
     tab_view,
     tab_snake,
+    tab_mouse,
     run_in_progress,
 }
 
@@ -1117,6 +1118,60 @@ pub(super) fn snake_full(most: usize) -> String {
 /// Food no route reaches.
 pub(super) fn snake_stranded(count: usize) -> String {
     fill_in("snake_stranded", &[("count", &count)])
+}
+
+// ── Mouse ────────────────────────────────────────────────────────────────────────────────────────
+
+fixed! {
+    mouse_how,
+    mouse_needs_rooms,
+    mouse_new_maze,
+    mouse_new_maze_hint,
+    mouse_open_map,
+    mouse_ready,
+    mouse_stopped,
+    mouse_exploring,
+    mouse_returning,
+    mouse_fast,
+    mouse_done,
+    mouse_no_way,
+    mouse_circling,
+    mouse_explore,
+    mouse_auto,
+    mouse_auto_hint,
+    mouse_turns,
+    mouse_only_known,
+    mouse_only_known_hint,
+    mouse_best,
+    mouse_best_hint,
+    mouse_start_hint,
+    mouse_stop_hint,
+    hint_mouse,
+    rule_all_reached,
+    rule_start_walled,
+    rule_one_way_in,
+    rule_hollow_goal,
+    rule_wall_at_corners,
+    rule_not_by_wall,
+    mouse_maps,
+    mouse_folder_hint,
+    mouse_filter,
+    mouse_no_maps,
+}
+pub(super) fn mouse_rooms(rows: usize, cols: usize) -> String {
+    fill_in("mouse_rooms", &[("rows", &rows), ("cols", &cols)])
+}
+/// How many rooms the mouse has been in.
+pub(super) fn mouse_seen(seen: usize, all: usize) -> String {
+    fill_in("mouse_seen", &[("seen", &seen), ("all", &all)])
+}
+/// The mouse gave up after this many moves.
+pub(super) fn mouse_tired(moves: usize) -> String {
+    fill_in("mouse_tired", &[("moves", &moves)])
+}
+/// How many of the contest's rules the maze keeps.
+pub(super) fn mouse_rules(kept: usize, all: usize) -> String {
+    fill_in("mouse_rules", &[("kept", &kept), ("all", &all)])
 }
 /// A generator that cannot work here, and why.
 pub(super) fn generator_refused(generator: &dyn Display, reason: &dyn Display) -> String {

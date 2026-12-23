@@ -195,8 +195,8 @@ impl App {
         ui.add_space(6.0);
         heading(ui, text::walls());
         self.walls_section(ui);
-        // The snake walks no search, so it has no heatmap.
-        if self.tab != Tab::Snake {
+        // The snake and the mouse walk no search, so they have no heatmap.
+        if !self.tab.has_walker() {
             ui.add_space(6.0);
             heading(ui, text::heatmap());
             self.heatmap_section(ui);
@@ -502,7 +502,7 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
     // The Build tab lists only the effects a build shows; the others keep their state.
     let listed = match tab {
         Tab::Build => Along::for_build(),
-        Tab::Snake => Along::for_snake(),
+        Tab::Snake | Tab::Mouse => Along::for_snake(),
         Tab::Solve => Along::every(true),
     };
     let open = Along {

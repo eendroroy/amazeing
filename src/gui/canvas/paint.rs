@@ -72,6 +72,8 @@ pub(super) fn fill(scheme: &ColorScheme, cell: i8, mark: Option<Mark>) -> Color3
         Mark::Food(true) => color(scheme.color_food),
         // Out of reach: faded most of the way into the passages.
         Mark::Food(false) => mix(color(scheme.color_food), color(scheme.color_open), 0.6),
+        // Neither a wall nor a passage, so halfway between them.
+        Mark::Unseen => mix(color(scheme.color_open), color(scheme.color_block), 0.5),
         Mark::Leg(rank) => mix(color(scheme.color_path), color(scheme.color_open), leg_fade(rank)),
     }
 }

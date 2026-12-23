@@ -104,6 +104,11 @@ impl Scene<'_> {
         // The head a little bigger, over the body, with eyes looking where it goes.
         let Some(Some((front, _))) = points.first() else { return };
         let r = size * 0.48;
+        if let Some(look) = glide.look {
+            // Larger than its cell, to be found on a maze of many rooms.
+            self.draw_mouse(painter, *front, look, r * 1.25);
+            return;
+        }
         painter.circle_filled(*front, r, colour(0.0));
         let toward = glide
             .body
@@ -162,6 +167,28 @@ impl Scene<'_> {
             let paint = fill(self.scheme, OPEN, Some(mark));
             painter.circle_filled(at, r, paint);
             painter.circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, mix(paint, Color32::WHITE, 0.55));
+        }
+    }
+
+    /// A mouse from above, looking `toward`: a tail, two round ears, a nose and eyes on a body of radius `r`.
+    fn draw_mouse(&self, painter: &egui::Painter, front: Pos2, toward: Vec2, r: f32) {
+        let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
+        let coat = color(self.scheme.color_snake_head);
+        let pink = color(self.scheme.color_snake_body);
+        painter.line_segment([front - ahead * r * 0.6, front - ahead * r * 1.9], Stroke::new(r * 0.16, pink));
+        // Narrowing to the nose.
+        let shoulders = [front + side * r * 0.72, front - side * r * 0.72, front + ahead * r * 1.25];
+        painter.circle_filled(front - ahead * r * 0.1, r * 0.75, coat);
+        painter.add(Shape::convex_polygon(shoulders.to_vec(), coat, Stroke::NONE));
+        painter.circle_filled(front + ahead * r * 1.2, r * 0.15, pink);
+        for ear in [-1.0, 1.0] {
+            let at = front + ahead * r * 0.1 + side * ear * r * 0.72;
+            painter.circle_filled(at, r * 0.42, coat);
+            painter.circle_filled(at, r * 0.26, pink);
+        }
+        for eye in [-1.0, 1.0] {
+            let at = front + ahead * r * 0.62 + side * eye * r * 0.24;
+            painter.circle_filled(at, r * 0.12, color(self.scheme.color_bg));
         }
     }
 

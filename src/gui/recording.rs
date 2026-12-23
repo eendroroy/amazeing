@@ -12,7 +12,7 @@ impl App {
     fn run_going(&self) -> bool {
         self.race.as_ref().is_some_and(|race| race.is_running())
             || self.session.as_ref().is_some_and(Session::is_running)
-            || self.snake_started()
+            || self.walker_started()
     }
 
     /// Whether pan, zoom, Fit, the View panel and the side panels' sizes are locked.
@@ -22,8 +22,8 @@ impl App {
 
     /// Pauses or plays the run on screen, for the lead-in.
     fn hold_run(&mut self, hold: bool) {
-        if self.snake_started() {
-            self.snake.paused = hold;
+        if self.walker_started() {
+            self.hold_walker(hold);
         } else if let Some(race) = &mut self.race {
             race.paused = hold;
         } else if let Some(session) = &mut self.session
@@ -95,6 +95,14 @@ impl App {
         let Some(session) = &self.session else { return "amazeing".to_owned() };
         let maze = session.canvas.maze();
         let grid = format!("{} {}x{}", maze.unit_shape, maze.rows(), maze.cols());
+        if let Some(run) = self.mouse.run.as_ref().filter(|_| self.mouse_started()) {
+            let explorer = self
+                .mouse
+                .explorer
+                .solver()
+                .map_or_else(|| "auto".to_owned(), |solver| solver.to_string());
+            return format!("mouse {explorer} {}x{}", run.rooms.height, run.rooms.width);
+        }
         if self.snake_started() {
             return format!("snake {} {grid}", self.snake.solver);
         }

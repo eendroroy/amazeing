@@ -207,10 +207,23 @@ impl Session {
 
     /// Shows a maze read from `path`, with the ends picked that its file names.
     pub(super) fn open(path: PathBuf, maze: Maze, scheme: &ColorScheme) -> Self {
-        let ends = maze.ends;
-        let mut session = Self::new(Canvas::new(maze, scheme), Some(path), false);
-        if let Some(((row, col), goal)) = ends
-            && let (Some(start), Some(goal)) = (session.canvas.node(row, col), session.canvas.node(goal.0, goal.1))
+        Self::with_ends(maze, Some(path), scheme)
+    }
+
+    /// Shows a maze made whole, saved nowhere yet, with the ends picked that it names.
+    pub(super) fn made(maze: Maze, scheme: &ColorScheme) -> Self {
+        let mut session = Self::with_ends(maze, None, scheme);
+        session.unsaved = true;
+        session
+    }
+
+    fn with_ends(maze: Maze, path: Option<PathBuf>, scheme: &ColorScheme) -> Self {
+        let ends = maze.ends.clone();
+        let mut session = Self::new(Canvas::new(maze, scheme), path, false);
+        if let Some(ends) = ends
+            && let Some(&goal) = ends.goals.first()
+            && let (Some(start), Some(goal)) =
+                (session.canvas.node(ends.start.0, ends.start.1), session.canvas.node(goal.0, goal.1))
         {
             session.pick_ends(start, goal);
             // The user picked neither, so a new grid need not keep them.

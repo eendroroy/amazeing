@@ -15,10 +15,10 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
 - **Menu bar** (top): the **File** and **Edit** menus and the maze's file name (`Untitled` until it is saved, marked
   `(unsaved)` while it has changes) on the left; **Maze code**, **View**, **Fit** and **?** (shortcuts) on the right.
   **View** stays pressed while the view panel is open.
-- **Tool row** (under the menu bar, from the window's left edge): the **Build**, **Solve** and
-  **Snake** tabs, and at the right end what a click or drag on the maze does, in two groups: **Start** and
+- **Tool row** (under the menu bar, from the window's left edge): the **Build**, **Solve**,
+  **Snake** and **Mouse** tabs, and at the right end what a click or drag on the maze does, in two groups: **Start** and
   **Goal**, then the drawing tools on Build. The chosen tool is lit. On Snake the right end holds **Clear food** and
-  **Random food** instead.
+  **Random food** instead, and on Mouse it is empty.
 - **Side panel** (left): the chosen tab's settings.
 - **Canvas** (centre): the maze.
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
@@ -317,6 +317,50 @@ shortcut. Food is drawn as round, shiny pieces. Every theme gives the snake thre
 has its own, and behind it the body fades from the body colour to the tail colour at its tip. Food has a colour of
 its own too, and open ground is a little dimmer here. Effects follow the head; Cell transitions, Pop, Flow and the heatmap are not offered on this tab.
 
+## Mouse
+
+**Mouse** runs a maze as in a micromouse contest. The mouse starts knowing only how large the maze is and where the goal
+lies. It sees the walls to its left, its right and ahead, and:
+
+1. **Explores**: it heads for the goal, taking walls it has not seen as open, then looks wherever a shorter way could
+   still be, until none can.
+2. **Goes back** to the start.
+3. Makes a **speed run** along the shortest route there is, with the fewest turns of those as short.
+
+The panel shows how many rooms it has visited and the moves and quarter turns each part took. If the goal cannot be
+reached, the mouse says so once it has seen every room it can get to.
+
+**Explore with** starts on **Auto**, the way described above, and picks others. Those go back as soon as they reach the
+goal, so their speed run is the best route they saw, which may not be the shortest; **Shortest** shows the difference once the run is over.
+
+- **flood-fill** heads for the goal as **Auto** does, but does not look on for a shorter way.
+- **tremaux** takes ways it has not been, and turns back where there are none. It always finds the goal if there is a way.
+- **wall-follower** and **left-wall-follower** keep a hand on a wall. Contest mazes are made to defeat them: they end up
+  **going round in circles**, and the mouse stops there.
+- **random-mouse** takes any way but back. It finds the goal in the end, or gives up after 100 moves for each room.
+
+The mouse needs a flat square maze laid out in rooms, which any [micromouse map](cli.md#micromouse-maps) is:
+
+- **New contest maze** makes one of 16 × 16 or 32 × 32 rooms that keeps the contest's rules.
+- **Open map…** opens a map file. Under **Maps**, the **Folder** button picks a folder to list the maps in it and in
+  the folders inside it; **Filter by name** narrows the list, and a click opens a map. The folder is remembered. In a
+  browser, drop a map on the page instead.
+- Mazes made on **Build** work too when a map can hold them, such as Square ones by `eller`. The mouse then runs from
+  the bottom left to the middle.
+
+A map opened while on Mouse stays there; other mazes open on Solve.
+
+- **Only what the mouse knows** shows walls it has not seen in a colour between wall and open. Turn it off to see the
+  whole maze.
+- **Best route so far** draws the shortest way to the goal it knows.
+- **Contest rules** counts the rules the maze keeps, and lists them when opened: every room can be reached, the start
+  has three walls, one way leads into the goal, the goal is two by two rooms and open inside, every post outside it has
+  a wall, and following a wall does not lead to the goal.
+- **Start** sets the mouse going, and once it has ended starts it over; **Stop** ends the run where it is. The speed
+  slider sets its steps a second (20 at first); a move to the next room and a quarter turn are a step each. Pause
+  (`Space`), **Back** (`,`), **Step** (`.`) and **Reset** (`R`) work as on Snake. Leaving the tab pauses it.
+- With [Record](#record-videos) on, Start begins the video, which ends after the speed run.
+
 ## Animations
 
 **Pause** / **Resume** (`Space`) holds a run. **Back** and **Step** work only while a run is paused, in every mode, and
@@ -367,6 +411,7 @@ races included.
 2. Press **Watch** on **Build** or **Solve**. Recording starts at once; the run waits through the **lead-in pause**
    ("Starting in 2"), then plays. The dot pulses and the border turns solid while recording.
    On **Snake**, **Start** starts it the same way; after **Stop**, the run ends once the snake has eaten the last food.
+   On **Mouse**, **Start** starts it too, and the run ends after the speed run.
 3. When the run ends, recording goes on through the **end pause**, then stops by itself.
 4. A save dialog opens with a name made from the run, for example `solve-astar-manhattan-square-21x21.mp4` or
    `generate-dfs-square-31x31-seed-42.mp4`. **Cancel** throws the video away. A browser downloads it instead.
@@ -504,7 +549,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 
 The language button at the right end of the menu bar, right of **?**, shows the window in English, Bangla (বাংলা), Chittagonian (চাটগাঁইয়া) or Sylheti (সিলেটি);
 the choice is remembered. Chittagonian and Sylheti are written in Bengali script. Names of generators,
-solvers and shapes, and maze codes, stay in English. Numbers in text, the status bar, statistics, the Play and Snake panels, sliders and number fields use the language's own digits (Bangla, Chittagonian
+solvers and shapes, and maze codes, stay in English. Numbers in text, the status bar, statistics, the Play, Snake and Mouse panels, sliders and number fields use the language's own digits (Bangla, Chittagonian
 and Sylheti: ০১২৩৪৫৬৭৮৯); the seed keeps ASCII digits, since it is typed back in.
 A number field also reads back what you type in either digits. Each language is a file in `assets/language/`; see
 [development.md](development.md) to add one.

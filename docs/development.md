@@ -54,7 +54,8 @@ In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts 
 `frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
 presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
 `race_view.rs`, `panels.rs`, `play.rs`, `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and
-`share_link.rs` (links that carry a code, solver and theme). Tests are in `tests.rs`. Larger parts are folders split the same way:
+`share_link.rs` (links that carry a code, solver and theme). `snake.rs` and `mouse.rs` are tabs whose walker moves by
+itself; `walker.rs` answers for whichever is shown, so that playback, keys, light and the recorder ask once. Tests are in `tests.rs`. Larger parts are folders split the same way:
 
 - `canvas/`: `mod.rs` (state, walls), `layout.rs` (cells to screen, floors, zoom, hit-testing), `marks.rs` (marks and
   repainting), `scene.rs` (a frame as a value: how each cell looks and the meshes made from it; testable without a
@@ -205,10 +206,11 @@ rewrite the file. Symmetric mazes are pinned by hashes in `src/engine/tests/symm
 - **Values in, values out.** An algorithm is `foo(inputs) -> Algorithm`; nothing runs until `.run()`, `.traced()`
   or `.each(emit)`, and a run is a pure fn of its options and seed. A game takes a `Move` (`Play::target` works out
   the cell without moving; `Play::play` applies it). The snake steps to a new value (`Snake::stepped`), so Back
-  is the value kept before. Layouts that are slow to make (Voronoi, Penrose, Ammann-Beenker) are pure `new`s kept
+  is the value kept before. The mouse changes in place, since what it knows is as large as the maze, and each step
+  returns what it changed (`Mouse::step`, `Mouse::back`). Layouts that are slow to make (Voronoi, Penrose, Ammann-Beenker) are pure `new`s kept
   through `memo!` in `src/maze/layout_cache.rs`.
 - **Messages in, rules in `update`.** Each GUI tab and the view panel has a `XxxMsg` enum of what the user does
-  (`SnakeMsg`, `PlayMsg`, `SolveMsg`, `BuildMsg`, `ViewMsg`). Views draw from data (`&State`, or a copy they edit)
+  (`SnakeMsg`, `MouseMsg`, `PlayMsg`, `SolveMsg`, `BuildMsg`, `ViewMsg`). Views draw from data (`&State`, or a copy they edit)
   and return the messages; keys map to the same messages. A pure `update` on the tab's data applies the rules and
   returns a `Then` (what is left: a new grid, a solve, a repaint); `App::xxx_update` carries that out. Test the
   rules on the data alone, without egui.

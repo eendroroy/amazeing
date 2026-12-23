@@ -7,7 +7,7 @@ use super::*;
 impl App {
     /// Whether the primary button acts on cells instead of panning.
     pub(super) fn drags_cells(&self) -> bool {
-        self.tool.edits() && !self.build_watched() && self.game.is_none() && self.tab != Tab::Snake
+        self.tool.edits() && !self.build_watched() && self.game.is_none() && !self.tab.has_walker()
     }
 
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
@@ -55,9 +55,9 @@ impl App {
             self.recorder_controls(ui);
             reset = if self.race.is_some() {
                 self.race_controls(ui, held, hint)
-            } else if self.tab == Tab::Snake && !self.session.as_ref().is_some_and(Session::is_running) {
-                // On Snake the buttons move the snake, unless a run started from a menu is going.
-                self.snake_controls(ui, held, hint);
+            } else if self.tab.has_walker() && !self.session.as_ref().is_some_and(Session::is_running) {
+                // On Snake and Mouse the buttons move the snake or mouse, unless a run started from a menu is going.
+                self.walker_controls(ui, held, hint);
                 false
             } else {
                 self.run_controls(ui, held, hint)
@@ -85,27 +85,28 @@ impl App {
         pressed
     }
 
-    /// The snake's buttons: pause, back, step and reset.
-    fn snake_controls(&mut self, ui: &mut egui::Ui, held: bool, hint: Option<&str>) {
+    /// The snake's or mouse's buttons: pause, back, step and reset.
+    fn walker_controls(&mut self, ui: &mut egui::Ui, held: bool, hint: Option<&str>) {
         let compact = self.style.layout.compact();
-        let ready = self.snake.run.is_some();
-        let started = self.snake_started();
-        if control(ui, compact, Control::Pause { paused: self.snake.paused }, started && !held) {
-            self.snake_update(SnakeMsg::Pause);
+        let ready = self.walker_ready();
+        let started = self.walker_started();
+        let paused = self.walker_paused();
+        if control(ui, compact, Control::Pause { paused }, started && !held) {
+            self.walk(Walk::Pause);
         }
-        if control(ui, compact, Control::Back, self.can_step_snake_back() && !held) {
-            self.snake_update(SnakeMsg::Back);
+        if control(ui, compact, Control::Back, self.can_step_walker_back() && !held) {
+            self.walk(Walk::Back);
         }
-        if control(ui, compact, Control::Step, started && self.snake.paused && !held) {
-            self.snake_update(SnakeMsg::Step);
+        if control(ui, compact, Control::Step, started && paused && !held) {
+            self.walk(Walk::Step);
             ui.ctx().request_repaint();
         }
         if control(ui, compact, Control::Reset, ready) {
-            self.snake_update(SnakeMsg::Reset);
+            self.walk(Walk::Reset);
         }
-        let mut speed = self.snake.speed;
+        let mut speed = self.walker_speed();
         if speed_slider(ui, &mut speed, compact) {
-            self.snake_update(SnakeMsg::Speed(speed));
+            self.walk(Walk::Speed(speed));
         }
         hint_ui(ui, hint);
     }

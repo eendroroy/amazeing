@@ -77,6 +77,22 @@ fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
 }
 
 #[test]
+fn a_phones_tabs_leave_room_for_the_settings_button() {
+    for width in [360.0, 375.0, 430.0] {
+        let mut window = Window_::sized(width, 812.0);
+        let mut app = solved(UnitShape::Square);
+        window.settle(&mut app, 3);
+        let texts = window.texts(&mut app);
+        let names = ["Build", "Solve", "Snake", "Mouse", "View", "Settings"];
+        let spots = names.map(|name| texts.iter().find(|(text, ..)| text == name).expect(name).1);
+        for (at, pair) in spots.windows(2).enumerate() {
+            assert!(pair[0].right() < pair[1].left(), "{} runs into {} at {width}", names[at], names[at + 1]);
+        }
+        assert!(spots[5].right() < width);
+    }
+}
+
+#[test]
 fn a_phone_gives_the_maze_most_of_the_screen_and_opens_the_settings_over_it() {
     let mut window = Window_::sized(375.0, 812.0);
     let mut app = solved(UnitShape::Square);

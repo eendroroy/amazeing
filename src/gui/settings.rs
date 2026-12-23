@@ -25,6 +25,8 @@ pub(super) struct Settings {
     pub(super) best: std::collections::BTreeMap<String, super::play::Best>,
     /// How long the snake may grow, in cells; the default when never set.
     pub(super) snake_length: Option<u16>,
+    /// The folder whose micromouse maps Mouse lists; one picked by the app when never set.
+    pub(super) map_folder: Option<String>,
 }
 
 impl Settings {
@@ -95,6 +97,7 @@ mod tests {
             best: [("hexagon;9x11;kruskal;seed=4".to_owned(), super::super::play::Best { seconds: 12.5, score: 0.75 })]
                 .into(),
             snake_length: Some(42),
+            map_folder: Some("maps".to_owned()),
         };
         settings.set_window([900.0, 700.0]);
         save(&file, &settings).unwrap();

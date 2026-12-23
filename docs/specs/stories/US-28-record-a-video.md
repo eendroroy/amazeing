@@ -10,4 +10,5 @@ As a user, I want to record a watched run as a video, so that I can put it on Yo
   the video settings do not change. **Stop** saves the video at once; **Abort** throws it away.
 - The video is an MP4 in the size, quality and frame rate I chose, with the maze never stretched or cut.
 - On **Snake**, **Start** starts the recording and, after **Stop**, it ends once the snake has eaten the last food.
-- Requirements: FR-FIL-8, FR-FIL-9, FR-SNK-10.
+- On **Mouse**, **Start** starts the recording, and it ends after the speed run.
+- Requirements: FR-FIL-8, FR-FIL-9, FR-SNK-10, FR-MMS-10.

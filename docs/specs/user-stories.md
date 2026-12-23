@@ -61,6 +61,7 @@ Each story reads: *As a …, I want …, so that …*. Acceptance criteria use *
 - [US-29. Walk the maze myself](stories/US-29-walk-the-maze-myself.md)
 - [US-30. Know how hard a maze is](stories/US-30-know-how-hard-a-maze-is.md)
 - [US-38. Watch a snake feed](stories/US-38-watch-a-snake-feed.md)
+- [US-42. Run a contest maze with a mouse](stories/US-42-run-a-contest-maze-with-a-mouse.md)
 
 ### Comparing
 

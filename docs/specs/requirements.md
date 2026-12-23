@@ -172,7 +172,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-FIL-1 | **Open…**, **Library…** and dropping a file open a maze, on the **Solve** tab. | Must | M |
+| FR-FIL-1 | **Open…**, **Library…** and dropping a file open a maze, on the **Solve** tab; on **Mouse** they stay there when the mouse can run the maze. | Must | M |
 | FR-FIL-2 | **Save** and **Save as…** write the maze. Overwriting another existing file needs a second press. | Must | T |
 | FR-FIL-3 | Opening another maze or closing the window asks before discarding unsaved changes. | Must | T |
 | FR-FIL-4 | Export SVG (with route and heatmap), GIF of the solve, GIF of a race, GIF of the generation, and PNG of the view. | Must | T |
@@ -237,6 +237,22 @@ line tool and a Rust library.
 | FR-SNK-8 | Effects follow the head; Cell transitions, Pop and Flow are not offered and the heatmap is hidden. Trail uses the snake's colours and never recolours the head. | Could | T |
 | FR-SNK-9 | Generating, opening or making a new maze resets the snake, its food, history and timers completely; the tab's settings stay. | Must | T |
 | FR-SNK-10 | With **Record** on, Start begins the recording and the lead-in holds the snake. After Stop, once the last reachable food is eaten, the end pause passes and the video is offered as `snake <solver> <shape> <rows>x<cols>`. | Should | T |
+
+### 3.13 Mouse
+
+| ID | Requirement | Priority | Check |
+|---|---|---|---|
+| FR-MMS-1 | A **Mouse** tab, after Snake, puts a mouse on the start of a flat square maze laid out in rooms; for any other it says why and offers a map or a contest maze. It opens on any maze, except while a build is watched. | Should | T |
+| FR-MMS-2 | The mouse knows the maze's size and the goal, and sees the walls left, right and ahead of it only; it never goes through a side it has not seen. A step is a move to the next room or a quarter turn. | Must | T |
+| FR-MMS-3 | On **Start** it explores to the goal, goes back to the start, and runs the shortest route through the sides it has seen, with the fewest turns of those as short. With **Auto** it explores on after the goal until no unseen wall could make the route shorter, so that is the shortest route of the maze. Where no goal can be reached it says so and stays. | Must | T |
+| FR-MMS-4 | The start and goals are those the map marks, or the bottom left room and the middle ones. | Must | T |
+| FR-MMS-5 | **Only what the mouse knows** draws unseen sides of rooms in a colour of their own; **Best route so far** draws the shortest route known; rooms visited are marked. Moves and turns of each part and rooms visited are counted. | Should | T |
+| FR-MMS-6 | Pause, Back, Step, Reset and the speed slider (default 20 steps a second) work as on Snake (FR-SNK-6); **Stop** ends the run. A new maze resets the mouse; the tab's settings stay. | Should | T |
+| FR-MMS-7 | **New contest maze** makes a maze of 16 × 16 or 32 × 32 rooms, the same for a seed, that keeps every contest rule: all rooms reached, three walls at the start, one way into the goal, a goal of two by two rooms open inside, a wall at every other post, and no way to the goal by following a wall. | Should | T |
+| FR-MMS-8 | **Contest rules** says which of those the maze shown keeps. | Could | T |
+| FR-MMS-9 | On the desktop, **Maps** lists the micromouse maps of a folder and of the folders in it, narrowed by name; the folder is picked in a dialog and remembered. Nothing is fetched from the network. | Should | T |
+| FR-MMS-10 | With **Record** on, Start begins the recording and it ends after the run; the video is offered as `mouse <method> <rows>x<cols>`, in rooms. | Should | T |
+| FR-MMS-11 | **Explore with** picks how it explores: **Auto** (default, first in the list: `flood-fill` that explores on, FR-MMS-3), `flood-fill`, `tremaux`, `wall-follower`, `left-wall-follower` or `random-mouse`, the same walk each time in the same maze. Another one puts a new mouse on the start. A wall follower that comes to a room the way it came before stops and says it goes in circles; `random-mouse` gives up after 100 moves for each room. Once the run is done, the moves of the maze's shortest route show beside its own. | Should | T |
 
 ## 4. Non-functional requirements
 

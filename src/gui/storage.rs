@@ -116,16 +116,24 @@ impl App {
     }
 
     pub(super) fn show(&mut self, path: PathBuf, maze: Maze) {
+        let name = path.display().to_string();
+        self.show_session(Session::open(path, maze, &self.style.scheme), name);
+    }
+
+    /// Shows a maze that is there already, to be saved as `save_as`.
+    pub(super) fn show_session(&mut self, session: Session, save_as: String) {
         self.stop_recording();
-        self.forget_snake();
-        self.library.save_as = path.display().to_string();
-        self.session = Some(Session::open(path, maze, &self.style.scheme));
+        self.forget_walkers();
+        self.library.save_as = save_as;
+        self.session = Some(session);
         self.forms.shown_grid = None;
         self.race = None;
         self.library.overwrite = None;
         self.prompts.error = None;
-        // An opened maze is there to be solved.
-        self.tab = Tab::Solve;
+        // An opened maze is there to be solved, or on Mouse to be run if the mouse can.
+        if self.tab != Tab::Mouse || self.mouse_refusal().is_some() {
+            self.tab = Tab::Solve;
+        }
         self.enter_tab();
     }
 
@@ -315,7 +323,7 @@ impl App {
 
     /// Shows a blank grid from the Build settings. Returns whether it could.
     pub(super) fn new_grid(&mut self) -> bool {
-        self.forget_snake();
+        self.forget_walkers();
         let (shape, rows, cols) = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
         let wrap = self.forms.create.wrap_here();
         let floors = self.forms.create.floors_here();

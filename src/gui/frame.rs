@@ -67,7 +67,9 @@ impl App {
     fn tick_games(&mut self, ui: &egui::Ui) {
         self.fill_start_grid(ui.ctx());
         self.tick_play(ui.input(|i| i.time));
-        self.tick_snake(ui.ctx(), ui.input(|i| i.time));
+        let now = ui.input(|i| i.time);
+        self.tick_snake(ui.ctx(), now);
+        self.tick_mouse(ui.ctx(), now);
         if self.game.as_ref().is_some_and(|game| !game.play.won()) {
             // The clock shows whole seconds.
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
@@ -148,7 +150,8 @@ impl App {
             .along
             .transitions
             .then(|| effects::transition_seconds(self.forms.speed, self.style.effect_strength));
-        let glide = self.snake_glide(ui.input(|i| i.time));
+        let glide = self.walker_glide(ui.input(|i| i.time));
+        let walker = self.walker_head();
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
@@ -164,7 +167,7 @@ impl App {
             session.canvas.set_clocks(self.run_time, self.motion_time);
             // The passages step back a little on Snake, so the snake and its food stand out.
             session.canvas.set_dim(if self.tab == Tab::Snake { SNAKE_DIM } else { 0.0 });
-            // On Snake the snake glides between cells rather than jumping.
+            // The snake and the mouse glide between cells rather than jumping.
             let glide = glide.filter(|_| !session.is_running());
             session.canvas.set_glide(glide);
             session.tick(self.forms.speed * elapsed, options);
@@ -191,21 +194,17 @@ impl App {
             } else {
                 self.paused_at = None;
             }
-            // On Snake the light follows the snake's head; there is no band along a route.
-            let snake = self
-                .snake
-                .run
-                .as_ref()
-                .filter(|_| self.tab == Tab::Snake && !session.is_running());
-            let focus = if let Some(run) = snake {
+            // The light follows the snake's head, or the mouse; there is no band along a route.
+            let walker = walker.filter(|_| !session.is_running());
+            let focus = if let Some((head, moving)) = walker {
                 session.canvas.set_flow(&[]);
-                (run.snake.moving() && shown.needs_light()).then_some(run.snake.head())
+                (moving && shown.needs_light()).then_some(head)
             } else {
                 session.follow_route();
                 session.canvas.advance_flow(elapsed, self.forms.speed);
                 session.focus().filter(|_| session.is_running() && shown.needs_light())
             };
-            self.fade.follow(focus, session.is_solving() || snake.is_some(), elapsed);
+            self.fade.follow(focus, session.is_solving() || walker.is_some(), elapsed);
             if let Some(race) = &mut self.race {
                 race.follow_lights(shown.needs_light(), elapsed);
             }
@@ -308,8 +307,8 @@ impl App {
             margin: self.recorder.on.then_some(self.recorder.settings.margin),
             effects,
             light,
-            // The snake and its food stand in for the start and goal on Snake.
-            pins: (self.tab != Tab::Snake)
+            // The snake and its food stand in for the start and goal on Snake; Mouse colours its own.
+            pins: (!self.tab.has_walker())
                 .then(|| self.session.as_ref().map(Session::pins))
                 .flatten()
                 .unwrap_or_default(),
@@ -373,6 +372,7 @@ impl App {
             let shift = ui.input(|i| i.modifiers.shift);
             match self.tool {
                 _ if self.tab == Tab::Snake => self.snake_update(SnakeMsg::drop_at(cell)),
+                _ if self.tab == Tab::Mouse => {}
                 _ if self.game.is_some() => self.play_update(PlayMsg::StepAt(cell.0, cell.1)),
                 Tool::Start => self.pick_end(cell, shift),
                 Tool::Goal => self.pick_end(cell, true),
@@ -461,22 +461,21 @@ impl App {
             time,
             motion,
             accent: look::accent(&self.style.scheme),
-            trail: (self.tab == Tab::Snake).then(|| canvas::color(self.style.scheme.color_snake_body)),
+            trail: self.tab.has_walker().then(|| canvas::color(self.style.scheme.color_snake_body)),
             background: canvas::color(self.style.scheme.color_bg),
             finale,
             fade,
             breath,
         };
-        // On Snake the light goes with the head.
-        if self.tab == Tab::Snake
-            && !session.is_running()
-            && let Some(run) = &self.snake.run
+        // On Snake and Mouse the light goes with the head.
+        if !session.is_running()
+            && let Some((head, _)) = self.walker_head()
         {
             let effects = chosen.for_snake();
             if !effects.any() {
                 return (Effects::default().options(strength), None);
             }
-            return (effects.options(strength), Some(light(run.snake.head(), self.fade.level)));
+            return (effects.options(strength), Some(light(head, self.fade.level)));
         }
         if session.is_running()
             && chosen.needs_light()
@@ -557,8 +556,8 @@ impl App {
             .session
             .as_ref()
             .is_some_and(|session| session.is_running() && session.is_paused());
-        let snake = self.snake_started() && self.snake.paused;
-        session || snake || self.race.as_ref().is_some_and(|race| race.is_running() && race.paused)
+        let walker = self.walker_started() && self.walker_paused();
+        session || walker || self.race.as_ref().is_some_and(|race| race.is_running() && race.paused)
     }
 }
 
