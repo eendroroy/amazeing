@@ -14,6 +14,7 @@ mod rounding;
 mod square;
 mod tiled;
 mod triangle;
+pub(crate) mod twins;
 mod voronoi;
 pub(crate) mod walls;
 

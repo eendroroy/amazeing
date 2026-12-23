@@ -48,4 +48,4 @@ pub(crate) use selection::Selection;
 pub(crate) use snake::{MAX_FOOD, Refusal, Snake};
 pub(crate) use solving::{LiveSolve, Solving};
 pub(crate) use stats::{MazeStats, RouteStats, SolveReport, maze_stats, ratio, solve_report};
-pub(crate) use symmetry::{Symmetry, SymmetryRefusal};
+pub(crate) use symmetry::{Symmetry, SymmetryRefusal, has_halves};

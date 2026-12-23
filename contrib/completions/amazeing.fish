@@ -48,7 +48,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l outline -d '
 star\t''
 circle\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l text -d 'Cut the grid to these letters, at most 24 (flat grids of one floor)' -r
-complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l symmetry -d 'Make one half and copy it onto the other: left to right in a mirror, or turned half way round (whole, flat square grids of one floor)' -r -f -a "none\t'They need not'
+complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l symmetry -d 'Make one half and copy it onto the other: left to right in a mirror, or turned half way round (whole, flat grids of one floor; not every shape can)' -r -f -a "none\t'They need not'
 mirrored\t'The right half is the left one in a mirror'
 half-turn\t'Turned half way round, the maze is the same'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand build" -l stairs -d 'Stairs between each floor and the next' -r
@@ -147,7 +147,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l outline -
 star\t''
 circle\t''"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l text -d 'Cut the grid to these letters, at most 24 (flat grids of one floor)' -r
-complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l symmetry -d 'Make one half and copy it onto the other: left to right in a mirror, or turned half way round (whole, flat square grids of one floor)' -r -f -a "none\t'They need not'
+complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l symmetry -d 'Make one half and copy it onto the other: left to right in a mirror, or turned half way round (whole, flat grids of one floor; not every shape can)' -r -f -a "none\t'They need not'
 mirrored\t'The right half is the left one in a mirror'
 half-turn\t'Turned half way round, the maze is the same'"
 complete -c amazeing -n "__fish_amazeing_using_subcommand generate" -l stairs -d 'Stairs between each floor and the next' -r

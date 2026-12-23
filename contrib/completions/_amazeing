@@ -43,7 +43,7 @@ both\:"Left to right and top to bottom\: a torus"))' \
 '--floors=[Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)]:FLOORS:_default' \
 '(--text)--outline=[Cut the grid to a built-in shape (flat grids of one floor)]:SHAPE:(heart star circle)' \
 '--text=[Cut the grid to these letters, at most 24 (flat grids of one floor)]:LETTERS:_default' \
-'--symmetry=[Make one half and copy it onto the other\: left to right in a mirror, or turned half way round (whole, flat square grids of one floor)]:SYMMETRY:((none\:"They need not"
+'--symmetry=[Make one half and copy it onto the other\: left to right in a mirror, or turned half way round (whole, flat grids of one floor; not every shape can)]:SYMMETRY:((none\:"They need not"
 mirrored\:"The right half is the left one in a mirror"
 half-turn\:"Turned half way round, the maze is the same"))' \
 '--stairs=[Stairs between each floor and the next]:STAIRS:_default' \
@@ -100,7 +100,7 @@ both\:"Left to right and top to bottom\: a torus"))' \
 '--floors=[Stack this many floors of the maze, joined by stairs (flat square and hexagon grids)]:FLOORS:_default' \
 '(--text)--outline=[Cut the grid to a built-in shape (flat grids of one floor)]:SHAPE:(heart star circle)' \
 '--text=[Cut the grid to these letters, at most 24 (flat grids of one floor)]:LETTERS:_default' \
-'--symmetry=[Make one half and copy it onto the other\: left to right in a mirror, or turned half way round (whole, flat square grids of one floor)]:SYMMETRY:((none\:"They need not"
+'--symmetry=[Make one half and copy it onto the other\: left to right in a mirror, or turned half way round (whole, flat grids of one floor; not every shape can)]:SYMMETRY:((none\:"They need not"
 mirrored\:"The right half is the left one in a mirror"
 half-turn\:"Turned half way round, the maze is the same"))' \
 '--stairs=[Stairs between each floor and the next]:STAIRS:_default' \

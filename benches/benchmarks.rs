@@ -6,7 +6,7 @@ use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main, meas
 use serde::Deserialize;
 use std::hint::black_box;
 
-use amazeing::bench::Frames;
+use amazeing::bench::{Frames, half_turn};
 use amazeing::maze::heuristics::{Heuristic, dijkstra_heuristic};
 use amazeing::maze::{
     BLOCK, DNodeWeightedForward, Maze, Node, NodeFactory, OPEN, Random, Terrain, UnitShape, generator, solver,
@@ -87,7 +87,7 @@ criterion_group! {
         bench_cycle_addition_cairo, bench_solve_dfs_stream, bench_solve_bfs_stream,
         bench_generation_dfs_stream, bench_solve_bfs_voronoi, bench_solve_bfs_penrose,
         bench_solve_dijkstra_terrain, bench_a_star_heuristics, bench_landmarks_preparation,
-        bench_large_generation, bench_large_solve, bench_large_canvas,
+        bench_large_generation, bench_symmetry, bench_large_solve, bench_large_canvas,
         bench_canvas_frames
 }
 criterion_main!(benches);
@@ -470,6 +470,16 @@ fn bench_large_solve(c: &mut Criterion) {
         group.bench_function(&name, |b| b.iter(|| black_box(solver::bfs(&maze, source, destination).run())));
         group.finish();
     }
+}
+
+/// Matching the cells of a large grid, once for each size symmetry is asked of.
+fn bench_symmetry(c: &mut Criterion) {
+    let name = "symmetry_hexagon_500x500";
+    let found = || half_turn(UnitShape::Hexagon, 500, 500);
+    within_budget(name, found);
+    let mut group = configured_group(c, name);
+    group.bench_function(name, |b| b.iter(|| black_box(found())));
+    group.finish();
 }
 
 /// A frame of the canvas after a pan, on a 1600 × 1000 window: the whole maze fitted, or eight times closer, where

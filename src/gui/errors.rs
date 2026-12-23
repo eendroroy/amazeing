@@ -93,6 +93,8 @@ impl Display for SymmetryRefusal {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
             Self::NotPlain => f.write_str(text::symmetry_not_plain()),
+            Self::NoMirror => f.write_str(text::symmetry_no_mirror()),
+            Self::NoCentre => f.write_str(text::symmetry_no_centre()),
             Self::TooSmall => f.write_str(text::symmetry_too_small()),
             Self::EvenSides => f.write_str(text::symmetry_even_sides()),
             Self::EndOnLine => f.write_str(text::symmetry_end_on_line()),

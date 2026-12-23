@@ -654,9 +654,53 @@ fn symmetry_moves_a_start_nobody_picked_and_says_why_it_cannot_be() {
     assert!(app.session().draft() && app.prompts.error.take().unwrap().contains("middle line"));
     (app.forms.create.rows, app.forms.create.cols) = (20, 30);
     assert!(app.build_refusal().unwrap().contains("odd number"));
-    // Another shape leaves the setting out.
-    app.forms.create.shape = UnitShape::Hexagon;
+    // A shape that cannot leaves the setting out.
+    app.forms.create.shape = UnitShape::Voronoi(0);
     assert!(app.build_refusal().is_none());
+}
+
+#[test]
+fn symmetry_trims_the_blank_grid_and_leaves_the_picks_that_are_still_in_it() {
+    let ctx = egui::Context::default();
+    let mut app = app();
+    let create = &mut app.forms.create;
+    (create.shape, create.rows, create.cols) = (UnitShape::Hexagon, 20, 31);
+    app.new_grid();
+    let cells = |app: &App| {
+        let maze = app.session().canvas.maze();
+        maze.data.iter().flatten().filter(|&&cell| cell != crate::maze::VOID).count()
+    };
+    let whole = cells(&app);
+    let last = app.session().canvas.maze().cols() - 1;
+    app.pick_end((4, 4), false);
+    app.pick_end((2, last), true);
+    let set = |app: &mut App, symmetry: Symmetry| {
+        let form = crate::gui::forms::CreateForm {
+            symmetry,
+            ..app.forms.create.clone()
+        };
+        app.build_update(&ctx, crate::gui::panels::BuildMsg::Form(form));
+    };
+    set(&mut app, Symmetry::Mirrored);
+    let trimmed = cells(&app);
+    assert!(app.session().draft() && trimmed < whole, "{trimmed} of {whole}");
+    let ends = |app: &App| {
+        let picks = app.session().selection();
+        (picks.source().map(|node| (node.row, node.col)), picks.destination.map(|node| (node.row, node.col)))
+    };
+    assert_eq!(ends(&app).0, Some((4, 4)));
+    // The goal's cell is gone only if the mirror trims it.
+    let gone = app.session().canvas.maze().data[2][last] == crate::maze::VOID;
+    assert_eq!(ends(&app).1, (!gone).then_some((2, last)));
+    app.generate_maze(false);
+    assert_eq!((cells(&app), ends(&app).0), (trimmed, Some((4, 4))));
+    assert!(app.maze_code().unwrap().contains("symmetry=mirrored"));
+
+    // A maze already made stays until the next is generated.
+    set(&mut app, Symmetry::None);
+    assert!(!app.session().draft() && cells(&app) == trimmed);
+    app.generate_maze(false);
+    assert_eq!((cells(&app), ends(&app).0), (whole, Some((4, 4))));
 }
 
 #[test]

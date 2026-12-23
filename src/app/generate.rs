@@ -52,8 +52,9 @@ pub(super) fn run(args: &GenerateArgs) {
         }
     }
     let seed = args.seed.unwrap_or_else(Random::fresh_seed);
-    let blank = args.grid.blank().unwrap_or_else(|refusal| exit_with(&refusal));
+    let mut blank = args.grid.blank().unwrap_or_else(|refusal| exit_with(&refusal));
     let symmetry = args.grid.symmetry;
+    symmetry.trim(&mut blank);
     let Some(source) = symmetry.start_cell(&blank).or_else(|| middle_cell(&blank)) else {
         exit_with("the grid is too small to hold a maze");
     };

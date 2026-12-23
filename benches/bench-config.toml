@@ -100,6 +100,12 @@ warm_up_seconds = 1
 measurement_seconds = 3
 budget_ms = 50
 
+[benchmarks.symmetry_hexagon_500x500]
+samples = 10
+warm_up_seconds = 1
+measurement_seconds = 3
+budget_ms = 1000
+
 [benchmarks.canvas_pan_fitted_500x500]
 samples = 10
 warm_up_seconds = 1

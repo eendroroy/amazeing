@@ -29,6 +29,11 @@ pub(super) fn laid_out(shape: UnitShape, rows: usize, cols: usize) -> (usize, us
 /// Some shapes need a different grid than requested to cover a `rows` x `cols` area.
 pub(crate) fn blank_maze(shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> Maze {
     let (rows, cols) = laid_out(shape, rows, cols);
+    laid_blank(shape, rows, cols, zoom)
+}
+
+/// As [`blank_maze`], with the rows and columns as laid out.
+pub(super) fn laid_blank(shape: UnitShape, rows: usize, cols: usize, zoom: f32) -> Maze {
     let factory = factory_for(shape, zoom);
     let (width, height) = factory.wh_for(rows, cols);
     let inset = perimeter_inset(zoom);

@@ -497,6 +497,13 @@ fn read_grid(code: &mut MazeCode, settings: &[(&str, &str)]) -> Result<(), CodeE
                 code.outline = Some(Outline::Shape(silhouette));
             }
             "text" => code.outline = Some(Outline::Text(value.to_owned())),
+            // And the symmetry, which trims it.
+            "symmetry" => {
+                code.symmetry = Symmetry::from_str(value, true).map_err(|_| CodeError::BadValue {
+                    key: key.to_owned(),
+                    value: value.to_owned(),
+                })?;
+            }
             _ => {}
         }
     }
@@ -506,7 +513,7 @@ fn read_grid(code: &mut MazeCode, settings: &[(&str, &str)]) -> Result<(), CodeE
 /// The grid a code is for, before a maze is made on it.
 fn blank_of(code: &MazeCode) -> Result<Maze, CodeError> {
     let (shape, rows, cols) = (code.shape, code.rows, code.cols);
-    let blank = match &code.outline {
+    let mut blank = match &code.outline {
         Some(_) if code.wrap != Wrap::None || code.floors > 1 => {
             return Err(CodeError::OutlineFlat);
         }
@@ -520,6 +527,7 @@ fn blank_of(code: &MazeCode) -> Result<Maze, CodeError> {
             })?
         }
     };
+    code.symmetry.trim(&mut blank);
     Ok(blank)
 }
 
@@ -550,8 +558,7 @@ fn read_setting(code: &mut MazeCode, blank: &Maze, key: &str, value: &str) -> Re
         "routes" => code.alternates = number(MAX_ALTERNATES.into())? as u8,
         "sparse" => code.sparse = number(100)? as u8,
         "terrain" => code.terrain = number(50)? as u8,
-        "symmetry" => code.symmetry = Symmetry::from_str(value, true).map_err(|_| bad())?,
-        "wrap" | "floors" | "outline" | "text" => {}
+        "wrap" | "floors" | "outline" | "text" | "symmetry" => {}
         "stairs" => code.stairs = number(20)?.max(1) as u8,
         "weave" if !crate::maze::weave::allows(code.shape, code.wrap) => {
             return Err(CodeError::WeaveFlat);
@@ -679,7 +686,7 @@ mod tests {
             assert_eq!((back.symmetry, back.options().symmetry), (symmetry, symmetry));
             for plain in [
                 CreateForm {
-                    shape: UnitShape::Hexagon,
+                    shape: UnitShape::Voronoi(0),
                     ..form.clone()
                 },
                 CreateForm {
@@ -695,6 +702,25 @@ mod tests {
             ] {
                 assert!(!encode(&plain, &[], None).contains("symmetry"), "{plain:?}");
                 assert_eq!(plain.options().symmetry, Symmetry::None);
+            }
+        }
+    }
+
+    #[test]
+    fn a_link_to_a_symmetric_maze_of_any_shape_makes_the_one_it_was_taken_from() {
+        for shape in UnitShape::ALL {
+            for symmetry in [Symmetry::Mirrored, Symmetry::HalfTurn] {
+                if symmetry.size_refusal(shape, 15, 18).is_some() {
+                    continue;
+                }
+                let app = launched(&format!("{shape};15x18;dfs;seed=5;symmetry={symmetry}"));
+                assert_eq!(app.prompts.error, None, "{shape} {symmetry}");
+                let code = app.maze_code().unwrap();
+                assert!(code.ends_with(&format!(";symmetry={symmetry}")), "{code}");
+                let again = launched(code);
+                assert_eq!(again.maze_code().as_ref(), Some(&code));
+                let [maze, other] = [&app, &again].map(|app| &app.session().canvas.maze().data);
+                assert!(maze == other, "{code}");
             }
         }
     }
@@ -733,8 +759,10 @@ mod tests {
             ("circular;9x9;dfs;wrap=both", "Cannot wrap"),
             ("square;21x21;dfs;outline=moon", "not an outline"),
             ("square;9x9;dfs;symmetry=thirds", "not a value for symmetry"),
-            ("hexagon;9x9;dfs;symmetry=mirrored", "flat square grid"),
-            ("square;9x9;dfs;symmetry=mirrored;weave=5", "flat square grid"),
+            ("cairo;9x9;dfs;symmetry=mirrored", "no upright mirror line"),
+            ("kisrhombille;19x19;dfs;symmetry=half-turn", "no cell or side to turn"),
+            ("hexagon;9x10;dfs;wrap=horizontal;symmetry=mirrored", "flat grid of one floor"),
+            ("square;9x9;dfs;symmetry=mirrored;weave=5", "flat grid of one floor"),
             ("square;8x10;dfs;symmetry=half-turn", "odd number of rows or columns"),
             ("square;9x9;dfs;symmetry=half-turn;start=1,4", "on the middle line"),
             ("square;20x20;classical;symmetry=mirrored", "on half of the grid"),

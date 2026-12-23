@@ -284,8 +284,13 @@ fn generate_makes_matching_halves_and_says_when_it_cannot() {
         args.extend(more);
         folder.run(&args)
     };
-    for (symmetry, size) in [("mirrored", ("12", "20")), ("half-turn", ("13", "20"))] {
-        let made = run(size, symmetry, &[]);
+    let hexagons = &["--shape", "hexagon"][..];
+    for (symmetry, size, more) in [
+        ("mirrored", ("12", "20"), &[][..]),
+        ("half-turn", ("13", "20"), &[]),
+        ("half-turn", ("12", "20"), hexagons),
+    ] {
+        let made = run(size, symmetry, more);
         assert!(made.status.success(), "{}", text(&made.stderr));
         let maze = folder.read("a.maze");
         let rows: Vec<Vec<&str>> = maze.lines().skip(1).map(|line| line.split_whitespace().collect()).collect();
@@ -298,9 +303,10 @@ fn generate_makes_matching_halves_and_says_when_it_cannot() {
     }
     for (symmetry, more, says) in [
         ("half-turn", &[][..], "odd number of rows or columns"),
-        ("mirrored", &["--shape", "hexagon"][..], "flat square grid"),
-        ("mirrored", &["--weave", "20"][..], "flat square grid"),
-        ("mirrored", &["--floors", "2"][..], "flat square grid"),
+        ("mirrored", &["--shape", "cairo"][..], "no upright mirror line"),
+        ("half-turn", &["--shape", "penrose"][..], "no cell or side to turn"),
+        ("mirrored", &["--weave", "20"][..], "flat grid of one floor"),
+        ("mirrored", &["--floors", "2"][..], "flat grid of one floor"),
         ("mirrored", &["--generator", "classical"][..], "on half of the grid"),
     ] {
         let refused = run(("20", "20"), symmetry, more);

@@ -213,16 +213,18 @@ impl Session {
         Self::new(Canvas::new(blank_maze(shape, rows, cols, 1.0), scheme), None, true)
     }
 
-    /// A blank grid whose edges join as `wrap` says; a flat one as [`Session::blank`].
+    /// A blank grid whose edges join as `wrap` says; a flat one as [`Session::blank`], without what `symmetry` trims.
     pub(super) fn wrapped(
         shape: UnitShape,
         rows: usize,
         cols: usize,
         wrap: crate::maze::Wrap,
         floors: usize,
+        symmetry: crate::engine::Symmetry,
         scheme: &ColorScheme,
     ) -> Result<Self, crate::engine::GridError> {
-        let maze = crate::engine::stacked_blank(shape, rows, cols, wrap, floors, 1.0)?;
+        let mut maze = crate::engine::stacked_blank(shape, rows, cols, wrap, floors, 1.0)?;
+        symmetry.trim(&mut maze);
         Ok(Self::new(Canvas::new(maze, scheme), None, true))
     }
 

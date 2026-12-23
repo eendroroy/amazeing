@@ -13,6 +13,7 @@ mod seeds;
 mod solving;
 mod stacking;
 mod symmetry;
+mod symmetry_shapes;
 mod weaving;
 mod wrapping;
 

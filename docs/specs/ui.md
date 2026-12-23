@@ -222,7 +222,7 @@ Shapes, generators, solvers and heuristics show as titles: the id's words capita
 **A Star (Manhattan)**. Maze codes, presets and file names keep the ids.
 
 Headed groups, top to bottom: **Maze** (Shape picker with pictures, grouped as Regular, Bricks and weaves, Tilings, Pentagons and duals, Round and
-irregular · Size, rows × columns, then **Fill** · **Wrap**: None, Cylinder, Torus, enabled for square, hexagon and triangle · **Floors** 1–8, enabled for flat square and hexagon grids, and **Stairs per floor** 1–20 when more than one · **Symmetry**: None, Mirrored, Half turn, enabled for whole, flat square grids of one floor without weave) ·
+irregular · Size, rows × columns, then **Fill** · **Wrap**: None, Cylinder, Torus, enabled for square, hexagon and triangle · **Floors** 1–8, enabled for flat square and hexagon grids, and **Stairs per floor** 1–20 when more than one · **Symmetry**: None, Mirrored, Half turn, enabled for whole, flat grids of one floor without weave; what the shape cannot do is greyed with the reason) ·
 **Method** (grouped picker: Carving, Guided, Walks, Rooms: square, Cellular: square, Labyrinths; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
 Seed with **Keep**, then **Difficulty**: Any, Easy, Medium, Hard, Expert, off while Keep is ticked) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse, Weave, enabled for flat square and hexagon grids) · **Ground** (Terrain,
 Outline: picker Picture, Heart, Star, Circle, Text, with a letters field under Text; for Picture, **Choose…** opens a PNG file dialog, then **Remove** and the file name, cut short to fit) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.

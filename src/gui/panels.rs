@@ -11,7 +11,7 @@ use super::reasons::DisabledReason;
 use super::session::Session;
 use super::text;
 use super::{App, Discard, Tab};
-use crate::engine::{SolveReport, SolverKind, TRIES, ratio, seek, solve_report, start_cell};
+use crate::engine::{SolveReport, SolverKind, Symmetry, TRIES, ratio, seek, solve_report, start_cell};
 use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
@@ -32,7 +32,19 @@ pub(super) type GridKey = (
     crate::maze::Wrap,
     usize,
     Option<crate::engine::outline::Outline>,
+    // Trims the grid, last so that keys can be compared without it.
+    Symmetry,
 );
+
+/// Whether two grids differ in what symmetry trims from them, or not at all.
+fn alike_but_trimmed(a: &GridKey, b: &GridKey) -> bool {
+    let without = |key: &GridKey| {
+        let mut key = key.clone();
+        key.8 = Symmetry::None;
+        key
+    };
+    without(a) == without(b)
+}
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -308,6 +320,11 @@ impl App {
             self.forms.create.wrap_here(),
             self.forms.create.floors_here(),
             self.forms.create.outline.clone(),
+            // Every cell of a square grid has a match.
+            match self.forms.create.shape {
+                crate::maze::UnitShape::Square => Symmetry::None,
+                _ => self.forms.create.symmetry_here(),
+            },
         )
     }
 
@@ -341,7 +358,9 @@ impl App {
             if let Some(refusal) = options.symmetry_refusal(session.canvas.maze(), sources, goal) {
                 return Some(text::symmetry_refused(&refusal));
             }
-        } else if let Some(refusal) = options.symmetry.size_refusal(self.forms.create.rows, self.forms.create.cols) {
+        } else if let CreateForm { shape, rows, cols, .. } = self.forms.create
+            && let Some(refusal) = options.symmetry.size_refusal(shape, rows, cols)
+        {
             return Some(text::symmetry_refused(&refusal));
         }
         // The picks belong to the grid made from these settings.
@@ -377,32 +396,54 @@ impl App {
         }
     }
 
+    /// Shows a blank grid. Picks carry over from a grid of the same make, where their cells are still in it; ends the
+    /// app chose are chosen again.
+    fn new_grid_with_picks(&mut self) -> bool {
+        let same = self
+            .forms
+            .shown_grid
+            .as_ref()
+            .is_some_and(|shown| alike_but_trimmed(shown, &self.grid_key()));
+        let picks = same
+            .then(|| {
+                self.session
+                    .as_ref()
+                    .map(|s| (s.selection().clone(), s.auto_start(), s.auto_goal()))
+            })
+            .flatten();
+        if !self.new_grid() {
+            return false;
+        }
+        if let (Some((picks, auto_start, auto_goal)), Some(session)) = (picks, &mut self.session) {
+            for node in picks.sources.into_iter().filter(|_| !auto_start) {
+                session.pick_for_generation((node.row, node.col), false);
+            }
+            if let Some(node) = picks.destination.filter(|_| !auto_goal) {
+                session.pick_for_generation((node.row, node.col), true);
+            }
+        }
+        true
+    }
+
+    /// Shows what another symmetry trims from the blank grid, so that no end is picked on a cell that goes.
+    fn trim_draft(&mut self) {
+        let key = self.grid_key();
+        let shown = self.forms.shown_grid.as_ref();
+        if shown.is_some_and(|shown| *shown != key && alike_but_trimmed(shown, &key))
+            && self.session.as_ref().is_some_and(|s| s.draft() && !s.is_running())
+        {
+            self.new_grid_with_picks();
+        }
+    }
+
     /// Makes a maze from the settings, making the blank grid first if need be.
     pub(super) fn generate_maze(&mut self, animate: bool) {
         self.prompts.notice = None;
         self.forget_snake();
         let reuse = self.forms.shown_grid.as_ref() == Some(&self.grid_key())
             && self.session.as_ref().is_some_and(|s| s.draft());
-        if !reuse {
-            // Picks carry over to a grid of the same make; ends the app chose are chosen again.
-            let picks = (self.forms.shown_grid.as_ref() == Some(&self.grid_key()))
-                .then(|| {
-                    self.session
-                        .as_ref()
-                        .map(|s| (s.selection().clone(), s.auto_start(), s.auto_goal()))
-                })
-                .flatten();
-            if !self.new_grid() {
-                return;
-            }
-            if let (Some((picks, auto_start, auto_goal)), Some(session)) = (picks, &mut self.session) {
-                for node in picks.sources.into_iter().filter(|_| !auto_start) {
-                    session.pick_for_generation((node.row, node.col), false);
-                }
-                if let Some(node) = picks.destination.filter(|_| !auto_goal) {
-                    session.pick_for_generation((node.row, node.col), true);
-                }
-            }
+        if !reuse && !self.new_grid_with_picks() {
+            return;
         }
         let Some(session) = &mut self.session else { return };
         let maze = session.canvas.maze();
@@ -484,7 +525,7 @@ impl App {
     /// Does what the user asked on Build: the form's rules first, then what they leave for the maze.
     pub(super) fn build_update(&mut self, ctx: &egui::Context, msg: BuildMsg) {
         match self.forms.build_update(msg) {
-            BuildThen::Nothing => {}
+            BuildThen::Nothing => self.trim_draft(),
             // A new shape or size shows at once; hand drawing is not thrown away without asking.
             BuildThen::Resize if !self.session.as_ref().is_some_and(|s| s.is_running()) => {
                 self.request_unless_replaceable(ctx, Discard::Resize);
@@ -790,7 +831,11 @@ fn code_of(create: &CreateForm, session: &Session) -> Option<String> {
             create.floors_here(),
             1.0,
         )
-        .ok(),
+        .ok()
+        .map(|mut blank| {
+            create.symmetry_here().trim(&mut blank);
+            blank
+        }),
     };
     let plain = create.mask.trim().is_empty()
         && create.mask_data.is_none()

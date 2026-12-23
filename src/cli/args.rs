@@ -173,8 +173,8 @@ pub struct BuildArgs {
     #[clap(long, value_name = "LETTERS")]
     pub text: Option<String>,
 
-    /// Make one half and copy it onto the other: left to right in a mirror, or turned half way round (whole, flat square
-    /// grids of one floor)
+    /// Make one half and copy it onto the other: left to right in a mirror, or turned half way round (whole, flat grids
+    /// of one floor; not every shape can)
     #[clap(long, value_enum)]
     pub symmetry: Option<crate::engine::Symmetry>,
 
@@ -267,8 +267,8 @@ pub struct GridArgs {
     #[clap(long, value_name = "LETTERS")]
     pub text: Option<String>,
 
-    /// Make one half and copy it onto the other: left to right in a mirror, or turned half way round (whole, flat square
-    /// grids of one floor)
+    /// Make one half and copy it onto the other: left to right in a mirror, or turned half way round (whole, flat grids
+    /// of one floor; not every shape can)
     #[clap(long, value_enum, default_value_t)]
     pub symmetry: crate::engine::Symmetry,
 

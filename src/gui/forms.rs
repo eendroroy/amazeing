@@ -276,9 +276,9 @@ impl CreateForm {
                 egui::ComboBox::from_id_salt("symmetry")
                     .selected_text(title(self.symmetry_here()))
                     .show_ui(ui, |ui| {
-                        for symmetry in [Symmetry::None, Symmetry::Mirrored, Symmetry::HalfTurn] {
-                            let refusal = symmetry.size_refusal(self.rows, self.cols);
-                            let button = egui::Button::selectable(self.symmetry == symmetry, title(symmetry));
+                        for symmetry in Symmetry::ALL {
+                            let refusal = symmetry.size_refusal(self.shape, self.rows, self.cols);
+                            let button = egui::Button::selectable(self.symmetry_here() == symmetry, title(symmetry));
                             let mut response = ui.add_enabled(refusal.is_none(), button);
                             if let Some(refusal) = refusal {
                                 response = response.on_disabled_reason(text::symmetry_refused(&refusal));
@@ -296,15 +296,16 @@ impl CreateForm {
         });
     }
 
-    /// Whether new mazes can be symmetric: on flat square grids of one floor, whole and not woven.
+    /// Whether new mazes can be symmetric if their shape can: on flat grids of one floor, whole and not woven.
     fn can_be_symmetric(&self) -> bool {
         let cut = self.outline.is_some() || !self.mask.trim().is_empty() || self.mask_data.is_some();
-        Symmetry::allows(self.shape, self.wrap_here(), self.floors_here(), self.weave_here(), cut)
+        Symmetry::allows(self.wrap_here(), self.floors_here(), self.weave_here(), cut)
     }
 
     /// How the halves of new mazes match: they need not where the grid cannot be symmetric.
     pub(super) fn symmetry_here(&self) -> Symmetry {
-        if self.can_be_symmetric() { self.symmetry } else { Symmetry::None }
+        let can = self.can_be_symmetric() && self.symmetry.shape_refusal(self.shape).is_none();
+        if can { self.symmetry } else { Symmetry::None }
     }
 
     /// How many floors to stack and how many stairs join each to the next.

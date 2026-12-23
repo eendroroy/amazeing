@@ -61,7 +61,7 @@ made, as **Generate** does; with fewer, the window waits for you to pick them.
 | `--floors <N>` | 1 to 8: stack that many floors joined by stairs, on a flat square or hexagon grid; without it the last one used. See [floors](algorithms.md#floors) |
 | `--stairs <N>` | 1 to 20 stairs between each floor and the next; without it the last one used |
 | `--outline <SHAPE>`, `--text <LETTERS>` | Set Build's **Outline** to `heart`, `star`, `circle`, or these letters |
-| `--symmetry <HOW>` | `none`, `mirrored` or `half-turn`: make one half and copy it onto the other, on a whole, flat square grid of one floor; without it the last one used. See [symmetric mazes](algorithms.md#symmetric-mazes) |
+| `--symmetry <HOW>` | `none`, `mirrored` or `half-turn`: make one half and copy it onto the other, on a whole, flat grid of one floor; without it the last one used. See [symmetric mazes](algorithms.md#symmetric-mazes) |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 |
 | `--generator <NAME>` | `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk` ([limits](algorithms.md#generators)) |
 | `--seed <N>` | Repeat a maze: the same seed and settings give the same result |
@@ -117,7 +117,7 @@ goal, such as `a-star`, is made with `build`. A `.pdf` output is a [printable sh
 | `--stairs <N>` | 1 (default) to 20 stairs between each floor and the next; more make loops |
 | `--outline <SHAPE>` | `heart`, `star` or `circle`: cut the grid to that shape, fitted with a small margin; not with `--wrap` or `--floors` |
 | `--text <LETTERS>` | Cut the grid to these letters (up to 24), joined by a bar along their foot; not with `--outline`, `--wrap` or `--floors` |
-| `--symmetry <HOW>` | `none` (default), `mirrored` or `half-turn`: make one half and copy it onto the other, growing it from the middle of the first half. Whole, flat square grids of one floor without `--weave`; `half-turn` needs an odd number of rows or columns; refused otherwise. See [symmetric mazes](algorithms.md#symmetric-mazes) |
+| `--symmetry <HOW>` | `none` (default), `mirrored` or `half-turn`: make one half and copy it onto the other, growing it from the middle of the first half. Whole, flat grids of one floor without `--weave`; not every shape can; `half-turn` on `square` needs an odd number of rows or columns; refused otherwise. See [symmetric mazes](algorithms.md#symmetric-mazes) |
 | `--generator <NAME>` | Generator (default `dfs`) |
 | `--seed <N>` | Repeat a maze; without it a new seed is drawn |
 | `--difficulty <LEVEL>` | `easy`, `medium`, `hard` or `expert`: try up to 32 seeds, from `--seed` on, for a maze of that [difficulty](algorithms.md#difficulty), walked from the middle to the farthest cell; prints `difficulty <SCORE> (<LEVEL>)` after the seed, and a note on standard error when no seed reached it |

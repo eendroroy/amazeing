@@ -101,49 +101,205 @@ fn one_route(maze: &mut Maze, source: Node, destination: Node) {
 pub(crate) fn one_tree(maze: &mut Maze, source: Node, others: &[Node]) {
     maze[source] = OPEN;
     // Loops from before, of which a generator may leave many.
+    let before = reached(maze, source);
     keep_tree(maze, vec![source]);
     let mut ends = vec![source];
+    rejoin(maze, &ends, None, &before);
     for &end in others {
         if ends.contains(&end) || join(maze, source, end).is_none() {
             continue;
         }
         ends.push(end);
         while let Some(round) = find_loop(maze, source) {
-            // A loop has at least four cells, and each end is one of them or hangs from one, so one is free to go.
-            let Some(node) = loosest(maze, &round, &ends) else { return };
             let before = reached(maze, source);
-            maze[node] = BLOCK;
-            rejoin(maze, source, node, &before);
+            if let Some(node) = loosest(maze, &round, &ends) {
+                maze[node] = BLOCK;
+                rejoin(maze, &ends, Some(node), &before);
+                continue;
+            }
+            // Three cells that touch each other and lead to an end each: the ends are led together somewhere else, and
+            // the rest hung on that.
+            let Some(tree) = led_together(maze, &ends) else { return };
+            tree.iter().for_each(|&node| maze[node] = OPEN);
+            keep_tree(maze, tree);
+            rejoin(maze, &ends, None, &before);
         }
     }
 }
 
-/// Joins what the loss of `lost` cut off from `source` again through other walls, each beside one cell of both parts;
-/// walls up what cannot be. `before` is what could be reached with it.
-fn rejoin(maze: &mut Maze, source: Node, lost: Node, before: &[bool]) {
+/// Cells tried as the one where the ways to three ends part, nearest them first.
+const HUBS: usize = 500;
+
+/// Cells, open or not, that join `ends` without a loop: a way to each from one cell, touching no other way.
+fn led_together(maze: &Maze, ends: &[Node]) -> Option<Vec<Node>> {
+    let cols = maze.cols();
+    let index = |node: Node| node.row * cols + node.col;
+    let inside = |node: Node| {
+        let open = node.neighbours_open_iter(maze, &maze.unit_shape);
+        open.chain(node.neighbours_block_iter(maze, &maze.unit_shape))
+    };
+    // The cell before each cell on a shortest way from `start` through cells that are `free`.
+    let spread = |start: Node, free: &dyn Fn(Node) -> bool, until: Option<Node>| {
+        let mut before: Vec<Option<(Node, usize)>> = vec![None; maze.rows() * cols];
+        before[index(start)] = Some((start, 0));
+        let mut queue = VecDeque::from([start]);
+        while let Some(node) = queue.pop_front().filter(|&node| Some(node) != until) {
+            let steps = before[index(node)].map_or(0, |(_, steps)| steps);
+            for next in inside(node) {
+                if before[index(next)].is_none() && free(next) {
+                    before[index(next)] = Some((node, steps + 1));
+                    queue.push_back(next);
+                }
+            }
+        }
+        before
+    };
+    let steps: Vec<_> = ends.iter().map(|&end| spread(end, &|_| true, None)).collect();
+    let factory = maze.factory();
+    let mut hubs: Vec<(usize, Node)> = (0..maze.rows() * cols)
+        .filter_map(|at| {
+            let far: Option<usize> = steps.iter().map(|steps| steps[at].map(|(_, steps)| steps)).sum();
+            Some((far?, factory.at(at / cols, at % cols)?))
+        })
+        .collect();
+    hubs.sort_by_key(|&(far, _)| far);
+    hubs.into_iter().take(HUBS).find_map(|(_, hub)| {
+        let mut cells = vec![hub];
+        for &end in ends {
+            if end == hub {
+                continue;
+            }
+            let free = |node: Node| {
+                let clear =
+                    |other: Node| other == hub || other == end || !(cells.contains(&other) || ends.contains(&other));
+                clear(node) && inside(node).all(clear)
+            };
+            let before = spread(hub, &free, Some(end));
+            let mut way = vec![end];
+            while way[way.len() - 1] != hub {
+                way.push(before[index(way[way.len() - 1])]?.0);
+            }
+            way.pop();
+            cells.extend(way);
+        }
+        Some(cells)
+    })
+}
+
+/// Joins what the loss of `lost` cut off from the first of `ends` again: by the shortest way through other walls that
+/// closes no loop, or through a wall whose loops can be broken in corridors. Walls up what cannot be. `before` is what
+/// could be reached with it.
+fn rejoin(maze: &mut Maze, ends: &[Node], lost: Option<Node>, before: &[bool]) {
+    let source = ends[0];
     let (cols, factory) = (maze.cols(), maze.factory());
     let index = |node: Node| node.row * cols + node.col;
     let apart = |maze: &Maze| -> Option<Vec<bool>> {
         let after = reached(maze, source);
-        let cut = |(index, was): (usize, &bool)| *was && !after[index] && index != lost.row * cols + lost.col;
+        let cut = |(at, was): (usize, &bool)| *was && !after[at] && lost.is_none_or(|node| index(node) != at);
         before.iter().enumerate().any(cut).then_some(after)
     };
     while let Some(after) = apart(maze) {
-        let link = (0..before.len()).filter_map(|at| factory.at(at / cols, at % cols)).find(|&wall| {
-            let mut open = wall.neighbours_open_iter(maze, &maze.unit_shape);
-            let pair = (open.next(), open.next(), open.next());
-            wall != lost
-                && maze[wall] == BLOCK
-                && matches!(pair, (Some(a), Some(b), None) if before[index(a)] && before[index(b)] && after[index(a)] != after[index(b)])
-        });
-        let Some(link) = link else {
+        let Some(way) = way_back(maze, lost, before, &after) else {
+            if let Some(linked) = linked(maze, ends, lost, before, &after) {
+                *maze = linked;
+                continue;
+            }
             for at in (0..before.len()).filter(|&at| before[at] && !after[at]) {
                 maze.data[at / cols][at % cols] = BLOCK;
             }
             return;
         };
-        maze[link] = OPEN;
+        for at in way {
+            let node = factory.at(at / cols, at % cols).expect("a wall of the maze");
+            debug_assert!(index(node) == at && maze[node] == BLOCK);
+            maze[node] = OPEN;
+        }
     }
+}
+
+/// The fewest walls, by number, that lead from what was cut off, in `before` but not in `after`, to what was not: the
+/// first touches one cell of the one, the last one cell of the other, and none touches another open cell.
+fn way_back(maze: &Maze, lost: Option<Node>, before: &[bool], after: &[bool]) -> Option<Vec<usize>> {
+    let (cols, factory) = (maze.cols(), maze.factory());
+    let index = |node: Node| node.row * cols + node.col;
+    // Cells touched of what was cut off and of the rest; none for a wall that touches others, or is no wall.
+    let touched = |wall: Node| -> Option<(usize, usize)> {
+        if lost == Some(wall) || maze[wall] != BLOCK {
+            return None;
+        }
+        let mut count = (0, 0);
+        for open in wall.neighbours_open_iter(maze, &maze.unit_shape).map(index) {
+            match (before[open], after[open]) {
+                (true, false) => count.0 += 1,
+                (true, true) => count.1 += 1,
+                _ => return None,
+            }
+        }
+        Some(count)
+    };
+    let mut from: Vec<Option<usize>> = vec![None; before.len()];
+    let mut queue = VecDeque::new();
+    for wall in (0..before.len()).filter_map(|at| factory.at(at / cols, at % cols)) {
+        let at = index(wall);
+        match touched(wall) {
+            Some((1, 1)) => return Some(vec![at]),
+            Some((1, 0)) => {
+                from[at] = Some(at);
+                queue.push_back(wall);
+            }
+            _ => {}
+        }
+    }
+    while let Some(wall) = queue.pop_front() {
+        for next in wall.neighbours_block_iter(maze, &maze.unit_shape) {
+            let at = index(next);
+            let joins = match touched(next) {
+                Some((0, rest)) if rest < 2 && from[at].is_none() => rest == 1,
+                _ => continue,
+            };
+            from[at] = Some(index(wall));
+            if joins {
+                let mut way = vec![at];
+                while let Some(back) = from[way[way.len() - 1]].filter(|back| *back != way[way.len() - 1]) {
+                    way.push(back);
+                }
+                return Some(way);
+            }
+            queue.push_back(next);
+        }
+    }
+    None
+}
+
+/// Walls tried between what was cut off and the rest.
+const LINKS: usize = 200;
+
+/// The maze with a wall opened between what was cut off, in `before` but not in `after`, and what was not, if every
+/// loop that closes can be broken in a corridor, where nothing hangs.
+fn linked(maze: &Maze, ends: &[Node], lost: Option<Node>, before: &[bool], after: &[bool]) -> Option<Maze> {
+    let (cols, factory) = (maze.cols(), maze.factory());
+    let touches = |wall: Node, kept: bool| {
+        wall.neighbours_open_iter(maze, &maze.unit_shape)
+            .map(|open| open.row * cols + open.col)
+            .any(|open| before[open] && after[open] == kept)
+    };
+    (0..before.len())
+        .filter_map(|at| factory.at(at / cols, at % cols))
+        .filter(|&wall| maze[wall] == BLOCK && lost != Some(wall) && touches(wall, true) && touches(wall, false))
+        .take(LINKS)
+        .find_map(|wall| {
+            let mut linked = maze.clone();
+            linked[wall] = OPEN;
+            while let Some(round) = find_loop(&linked, ends[0]) {
+                let corridor = round.into_iter().find(|node| {
+                    *node != wall
+                        && !ends.contains(node)
+                        && node.neighbours_open_iter(&linked, &linked.unit_shape).count() == 2
+                })?;
+                linked[corridor] = BLOCK;
+            }
+            Some(linked)
+        })
 }
 
 /// The cell of the loop `round` whose loss cuts off the fewest cells and none of `ends`.

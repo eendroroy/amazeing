@@ -29,4 +29,9 @@ pub mod fuzzing;
 #[doc(hidden)]
 pub mod bench {
     pub use crate::gui::canvas::bench::Frames;
+
+    /// Finds the halves of a grid for a half turn, as the window does for each new size.
+    pub fn half_turn(shape: crate::maze::UnitShape, rows: usize, cols: usize) -> bool {
+        crate::engine::has_halves(crate::engine::Symmetry::HalfTurn, shape, rows, cols)
+    }
 }

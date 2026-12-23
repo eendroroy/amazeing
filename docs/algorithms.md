@@ -84,20 +84,32 @@ the next floor, as one step.
 
 ## Symmetric mazes
 
-A flat square maze of one floor can have two matching halves: **mirrored** left to right, or the same after a **half
-turn**. One half is made as a maze of its own and copied across a line of wall; one doorway through the line joins
-the two. Two mazes without loops and one link are still a maze without loops, whatever the generator.
+A flat maze of one floor can have two matching halves: **mirrored** left to right, or the same after a **half turn**.
+One half is made as a maze of its own and copied across a line of wall; one doorway through the line joins the two. Two
+mazes without loops and one link are still a maze without loops, whatever the generator.
 
-- The line is one cell thick across an odd side and two across an even one. A generator on rooms can leave one more
-  wall on each side of it.
+| Shapes | Mirrored | Half turn |
+|---|---|---|
+| `square`, `triangle`, `rhombus`, `hexagon`, `brick`, `octagon-square`, `elongated-triangular`, `trihexagonal`, `rhombitrihexagonal`, `truncated-trihexagonal`, `tetrakis-square`, `prismatic-pentagonal`, `basketweave`, `circular` | yes | yes |
+| `deltoidal`, `kisrhombille`, `penrose`, `ammann-beenker` | yes | no |
+| `cairo`, `snub-square`, `herringbone`, `snub-hexagonal`, `floret-pentagonal`, `pythagorean` | no | yes |
+| `voronoi` | no | no |
+
+- Which cells match is read from how the grid is drawn. Cells at the edge without a match are left out of the maze: 2
+  to 9 in a hundred on a grid of 30 × 30, up to 20 for `ammann-beenker`, none for `square`, `circular` and `penrose`. A
+  small grid that would lose more than a quarter is refused.
+- The line is made of the cells that touch the other half: on a square grid one cell thick across an odd side and two
+  across an even one. A generator on rooms can leave one more wall on each side of it.
 - A mirrored maze has its doorway beside any cell the maze has next to the line, chosen by the seed. A half turn
-  leaves only the middle of the grid where it was, so its doorway is there. With an even number of both rows and
-  columns the middle is a corner of four cells, where a doorway would be a loop, so a half turn is refused.
+  leaves only the middle of the grid where it was, so its doorway is there. On a square grid with an even number of
+  both rows and columns the middle is a corner of four cells, where a doorway would be a loop, so a half turn is
+  refused. On `deltoidal` and `kisrhombille` it is always such a corner.
 - The generator, loops, braid, sparse and terrain run on the half before it is copied. Extra loops are shared out, so
   an odd number gives one more. **Alternate routes** limits the routes of the whole maze.
 - Starts and goals on the second half count as the matching cells of the first. One on the middle line becomes the
   doorway; it is refused where the doorway cannot be.
-- The generator must work on half of the grid: `classical` needs 14 rows and 37 columns.
+- The generator must work on half of the grid: `classical` needs 14 rows and 37 columns, and the labyrinths on
+  `circular` need the whole circle.
 - Outlines, wrapped grids, floors and weave are left out for now. Without symmetry nothing extra is drawn, so seeds
   keep their mazes.
 

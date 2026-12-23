@@ -951,6 +951,8 @@ fixed! {
     symmetry_mirrored,
     symmetry_half_turn,
     symmetry_not_plain,
+    symmetry_no_mirror,
+    symmetry_no_centre,
     symmetry_too_small,
     symmetry_even_sides,
     symmetry_end_on_line,

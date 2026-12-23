@@ -6,13 +6,13 @@ use crate::golden::fnv;
 use crate::maze::cycles::count_routes;
 use crate::maze::{VOID, Wrap};
 
-const BOTH: [Symmetry; 2] = [Symmetry::Mirrored, Symmetry::HalfTurn];
+pub(super) const BOTH: [Symmetry; 2] = [Symmetry::Mirrored, Symmetry::HalfTurn];
 
 fn square(rows: usize, cols: usize) -> Maze {
     Maze::new(UnitShape::Square, rows, cols, BLOCK)
 }
 
-fn options(symmetry: Symmetry, generator: GeneratorKind, seed: u32) -> GenerateOptions {
+pub(super) fn options(symmetry: Symmetry, generator: GeneratorKind, seed: u32) -> GenerateOptions {
     GenerateOptions {
         symmetry,
         seed,
@@ -50,7 +50,7 @@ fn cells_and_links(maze: &Maze) -> (usize, usize) {
 }
 
 /// All open cells are joined, without a loop.
-fn assert_perfect(maze: &Maze, from: Node, case: &str) {
+pub(super) fn assert_perfect(maze: &Maze, from: Node, case: &str) {
     let reached = crate::engine::reach::distances(maze, from).iter().flatten().count();
     let (open, links) = cells_and_links(maze);
     assert_eq!((reached, links), (open, open - 1), "{case}");
@@ -274,12 +274,13 @@ fn what_cannot_be_symmetric_is_refused_with_its_reason() {
     };
     let (dfs, corner) = (GeneratorKind::Dfs, [(0, 0)]);
     let (mirrored, turned) = (Symmetry::Mirrored, Symmetry::HalfTurn);
-    let hexagon = Maze::new(UnitShape::Hexagon, 9, 9, BLOCK);
+    let mut holed = crate::engine::blank_maze(UnitShape::Hexagon, 9, 9, 1.0);
+    holed.data[4][2] = VOID;
     let mut wrapped = square(9, 9);
     wrapped.set_wrap(Wrap::Horizontal);
     let mut cut = square(9, 9);
     cut.data[0][4] = VOID;
-    for maze in [&hexagon, &wrapped, &cut] {
+    for maze in [&holed, &wrapped, &cut] {
         assert_eq!(refusal(maze, mirrored, dfs, &corner), Some(SymmetryRefusal::NotPlain));
         assert_eq!(refusal(maze, Symmetry::None, dfs, &corner), None);
     }

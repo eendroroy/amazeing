@@ -98,9 +98,10 @@ presets and recording file names keep too.
    **Floors**, on flat square and hexagon grids, stacks that many mazes of the size above, one under the other,
    joined by **Stairs per floor** ([floors](algorithms.md#floors)). Methods that need a plain grid or a goal are greyed
    out for more than one floor.
-   **Symmetry** makes one half of a square maze and copies it onto the other: **Mirrored** left to right, or
-   **Half turn**, the same when turned upside down ([symmetric mazes](algorithms.md#symmetric-mazes)). It is greyed
-   out for wrapped grids, floors, outlines and weave. A half turn needs an odd number of rows or columns. Without
+   **Symmetry** makes one half of a maze and copies it onto the other: **Mirrored** left to right, or
+   **Half turn**, the same when turned upside down ([symmetric mazes](algorithms.md#symmetric-mazes)). Cells
+   at the edge without a match are left out. It is greyed out for wrapped grids, floors, outlines and weave, and so is
+   what the shape cannot do. On square grids a half turn needs an odd number of rows or columns. Without
    picks the start is in one half and the goal in the other, so the route crosses the middle.
 2. Choose a **Method**. The list is grouped, and those that cannot work on the grid are greyed, with the reason:
 
@@ -175,7 +176,7 @@ those options that differ from their defaults and that the method uses:
 | `stairs=` | 1 to 20 stairs between each floor and the next |
 | `outline=` | `heart`, `star` or `circle`: cut the grid to that shape; read before the ends, which must fall inside |
 | `text=` | Letters to cut the grid to, as **Outline** ▸ **Text** does (no `;`) |
-| `symmetry=` | `mirrored` or `half-turn`, for a [symmetric maze](algorithms.md#symmetric-mazes) on a flat square grid without weave or outline |
+| `symmetry=` | `mirrored` or `half-turn`, for a [symmetric maze](algorithms.md#symmetric-mazes) on a flat grid without weave or outline |
 
 **Copy** puts it on the clipboard to share. **Copy link** puts a link to the
 [browser version](web.md#links-to-a-maze) on the clipboard instead, with the code after `#code=`: opening it makes the
