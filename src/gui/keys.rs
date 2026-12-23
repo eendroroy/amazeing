@@ -58,6 +58,9 @@ impl App {
         if feeds && pressed(ui, egui::Key::C) {
             self.snake_update(SnakeMsg::KeepChanging(!self.snake.keep_changing));
         }
+        if !feeds && pressed(ui, egui::Key::T) && self.mouse.run.is_some() && !self.view_locked() {
+            self.mouse_update(super::mouse::MouseMsg::Text(!self.mouse.text));
+        }
         if !self.session.as_ref().is_some_and(Session::is_running) {
             for (key, walk) in WALK_KEYS {
                 if pressed(ui, key) {

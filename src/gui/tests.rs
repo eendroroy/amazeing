@@ -22,6 +22,7 @@ fn the_folder_and_theme_are_remembered() {
         view_panel: Some(true),
         themes_open: Some(false),
         icon_follows: Some(false),
+        mouse_text: Some(true),
         ..Default::default()
     };
     let options = Options {
@@ -428,6 +429,7 @@ fn a_race_starts_draws_and_closes_with_its_maze() {
         seam_marks: true,
         thin_walls: true,
         walls_only: false,
+        text: None,
         draft: false,
         wall_width: crate::geometry::walls::WALL_WIDTH,
         painting: false,
@@ -475,6 +477,7 @@ fn an_overlay_replaces_the_lanes_once_a_race_ends_and_follows_its_solver() {
         seam_marks: true,
         thin_walls: false,
         walls_only: false,
+        text: None,
         draft: false,
         wall_width: crate::geometry::walls::WALL_WIDTH,
         painting: false,

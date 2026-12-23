@@ -254,7 +254,7 @@ What the mouse does, in a sentence · the maze's size in rooms, or why the mouse
 wrapping: a contest maze's size (16 × 16 or 32 × 32), **New** to make one, **Open map…** (not in a browser) · **Explore with**, its label above a list of six: **Auto**
 first and chosen at the start, then five named as on Solve, each with a tooltip · what the mouse is doing, or how it
 ended · rooms visited, and moves and turns of Exploring, Going back and Speed run, with **Shortest** below once it has
-finished · **Only what the mouse knows**, **Best route so far** · **Contest rules**: how many the maze keeps; folded,
+finished · **Maze** | **Text**, segmented, off while recording · **Only what the mouse knows**, **Best route so far** · **Contest rules**: how many the maze keeps; folded,
 each with a tick · **Maps** (not in a browser): **Folder**, a button with the folder's name that opens a folder picker,
 **Filter by name**, a list that scrolls.
 
@@ -262,6 +262,12 @@ Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tool row'
 does nothing, and the View panel offers what it does on Snake. The tab opens whatever the maze, except while a build is
 watched; until there is a maze the mouse can run, the canvas is blank, and **Fit** and **PNG of the view** are off. The start and goal rooms are coloured in place of the pins. The mouse is drawn from above in the snake head's
 colour, a little larger than a cell, gliding through the openings and turning on the spot.
+
+In **Text**, each cell holds its piece of the map in the monospace font, a character half a cell wide, on the background
+colour. The text takes the colour of walls or of passages, whichever stands out more from the background. Start, goal and
+route keep their colours; rooms visited and sides not seen are tinted. Text is not drawn on sides not seen. Below 4
+points a character, walls are lines a point thick. **Perimeter**, **Thin walls**, **Walls only** and the thickness are
+off, saying why.
 
 | Ending | Text |
 |---|---|
@@ -343,7 +349,8 @@ Keys as in [the guide](../reference/gui.md#shortcuts). Shortcuts are ignored whi
 arrows, `W` `A` `S` `D`, `H`, `F`, `C`, `N` and `Esc` belong to the game and every other shortcut waits; a click or tap on
 the canvas steps instead of using the tool. In a browser
 `Ctrl`/`Cmd`+`R` reloads the page, so `R` stops a recording there. On Snake, `F` drops random food, `Esc` clears
-food and `C` turns **Keep changing** on and off; `Space`, `.`, `,` and `R` work the snake, and on Mouse the mouse.
+food and `C` turns **Keep changing** on and off; `Space`, `.`, `,` and `R` work the snake, and on Mouse the mouse;
+there `T` switches between **Maze** and **Text**.
 
 ### 7.3 Touch
 

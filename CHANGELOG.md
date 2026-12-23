@@ -14,7 +14,7 @@ What changed in each version of Amazeing, newest first.
 - **Mouse**, a new tab that runs a maze as in a micromouse contest: the mouse explores without knowing the walls, goes
   back to the start, then races along the shortest route. The canvas is blank until there is a maze the mouse can run;
   yours is still there on the other tabs. **New** makes a contest maze, and **Explore with** picks how the mouse looks
-  for the goal.
+  for the goal. Pick **Text** to watch the run on the text of the map instead of the drawing.
 - **An icon that follows your maze**: while Amazeing is open, its icon takes the colours of your theme and the shape of
   the maze's cells. Prefer the usual icon? Set **View ▸ App icon** to **Fixed**.
 - **Mazes that keep changing**: in **Play** and **Snake**, tick **Keep changing** and passages open and close as you

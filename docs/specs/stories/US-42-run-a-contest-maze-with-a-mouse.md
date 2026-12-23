@@ -19,6 +19,8 @@ how ways of exploring compare.
 - Given a folder of maps, when I pick it, then I can filter the maps in it and open one with a click.
 - Given a maze that a mouse cannot run, when I open **Mouse**, then the canvas is blank and it tells me why, and
   my maze is there again on the other tabs.
+- Given a map is open, when I pick **Text**, then I see the characters of its file with the mouse on them, and the run goes
+  on where it was.
 - Given **Record** is on, when I press **Start**, then the video starts, and it ends after the speed run, or where the
   mouse gives up.
-- Requirements: FR-MMS-1 to FR-MMS-12, FR-FIL-1, FR-FIL-8, FR-FIL-11.
+- Requirements: FR-MMS-1 to FR-MMS-13, FR-FIL-1, FR-FIL-8, FR-FIL-11.

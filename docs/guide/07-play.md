@@ -61,6 +61,7 @@ Open **Mouse**. Use **New** with a room count per side to create a contest maze,
 2. Enable **Only what the mouse knows** to hide undiscovered wall information. Enable **Best route so far** to track the shortest known route.
 3. Choose **Start**. Follow **Exploring**, **Going back** and **Speed run**. The mouse learns the maze, returns to the start and runs its best known route.
 4. Compare rooms visited and turns across explorers on the same map. Use **Space** to pause, **.** or **,** to step and **R** to reset. **Stop** ends the run at its current position.
+5. Choose **Text**, or press **T**, to watch the same run on the characters of the map file. **Maze** brings the drawing back.
 
 The contest checklist tests whether every room is reachable, the start has three walls, the goal has one entrance, its 2 × 2 rooms are open inside, each outside post touches a wall and following a wall fails to reach the goal. A map can load without passing every check.
 

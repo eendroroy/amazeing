@@ -9,6 +9,7 @@ use crate::gui::lighting::{Along, EffectOptions, FADE_OUT_SECONDS, Finale, Light
 use crate::gui::text;
 use crate::gui::viewport::Viewport;
 use crate::maze::{BLOCK, Maze, Node, OPEN, Rank, Terrain, Topology, UnitShape};
+use crate::micromouse::Pieces;
 use crate::svg::{GROUND_SHOWS, WALL_ONLY_TINT, blend, open_color};
 use eframe::egui::{
     self, Color32, Mesh, PointerButton, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, epaint, vec2,
@@ -20,6 +21,7 @@ pub(crate) mod bench;
 mod cache;
 mod draw;
 mod layout;
+mod letters;
 mod marks;
 mod paint;
 mod pins;
@@ -78,6 +80,8 @@ pub(super) struct View {
     /// Passages drawn grown until they meet, and walls as lines.
     pub(super) thin_walls: bool,
     pub(super) walls_only: bool,
+    /// A micromouse map's text, shown instead of walls and passages.
+    pub(super) text: Option<Arc<Pieces>>,
     /// Show the uncarved units while a new grid awaits generation.
     pub(super) draft: bool,
     /// How thick thin walls are, in maze units.
@@ -159,6 +163,8 @@ pub(super) struct Canvas {
     /// Kept while walls are drawn thin.
     thin: Option<Thin>,
     walls_only: bool,
+    /// Shown instead of walls and passages.
+    text: Option<Arc<Pieces>>,
     /// How far unmarked passages are dimmed toward the background, from 0 to 1.
     dim: f32,
     /// The snake drawn gliding over its cells, which then show the ground beneath.
@@ -243,6 +249,7 @@ impl Canvas {
             cache: MeshCache::default(),
             thin: None,
             walls_only: false,
+            text: None,
             dim: 0.0,
             glide: None,
             ends: vec![],
@@ -272,6 +279,7 @@ impl Canvas {
             floor: self.floor(),
             dim: self.dim,
             walls_only: self.walls_only,
+            text: self.text.as_deref(),
         }
     }
 

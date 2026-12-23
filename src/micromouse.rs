@@ -62,6 +62,7 @@ pub(crate) fn parse_map(text: &str) -> Result<Maze, FileError> {
     }
     let mut maze = Maze::from(UnitShape::Square, data);
     maze.ends = ends(&lines);
+    maze.map = Some(text.into());
     Ok(maze)
 }
 
@@ -139,6 +140,56 @@ pub(crate) fn map_text(maze: &Maze) -> Option<String> {
         text.push('\n');
     }
     Some(text)
+}
+
+/// A map's text cut up by cell: what stands on each post, wall and room that is not blank.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Pieces {
+    /// The different pieces, one character or three.
+    pub(crate) kinds: Vec<String>,
+    /// Each piece's row and column on the maze's grid, and its place in `kinds`. The outer wall of a maze whose first
+    /// room is in its corner lies one step outside the grid.
+    pub(crate) at: Vec<(i32, i32, usize)>,
+    /// The first row and column of the text on the maze's grid, and how many of each there are.
+    pub(crate) first: (i32, i32),
+    pub(crate) size: (usize, usize),
+}
+
+/// The text of the map the maze was read from while its walls are still those, else of the one that would be written
+/// for it; none when a map cannot hold it.
+pub(crate) fn pieces(maze: &Maze) -> Option<Pieces> {
+    let first = first_room(maze)?;
+    let own = maze
+        .map
+        .as_deref()
+        .filter(|text| parse_map(text).is_ok_and(|read| read.data == maze.data));
+    let text = own.map(str::to_owned).or_else(|| map_text(maze))?;
+    let lines: Vec<Vec<char>> = text.trim_end().lines().map(|line| line.trim_end().chars().collect()).collect();
+    let cols = lines.first()?.len() / 2 + 1;
+    let first = (first.0 as i32 - 1, first.1 as i32 - 1);
+    let mut kinds: Vec<String> = vec![];
+    let mut at = vec![];
+    for (row, line) in lines.iter().enumerate() {
+        for col in 0..cols {
+            // A post or a wall down is the character in the middle of its cell; a room or a wall across is three.
+            let reach = col % 2;
+            let piece: String = line[col * 2 - reach..=col * 2 + reach].iter().collect();
+            if piece.trim().is_empty() {
+                continue;
+            }
+            let kind = kinds.iter().position(|kind| *kind == piece).unwrap_or_else(|| {
+                kinds.push(piece);
+                kinds.len() - 1
+            });
+            at.push((row as i32 + first.0, col as i32 + first.1, kind));
+        }
+    }
+    Some(Pieces {
+        kinds,
+        at,
+        first,
+        size: (lines.len(), cols),
+    })
 }
 
 /// Whether a map can hold the maze.
@@ -238,6 +289,52 @@ mod tests {
         let (start, goal) = nearest(&parse_maze(two).unwrap()).unwrap();
         assert_ne!(start, goal);
         assert_eq!(parse_maze("+---+\n|   |\n+---+").unwrap().ends, None, "one room is no route");
+    }
+
+    /// The pieces put together again, as lines without the spaces they end in.
+    fn joined(pieces: &Pieces) -> String {
+        let mut lines = vec![vec![' '; pieces.size.1 * 2 - 1]; pieces.size.0];
+        for &(row, col, kind) in &pieces.at {
+            let (row, col) = ((row - pieces.first.0) as usize, (col - pieces.first.1) as usize);
+            let from = col * 2 - col % 2;
+            for (index, letter) in pieces.kinds[kind].chars().enumerate() {
+                lines[row][from + index] = letter;
+            }
+        }
+        lines.iter().map(|line| line.iter().collect::<String>() + "\n").collect()
+    }
+
+    #[test]
+    fn a_map_is_cut_into_the_pieces_its_file_has() {
+        let marked = MAP.replace('+', "o").replacen("|       |   |", "| G     | S |", 1);
+        for text in [MAP, &marked, "+---+\n|   |\n+---+\n"] {
+            let maze = parse_maze(text).unwrap();
+            assert_eq!(maze.map.as_deref(), Some(text));
+            assert_eq!(joined(&pieces(&maze).unwrap()), text);
+        }
+        // Walls drawn as other letters stay as they are.
+        let odd = MAP.replace("+   +---+   +", "+   +=~=+   +");
+        assert_eq!(joined(&pieces(&parse_maze(&odd).unwrap()).unwrap()), odd);
+    }
+
+    #[test]
+    fn a_maze_changed_since_or_from_no_map_shows_the_map_it_would_be_saved_as() {
+        let marked = MAP.replace('+', "o");
+        let mut maze = parse_maze(&marked).unwrap();
+        maze.data[1][4] = OPEN;
+        let written = map_text(&maze).unwrap();
+        assert_ne!(written, MAP);
+        assert_eq!(joined(&pieces(&maze).unwrap()), written);
+        maze.data[1][4] = BLOCK;
+        assert_eq!(joined(&pieces(&maze).unwrap()), marked, "undone, it is the file's again");
+
+        // The outer wall of rooms in the corner lies outside the grid.
+        let corner = parse_maze("square\n 1  1  1\n 0  0  1\n 1  1  1").unwrap();
+        let cut = pieces(&corner).unwrap();
+        assert!(corner.map.is_none());
+        assert_eq!((cut.first, cut.size), ((-1, -1), (5, 5)));
+        assert_eq!(joined(&cut), map_text(&corner).unwrap());
+        assert_eq!(pieces(&parse_maze("hexagon\n 1  1\n 1  0").unwrap()), None);
     }
 
     #[test]

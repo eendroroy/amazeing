@@ -298,6 +298,7 @@ impl App {
             seam_marks: self.style.seam_marks,
             thin_walls: self.style.thin_walls,
             walls_only: self.style.walls_only,
+            text: self.mouse_text(),
             draft: self.session.as_ref().is_some_and(|session| session.draft()),
             wall_width: self.style.wall_width,
             painting: self.drags_cells(),

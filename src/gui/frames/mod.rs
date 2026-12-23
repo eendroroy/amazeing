@@ -17,6 +17,7 @@ mod ends;
 mod floors;
 mod forms;
 mod motion;
+mod mouse_text;
 mod phone;
 mod runs;
 

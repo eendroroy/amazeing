@@ -48,7 +48,9 @@ impl Canvas {
 
     /// Where the whole maze is drawn, in a canvas covering `area`.
     pub(in crate::gui) fn maze_rect(&self, area: Rect) -> Rect {
-        Rect::from_min_size(area.min + self.view.offset, self.size * self.view.scale)
+        let whole = self.scene(area).whole();
+        let corner = area.min + self.view.offset + whole.min.to_vec2() * self.view.scale;
+        Rect::from_min_size(corner, whole.size() * self.view.scale)
     }
 
     /// Where a cell's middle is drawn, in a canvas whose corner is at `origin`.

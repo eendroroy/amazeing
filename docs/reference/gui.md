@@ -367,8 +367,13 @@ Until there is such a maze, the canvas is blank. The grid or maze of the other t
 
 A map opened while on Mouse stays there; other mazes open on Solve.
 
+- **Maze | Text** (`T`) switches between the maze and the text of its map. **Text** shows the letters of the `.txt` file
+  as they are, posts, walls, `S` and `G`. A maze from no map, or changed on Build since it was opened, shows the text it
+  would be saved as. Too small to read, its walls are drawn as lines. The run, the zoom and the colours of the rooms
+  carry on, and the choice is remembered. It is locked while recording. The **Walls** settings of the view panel wait
+  until the maze is back.
 - **Only what the mouse knows** shows walls it has not seen in a colour between wall and open. Turn it off to see the
-  whole maze.
+  whole maze. In **Text**, those walls are left out.
 - **Best route so far** draws the shortest way to the goal it knows.
 - **Contest rules** counts the rules the maze keeps, and lists them when opened: every room can be reached, the start
   has three walls, one way leads into the goal, the goal is two by two rooms and open inside, every post outside it has
@@ -614,5 +619,6 @@ A number field also reads back what you type in either digits. Each language is 
 | `H`, `F`, `N`, `Esc` while playing | Hint, fog, again, stop |
 | `Enter` while playing | Take the stair you stand on |
 | `F`, `Esc`, `C` on Snake | Drop random food, clear food, keep changing |
+| `T` on Mouse | Switch between the maze and its text |
 
 Shortcuts are ignored while you type in a text box. While playing, only the play keys work.

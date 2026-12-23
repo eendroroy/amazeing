@@ -17,6 +17,8 @@ pub struct Maze {
     stairs: std::collections::BTreeSet<(usize, usize)>,
     /// Where its file asks to start and end; only micromouse maps do.
     pub(crate) ends: Option<Ends>,
+    /// The text of the micromouse map it was read from, as the file has it. It stays as it was when cells change.
+    pub(crate) map: Option<std::sync::Arc<str>>,
 }
 
 /// The cells a micromouse starts from and may end in, as (row, column).
@@ -101,6 +103,7 @@ impl Maze {
             crossings: BTreeMap::new(),
             stairs: Default::default(),
             ends: None,
+            map: None,
         }
     }
     pub fn new_void(unit_shape: UnitShape, rows: usize, cols: usize) -> Self {
@@ -116,6 +119,7 @@ impl Maze {
             crossings: BTreeMap::new(),
             stairs: Default::default(),
             ends: None,
+            map: None,
         }
     }
 

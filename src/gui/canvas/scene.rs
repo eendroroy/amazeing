@@ -28,6 +28,8 @@ pub(super) struct Scene<'a> {
     /// How far unmarked passages are dimmed toward the background, from 0 to 1.
     pub(super) dim: f32,
     pub(super) walls_only: bool,
+    /// A map's text, shown instead of walls and passages.
+    pub(super) text: Option<&'a Pieces>,
 }
 
 impl Scene<'_> {
@@ -48,6 +50,9 @@ impl Scene<'_> {
 
     /// A cell's colour from its kind, terrain and mark.
     pub(super) fn own_fill(&self, index: usize) -> Color32 {
+        if self.text.is_some() {
+            return self.paper(index);
+        }
         let cols = self.maze.cols();
         let (row, col) = (index / cols, index % cols);
         let cell = self.maze.data[row][col];
@@ -100,9 +105,15 @@ impl Scene<'_> {
         on_screen(self.view, self.area.min, point)
     }
 
+    /// The box around the whole maze, in maze units, with the text on it, which may reach further.
+    pub(super) fn whole(&self) -> Rect {
+        let maze = Rect::from_min_size(Pos2::ZERO, self.size);
+        self.text_rect().map_or(maze, |text| maze.union(text))
+    }
+
     /// The part of the maze in view, in maze units: one floor's cells, or the whole maze.
     pub(super) fn focus(&self) -> Rect {
-        let whole = Rect::from_min_size(Pos2::ZERO, self.size);
+        let whole = self.whole();
         let Some(floor) = self.floor else { return whole };
         let cols = self.maze.cols();
         let points = self
@@ -598,6 +609,7 @@ mod tests {
                 floor: None,
                 dim: 0.0,
                 walls_only: false,
+                text: None,
             }
         }
 

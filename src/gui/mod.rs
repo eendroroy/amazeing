@@ -438,7 +438,7 @@ impl App {
             game: None,
             change_rate: changing::USUAL_RATE,
             snake: snake::SnakeTab::default(),
-            mouse: mouse::MouseTab::default(),
+            mouse: mouse::MouseTab::showing(settings.mouse_text.unwrap_or(false)),
             tool: Tool::Start,
             window: None,
             settings,
@@ -553,6 +553,7 @@ impl App {
         settings.view_panel = Some(self.style.view_open);
         settings.themes_open = Some(self.style.themes_open);
         settings.icon_follows = Some(self.style.icon_follows);
+        settings.mouse_text = Some(self.mouse.text);
         settings.video = self.recorder.settings;
         if self.style.theme != themes::CUSTOM && !self.style.theme_from_link {
             settings.theme = Some(self.style.theme.clone());

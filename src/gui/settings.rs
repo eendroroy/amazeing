@@ -29,6 +29,8 @@ pub(super) struct Settings {
     pub(super) snake_length: Option<u16>,
     /// The folder whose micromouse maps Mouse lists; one picked by the app when never set.
     pub(super) map_folder: Option<String>,
+    /// Whether Mouse shows the map's text rather than the maze; it does not when never set.
+    pub(super) mouse_text: Option<bool>,
 }
 
 impl Settings {
@@ -105,6 +107,7 @@ mod tests {
                 .into(),
             snake_length: Some(42),
             map_folder: Some("maps".to_owned()),
+            mouse_text: Some(true),
         };
         settings.set_window([900.0, 700.0]);
         save(&file, &settings).unwrap();

@@ -34,8 +34,11 @@ impl Canvas {
 
     /// Draws the maze into the remaining space, handling pan, zoom and painting.
     pub(in crate::gui) fn show(&mut self, ui: &mut egui::Ui, options: &View) -> Pointed {
-        self.set_walls_only(options.walls_only);
-        self.set_thin(options.thin_walls || options.walls_only);
+        // Text stands in for walls, however they are drawn.
+        let walls = options.text.is_none();
+        self.set_text(options.text.as_ref());
+        self.set_walls_only(walls && options.walls_only);
+        self.set_thin(walls && (options.thin_walls || options.walls_only));
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let described = self.describe(&options.pins);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &described));

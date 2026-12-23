@@ -376,7 +376,8 @@ impl App {
             .session
             .as_ref()
             .is_some_and(|s| s.canvas.maze().wrap() != crate::maze::Wrap::None);
-        for msg in walls_view(ui, &self.style, wrapped) {
+        let text = self.mouse_text().is_some();
+        for msg in walls_view(ui, &self.style, wrapped, text) {
             self.view_update(msg);
         }
     }
@@ -430,26 +431,33 @@ impl App {
     }
 }
 
-/// The wall boxes and thickness drawn from the look: only what the user changed comes back.
-fn walls_view(ui: &mut egui::Ui, style: &super::Style, wrapped: bool) -> Vec<ViewMsg> {
+/// The wall boxes and thickness drawn from the look: only what the user changed comes back. All are off while `text`
+/// stands in for the walls.
+fn walls_view(ui: &mut egui::Ui, style: &super::Style, wrapped: bool, text: bool) -> Vec<ViewMsg> {
     let mut msgs = vec![];
     let (mut perimeter, mut thin, mut only, mut seams, mut width) =
         (style.show_perimeter, style.thin_walls, style.walls_only, style.seam_marks, style.wall_width);
     // Three boxes do not fit on one line of the panel; they wrap.
     ui.horizontal_wrapped(|ui| {
-        if ui.checkbox(&mut perimeter, text::perimeter()).changed() {
+        if ui
+            .add_enabled(!text, egui::Checkbox::new(&mut perimeter, text::perimeter()))
+            .on_disabled_reason(text::walls_as_text())
+            .changed()
+        {
             msgs.push(ViewMsg::Perimeter(perimeter));
         }
         if ui
-            .checkbox(&mut thin, text::thin_walls())
+            .add_enabled(!text, egui::Checkbox::new(&mut thin, text::thin_walls()))
             .on_hover_text(text::thin_walls_hint())
+            .on_disabled_reason(text::walls_as_text())
             .changed()
         {
             msgs.push(ViewMsg::ThinWalls(thin));
         }
         if ui
-            .checkbox(&mut only, text::walls_only())
+            .add_enabled(!text, egui::Checkbox::new(&mut only, text::walls_only()))
             .on_hover_text(text::walls_only_hint())
+            .on_disabled_reason(text::walls_as_text())
             .changed()
         {
             msgs.push(ViewMsg::WallsOnly(only));
@@ -465,14 +473,14 @@ fn walls_view(ui: &mut egui::Ui, style: &super::Style, wrapped: bool) -> Vec<Vie
     }
     if ui
         .add_enabled(
-            style.thin_walls || style.walls_only,
+            !text && (style.thin_walls || style.walls_only),
             egui::Slider::new(&mut width, WALL_WIDTHS)
                 .digits()
                 .step_by(0.5)
                 .text(text::thickness()),
         )
         .on_hover_text(text::thickness_hint())
-        .on_disabled_reason(text::thickness_needs_thin())
+        .on_disabled_reason(if text { text::walls_as_text() } else { text::thickness_needs_thin() })
         .changed()
     {
         msgs.push(ViewMsg::WallWidth(width));

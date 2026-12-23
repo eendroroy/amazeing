@@ -138,6 +138,7 @@ fn view() -> View {
         seam_marks: true,
         thin_walls: true,
         walls_only: false,
+        text: None,
         draft: false,
         wall_width: walls::WALL_WIDTH,
         painting: false,

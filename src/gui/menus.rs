@@ -122,7 +122,7 @@ pub(super) enum Window {
 const BAR_BUTTON_WIDTH: f32 = 24.0;
 
 /// Each shortcut's keys and what they do.
-fn shortcuts() -> [(&'static str, &'static str); 11] {
+fn shortcuts() -> [(&'static str, &'static str); 12] {
     [
         ("S G", text::keys_ends()),
         ("O W M A E", text::keys_tools()),
@@ -133,6 +133,7 @@ fn shortcuts() -> [(&'static str, &'static str); 11] {
         ("R", text::keys_reset()),
         ("0", text::keys_fit()),
         ("V", text::keys_view()),
+        ("T", text::keys_text()),
         ("Ctrl/Cmd+S", text::keys_save()),
         ("Ctrl/Cmd+Z", text::keys_undo()),
     ]

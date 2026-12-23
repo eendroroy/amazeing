@@ -9,9 +9,11 @@ use crate::engine::{
     Before, CONTEST_SIZES, Explorer, Mark, Mouse, Part, Rooms, Rule, Tally, contest_maze, contest_rules,
 };
 use crate::maze::{Maze, Node, Random};
+use crate::micromouse::{self, Pieces};
 use eframe::egui;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use web_time::Instant;
 
 /// Steps a second when never set: a full-size contest maze is learned in about half a minute.
@@ -42,6 +44,8 @@ pub(super) struct MouseTab {
     pub(super) only_known: bool,
     /// Whether the best route it knows shows.
     pub(super) best: bool,
+    /// Whether the map's text shows instead of the maze.
+    pub(super) text: bool,
     /// Rooms a side of a new contest maze.
     pub(super) size: usize,
     pub(super) explorer: Explorer,
@@ -64,6 +68,7 @@ impl Default for MouseTab {
             speed: SPEED,
             only_known: true,
             best: true,
+            text: false,
             size: CONTEST_SIZES[0],
             explorer: Explorer::default(),
             state: State::Ready,
@@ -90,6 +95,8 @@ struct Maps {
 pub(super) struct Run {
     pub(super) rooms: Rooms,
     pub(super) mouse: Mouse,
+    /// The text of the maze's map, cut up by cell.
+    pieces: Option<Arc<Pieces>>,
     /// The moves of the maze's shortest route, if there is one.
     shortest: Option<u32>,
     /// The contest's rules, and whether the maze keeps each.
@@ -112,6 +119,8 @@ pub(super) enum MouseMsg {
     Stop,
     OnlyKnown(bool),
     Best(bool),
+    /// The map's text rather than the maze.
+    Text(bool),
     Size(usize),
     Explorer(Explorer),
 }
@@ -129,6 +138,11 @@ enum Then {
 }
 
 impl MouseTab {
+    /// The tab as it opens, on the map's text or the maze.
+    pub(super) fn showing(text: bool) -> Self {
+        Self { text, ..Self::default() }
+    }
+
     /// Whether the mouse is on its way: started, and neither stopped nor finished.
     fn started(&self) -> bool {
         self.state == State::Running && self.run.as_ref().is_some_and(|run| !run.mouse.finished())
@@ -173,6 +187,10 @@ impl MouseTab {
                 self.best = best;
                 Then::Repaint
             }
+            MouseMsg::Text(text) => {
+                self.text = text;
+                Then::Nothing
+            }
             MouseMsg::Size(size) => {
                 self.size = size;
                 Then::Nothing
@@ -191,6 +209,7 @@ impl Run {
         let rooms = Rooms::of(maze)?;
         Some(Self {
             mouse: Mouse::new(&rooms, explorer),
+            pieces: micromouse::pieces(maze).map(Arc::new),
             shortest: rooms.shortest(),
             rules: contest_rules(&rooms),
             rooms,
@@ -342,6 +361,12 @@ impl App {
         let run = self.mouse.run.as_ref()?;
         let (row, col) = run.rooms.cell(run.mouse.at());
         self.session.as_ref()?.canvas.node(row, col)
+    }
+
+    /// The text to show instead of the maze: on Mouse, once asked for.
+    pub(super) fn mouse_text(&self) -> Option<Arc<Pieces>> {
+        let shown = self.tab == Tab::Mouse && self.mouse.text;
+        self.mouse.run.as_ref().filter(|_| shown)?.pieces.clone()
     }
 
     /// Only while paused, as Step.
@@ -522,7 +547,7 @@ impl App {
     /// Makes a maze by the contest's rules and shows it here.
     pub(super) fn show_contest_maze(&mut self, size: usize, seed: u32) {
         let Some(maze) = contest_maze(size, seed) else { return };
-        let name = format!("contest_{size}x{size}_{seed}.{}", crate::micromouse::EXTENSION);
+        let name = format!("contest_{size}x{size}_{seed}.{}", micromouse::EXTENSION);
         let name = Path::new(&self.library.folder).join(name).display().to_string();
         self.show_session(Session::made(maze, &self.style.scheme), name);
     }
@@ -538,6 +563,13 @@ impl App {
             msgs.extend(explorer_picker(ui, self.mouse.explorer).map(MouseMsg::Explorer));
             ui.add_space(6.0);
             run_view(ui, run, self.mouse.state);
+            ui.add_space(6.0);
+            let locked = self.view_locked().then(text::locked_recording);
+            let names = [text::mouse_as_maze(), text::mouse_as_text()];
+            let chosen = usize::from(self.mouse.text);
+            if let Some(index) = look::segmented_or(ui, &self.style.scheme, &names, chosen, &[locked; 2]) {
+                msgs.push(MouseMsg::Text(index == 1));
+            }
             ui.add_space(6.0);
             let (mut only_known, mut best) = (self.mouse.only_known, self.mouse.best);
             if ui
@@ -658,7 +690,7 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn open_map_dialog(&mut self, ctx: &egui::Context) {
         let dialog = rfd::FileDialog::new()
-            .add_filter(text::filter_micromouse(), &[crate::micromouse::EXTENSION])
+            .add_filter(text::filter_micromouse(), &[micromouse::EXTENSION])
             .set_directory(&self.mouse.maps.folder);
         if let Some(path) = dialog.pick_file() {
             self.request(ctx, Discard::Load(path));
