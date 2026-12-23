@@ -8,6 +8,7 @@
 # mark_chroma    how colourful the colours on them are
 # single_hue     the one hue of a single-hue theme, in degrees of OKLCH: 30 red, 60 orange, 90 yellow, 145 green,
 #                195 cyan, 260 blue, 300 purple, 350 pink
+# waive          rules of `generator.require` in `theme.toml` that the theme has no room for
 # hue            the hue of each colour; the background, walls and perimeter take that of `open`
 # lightness      0 black to 1 white, and
 # chroma         for colours that part from their family's
@@ -43,6 +44,7 @@ mouse_tail = 30
 [twilight-aurora.lightness]
 mouse_accent = 0.6
 mouse_tail = 0.66
+destination = 0.46
 
 [twilight-aurora.chroma]
 mouse_coat = 0.035
@@ -74,6 +76,9 @@ food = 100
 mouse_coat = 85
 mouse_accent = 30
 mouse_tail = 40
+
+[ocean-night.lightness]
+source = 0.46
 
 [ocean-night.chroma]
 mouse_coat = 0.03
@@ -107,6 +112,7 @@ mouse_tail = 330
 [ember-night.lightness]
 mouse_accent = 0.45
 mouse_tail = 0.55
+path = 0.92
 
 [ember-night.chroma]
 mouse_coat = 0.015
@@ -139,6 +145,9 @@ mouse_coat = 220
 mouse_accent = 300
 mouse_tail = 300
 
+[parchment-night.lightness]
+destination = 0.48
+
 [parchment-night.chroma]
 mouse_coat = 0.03
 
@@ -167,6 +176,9 @@ food = 100
 mouse_coat = 80
 mouse_accent = 20
 mouse_tail = 30
+
+[fjord.lightness]
+source = 0.48
 
 [fjord.chroma]
 mouse_coat = 0.03
@@ -201,6 +213,7 @@ mouse_tail = 265
 mouse_coat = 0.86
 mouse_accent = 0.26
 mouse_tail = 0.3
+source = 0.46
 
 [safe-night.chroma]
 mouse_coat = 0.13
@@ -212,6 +225,14 @@ category = "single_hue"
 family = "single"
 ground_chroma = 0
 mark_chroma = 0
+# Between walls and passages there is room for four greys, taken by the route, the snake's head and body, and food.
+waive = ["snake_body~snake_tail"]
+
+[grayscale.lightness]
+visiting_peak = 0.51
+traversed = 0.68
+source = 0.24
+destination = 0.08
 
 [red-biased]
 category = "single_hue"
@@ -219,6 +240,11 @@ family = "single"
 ground_chroma = 0.03
 mark_chroma = 0.14
 single_hue = 33
+
+[red-biased.lightness]
+visiting_peak = 0.52
+traversed = 0.69
+source = 0.68
 
 [red-biased.chroma]
 visiting = 0.139
@@ -272,6 +298,9 @@ ground_chroma = 0.03
 mark_chroma = 0.14
 single_hue = 258
 
+[blue-biased.lightness]
+visiting_peak = 0.51
+
 [blue-biased.chroma]
 visiting = 0.139
 visiting_peak = 0.12
@@ -297,6 +326,9 @@ family = "single"
 ground_chroma = 0.03
 mark_chroma = 0.14
 single_hue = 96
+
+[yellow-biased.lightness]
+visiting_peak = 0.51
 
 [yellow-biased.chroma]
 visiting = 0.14
@@ -324,6 +356,9 @@ ground_chroma = 0.03
 mark_chroma = 0.14
 single_hue = 197
 
+[cyan-biased.lightness]
+visiting_peak = 0.5
+
 [cyan-biased.chroma]
 visiting = 0.112
 visiting_peak = 0.085
@@ -350,6 +385,10 @@ ground_chroma = 0.03
 mark_chroma = 0.14
 single_hue = 303
 
+[purple-biased.lightness]
+visiting_peak = 0.52
+traversed = 0.68
+
 [purple-biased.chroma]
 visiting = 0.139
 visiting_peak = 0.121
@@ -375,6 +414,10 @@ family = "single"
 ground_chroma = 0.03
 mark_chroma = 0.14
 single_hue = 345
+
+[pink-biased.lightness]
+visiting_peak = 0.51
+traversed = 0.68
 
 [pink-biased.chroma]
 visiting = 0.139
@@ -455,6 +498,9 @@ mouse_coat = 265
 mouse_accent = 60
 mouse_tail = 300
 
+[contrast-ember.lightness]
+destination = 0.62
+
 [contrast-ember.chroma]
 mouse_coat = 0.03
 
@@ -513,6 +559,9 @@ mouse_coat = 85
 mouse_accent = 20
 mouse_tail = 30
 
+[ink-night.lightness]
+source = 0.48
+
 [ink-night.chroma]
 traversed = 0
 mouse_coat = 0.03
@@ -542,6 +591,10 @@ food = 115
 mouse_coat = 85
 mouse_accent = 15
 mouse_tail = 30
+
+[slate-ink.lightness]
+source = 0.48
+destination = 0.41
 
 [slate-ink.chroma]
 mouse_coat = 0.03
@@ -606,6 +659,9 @@ food = 330
 mouse_coat = 265
 mouse_accent = 30
 mouse_tail = 25
+
+[linen-day.lightness]
+source = 0.64
 
 [linen-day.chroma]
 mouse_coat = 0.03

@@ -1,6 +1,6 @@
 //! Derives every built-in theme's colours from one formula, in OKLCH.
 //!
-//! Usage: `cargo colours [--write] [THEME...]`
+//! Usage: `cargo colours [--write | --check] [THEME...]`
 //!
 //! The formula, in short:
 //! - `assets/rule/theme-input.toml` says what each theme sets out to look like: its family, how colourful its ground
@@ -9,10 +9,12 @@
 //! - Large areas (background, walls, passages, visited cells, perimeter) are near-neutral: a theme's own tint at
 //!   low chroma, so the marks on them stand out (saturated marks on a desaturated ground).
 //! - Marks share one lightness and one chroma per family, so they read as one set, and differ by hue.
-//! - Every colour is placed in order, as close to its target lightness and chroma as the rules in
-//!   `assets/rule/theme.toml` allow (the same file the tests read).
+//! - A theme's colours are chosen together: many part-finished palettes are kept side by side, and the one that ends
+//!   nearest the look asked for wins. None may break a rule of `assets/rule/theme.toml` (the same file the tests
+//!   read), and one that misses a wish of `[generator.prefer]` there counts as further off.
 //!
-//! Without --write it prints each theme's colours and any rule it could not meet.
+//! Prints each theme's colours and the wishes it misses, or the rules that leave it no palette. Writes nothing unless
+//! every theme asked for has one. --write saves the theme files; --check fails if they are not what it would save.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -138,22 +140,17 @@ const KEYS: [&str; ROLES] = [
     "mouse_accent",
     "mouse_tail",
 ];
-/// Placed after the colours they are measured against, so each rule is checked as soon as both ends are known.
+/// The order colours are chosen in: those that others are measured against first, then those with least room.
 const ORDER: [&str; ROLES] = [
-    "bg",
-    "block",
-    "visiting_peak",
     "open",
+    "block",
+    "bg",
+    "visiting_peak",
     "visiting",
     "traversed",
-    "perimeter",
     "path",
     "source",
     "destination",
-    "mud",
-    "water",
-    "heat_low",
-    "heat_high",
     "snake_head",
     "snake_body",
     "snake_tail",
@@ -161,6 +158,22 @@ const ORDER: [&str; ROLES] = [
     "mouse_coat",
     "mouse_accent",
     "mouse_tail",
+    "perimeter",
+    "mud",
+    "water",
+    "heat_low",
+    "heat_high",
+];
+/// Colours that settle each other, chosen again together when a palette is refined.
+const GROUPS: [&[&str]; 8] = [
+    &["snake_head", "snake_body", "snake_tail", "food"],
+    &["mouse_coat", "mouse_accent", "mouse_tail"],
+    &["path", "snake_head", "snake_body", "snake_tail", "food"],
+    &["path", "mouse_coat", "mouse_tail"],
+    &["visiting", "visiting_peak", "traversed", "path"],
+    &["path", "source", "destination"],
+    &["visiting", "visiting_peak", "source", "destination"],
+    &["mud", "water", "heat_low", "heat_high"],
 ];
 
 #[derive(Deserialize)]
@@ -198,21 +211,33 @@ struct Chroma {
 struct Generator {
     margin_ratio: f64,
     margin_apart: f64,
-    goals: BTreeMap<String, f64>,
+    /// Rules only this program holds the themes to.
     #[serde(default)]
-    colour_blind: BTreeMap<String, f64>,
+    require: BTreeMap<String, f64>,
+    /// How far apart two colours are wished to be, and how much that weighs.
+    prefer: BTreeMap<String, (f64, f64)>,
 }
 
 /// Colours are indexed by their place in `KEYS`.
 type Pair = (usize, usize, f64);
+
+/// Two colours that should stand further apart than the rules ask, when the rest of the theme lets them.
+#[derive(Clone, Copy)]
+struct Wish {
+    a: usize,
+    b: usize,
+    /// A contrast ratio, or else a distance in OKLab as the most colour-blind eye sees it.
+    ratio: bool,
+    goal: f64,
+    weight: f64,
+}
 
 struct Rules {
     large: Vec<usize>,
     ratio: Vec<Pair>,
     apart: Vec<Pair>,
     either: Vec<(usize, usize, f64, f64)>,
-    goals: Vec<Pair>,
-    colour_blind: Vec<Pair>,
+    wishes: Vec<Wish>,
     max_chroma: [f64; ROLES],
     dark: Dark,
     light: Light,
@@ -233,7 +258,8 @@ fn split(pair: &str, sep: char) -> (usize, usize) {
 }
 
 impl Rules {
-    fn load(root: &Path) -> Self {
+    /// The rules but for `waived` ones of `generator.require`.
+    fn load(root: &Path, waived: &[String]) -> Self {
         let text = std::fs::read_to_string(root.join("assets/rule/theme.toml")).expect("assets/rule/theme.toml");
         let f: RulesFile = toml::from_str(&text).expect("assets/rule/theme.toml parses");
         assert_eq!(f.roles, KEYS, "`roles` in assets/rule/theme.toml and `KEYS` here name the same colours");
@@ -250,9 +276,21 @@ impl Rules {
         for &k in &large {
             max_chroma[k] = f.chroma.large_max;
         }
+        if let Some(unknown) = waived.iter().find(|pair| !f.generator.require.contains_key(*pair)) {
+            panic!("waive: no {unknown} in generator.require");
+        }
+        let own = |sep: char| {
+            f.generator
+                .require
+                .iter()
+                .filter(move |(p, _)| p.contains(sep) && !waived.contains(p))
+                .map(|(p, v)| (p.clone(), *v))
+        };
+        let ratio = f.ratio.clone().into_iter().chain(own('/')).collect();
+        let distance = f.apart.clone().into_iter().chain(own('~')).collect();
         Rules {
-            ratio: pairs(&f.ratio, '/'),
-            apart: pairs(&f.apart, '~'),
+            ratio: pairs(&ratio, '/'),
+            apart: pairs(&distance, '~'),
             either: f
                 .either
                 .iter()
@@ -261,8 +299,16 @@ impl Rules {
                     (a, b, r, d)
                 })
                 .collect(),
-            goals: pairs(&f.generator.goals, '~'),
-            colour_blind: pairs(&f.generator.colour_blind, '~'),
+            wishes: f
+                .generator
+                .prefer
+                .iter()
+                .map(|(p, &(goal, weight))| {
+                    let ratio = p.contains('/');
+                    let (a, b) = split(p, if ratio { '/' } else { '~' });
+                    Wish { a, b, ratio, goal, weight }
+                })
+                .collect(),
             large,
             max_chroma,
             dark: f.dark,
@@ -414,6 +460,9 @@ struct Input {
     mark_chroma: f64,
     /// The one hue of a single-hue theme.
     single_hue: Option<f64>,
+    /// Rules of `generator.require` this theme has no room for.
+    #[serde(default)]
+    waive: Vec<String>,
     /// OKLCH hue by colour, in degrees; the ground takes that of `open`.
     #[serde(default)]
     hue: BTreeMap<String, f64>,
@@ -471,21 +520,6 @@ fn targets(input: &Input) -> [(f64, f64, f64); ROLES] {
     })
 }
 
-/// Python's `round(x, 3)`, near enough for steps of 0.005.
-fn round3(x: f64) -> f64 {
-    (x * 1000.0).round_ties_even() / 1000.0
-}
-
-/// The lightnesses `dl` steps either side of `l0`, darker first.
-/// Lightness step of the search: fine enough to land in the narrow luminance band a white peak leaves the
-/// search colour of a night theme (visiting/open against visiting_peak/visiting).
-const STEP_L: f64 = 0.0025;
-
-fn lightness_pair(l0: f64, dl: u32) -> Vec<f64> {
-    let (lo, hi) = (l0 - dl as f64 * STEP_L, l0 + dl as f64 * STEP_L);
-    if lo == hi { vec![lo] } else { vec![lo, hi] }
-}
-
 // ---- the search ------------------------------------------------------------------------------------------------
 
 /// A colour measured once: every rule reads these instead of converting again.
@@ -520,12 +554,11 @@ fn apart_of(a: &Measure, b: &Measure) -> f64 {
 
 /// One rule as the search checks it, with the strict margins already applied. Each is the same test
 /// `Rules::failures` makes; the aggregate "large lightness" test is split into one test per large area.
+#[derive(Clone)]
 enum Check {
     RatioMin(usize, usize, f64),
     RatioMax(usize, usize, f64),
-    Apart(usize, usize, f64, bool),
-    /// A goal: apart by this much however colour-blind the viewer.
-    ApartDeficient(usize, usize, f64),
+    Apart(usize, usize, f64),
     Either(usize, usize, f64, f64),
     ChromaMax(usize, f64),
     LuminanceMax(usize, f64),
@@ -537,11 +570,9 @@ enum Check {
 impl Check {
     fn keys(&self) -> (usize, Option<usize>) {
         match *self {
-            Check::RatioMin(a, b, _)
-            | Check::RatioMax(a, b, _)
-            | Check::Apart(a, b, ..)
-            | Check::ApartDeficient(a, b, _)
-            | Check::Either(a, b, ..) => (a, Some(b)),
+            Check::RatioMin(a, b, _) | Check::RatioMax(a, b, _) | Check::Apart(a, b, _) | Check::Either(a, b, ..) => {
+                (a, Some(b))
+            }
             Check::ChromaMax(k, _)
             | Check::LuminanceMax(k, _)
             | Check::LuminanceMin(k, _)
@@ -551,15 +582,14 @@ impl Check {
     }
 
     /// Whether the rule holds; `m` gives each colour's measure.
-    fn holds(&self, m: &impl Fn(usize) -> Measure, goals: bool) -> bool {
+    fn holds<'a>(&self, m: &impl Fn(usize) -> &'a Measure) -> bool {
         match *self {
-            Check::RatioMin(a, b, min) => ratio_of(&m(a), &m(b)) >= min,
-            Check::RatioMax(a, b, max) => ratio_of(&m(a), &m(b)) <= max,
-            Check::Apart(a, b, min, goal) => (goal && !goals) || apart_of(&m(a), &m(b)) >= min,
-            Check::ApartDeficient(a, b, min) => !goals || apart_deficient(&m(a).deficient, &m(b).deficient) >= min,
+            Check::RatioMin(a, b, min) => ratio_of(m(a), m(b)) >= min,
+            Check::RatioMax(a, b, max) => ratio_of(m(a), m(b)) <= max,
+            Check::Apart(a, b, min) => apart_of(m(a), m(b)) >= min,
             Check::Either(a, b, min, far) => {
                 let (x, y) = (m(a), m(b));
-                ratio_of(&x, &y) >= min || apart_of(&x, &y) >= far
+                ratio_of(x, y) >= min || apart_of(x, y) >= far
             }
             Check::ChromaMax(k, max) => m(k).chroma() <= max,
             Check::LuminanceMax(k, max) => m(k).luminance <= max,
@@ -570,7 +600,7 @@ impl Check {
     }
 }
 
-/// Every rule of `rules` for a dark or light theme, with the strict margins, as `failures(strict=true)` has them.
+/// Every rule of `rules` for a dark or light theme, with the margins that keep a colour off a rule's edge.
 fn strict_checks(rules: &Rules, light: bool) -> Vec<Check> {
     let (mr, ma) = (rules.margin_ratio, rules.margin_apart);
     let mut out = Vec::new();
@@ -578,13 +608,7 @@ fn strict_checks(rules: &Rules, light: bool) -> Vec<Check> {
         out.push(Check::RatioMin(a, b, least * mr));
     }
     for &(a, b, least) in &rules.apart {
-        out.push(Check::Apart(a, b, least + ma, false));
-    }
-    for &(a, b, least) in &rules.goals {
-        out.push(Check::Apart(a, b, least + ma, true));
-    }
-    for &(a, b, least) in &rules.colour_blind {
-        out.push(Check::ApartDeficient(a, b, least + ma));
+        out.push(Check::Apart(a, b, least + ma));
     }
     for &(a, b, ratio, far) in &rules.either {
         out.push(Check::Either(a, b, ratio * mr, far + ma));
@@ -612,177 +636,463 @@ fn strict_checks(rules: &Rules, light: bool) -> Vec<Check> {
     out
 }
 
-/// The luminances `k` may take beside the colours already placed, as a union of ranges, from the rules that
-/// depend on luminance alone. Empty when no colour of any hue can be placed. Widened by a hair, so a range that
-/// is really empty is never reported as open, and an open one never as empty.
-fn luminance_room(checks: &[Check], k: usize, placed: &[Option<Measure>; ROLES]) -> (Vec<(f64, f64)>, Vec<String>) {
-    const HAIR: f64 = 1e-9;
-    let mut room = vec![(0.0, 1.0)];
-    let mut why = Vec::new();
-    let intersect = |room: &[(f64, f64)], allowed: &[(f64, f64)]| -> Vec<(f64, f64)> {
-        let mut out = Vec::new();
-        for &(a, b) in room {
-            for &(c, d) in allowed {
-                let (lo, hi) = (a.max(c - HAIR), b.min(d + HAIR));
-                if lo <= hi {
-                    out.push((lo, hi));
+/// A colour `k` might take.
+#[derive(Clone, Copy)]
+struct Candidate {
+    colour: u32,
+    measure: Measure,
+    /// How far it is from the look asked for.
+    cost: f64,
+}
+
+/// Lightness step of the search: fine enough to land in the narrow luminance band a white peak leaves the
+/// search colour of a night theme (visiting/open against visiting_peak/visiting).
+const STEP_L: f64 = 0.0025;
+/// A distance in OKLab that costs a colour of weight 1 one point.
+const UNIT: f64 = 0.05;
+/// What keeping the look weighs: the ground and the route make a theme known.
+fn keeps(k: usize) -> f64 {
+    if ground(k).is_some() || KEYS[k] == "path" { 3.0 } else { 1.0 }
+}
+
+/// Every colour within `reach` of the wanted lightness, less or a little more colourful, and turned a little on the
+/// wheel; the nearest to what is wanted first. Ground and single-hue themes keep their hue, and a grey stays grey.
+fn candidates(k: usize, want: (f64, f64, f64), family: Family, reach: f64) -> Vec<Candidate> {
+    let (l0, c0, h0) = want;
+    let (a0, b0) = (c0 * h0.to_radians().cos(), c0 * h0.to_radians().sin());
+    let turns: &[f64] = match () {
+        () if c0 == 0.0 => &[0.0],
+        () if ground(k).is_some() || family == Family::Single => &[0.0],
+        () => &[0.0, 5.0, -5.0, 10.0, -10.0, 20.0, -20.0],
+    };
+    let shares: &[f64] = if c0 == 0.0 { &[0.0] } else { &[1.0, 1.2, 0.8, 0.6, 0.4, 0.2] };
+    let steps = (reach / STEP_L).round() as i32;
+    let mut found = BTreeMap::new();
+    for step in -steps..=steps {
+        let l = l0 + f64::from(step) * STEP_L;
+        if !(0.0..=1.0).contains(&l) {
+            continue;
+        }
+        for turn in turns {
+            for share in shares {
+                // Too colourful for the screen at this lightness: as colourful as it can be.
+                let mut c = c0 * share;
+                let colour = loop {
+                    match oklch(l, c, h0 + turn) {
+                        Some(colour) => break Some(colour),
+                        None if c > 0.0 => c = (c - 0.005).max(0.0),
+                        None => break None,
+                    }
+                };
+                let Some(colour) = colour else { continue };
+                // Judged by the colour as it is stored.
+                found.entry(colour).or_insert_with(|| {
+                    let measure = Measure::of(colour);
+                    let [l, a, b] = measure.lab;
+                    let off = ((l - l0).powi(2) + (a - a0).powi(2) + (b - b0).powi(2)).sqrt();
+                    Candidate {
+                        colour,
+                        measure,
+                        cost: keeps(k) * (off / UNIT).powi(2),
+                    }
+                });
+            }
+        }
+    }
+    let mut all: Vec<Candidate> = found.into_values().collect();
+    all.sort_by(|a, b| a.cost.total_cmp(&b.cost).then(a.colour.cmp(&b.colour)));
+    all
+}
+
+/// Whose eyes tell these two apart least, for a note.
+fn weakest_eye(a: &Measure, b: &Measure) -> &'static str {
+    let eyes = [", protanopia", ", deuteranopia", ", tritanopia"];
+    let deficient = eyes
+        .iter()
+        .zip(a.deficient.iter().zip(&b.deficient))
+        .map(|(eye, (a, b))| (*eye, distance(*a, *b)));
+    std::iter::once(("", apart_of(a, b)))
+        .chain(deficient)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .expect("four eyes")
+        .0
+}
+
+/// Whether `rules`, all between `k` and one other colour, leave these two alone.
+fn agree(rules: &[Check], k: usize, one: &Candidate, other: &Candidate) -> bool {
+    rules
+        .iter()
+        .all(|check| check.holds(&|i| if i == k { &one.measure } else { &other.measure }))
+}
+
+/// Colours chosen so far, by their place in `KEYS`.
+#[derive(Clone)]
+struct Palette {
+    chosen: [Option<Candidate>; ROLES],
+    cost: f64,
+}
+
+impl Palette {
+    const EMPTY: Self = Palette {
+        chosen: [None; ROLES],
+        cost: 0.0,
+    };
+
+    fn colours(&self) -> [Option<u32>; ROLES] {
+        self.chosen.map(|chosen| Some(chosen?.colour))
+    }
+
+    /// Cheapest first; the same cost by colour, so the order never depends on how the search went.
+    fn order(&self, other: &Self) -> std::cmp::Ordering {
+        self.cost
+            .total_cmp(&other.cost)
+            .then_with(|| self.colours().cmp(&other.colours()))
+    }
+}
+
+/// Partial palettes kept at each colour.
+const KEPT: usize = 32;
+/// The best colours of each partial palette that go on.
+const SPREAD: usize = 24;
+/// The lightest a colour can be and still look coloured: a goal past what this reaches is not worth turning white for.
+const COLOURED: f64 = 0.90;
+
+/// The search for the palette that costs least: each colour's distance from its look, and what its wishes miss.
+struct Search<'a> {
+    checks: Vec<Check>,
+    wishes: &'a [Wish],
+    pool: [Vec<Candidate>; ROLES],
+    order: Vec<usize>,
+}
+
+impl Search<'_> {
+    /// The rules between `k` and `other`.
+    fn between(&self, k: usize, other: usize) -> Vec<Check> {
+        let tie = |check: &&Check| matches!(check.keys(), (a, Some(b)) if (a, b) == (k, other) || (a, b) == (other, k));
+        self.checks.iter().filter(tie).cloned().collect()
+    }
+
+    /// Drops every candidate that no candidate of some other colour can stand beside, until none is left to drop.
+    /// The first colour that runs out, with the other whose rules it fails, is the error.
+    fn prune(&mut self) -> Result<(), (usize, Option<usize>)> {
+        for k in 0..ROLES {
+            let own: Vec<Check> = self.checks.iter().filter(|check| check.keys() == (k, None)).cloned().collect();
+            self.pool[k].retain(|c| own.iter().all(|check| check.holds(&|_| &c.measure)));
+            if self.pool[k].is_empty() {
+                return Err((k, None));
+            }
+        }
+        let ties: Vec<(usize, usize, Vec<Check>)> = (0..ROLES)
+            .flat_map(|k| (0..ROLES).map(move |other| (k, other)))
+            .map(|(k, other)| (k, other, self.between(k, other)))
+            .filter(|(.., rules)| !rules.is_empty())
+            .collect();
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for (k, other, rules) in &ties {
+                let mut pool = std::mem::take(&mut self.pool[*k]);
+                let before = pool.len();
+                pool.retain(|c| self.pool[*other].iter().any(|o| agree(rules, *k, c, o)));
+                changed |= pool.len() < before;
+                self.pool[*k] = pool;
+                if self.pool[*k].is_empty() {
+                    return Err((*k, Some(*other)));
                 }
             }
         }
-        out
-    };
-    for check in checks {
-        let (a, b) = check.keys();
-        let other = match b {
-            Some(b) if a == k => placed[b],
-            Some(b) if b == k => placed[a],
-            None if a == k => None,
-            _ => continue,
-        };
-        let allowed: Vec<(f64, f64)> = match (check, other) {
-            (Check::RatioMin(.., min), Some(o)) => {
-                let y = o.luminance + 0.05;
-                vec![(0.0, y / min - 0.05), (min * y - 0.05, 1.0)]
-            }
-            (Check::RatioMax(.., max), Some(o)) => {
-                let y = o.luminance + 0.05;
-                vec![(y / max - 0.05, max * y - 0.05)]
-            }
-            (Check::LuminanceMax(_, max), None) => vec![(0.0, *max)],
-            (Check::LuminanceMin(_, min), None) => vec![(*min, 1.0)],
-            _ => continue,
-        };
-        let narrowed = intersect(&room, &allowed);
-        if narrowed.len() < room.len() || narrowed.iter().zip(&room).any(|(n, r)| n != r) {
-            let ranges: Vec<String> = allowed
-                .iter()
-                .filter(|(lo, hi)| lo <= hi)
-                .map(|(lo, hi)| format!("{lo:.3}–{hi:.3}"))
-                .collect();
-            let rule = match (b, check) {
-                (Some(b), Check::RatioMax(..)) => format!("{}/{} at most", KEYS[a], KEYS[b]),
-                (Some(b), _) => format!("{}/{}", KEYS[a], KEYS[b]),
-                (None, _) => format!("{} luminance", KEYS[a]),
-            };
-            why.push(format!("{rule} allows {}", ranges.join(" or ")));
-        }
-        room = narrowed;
+        Ok(())
     }
-    (room, why)
-}
 
-/// The colour for `k` nearest its target that keeps every rule with the colours already placed.
-fn place(
-    checks: &[Check],
-    placed: &[Option<Measure>; ROLES],
-    k: usize,
-    want: (f64, f64, f64),
-    family: Family,
-    goals: bool,
-) -> Option<u32> {
-    // Rules among the colours already placed hold or fail whatever `k` is; when one fails, nothing passes.
-    let present = |i: usize| placed[i].is_some();
-    let others_hold = checks
-        .iter()
-        .filter(|c| {
-            let (a, b) = c.keys();
-            a != k && b != Some(k) && present(a) && b.is_none_or(present)
-        })
-        .all(|c| c.holds(&|i| placed[i].unwrap(), goals));
-    if !others_hold {
-        return None;
+    /// Whether every colour still to choose has a candidate that the chosen ones allow.
+    fn open_ended(&self, palette: &Palette) -> bool {
+        (0..ROLES)
+            .filter(|&k| palette.chosen[k].is_none() && !self.pool[k].is_empty())
+            .all(|k| {
+                let near: Vec<(Vec<Check>, &Candidate)> = (0..ROLES)
+                    .filter_map(|o| Some((self.between(k, o), palette.chosen[o].as_ref()?)))
+                    .filter(|(rules, _)| !rules.is_empty())
+                    .collect();
+                self.pool[k].iter().any(|c| near.iter().all(|(rules, o)| agree(rules, k, c, o)))
+            })
     }
-    // Only the rules that name `k`, with every other colour they name placed, can still fail.
-    let mine: Vec<&Check> = checks
-        .iter()
-        .filter(|c| {
-            let (a, b) = c.keys();
-            (a == k && b.is_none_or(present)) || (b == Some(k) && present(a))
-        })
-        .collect();
-    let (l0, c0, h0) = want;
-    let mut best: Option<(f64, u32)> = None;
-    // Marks may turn a little on the wheel before they give up lightness or chroma.
-    let turns: &[f64] = if ground(k).is_some() || family == Family::Single {
-        &[0.0]
-    } else {
-        &[0.0, 5.0, -5.0, 10.0, -10.0, 15.0, -15.0, 20.0, -20.0]
-    };
-    for &turn in turns {
-        let h = (h0 + turn).rem_euclid(360.0);
-        for dl in 0..=(0.5 / STEP_L) as u32 {
-            let cost_l = dl as f64 * STEP_L + turn.abs() * 0.002;
-            if best.is_some_and(|(b, _)| cost_l >= b) {
+
+    /// How much of a wish is missed, from 0 to 1, and the goal as far as the ground lets it be met.
+    fn miss(wish: &Wish, a: &Measure, b: &Measure) -> (f64, f64) {
+        if wish.ratio {
+            // `b` is what `a` lies on. No coloured mark is lighter than `COLOURED`.
+            let under = b.luminance + 0.05;
+            let goal = wish.goal.min(((COLOURED.powi(3) + 0.05) / under).max(under / 0.1));
+            ((1.0 - ratio_of(a, b) / goal).max(0.0), goal)
+        } else {
+            let gap = apart_of(a, b).min(apart_deficient(&a.deficient, &b.deficient));
+            ((1.0 - gap / wish.goal).max(0.0), wish.goal)
+        }
+    }
+
+    /// What `candidate` adds to `palette` as its colour `k`; none if a rule breaks.
+    fn price(&self, palette: &Palette, k: usize, candidate: &Candidate) -> Option<f64> {
+        let at = |i: usize| {
+            if i == k {
+                Some(&candidate.measure)
+            } else {
+                palette.chosen[i].as_ref().map(|c| &c.measure)
+            }
+        };
+        for check in &self.checks {
+            let (a, b) = check.keys();
+            let names = a == k || b == Some(k);
+            let known = at(a).is_some() && b.is_none_or(|b| at(b).is_some());
+            if names && known && !check.holds(&|i| at(i).expect("known")) {
+                return None;
+            }
+        }
+        let mut cost = candidate.cost;
+        for wish in self.wishes.iter().filter(|wish| wish.a == k || wish.b == k) {
+            if let (Some(a), Some(b)) = (at(wish.a), at(wish.b)) {
+                cost += wish.weight * Self::miss(wish, a, b).0.powi(2);
+            }
+        }
+        if let (true, Some(low), Some(high)) = (
+            KEYS[k].starts_with("heat"),
+            palette_colour(palette, k, candidate, "heat_low"),
+            palette_colour(palette, k, candidate, "heat_high"),
+        ) {
+            cost += 2.0 * (heat_progression(low, high).0 - 1.0).min(4.0).powi(2);
+        }
+        Some(cost)
+    }
+
+    /// `choose`, starting over with the colour that found no room moved ahead, a few times.
+    fn choose_hardest_first(&mut self) -> Result<Vec<Palette>, usize> {
+        for _ in 0..12 {
+            match self.choose(Palette::EMPTY) {
+                Err(k) => {
+                    let place = self.order.iter().position(|&o| o == k).expect("in the order");
+                    self.order.remove(place);
+                    self.order.insert(place / 2, k);
+                }
+                found => return found,
+            }
+        }
+        self.choose(Palette::EMPTY)
+    }
+
+    /// The best ways to complete `from`, colour by colour, cheapest first; or the colour that none has room for.
+    fn choose(&self, from: Palette) -> Result<Vec<Palette>, usize> {
+        let missing = |k: &usize| from.chosen[*k].is_none() && !self.pool[*k].is_empty();
+        let missing: Vec<usize> = self.order.iter().copied().filter(missing).collect();
+        let mut kept = vec![from];
+        for k in missing {
+            let mut next: Vec<Palette> = vec![];
+            for palette in &kept {
+                next.extend(self.extend(palette, k));
+            }
+            next.sort_by(Palette::order);
+            // Palettes that share a ground and a route are alike; others may leave the walkers more room.
+            let shared = ["open", "visiting", "traversed", "path"].map(key);
+            let mut alike: BTreeMap<[u8; 4], usize> = BTreeMap::new();
+            let mut room = KEPT;
+            next.retain(|palette| {
+                if room == 0 {
+                    return false;
+                }
+                let band = shared.map(|k| palette.chosen[k].map_or(0, |c| (c.measure.lab[0] * 25.0) as u8));
+                let count = alike.entry(band).or_default();
+                let keep = *count < KEPT / 4 && self.open_ended(palette);
+                *count += usize::from(keep);
+                room -= usize::from(keep);
+                keep
+            });
+            if next.is_empty() {
+                return Err(k);
+            }
+            kept = next;
+        }
+        Ok(kept)
+    }
+
+    /// `palette` with each of the best colours for `k`, a few of each lightness.
+    fn extend(&self, palette: &Palette, k: usize) -> Vec<Palette> {
+        let mut best: Vec<(f64, &Candidate)> = vec![];
+        for candidate in &self.pool[k] {
+            // The rest cost more by their look alone.
+            if best.len() >= 40 * SPREAD {
                 break;
             }
-            for l in lightness_pair(l0, dl) {
-                if !(0.0..=1.0).contains(&l) {
-                    continue;
-                }
-                let mut c = c0;
-                while c >= 0.0 {
-                    let cost = cost_l + 1.5 * (c0 - c);
-                    if best.is_some_and(|(b, _)| cost >= b) {
+            if let Some(cost) = self.price(palette, k, candidate) {
+                best.push((cost, candidate));
+            }
+        }
+        best.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.colour.cmp(&b.1.colour)));
+        let mut bands: BTreeMap<u8, usize> = BTreeMap::new();
+        best.retain(|(_, candidate)| {
+            let count = bands.entry((candidate.measure.lab[0] * 40.0) as u8).or_default();
+            *count += 1;
+            *count <= 3
+        });
+        best.truncate(SPREAD);
+        best.into_iter()
+            .map(|(cost, candidate)| {
+                let mut next = palette.clone();
+                next.chosen[k] = Some(*candidate);
+                next.cost += cost;
+                next
+            })
+            .collect()
+    }
+
+    fn without(&self, palette: &Palette, k: usize) -> Palette {
+        let mut left = palette.clone();
+        if let Some(own) = left.chosen[k].take() {
+            left.cost -= self.price(&left, k, &own).unwrap_or(0.0);
+        }
+        left
+    }
+
+    /// Changes one colour, or a few that settle each other, for as long as that makes the palette cheaper.
+    fn refine(&self, mut palette: Palette) -> Palette {
+        let better = |trial: &Palette, palette: &Palette| trial.cost < palette.cost - 1e-6;
+        for _ in 0..12 {
+            let before = palette.cost;
+            for k in (0..ROLES).filter(|&k| !self.pool[k].is_empty()) {
+                let left = self.without(&palette, k);
+                for candidate in &self.pool[k] {
+                    if left.cost + candidate.cost >= palette.cost {
                         break;
                     }
-                    if let Some(col) = oklch(l, c, h) {
-                        let trial = Measure::of(col);
-                        let m = |i: usize| if i == k { trial } else { placed[i].unwrap() };
-                        if mine.iter().all(|check| check.holds(&m, goals)) {
-                            best = Some((cost, col));
-                            break;
+                    if let Some(cost) = self.price(&left, k, candidate) {
+                        let mut trial = left.clone();
+                        trial.chosen[k] = Some(*candidate);
+                        trial.cost += cost;
+                        if better(&trial, &palette) {
+                            palette = trial;
                         }
                     }
-                    c = round3(c - 0.005);
                 }
+            }
+            for group in GROUPS {
+                let left = group.iter().fold(palette.clone(), |left, role| self.without(&left, key(role)));
+                if let Ok(best) = self.choose(left)
+                    && better(&best[0], &palette)
+                {
+                    palette = best[0].clone();
+                }
+            }
+            if before - palette.cost < 1e-6 {
+                break;
+            }
+        }
+        palette
+    }
+
+    /// The rules that leave `k` least room, for a theme without a palette: how many of its colours each turns away
+    /// beside the best palette of the others.
+    fn conflicts(&self, k: usize) -> Vec<String> {
+        let others = Search {
+            checks: self.checks.clone(),
+            wishes: self.wishes,
+            pool: std::array::from_fn(|i| {
+                let place = |k| self.order.iter().position(|&o| o == k);
+                if place(i) < place(k) { self.pool[i].clone() } else { vec![] }
+            }),
+            order: self.order.clone(),
+        };
+        let Ok(best) = others.choose(Palette::EMPTY) else { return vec![] };
+        let palette = &best[0];
+        let mut turned: Vec<(usize, String)> = vec![];
+        for check in &self.checks {
+            let (a, b) = check.keys();
+            let other = if a == k { b } else { Some(a) };
+            if a != k && b != Some(k) || other.is_some_and(|o| palette.chosen[o].is_none()) {
+                continue;
+            }
+            let fails = |candidate: &&Candidate| {
+                !check.holds(&|i| {
+                    if i == k {
+                        &candidate.measure
+                    } else {
+                        &palette.chosen[i].as_ref().expect("chosen").measure
+                    }
+                })
+            };
+            let count = self.pool[k].iter().filter(fails).count();
+            let name = b.map_or(KEYS[a].to_string(), |b| format!("{} and {}", KEYS[a], KEYS[b]));
+            turned.push((count, name));
+        }
+        turned.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let all = self.pool[k].len();
+        turned
+            .into_iter()
+            .take(4)
+            .map(|(count, name)| format!("{name} turn away {count} of {all}"))
+            .collect()
+    }
+}
+
+fn palette_colour(palette: &Palette, k: usize, candidate: &Candidate, role: &str) -> Option<u32> {
+    if KEYS[k] == role {
+        Some(candidate.colour)
+    } else {
+        palette.chosen[key(role)].map(|c| c.colour)
+    }
+}
+
+/// The theme's colours, and what to tell the user; no colours when the rules leave none.
+fn solve(rules: &Rules, input: &Input) -> (Option<[u32; ROLES]>, Vec<String>) {
+    let (family, want) = (input.family, targets(input));
+    let mut notes = vec![];
+    // Near the look first; further off only when that has no room.
+    for reach in [0.2, 0.5] {
+        let mut search = Search {
+            checks: strict_checks(rules, family == Family::Light),
+            wishes: &rules.wishes,
+            pool: std::array::from_fn(|k| candidates(k, want[k], family, reach)),
+            order: ORDER.map(key).to_vec(),
+        };
+        if let Err((k, other)) = search.prune() {
+            let rules = other.map_or("its own rules".to_string(), |other| format!("any {} left", KEYS[other]));
+            notes.push(format!("  no {} within {reach} of its lightness fits {rules}", KEYS[k]));
+            continue;
+        }
+        match search.choose_hardest_first() {
+            Ok(best) => {
+                let best = best
+                    .into_iter()
+                    .take(4)
+                    .map(|palette| search.refine(palette))
+                    .min_by(Palette::order)
+                    .expect("a palette");
+                for wish in &rules.wishes {
+                    let (Some(a), Some(b)) = (&best.chosen[wish.a], &best.chosen[wish.b]) else {
+                        continue;
+                    };
+                    let (miss, goal) = Search::miss(wish, &a.measure, &b.measure);
+                    if miss > 0.01 {
+                        let sign = if wish.ratio { "/" } else { "~" };
+                        let capped = if goal < wish.goal {
+                            format!(", {} not in reach", wish.goal)
+                        } else {
+                            String::new()
+                        };
+                        let seen = if wish.ratio { "" } else { weakest_eye(&a.measure, &b.measure) };
+                        notes.push(format!(
+                            "  misses {}{sign}{} by {:.0}% of {goal:.2}{capped}{seen}",
+                            KEYS[wish.a],
+                            KEYS[wish.b],
+                            miss * 100.0
+                        ));
+                    }
+                }
+                return (Some(best.colours().map(|colour| colour.expect("every colour is chosen"))), notes);
+            }
+            Err(k) => {
+                notes.push(format!("  no {} within {reach} of its lightness meets the rules", KEYS[k]));
+                notes.extend(search.conflicts(k).into_iter().map(|why| format!("    {why}")));
             }
         }
     }
-    best.map(|(_, c)| c)
-}
-
-/// The theme's colours in the order they were placed, and what to tell the user.
-fn solve(rules: &Rules, name: &str, input: &Input) -> (Vec<(usize, u32)>, Vec<String>) {
-    let (family, want) = (input.family, targets(input));
-    let checks = strict_checks(rules, family == Family::Light);
-    let mut order: Vec<usize> = ORDER.iter().map(|k| key(k)).collect();
-    if family == Family::Single {
-        // One hue leaves only lightness, so the path claims its place before the newest cells do.
-        let first = ["bg", "block", "open", "path"].map(key);
-        order = first
-            .iter()
-            .copied()
-            .chain(order.into_iter().filter(|k| !first.contains(k)))
-            .collect();
-        // Food before the body and tail, which may sit near each other when lightness runs short.
-        let last = ["snake_body", "snake_tail"].map(key);
-        order = order.into_iter().filter(|k| !last.contains(k)).chain(last).collect();
-    }
-    let mut placed = [None; ROLES];
-    let mut out = Vec::new();
-    let mut notes = Vec::new();
-    let mut stuck = false;
-    for k in order {
-        // Rules on luminance alone can rule out every colour before any is tried.
-        let (room, why) = luminance_room(&checks, k, &placed);
-        let colour = (!room.is_empty())
-            .then(|| {
-                place(&checks, &placed, k, want[k], family, true)
-                    .or_else(|| place(&checks, &placed, k, want[k], family, false))
-            })
-            .flatten();
-        let Some(colour) = colour else {
-            notes.push(format!("  {name}: no {} meets the rules", KEYS[k]));
-            if room.is_empty() && !stuck {
-                notes.push(format!("    no luminance fits: {}", why.join("; ")));
-            }
-            stuck = true;
-            continue;
-        };
-        placed[k] = Some(Measure::of(colour));
-        out.push((k, colour));
-    }
-    (out, notes)
+    (None, notes)
 }
 
 /// The theme file with these colours.
@@ -817,11 +1127,10 @@ fn heat_progression(low: u32, high: u32) -> (f64, bool) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let save = args.iter().any(|a| a == "--write");
+    let (save, check) = (args.iter().any(|a| a == "--write"), args.iter().any(|a| a == "--check"));
     let only: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
     // The xtask package sits in tools/xtask/ of the repository.
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let rules = Rules::load(&root);
     let inputs = inputs(&root);
     if let Some(unknown) = only.iter().find(|name| !inputs.contains_key(**name)) {
         eprintln!("assets/rule/theme-input.toml has no {unknown}");
@@ -831,64 +1140,132 @@ fn main() {
         .iter()
         .filter(|(name, _)| only.is_empty() || only.contains(name))
         .collect();
-    // Each theme on its own thread; the results print in file order.
+    // Each theme on its own thread; the results print in order of name.
     #[expect(clippy::needless_collect, reason = "every thread starts before the first is waited for")]
     let results: Vec<_> = std::thread::scope(|scope| {
+        let root = &root;
         let handles: Vec<_> = wanted
             .iter()
-            .map(|&(name, input)| {
-                let rules = &rules;
-                scope.spawn(move || solve(rules, name, input))
+            .map(|&(_, input)| {
+                scope.spawn(move || {
+                    let rules = Rules::load(root, &input.waive);
+                    let (colours, notes) = solve(&rules, input);
+                    (rules, colours, notes)
+                })
             })
             .collect();
         handles.into_iter().map(|h| h.join().unwrap()).collect()
     });
-    let mut done = vec![];
-    for (&(name, input), (placed, notes)) in wanted.iter().zip(results) {
-        for note in notes {
-            eprintln!("{note}");
-        }
-        let mut colours = [None; ROLES];
-        for &(k, c) in &placed {
-            colours[k] = Some(c);
-        }
-        if let (Some(low), Some(high)) = (colours[key("heat_low")], colours[key("heat_high")]) {
-            let (uneven, steady) = heat_progression(low, high);
-            if uneven > HEAT_UNEVEN_MAX || !steady {
-                eprintln!(
-                    "  {name}: heatmap steps {uneven:.2}× uneven{}",
-                    if steady { "" } else { ", lightness turns back" }
-                );
-            }
-        }
-        // Goals are wishes: say which are missed, so a theme hard for colour-blind eyes is known.
-        for &(a, b, least) in &rules.colour_blind {
-            if let (Some(x), Some(y)) = (colours[a], colours[b]) {
-                let gap = apart_deficient(&oklab_deficient(x), &oklab_deficient(y));
-                if gap < least {
-                    eprintln!("  {name}: {}~{} {gap:.3} apart for colour-blind eyes, under {least}", KEYS[a], KEYS[b]);
-                }
-            }
-        }
-        let broken = rules.failures(&colours, input.family == Family::Light);
-        if broken.is_empty() && placed.len() == ROLES {
-            done.push((name, file(name, &input.category, &colours.map(Option::unwrap_or_default))));
-        }
-        let list: Vec<String> = placed.iter().map(|&(k, v)| format!("{}={v:06x}", KEYS[k])).collect();
-        let broken = if broken.is_empty() {
-            String::new()
-        } else {
-            format!("  BROKEN {broken:?}")
+    let (mut done, mut stale) = (vec![], 0);
+    for (&(name, input), (rules, colours, notes)) in wanted.iter().zip(results) {
+        let file_of = root.join("assets/theme").join(format!("{name}.toml"));
+        let Some(colours) = colours else {
+            println!("{name}: no palette");
+            notes.iter().for_each(|note| println!("{note}"));
+            continue;
         };
-        println!("{name:16} {}{broken}", list.join(" "));
+        let (uneven, steady) = heat_progression(colours[key("heat_low")], colours[key("heat_high")]);
+        let broken = rules.failures(&colours.map(Some), input.family == Family::Light);
+        let list: Vec<String> = KEYS
+            .iter()
+            .zip(colours)
+            .map(|(key, colour)| format!("{key}={colour:06x}"))
+            .collect();
+        println!("{name:16} {}", list.join(" "));
+        notes.iter().for_each(|note| println!("{note}"));
+        if uneven > HEAT_UNEVEN_MAX || !steady {
+            println!("  heatmap steps {uneven:.2}× uneven{}", if steady { "" } else { ", lightness turns back" });
+        }
+        if !broken.is_empty() {
+            println!("  BROKEN {broken:?}");
+            continue;
+        }
+        let text = file(name, &input.category, &colours);
+        if check && std::fs::read_to_string(&file_of).ok().as_ref() != Some(&text) {
+            println!("  assets/theme/{name}.toml differs");
+            stale += 1;
+        }
+        done.push((file_of, text));
     }
     if done.len() < wanted.len() {
         eprintln!("nothing written: {} of {} themes meet the rules", done.len(), wanted.len());
         std::process::exit(1);
     }
+    if check && stale > 0 {
+        eprintln!("{stale} theme files are not what `cargo colours --write` gives");
+        std::process::exit(1);
+    }
     if save {
-        for (name, text) in done {
-            std::fs::write(root.join("assets/theme").join(format!("{name}.toml")), text).expect("the theme is written");
+        // Every file beside its own first, so that a full disk leaves the old ones whole.
+        for (path, text) in &done {
+            std::fs::write(path.with_extension("new"), text).expect("the theme is written");
         }
+        for (path, _) in &done {
+            std::fs::rename(path.with_extension("new"), path).expect("the theme takes its place");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn a_palette_meets_the_rules_the_same_way_each_time() {
+        let inputs = inputs(&root());
+        for name in ["twilight-aurora", "grayscale"] {
+            let input = &inputs[name];
+            let rules = Rules::load(&root(), &input.waive);
+            let (colours, notes) = solve(&rules, input);
+            let colours = colours.unwrap_or_else(|| panic!("{name}: {notes:?}"));
+            assert_eq!(
+                rules.failures(&colours.map(Some), input.family == Family::Light),
+                Vec::<String>::new(),
+                "{name}"
+            );
+            assert_eq!((Some(colours), notes), solve(&rules, input), "{name}");
+        }
+    }
+
+    #[test]
+    fn colours_on_either_side_of_the_lightness_asked_for_are_tried_and_greys_stay_grey() {
+        let marks = candidates(key("food"), (0.6, 0.1, 30.0), Family::Night, 0.2);
+        assert!(marks.iter().any(|c| c.measure.lab[0] < 0.45) && marks.iter().any(|c| c.measure.lab[0] > 0.75));
+        assert!(
+            marks
+                .windows(2)
+                .all(|pair| pair[0].cost <= pair[1].cost && pair[0].colour != pair[1].colour)
+        );
+        let greys = candidates(key("food"), (0.6, 0.0, 30.0), Family::Single, 0.2);
+        assert!(greys.iter().all(|c| rgb(c.colour).iter().all(|v| *v == rgb(c.colour)[0])));
+    }
+
+    #[test]
+    fn rules_that_leave_no_palette_are_named() {
+        let mut rules = Rules::load(&root(), &[]);
+        rules.apart.push((key("snake_head"), key("snake_body"), 0.9));
+        let (colours, notes) = solve(&rules, &inputs(&root())["twilight-aurora"]);
+        assert!(colours.is_none());
+        assert!(
+            notes
+                .iter()
+                .any(|note| note.contains("snake_head") || note.contains("snake_body")),
+            "{notes:?}"
+        );
+    }
+
+    #[test]
+    fn a_theme_file_holds_every_colour_in_order() {
+        let text = file("ink-night", "night", &std::array::from_fn(|k| k as u32));
+        let keys: Vec<&str> = text
+            .lines()
+            .filter_map(|line| line.strip_prefix("color_")?.split(' ').next())
+            .collect();
+        assert_eq!(keys, KEYS);
+        assert!(text.starts_with("[metadata]\nname = \"ink_night\"\ncategory = \"night\"\n"));
     }
 }

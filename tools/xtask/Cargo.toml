@@ -2,7 +2,7 @@
 # run from any folder of the repository:
 #   cargo check-ci [--fast]                     the CI checks, run locally (src/bin/check-ci.rs)
 #   cargo check-docs                          the docs against the app, and their links (src/bin/check-docs.rs)
-#   cargo colours [--write] [THEME...]          built-in theme colours from assets/rule/theme.toml
+#   cargo colours [--write | --check] [THEME...]  built-in theme colours from assets/rule/theme.toml
 #   cargo cov | fuzz-run | trunk [ARGUMENTS]    a tool listed below, installed first if missing (src/bin/tool.rs)
 [package]
 name = "xtask"

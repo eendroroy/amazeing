@@ -33,6 +33,8 @@ What changed in each version of Amazeing, newest first.
   folders under `docs/assets/` unless you choose a place. To keep using your old folder, name it with `--output`.
   The files are smaller and look the same.
 - **For developers**: a new report measures how well the snake, the mouse and the food stand out in each theme.
+  `cargo colours` now chooses a theme's colours together, from what `assets/rule/theme-input.toml` says it should look
+  like, and `--check` tells whether the theme files are up to date.
 
 ## 0.16.0
 

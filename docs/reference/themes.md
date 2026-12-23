@@ -296,11 +296,19 @@ difference.
 | Snake head, body, tail, food / path | 0.1 apart |
 | Snake head / body, snake head / tail, food / head, body and tail | 0.1 apart |
 
-`cargo colours` also aims for more than the rules, and names each theme that misses an aim:
+`cargo colours` holds a new theme to more than the tests do, in `[generator.require]` of the same file: the frontier
+1.5:1 against visited cells, the snake's tail 0.1 from its body, and the mouse's coat and tail 0.1 from passages, path
+and visited cells. A theme without room for one of them says so with `waive` in its input, as `grayscale` does for
+the snake's tail.
 
+It also has wishes, in `[generator.prefer]`, and names each one a theme misses, and by how much:
+
+- **Snake, mouse and food:** 3:1 against passages, or as near it as a colour can get there; the mouse's coat also against
+  the path, visited cells and its ears. Night themes with mid-grey passages reach it only with near-white.
 - **Colour blindness:** start and goal, the search against the path, start and goal, and the food against the path
-  and the snake's head stay at least 0.06 apart as protanopia, deuteranopia and tritanopia each see them
-  (Machado, Oliveira and Fernandes, 2009). These pairs differ mainly by hue, so they are the ones colour blindness
+  stay at least 0.06 apart as protanopia, deuteranopia and tritanopia each see them (Machado, Oliveira and
+  Fernandes, 2009). The snake's head and body and the mouse's coat stay 0.1 from the path that way, and the food 0.1
+  from the snake. These pairs differ mainly by hue, so they are the ones colour blindness
   can merge; the pairs told apart by lightness keep their contrast for every eye.
 - **Even heatmap:** along the heatmap from its low end to its high end, as the app blends it, no step is more than
   1.8 times another, and lightness runs one way, so equal changes in heat look equal.
@@ -318,7 +326,10 @@ Past these rules, every bundled theme's colours come from one formula, worked ou
   are only ever written from it, so the same input always gives the same colours.
 - The snake's body is paler than its head and fades into the tail. Grayscale and a few single-hue themes have no lightness left for the fade, so body and tail match there.
 - Single-hue themes keep their one hue and tell marks apart by lightness, and grayscale stays grey.
-- Each colour is placed in turn as near its target as the rules above allow.
+- A theme's colours are chosen together, so one gives way where that leaves the others more room. The palette nearest to
+  the look asked for wins; keeping the ground and the path counts three times as much as the other colours, and a wish
+  counts by its weight. Nothing is written unless every theme has a palette that meets the rules; the rules in the way
+  are named. `cargo colours --check` fails when the theme files are not what the inputs give.
 
 Dark themes also need a background with a relative luminance of at most 0.006 and walls of at most 0.02. Light
 themes need passages of at least 0.75 and walls of at most 0.15.
