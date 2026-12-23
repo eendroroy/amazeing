@@ -7,30 +7,33 @@ What changed in each version of Amazeing, newest first.
 ### Added
 
 - **Symmetric mazes**: **Symmetry** on Build makes a maze whose two halves match, either **Mirrored** left to right or
-  the same after a **Half turn**. It works with nearly every method, and one doorway in the middle joins the halves, so
-  there is still a single way through unless you ask for more. Every shape but Voronoi can do at least one of the two;
-  a few cells at the edge that have no match are left out. **Watch** shows both halves growing together. Maze codes,
-  links and presets keep it, and `--symmetry` does the same on the command line.
-- **Micromouse mazes**: open the text mazes that micromouse contests and the `mms` simulator use. The start goes bottom
-  left and the goal in the middle, as in a contest, or where the file marks them. A square maze laid out in rooms, such
-  as one made with Eller, can be saved the same way: end its name in `.txt`, or tick **Micromouse map** when saving.
-  `amazeing export` writes them too.
+  the same after a **Half turn**. Every shape but Voronoi can do at least one of the two; a few cells at the edge that
+  have no match are left out. On the command line, use `--symmetry`.
+- **Micromouse mazes**: open and save the text mazes that micromouse contests and the `mms` simulator use. To save a
+  square maze laid out in rooms, such as one made with Eller, end its name in `.txt` or tick **Micromouse map**.
 - **Mouse**, a new tab that runs a maze as in a micromouse contest: the mouse explores without knowing the walls, goes
-  back to the start, then races along the shortest route. Watch what it has learned so far, pause, step back and forth,
-  or record it. **Explore with** picks how it looks for the goal, such as keeping a hand on the wall, which contest
-  mazes are made to defeat. **New** makes a maze by the contest rules, and the tab shows which rules any
-  maze keeps. On the desktop, pick a folder and a list finds its maps by name.
+  back to the start, then races along the shortest route. The canvas is blank until there is a maze the mouse can run;
+  yours is still there on the other tabs. **New** makes a contest maze, and **Explore with** picks how the mouse looks
+  for the goal.
 - **An icon that follows your maze**: while Amazeing is open, its icon takes the colours of your theme and the shape of
-  the maze's cells, in the Dock, the taskbar and the browser tab. Prefer the usual icon? Set **View ▸ App icon** to
-  **Fixed**.
-- **Mazes that keep changing**: while you play, tick **Keep changing** and passages open and close around you, as fast
-  as you like. There is always one way to the goal, and the cell you stand on stays open. It works on flat square mazes
-  laid out in rooms, such as those made with Wilson. Your own maze is untouched and comes back when you stop. **Snake**
-  has it too: watch the snake find a new way whenever its own closes.
+  the maze's cells. Prefer the usual icon? Set **View ▸ App icon** to **Fixed**.
+- **Mazes that keep changing**: in **Play** and **Snake**, tick **Keep changing** and passages open and close as you
+  go. There is always one way through, and your own maze comes back when you stop. It works on flat square mazes laid
+  out in rooms, such as those made with Wilson.
 - **Origin shift**, a new method on Build that mixes a simple maze by moving one passage at a time. Use **Watch** to see
   it happen.
 
+### Changed
+
+- **Solve and Snake wait for a maze**: both tabs are greyed out until you make or open a maze. Point at one, or tap it,
+  to see why.
+- **Pictures from the command line**: `amazeing theme-preview`, `shape-preview` and `maze-preview` now save into
+  folders under `docs/assets/` unless you choose a place. To keep using your old folder, name it with `--output`.
+  The files are smaller and look the same.
+
 ## 0.16.0
+
+2026-12-22 · [Compare with 0.15.3](https://github.com/eendroroy/amazeing/compare/0.15.3...0.16.0)
 
 ### Added
 
@@ -76,6 +79,8 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.15.3
 
+2026-12-21 · [Compare with 0.15.2](https://github.com/eendroroy/amazeing/compare/0.15.2...0.15.3)
+
 ### Added
 
 - **Walls only view**: faintly tinted open cells with closed-neighbour boundaries in each passage cell’s color; available in presets and SVG, PNG and GIF exports.
@@ -88,6 +93,8 @@ What changed in each version of Amazeing, newest first.
   or of a maze file of yours, as SVG. The sample maze guide says how to draw them all.
 
 ## 0.15.2
+
+2026-12-19 · [Compare with 0.15.1](https://github.com/eendroroy/amazeing/compare/0.15.1...0.15.2)
 
 ### Changed
 
@@ -118,6 +125,8 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.15.1
 
+2026-12-18 · [Compare with 0.15.0](https://github.com/eendroroy/amazeing/compare/0.15.0...0.15.1)
+
 ### Changed
 
 - **Numbers in your language**: in Bangla, Chittagonian and Sylheti, numbers in messages, the status bar,
@@ -127,7 +136,7 @@ What changed in each version of Amazeing, newest first.
   the app switches to the default theme; pick a new one from the theme list.
 - **Themes in groups**: the theme list is sorted into Night, Single Hue, High Contrast, E Ink and Light, with only
   one group open at a time. Theme names now show in your language, and `amazeing list themes` shows each theme's
-  group and name. Theme files now have a `[metadata]` section with their name and group and a
+  group and name. **Breaking:** Theme files now have a `[metadata]` section with their name and group and a
   `[colors]` section with their colours; a file without `[colors]` no longer loads, so add the section line to
   your own themes.
 - **Snake moves steadily**: the snake now slides at an even pace and its body stays on the cells it has passed
@@ -143,6 +152,8 @@ What changed in each version of Amazeing, newest first.
 - **Bigger food**: food on the Snake tab is now a little wider than a cell, so it is easier to spot.
 
 ## 0.15.0
+
+2026-12-17 · [Compare with 0.14.7](https://github.com/eendroroy/amazeing/compare/0.14.7...0.15.0)
 
 ### Added
 
@@ -168,6 +179,8 @@ What changed in each version of Amazeing, newest first.
   begins the video, and after Stop it ends once the last food is eaten and the video's end pause has passed. Leaving the tab pauses it; changing the maze, or making or opening a new one, starts a new snake from scratch.
 
 ## 0.14.7
+
+2026-12-17 · [Compare with 0.14.6](https://github.com/eendroroy/amazeing/compare/0.14.6...0.14.7)
 
 ### Added
 
@@ -196,6 +209,8 @@ What changed in each version of Amazeing, newest first.
 - The old way of drawing theme pictures for developers; `theme-preview` above replaces it.
 
 ## 0.14.6
+
+2026-12-16 · [Compare with 0.14.5](https://github.com/eendroroy/amazeing/compare/0.14.5...0.14.6)
 
 ### Added
 
@@ -238,10 +253,12 @@ What changed in each version of Amazeing, newest first.
 
 ### For developers
 
-- `Grid` and `NodeFactory` have a new `wrap` field, and `Heuristic::safe_with` takes a third argument (whether the
+- **Breaking:** `Grid` and `NodeFactory` have a new `wrap` field, and `Heuristic::safe_with` takes a third argument (whether the
   maze has tunnels). Code that uses them needs a small update.
 
 ## 0.14.5
+
+2026-12-15 · [Compare with 0.14.4](https://github.com/eendroroy/amazeing/compare/0.14.4...0.14.5)
 
 ### Added
 
@@ -277,6 +294,8 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.14.4
 
+2026-12-14 · [Compare with 0.14.3](https://github.com/eendroroy/amazeing/compare/0.14.3...0.14.4)
+
 ### Added
 
 - **Beacon**: a soft, slowly breathing glow around the start and goal.
@@ -287,7 +306,7 @@ What changed in each version of Amazeing, newest first.
 
 ### Removed
 
-- The **Glow** and **Magnify** effects, which were hard to notice; use **Trail** and **Pop** instead. The two ripple
+- **Breaking:** The **Glow** and **Magnify** effects, which were hard to notice; use **Trail** and **Pop** instead. The two ripple
   effects became one **Ripple**. Presets that name a removed effect show an error saying which one.
 
 ### Changed
@@ -304,6 +323,8 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.14.3
 
+2026-12-11 · [Compare with 0.14.2](https://github.com/eendroroy/amazeing/compare/0.14.2...0.14.3)
+
 ### Added
 
 - A written design guide for how the app looks and behaves on desktop, tablet and phone.
@@ -317,6 +338,8 @@ What changed in each version of Amazeing, newest first.
 - On a phone, video settings open from a button beside Record, and Stop stays on screen while recording.
 
 ## 0.14.2
+
+2026-12-10 · [Compare with 0.14.1](https://github.com/eendroroy/amazeing/compare/0.14.1...0.14.2)
 
 ### Added
 
@@ -332,6 +355,8 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.14.1
 
+2026-12-10 · [Compare with 0.14.0](https://github.com/eendroroy/amazeing/compare/0.14.0...0.14.1)
+
 ### Changed
 
 - Opening the **Solve** tab no longer solves the maze straight away; press **Solve** or **Watch**.
@@ -344,6 +369,8 @@ What changed in each version of Amazeing, newest first.
 - Some maze codes with a start or goal near the edge were wrongly refused.
 
 ## 0.14.0
+
+2026-12-10 · [Compare with 0.13.0](https://github.com/eendroroy/amazeing/compare/0.13.0...0.14.0)
 
 ### Added
 
@@ -369,6 +396,8 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.13.0
 
+2026-12-09 · [Compare with 0.12.2](https://github.com/eendroroy/amazeing/compare/0.12.2...0.13.0)
+
 ### Changed
 
 - More room for the maze: controls are more compact on large screens and stay larger on touch screens.
@@ -379,6 +408,8 @@ What changed in each version of Amazeing, newest first.
 - Effects along the run are easier to see.
 
 ## 0.12.2
+
+2026-12-09 · [Compare with 0.12.1](https://github.com/eendroroy/amazeing/compare/0.12.1...0.12.2)
 
 ### Added
 
@@ -410,6 +441,8 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.12.1
 
+2026-12-08 · [Compare with 0.12.0](https://github.com/eendroroy/amazeing/compare/0.12.0...0.12.1)
+
 ### Added
 
 - Smarter ways for solvers to guess the distance to the goal, so they check far fewer cells and still find the
@@ -426,6 +459,8 @@ What changed in each version of Amazeing, newest first.
 - The docs now say correctly which shapes each option suits.
 
 ## 0.12.0
+
+2026-12-08 · [Compare with 0.11.0](https://github.com/eendroroy/amazeing/compare/0.11.0...0.12.0)
 
 ### Added
 
@@ -446,7 +481,7 @@ What changed in each version of Amazeing, newest first.
 - Phones get a layout made for small screens.
 - Start and goal are drawn as clear markers, easy to find even on huge mazes.
 - All themes were redrawn in softer, easier-to-read colours.
-- For developers: `maze::Trace` changed in a way that needs code updates.
+- **Breaking:** For developers: `maze::Trace` changed in a way that needs code updates.
 
 ### Removed
 
@@ -454,17 +489,21 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.11.1
 
+2026-12-06
+
 ### Changed
 
 - Commands open the app ready to go, with the shape, size, start, goal and solvers already set.
-- `solve` opens the window; `report` solves without one.
+- **Breaking:** `solve` opens the window; `report` solves without one.
 - Fewer command-line options.
 
 ### Removed
 
-- The `gui` and `compare` commands and many advanced options.
+- **Breaking:** The `gui` and `compare` commands and many advanced options.
 
 ## 0.11.0
+
+2026-12-06 · [Compare with 0.10.1](https://github.com/eendroroy/amazeing/compare/0.10.1...0.11.0)
 
 ### Changed
 
@@ -481,17 +520,23 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.10.3
 
+2026-12-04
+
 ### Added
 
 - Four new tile shapes, plus the irregular `voronoi` shape and the never-repeating `penrose` shape.
 
 ## 0.10.2
 
+2026-12-04
+
 ### Added
 
 - A `circular` shape: rings of cells around a centre.
 
 ## 0.10.1
+
+2026-12-04 · [Compare with 0.9.1](https://github.com/eendroroy/amazeing/compare/0.9.1...0.10.1)
 
 ### Added
 
@@ -509,6 +554,8 @@ What changed in each version of Amazeing, newest first.
 
 ## 0.10.0
 
+2026-12-04
+
 ### Added
 
 - A desktop app to make, solve, edit and save mazes, and a version that runs in the browser.
@@ -522,4 +569,100 @@ What changed in each version of Amazeing, newest first.
 
 ### Removed
 
-- The old window commands, their settings files, the old drawing code and five old maze procedures.
+- **Breaking:** The old window commands, their settings files, the old drawing code and five old maze procedures.
+
+## 0.9.1
+
+2026-05-23 · [Compare with 0.9.0](https://github.com/eendroroy/amazeing/compare/0.9.0...0.9.1)
+
+### Added
+
+- Four effects for watching a run: light around the search, a fish-eye zoom, a colour glow and a shockwave.
+- The app window has its own icon.
+
+### Changed
+
+- **Breaking:** `--fps`, which sets the speed, now works only together with `--verbose`.
+
+## 0.9.0
+
+2026-05-21 · [Compare with 0.8.1](https://github.com/eendroroy/amazeing/compare/0.8.1...0.9.0)
+
+### Added
+
+- A way to guess distances that suits hexagon mazes, for A*.
+
+### Changed
+
+- Making and solving mazes was reworked to be faster and use less memory.
+
+### Fixed
+
+- When a run has several starting points, their paths no longer flicker or wipe each other out.
+
+## 0.8.1
+
+2026-05-17 · [Compare with 0.8.0](https://github.com/eendroroy/amazeing/compare/0.8.0...0.8.1)
+
+### Added
+
+- Rhombus cells.
+- Nine new methods. Prim makes mazes. Greedy best-first and a breadth-first search from both ends solve them.
+  Aldous-Broder, iterative deepening, beam search, simulated annealing, and greedy and A* searches from both ends do
+  both.
+- Command completion for PowerShell and Elvish.
+
+## 0.8.0
+
+2026-05-12 · [Compare with 0.7.6](https://github.com/eendroroy/amazeing/compare/0.7.6...0.8.0) · includes 0.7.7
+
+### Added
+
+- Press `R` to start a watched run again.
+
+### Changed
+
+- You can watch a maze while it is still being made or solved, instead of waiting for it to be worked out first.
+
+### Removed
+
+- **Breaking:** the choice of a triangle, hexagon or circle as the outline of a maze. Every maze is now a rectangle, and
+  maze files saved by earlier versions no longer open. Version 0.14.6 opens them again.
+
+## 0.7.6
+
+2025-10-07 · [Compare with 0.7.5](https://github.com/eendroroy/amazeing/compare/0.7.5...0.7.6)
+
+### Added
+
+- The terminal shows how long a maze took to make or solve.
+- A new colour scheme.
+
+### Changed
+
+- Making and solving mazes is faster.
+
+## 0.7.5
+
+2025-05-28 · [Compare with 0.6.0](https://github.com/eendroroy/amazeing/compare/0.6.0...0.7.5) · includes 0.7.0 to 0.7.4
+
+### Added
+
+- Two cell shapes: octagons with squares between them, and rectangles laid out like hexagons.
+- Mazes with a hexagon outline.
+- `--show-perimeter` marks the outer edge of a maze.
+
+## 0.6.0
+
+2025-04-29 · [See this version](https://github.com/eendroroy/amazeing/tree/0.6.0) · includes everything before it
+
+The first tagged version.
+
+### Added
+
+- Make, view and solve mazes from the command line, each in its own window. Add `--verbose` to watch it happen, and
+  pause whenever you like.
+- Triangle, square, hexagon and octagon cells, in mazes shaped like a rectangle, triangle or circle.
+- Breadth-first, depth-first and A* methods, for both making and solving.
+- Open and close passages with the mouse, and save the maze to its file.
+- Save the screen as a picture, and choose your own colours from a file.
