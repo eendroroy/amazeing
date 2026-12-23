@@ -15,6 +15,8 @@ pub struct Maze {
     crossings: BTreeMap<(usize, usize), crate::maze::weave::Axis>,
     /// Stairs, by the (row, column) of their lower end; the upper end is one floor further down.
     stairs: std::collections::BTreeSet<(usize, usize)>,
+    /// The (row, column) of the start and the goal its file asks for; only micromouse maps do.
+    pub(crate) ends: Option<((usize, usize), (usize, usize))>,
 }
 
 impl Maze {
@@ -90,6 +92,7 @@ impl Maze {
             settings: BTreeMap::new(),
             crossings: BTreeMap::new(),
             stairs: Default::default(),
+            ends: None,
         }
     }
     pub fn new_void(unit_shape: UnitShape, rows: usize, cols: usize) -> Self {
@@ -104,6 +107,7 @@ impl Maze {
             settings: BTreeMap::new(),
             crossings: BTreeMap::new(),
             stairs: Default::default(),
+            ends: None,
         }
     }
 

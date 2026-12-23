@@ -39,6 +39,9 @@ impl Display for FileError {
             Self::Cell { line, token } => f.write_str(&text::maze_bad_cell(*line, token)),
             Self::RowLength { line, expected, found } => f.write_str(&text::maze_row_length(*line, *expected, *found)),
             Self::NoRows => f.write_str(text::maze_no_rows()),
+            Self::MapWidth { line, expected, found } => f.write_str(&text::map_width(*line, *expected, *found)),
+            Self::MapCut { line } => f.write_str(&text::map_cut(*line)),
+            Self::MapGap { line } => f.write_str(&text::map_gap(*line)),
         }
     }
 }
@@ -174,6 +177,7 @@ impl Display for SaveError {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
             Self::Save { path, error } => f.write_str(&text::could_not_save(path, error)),
+            Self::NotMicromouse => f.write_str(text::not_micromouse()),
             Self::List { folder, error } => f.write_str(&text::could_not_list(folder, error)),
             Self::Encode(error) => f.write_str(&text::could_not_encode_settings(error)),
             Self::Image(error) => f.write_str(&text::could_not_save_image(error)),

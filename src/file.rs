@@ -1,4 +1,5 @@
 use crate::maze::{BLOCK, Maze, MazeData, OPEN, Terrain, UnitShape, VOID};
+use crate::micromouse;
 use std::fmt::Write;
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs;
@@ -123,12 +124,22 @@ pub(crate) enum FileError {
     RowLength { line: usize, expected: usize, found: usize },
     /// A shape and no rows.
     NoRows,
+    /// A line of a micromouse map that is not as long as its first line should be.
+    MapWidth { line: usize, expected: usize, found: usize },
+    /// A micromouse map that ends, on this line, before its bottom wall.
+    MapCut { line: usize },
+    /// A micromouse map whose outer wall is open on this line.
+    MapGap { line: usize },
 }
 
 /// The outlines a first line named in files from 0.7 and before.
 const OLD_OUTLINES: [&str; 4] = ["triangle", "rectangle", "hexagon", "circle"];
 
+/// Reads a maze file, or a micromouse map, told apart by the first line.
 pub(crate) fn parse_maze(file_data: &str) -> Result<Maze, FileError> {
+    if micromouse::is_map(file_data) {
+        return micromouse::parse_map(file_data);
+    }
     let mut lines = file_data.lines().enumerate().peekable();
     let (_, mut header) = lines.next().ok_or(FileError::Empty)?;
     // Files from 0.7 and before name the maze's outline on a line of its own before the shape;

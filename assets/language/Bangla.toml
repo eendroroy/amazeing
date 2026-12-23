@@ -136,6 +136,11 @@ status_zoom_hint = "জুম"
 
 # Files and exports
 filter_maze = "গোলকধাঁধা"
+filter_micromouse = "মাইক্রোমাউস মানচিত্র"
+save_micromouse = "মাইক্রোমাউস মানচিত্র (.txt)"
+save_micromouse_hint = "দেয়ালগুলো লেখায় আঁকা মানচিত্র হিসেবে সংরক্ষণ করুন, যা mms-এর মতো মাইক্রোমাউস সিমুলেটর পড়তে পারে"
+# A maze a micromouse map cannot hold.
+not_micromouse = ".txt ফাইল মাইক্রোমাউস মানচিত্র হিসেবে সংরক্ষিত হয়, তাতে শুধু কক্ষে সাজানো সমতল বর্গ গোলকধাঁধা ধরে; নামের শেষে .maze দিন"
 filter_preset = "প্রিসেট"
 # A file written.
 exported = "রপ্তানি হয়েছে {path}"
@@ -169,6 +174,9 @@ maze_unknown_shape = "অজানা আকার '{shape}'"
 maze_bad_setting = "'{word}' name=value ধরনের কোনো সেটিং নয়"
 maze_bad_cell = "লাইন {line}: ঘরের মান '{token}' অবৈধ, -1, 0, 1, 2 বা 3 হওয়ার কথা"
 maze_row_length = "লাইন {line}: {expected}টি ঘর হওয়ার কথা, পাওয়া গেছে {found}টি"
+map_width = "লাইন {line}: {expected}টি অক্ষর হওয়ার কথা, পাওয়া গেছে {found}টি"
+map_cut = "লাইন {line}: নিচের দেয়ালের আগেই মানচিত্র শেষ"
+map_gap = "লাইন {line}: বাইরের দেয়ালে ফাঁক আছে"
 no_maze_yet = "এখনো কোনো গোলকধাঁধা নেই।"
 
 # Presets

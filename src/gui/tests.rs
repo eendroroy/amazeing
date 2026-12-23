@@ -216,6 +216,45 @@ fn a_generated_maze_can_be_exported_as_a_gif_until_it_is_changed_by_hand() {
 }
 
 #[test]
+fn a_maze_of_rooms_is_saved_as_a_micromouse_map_and_opens_with_its_ends() {
+    let folder = std::env::temp_dir().join(format!("amazeing-app-map-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut app = app();
+    app.forms.create.shape = crate::maze::UnitShape::Square;
+    (app.forms.create.rows, app.forms.create.cols) = (17, 17);
+    app.forms.create.generator = crate::engine::GeneratorKind::Eller;
+    app.generate_maze(false);
+    assert!(app.fits_micromouse());
+    let path = folder.join("made.txt");
+    app.library.save_as = path.display().to_string();
+    app.save();
+    assert_eq!(app.prompts.error, None);
+    let map = std::fs::read_to_string(&path).unwrap();
+    assert!(map.starts_with("+---+"), "{map}");
+
+    app.load(path.clone());
+    let session = app.session();
+    let ends = session
+        .selection()
+        .endpoints()
+        .map(|(start, goal)| ((start.row, start.col), (goal.row, goal.col)));
+    assert_eq!(ends, session.canvas.maze().ends);
+    assert!(ends.is_some() && session.auto_start() && session.auto_goal() && !session.unsaved());
+    app.show_route();
+    assert!(app.session().path_len() > 0, "the middle can be reached");
+    app.save();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), map, "saving again changes nothing");
+
+    // A maze without rooms is refused, and the file stays as it was.
+    app.show(path.clone(), Maze::new(crate::maze::UnitShape::Hexagon, 5, 5, OPEN));
+    assert!(!app.fits_micromouse());
+    app.save();
+    assert!(app.prompts.error.as_deref().unwrap().contains(".maze"));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), map);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
 fn a_solve_can_be_exported_as_a_gif() {
     let folder = std::env::temp_dir().join(format!("amazeing-app-gif-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();

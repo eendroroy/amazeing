@@ -40,6 +40,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Draw your own**: paint walls, passages, mud and water by hand, with undo and redo.
 - **Export** SVG and PNG pictures and animated GIFs of solves, races and generations.
 - **Record videos**: turn on **Record** and every watched run is saved as an MP4, ready for YouTube, in HD or 4K.
+- **Micromouse mazes**: open and save the text maps of contests and the `mms` simulator.
 - **Share a maze as one line**: its maze code makes the same maze again anywhere.
 - **Share a maze as a link**: it opens in the browser, with your solver and theme.
 - **21 themes** in five groups, night, single hue, high contrast, e-ink and light, all checked for contrast,
@@ -95,7 +96,7 @@ The [app guide](docs/gui.md) covers building, drawing, solving, comparing, the S
 | `amazeing solve` | yes | Open **Solve** on a maze, with compared solvers |
 | `amazeing generate` | no | Write a new maze file |
 | `amazeing report` | no | Solve a maze and print statistics |
-| `amazeing export` | no | Draw a maze as SVG, PNG, GIF or a printable PDF |
+| `amazeing export` | no | Draw a maze as SVG, PNG, GIF or a printable PDF, or write it as a micromouse map |
 | `amazeing list` | no | List the shapes, generators, solvers or themes |
 
 ```sh

@@ -182,6 +182,7 @@ line tool and a Rust library.
 | FR-FIL-8 | With **Record** on, **Watch** records the run as an MP4 for YouTube: from a lead-in pause before it to an end pause after it, then offers to save it under a name made from the run. **Stop** saves early, **Abort** discards; pan, zoom, Fit, the View panel and the video settings are locked while recording. | Should | M |
 | FR-FIL-9 | The video settings show while the recorder is on: size (720p to 4K, or the canvas), quality, frame rate, frame shape, area (maze or canvas), margin and both pauses. With the recorder on, **Fit** keeps the margin around the maze; with it off, the maze fills the canvas. | Should | T |
 | FR-FIL-10 | Maze files, maze codes and presets written by every released version open, and make the same maze or picture as before; fixtures of each format and a golden hash guard it, and a change to them is named in the changelog. Files from 0.7 and before, which name the outline on a line before the shape, open too. Presets naming removed effects are refused by name. | Should | T |
+| FR-FIL-11 | Micromouse text maps open as square mazes with the start and goal picked; **Save as…** and `export` write a flat square maze laid out in rooms as one, adding missing outer walls. Reading a written map gives the same map; a ragged, cut or unclosed map is refused with its line. | Could | T |
 
 ### 3.9 Command line
 
@@ -191,7 +192,7 @@ line tool and a Rust library.
 | FR-CLI-2 | `build` and `solve` open the app with their form filled in. | Must | T |
 | FR-CLI-3 | `generate` writes a maze file and prints its seed. | Must | T |
 | FR-CLI-4 | `report` solves a maze and prints its statistics. | Must | T |
-| FR-CLI-5 | `export` draws SVG, PNG or GIF, chosen by the output's extension, with optional thin walls, walls only or effects; `--wall-width` applies to either wall view. A wrapped maze's seam marks are drawn unless `--no-seam-marks`. | Must | T |
+| FR-CLI-5 | `export` draws SVG, PNG or GIF, or writes a micromouse map (FR-FIL-11), chosen by the output's extension, with optional thin walls, walls only or effects; `--wall-width` applies to either wall view. A wrapped maze's seam marks are drawn unless `--no-seam-marks`. | Must | T |
 | FR-CLI-6 | Every command exits non-zero with a message for an invalid argument, an unreadable file, a closed cell, no route, or an output that is the maze itself. | Must | T |
 | FR-CLI-7 | Shell completions can be generated. | May | D |
 | FR-CLI-8 | `report` prints the difficulty; `generate --difficulty LEVEL` seeks a maze of that level and prints its seed and difficulty. | Should | T |

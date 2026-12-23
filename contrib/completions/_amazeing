@@ -148,8 +148,8 @@ landmarks\:"The cheapest costs from a few far-apart cells, walls and terrain inc
 ;;
 (export)
 _arguments "${_arguments_options[@]}" : \
-'-o+[.svg, .png or .gif file to write]:OUTPUT:_files' \
-'--output=[.svg, .png or .gif file to write]:OUTPUT:_files' \
+'-o+[.svg, .png, .gif or .pdf file to write, or .txt for a micromouse map]:OUTPUT:_files' \
+'--output=[.svg, .png, .gif or .pdf file to write, or .txt for a micromouse map]:OUTPUT:_files' \
 '--wall-width=[How thick thin walls are, in pixels\: 0.5 to 10]:PIXELS:_default' \
 '*--effects=[Effects to draw into a GIF, comma-separated\: torch, ripple (as colour), trail, reveal, flow, frontier, backtrack, beacon, calm; pop moves cells and is left out]:EFFECTS:((torch\:"Cells fade toward the background away from the newest cell"
 ripple\:"Rings of light and shade travel out from each newly reached cell, pushing cells gently aside where cells may move"
@@ -303,7 +303,7 @@ _amazeing_commands() {
 'solve:Open the window on Solve' \
 'generate:Write a new maze file, without opening a window' \
 'report:Solve a maze file and print statistics, without opening a window' \
-'export:Draw a maze as SVG, PNG or GIF, without opening a window' \
+'export:Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window' \
 'list:List the shapes, generators, solvers or themes, with what each is' \
 'theme-preview:Draw a theme preview as SVG, without opening a window' \
 'shape-preview:Draw a shape preview as SVG, without opening a window' \
@@ -334,7 +334,7 @@ _amazeing__subcmd__help_commands() {
 'solve:Open the window on Solve' \
 'generate:Write a new maze file, without opening a window' \
 'report:Solve a maze file and print statistics, without opening a window' \
-'export:Draw a maze as SVG, PNG or GIF, without opening a window' \
+'export:Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window' \
 'list:List the shapes, generators, solvers or themes, with what each is' \
 'theme-preview:Draw a theme preview as SVG, without opening a window' \
 'shape-preview:Draw a shape preview as SVG, without opening a window' \

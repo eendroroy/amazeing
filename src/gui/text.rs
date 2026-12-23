@@ -469,6 +469,11 @@ fixed! {
 
 fixed! {
     filter_maze,
+    filter_micromouse,
+    save_micromouse,
+    save_micromouse_hint,
+    /// A maze a micromouse map cannot hold.
+    not_micromouse,
     filter_preset,
 }
 /// A file written.
@@ -531,6 +536,18 @@ pub(super) fn maze_bad_cell(line: usize, token: &str) -> String {
 /// A row of a maze file unlike the first in length.
 pub(super) fn maze_row_length(line: usize, expected: usize, found: usize) -> String {
     fill_in("maze_row_length", &[("line", &line), ("expected", &expected), ("found", &found)])
+}
+/// A line of a micromouse map of another length than the first line's.
+pub(super) fn map_width(line: usize, expected: usize, found: usize) -> String {
+    fill_in("map_width", &[("line", &line), ("expected", &expected), ("found", &found)])
+}
+/// A micromouse map without its bottom wall.
+pub(super) fn map_cut(line: usize) -> String {
+    fill_in("map_cut", &[("line", &line)])
+}
+/// A micromouse map with a gap in its outer wall.
+pub(super) fn map_gap(line: usize) -> String {
+    fill_in("map_gap", &[("line", &line)])
 }
 fixed! {
     no_maze_yet,

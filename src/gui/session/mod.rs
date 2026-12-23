@@ -8,11 +8,12 @@ use crate::engine::{
     SolveOptions, SolveReport, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats, rate,
     solve_report,
 };
-use crate::file::dump_maze_to_file;
+use crate::file::{dump_maze_to_file, write_bytes};
 use crate::gui::canvas::{Canvas, Pin};
 use crate::gui::history::History;
 use crate::gui::lighting::Finale;
 use crate::maze::{Maze, Node, OPEN, Terrain, UnitShape, VOID};
+use crate::micromouse;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use web_time::Instant;
@@ -204,8 +205,18 @@ impl Session {
         }
     }
 
+    /// Shows a maze read from `path`, with the ends picked that its file names.
     pub(super) fn open(path: PathBuf, maze: Maze, scheme: &ColorScheme) -> Self {
-        Self::new(Canvas::new(maze, scheme), Some(path), false)
+        let ends = maze.ends;
+        let mut session = Self::new(Canvas::new(maze, scheme), Some(path), false);
+        if let Some(((row, col), goal)) = ends
+            && let (Some(start), Some(goal)) = (session.canvas.node(row, col), session.canvas.node(goal.0, goal.1))
+        {
+            session.pick_ends(start, goal);
+            // The user picked neither, so a new grid need not keep them.
+            (session.auto_start, session.auto_goal) = (true, true);
+        }
+        session
     }
 
     #[cfg(test)]
@@ -345,8 +356,17 @@ impl Session {
         self.stop();
     }
 
+    /// Writes the maze, as a micromouse map under that extension.
     pub(super) fn save(&mut self, path: &Path) -> Result<(), super::storage::SaveError> {
-        dump_maze_to_file(path, self.canvas.maze()).map_err(|error| super::storage::SaveError::save(path, &error))?;
+        use super::storage::SaveError;
+        let maze = self.canvas.maze();
+        let written = if micromouse::is_map_path(path) {
+            let map = micromouse::map_text(maze).ok_or(SaveError::NotMicromouse)?;
+            write_bytes(path, map.as_bytes())
+        } else {
+            dump_maze_to_file(path, maze)
+        };
+        written.map_err(|error| SaveError::save(path, &error))?;
         self.path = Some(path.to_owned());
         self.unsaved = false;
         self.editor.edited = false;

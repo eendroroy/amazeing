@@ -41,7 +41,7 @@ local server, so download time is left out. About 2.2 MB of the file is data, mo
 ## Differences from the desktop app
 
 - **File ▸ Library…** lists the [built-in sample mazes](mazes.md), one or more of each size and most
-  cell shapes. Drop your own `.maze` file on the page to open it.
+  cell shapes. Drop your own `.maze` file or [micromouse map](cli.md#micromouse-maps) on the page to open it.
 - Saving a maze, SVG, PNG or GIF downloads the file. A recorded video downloads too, as MP4 where the browser can
   make one and WebM otherwise; `Ctrl`/`Cmd`+`R` reloads the page there, so `R` stops a recording instead.
 - Presets, system file dialogs and mask paths are not available.

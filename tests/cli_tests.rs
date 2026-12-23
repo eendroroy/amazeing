@@ -157,6 +157,36 @@ fn pictures_are_written_in_the_asked_format() {
 }
 
 #[test]
+fn a_maze_of_rooms_goes_to_a_micromouse_map_and_back() {
+    let folder = Folder::new("micromouse");
+    let generate = ["generate", "--rows", "33", "--cols", "33", "--seed", "3", "--generator"];
+    for (generator, file) in [("eller", "rooms.maze"), ("dfs", "plain.maze")] {
+        let made = folder.run(&[&generate[..], &[generator, "-o", file]].concat());
+        assert!(made.status.success(), "{}", text(&made.stderr));
+    }
+    let written = folder.run(&["export", "rooms.maze", "-o", "map.txt"]);
+    assert!(written.status.success(), "{}", text(&written.stderr));
+    assert!(folder.read("map.txt").starts_with("+---+"));
+    let again = folder.run(&["export", "map.txt", "-o", "again.txt"]);
+    assert!(again.status.success(), "{}", text(&again.stderr));
+    assert_eq!(folder.read("map.txt"), folder.read("again.txt"));
+    let drawn = folder.run(&["export", "map.txt", "-o", "map.svg"]);
+    assert!(drawn.status.success() && folder.read("map.svg").contains("<svg"));
+
+    std::fs::write(folder.0.join("gap.txt"), "+---+\n|    \n+---+\n").unwrap();
+    for (args, message) in [
+        (&["export", "plain.maze", "-o", "x.txt"][..], "laid out in rooms"),
+        (&["export", "map.txt", "-o", "x.txt", "--start", "1,1", "--goal", "1,3"], "--start"),
+        (&["export", "map.txt", "-o", "x.txt", "--thin-walls"], "--thin-walls"),
+        (&["export", "gap.txt", "-o", "x.svg"], "line 2"),
+    ] {
+        let output = folder.run(args);
+        assert!(!output.status.success() && text(&output.stderr).contains(message), "{args:?}");
+    }
+    assert!(!folder.0.join("x.txt").exists());
+}
+
+#[test]
 fn mistakes_are_explained_without_writing_files() {
     let folder = Folder::new("errors");
     let fails = |args: &[&str], message: &str| {

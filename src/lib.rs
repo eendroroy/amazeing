@@ -14,6 +14,7 @@ pub(crate) mod file;
 #[cfg(test)]
 mod golden;
 pub(crate) mod gui;
+pub(crate) mod micromouse;
 pub(crate) mod samples;
 pub(crate) mod svg;
 pub(crate) mod util;

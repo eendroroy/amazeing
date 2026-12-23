@@ -39,6 +39,7 @@ everything else is internal.
 | `src/app/`, `src/cli/` | The command line: arguments, colour files, completions, and the `generate`, `report` and `export` commands |
 | `src/svg.rs`, `src/raster.rs`, `src/animation/` | SVG, PNG and GIF output without a window; GIFs draw effects frame by frame |
 | `src/file.rs` | Reading and writing `.maze` files |
+| `src/micromouse.rs` | Reading and writing micromouse maps |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
 | `src/fuzzing.rs`, `tools/fuzz/` | What the [fuzz targets](#fuzzing) run, and the targets with their seeds |
 | `src/web.rs` | What the browser build uses in place of files and the command line |

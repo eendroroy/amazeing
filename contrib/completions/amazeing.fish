@@ -32,7 +32,7 @@ complete -c amazeing -n "__fish_amazeing_needs_command" -a "build" -d 'Open the 
 complete -c amazeing -n "__fish_amazeing_needs_command" -a "solve" -d 'Open the window on Solve'
 complete -c amazeing -n "__fish_amazeing_needs_command" -a "generate" -d 'Write a new maze file, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -a "report" -d 'Solve a maze file and print statistics, without opening a window'
-complete -c amazeing -n "__fish_amazeing_needs_command" -a "export" -d 'Draw a maze as SVG, PNG or GIF, without opening a window'
+complete -c amazeing -n "__fish_amazeing_needs_command" -a "export" -d 'Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -a "list" -d 'List the shapes, generators, solvers or themes, with what each is'
 complete -c amazeing -n "__fish_amazeing_needs_command" -a "theme-preview" -d 'Draw a theme preview as SVG, without opening a window'
 complete -c amazeing -n "__fish_amazeing_needs_command" -a "shape-preview" -d 'Draw a shape preview as SVG, without opening a window'
@@ -239,7 +239,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s C -l colors
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -l json -d 'Print JSON: one object with every figure'
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s q -l quiet -d 'Print no notes, and no seed after `generate`; errors still show'
 complete -c amazeing -n "__fish_amazeing_using_subcommand report" -s h -l help -d 'Print help (see more with \'--help\')'
-complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s o -l output -d '.svg, .png or .gif file to write' -r -F
+complete -c amazeing -n "__fish_amazeing_using_subcommand export" -s o -l output -d '.svg, .png, .gif or .pdf file to write, or .txt for a micromouse map' -r -F
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l wall-width -d 'How thick thin walls are, in pixels: 0.5 to 10' -r
 complete -c amazeing -n "__fish_amazeing_using_subcommand export" -l effects -d 'Effects to draw into a GIF, comma-separated: torch, ripple (as colour), trail, reveal, flow, frontier, backtrack, beacon, calm; pop moves cells and is left out' -r -f -a "torch\t'Cells fade toward the background away from the newest cell'
 ripple\t'Rings of light and shade travel out from each newly reached cell, pushing cells gently aside where cells may move'
@@ -288,7 +288,7 @@ complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_s
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export list theme-preview shape-preview maze-preview help" -f -a "solve" -d 'Open the window on Solve'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export list theme-preview shape-preview maze-preview help" -f -a "generate" -d 'Write a new maze file, without opening a window'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export list theme-preview shape-preview maze-preview help" -f -a "report" -d 'Solve a maze file and print statistics, without opening a window'
-complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export list theme-preview shape-preview maze-preview help" -f -a "export" -d 'Draw a maze as SVG, PNG or GIF, without opening a window'
+complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export list theme-preview shape-preview maze-preview help" -f -a "export" -d 'Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export list theme-preview shape-preview maze-preview help" -f -a "list" -d 'List the shapes, generators, solvers or themes, with what each is'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export list theme-preview shape-preview maze-preview help" -f -a "theme-preview" -d 'Draw a theme preview as SVG, without opening a window'
 complete -c amazeing -n "__fish_amazeing_using_subcommand help; and not __fish_seen_subcommand_from build solve generate report export list theme-preview shape-preview maze-preview help" -f -a "shape-preview" -d 'Draw a shape preview as SVG, without opening a window'

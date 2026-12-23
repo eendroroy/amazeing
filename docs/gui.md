@@ -77,6 +77,10 @@ the current directory. To list another, type its path in **Folder** and press `E
 [docs/mazes.md](mazes.md)), so they are there however it was started; saving one asks where. You can also drop
 a maze file on the window. However it is opened, a maze opens on the **Solve** tab.
 
+[Micromouse maps](cli.md#micromouse-maps) (`.txt`) open the same way, from **Open…** or by dropping one, with the start
+and goal already picked: where the map marks them, otherwise bottom left and in the middle. **Library…** lists only
+`.maze` files.
+
 ## Build a maze
 
 The app names shapes, generators, solvers and heuristics in words, as in **Octagon Square**, **A Star**, **BFS** and
@@ -345,6 +349,10 @@ generated in this session and not changed by hand since.
 
 **Save** asks for a path the first time; a new grid is named `maze_<rows>_<cols>_<shape>.maze` in the library folder.
 To overwrite a different existing file, press the button a second time.
+
+A name ending in `.txt` saves a [micromouse map](cli.md#micromouse-maps) instead of a maze file. **Micromouse map
+(.txt)** under the name switches between the two; it shows when a map can hold the maze: a flat square one laid out in
+rooms, without terrain, such as **Eller** or **Wilson** make. The map gets the outer walls the maze lacks.
 
 Opening another maze or closing the window asks before discarding unsaved changes.
 

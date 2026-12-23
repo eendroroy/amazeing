@@ -55,7 +55,7 @@ pub enum ArgCommand {
     Generate(GenerateArgs),
     /// Solve a maze file and print statistics, without opening a window
     Report(ReportArgs),
-    /// Draw a maze as SVG, PNG or GIF, without opening a window
+    /// Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window
     Export(ExportArgs),
     /// List the shapes, generators, solvers or themes, with what each is
     List(ListArgs),
@@ -378,7 +378,7 @@ pub struct ExportArgs {
     /// Maze file to draw
     pub maze: PathBuf,
 
-    /// .svg, .png or .gif file to write
+    /// .svg, .png, .gif or .pdf file to write, or .txt for a micromouse map
     #[clap(long, short)]
     pub output: PathBuf,
 

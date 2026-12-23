@@ -11,6 +11,10 @@ What changed in each version of Amazeing, newest first.
   there is still a single way through unless you ask for more. Every shape but Voronoi can do at least one of the two;
   a few cells at the edge that have no match are left out. **Watch** shows both halves growing together. Maze codes,
   links and presets keep it, and `--symmetry` does the same on the command line.
+- **Micromouse mazes**: open the text mazes that micromouse contests and the `mms` simulator use. The start goes bottom
+  left and the goal in the middle, as in a contest, or where the file marks them. A square maze laid out in rooms, such
+  as one made with Eller, can be saved the same way: end its name in `.txt`, or tick **Micromouse map** when saving.
+  `amazeing export` writes them too.
 
 ## 0.16.0
 

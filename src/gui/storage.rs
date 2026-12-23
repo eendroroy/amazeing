@@ -2,6 +2,7 @@
 //! blank grids that new mazes start from.
 
 use super::*;
+use crate::micromouse;
 
 /// Why a maze, the settings, a picture or a GIF was not written, or a folder not listed; worded in
 /// `gui/errors.rs`.
@@ -9,6 +10,8 @@ use super::*;
 pub(super) enum SaveError {
     /// The file could not be written.
     Save { path: PathBuf, error: String },
+    /// The path names a micromouse map, which cannot hold this maze.
+    NotMicromouse,
     /// The folder could not be listed.
     List { folder: PathBuf, error: String },
     /// The settings could not be put into words.
@@ -36,7 +39,7 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn open_dialog(&mut self, ctx: &egui::Context) {
         let dialog = rfd::FileDialog::new()
-            .add_filter(text::filter_maze(), &["maze"])
+            .add_filter(text::filter_maze(), &["maze", micromouse::EXTENSION])
             .set_directory(&self.library.folder);
         if let Some(path) = dialog.pick_file() {
             self.request(ctx, Discard::Load(path));
@@ -51,15 +54,29 @@ impl App {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let dialog = rfd::FileDialog::new()
-            .add_filter(text::filter_maze(), &["maze"])
-            .set_directory(&self.library.folder)
-            .set_file_name(name);
+        let (maze, map) = ((text::filter_maze(), "maze"), (text::filter_micromouse(), micromouse::EXTENSION));
+        // The name's own format comes first, since a dialog starts with that one.
+        let filters = match self.fits_micromouse() {
+            true if micromouse::is_map_path(&current) => vec![map, maze],
+            true => vec![maze, map],
+            false => vec![maze],
+        };
+        let mut dialog = rfd::FileDialog::new().set_directory(&self.library.folder).set_file_name(name);
+        for (label, extension) in filters {
+            dialog = dialog.add_filter(label, &[extension]);
+        }
         if let Some(path) = dialog.save_file() {
             self.library.save_as = path.display().to_string();
             self.library.overwrite = Some(path);
             self.save();
         }
+    }
+
+    /// Whether a micromouse map can hold the maze shown.
+    pub(super) fn fits_micromouse(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|session| micromouse::fits(session.canvas.maze()))
     }
 
     #[cfg(not(target_arch = "wasm32"))]

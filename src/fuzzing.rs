@@ -23,6 +23,10 @@ pub fn maze_file(data: &[u8]) {
     let written = maze_text(&maze);
     let back = parse_maze(&written).expect("a written maze opens again");
     assert_eq!(maze_text(&back), written, "a maze reads back as it was written");
+    if let Some(map) = crate::micromouse::map_text(&maze) {
+        let back = parse_maze(&map).expect("a written micromouse map opens again");
+        assert_eq!(crate::micromouse::map_text(&back), Some(map), "a map reads back as it was written");
+    }
     let cells = maze.rows() * maze.cols();
     if cells > MOST_CELLS {
         return;

@@ -5,6 +5,7 @@ use super::text;
 use super::{App, Discard, Tab, look};
 use crate::cli::ColorScheme;
 use crate::maze::{BLOCK, OPEN, Terrain};
+use crate::micromouse;
 use eframe::egui;
 
 /// How far below the menu bar its menus open, in points.
@@ -656,6 +657,17 @@ impl App {
 
     fn save_ui(&mut self, ui: &mut egui::Ui) -> bool {
         ui.add(egui::TextEdit::singleline(&mut self.library.save_as).desired_width(f32::INFINITY));
+        let path = std::path::PathBuf::from(self.library.save_as.trim());
+        let mut map = micromouse::is_map_path(&path);
+        if self.fits_micromouse()
+            && ui
+                .checkbox(&mut map, text::save_micromouse())
+                .on_hover_text(text::save_micromouse_hint())
+                .changed()
+        {
+            let extension = if map { micromouse::EXTENSION } else { "maze" };
+            self.library.save_as = path.with_extension(extension).display().to_string();
+        }
         let mut saved = false;
         ui.horizontal(|ui| {
             if ui.add_enabled(self.savable(), egui::Button::new(text::save())).clicked() {

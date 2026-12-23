@@ -30,7 +30,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand solve 'Open the window on Solve'
             cand generate 'Write a new maze file, without opening a window'
             cand report 'Solve a maze file and print statistics, without opening a window'
-            cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
+            cand export 'Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window'
             cand list 'List the shapes, generators, solvers or themes, with what each is'
             cand theme-preview 'Draw a theme preview as SVG, without opening a window'
             cand shape-preview 'Draw a shape preview as SVG, without opening a window'
@@ -116,8 +116,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --help 'Print help (see more with ''--help'')'
         }
         &'amazeing;export'= {
-            cand -o '.svg, .png or .gif file to write'
-            cand --output '.svg, .png or .gif file to write'
+            cand -o '.svg, .png, .gif or .pdf file to write, or .txt for a micromouse map'
+            cand --output '.svg, .png, .gif or .pdf file to write, or .txt for a micromouse map'
             cand --wall-width 'How thick thin walls are, in pixels: 0.5 to 10'
             cand --effects 'Effects to draw into a GIF, comma-separated: torch, ripple (as colour), trail, reveal, flow, frontier, backtrack, beacon, calm; pop moves cells and is left out'
             cand --strength 'How far the effects reach and how strong they are: 0.5 to 2.0'
@@ -183,7 +183,7 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand solve 'Open the window on Solve'
             cand generate 'Write a new maze file, without opening a window'
             cand report 'Solve a maze file and print statistics, without opening a window'
-            cand export 'Draw a maze as SVG, PNG or GIF, without opening a window'
+            cand export 'Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window'
             cand list 'List the shapes, generators, solvers or themes, with what each is'
             cand theme-preview 'Draw a theme preview as SVG, without opening a window'
             cand shape-preview 'Draw a shape preview as SVG, without opening a window'

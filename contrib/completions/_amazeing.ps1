@@ -33,7 +33,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Open the window on Solve')
             [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Write a new maze file, without opening a window')
             [CompletionResult]::new('report', 'report', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
-            [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG or GIF, without opening a window')
+            [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window')
             [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List the shapes, generators, solvers or themes, with what each is')
             [CompletionResult]::new('theme-preview', 'theme-preview', [CompletionResultType]::ParameterValue, 'Draw a theme preview as SVG, without opening a window')
             [CompletionResult]::new('shape-preview', 'shape-preview', [CompletionResultType]::ParameterValue, 'Draw a shape preview as SVG, without opening a window')
@@ -124,8 +124,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;export' {
-            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, '.svg, .png or .gif file to write')
-            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, '.svg, .png or .gif file to write')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, '.svg, .png, .gif or .pdf file to write, or .txt for a micromouse map')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, '.svg, .png, .gif or .pdf file to write, or .txt for a micromouse map')
             [CompletionResult]::new('--wall-width', '--wall-width', [CompletionResultType]::ParameterName, 'How thick thin walls are, in pixels: 0.5 to 10')
             [CompletionResult]::new('--effects', '--effects', [CompletionResultType]::ParameterName, 'Effects to draw into a GIF, comma-separated: torch, ripple (as colour), trail, reveal, flow, frontier, backtrack, beacon, calm; pop moves cells and is left out')
             [CompletionResult]::new('--strength', '--strength', [CompletionResultType]::ParameterName, 'How far the effects reach and how strong they are: 0.5 to 2.0')
@@ -196,7 +196,7 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             [CompletionResult]::new('solve', 'solve', [CompletionResultType]::ParameterValue, 'Open the window on Solve')
             [CompletionResult]::new('generate', 'generate', [CompletionResultType]::ParameterValue, 'Write a new maze file, without opening a window')
             [CompletionResult]::new('report', 'report', [CompletionResultType]::ParameterValue, 'Solve a maze file and print statistics, without opening a window')
-            [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG or GIF, without opening a window')
+            [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map, without opening a window')
             [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List the shapes, generators, solvers or themes, with what each is')
             [CompletionResult]::new('theme-preview', 'theme-preview', [CompletionResultType]::ParameterValue, 'Draw a theme preview as SVG, without opening a window')
             [CompletionResult]::new('shape-preview', 'shape-preview', [CompletionResultType]::ParameterValue, 'Draw a shape preview as SVG, without opening a window')

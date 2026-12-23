@@ -4,9 +4,10 @@ use crate::app::sheet::{Entry, Layout, sheets};
 use crate::cli::{AmazeingArgs, ColorScheme, ExportArgs, SolveCoordinate};
 use crate::engine::SolverKind;
 use crate::engine::{SolveOptions, solve_maze};
-use crate::file::write_atomically;
+use crate::file::{write_atomically, write_bytes};
 use crate::maze::heuristics::Heuristic;
 use crate::maze::{Maze, Node};
+use crate::micromouse;
 use crate::raster::Painter;
 use crate::svg::{Look, cell_colors, to_svg};
 use std::fs;
@@ -29,6 +30,9 @@ pub(super) fn run(global: &AmazeingArgs, args: &ExportArgs) {
         && let Some(option) = Layout::misplaced(&args.sheet)
     {
         exit_with(&format!("{option} lays out a printable sheet; give a .pdf --output"));
+    }
+    if format == Format::Map {
+        return save_map(args, &maze);
     }
     if format == Format::Pdf && args.walls_only {
         exit_with("--walls-only is available for SVG, PNG and GIF exports");
@@ -77,6 +81,22 @@ fn save_gif(args: &ExportArgs, maze: &Maze, scheme: &ColorScheme, ends: (Option<
     route(maze, (start, end));
     solve_gif(&args.output, maze, start, end, &options(SolverKind::Bfs), &style)
         .unwrap_or_else(|error| exit_with(&error.to_string()));
+}
+
+/// Writes a micromouse map, which holds the walls and nothing of how they look.
+fn save_map(args: &ExportArgs, maze: &Maze) {
+    if args.ends.start.is_some() {
+        exit_with("a .txt micromouse map holds no route; leave out --start and --goal");
+    }
+    if args.thin_walls || args.walls_only || args.no_seam_marks {
+        exit_with("--thin-walls, --walls-only and --no-seam-marks are for pictures, not .txt micromouse maps");
+    }
+    let Some(map) = micromouse::map_text(maze) else {
+        exit_with("a .txt micromouse map holds only flat square mazes laid out in rooms, such as those eller makes");
+    };
+    if let Err(error) = write_bytes(&args.output, map.as_bytes()) {
+        exit_with(&format!("could not write '{}': {error}", args.output.display()));
+    }
 }
 
 fn save_pdf(args: &ExportArgs, maze: Maze, ends: Option<(Node, Node)>, route: Vec<Node>) -> std::io::Result<()> {
@@ -151,7 +171,7 @@ struct UnknownFormat(String);
 
 impl std::fmt::Display for UnknownFormat {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "cannot export '.{}' files; use .svg, .png, .gif or .pdf", self.0)
+        write!(f, "cannot export '.{}' files; use .svg, .png, .gif, .pdf or .txt", self.0)
     }
 }
 
@@ -161,6 +181,8 @@ enum Format {
     Png,
     Gif,
     Pdf,
+    /// A micromouse map, in text.
+    Map,
 }
 
 impl Format {
@@ -172,6 +194,7 @@ impl Format {
             Some("png") => Ok(Self::Png),
             Some("gif") => Ok(Self::Gif),
             Some("pdf") => Ok(Self::Pdf),
+            Some(micromouse::EXTENSION) => Ok(Self::Map),
             Some(other) => Err(UnknownFormat(other.to_owned())),
         }
     }
@@ -183,9 +206,13 @@ mod tests {
 
     #[test]
     fn the_extension_picks_the_format() {
-        for (name, format) in
-            [("a.svg", Format::Svg), ("a", Format::Svg), ("a.PNG", Format::Png), ("a.gif", Format::Gif)]
-        {
+        for (name, format) in [
+            ("a.svg", Format::Svg),
+            ("a", Format::Svg),
+            ("a.PNG", Format::Png),
+            ("a.gif", Format::Gif),
+            ("a.txt", Format::Map),
+        ] {
             assert_eq!(Format::of(Path::new(name)), Ok(format), "{name}");
         }
         assert_eq!(Format::of(Path::new("a.jpg")), Err(UnknownFormat("jpg".to_owned())));

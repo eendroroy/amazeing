@@ -137,6 +137,11 @@ status_zoom_hint = "জুম"
 
 # Files and exports
 filter_maze = "গোলকধাঁধা"
+filter_micromouse = "মাইক্রোমাউস মানচিত্র"
+save_micromouse = "মাইক্রোমাউস মানচিত্র (.txt)"
+save_micromouse_hint = "দেওয়ালগুইন লেখাত আঁকা মানচিত্র করিয়া সেভ করইন, যেটা mms-র লাখান মাইক্রোমাউস সিমুলেটরে পড়তে পারে"
+# A maze a micromouse map cannot hold.
+not_micromouse = ".txt ফাইল মাইক্রোমাউস মানচিত্র অইয়া সেভ অয়, তাত খালি কামরাত হাজাইল সমতল বর্গ গোলকধাঁধা ধরে; নামর শেষে .maze দেইন"
 filter_preset = "প্রিসেট"
 # A file written.
 exported = "এক্সপোর্ট অইছে {path}"
@@ -170,6 +175,9 @@ maze_unknown_shape = "অচিনা আকার '{shape}'"
 maze_bad_setting = "'{word}' name=value ধরনর সেটিং নায়"
 maze_bad_cell = "লাইন {line}: ঘরর মান '{token}' গড়বড়, -1, 0, 1, 2 না অয় 3 অইবার কথা"
 maze_row_length = "লাইন {line}: {expected}টা ঘর অইবার কথা, পাইছি {found}টা"
+map_width = "লাইন {line}: {expected}টা অক্ষর অইবার কথা, পাইছি {found}টা"
+map_cut = "লাইন {line}: তলর দেওয়ালর আগেউ মানচিত্র শেষ"
+map_gap = "লাইন {line}: বারর দেওয়ালো ফাঁক আছে"
 no_maze_yet = "অখনো কোনো গোলকধাঁধা নাই।"
 
 # Presets

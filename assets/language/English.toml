@@ -134,6 +134,11 @@ status_zoom_hint = "Zoom"
 
 # Files and exports
 filter_maze = "Maze"
+filter_micromouse = "Micromouse map"
+save_micromouse = "Micromouse map (.txt)"
+save_micromouse_hint = "Save the walls as a text drawing that micromouse simulators such as mms read"
+# A maze a micromouse map cannot hold.
+not_micromouse = "a .txt file is saved as a micromouse map, which holds only flat square mazes laid out in rooms; end the name in .maze instead"
 filter_preset = "Preset"
 # A file written.
 exported = "Exported {path}"
@@ -167,6 +172,9 @@ maze_unknown_shape = "unknown shape '{shape}'"
 maze_bad_setting = "'{word}' is not a setting of the form name=value"
 maze_bad_cell = "line {line}: invalid cell value '{token}', expected -1, 0, 1, 2 or 3"
 maze_row_length = "line {line}: expected {expected} cells, found {found}"
+map_width = "line {line}: expected {expected} characters, found {found}"
+map_cut = "line {line}: the map ends before its bottom wall"
+map_gap = "line {line}: the outer wall has a gap"
 no_maze_yet = "No maze yet."
 
 # Presets

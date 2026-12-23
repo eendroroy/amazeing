@@ -17,7 +17,7 @@ amazeing [OPTIONS] <COMMAND>
 | `solve` | yes | Open Solve on a maze, showing the route and compared solvers |
 | `generate` | no | Write a new maze file |
 | `report` | no | Solve a maze file and print statistics |
-| `export` | no | Draw a maze as SVG, PNG or GIF |
+| `export` | no | Draw a maze as SVG, PNG, GIF or PDF, or write it as a micromouse map |
 | `list` | no | List the shapes, generators, solvers or themes, with what each is |
 | `theme-preview` | no | Draw a theme preview as SVG |
 | `shape-preview` | no | Draw a shape preview as SVG |
@@ -232,12 +232,12 @@ amazeing maze-preview my.maze -o my.svg
 ## `export`
 
 Draws a maze as a picture. The extension of `--output` picks the format: `.svg` (also a name without one), `.png`,
-`.gif` or `.pdf` (a [printable sheet](#printable-sheets)). A GIF animates the solve between the ends, so it needs both, and can draw effects with `--effects`.
+`.gif`, `.pdf` (a [printable sheet](#printable-sheets)) or `.txt` (a [micromouse map](#micromouse-maps)). A GIF animates the solve between the ends, so it needs both, and can draw effects with `--effects`.
 
 | Option | Meaning |
 |---|---|
 | `<MAZE>` | Maze to draw (required) |
-| `-o`, `--output <FILE>` | `.svg`, `.png` or `.gif` file to write (required); an existing file is replaced |
+| `-o`, `--output <FILE>` | `.svg`, `.png`, `.gif`, `.pdf` or `.txt` file to write (required); an existing file is replaced |
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | Ends of a shortest route to draw; they go together |
 | `--thin-walls` | Draw passages as cells grown until they meet, leave wall cells out, and draw walls as lines |
 | `--walls-only` | Draw faint passage-coloured interiors and full-colour closed-boundary walls; SVG, PNG and GIF only; excludes `--thin-walls` |
@@ -255,6 +255,7 @@ amazeing export hex.maze -o hex.png --start 0,0 --goal 40,60
 amazeing export hex.maze -o solve.gif --start 0,0 --goal 40,60
 amazeing export hex.maze -o lit.gif --start 0,0 --goal 40,60 --effects torch,trail,reveal,flow --strength 1.5
 amazeing export hex.maze -o print.pdf --paper letter --start 0,0 --goal 40,60 --solution
+amazeing export rooms.maze -o rooms.txt   # a micromouse map
 ```
 
 `--effects` takes the names presets keep. A GIF draws `torch` around the newest cell,
@@ -329,6 +330,33 @@ square
 
 `assets/maze` holds ready-made mazes of every size and most shapes, the ones the app has built in;
 [docs/mazes.md](mazes.md) gives a start and goal for each.
+
+### Micromouse maps
+
+Every command that reads a maze file also reads the text maps of micromouse contests and of the
+[`mms`](https://github.com/mackorone/mms) simulator, told apart by the first line. A room is four characters wide and
+two lines tall:
+
+```text
++---+---+---+
+|       |   |
++   +---+   +
+|   |       |
++   +   +---+
+|           |
++---+---+---+
+```
+
+Posts are `+` or `o`; between them any other character than a space is a wall. Walls are cells here, so 16 × 16 rooms
+open as a `square` maze of 33 × 33 cells. In the app the start is the room marked `S`, otherwise the bottom left one,
+and the goal the room marked `G`, otherwise one in the middle; of several, the one nearest the start. A map with lines of
+different lengths, without its bottom wall or with a gap in the outer wall is refused, naming the line.
+
+`export` writes a map to a `.txt` file, and **Save as…** in the app does too. It takes flat square mazes laid out in
+rooms: open cells on every other row and column, with walls where their corners meet, as `eller`, `wilson` and the
+other room-based generators make them. Mazes with terrain, weave, floors, wrapped edges or an outline are refused. The map
+gets the outer walls the maze lacks, and any opening in them is closed. `--start`, `--goal` and the wall options do not
+apply. `generate` always writes a maze file.
 
 ## Colour scheme files
 
