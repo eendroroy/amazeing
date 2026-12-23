@@ -112,13 +112,13 @@ presets and recording file names keep too.
 
    | Generator | Extra settings (indented under the generator in **Method**) |
    |---|---|
-   | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`, `cellular`, `mazectric`, `spiral`, `unicursal` | none |
+   | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`, `cellular`, `mazectric`, `spiral`, `unicursal`, `origin-shift` | none |
    | `growing-tree`, `growing-forest` | Newest (the mix) |
    | `gradient` | Lean (the mix) |
    | `beam-search` | Heuristic, Jumble |
    | `a-star` | Heuristic, Jumble, Weighting |
 
-   `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `spiral` and `unicursal` work only on
+   `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `spiral`, `unicursal` and `origin-shift` work only on
    square grids without a mask, from a single source, which decides which rows and columns hold the rooms.
    `cellular` and `mazectric` need a square grid.
 
@@ -284,14 +284,20 @@ goal; the Solve form gives way to the game until you stop.
   as an arrow key would. One finger then walks instead of moving the maze; two fingers still move and zoom it.
 - **Hint** (`H`) lights the next cell of a shortest route from where you stand; each hint counts as 5 moves.
 - **Fog** (`F`) hides all but where you have been, the cells next to it, and the goal.
+- **Keep changing** (`C`) opens one passage and closes another, over and over, as often as **Changes a second** says (1
+  to 30). There is always one way to the goal, and the cell you stand on never closes. It needs a flat square maze laid
+  out in rooms, in one piece and without loops, such as one made with `wilson` or `origin-shift`; on any other it is
+  greyed out and says why.
 - **Again** (`N`) starts over from the start; **Stop** (`Esc`) ends the game.
 - On a maze of [floors](algorithms.md#floors), `Enter` takes the stair you stand on; the arrows never do. While one
   floor is shown, the view follows you to the other floor.
 
 The panel shows the time, your moves, the shortest route, hints and a **Score**: the shortest route over your moves
 plus hints, 100% for a perfect walk. A maze with a [maze code](#maze-code) keeps its best result (higher score, then
-less time) between runs, in the settings file or the browser's storage. Play ends if the maze, its goal or the tab
-changes. It never changes the maze or the picked ends.
+less time) between runs, in the settings file or the browser's storage. Once a maze has changed, the panel shows the
+steps left instead of the shortest route, and there is no score or best. Play ends if the maze, its goal or the tab
+changes. It never changes the maze or the picked ends: what keeps changing is a copy, and yours is back when you start
+again or stop. Saving, exporting and sharing use yours all along; a video shows the changes.
 
 ## Snake
 
@@ -303,10 +309,15 @@ grows by a cell, up to **Longest**. Food it cannot reach is faded and counted as
 - **Show the next path** draws its way to the next food; **Show all paths** draws on through every food, nearest
   first, each later leg a little fainter.
 - **Keep dropping food** drops one every few **Seconds**, **Up to** the count you set, while the snake runs.
+- **Keep changing** (`C`) opens one passage and closes another, over and over, on the same mazes and as often as in
+  [Play](#play-a-maze): before Start, while the snake waits for food and after Stop too. Only a pause holds it. The cells
+  under the snake and its food stay open, no food is ever cut off, and the snake finds a new way when its own closes.
+  Your own maze is back after Reset or on another tab, where a changed maze also ends the snake's run; files, maze codes,
+  and SVG and GIF exports use yours all along. A PNG or a video shows the maze on screen.
 - **Stop** stops the food: no clicks, Random food or Keep dropping until you press Start again. The snake eats what
   is left, then stays.
 - The speed slider sets its steps a second (5 at first). Pause (`Space`) works once it has started; **Back** (`,`)
-  and **Step** (`.`) work only while it is paused. **Reset** (`R`) puts down a new snake that waits for Start.
+  and **Step** (`.`) work only while it is paused, and Back also undoes the changes of the maze since that step. **Reset** (`R`) puts down a new snake that waits for Start.
   **Clear food** (`Esc`) takes all food away. Leaving the tab pauses it.
 - With [Record](#record-videos) on, Start begins the video; after Stop it ends once the last food is eaten and the end
   pause has passed.
@@ -599,6 +610,6 @@ A number field also reads back what you type in either digits. Each language is 
 | Arrows or `W` `A` `S` `D` while playing | Step towards that side |
 | `H`, `F`, `N`, `Esc` while playing | Hint, fog, again, stop |
 | `Enter` while playing | Take the stair you stand on |
-| `F`, `Esc` on Snake | Drop random food, clear food |
+| `F`, `Esc`, `C` on Snake | Drop random food, clear food, keep changing |
 
 Shortcuts are ignored while you type in a text box. While playing, only the play keys work.

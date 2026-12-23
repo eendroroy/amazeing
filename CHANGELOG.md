@@ -23,6 +23,12 @@ What changed in each version of Amazeing, newest first.
 - **An icon that follows your maze**: while Amazeing is open, its icon takes the colours of your theme and the shape of
   the maze's cells, in the Dock, the taskbar and the browser tab. Prefer the usual icon? Set **View ▸ App icon** to
   **Fixed**.
+- **Mazes that keep changing**: while you play, tick **Keep changing** and passages open and close around you, as fast
+  as you like. There is always one way to the goal, and the cell you stand on stays open. It works on flat square mazes
+  laid out in rooms, such as those made with Wilson. Your own maze is untouched and comes back when you stop. **Snake**
+  has it too: watch the snake find a new way whenever its own closes.
+- **Origin shift**, a new method on Build that mixes a simple maze by moving one passage at a time. Use **Watch** to see
+  it happen.
 
 ## 0.16.0
 

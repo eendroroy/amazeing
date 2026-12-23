@@ -30,7 +30,8 @@ A maze generator, solver and editor with animated visualization, for the desktop
 - **Make mazes** with 32 generators on 25 cell shapes, from squares and hexagons to circles, Voronoi cells, and
   the aperiodic Penrose and Ammann–Beenker tilings. The same seed always makes the same maze.
 - **Solve them** with 27 solvers, from simple wall followers to A* with smart heuristics, and see the route at once.
-- **Play them yourself**: walk from start to goal by keys, clicks, taps or swipes, with hints, fog and a best score per maze.
+- **Play them yourself**: walk from start to goal by keys, clicks, taps or swipes, with hints, fog and a best score per maze, or through a maze that
+  keeps changing.
 - **Rate the difficulty** of a maze, or ask for an Easy, Medium, Hard or Expert one.
 - **Wrap the grid** into a cylinder or a torus: passages leave one edge and come back at the other.
 - **Weave** square and hexagon mazes: passages cross over and under each other on bridges.

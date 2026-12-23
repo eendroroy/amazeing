@@ -92,6 +92,7 @@ line tool and a Rust library.
 | FR-GEN-21 | Build's **Outline** also offers built-in shapes (heart, star, circle) and typed text (up to 24 letters, bundled font, joined along their foot so they stay one maze), drawn at the grid's proportions and cut through the same path as an image, on flat grids of one floor. Presets keep it; the maze code keeps it as `outline=` or `text=`; `generate` and `build` take `--outline` and `--text`. Country outlines are left to PNG images. | Could | T |
 | FR-GEN-22 | **Copy link** in the maze code box copies a link to the browser version with the shown maze's code after `#code=` (escaped where needed): this page in the browser, the published app on the desktop. The link also carries the chosen solver (`&solve=`) and the built-in theme (`&theme=`). Opening such a link makes that maze, picks the solver and shows the theme without saving it as the user's; missing or unknown names are ignored; a code that does not read opens in the code box with the reason. The button is off while the code is being edited, when the maze has no code, and for links over 2000 characters, each with its reason on hover. | Should | T |
 | FR-GEN-23 | **Symmetry** (None, Mirrored, Half turn) in the Maze group, enabled for whole, flat grids of one floor without weave, makes one half with any generator that fits it, runs routes, loops, braid, sparse and terrain on it, copies it across a middle line of wall and opens one doorway. Every shape but Voronoi can do at least one; the other is greyed with the reason. Cells at the edge without a match are left out, also of the blank grid shown. The halves match cell by cell; a maze without loops keeps none; picked ends stay open; without picks the start and goal are on different halves. A half turn of a square grid with an even number of rows and columns, a grid too small for two matching halves, a half too small for the generator, and an end on the middle line away from the doorway are refused with the reason. **Watch** shows both halves growing. None draws nothing extra, so seeds keep their mazes. It goes into the maze code (`symmetry=`) and presets. | Could | T |
+| FR-GEN-24 | `origin-shift` starts from a `binary-tree` maze and moves its root ten times for each room, each move opening one passage and closing another. **Watch** shows both in one step. | Could | T |
 
 ### 3.3 Drawing and editing
 
@@ -223,6 +224,8 @@ line tool and a Rust library.
 | FR-PLY-4 | The panel shows time, moves, shortest route, hints and score (shortest over moves plus hint cost). Reaching the goal stops the clock. | Should | T |
 | FR-PLY-5 | The best result of a maze with a maze code (higher score, then less time) is kept between runs. | Could | T |
 | FR-PLY-6 | Play never changes the maze, its ends or its saved state; it ends when the maze, goal or tab changes. | Must | T |
+| FR-PLY-10 | **Keep changing** (`C`), off at first, opens one passage and closes another 1–30 times a second (default 5) while playing, always leaving one way between any two rooms. The player's cell, the start and the goal stay open; a hint shown and the steps left follow. The changes are made to a copy: the maze itself, its file, code, exports and statistics stay as they are, and it is shown again on **Again** and when play ends. A maze that has changed has no score and keeps no best. | Could | T |
+| FR-PLY-11 | **Keep changing** needs a flat square maze of one floor laid out in rooms, unmasked and not woven, without loops and in one piece; on any other it is off and says why. | Could | T |
 
 ### 3.12 Snake
 
@@ -238,6 +241,7 @@ line tool and a Rust library.
 | FR-SNK-8 | Effects follow the head; Cell transitions, Pop and Flow are not offered and the heatmap is hidden. Trail uses the snake's colours and never recolours the head. | Could | T |
 | FR-SNK-9 | Generating, opening or making a new maze resets the snake, its food, history and timers completely; the tab's settings stay. | Must | T |
 | FR-SNK-10 | With **Record** on, Start begins the recording and the lead-in holds the snake. After Stop, once the last reachable food is eaten, the end pause passes and the video is offered as `snake <solver> <shape> <rows>x<cols>`. | Should | T |
+| FR-SNK-11 | **Keep changing** (`C`), off at first, changes the maze on Snake as FR-PLY-10 and FR-PLY-11 say, at the same rate setting, all the time: before Start, while the snake waits for food and after Stop; only a pause or another tab holds it. The cells under the snake and its food stay open. The snake plans its way again when a cell of it closes. Step makes the changes a step's time owes; Back undoes those since the step. Reset, a new maze and leaving the tab give the user's maze back; coming back to a changed maze starts a new snake. The setting stays. | Could | T |
 
 ### 3.13 Mouse
 

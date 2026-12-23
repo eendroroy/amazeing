@@ -335,7 +335,8 @@ sizes the quarters need are not used.
 Starts from a `binary-tree` maze, where every room links towards the first room, the root. Then the root wanders: it links
 to a random neighbour, which drops its own link and becomes the root. Each shift opens one passage and closes another, or
 changes nothing, so there is always one way between any two rooms. After ten shifts for each room the maze looks like
-`wilson`'s, though a few rooms the root never reached still lean towards the first.
+`wilson`'s, though a few rooms the root never reached still lean towards the first. **Keep changing** in
+[Play](gui.md#play-a-maze) makes the same shifts while you walk.
 
 ### Texture
 
