@@ -13,7 +13,7 @@ const LEAST: f32 = 4.0;
 /// How thick those lines are, in points.
 const LINE: f32 = 1.0;
 /// How far a room the mouse was in or has yet to see is coloured, from the background to its mark's colour.
-const TINT: f32 = 0.45;
+pub(super) const TINT: f32 = 0.45;
 
 impl Canvas {
     /// Shows a map's text instead of walls and passages, or those again.

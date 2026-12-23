@@ -25,6 +25,8 @@ mod letters;
 mod marks;
 mod paint;
 mod pins;
+#[cfg_attr(not(test), expect(dead_code, reason = "the walkers take it up next"))]
+mod rim;
 mod run;
 mod run_state;
 mod scene;

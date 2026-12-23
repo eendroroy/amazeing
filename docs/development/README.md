@@ -62,7 +62,8 @@ itself; `walker.rs` answers for whichever is shown, so that playback, keys, ligh
   canvas), `cache.rs` (the meshes and overlays kept between frames, and the only ways to drop them), `draw.rs`
   (`paint`: a scene's layers, in order), `run.rs` (what the effects remember of a run: clocks, pulses, cell fades,
   flow; no egui drawing), `run_state.rs` (the canvas's side of it), `show.rs` (a frame: input, pan, zoom, swipes, strokes),
-  `snake.rs`, `pins.rs`, `paint.rs` (colours and mesh pieces), `bench.rs` (frames without a window, for the
+  `snake.rs`, `rim.rs` (the line that keeps the snake, mouse and food clear of any ground, and how much detail their
+  size has room for), `pins.rs`, `paint.rs` (colours and mesh pieces), `bench.rs` (frames without a window, for the
   benchmarks) and `tests.rs`.
 - `session/`: `mod.rs` (state and queries), `build.rs`, `solve.rs`, `run.rs` (a watched run over time), `edit.rs`
   (drawing by hand, undo) and `tests.rs`.
