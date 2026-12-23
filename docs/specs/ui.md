@@ -249,8 +249,8 @@ colour to the tail colour; food is round pieces with a shine.
 
 ### 5.2b Mouse tab
 
-What the mouse does, in a sentence · the maze's size in rooms, or why the mouse cannot run it · **New contest maze**, its
-size (16 × 16 or 32 × 32), **Open map…** (not in a browser) · **Explore with**, its label above a list of six: **Auto**
+What the mouse does, in a sentence · the maze's size in rooms, or why the mouse cannot run it · in one row,
+wrapping: a contest maze's size (16 × 16 or 32 × 32), **New** to make one, **Open map…** (not in a browser) · **Explore with**, its label above a list of six: **Auto**
 first and chosen at the start, then five named as on Solve, each with a tooltip · what the mouse is doing, or how it
 ended · rooms visited, and moves and turns of Exploring, Going back and Speed run, with **Shortest** below once it has
 finished · **Only what the mouse knows**, **Best route so far** · **Contest rules**: how many the maze keeps; folded,

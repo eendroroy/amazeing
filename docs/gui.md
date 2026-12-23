@@ -344,7 +344,7 @@ once the run is over. Picking another puts a new mouse on the start. The app ope
 
 The mouse needs a flat square maze laid out in rooms, which any [micromouse map](cli.md#micromouse-maps) is:
 
-- **New contest maze** makes one of 16 × 16 or 32 × 32 rooms that keeps the contest's rules.
+- **New** makes a contest maze: one of 16 × 16 or 32 × 32 rooms, as picked beside it, that keeps the contest's rules.
 - **Open map…** opens a map file. Under **Maps**, the **Folder** button picks a folder to list the maps in it and in
   the folders inside it; **Filter by name** narrows the list, and a click opens a map. The folder is remembered. In a
   browser, drop a map on the page instead.

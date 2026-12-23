@@ -14,7 +14,7 @@ how ways of exploring compare.
   the shortest there is.
 - When I explore by following a wall in a contest maze, then the mouse tells me it goes in circles.
 - When I pause, then **Back** and **Step** move it one step, and what it knows goes back with it.
-- When I press **New contest maze**, then I get a new maze that keeps every contest rule.
+- When I pick a size and press **New**, then I get a new contest maze that keeps every contest rule.
 - When I open any maze here, then I can see which contest rules it keeps.
 - Given a folder of maps, when I pick it, then I can filter the maps in it and open one with a click.
 - Given a maze that a mouse cannot run, when I open **Mouse**, then it tells me why.

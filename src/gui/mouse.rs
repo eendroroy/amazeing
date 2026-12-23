@@ -565,14 +565,6 @@ impl App {
             }
         }
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .button(text::mouse_new_maze())
-                .on_hover_text(text::mouse_new_maze_hint())
-                .clicked()
-            {
-                let seed = Random::fresh_seed();
-                self.request_unless_replaceable(ui.ctx(), Discard::Contest { size: self.mouse.size, seed });
-            }
             let name = |size: usize| text::number(&format!("{size} × {size}"));
             egui::ComboBox::from_id_salt("contest size")
                 .width(80.0)
@@ -584,6 +576,14 @@ impl App {
                         }
                     }
                 });
+            if ui
+                .button(text::mouse_new_maze())
+                .on_hover_text(text::mouse_new_maze_hint())
+                .clicked()
+            {
+                let seed = Random::fresh_seed();
+                self.request_unless_replaceable(ui.ctx(), Discard::Contest { size: self.mouse.size, seed });
+            }
             #[cfg(not(target_arch = "wasm32"))]
             if ui.button(text::mouse_open_map()).clicked() {
                 self.open_map_dialog(ui.ctx());
