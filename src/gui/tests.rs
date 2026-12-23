@@ -21,6 +21,7 @@ fn the_folder_and_theme_are_remembered() {
         theme: Some("parchment-night".to_owned()),
         view_panel: Some(true),
         themes_open: Some(false),
+        icon_follows: Some(false),
         ..Default::default()
     };
     let options = Options {
@@ -31,6 +32,7 @@ fn the_folder_and_theme_are_remembered() {
     let mut app = App::new(options, remembered.clone());
     assert_eq!((app.library.folder.as_str(), app.style.theme.as_str()), (folder.as_str(), "parchment-night"));
     assert!(!app.style.themes_open);
+    assert_eq!(app.icon_wanted(), app_icon::Look::fixed());
     assert_eq!(app.current_settings(), remembered);
     app.set_theme("parchment-night");
     assert_eq!(app.current_settings().theme.as_deref(), Some("parchment-night"));
@@ -213,6 +215,22 @@ fn a_generated_maze_can_be_exported_as_a_gif_until_it_is_changed_by_hand() {
         .find(|&(r, c)| session.canvas.maze().data[r][c] == OPEN);
     session.paint(open.unwrap(), crate::maze::BLOCK, crate::maze::Terrain::Plain);
     assert!(session.recipe.is_none(), "a maze changed by hand cannot be made again");
+}
+
+#[test]
+fn the_icon_follows_the_theme_and_the_maze_unless_fixed() {
+    let mut app = app();
+    let hexagon = app.icon_wanted();
+    app.forms.create.shape = UnitShape::Square;
+    (app.forms.create.rows, app.forms.create.cols) = (9, 9);
+    app.generate_maze(false);
+    let square = app.icon_wanted();
+    assert_ne!(square, hexagon);
+    app.set_theme("fjord");
+    assert_ne!(app.icon_wanted(), square);
+    assert_eq!(app.style.view_update(view_panel::ViewMsg::IconFollows(false)), view_panel::ViewThen::Keep);
+    assert_eq!(app.icon_wanted(), app_icon::Look::fixed());
+    assert_eq!(app.current_settings().icon_follows, Some(false));
 }
 
 #[test]

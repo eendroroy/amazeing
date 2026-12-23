@@ -53,7 +53,7 @@ everything else is internal.
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
 `frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
 presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
-`race_view.rs`, `panels.rs`, `play.rs`, `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and
+`race_view.rs`, `panels.rs`, `play.rs`, `app_icon/` (the icon that follows theme and maze), `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and
 `share_link.rs` (links that carry a code, solver and theme). `snake.rs` and `mouse.rs` are tabs whose walker moves by
 itself; `walker.rs` answers for whichever is shown, so that playback, keys, light and the recorder ask once. Tests are in `tests.rs`. Larger parts are folders split the same way:
 
@@ -256,6 +256,21 @@ and check that both give the same result, so a new row is covered at once.
    relative luminance is at least 0.4.
 4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/themes/<name_key>.svg`, and
    add the picture and a row for the theme to [Themes](themes.md#built-in-themes).
+5. Draw its [app icons](#the-app-icon): `UPDATE_ICONS=1 cargo test --lib icon_pictures_are_up_to_date`.
+
+## The app icon
+
+While the app runs, `src/gui/app_icon/` draws its icon, so a theme needs no picture of its own:
+
+- `shapes.rs`: one icon per cell shape, as points without colours: outline, route cells in order, walls. A shape
+  without one shows the hexagon.
+- `colours.rs`: outline and walls from the theme's background and wall colours, the route from heatmap low through
+  search to path. A colour too near the walls is left out. Seven built-in themes have a route picked by eye (`picked`).
+- `place.rs`: sets it on macOS, Windows, X11 and the web. Wayland has no way to.
+
+`contrib/image/icons/<theme>/<shape>.svg` hold the same icons as pictures. After adding a theme or changing its colours,
+draw them again with `UPDATE_ICONS=1 cargo test --lib icon_pictures_are_up_to_date`; `cargo test` fails while they are
+out of date. The bundled icon is `contrib/image/icon.svg`.
 
 ## Adding a sample maze
 

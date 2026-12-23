@@ -1,5 +1,6 @@
 //! The `eframe` front end: open, create and solve mazes.
 
+mod app_icon;
 pub(crate) mod canvas;
 mod capture;
 #[cfg(test)]
@@ -132,12 +133,13 @@ pub(crate) fn accent_hex(scheme: &crate::cli::ColorScheme) -> u32 {
 pub(crate) fn run(options: Options) -> Result<(), eframe::Error> {
     let stored = settings::path();
     let settings = stored.as_deref().map(settings::load).unwrap_or_default();
+    let icon = first_icon(&options, &settings);
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Amazeing")
             .with_app_id("amazeing")
             .with_inner_size(settings.window().unwrap_or([1200.0, 800.0]))
-            .with_icon(Arc::new(icon())),
+            .with_icon(Arc::new(icon.data())),
         multisampling: 4,
         ..Default::default()
     };
@@ -148,20 +150,29 @@ pub(crate) fn run(options: Options) -> Result<(), eframe::Error> {
             set_fonts(&cc.egui_ctx);
             let mut app = App::new(options, settings);
             app.settings_file = stored;
+            app.icon = app_icon::AppIcon::opened_with(icon);
             Ok(Box::new(app))
         }),
     )
 }
 
+/// The icon the window opens with: that of the theme and maze it is about to show.
 #[cfg(not(target_arch = "wasm32"))]
-fn icon() -> egui::IconData {
-    let image = image::load_from_memory(include_bytes!("icon/icon_64x64.png"))
-        .expect("the bundled icon is a PNG")
-        .to_rgba8();
-    egui::IconData {
-        width: image.width(),
-        height: image.height(),
-        rgba: image.into_raw(),
+fn first_icon(options: &Options, settings: &settings::Settings) -> app_icon::Look {
+    if !settings.icon_follows() {
+        return app_icon::Look::fixed();
+    }
+    let shape = options
+        .maze
+        .as_ref()
+        .map_or_else(crate::maze::UnitShape::default, |(_, maze)| maze.unit_shape);
+    if let Some(scheme) = &options.scheme {
+        return app_icon::Look::of(themes::CUSTOM, scheme, shape);
+    }
+    let named = settings.theme.as_deref().unwrap_or(themes::DEFAULT);
+    match themes::bundled(named) {
+        Some(scheme) => app_icon::Look::of(named, &scheme, shape),
+        None => app_icon::Look::of(themes::DEFAULT, &ColorScheme::default(), shape),
     }
 }
 
@@ -276,6 +287,8 @@ struct Style {
     scroll_to_theme: bool,
     /// Whether the theme came with a link: shown, but not kept as the user's own.
     theme_from_link: bool,
+    /// Whether the app's icon takes the theme's colours and the maze's shape.
+    icon_follows: bool,
     /// The one theme group open in the Theme section, if any.
     theme_group: Option<themes::Category>,
     /// How the window was laid out at the last frame.
@@ -357,11 +370,12 @@ struct App {
     code_box: maze_code::CodeBox,
     /// Whether the route was asked for, with Solve or Watch, since the Solve tab was entered.
     route_asked: bool,
+    icon: app_icon::AppIcon,
 }
 
 impl Style {
     /// The look before anything remembered but which sections are open; `custom` colours are shown when given.
-    fn at_launch(custom: Option<ColorScheme>, view_open: bool, themes_open: bool) -> Self {
+    fn at_launch(custom: Option<ColorScheme>, settings: &settings::Settings) -> Self {
         let theme = if custom.is_some() { themes::CUSTOM } else { themes::DEFAULT };
         let scheme = custom.clone().unwrap_or_default();
         Self {
@@ -382,10 +396,11 @@ impl Style {
             wall_width: crate::geometry::walls::WALL_WIDTH,
             // A phone's settings start folded, so the maze gets the screen.
             folded: true,
-            view_open,
+            view_open: settings.view_panel.unwrap_or(false),
             sheet_view: false,
             sheet_video: false,
-            themes_open,
+            themes_open: settings.themes_open.unwrap_or(true),
+            icon_follows: settings.icon_follows(),
             scroll_to_theme: true,
             theme_from_link: false,
             theme_group: themes::category(theme),
@@ -412,8 +427,7 @@ impl App {
             text::set_language(text::ENGLISH);
         }
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
-        let view_open = settings.view_panel.unwrap_or(false);
-        let themes_open = settings.themes_open.unwrap_or(true);
+        let style = Style::at_launch(options.scheme, &settings);
         let mut app = Self {
             tab: Tab::Build,
             session: None,
@@ -433,7 +447,7 @@ impl App {
                 speed: 100.0,
                 shown_grid: None,
             },
-            style: Style::at_launch(options.scheme, view_open, themes_open),
+            style,
             run_time: 0.0,
             motion_time: 0.0,
             paused_at: None,
@@ -464,6 +478,7 @@ impl App {
             start_area: None,
             code_box: Default::default(),
             route_asked: false,
+            icon: Default::default(),
         };
         app.list_files();
         if let Some(theme) = theme_wanted {
@@ -516,11 +531,24 @@ impl App {
         }
     }
 
+    /// What the app's icon should show now: the maze on screen, or the one Build would make.
+    fn icon_wanted(&self) -> app_icon::Look {
+        if !self.style.icon_follows {
+            return app_icon::Look::fixed();
+        }
+        let shape = self
+            .session
+            .as_ref()
+            .map_or(self.forms.create.shape, |session| session.canvas.maze().unit_shape);
+        app_icon::Look::of(&self.style.theme, &self.style.scheme, shape)
+    }
+
     fn current_settings(&self) -> settings::Settings {
         let mut settings = self.settings.clone();
         settings.folder = Some(self.library.folder.clone());
         settings.view_panel = Some(self.style.view_open);
         settings.themes_open = Some(self.style.themes_open);
+        settings.icon_follows = Some(self.style.icon_follows);
         settings.video = self.recorder.settings;
         if self.style.theme != themes::CUSTOM && !self.style.theme_from_link {
             settings.theme = Some(self.style.theme.clone());
@@ -539,8 +567,9 @@ impl eframe::App for App {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.frame(ui);
+        self.icon.follow(self.icon_wanted(), ui.ctx(), frame);
     }
 }
 

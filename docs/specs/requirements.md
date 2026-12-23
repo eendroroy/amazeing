@@ -150,7 +150,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-VIS-1 | The view panel holds theme, effects, walls and heatmap. **View** or `V` opens and closes it. It starts closed and the app remembers the choice. | Must | T |
+| FR-VIS-1 | The view panel holds theme, effects, walls, heatmap and app icon. **View** or `V` opens and closes it. It starts closed and the app remembers the choice. | Must | T |
 | FR-VIS-2 | The theme grid shows four rows of named colour strips in category groups (Night, Single Hue, High Contrast, E Ink, Light, and Custom for a loaded file), one group open at a time; the rest scroll. | Should | M |
 | FR-VIS-3 | **Colours…** lists every colour of the chosen theme with a swatch, a name and what it paints. | Should | T |
 | FR-VIS-4 | The whole window takes its colours from the theme. | Should | M |
@@ -167,6 +167,7 @@ line tool and a Rust library.
 | FR-VIS-10 | Mud and water stay visible under a run's marks (visited cells, frontier, route, heatmap), which mix in part of the ground's colour, in the app and in exported pictures, GIFs and videos. | Should | T |
 | FR-VIS-11 | 21 built-in themes in five groups: 6 Night, 8 Single Hue, 3 High Contrast, 2 E Ink and 2 Light; no two look almost alike in a solved maze, a search, the heatmap or the snake game; the window follows a light theme with light panels. | Should | T |
 | FR-VIS-12 | Single-hue built-in themes: `grayscale` and red, green, blue, yellow, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
+| FR-VIS-18 | While the app is open its icon takes the theme's colours and the shape of the maze's cells, 0.3 s after they last changed, on macOS, Windows, X11 and in a browser tab; shapes too fine for an icon show hexagons. **App icon** in the view panel can fix it to the usual icon, and the choice is kept. | May | T |
 
 ### 3.8 Files, export and presets
 

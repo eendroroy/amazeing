@@ -81,6 +81,7 @@ Each story reads: *As a …, I want …, so that …*. Acceptance criteria use *
 - [US-20. Pick a theme](stories/US-20-pick-a-theme.md)
 - [US-21. Print-friendly walls](stories/US-21-print-friendly-walls.md)
 - [US-39. View cell-coloured walls](stories/US-39-view-cell-coloured-walls.md)
+- [US-43. See the maze in the app's icon](stories/US-43-see-the-maze-in-the-apps-icon.md)
 
 ### Files and sharing
 

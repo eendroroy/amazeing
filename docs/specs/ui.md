@@ -272,7 +272,7 @@ colour, a little larger than a cell, gliding through the openings and turning on
 
 ### 5.3 View panel or View tab
 
-Theme · Effects · Floors (on a maze of floors: All floors or Floor 1…N; `Page Up`/`Page Down`) · Walls (Perimeter, Thin walls, Walls only, then Seam marks on its own row, enabled only on a wrapped grid, then Thickness) · Heatmap (Off, Order, Distance). Thin walls and Walls only exclude each other. A blank grid in Walls only shows faint unit outlines until it is generated or edited.
+Theme · Effects · Floors (on a maze of floors: All floors or Floor 1…N; `Page Up`/`Page Down`) · Walls (Perimeter, Thin walls, Walls only, then Seam marks on its own row, enabled only on a wrapped grid, then Thickness) · Heatmap (Off, Order, Distance) · App icon (Follows the maze, Fixed; not on Wayland). Thin walls and Walls only exclude each other. A blank grid in Walls only shows faint unit outlines until it is generated or edited.
 
 Effects, top to bottom:
 
@@ -388,7 +388,7 @@ food; `Space`, `.`, `,` and `R` work the snake, and on Mouse the mouse.
 ## 11. Persistence
 
 Kept between launches: window size, library folder, theme, whether the view panel and its Theme section are open,
-and the video settings. Not kept: effects (off at launch), the folded state of phone settings (folded at launch), the
+whether the app's icon follows the maze, and the video settings. Not kept: effects (off at launch), the folded state of phone settings (folded at launch), the
 tool in hand, a theme that came with a link.
 
 ## 12. Checks

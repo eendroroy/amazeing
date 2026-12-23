@@ -23,8 +23,8 @@ pub(crate) fn rgb_of(Rgb([r, g, b]): Rgb<u8>) -> u32 {
     u32::from_be_bytes([0, r, g, b])
 }
 
-/// Fills a convex polygon given in sample coordinates.
-fn fill(image: &mut RgbImage, points: &[Point], color: Rgb<u8>) {
+/// Fills a polygon given in sample coordinates.
+pub(crate) fn fill(image: &mut RgbImage, points: &[Point], color: Rgb<u8>) {
     let top = points.iter().fold(f32::MAX, |m, p| m.min(p.1));
     let bottom = points.iter().fold(f32::MIN, |m, p| m.max(p.1));
     // Rows and columns whose centres are inside.

@@ -17,6 +17,8 @@ pub(super) struct Settings {
     pub(super) view_panel: Option<bool>,
     /// Whether the view panel's Theme section was open; open when never set.
     pub(super) themes_open: Option<bool>,
+    /// Whether the app's icon follows the theme and the maze; it does when never set.
+    pub(super) icon_follows: Option<bool>,
     /// How videos are recorded.
     pub(super) video: super::recorder::VideoSettings,
     /// The language shown, by its file's name in `assets/language`; English when never set or not there.
@@ -34,6 +36,10 @@ impl Settings {
     pub(super) fn window(&self) -> Option<[f32; 2]> {
         self.window
             .filter(|size| size.iter().all(|&side| (200.0..=20_000.0).contains(&side)))
+    }
+
+    pub(super) fn icon_follows(&self) -> bool {
+        self.icon_follows.unwrap_or(true)
     }
 
     pub(super) fn set_window(&mut self, size: [f32; 2]) {
@@ -92,6 +98,7 @@ mod tests {
             window: None,
             view_panel: Some(false),
             themes_open: Some(false),
+            icon_follows: Some(false),
             video: Default::default(),
             language: Some("Bangla".to_owned()),
             best: [("hexagon;9x11;kruskal;seed=4".to_owned(), super::super::play::Best { seconds: 12.5, score: 0.75 })]

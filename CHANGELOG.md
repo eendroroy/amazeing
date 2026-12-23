@@ -20,6 +20,9 @@ What changed in each version of Amazeing, newest first.
   or record it. **Explore with** picks how it looks for the goal, such as keeping a hand on the wall, which contest
   mazes are made to defeat. **New contest maze** makes a maze by the contest rules, and the tab shows which rules any
   maze keeps. On the desktop, pick a folder and a list finds its maps by name.
+- **An icon that follows your maze**: while Amazeing is open, its icon takes the colours of your theme and the shape of
+  the maze's cells, in the Dock, the taskbar and the browser tab. Prefer the usual icon? Set **View ▸ App icon** to
+  **Fixed**.
 
 ## 0.16.0
 

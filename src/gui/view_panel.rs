@@ -5,7 +5,7 @@ use super::canvas::color;
 use super::look::heading;
 use super::reasons::DisabledReason;
 use super::text::{self, Digits};
-use super::{App, Tab, look, themes};
+use super::{App, Tab, app_icon, look, themes};
 use crate::cli::ColorScheme;
 use crate::engine::HeatKind;
 use crate::geometry::walls::WALL_WIDTHS;
@@ -46,6 +46,8 @@ pub(super) enum ViewMsg {
     Strength(f32),
     /// The effects as set by hand.
     Effects(Effects),
+    /// Whether the app's icon follows the theme and the maze.
+    IconFollows(bool),
 }
 
 /// What a view message leaves for the window, once the look has taken it in.
@@ -101,6 +103,10 @@ impl super::Style {
             ViewMsg::Effects(effects) => {
                 let before = std::mem::replace(&mut self.effects, effects);
                 self.set_by_hand(before);
+            }
+            ViewMsg::IconFollows(on) => {
+                self.icon_follows = on;
+                return ViewThen::Keep;
             }
         }
         ViewThen::Nothing
@@ -200,6 +206,11 @@ impl App {
             ui.add_space(6.0);
             heading(ui, text::heatmap());
             self.heatmap_section(ui);
+        }
+        if app_icon::can_change() {
+            ui.add_space(6.0);
+            heading(ui, text::app_icon()).on_hover_text(text::app_icon_hint());
+            self.icon_section(ui);
         }
     }
 
@@ -382,6 +393,15 @@ impl App {
         );
         if let Some(index) = clicked {
             self.view_update(ViewMsg::Heatmap(KINDS[index]));
+        }
+    }
+
+    /// The app's icon: that of the theme and the maze, or always the same.
+    fn icon_section(&mut self, ui: &mut egui::Ui) {
+        let names = [text::app_icon_follows(), text::app_icon_fixed()];
+        let chosen = usize::from(!self.style.icon_follows);
+        if let Some(index) = look::segmented(ui, &self.style.scheme, &names, chosen) {
+            self.view_update(ViewMsg::IconFollows(index == 0));
         }
     }
 

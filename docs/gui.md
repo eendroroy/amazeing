@@ -454,7 +454,7 @@ makes the video: MP4 where it can (Chrome, Safari, Edge), otherwise WebM (Firefo
 
 ## Display and presets
 
-The view panel holds these, in four sections:
+The view panel holds these, in sections:
 
 - **Theme:** a strip per theme, two to a row, showing on its background its open, wall, start, goal, route and
   visited colours, with its name above; click one to use it. Four rows show at a time and the rest scroll.
@@ -474,6 +474,10 @@ The view panel holds these, in four sections:
   shape's own units, as the exports draw them (3 by default).
 - **Walls ▸ Walls only** shows open cells as a very dim tint of their current terrain, heatmap or run colour over the background. Blocked and void cells keep the background colour. Boundaries against closed neighbours or the outside use the passage cell's full colour; connected open neighbours share no wall. Cells with no closed boundary have no wall stroke. A new blank grid shows faint unit outlines until it is generated or edited. Switching views leaves the maze unchanged. **Thin walls** and **Walls only** exclude each other; **Thickness**, presets, SVG, PNG and GIF exports follow the selected view.
 - **Heatmap:** **Off**, **Order** or **Distance**, as described under Solve.
+- **App icon:** **Follows the maze** (the default) gives the app's icon, in the Dock, the taskbar, the title bar or the
+  browser tab, the theme's colours and the shape of the maze's cells while the app is open. Fourteen shapes too fine to
+  read at that size show hexagons. **Fixed** keeps the usual icon. Once closed, the app has its usual icon again. On
+  Linux with Wayland the icon cannot change, so the setting is not there.
 - **Effects:** shown while an animation runs. On the Solve tab every control shows; four modes decide which are enabled, and
   a control a mode disables is turned off. **None** disables them all. **Calm** enables the torch and the effects
   along the run that only change colours, and switches them on (Torch, Trail, Cell transitions, Reveal, Frontier, Backtrack and a steady Beacon); **Ripple**, **Pop**

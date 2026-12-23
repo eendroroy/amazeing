@@ -35,6 +35,25 @@ pub(crate) fn download_blob(name: &str, blob: &web_sys::Blob) -> Result<(), WebE
     offer().map_err(|error| WebError::Download(format!("{error:?}")))
 }
 
+/// Shows a PNG as the page's icon, in the browser's tab.
+pub(crate) fn set_icon(png: &[u8]) -> Result<(), JsValue> {
+    let document = web_sys::window().and_then(|w| w.document()).ok_or(JsValue::NULL)?;
+    let link = document.query_selector("link[rel~=icon]")?.ok_or(JsValue::NULL)?;
+    let kind = web_sys::BlobPropertyBag::new();
+    kind.set_type("image/png");
+    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(png));
+    let url = web_sys::Url::create_object_url_with_blob(&web_sys::Blob::new_with_u8_array_sequence_and_options(
+        &parts, &kind,
+    )?)?;
+    let before = link.get_attribute("href");
+    link.set_attribute("type", "image/png")?;
+    link.set_attribute("href", &url)?;
+    match before.filter(|before| before.starts_with("blob:")) {
+        Some(before) => web_sys::Url::revoke_object_url(&before),
+        None => Ok(()),
+    }
+}
+
 /// The `#` part of the page's address, as typed (`#code=...`), or None when it has none.
 pub(crate) fn hash() -> Option<String> {
     web_sys::window()?.location().hash().ok().filter(|hash| !hash.is_empty())
