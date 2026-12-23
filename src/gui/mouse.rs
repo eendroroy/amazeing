@@ -100,6 +100,8 @@ pub(super) struct Run {
     since: Option<f64>,
     /// The room and heading before the last timed step, for gliding from them; none while still.
     before: Option<(usize, usize)>,
+    /// The cells it came through since it was last painted, for the effects.
+    passed: Vec<(usize, usize)>,
 }
 
 /// Something the user does on Mouse. Every button, key and setting comes through [`App::mouse_update`].
@@ -195,6 +197,7 @@ impl Run {
             cells: maze.data.clone(),
             since: None,
             before: None,
+            passed: vec![],
         })
     }
 
@@ -202,11 +205,31 @@ impl Run {
     fn step(&mut self, history: &mut VecDeque<Before>) -> bool {
         let Some(before) = self.mouse.step(&self.rooms) else { return false };
         self.before = Some((before.at(), before.heading()));
+        self.passed.extend(self.cells_to(before.at()));
         if history.len() >= MOST_KEPT {
             history.pop_front();
         }
         history.push_back(before);
         true
+    }
+
+    /// One step back; the cells it leaves come back.
+    fn back(&mut self, before: Before) -> Vec<(usize, usize)> {
+        let left = self.cells_to(before.at());
+        self.mouse.back(&self.rooms, before);
+        left
+    }
+
+    /// The cells from the room `was`, less its own, to the one the mouse is in: the opening between, if they have one,
+    /// and the room. None if it is there still.
+    fn cells_to(&self, was: usize) -> Vec<(usize, usize)> {
+        let (rooms, at) = (&self.rooms, self.mouse.at());
+        if was == at {
+            return vec![];
+        }
+        let side = (0..4).find(|&side| rooms.next(was, side) == Some(at));
+        let between = side.and_then(|side| rooms.between(was, side));
+        between.into_iter().chain([rooms.cell(at)]).collect()
     }
 
     /// The mark of each cell, row by row: what the mouse knows, where it has been, its best route and itself.
@@ -267,8 +290,15 @@ impl App {
             }
             Then::Back => {
                 if let (Some(run), Some(before)) = (&mut self.mouse.run, self.mouse.history.pop_back()) {
-                    run.mouse.back(&run.rooms, before);
+                    let left = run.back(before);
                     (run.before, run.since) = (None, None);
+                    if let Some(session) = &mut self.session {
+                        let left: Vec<Node> = left
+                            .into_iter()
+                            .filter_map(|(row, col)| session.canvas.node(row, col))
+                            .collect();
+                        session.canvas.unpass(&left);
+                    }
                 }
                 self.paint_mouse();
             }
@@ -436,7 +466,7 @@ impl App {
 
     /// Shows what the mouse knows, where it has been, its best route and itself.
     fn paint_mouse(&mut self) {
-        let (Some(run), Some(session)) = (&self.mouse.run, &mut self.session) else {
+        let (Some(run), Some(session)) = (&mut self.mouse.run, &mut self.session) else {
             return;
         };
         if !self.mouse.shown {
@@ -465,8 +495,14 @@ impl App {
         let put: Vec<(Node, Mark)> = changed()
             .filter_map(|(index, (new, _))| Some((node(index)?, (*new)?)))
             .collect();
+        let passed: Vec<Node> = run
+            .passed
+            .drain(..)
+            .filter_map(|(row, col)| session.canvas.node(row, col))
+            .collect();
         session.canvas.unmark(&gone);
         session.canvas.apply(&put);
+        session.canvas.pass(&passed);
         self.mouse.painted = marks;
     }
 
@@ -909,6 +945,71 @@ mod tests {
         app.show_contest_maze(16, 5);
         assert_eq!(app.mouse.explorer, Explorer::Random, "a new maze keeps the way picked");
         assert_eq!(app.mouse.state, State::Ready);
+    }
+
+    /// Runs the mouse for `seconds` at 60 frames a second, with every effect it can have; `now` goes on.
+    fn play(app: &mut App, now: &mut f64, seconds: f64) {
+        let ctx = egui::Context::default();
+        for _ in 0..(seconds * 60.0) as usize {
+            *now += 1.0 / 60.0;
+            app.session_mut().canvas.set_clocks(*now as f32, *now as f32);
+            app.tick_mouse(&ctx, *now);
+        }
+    }
+
+    #[test]
+    fn it_leaves_a_whole_trail_and_ripples_from_where_it_is_at_any_speed() {
+        for speed in [5.0, 20.0, 200.0, 2000.0] {
+            let mut app = ready();
+            app.mouse.speed = speed;
+            app.mouse_update(MouseMsg::Start);
+            let mut now = 0.0;
+            play(&mut app, &mut now, 1.5);
+            let canvas = &app.session().canvas;
+            assert!(!canvas.pulse_centres().is_empty(), "it ripples at {speed}");
+            let run = app.mouse.run.as_ref().unwrap();
+            let node = |(row, col)| canvas.node(row, col).unwrap();
+            let centres: Vec<_> = (0..run.rooms.len())
+                .map(|room| canvas.centre_of(node(run.rooms.cell(room))))
+                .collect();
+            assert!(canvas.pulse_centres().iter().all(|at| centres.contains(at)), "from the rooms it comes to");
+            // Every room it was in, but the start it never came to, and every opening it went through.
+            for room in (0..run.rooms.len()).filter(|&room| run.mouse.visited(room) && room != run.rooms.start) {
+                assert!(canvas.reached_at(node(run.rooms.cell(room))).is_some(), "room {room} at {speed}");
+                let through = (0..4).filter(|&side| run.mouse.known(room, side) == Some(false));
+                let trails = through.filter_map(|side| run.rooms.between(room, side));
+                assert!(
+                    trails.into_iter().any(|cell| canvas.reached_at(node(cell)).is_some()),
+                    "into {room} at {speed}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_step_back_takes_its_trail_along() {
+        let mut app = ready();
+        app.mouse_update(MouseMsg::Start);
+        play(&mut app, &mut 0.0, 1.0);
+        app.walk(Walk::Pause);
+        // On to a step that is a move.
+        let at = |app: &App| app.mouse.run.as_ref().unwrap().mouse.at();
+        let was = at(&app);
+        while at(&app) == was {
+            app.walk(Walk::Step);
+        }
+        let run = app.mouse.run.as_ref().unwrap();
+        let canvas = &app.session().canvas;
+        let left: Vec<Node> = run
+            .cells_to(was)
+            .into_iter()
+            .filter_map(|(row, col)| canvas.node(row, col))
+            .collect();
+        assert_eq!(left.len(), 2, "the opening and the room");
+        assert!(left.iter().all(|&cell| canvas.reached_at(cell).is_some()));
+        app.walk(Walk::Back);
+        assert_eq!(at(&app), was);
+        assert_eq!(app.session().canvas.reached_at(left[0]), None);
     }
 
     #[test]

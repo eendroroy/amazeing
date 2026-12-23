@@ -211,16 +211,22 @@ impl Run {
 
     /// Notes the mark of the cell `index`, its middle at `centre`, changing from `old` to `new`.
     pub(super) fn note_change(&mut self, index: usize, centre: Point, old: Option<Mark>, new: Option<Mark>) {
-        // The snake's head reaches cells as a search does, for the same effects, but ripples start from its food.
+        // The snake's head reaches cells as a search does, for the same effects, but ripples start from its food. The mouse,
+        // which shares its mark, starts its own.
         let visiting = |mark: Option<Mark>| matches!(mark, Some(Mark::Visiting(_) | Mark::SnakeHead));
         if visiting(new) && !visiting(old) {
-            self.reached[index] = self.clock;
-            self.born[index] = self.motion;
+            self.reach(index);
             if !matches!(new, Some(Mark::SnakeHead)) {
                 self.ripple(centre);
             }
         }
         self.frontier = None;
+    }
+
+    /// The run comes to a cell now.
+    pub(super) fn reach(&mut self, index: usize) {
+        self.reached[index] = self.clock;
+        self.born[index] = self.motion;
     }
 
     /// Starts a ripple at `centre`, once the last has had its gap.

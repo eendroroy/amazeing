@@ -184,7 +184,8 @@ impl App {
                 // For a while after pausing, the newest cell keeps pulsing.
                 if since < lighting::PAUSED_PULSE_SECONDS && shown.needs_light() {
                     let (ripple, pop) = (shown.ripple, shown.along.pop);
-                    if let Some(cell) = session.focus().filter(|_| session.is_running()) {
+                    let mouse = walker.filter(|_| self.tab == Tab::Mouse).map(|(head, _)| head);
+                    if let Some(cell) = if session.is_running() { session.focus() } else { mouse } {
                         session.canvas.pulse_at(cell, ripple, pop);
                     }
                     if let Some(race) = &mut self.race {

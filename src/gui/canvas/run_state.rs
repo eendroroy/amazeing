@@ -116,6 +116,27 @@ impl Canvas {
         self.run.pulse_at(index, centre, ripple, pop);
     }
 
+    /// Notes `cells` as just reached, for the trail, with a ripple from the last once the one before has had its gap. For
+    /// what passes several cells between two frames, so that the marks alone do not show them all.
+    pub(in crate::gui) fn pass(&mut self, cells: &[Node]) {
+        for index in cells.iter().map(|cell| cell.row * self.maze.cols() + cell.col) {
+            self.run.reach(index);
+        }
+        self.ripple_from(&cells[cells.len().saturating_sub(1)..]);
+    }
+
+    /// Forgets that `cells` were reached, as a step back leaves them.
+    pub(in crate::gui) fn unpass(&mut self, cells: &[Node]) {
+        let cols = self.maze.cols();
+        self.run.step_back(cells.iter().map(|cell| cell.row * cols + cell.col));
+    }
+
+    /// Whether the run reached `cell`, and when on its clock.
+    #[cfg(test)]
+    pub(in crate::gui) fn reached_at(&self, cell: Node) -> Option<f32> {
+        Some(self.run.reached[cell.row * self.maze.cols() + cell.col]).filter(|at| at.is_finite())
+    }
+
     /// Starts a ripple from one of `cells` once the last has had its gap, taking them in turn.
     pub(in crate::gui) fn ripple_from(&mut self, cells: &[Node]) {
         if let Some(turn) = self.run.ripple_turn(cells.len()) {

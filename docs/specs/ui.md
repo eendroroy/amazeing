@@ -281,7 +281,7 @@ Effects, top to bottom:
 3. **Strength** slider (0.5–2.0), disabled in None. For Cell transitions it scales the fade time set by playback speed.
 4. One grid, two per row: a tri-state **All**, then the effects the tab lists. Solve: Torch, Ripple, Trail,
    Cell transitions, Pop, Reveal, Flow, Frontier, Backtrack, Beacon (six rows). Build: Torch, Ripple, Trail,
-   Cell transitions, Pop, Flow, Backtrack (four rows). A disabled toggle's tooltip says why.
+   Cell transitions, Pop, Flow, Backtrack (four rows). Snake and Mouse: Torch, Ripple, Trail (two rows). A disabled toggle's tooltip says why.
 
 | ID | Rule |
 |---|---|

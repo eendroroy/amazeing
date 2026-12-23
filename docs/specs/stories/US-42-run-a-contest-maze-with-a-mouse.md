@@ -20,4 +20,4 @@ how ways of exploring compare.
 - Given a maze that a mouse cannot run, when I open **Mouse**, then it tells me why.
 - Given **Record** is on, when I press **Start**, then the video starts, and it ends after the speed run, or where the
   mouse gives up.
-- Requirements: FR-MMS-1 to FR-MMS-11, FR-FIL-1, FR-FIL-8, FR-FIL-11.
+- Requirements: FR-MMS-1 to FR-MMS-12, FR-FIL-1, FR-FIL-8, FR-FIL-11.

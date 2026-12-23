@@ -179,7 +179,7 @@ impl Along {
         }
     }
 
-    /// The effects along the run that show around the snake: the trail alone. Reveal, Frontier, Backtrack and
+    /// The effects along the run that show around the snake or the mouse: the trail alone. Reveal, Frontier, Backtrack and
     /// Beacon need a search and its ends; Pop and Flow are left out by choice.
     pub(super) fn for_snake() -> Self {
         Self {

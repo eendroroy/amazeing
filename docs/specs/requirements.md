@@ -254,6 +254,7 @@ line tool and a Rust library.
 | FR-MMS-9 | On the desktop, **Maps** lists the micromouse maps of a folder and of the folders in it, narrowed by name; the folder is picked in a dialog and remembered. Nothing is fetched from the network. | Should | T |
 | FR-MMS-10 | With **Record** on, Start begins the recording and it ends after the run, however that ends; the video is offered as `mouse <way> <rows>x<cols>`, in rooms, the way being `auto` or a solver's name. | Should | T |
 | FR-MMS-11 | **Explore with** picks how it explores: **Auto** (default, first in the list: `flood-fill` that explores on, FR-MMS-3), `flood-fill`, `tremaux`, `wall-follower`, `left-wall-follower` or `random-mouse`, the same walk each time in the same maze. Another one puts a new mouse on the start; a new maze keeps the way picked, and the app starts on **Auto**. A wall follower that comes to a room the way it came before stops and says it goes in circles; `random-mouse` gives up after 100 moves for each room. Once the run is done, the moves of the maze's shortest route show beside its own. | Should | T |
+| FR-MMS-12 | Effects follow the mouse: **Torch**, **Ripple** from the rooms it comes to, and **Trail** over every room and opening it went through, whatever the speed; a step back takes its trail away. What a search needs (Cell transitions, Pop, Reveal, Flow, Frontier, Backtrack, Beacon, the heatmap) is not offered. | Could | T |
 
 ## 4. Non-functional requirements
 

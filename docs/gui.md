@@ -362,6 +362,7 @@ A map opened while on Mouse stays there; other mazes open on Solve.
 - **Start** sets the mouse going, and once it has ended starts it over; **Stop** ends the run where it is. The speed
   slider sets its steps a second (20 at first); a move to the next room and a quarter turn are a step each. Pause
   (`Space`), **Back** (`,`), **Step** (`.`) and **Reset** (`R`) work as on Snake. Leaving the tab pauses it.
+- Three [effects](#display-and-presets) go with the mouse: **Torch**, **Ripple** and **Trail**. **View** lists only these here.
 - With [Record](#record-videos) on, Start begins the video, which ends after the speed run, or where the mouse gives up.
 
 ## Animations
@@ -490,7 +491,7 @@ The view panel holds these, in sections:
   - **Torch:** fades the cells away from it toward the background.
   - **Ripple:** each newly carved or visited cell starts a soft ring of light and shade that spreads slowly for 3
     seconds and nudges cells slightly aside; on Snake the rings start from the food the snake can reach, in turn, not
-    from its head;
+    from its head, and on Mouse from the rooms the mouse comes to;
     with more than 20,000 cells in reach the ring only shades. The ring tints toward the accent halfway to white, and at
     most one starts every second, a slow pulse well under three brightenings a second. When a watched solve reaches the goal, a burst
     runs from the goal back along the route.
