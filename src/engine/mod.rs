@@ -2,6 +2,7 @@
 
 mod blank;
 mod catalog;
+mod changing;
 mod contest;
 mod difficulty;
 mod dispatch;
@@ -32,6 +33,7 @@ pub(crate) use blank::{blank_maze, stacked_blank};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use catalog::{GENERATORS, SOLVERS};
 pub(crate) use catalog::{generator_groups, solver_groups};
+pub(crate) use changing::Changing;
 pub(crate) use contest::{CONTEST_SIZES, Rule, contest_maze, contest_rules};
 pub(crate) use difficulty::{Difficulty, Level, TRIES, rate, seek};
 #[cfg(not(target_arch = "wasm32"))]

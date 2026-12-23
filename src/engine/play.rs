@@ -135,6 +135,34 @@ impl Play {
         true
     }
 
+    /// Whether the player has stood on `node`.
+    pub(crate) fn been_to(&self, node: Node) -> bool {
+        self.visited[self.index(node)]
+    }
+
+    /// Steps in a shortest route from where the player stands.
+    pub(crate) fn left(&self, maze: &Maze) -> Option<usize> {
+        distances(maze, self.goal)[self.index(self.position())]
+    }
+
+    /// The cells that stay open while the maze changes: the player's, the goal and the start.
+    pub(crate) fn kept(&self) -> [Node; 3] {
+        [self.position(), self.goal, self.trail[0]]
+    }
+
+    /// The cell halfway along a shortest route from where the player stands.
+    pub(crate) fn halfway(&self, maze: &Maze) -> Node {
+        let distance = distances(maze, self.goal);
+        let far = |node: Node| distance[self.index(node)];
+        let mut here = self.position();
+        for _ in 0..far(here).unwrap_or(0) / 2 {
+            let closer = |&next: &Node| far(next) < far(here) && far(next).is_some();
+            let next = here.neighbours_open_iter(maze, &maze.unit_shape).find(closer);
+            here = next.unwrap_or(here);
+        }
+        here
+    }
+
     /// The next cell of a shortest route from where the player stands, without counting a hint.
     pub(crate) fn next_on_route(&self, maze: &Maze) -> Option<Node> {
         if self.won() {
@@ -181,7 +209,8 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{GenerateOptions, blank_maze, generate_maze, start_cell};
+    use crate::engine::{Changing, GenerateOptions, blank_maze, generate_maze, start_cell};
+    use crate::maze::living::Change;
     use crate::maze::{BLOCK, NodeFactory, UnitShape};
     use std::f32::consts::FRAC_PI_2;
 
@@ -288,5 +317,69 @@ mod tests {
             }
             assert!(stepped > 0, "{shape}: some arrow moves from the start");
         }
+    }
+
+    /// A maze on rooms with a game from one corner to the other.
+    fn on_rooms(seed: u32) -> (Maze, Play) {
+        let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
+        let at = |row, col| NodeFactory::new(15, 15).at(row, col).unwrap();
+        let options = GenerateOptions {
+            generator: crate::engine::GeneratorKind::Wilson,
+            seed,
+            ..Default::default()
+        };
+        generate_maze(&mut maze, &[at(0, 0)], None, &options);
+        let play = Play::new(&maze, at(0, 0), at(14, 14)).unwrap();
+        (maze, play)
+    }
+
+    fn make(maze: &mut Maze, changes: &[Change]) {
+        for change in changes {
+            assert_eq!((maze[change.opened], maze[change.closed]), (BLOCK, OPEN));
+            (maze[change.opened], maze[change.closed]) = (OPEN, BLOCK);
+        }
+    }
+
+    #[test]
+    fn hints_lead_to_the_goal_while_the_maze_changes_and_a_seed_repeats_it() {
+        let walk = |seed: u32| {
+            let (mut maze, mut play) = on_rooms(seed);
+            let mut changing = Changing::of(&maze, play.halfway(&maze), seed).unwrap();
+            for _ in 0..5_000 {
+                make(&mut maze, &changing.pass(&play.kept(), 0.25, 5.0));
+                assert_eq!((maze[play.position()], maze[play.goal()]), (OPEN, OPEN));
+                assert!(play.left(&maze).is_some(), "the goal can always be reached");
+                let Some(next) = play.next_on_route(&maze) else { break };
+                assert!(play.play(&maze, Move::To(next)));
+            }
+            assert!(play.won() && changing.changed, "seed {seed}");
+            (maze.data, play.moves)
+        };
+        for seed in 1..=20 {
+            assert_eq!(walk(seed), walk(seed));
+        }
+    }
+
+    #[test]
+    fn a_player_who_waits_in_a_passage_keeps_it_open() {
+        let (mut maze, mut play) = on_rooms(3);
+        let next = play.next_on_route(&maze).unwrap();
+        assert!(play.play(&maze, Move::To(next)), "one step from a room is a passage");
+        assert_eq!((next.row + next.col) % 2, 1);
+        let mut changing = Changing::of(&maze, play.halfway(&maze), 1).unwrap();
+        for _ in 0..1_000 {
+            make(&mut maze, &changing.pass(&play.kept(), 1.0, 10.0));
+            assert_eq!(maze[next], OPEN);
+        }
+    }
+
+    #[test]
+    fn changes_keep_to_the_rate_and_drop_what_a_long_wait_leaves() {
+        let (maze, play) = on_rooms(3);
+        let mut changing = Changing::of(&maze, play.halfway(&maze), 1).unwrap();
+        let made: usize = (0..100).map(|_| changing.pass(&play.kept(), 0.1, 5.0).len()).sum();
+        assert!((49..=50).contains(&made), "{made}");
+        assert_eq!(changing.pass(&play.kept(), 3_600.0, 30.0).len(), 30);
+        assert!(changing.pass(&play.kept(), -5.0, 30.0).is_empty(), "a clock set back changes nothing");
     }
 }

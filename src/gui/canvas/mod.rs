@@ -127,7 +127,10 @@ const GHOST_ALPHA: f32 = 0.3;
 
 /// A maze laid out for drawing, with the current pan and zoom.
 pub(super) struct Canvas {
+    /// The maze drawn.
     maze: Maze,
+    /// The user's maze, while a copy of it that changes is drawn in its place.
+    own: Option<Maze>,
     size: Vec2,
     polygons: Vec<Vec<Point>>,
     /// Each cell as drawn: its polygon with softened corners.
@@ -193,9 +196,19 @@ pub(super) struct Glide {
 }
 
 impl Canvas {
-    /// The maze drawn. It changes only through the canvas, which keeps its drawing in step.
+    /// The user's maze. It changes only through the canvas, which keeps its drawing in step.
     pub(in crate::gui) fn maze(&self) -> &Maze {
+        self.own.as_ref().unwrap_or(&self.maze)
+    }
+
+    /// The maze drawn: the user's, or the changing copy of it that Play shows for a while.
+    pub(in crate::gui) fn shown_maze(&self) -> &Maze {
         &self.maze
+    }
+
+    /// Whether a changing copy is drawn in place of the user's maze.
+    pub(in crate::gui) fn is_lent(&self) -> bool {
+        self.own.is_some()
     }
 
     pub(super) fn new(maze: Maze, scheme: &ColorScheme) -> Self {
@@ -212,6 +225,7 @@ impl Canvas {
         let seam = Seam::of(&maze, &polygons);
         Self {
             maze,
+            own: None,
             marks,
             stroke: None,
             scheme: scheme.clone(),
@@ -337,6 +351,7 @@ impl Canvas {
         debug_assert_eq!((maze.rows(), maze.cols()), (self.maze.rows(), self.maze.cols()));
         let reshaped = maze.unit_shape != self.maze.unit_shape;
         self.maze = maze;
+        self.own = None;
         self.seam = Seam::of(&self.maze, &self.polygons);
         self.marks.fill(None);
         self.halo = (vec![], vec![]);

@@ -614,6 +614,15 @@ fixed! {
     play_best_needs_code,
     play_fog,
     play_fog_hint,
+    play_changing,
+    play_changing_hint,
+    play_changing_rate,
+    play_changing_no_best,
+    /// Mazes that cannot keep changing.
+    play_changing_needs_rooms,
+    play_changing_needs_no_loops,
+    play_changing_needs_one_piece,
+    play_left,
 }
 /// The keys while playing.
 pub(super) fn play_keys(hint_cost: usize) -> String {

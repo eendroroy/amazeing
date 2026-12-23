@@ -284,3 +284,38 @@ fn presets_with_extreme_values_are_refused_or_make_a_maze() {
     }
     let _ = std::fs::remove_dir_all(folder);
 }
+
+#[test]
+fn play_takes_any_messages_in_any_order() {
+    use super::PlayMsg;
+    use crate::engine::Move;
+    for seed in 0..40 {
+        let random = &mut Random::new(seed);
+        let ctx = egui::Context::default();
+        let mut app = app();
+        (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) =
+            (UnitShape::Square, 1 + random.below(12), 1 + random.below(12));
+        app.forms.create.generator =
+            [GeneratorKind::Wilson, GeneratorKind::OriginShift, GeneratorKind::Dfs][random.below(3)];
+        app.new_grid();
+        app.generate_maze(false);
+        app.tab = Tab::Solve;
+        app.enter_tab();
+        let mut now = 0.0;
+        for _ in 0..300 {
+            app.play_update(match random.below(12) {
+                0 => PlayMsg::Start(now),
+                1 if random.below(5) == 0 => PlayMsg::Stop,
+                2 => PlayMsg::Hint,
+                3 => PlayMsg::Fog,
+                4 | 5 => PlayMsg::KeepChanging(random.coin()),
+                6 => PlayMsg::Rate([f64::MIN, 0.0, 1.0, 30.0, f64::MAX][random.below(5)]),
+                7 => PlayMsg::StepAt(random.below(14), random.below(14)),
+                _ => PlayMsg::Step(Move::Toward(random.below(7) as f32)),
+            });
+            now += [0.0, 0.016, 0.5, 60.0][random.below(4)];
+            app.tick_play(now);
+        }
+        draw(&mut app, &ctx);
+    }
+}

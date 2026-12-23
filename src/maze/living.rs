@@ -35,8 +35,6 @@ pub(crate) struct Living {
 
 impl Living {
     /// Reads the links of `maze`, with the room at or just before `near` as the root.
-    // Only the tests need it until Play reads mazes with it.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn of(maze: &Maze, near: Node) -> Result<Self, LivingRefusal> {
         let flat = maze.unit_shape == UnitShape::Square && maze.wrap() == Wrap::None;
         if !flat || maze.floors() > 1 || maze.is_woven() {

@@ -307,7 +307,7 @@ fn maze_pieces(session: &Session, stats: Option<MazeStats>, difficulty: Option<D
 /// The pointer's pieces: the cell under it, what it is, its role as an end, and its place along the route.
 fn pointer_pieces(session: &Session, (row, col): (usize, usize)) -> Vec<Piece> {
     use Zone::Pointer;
-    let maze = session.canvas.maze();
+    let maze = session.canvas.shown_maze();
     let mut pieces = vec![];
     pieces.push(Piece::new(Pointer, 1, text::status_cell(), format!("{row},{col}"), text::status_cell_hint()));
     let kind = match (maze.data[row][col], maze.terrain(row, col)) {
@@ -418,5 +418,27 @@ mod tests {
         assert_eq!(grouped(1_234_567), "1,234,567");
         assert_eq!(clock(4.25), "0:04.2");
         assert_eq!(clock(65.0), "1:05.0");
+    }
+
+    #[test]
+    fn the_cell_under_the_pointer_is_what_a_changing_maze_shows() {
+        use crate::maze::living::Living;
+        use crate::maze::{Maze, Random, UnitShape, generator};
+        let mut maze = Maze::new(UnitShape::Square, 11, 11, BLOCK);
+        let source = maze.factory().at(0, 0).unwrap();
+        let random = &mut Random::new(3);
+        generator::wilson(&mut maze, random, &[source]).run();
+        let mut links = Living::of(&maze, source).unwrap();
+        let mut session = Session::open("m.maze".into(), maze, &crate::cli::ColorScheme::default());
+        let change = std::iter::repeat_with(|| links.shift(random, &[])).flatten().next().unwrap();
+        let kinds = |session: &Session| {
+            [change.opened, change.closed].map(|node| pointer_pieces(session, (node.row, node.col))[1].value.clone())
+        };
+        let (wall, open) = (text::status_wall().to_owned(), text::status_open().to_owned());
+        assert_eq!(kinds(&session), [wall.clone(), open.clone()]);
+        session.canvas.change_copy(&[change]);
+        assert_eq!(kinds(&session), [open.clone(), wall.clone()]);
+        session.canvas.take_back();
+        assert_eq!(kinds(&session), [wall, open]);
     }
 }

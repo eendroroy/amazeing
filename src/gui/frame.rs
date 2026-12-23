@@ -70,9 +70,8 @@ impl App {
         let now = ui.input(|i| i.time);
         self.tick_snake(ui.ctx(), now);
         self.tick_mouse(ui.ctx(), now);
-        if self.game.as_ref().is_some_and(|game| !game.play.won()) {
-            // The clock shows whole seconds.
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+        if let Some(wait) = self.play_wait() {
+            ui.ctx().request_repaint_after(wait);
         }
         // A refusal made while a build was watched is stale once it ends.
         if self.prompts.error.as_deref() == Some(text::locked()) && !self.build_watched() {

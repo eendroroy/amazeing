@@ -3,6 +3,7 @@
 mod app_icon;
 pub(crate) mod canvas;
 mod capture;
+mod changing;
 #[cfg(test)]
 mod compat;
 pub(crate) mod effects;
@@ -338,6 +339,8 @@ struct App {
     race: Option<Race>,
     /// A walk through the maze by the user, while playing.
     game: Option<play::Game>,
+    /// How many changes a second a maze that keeps changing makes in Play.
+    change_rate: f64,
     /// The snake of the Snake tab, and how it is shown.
     snake: snake::SnakeTab,
     /// The mouse of the Mouse tab, and how it is shown.
@@ -433,6 +436,7 @@ impl App {
             session: None,
             race: None,
             game: None,
+            change_rate: changing::USUAL_RATE,
             snake: snake::SnakeTab::default(),
             mouse: mouse::MouseTab::default(),
             tool: Tool::Start,

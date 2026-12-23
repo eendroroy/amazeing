@@ -2,9 +2,10 @@
 
 use super::reasons::DisabledReason;
 use super::text;
-use super::{App, Tab, look};
-use crate::engine::{HINT_COST, Mark, Move, Play};
-use crate::maze::Node;
+use super::{App, Tab, changing, look};
+use crate::engine::{Changing, HINT_COST, Mark, Move, Play};
+use crate::maze::living::{Change, Living, LivingRefusal};
+use crate::maze::{Maze, Node, OPEN, Random};
 use eframe::egui;
 
 /// A game in progress, or just won.
@@ -23,6 +24,16 @@ pub(super) struct Game {
     code: Option<String>,
     /// Whether this win beat the kept best.
     record: bool,
+    /// Why this maze cannot keep changing, if it cannot.
+    refusal: Option<LivingRefusal>,
+    /// Whether it changes now.
+    keep_changing: bool,
+    /// The changes, once asked for; kept when they stop, so that they can go on.
+    changing: Option<Changing>,
+    /// What the changes are drawn from.
+    seed: u32,
+    /// Steps left to the goal, once the maze has changed.
+    left: Option<usize>,
 }
 
 /// Something the user does while playing, or to start: keys, clicks, swipes and buttons all come through
@@ -37,6 +48,10 @@ pub(super) enum PlayMsg {
     StepAt(usize, usize),
     Hint,
     Fog,
+    /// Lets the maze keep changing, or stops it.
+    KeepChanging(bool),
+    /// How many changes a second.
+    Rate(f64),
 }
 
 /// What a message leaves for the window, once the game has taken it in.
@@ -56,7 +71,7 @@ impl Game {
     }
 
     /// Takes a step, a hint or the fog in by the game's rules. No egui: tested on a maze alone.
-    pub(super) fn update(&mut self, maze: &crate::maze::Maze, msg: PlayMsg) -> Then {
+    pub(super) fn update(&mut self, maze: &Maze, msg: PlayMsg) -> Then {
         let step = match msg {
             PlayMsg::Step(step) => step,
             PlayMsg::StepAt(row, col) => match maze.factory().at(row, col) {
@@ -76,17 +91,51 @@ impl Game {
                 self.fog = !self.fog;
                 return Then::Repaint;
             }
-            PlayMsg::Start(_) | PlayMsg::Stop => return Then::Nothing,
+            PlayMsg::KeepChanging(on) => {
+                self.keep_changing = on && self.refusal.is_none();
+                if self.keep_changing && self.changing.is_none() {
+                    self.changing = Changing::of(maze, self.play.halfway(maze), self.seed).ok();
+                }
+                return Then::Nothing;
+            }
+            PlayMsg::Start(_) | PlayMsg::Stop | PlayMsg::Rate(_) => return Then::Nothing,
         };
         if !self.play.play(maze, step) {
             return Then::Nothing;
         }
         self.hint = None;
+        self.measure(maze);
         if self.play.won() {
             self.finished = Some(self.now);
             Then::Won
         } else {
             Then::Moved
+        }
+    }
+
+    /// Whether the maze has changed since play began: no score or best counts then.
+    fn changed(&self) -> bool {
+        self.changing.as_ref().is_some_and(|changing| changing.changed)
+    }
+
+    /// Whether changes are still to come.
+    fn is_changing(&self) -> bool {
+        self.keep_changing && !self.play.won()
+    }
+
+    fn measure(&mut self, maze: &Maze) {
+        if self.changed() {
+            self.left = self.play.left(maze);
+        }
+    }
+
+    /// Moves the clock on, and gives the changes due by then at `rate` a second.
+    fn pass(&mut self, now: f64, rate: f64) -> Vec<Change> {
+        let seconds = now - self.now;
+        self.now = now;
+        match &mut self.changing {
+            Some(changing) if self.keep_changing && !self.play.won() => changing.pass(&self.play.kept(), seconds, rate),
+            _ => vec![],
         }
     }
 }
@@ -148,13 +197,15 @@ impl App {
         }
         self.race = None;
         self.route_asked = false;
+        let keep_changing = self.game.as_ref().is_some_and(|game| game.keep_changing);
         let code = self.maze_code().map(str::to_owned);
         let Some(session) = &mut self.session else { return };
         let Some((start, goal)) = session.selection().endpoints() else { return };
+        session.canvas.take_back();
         match Play::new(session.canvas.maze(), start, goal) {
             Ok(play) => {
                 session.stop();
-                self.game = Some(Game {
+                let mut game = Game {
                     play,
                     cells: session.canvas.maze().data.clone(),
                     started: now,
@@ -164,7 +215,14 @@ impl App {
                     hint: None,
                     code,
                     record: false,
-                });
+                    refusal: Living::of(session.canvas.maze(), start).err(),
+                    keep_changing: false,
+                    changing: None,
+                    seed: Random::fresh_seed(),
+                    left: None,
+                };
+                game.update(session.canvas.maze(), PlayMsg::KeepChanging(keep_changing));
+                self.game = Some(game);
                 self.paint_play();
             }
             Err(error) => self.prompts.error = Some(error.to_string()),
@@ -175,25 +233,60 @@ impl App {
         if self.game.take().is_some()
             && let Some(session) = &mut self.session
         {
+            session.canvas.take_back();
             session.stop();
         }
     }
 
-    /// Ends play once the maze, its ends or the tab change under it; keeps the clock.
+    /// Ends play once the maze, its ends or the tab change under it; keeps the clock, and changes the maze shown.
     pub(super) fn tick_play(&mut self, now: f64) {
         let Some(game) = &mut self.game else { return };
         let same = self.tab == Tab::Solve
             && self.race.is_none()
             && self.session.as_ref().is_some_and(|session| {
                 !session.is_running()
+                    && session.canvas.is_lent() == game.changed()
                     && session.canvas.maze().data == game.cells
                     && session.selection().endpoints().map(|(_, goal)| goal) == Some(game.play.goal())
             });
-        if !same {
+        let Some(session) = self.session.as_mut().filter(|_| same) else {
             self.game = None;
+            if let Some(session) = &mut self.session {
+                session.canvas.take_back();
+            }
+            return;
+        };
+        let changes = game.pass(now, self.change_rate);
+        if changes.is_empty() {
             return;
         }
-        game.now = now;
+        session.canvas.change_copy(&changes);
+        let maze = session.canvas.shown_maze();
+        game.measure(maze);
+        // A hint asked for before stays good, at no cost.
+        let hint = game.hint.and_then(|_| game.play.next_on_route(maze));
+        if game.fog || hint != game.hint {
+            game.hint = hint;
+            self.paint_play();
+        } else {
+            // A passage the player took and that opens again shows the trail again, and the hint shows even if its cell
+            // closed and opened in between.
+            let opened = changes.iter().map(|change| change.opened);
+            let trail = opened.filter(|&node| game.play.been_to(node) && maze[node] == OPEN);
+            let marks: Vec<(Node, Mark)> = trail
+                .map(|node| (node, Mark::Path))
+                .chain(hint.map(|node| (node, Mark::BestPath)))
+                .collect();
+            session.canvas.apply(&marks);
+        }
+    }
+
+    /// How long the window may wait before it draws a game again: none without one.
+    pub(super) fn play_wait(&self) -> Option<std::time::Duration> {
+        let game = self.game.as_ref().filter(|game| !game.play.won())?;
+        // The clock shows whole seconds.
+        let clock = std::time::Duration::from_millis(250);
+        Some(if game.is_changing() { changing::wait(self.change_rate) } else { clock })
     }
 
     /// The keys of play; all others wait until play stops.
@@ -209,6 +302,11 @@ impl App {
         }
         if pressed(egui::Key::F) {
             msgs.push(PlayMsg::Fog);
+        }
+        if pressed(egui::Key::C)
+            && let Some(game) = &self.game
+        {
+            msgs.push(PlayMsg::KeepChanging(!game.keep_changing));
         }
         if pressed(egui::Key::N) {
             msgs.push(PlayMsg::Start(ui.input(|i| i.time)));
@@ -229,8 +327,12 @@ impl App {
         let then = match msg {
             PlayMsg::Start(now) => return self.start_play(now),
             PlayMsg::Stop => return self.stop_play(),
+            PlayMsg::Rate(rate) => {
+                self.change_rate = changing::within(rate);
+                return;
+            }
             _ => match (&mut self.game, &self.session) {
-                (Some(game), Some(session)) => game.update(session.canvas.maze(), msg),
+                (Some(game), Some(session)) => game.update(session.canvas.shown_maze(), msg),
                 _ => return,
             },
         };
@@ -253,7 +355,9 @@ impl App {
 
     /// Keeps a won game's result if it beats the best for its maze code.
     fn keep_best(&mut self) {
-        let Some(game) = &mut self.game else { return };
+        let Some(game) = self.game.as_mut().filter(|game| !game.changed()) else {
+            return;
+        };
         let Some(code) = &game.code else { return };
         let result = Best {
             seconds: game.seconds() as f32,
@@ -277,7 +381,7 @@ impl App {
             return;
         };
         session.stop();
-        let maze = session.canvas.maze();
+        let maze = session.canvas.shown_maze();
         let mut marks: Vec<(Node, Mark)> = vec![];
         if game.fog {
             let sight = game.play.in_sight(maze);
@@ -289,7 +393,8 @@ impl App {
                     .map(|node| (node, Mark::Block)),
             );
         }
-        marks.extend(game.play.visited().map(|node| (node, Mark::Path)));
+        let trail = game.play.visited().filter(|&node| maze[node] == OPEN);
+        marks.extend(trail.map(|node| (node, Mark::Path)));
         marks.extend(game.hint.map(|node| (node, Mark::BestPath)));
         marks.push((game.play.position(), Mark::Source));
         marks.push((game.play.goal(), Mark::Destination));
@@ -310,8 +415,14 @@ impl App {
             };
             row(text::play_time(), super::status::clock(game.seconds() as f32));
             row(text::play_moves(), play.moves.to_string());
-            row(text::play_shortest(), play.optimal.to_string());
+            match game.left.filter(|_| game.changed()) {
+                Some(left) => row(text::play_left(), left.to_string()),
+                None => row(text::play_shortest(), play.optimal.to_string()),
+            }
             row(text::play_hints(), play.hints.to_string());
+            if game.changed() {
+                return;
+            }
             if play.moves > 0 {
                 row(text::play_score(), format!("{:.0}%", 100.0 * play.score()));
             }
@@ -319,21 +430,30 @@ impl App {
                 row(text::play_best_label(), text::play_best(100.0 * best.score, &super::status::clock(best.seconds)));
             }
         });
-        if game.record {
+        if game.changed() {
+            ui.weak(text::play_changing_no_best());
+        } else if game.record {
             ui.strong(text::play_new_best());
         } else if game.code.is_none() {
             ui.weak(text::play_best_needs_code());
         }
         ui.add_space(6.0);
+        let mut msgs = vec![];
         let mut fog = game.fog;
         if ui
             .checkbox(&mut fog, text::play_fog())
             .on_hover_text(text::play_fog_hint())
             .changed()
         {
-            self.play_update(PlayMsg::Fog);
+            msgs.push(PlayMsg::Fog);
         }
+        let asked = changing::controls(ui, game.keep_changing, self.change_rate, game.refusal);
+        msgs.extend(asked.on.map(PlayMsg::KeepChanging));
+        msgs.extend(asked.rate.map(PlayMsg::Rate));
         ui.weak(text::play_keys(HINT_COST));
+        for msg in msgs {
+            self.play_update(msg);
+        }
     }
 
     /// Hint, Again and Stop, in place of Solve, Watch and Play while playing.
@@ -447,7 +567,7 @@ mod tests {
                 .unwrap()
                 .play
                 .clone()
-                .hint(app.session().canvas.maze())
+                .hint(app.session().canvas.shown_maze())
                 .unwrap();
             app.play_update(PlayMsg::StepAt(next.row, next.col));
         }
@@ -571,5 +691,173 @@ mod tests {
         app.forms.create.seed = 1;
         app.generate_maze(false);
         assert_eq!(app.session().seed, Some(1));
+    }
+
+    /// As [`ready`], with a maze on rooms that can keep changing.
+    fn on_rooms() -> App {
+        let mut app = ready();
+        app.forms.create.generator = crate::engine::GeneratorKind::Wilson;
+        app.generate_maze(false);
+        app.tab = Tab::Solve;
+        app.enter_tab();
+        assert_eq!(app.play_refusal(), None);
+        app
+    }
+
+    /// Plays from `now` for `seconds`, waiting where the player stands, a tenth of a second at a time.
+    fn wait(app: &mut App, now: f64, seconds: f64) -> f64 {
+        let ticks = (seconds * 10.0) as usize;
+        for tick in 1..=ticks {
+            app.tick_play(now + tick as f64 / 10.0);
+        }
+        now + seconds
+    }
+
+    fn shown(app: &App) -> Vec<Vec<i8>> {
+        app.session().canvas.shown_maze().data.clone()
+    }
+
+    #[test]
+    fn a_changing_maze_is_a_copy_and_the_users_own_comes_back_however_play_ends() {
+        type End = fn(&mut App);
+        let ends: [(&str, End); 4] = [
+            ("stop", |app| app.play_update(PlayMsg::Stop)),
+            ("win and stop", |app| {
+                walk_by_hints(app);
+                assert!(app.game.as_ref().unwrap().play.won());
+                app.play_update(PlayMsg::Stop);
+            }),
+            ("another tab", |app| {
+                app.tab = Tab::Build;
+                app.tick_play(99.0);
+            }),
+            ("another goal", |app| {
+                app.pick_end((8, 0), true);
+                app.tick_play(99.0);
+            }),
+        ];
+        for (name, end) in ends {
+            let mut app = on_rooms();
+            let own = app.session().canvas.maze().data.clone();
+            let (unsaved, code) = (app.session().unsaved(), app.maze_code().unwrap().to_owned());
+            app.play_update(PlayMsg::Start(0.0));
+            app.play_update(PlayMsg::KeepChanging(true));
+            wait(&mut app, 0.0, 10.0);
+            assert!(app.game.is_some(), "{name}: play goes on while the maze changes");
+            assert_ne!(shown(&app), own, "{name}");
+            assert_eq!(app.session().canvas.maze().data, own, "{name}: saved and shared as it was");
+            end(&mut app);
+            assert!(app.game.is_none(), "{name}");
+            assert_eq!(shown(&app), own, "{name}");
+            assert_eq!((app.session().unsaved(), app.maze_code()), (unsaved, Some(code.as_str())), "{name}");
+            assert!(app.settings.best.is_empty(), "{name}: no best for a maze that changed");
+        }
+    }
+
+    #[test]
+    fn a_new_maze_made_while_one_changes_stays() {
+        let mut app = on_rooms();
+        app.play_update(PlayMsg::Start(0.0));
+        app.play_update(PlayMsg::KeepChanging(true));
+        let now = wait(&mut app, 0.0, 5.0);
+        app.forms.create.seed = 77;
+        app.generate_maze(false);
+        let made = app.session().canvas.maze().data.clone();
+        assert_eq!(shown(&app), made);
+        app.tick_play(now + 1.0);
+        assert!(app.game.is_none());
+        assert_eq!((shown(&app), &app.session().canvas.maze().data), (made.clone(), &made));
+    }
+
+    #[test]
+    fn changes_stop_and_go_on_and_again_starts_from_the_users_maze() {
+        let mut app = on_rooms();
+        let own = app.session().canvas.maze().data.clone();
+        app.play_update(PlayMsg::Start(0.0));
+        let now = wait(&mut app, 0.0, 5.0);
+        assert_eq!(shown(&app), own, "still until asked");
+        app.play_update(PlayMsg::KeepChanging(true));
+        let now = wait(&mut app, now, 5.0);
+        app.play_update(PlayMsg::KeepChanging(false));
+        let changed = shown(&app);
+        let now = wait(&mut app, now, 5.0);
+        assert_eq!(shown(&app), changed, "stopped, it stays as it is");
+        app.play_update(PlayMsg::KeepChanging(true));
+        let now = wait(&mut app, now, 5.0);
+        assert_ne!(shown(&app), changed);
+
+        app.play_update(PlayMsg::Rate(900.0));
+        assert_eq!(app.change_rate, 30.0);
+        app.play_update(PlayMsg::Start(now));
+        let game = app.game.as_ref().unwrap();
+        assert!(game.keep_changing && !game.changed(), "Again goes on changing, from the start");
+        assert_eq!(shown(&app), own);
+        assert_eq!(app.play_wait(), Some(std::time::Duration::from_secs_f64(1.0 / 30.0)));
+    }
+
+    #[test]
+    fn a_hint_and_the_steps_left_follow_the_changes() {
+        let mut app = on_rooms();
+        app.play_update(PlayMsg::Start(0.0));
+        app.play_update(PlayMsg::KeepChanging(true));
+        app.play_update(PlayMsg::Hint);
+        let mut hints = std::collections::HashSet::new();
+        let mut now = 0.0;
+        for turn in 0..400 {
+            // From halfway on many changes come at once, so that the hinted cell closes and opens again.
+            let (rate, seconds) = if turn < 200 { (5.0, 0.5) } else { (30.0, 1.0) };
+            app.play_update(PlayMsg::Rate(rate));
+            now = wait(&mut app, now, seconds);
+            let (game, canvas) = (app.game.as_ref().unwrap(), &app.session().canvas);
+            assert_eq!(game.hint, game.play.next_on_route(canvas.shown_maze()));
+            assert_eq!(canvas.mark_of(game.hint.unwrap()), Some(Mark::BestPath));
+            assert_eq!(game.left, game.play.left(canvas.shown_maze()));
+            hints.insert(game.hint.map(|node| (node.row, node.col)));
+        }
+        assert!(hints.len() > 1, "the way on changed");
+        assert_eq!(app.game.as_ref().unwrap().play.hints, 1, "only the first one counts");
+    }
+
+    #[test]
+    fn a_trail_shows_only_where_it_is_open() {
+        let mut app = on_rooms();
+        app.play_update(PlayMsg::Start(0.0));
+        for _ in 0..12 {
+            let next = {
+                let play = &app.game.as_ref().unwrap().play;
+                play.next_on_route(app.session().canvas.shown_maze())
+            };
+            let Some(next) = next else { break };
+            app.play_update(PlayMsg::StepAt(next.row, next.col));
+        }
+        app.play_update(PlayMsg::KeepChanging(true));
+        for fog in [false, true] {
+            if fog {
+                app.play_update(PlayMsg::Fog);
+            }
+            let mut now = app.game.as_ref().unwrap().now;
+            for _ in 0..100 {
+                now = wait(&mut app, now, 0.5);
+                let (game, canvas) = (app.game.as_ref().unwrap(), &app.session().canvas);
+                let maze = canvas.shown_maze();
+                for node in game.play.visited().filter(|&node| node != game.play.position()) {
+                    let trail = canvas.mark_of(node) == Some(Mark::Path);
+                    assert_eq!(trail, maze[node] == OPEN, "fog {fog}, {node:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_maze_that_cannot_change_stays_still() {
+        let mut app = ready();
+        app.play_update(PlayMsg::Start(0.0));
+        let refused = app.game.as_ref().unwrap().refusal;
+        assert_eq!(refused, Some(LivingRefusal::NotRooms), "a `dfs` maze is not on rooms");
+        app.play_update(PlayMsg::KeepChanging(true));
+        let own = app.session().canvas.maze().data.clone();
+        wait(&mut app, 0.0, 5.0);
+        assert_eq!(shown(&app), own);
+        assert!(!app.game.as_ref().unwrap().changed());
     }
 }

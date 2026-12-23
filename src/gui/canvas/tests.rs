@@ -1,5 +1,6 @@
 use super::*;
 use crate::cli::ArgEffect;
+use crate::maze::living::Living;
 
 /// The zoom at which `shape` at `rows` × `cols` fits `area`.
 fn fitted_zoom(shape: UnitShape, rows: usize, cols: usize, area: Vec2) -> f32 {
@@ -1631,4 +1632,94 @@ fn cell_transitions_preserve_geometry_and_settle_to_the_same_lit_mesh() {
     assert!(middle.vertices.iter().zip(&instant.vertices).all(|(a, b)| a.pos == b.pos));
     assert_ne!(middle.vertices, instant.vertices);
     assert_eq!(end.vertices, expected.vertices);
+}
+
+/// A maze on rooms, its first link ready to change.
+fn living(side: usize) -> (Canvas, Living, crate::maze::Random) {
+    let mut maze = Maze::new(UnitShape::Square, side, side, BLOCK);
+    let source = maze.factory().at(0, 0).unwrap();
+    let mut random = crate::maze::Random::new(3);
+    crate::maze::generator::wilson(&mut maze, &mut random, &[source]).run();
+    let links = Living::of(&maze, source).unwrap();
+    (Canvas::new(maze, &ColorScheme::default()), links, random)
+}
+
+#[test]
+fn a_changing_copy_is_drawn_as_a_fresh_build_would_be_and_so_is_the_maze_after_it() {
+    for thin in [false, true] {
+        let (mut canvas, mut links, mut random) = living(11);
+        canvas.set_thin(thin);
+        let origin = Pos2::new(3.0, 4.0);
+        assert_fresh(&mut canvas, origin, "the first build");
+        let own = canvas.maze().data.clone();
+        for _ in 0..40 {
+            let changes: Vec<_> = (0..5).filter_map(|_| links.shift(&mut random, &[])).collect();
+            canvas.change_copy(&changes);
+            assert_fresh(&mut canvas, origin, "changes");
+        }
+        assert!(canvas.is_lent() && canvas.shown_maze().data != own);
+        assert_eq!(canvas.maze().data, own);
+        canvas.take_back();
+        assert!(!canvas.is_lent());
+        assert_eq!(canvas.shown_maze().data, own);
+        assert_fresh(&mut canvas, origin, "taking it back");
+
+        // A cell drawn by hand goes on the user's maze.
+        canvas.change_copy(&links.shift(&mut random, &[]).into_iter().collect::<Vec<_>>());
+        canvas.set_cell((0, 0), BLOCK);
+        assert!(!canvas.is_lent());
+        assert_eq!(canvas.maze().data[0][0], BLOCK);
+        assert_eq!(canvas.maze().data[1], own[1]);
+        assert_fresh(&mut canvas, origin, "a cell drawn by hand");
+    }
+}
+
+#[test]
+fn beacons_halo_follows_the_cells_that_open_and_close() {
+    let (mut canvas, mut links, mut random) = living(11);
+    let pins = [(canvas.node(4, 4).unwrap(), Pin::Start), (canvas.node(6, 6).unwrap(), Pin::Goal)];
+    // As a frame does, and as if nothing had been worked out before.
+    let halo = |canvas: &mut Canvas| {
+        canvas.note_ends(&pins, 0.0);
+        let shown = canvas.halo.0.clone();
+        canvas.refresh_halo(canvas.halo.1.clone());
+        assert_eq!(shown, canvas.halo.0);
+        shown
+    };
+    let first = halo(&mut canvas);
+    let mut moved = false;
+    for _ in 0..500 {
+        canvas.change_copy(&links.shift(&mut random, &[]).into_iter().collect::<Vec<_>>());
+        moved |= halo(&mut canvas) != first;
+    }
+    assert!(moved, "passages beside the ends changed");
+    canvas.take_back();
+    assert_eq!(halo(&mut canvas), first);
+
+    // A wall drawn by hand beside the start.
+    let beside = [(3, 4), (5, 4), (4, 3), (4, 5)]
+        .into_iter()
+        .find(|&(row, col)| canvas.maze().data[row][col] == OPEN);
+    canvas.set_cell(beside.unwrap(), BLOCK);
+    assert_ne!(halo(&mut canvas), first);
+}
+
+/// Run with `cargo test --release changing_frame_cost -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement"]
+fn changing_frame_cost() {
+    for thin in [false, true] {
+        let (mut canvas, mut links, mut random) = living(200);
+        canvas.set_thin(thin);
+        let area = whole(Pos2::ZERO);
+        canvas.mesh(area);
+        let started = std::time::Instant::now();
+        for _ in 0..100 {
+            let change = std::iter::repeat_with(|| links.shift(&mut random, &[])).flatten().next();
+            canvas.change_copy(&change.into_iter().collect::<Vec<_>>());
+            canvas.mesh(area);
+            canvas.walls_shape(area, view().wall_width, None);
+        }
+        println!("200x200 one change, thin {thin}: {:.2} ms a frame", started.elapsed().as_secs_f64() * 10.0);
+    }
 }

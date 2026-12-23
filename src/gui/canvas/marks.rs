@@ -1,6 +1,7 @@
 //! Changing marks, terrain, colours and cells, and repainting what changed.
 
 use super::*;
+use crate::maze::living;
 
 impl Canvas {
     pub(in crate::gui) fn reset_colors(&mut self) {
@@ -115,13 +116,64 @@ impl Canvas {
         }
     }
 
+    /// Makes `changes` to the copy of the maze that is drawn, leaving the user's own as it is until
+    /// [`take_back`](Self::take_back).
+    pub(in crate::gui) fn change_copy(&mut self, changes: &[living::Change]) {
+        if changes.is_empty() {
+            return;
+        }
+        if self.own.is_none() {
+            self.own = Some(self.maze.clone());
+        }
+        let cells: Vec<_> = changes
+            .iter()
+            .flat_map(|change| [(change.closed, BLOCK), (change.opened, OPEN)])
+            .map(|(node, value)| ((node.row, node.col), value))
+            .collect();
+        self.put_walls(&cells);
+    }
+
+    /// Draws the user's maze again, in place of a changing copy of it.
+    pub(in crate::gui) fn take_back(&mut self) {
+        let Some(own) = self.own.take() else { return };
+        let cells = |maze: &Maze| maze.data.iter().flatten().copied().collect::<Vec<i8>>();
+        let cols = own.cols();
+        let changed: Vec<_> = cells(&own)
+            .into_iter()
+            .zip(cells(&self.maze))
+            .enumerate()
+            .filter(|(_, (own, shown))| own != shown)
+            .map(|(index, (own, _))| ((index / cols, index % cols), own))
+            .collect();
+        self.put_walls(&changed);
+    }
+
+    /// Opens passages and builds walls of the maze drawn, in order.
+    fn put_walls(&mut self, cells: &[((usize, usize), i8)]) {
+        let cols = self.maze.cols();
+        for &((row, col), value) in cells {
+            self.maze.data[row][col] = value;
+            self.marks[row * cols + col] = None;
+        }
+        self.ground_changed();
+        self.repaint(cells.iter().map(|((row, col), _)| row * cols + col));
+        self.refresh_walls(cells.iter().map(|((row, col), _)| row * cols + col));
+    }
+
+    /// Forgets what was worked out from which cells are open: the overlays, and Beacon's halo until the next frame.
+    fn ground_changed(&mut self) {
+        self.cache.ground_changed();
+        self.halo.0.clear();
+    }
+
     /// Changes one cell of the maze itself.
     pub(in crate::gui) fn set_cell(&mut self, (row, col): (usize, usize), value: i8) {
+        self.take_back();
         let drawn = |cell| matches!(cell, OPEN | BLOCK);
         let was_drawn = drawn(self.maze.data[row][col]);
         self.maze.data[row][col] = value;
         self.marks[row * self.maze.cols() + col] = None;
-        self.cache.ground_changed();
+        self.ground_changed();
         if was_drawn == drawn(value) {
             self.repaint([row * self.maze.cols() + col]);
         } else {
@@ -154,6 +206,7 @@ impl Canvas {
     }
 
     pub(in crate::gui) fn set_terrain(&mut self, (row, col): (usize, usize), terrain: Terrain) {
+        self.take_back();
         self.maze.set_terrain(row, col, terrain);
         self.repaint([row * self.maze.cols() + col]);
     }

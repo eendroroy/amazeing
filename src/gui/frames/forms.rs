@@ -245,6 +245,33 @@ fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
 }
 
 #[test]
+fn a_maze_keeps_changing_in_the_window_by_its_key_and_says_when_it_cannot() {
+    for (generator, can) in [(GeneratorKind::OriginShift, true), (GeneratorKind::Dfs, false)] {
+        for size in [(1200.0, 800.0), (390.0, 844.0)] {
+            let mut window = Window_::sized(size.0, size.1);
+            let mut app = solved(UnitShape::Square);
+            app.forms.create.generator = generator;
+            app.generate_maze(false);
+            go(&mut app, Tab::Solve);
+            window.settle(&mut app, 2);
+            let own = app.session().canvas.maze().data.clone();
+            app.play_update(crate::gui::PlayMsg::Start(window.time));
+            window.press(&mut app, egui::Key::C, egui::Modifiers::NONE);
+            window.settle(&mut app, 200);
+            let canvas = &app.session().canvas;
+            assert_eq!(canvas.shown_maze().data != own, can, "{generator}, {size:?}");
+            assert_eq!(canvas.maze().data, own);
+            if size.0 > 1000.0 {
+                let texts = window.texts(&mut app);
+                let says = |wanted: &str| texts.iter().any(|(text, ..)| text == wanted);
+                assert!(says("Keep changing"));
+                assert_eq!((says("Steps left"), says("Shortest"), says("Score")), (can, !can, false));
+            }
+        }
+    }
+}
+
+#[test]
 fn the_maze_keeps_its_size_between_build_solve_and_play() {
     for size in [(1200.0, 800.0), (390.0, 844.0), (844.0, 390.0)] {
         let mut window = Window_::sized(size.0, size.1);
