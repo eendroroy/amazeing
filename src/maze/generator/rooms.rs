@@ -2,12 +2,14 @@
 
 use super::{Rooms, open_cells};
 use crate::maze::helper::{emit_step, validate_node};
+use crate::maze::living::{Change, Living};
 use crate::maze::random::Random;
 use crate::maze::steps::{Algorithm, Emitter};
-use crate::maze::{Maze, Node, OPEN};
+use crate::maze::{BLOCK, Maze, Node, OPEN};
 use std::collections::HashMap;
 
 forms!(binary_tree, binary_tree_impl);
+forms!(origin_shift, origin_shift_impl);
 forms!(eller, eller_impl);
 forms!(aldous_broder, aldous_broder_impl);
 forms!(wilson, wilson_impl);
@@ -288,6 +290,28 @@ pub(crate) async fn binary_tree_impl(maze: &mut Maze, random: &mut Random, sourc
             } else if col > 0 {
                 open(maze, rooms.at(2 * row, 2 * col - 1)).await;
             }
+        }
+    }
+}
+
+/// Shifts for each room of an `origin-shift` maze. The mix no longer changes past this, though about one room in
+/// twenty keeps the link `binary-tree` gave it.
+const SHIFTS: usize = 10;
+
+/// Origin Shift: a `binary-tree` maze whose root wanders from room to room. Each move opens one passage and closes
+/// another, so the maze stays perfect while it is mixed.
+pub(crate) async fn origin_shift_impl(maze: &mut Maze, random: &mut Random, sources: &[Node], steps: &Emitter) {
+    binary_tree_impl(maze, random, sources, steps).await;
+    let Some(&source) = sources.first() else { return };
+    let rooms = Rooms::new(maze, source);
+    let root = rooms.at(0, 0);
+    // Only a grid that was not blank to begin with is refused.
+    let Ok(mut living) = Living::on(maze, rooms, root) else { return };
+    for _ in 0..SHIFTS * living.len() {
+        if let Some(Change { opened, closed }) = living.shift(random, &[]) {
+            maze[closed] = BLOCK;
+            maze[opened] = OPEN;
+            steps.emit_swap(opened, closed).await;
         }
     }
 }

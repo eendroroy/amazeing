@@ -27,7 +27,7 @@ A maze generator, solver and editor with animated visualization, for the desktop
 
 ## Features
 
-- **Make mazes** with 31 generators on 25 cell shapes, from squares and hexagons to circles, Voronoi cells, and
+- **Make mazes** with 32 generators on 25 cell shapes, from squares and hexagons to circles, Voronoi cells, and
   the aperiodic Penrose and Ammann–Beenker tilings. The same seed always makes the same maze.
 - **Solve them** with 27 solvers, from simple wall followers to A* with smart heuristics, and see the route at once.
 - **Play them yourself**: walk from start to goal by keys, clicks, taps or swipes, with hints, fog and a best score per maze.
@@ -127,12 +127,12 @@ Some generators need a square grid; the app greys out the ones that cannot work 
 
 ## Algorithms
 
-### Generators (31)
+### Generators (32)
 
 `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `beam-search`,
 `a-star`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`,
 `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`,
-`drunkards-walk`, `classical`, `chartres`, `roman`
+`drunkards-walk`, `classical`, `chartres`, `roman`, `origin-shift`
 
 ### Solvers (27)
 

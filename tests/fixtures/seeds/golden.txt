@@ -536,6 +536,8 @@ square loop-erased-walk 1234567 bc745d7e00d2ec4f
 square loop-erased-walk 7 8a001a6d18006ce5
 square mazectric 1234567 8d018064e172b245
 square mazectric 7 5daef77b23a29019
+square origin-shift 1234567 74f3c3ad2af6757b
+square origin-shift 7 5edb1d05bc0d133b
 square prim 1234567 67e0387374922feb
 square prim 7 baa5f3ffc0b011c4
 square random-walk 1234567 92dd49dca69de296

@@ -158,15 +158,16 @@ fn take_candidate(candidates: &mut Vec<Node>, random: &mut Random, mix: u8) -> N
 /// The cells that the room generators (see `GeneratorKind::works_on_rooms`) treat as rooms: every other row and column,
 /// lined up with the source. The cells between two rooms are the possible passages, and the
 /// rest stay blocked. For square grids.
-struct Rooms {
+#[derive(Debug, Clone)]
+pub(super) struct Rooms {
     factory: crate::maze::NodeFactory,
-    origin: (usize, usize),
-    rows: usize,
-    cols: usize,
+    pub(super) origin: (usize, usize),
+    pub(super) rows: usize,
+    pub(super) cols: usize,
 }
 
 impl Rooms {
-    fn new(maze: &Maze, source: Node) -> Self {
+    pub(super) fn new(maze: &Maze, source: Node) -> Self {
         let origin = (source.row % 2, source.col % 2);
         Self {
             factory: maze.factory(),
@@ -184,7 +185,7 @@ impl Rooms {
     }
 
     /// The rooms next to a room, in the order north, east, south, west.
-    fn next_to(&self, row: usize, col: usize) -> impl Iterator<Item = (usize, usize)> {
+    pub(super) fn next_to(&self, row: usize, col: usize) -> impl Iterator<Item = (usize, usize)> {
         [
             (row > 0).then(|| (row - 1, col)),
             (col + 1 < self.cols).then(|| (row, col + 1)),
@@ -196,7 +197,7 @@ impl Rooms {
     }
 
     /// The passage between two neighbouring rooms.
-    fn between(&self, a: (usize, usize), b: (usize, usize)) -> Node {
+    pub(super) fn between(&self, a: (usize, usize), b: (usize, usize)) -> Node {
         self.at(a.0 + b.0, a.1 + b.1)
     }
 }

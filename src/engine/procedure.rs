@@ -69,6 +69,8 @@ pub(crate) enum GeneratorKind {
     Chartres,
     #[clap(alias = "ro")]
     Roman,
+    #[clap(alias = "os")]
+    OriginShift,
 }
 
 impl GeneratorKind {
@@ -79,7 +81,7 @@ impl GeneratorKind {
 
     /// Whether the generator links rooms on every other row and column.
     #[cfg(test)]
-    pub(super) fn works_on_rooms(self) -> bool {
+    pub(crate) fn works_on_rooms(self) -> bool {
         matches!(self.row().limits, Limits::Rooms | Limits::RoomsFourByFour)
     }
 

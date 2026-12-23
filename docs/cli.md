@@ -63,7 +63,7 @@ made, as **Generate** does; with fewer, the window waits for you to pick them.
 | `--outline <SHAPE>`, `--text <LETTERS>` | Set Build's **Outline** to `heart`, `star`, `circle`, or these letters |
 | `--symmetry <HOW>` | `none`, `mirrored` or `half-turn`: make one half and copy it onto the other, on a whole, flat grid of one floor; without it the last one used. See [symmetric mazes](algorithms.md#symmetric-mazes) |
 | `--rows <N>`, `--cols <N>` | Area to cover, 1 to 1000 |
-| `--generator <NAME>` | `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk` ([limits](algorithms.md#generators)) |
+| `--generator <NAME>` | `dfs`, `bfs`, `prim`, `kruskal`, `growing-tree`, `hunt-and-kill`, `beam-search`, `a-star`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `growing-forest`, `cellular`, `mazectric`, `spiral`, `unicursal`, `houston`, `gradient`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`, `origin-shift` ([limits](algorithms.md#generators)) |
 | `--seed <N>` | Repeat a maze: the same seed and settings give the same result |
 | `--start <ROW,COL>`, `--goal <ROW,COL>` | The two ends; they go together and need `--rows` and `--cols` |
 | `--routes <N>` | Routes between the ends besides the first, 0 to 10; a soft limit |

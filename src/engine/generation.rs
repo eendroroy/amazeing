@@ -86,10 +86,17 @@ impl Walkers {
 fn apply_step(step: Trace, walkers: &mut Walkers, selection: &Selection, marks: &mut Marks) -> Node {
     let Walkers { routes, shown } = walkers;
     for node in step.blocked {
-        for route in routes.values_mut() {
-            route.remove(&node);
+        let mut left = shown.remove(&node).unwrap_or(0);
+        // Most often the walker that began there; the rest are only looked through for others.
+        if routes.get_mut(&node).is_some_and(|route| route.remove(&node)) {
+            left -= 1;
         }
-        shown.remove(&node);
+        for route in routes.values_mut() {
+            if left == 0 {
+                break;
+            }
+            left -= u32::from(route.remove(&node));
+        }
         if !selection.is_pinned(node) {
             marks.push((node, Mark::Block));
         }

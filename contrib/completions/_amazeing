@@ -49,7 +49,7 @@ half-turn\:"Turned half way round, the maze is the same"))' \
 '--stairs=[Stairs between each floor and the next]:STAIRS:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman origin-shift)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
 '--start=[Zero-based ROW,COL cell to start from; with --goal, the maze is made at once (needs --rows and --cols)]:ROW,COL:_default' \
 '--goal=[Zero-based ROW,COL cell to reach]:ROW,COL:_default' \
@@ -106,7 +106,7 @@ half-turn\:"Turned half way round, the maze is the same"))' \
 '--stairs=[Stairs between each floor and the next]:STAIRS:_default' \
 '--rows=[Rows of the area to cover]:ROWS:_default' \
 '--cols=[Columns of the area to cover]:COLS:_default' \
-'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman)' \
+'--generator=[]:GENERATOR:(bfs dfs prim kruskal growing-tree hunt-and-kill beam-search a-star random-walk loop-erased-walk recursive-division sidewinder binary-tree eller aldous-broder wilson growing-forest cellular mazectric spiral unicursal houston gradient edge-kruskal fractal bsp ant drunkards-walk classical chartres roman origin-shift)' \
 '--seed=[Repeat a maze\: the same seed and settings give the same result]:SEED:_default' \
 '--difficulty=[Try up to 32 seeds, from --seed on, for a maze of this difficulty, walked from the middle to the farthest cell]:DIFFICULTY:(easy medium hard expert)' \
 '--count=[Mazes to make, from --seed on, one seed each; more than one needs a .pdf --output]:COUNT:_default' \

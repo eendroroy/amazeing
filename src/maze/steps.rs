@@ -279,6 +279,21 @@ impl Emitter {
         self.show(step).await;
     }
 
+    /// Shows one cell opened as another closes, in one step, and waits.
+    pub(super) async fn emit_swap(&self, opened: Node, closed: Node) {
+        if !self.wants() {
+            return;
+        }
+        let step = Trace {
+            root: opened,
+            head: opened,
+            shown: vec![(opened, Rank::MAX)],
+            blocked: vec![closed],
+            ..Trace::default()
+        };
+        self.show(step).await;
+    }
+
     /// Whether steps that are not part of any walker's route are wanted: someone looks at every step, not only the
     /// cells reached.
     pub(crate) fn wants_more(&self) -> bool {

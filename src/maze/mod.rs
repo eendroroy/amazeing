@@ -11,6 +11,7 @@ pub mod generator;
 pub(crate) mod helper;
 pub mod heuristics;
 pub(crate) mod layout_cache;
+pub(crate) mod living;
 pub mod node;
 pub mod paths;
 pub mod penrose;

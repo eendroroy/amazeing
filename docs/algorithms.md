@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md) · [App guide](gui.md) · [Command line guide](cli.md)
 
-Every generator and solver in amazeing: 31 generators and 27 solvers. Names are the ones used in the app and on the
+Every generator and solver in amazeing: 32 generators and 27 solvers. Names are the ones used in the app and on the
 command line, where the short alias works too.
 
 - [How mazes are modelled](#how-mazes-are-modelled)
@@ -148,9 +148,10 @@ mazes without loops and one link are still a maze without loops, whatever the ge
 | [`classical`](#classical) | `cl` | The Cretan labyrinth, one path to the centre | Square and circular grids, no mask, one source, at least 14 by 18 or 7 rings |
 | [`chartres`](#chartres) | `ch` | Four quarters, in the manner of Chartres | Circular grids, no mask, one source, at least 26 rings |
 | [`roman`](#roman) | `ro` | A mosaic labyrinth, a quarter at a time | Square grids, no mask, one source, at least 4 by 4 |
+| [`origin-shift`](#origin-shift) | `os` | A `binary-tree` maze, shifted until it is mixed | Square grids, no mask, one source |
 
 `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `gradient`,
-`edge-kruskal`, `fractal`, `bsp`, `spiral`, `unicursal` and `roman`, and `classical` on a square grid, link **rooms** on every other row and column of a square grid. `cellular` and `mazectric` need such a grid too,
+`edge-kruskal`, `fractal`, `bsp`, `origin-shift`, `spiral`, `unicursal` and `roman`, and `classical` on a square grid, link **rooms** on every other row and column of a square grid. `cellular` and `mazectric` need such a grid too,
 but accept masks and several sources. The others work on every shape and accept several **sources**. These may grow separate areas
 that do not connect, and choosing a destination does not guarantee that it can be reached. The
 [shapes guide](shapes.md#the-shapes) pictures every shape.
@@ -329,6 +330,13 @@ edge (bottom left, top left, top right, bottom right), ending at the centre. The
 quarters is filled: rows, columns, or a meander of rows then columns, either way round. Rooms left over by the odd
 sizes the quarters need are not used.
 
+### origin-shift
+
+Starts from a `binary-tree` maze, where every room links towards the first room, the root. Then the root wanders: it links
+to a random neighbour, which drops its own link and becomes the root. Each shift opens one passage and closes another, or
+changes nothing, so there is always one way between any two rooms. After ten shifts for each room the maze looks like
+`wilson`'s, though a few rooms the root never reached still lean towards the first.
+
 ### Texture
 
 Averages over 30 seeds (1 to 30) on a 41 by 41 square grid, with default settings and one source. The solution runs
@@ -364,6 +372,7 @@ from the first open cell to the last.
 | `bsp` | 971.0 | 4.9 | 19.9 | 90.0 | 2.2 | 131.9 | 13.6 | 31.6 | 54.4 |
 | `ant` | 1005.3 | 16.0 | 15.1 | 0.0 | 3.9 | 209.3 | 20.8 | 117.3 | 35.5 |
 | `drunkards-walk` | 672.0 | 1.6 | 87.0 | 492.3 | 1.2 | 56.3 | 8.4 | 12.8 | 74.5 |
+| `origin-shift` | 881.0 | 14.3 | 12.5 | 0.0 | 2.7 | 117.1 | 13.3 | 32.8 | 33.1 |
 
 **Open cells**, dead ends, junctions and loops describe the whole maze; dead ends and junctions are shares of its open
 cells, and loops counts the independent cycles. **Corridor** is the average length of a run of cells with exactly two

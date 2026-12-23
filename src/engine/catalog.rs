@@ -389,6 +389,10 @@ pub(crate) const GENERATORS: &[GeneratorRow] = {
             Box::pin(generator::roman_impl(c.maze, c.random, c.sources, c.steps))
         })
         .limits(Limits::RoomsFourByFour),
+        generator_row(K::OriginShift, Rooms, 13, "A `binary-tree` maze, shifted until it is mixed", |c| {
+            Box::pin(generator::origin_shift_impl(c.maze, c.random, c.sources, c.steps))
+        })
+        .limits(Limits::Rooms),
     ]
 };
 
