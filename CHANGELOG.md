@@ -15,6 +15,8 @@ What changed in each version of Amazeing, newest first.
   back to the start, then races along the shortest route. The canvas is blank until there is a maze the mouse can run;
   yours is still there on the other tabs. **New** makes a contest maze, and **Explore with** picks how the mouse looks
   for the goal. Pick **Text** to watch the run on the text of the map instead of the drawing.
+- **Colours for the mouse**: a colour scheme of your own can now set the mouse's coat, its ears and nose, and its tail,
+  apart from the snake's. Schemes you already have look as they did.
 - **An icon that follows your maze**: while Amazeing is open, its icon takes the colours of your theme and the shape of
   the maze's cells. Prefer the usual icon? Set **View ▸ App icon** to **Fixed**.
 - **Mazes that keep changing**: in **Play** and **Snake**, tick **Keep changing** and passages open and close as you

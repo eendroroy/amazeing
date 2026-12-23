@@ -475,6 +475,12 @@ colour_snake_tail = "সাপের লেজ"
 colour_snake_tail_about = "সাপের শেষ প্রান্ত; শরীর ধীরে ধীরে এই রঙে মেশে।"
 colour_food = "খাবার"
 colour_food_about = "সাপের জন্য রাখা খাবার।"
+colour_mouse_coat = "ইঁদুরের গা"
+colour_mouse_coat_about = "ইঁদুরের শরীর আর কান।"
+colour_mouse_accent = "ইঁদুরের কান ও নাক"
+colour_mouse_accent_about = "ইঁদুরের কানের ভেতরটা, আর নাক।"
+colour_mouse_tail = "ইঁদুরের লেজ"
+colour_mouse_tail_about = "ইঁদুরের লেজ, আর তার ফেলে যাওয়া রেখা।"
 
 # Maze codes
 code_show_hint = "এই গোলকধাঁধা আবার বানানোর কোডটি দেখান, বা আরেকটি লিখুন"

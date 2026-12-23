@@ -3,13 +3,12 @@
 //! Usage: `cargo colours [--write] [THEME...]`
 //!
 //! The formula, in short:
+//! - `assets/rule/theme-input.toml` says what each theme sets out to look like: its family, how colourful its ground
+//!   and marks are, and the hue of each colour. The theme files are written from it and never read back, so the same
+//!   input always gives the same colours.
 //! - Large areas (background, walls, passages, visited cells, perimeter) are near-neutral: a theme's own tint at
 //!   low chroma, so the marks on them stand out (saturated marks on a desaturated ground).
-//! - Marks share one lightness and one chroma per family, so they read as one set, and differ by hue; each theme
-//!   keeps the hues of its own identity (its path, ends, search, mud and water).
-//! - The snake and the food take the two hues furthest from the path, the search and the passages, across the
-//!   wheel from each other. The body, pale, turns 50° from the head and the tail, vivid, 95°, away from the food;
-//!   the head stands apart from both.
+//! - Marks share one lightness and one chroma per family, so they read as one set, and differ by hue.
 //! - Every colour is placed in order, as close to its target lightness and chroma as the rules in
 //!   `assets/rule/theme.toml` allow (the same file the tests read).
 //!
@@ -89,11 +88,6 @@ fn chroma(c: u32) -> f64 {
     a.hypot(b)
 }
 
-fn hue(c: u32) -> f64 {
-    let [_, a, b] = oklab(c);
-    b.atan2(a).to_degrees().rem_euclid(360.0)
-}
-
 /// The sRGB colour, or None when it is out of gamut.
 fn oklch(lightness: f64, chroma: f64, hue: f64) -> Option<u32> {
     let (a, b) = (chroma * hue.to_radians().cos(), chroma * hue.to_radians().sin());
@@ -116,14 +110,12 @@ fn oklch(lightness: f64, chroma: f64, hue: f64) -> Option<u32> {
     Some(out)
 }
 
-fn hue_gap(a: f64, b: f64) -> f64 {
-    let d = (a - b).abs() % 360.0;
-    d.min(360.0 - d)
-}
-
 // ---- the rules, from assets/rule/theme.toml (the tests read the same file) ---------------------------------
 
-const KEYS: [&str; 18] = [
+/// How many colours a theme has.
+const ROLES: usize = 21;
+/// Their keys, as `roles` in `assets/rule/theme.toml` lists them.
+const KEYS: [&str; ROLES] = [
     "bg",
     "block",
     "open",
@@ -142,9 +134,12 @@ const KEYS: [&str; 18] = [
     "snake_body",
     "snake_tail",
     "food",
+    "mouse_coat",
+    "mouse_accent",
+    "mouse_tail",
 ];
 /// Placed after the colours they are measured against, so each rule is checked as soon as both ends are known.
-const ORDER: [&str; 18] = [
+const ORDER: [&str; ROLES] = [
     "bg",
     "block",
     "visiting_peak",
@@ -163,10 +158,14 @@ const ORDER: [&str; 18] = [
     "snake_body",
     "snake_tail",
     "food",
+    "mouse_coat",
+    "mouse_accent",
+    "mouse_tail",
 ];
 
 #[derive(Deserialize)]
 struct RulesFile {
+    roles: Vec<String>,
     large: Vec<String>,
     dark: Dark,
     light: Light,
@@ -214,7 +213,7 @@ struct Rules {
     either: Vec<(usize, usize, f64, f64)>,
     goals: Vec<Pair>,
     colour_blind: Vec<Pair>,
-    max_chroma: [f64; 18],
+    max_chroma: [f64; ROLES],
     dark: Dark,
     light: Light,
     open_block_ratio_max: f64,
@@ -237,6 +236,7 @@ impl Rules {
     fn load(root: &Path) -> Self {
         let text = std::fs::read_to_string(root.join("assets/rule/theme.toml")).expect("assets/rule/theme.toml");
         let f: RulesFile = toml::from_str(&text).expect("assets/rule/theme.toml parses");
+        assert_eq!(f.roles, KEYS, "`roles` in assets/rule/theme.toml and `KEYS` here name the same colours");
         let large: Vec<usize> = f.large.iter().map(|k| key(k)).collect();
         let pairs = |map: &BTreeMap<String, f64>, sep| {
             map.iter()
@@ -246,7 +246,7 @@ impl Rules {
                 })
                 .collect()
         };
-        let mut max_chroma = [f.chroma.marks_max; 18];
+        let mut max_chroma = [f.chroma.marks_max; ROLES];
         for &k in &large {
             max_chroma[k] = f.chroma.large_max;
         }
@@ -274,7 +274,7 @@ impl Rules {
     }
 
     /// The rules broken by the colours placed so far, without the margins or goals the search adds.
-    fn failures(&self, colours: &[Option<u32>; 18], light: bool) -> Vec<String> {
+    fn failures(&self, colours: &[Option<u32>; ROLES], light: bool) -> Vec<String> {
         let (mr, ma) = (1.0, 0.0);
         let mut out = Vec::new();
         let both = |a: usize, b: usize| Some((colours[a]?, colours[b]?));
@@ -353,7 +353,8 @@ impl Rules {
 
 // ---- the families ----------------------------------------------------------------------------------------------
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 enum Family {
     Night,
     Contrast,
@@ -365,45 +366,30 @@ enum Family {
 /// Target lightness of each colour, in `KEYS` order, by family. Marks share one lightness, apart from the ones
 /// whose rules pull them away from it (the newest cells, the heatmap's ends, mud and water, which tint the
 /// passages).
-fn lightness(family: Family) -> [f64; 18] {
+fn lightness(family: Family) -> [f64; ROLES] {
     //                 bg    block  open   visit  peak  path  source dest  trav  perim mud   water hlow  hhigh
-    //                 shead sbody  stail  food
+    //                 shead sbody  stail  food  coat  accent mtail
     match family {
         Family::Night => [
             0.09, 0.22, 0.645, 0.84, 1.0, 0.84, 0.84, 0.84, 0.41, 0.58, 0.55, 0.55, 0.52, 0.86, 0.78, 0.93, 0.80, 0.80,
+            0.95, 0.60, 0.68,
         ],
         Family::Contrast => [
             0.15, 0.25, 0.90, 0.70, 0.52, 0.52, 0.64, 0.72, 0.75, 0.70, 0.60, 0.60, 0.54, 0.92, 0.46, 0.60, 0.38, 0.50,
+            0.27, 0.86, 0.45,
         ],
         Family::Neon => [
             0.09, 0.22, 0.66, 0.82, 1.0, 0.88, 0.86, 0.80, 0.37, 0.88, 0.55, 0.55, 0.52, 0.86, 0.82, 0.95, 0.80, 0.84,
+            0.95, 0.60, 0.68,
         ],
         Family::Light => [
             0.86, 0.25, 0.97, 0.68, 0.46, 0.50, 0.54, 0.54, 0.81, 0.46, 0.68, 0.70, 0.88, 0.50, 0.44, 0.58, 0.36, 0.52,
+            0.30, 0.60, 0.42,
         ],
         Family::Single => [
             0.15, 0.25, 0.90, 0.68, 0.44, 0.34, 0.58, 0.26, 0.62, 0.69, 0.81, 0.58, 0.52, 0.97, 0.44, 0.62, 0.30, 0.50,
+            0.30, 0.88, 0.40,
         ],
-    }
-}
-
-/// Family, mark chroma, ground chroma.
-fn family(name: &str) -> (Family, f64, f64) {
-    match name {
-        "twilight-aurora" | "ocean-night" | "ember-night" => (Family::Night, 0.13, 0.045),
-        "parchment-night" => (Family::Night, 0.12, 0.025),
-        "fjord" => (Family::Night, 0.10, 0.045),
-        "safe-night" => (Family::Night, 0.13, 0.03),
-        "high-contrast" => (Family::Contrast, 0.15, 0.0),
-        "contrast-ember" => (Family::Contrast, 0.18, 0.0),
-        "contrast-neon" => (Family::Neon, 0.19, 0.0),
-        "ink-night" => (Family::Night, 0.10, 0.0),
-        "slate-ink" => (Family::Night, 0.10, 0.015),
-        "paper-day" => (Family::Light, 0.16, 0.012),
-        "linen-day" => (Family::Light, 0.17, 0.012),
-        "grayscale" => (Family::Single, 0.0, 0.0),
-        _ if name.ends_with("-biased") => (Family::Single, 0.14, 0.03),
-        _ => panic!("{name}: add it to `family` in tools/xtask/src/bin/theme-colours.rs"),
     }
 }
 
@@ -417,115 +403,72 @@ fn ground(k: usize) -> Option<f64> {
     }
 }
 
-fn load(path: &Path) -> [u32; 18] {
-    let text = std::fs::read_to_string(path).unwrap();
-    let mut old = [None; 18];
-    for line in text.lines() {
-        let Some((k, v)) = line.split_once('=') else { continue };
-        let Some(k) = k.trim().strip_prefix("color_") else { continue };
-        let Some(hex) = v.split('#').next().unwrap().trim().strip_prefix("0x") else {
-            continue;
-        };
-        if let Some(i) = KEYS.iter().position(|key| *key == k) {
-            old[i] = Some(u32::from_str_radix(hex, 16).unwrap());
-        }
-    }
-    if old[key("snake_tail")].is_none() {
-        old[key("snake_tail")] = old[key("snake_body")];
-    }
-    old.map(|c| c.unwrap_or_else(|| panic!("{}: a colour is missing", path.display())))
+/// What a theme sets out to look like, from `assets/rule/theme-input.toml`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Input {
+    category: String,
+    family: Family,
+    /// OKLCH chroma of the ground and of the marks, before each colour's own share of it.
+    ground_chroma: f64,
+    mark_chroma: f64,
+    /// The one hue of a single-hue theme.
+    single_hue: Option<f64>,
+    /// OKLCH hue by colour, in degrees; the ground takes that of `open`.
+    #[serde(default)]
+    hue: BTreeMap<String, f64>,
+    /// Lightness and chroma of the colours that part from their family's.
+    #[serde(default)]
+    lightness: BTreeMap<String, f64>,
+    #[serde(default)]
+    chroma: BTreeMap<String, f64>,
 }
 
-/// The two hues furthest from both the path and the passages: the snake takes one, the food the other, so they
-/// face each other across the wheel. Body and tail turn away from the food.
-fn snake_hues(old: &[u32; 18]) -> [f64; 4] {
-    let mut taken = vec![hue(old[key("path")]), hue(old[key("visiting")])];
-    if chroma(old[key("open")]) > 0.01 {
-        taken.push(hue(old[key("open")]));
+/// The inputs by theme id. A colour without a hue is reported by name.
+fn inputs(root: &Path) -> BTreeMap<String, Input> {
+    let text =
+        std::fs::read_to_string(root.join("assets/rule/theme-input.toml")).expect("assets/rule/theme-input.toml");
+    let inputs: BTreeMap<String, Input> = toml::from_str(&text).expect("assets/rule/theme-input.toml parses");
+    let mut missing = vec![];
+    for (name, input) in &inputs {
+        [&input.hue, &input.lightness, &input.chroma]
+            .iter()
+            .flat_map(|map| map.keys())
+            .for_each(|k| assert!(KEYS.contains(&k.as_str()), "{name}: no colour {k}"));
+        for (k, role) in KEYS.iter().enumerate() {
+            let own = if ground(k).is_some() { "open" } else { role };
+            if input.single_hue.is_none() && input.mark_chroma > 0.0 && !input.hue.contains_key(own) {
+                missing.push(format!("{name}: no hue for {own}"));
+            }
+        }
     }
-    let gap = |h: f64| taken.iter().map(|&t| hue_gap(h, t)).fold(f64::MAX, f64::min);
-    // The first of equals, as Python's max() keeps.
-    let best = |hues: &mut dyn Iterator<Item = f64>| {
-        hues.fold(None, |m: Option<f64>, h| match m {
-            Some(m) if gap(h) <= gap(m) => Some(m),
-            _ => Some(h),
-        })
-        .unwrap()
-    };
-    let wheel = || (0..360).step_by(5).map(f64::from);
-    let first = best(&mut wheel());
-    let second = best(&mut wheel().filter(|&h| hue_gap(h, first) >= 90.0));
-    // The snake takes the cooler of the two, for calm motion over warm food; ties go to the first.
-    let (head, food) = if hue_gap(second, 230.0) < hue_gap(first, 230.0) {
-        (second, first)
-    } else {
-        (first, second)
-    };
-    let turn = if hue_gap(head + 50.0, food) > hue_gap(head - 50.0, food) {
-        1.0
-    } else {
-        -1.0
-    };
-    [head, (head + turn * 50.0).rem_euclid(360.0), (head + turn * 95.0).rem_euclid(360.0), food]
+    missing.dedup();
+    assert!(missing.is_empty(), "assets/rule/theme-input.toml: {}", missing.join("; "));
+    inputs
 }
 
 /// Each colour's wanted lightness, chroma and hue.
-fn targets(name: &str, old: &[u32; 18]) -> (Family, [(f64, f64, f64); 18]) {
-    let (family, mark_c, ground_c) = family(name);
-    let lightness = lightness(family);
-    let mut hues = old.map(hue);
-    let snake = [key("snake_head"), key("snake_body"), key("snake_tail"), key("food")];
-    // Neutral ground: every large area takes the passages' hue.
-    for k in 0..18 {
-        if ground(k).is_some() {
-            hues[k] = hues[key("open")];
-        }
-    }
-    if family == Family::Single && name != "grayscale" {
-        let block = old[key("block")];
-        let theme_hue = if chroma(block) > 0.03 { hue(block) } else { hues[key("open")] };
-        hues = [theme_hue; 18];
-    } else {
-        for (k, h) in snake.into_iter().zip(snake_hues(old)) {
-            hues[k] = h;
-        }
-    }
-    if name == "safe-night" {
-        // Red-green safe: blue and orange snake, yellow food.
-        for (k, h) in snake.into_iter().zip([250.0, 215.0, 285.0, 85.0]) {
-            hues[k] = h;
-        }
-    }
-    // Cells a search has finished take a tint of the theme's search colour, so each theme's search looks its own.
-    let traversed = key("traversed");
-    if family != Family::Single {
-        hues[traversed] = hues[key("visiting")];
-    }
-    let mut out = [(0.0, 0.0, 0.0); 18];
-    for k in 0..18 {
-        let mut c = match (ground(k), KEYS[k]) {
-            (Some(share), _) => ground_c * share,
-            (_, "visiting_peak") => {
-                if matches!(family, Family::Night | Family::Neon) {
-                    0.0
-                } else {
-                    mark_c
-                }
-            }
-            // Ink keeps its grey ground for finished cells too; that grey is its own look.
-            (_, "traversed") if name == "ink-night" => 0.0,
-            (_, "traversed") => ground_c.max(mark_c * 0.55),
-            (_, "mud" | "water" | "heat_low" | "heat_high") => mark_c * 0.8,
-            (_, "snake_head" | "snake_tail") => (mark_c + 0.03).min(0.19),
-            (_, "snake_body") => mark_c * 0.5,
-            _ => mark_c,
+fn targets(input: &Input) -> [(f64, f64, f64); ROLES] {
+    let lightness = lightness(input.family);
+    std::array::from_fn(|k| {
+        let role = KEYS[k];
+        let share = match (ground(k), role) {
+            _ if input.mark_chroma == 0.0 => 0.0,
+            (Some(share), _) => input.ground_chroma * share,
+            (_, "visiting_peak") if matches!(input.family, Family::Night | Family::Neon) => 0.0,
+            (_, "traversed") => input.ground_chroma.max(input.mark_chroma * 0.55),
+            (_, "mud" | "water" | "heat_low" | "heat_high") => input.mark_chroma * 0.8,
+            (_, "snake_head" | "snake_tail") => (input.mark_chroma + 0.03).min(0.19),
+            (_, "snake_body") => input.mark_chroma * 0.5,
+            _ => input.mark_chroma,
         };
-        if family == Family::Single && ground(k).is_none() {
-            c = chroma(old[k]); // single-hue themes tell their marks apart by lightness and chroma, as before
-        }
-        out[k] = (lightness[k], c, hues[k]);
-    }
-    (family, out)
+        let hue = input.hue.get(if ground(k).is_some() { "open" } else { role });
+        (
+            input.lightness.get(role).copied().unwrap_or(lightness[k]),
+            input.chroma.get(role).copied().unwrap_or(share),
+            input.single_hue.or(hue.copied()).unwrap_or(0.0),
+        )
+    })
 }
 
 /// Python's `round(x, 3)`, near enough for steps of 0.005.
@@ -672,7 +615,7 @@ fn strict_checks(rules: &Rules, light: bool) -> Vec<Check> {
 /// The luminances `k` may take beside the colours already placed, as a union of ranges, from the rules that
 /// depend on luminance alone. Empty when no colour of any hue can be placed. Widened by a hair, so a range that
 /// is really empty is never reported as open, and an open one never as empty.
-fn luminance_room(checks: &[Check], k: usize, placed: &[Option<Measure>; 18]) -> (Vec<(f64, f64)>, Vec<String>) {
+fn luminance_room(checks: &[Check], k: usize, placed: &[Option<Measure>; ROLES]) -> (Vec<(f64, f64)>, Vec<String>) {
     const HAIR: f64 = 1e-9;
     let mut room = vec![(0.0, 1.0)];
     let mut why = Vec::new();
@@ -731,7 +674,7 @@ fn luminance_room(checks: &[Check], k: usize, placed: &[Option<Measure>; 18]) ->
 /// The colour for `k` nearest its target that keeps every rule with the colours already placed.
 fn place(
     checks: &[Check],
-    placed: &[Option<Measure>; 18],
+    placed: &[Option<Measure>; ROLES],
     k: usize,
     want: (f64, f64, f64),
     family: Family,
@@ -799,8 +742,8 @@ fn place(
 }
 
 /// The theme's colours in the order they were placed, and what to tell the user.
-fn solve(rules: &Rules, name: &str, old: &[u32; 18]) -> (Vec<(usize, u32)>, Vec<String>) {
-    let (family, want) = targets(name, old);
+fn solve(rules: &Rules, name: &str, input: &Input) -> (Vec<(usize, u32)>, Vec<String>) {
+    let (family, want) = (input.family, targets(input));
     let checks = strict_checks(rules, family == Family::Light);
     let mut order: Vec<usize> = ORDER.iter().map(|k| key(k)).collect();
     if family == Family::Single {
@@ -815,28 +758,26 @@ fn solve(rules: &Rules, name: &str, old: &[u32; 18]) -> (Vec<(usize, u32)>, Vec<
         let last = ["snake_body", "snake_tail"].map(key);
         order = order.into_iter().filter(|k| !last.contains(k)).chain(last).collect();
     }
-    let mut placed = [None; 18];
+    let mut placed = [None; ROLES];
     let mut out = Vec::new();
     let mut notes = Vec::new();
     let mut stuck = false;
     for k in order {
         // Rules on luminance alone can rule out every colour before any is tried.
         let (room, why) = luminance_room(&checks, k, &placed);
-        let colour = if room.is_empty() {
-            notes.push(format!("  {name}: no {} meets the rules; kept the old one", KEYS[k]));
-            if !stuck {
+        let colour = (!room.is_empty())
+            .then(|| {
+                place(&checks, &placed, k, want[k], family, true)
+                    .or_else(|| place(&checks, &placed, k, want[k], family, false))
+            })
+            .flatten();
+        let Some(colour) = colour else {
+            notes.push(format!("  {name}: no {} meets the rules", KEYS[k]));
+            if room.is_empty() && !stuck {
                 notes.push(format!("    no luminance fits: {}", why.join("; ")));
             }
             stuck = true;
-            old[k]
-        } else {
-            place(&checks, &placed, k, want[k], family, true)
-                .or_else(|| place(&checks, &placed, k, want[k], family, false))
-                .unwrap_or_else(|| {
-                    notes.push(format!("  {name}: no {} meets the rules; kept the old one", KEYS[k]));
-                    stuck = true;
-                    old[k]
-                })
+            continue;
         };
         placed[k] = Some(Measure::of(colour));
         out.push((k, colour));
@@ -844,26 +785,14 @@ fn solve(rules: &Rules, name: &str, old: &[u32; 18]) -> (Vec<(usize, u32)>, Vec<
     (out, notes)
 }
 
-fn write(path: &Path, colours: &[(usize, u32)]) {
-    let mut lines: Vec<String> = std::fs::read_to_string(path).unwrap().lines().map(String::from).collect();
-    let find = |lines: &[String], k: &str| {
-        lines.iter().position(|line| {
-            line.strip_prefix(&format!("color_{k}"))
-                .is_some_and(|rest| rest.trim_start().starts_with('='))
-        })
-    };
-    for &(k, v) in colours {
-        let line = format!("color_{} = 0x{v:06x}", KEYS[k]);
-        match find(&lines, KEYS[k]) {
-            Some(i) => lines[i] = line,
-            None if KEYS[k] == "snake_tail" => {
-                let i = find(&lines, "snake_body").expect("snake_body");
-                lines.insert(i + 1, line);
-            }
-            None => panic!("{}: no color_{}", path.display(), KEYS[k]),
-        }
+/// The theme file with these colours.
+fn file(name: &str, category: &str, colours: &[u32; ROLES]) -> String {
+    let mut text =
+        format!("[metadata]\nname = \"{}\"\ncategory = \"{category}\"\n\n[colors]\n", name.replace('-', "_"));
+    for (key, colour) in KEYS.iter().zip(colours) {
+        text.push_str(&format!("color_{key} = 0x{colour:06x}\n"));
     }
-    std::fs::write(path, lines.join("\n") + "\n").unwrap();
+    text
 }
 
 /// The most the heatmap's steps may differ, largest over smallest in OKLab, before `cargo colours` says so.
@@ -893,32 +822,33 @@ fn main() {
     // The xtask package sits in tools/xtask/ of the repository.
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let rules = Rules::load(&root);
-    let themes = root.join("assets/theme");
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&themes).unwrap().map(|e| e.unwrap().path()).collect();
-    files.retain(|path| path.extension().is_some_and(|e| e == "toml"));
-    files.retain(|path| only.is_empty() || only.iter().any(|o| **o == *path.file_stem().unwrap().to_string_lossy()));
-    files.sort();
+    let inputs = inputs(&root);
+    if let Some(unknown) = only.iter().find(|name| !inputs.contains_key(**name)) {
+        eprintln!("assets/rule/theme-input.toml has no {unknown}");
+        std::process::exit(1);
+    }
+    let wanted: Vec<(&String, &Input)> = inputs
+        .iter()
+        .filter(|(name, _)| only.is_empty() || only.contains(name))
+        .collect();
     // Each theme on its own thread; the results print in file order.
     #[expect(clippy::needless_collect, reason = "every thread starts before the first is waited for")]
     let results: Vec<_> = std::thread::scope(|scope| {
-        let handles: Vec<_> = files
+        let handles: Vec<_> = wanted
             .iter()
-            .map(|path| {
+            .map(|&(name, input)| {
                 let rules = &rules;
-                scope.spawn(move || {
-                    let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-                    let (placed, notes) = solve(rules, &name, &load(path));
-                    (name, placed, notes)
-                })
+                scope.spawn(move || solve(rules, name, input))
             })
             .collect();
         handles.into_iter().map(|h| h.join().unwrap()).collect()
     });
-    for (path, (name, placed, notes)) in files.iter().zip(results) {
+    let mut done = vec![];
+    for (&(name, input), (placed, notes)) in wanted.iter().zip(results) {
         for note in notes {
             eprintln!("{note}");
         }
-        let mut colours = [None; 18];
+        let mut colours = [None; ROLES];
         for &(k, c) in &placed {
             colours[k] = Some(c);
         }
@@ -940,7 +870,10 @@ fn main() {
                 }
             }
         }
-        let broken = rules.failures(&colours, family(&name).0 == Family::Light);
+        let broken = rules.failures(&colours, input.family == Family::Light);
+        if broken.is_empty() && placed.len() == ROLES {
+            done.push((name, file(name, &input.category, &colours.map(Option::unwrap_or_default))));
+        }
         let list: Vec<String> = placed.iter().map(|&(k, v)| format!("{}={v:06x}", KEYS[k])).collect();
         let broken = if broken.is_empty() {
             String::new()
@@ -948,8 +881,14 @@ fn main() {
             format!("  BROKEN {broken:?}")
         };
         println!("{name:16} {}{broken}", list.join(" "));
-        if save {
-            write(path, &placed);
+    }
+    if done.len() < wanted.len() {
+        eprintln!("nothing written: {} of {} themes meet the rules", done.len(), wanted.len());
+        std::process::exit(1);
+    }
+    if save {
+        for (name, text) in done {
+            std::fs::write(root.join("assets/theme").join(format!("{name}.toml")), text).expect("the theme is written");
         }
     }
 }

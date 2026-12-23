@@ -879,6 +879,12 @@ fixed! {
     colour_snake_tail_about,
     colour_food,
     colour_food_about,
+    colour_mouse_coat,
+    colour_mouse_coat_about,
+    colour_mouse_accent,
+    colour_mouse_accent_about,
+    colour_mouse_tail,
+    colour_mouse_tail_about,
 }
 
 // ── Maze codes ───────────────────────────────────────────────────────────────────────────────────

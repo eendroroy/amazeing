@@ -1,0 +1,611 @@
+# What each built-in theme sets out to look like. Edit by hand, then `cargo colours` shows the colours it gives and
+# `cargo colours --write` writes them to `assets/theme/`, which is never read back.
+#
+# category       the theme's group in the menu
+# family         the lightness its colours start from: night, contrast, neon, light or single (see `lightness` in
+#                `tools/xtask/src/bin/theme-colours.rs`)
+# ground_chroma  how colourful the background, walls and passages are, in OKLCH: 0 is grey
+# mark_chroma    how colourful the colours on them are
+# single_hue     the one hue of a single-hue theme, in degrees of OKLCH: 30 red, 60 orange, 90 yellow, 145 green,
+#                195 cyan, 260 blue, 300 purple, 350 pink
+# hue            the hue of each colour; the background, walls and perimeter take that of `open`
+# lightness      0 black to 1 white, and
+# chroma         for colours that part from their family's
+#
+# Keys are those of `roles` in `theme.toml`. The rules there may move a colour from what is asked here.
+
+[twilight-aurora]
+category = "night"
+family = "night"
+ground_chroma = 0.045
+mark_chroma = 0.13
+
+[twilight-aurora.hue]
+open = 250
+visiting = 326
+visiting_peak = 0
+traversed = 326
+path = 69
+source = 145
+destination = 215
+mud = 66
+water = 250
+heat_low = 300
+heat_high = 170
+snake_head = 160
+snake_body = 209
+snake_tail = 255
+food = 16
+mouse_coat = 90
+mouse_accent = 10
+mouse_tail = 30
+
+[twilight-aurora.lightness]
+mouse_accent = 0.6
+mouse_tail = 0.66
+
+[twilight-aurora.chroma]
+mouse_coat = 0.035
+mouse_accent = 0.13
+mouse_tail = 0.15
+
+[ocean-night]
+category = "night"
+family = "night"
+ground_chroma = 0.045
+mark_chroma = 0.13
+
+[ocean-night.hue]
+open = 200
+visiting = 165
+visiting_peak = 0
+traversed = 165
+path = 36
+source = 181
+destination = 74
+mud = 66
+water = 250
+heat_low = 239
+heat_high = 190
+snake_head = 315
+snake_body = 251
+snake_tail = 205
+food = 100
+mouse_coat = 85
+mouse_accent = 30
+mouse_tail = 40
+
+[ocean-night.chroma]
+mouse_coat = 0.03
+
+[ember-night]
+category = "night"
+family = "night"
+ground_chroma = 0.045
+mark_chroma = 0.13
+
+[ember-night.hue]
+open = 112
+visiting = 75
+visiting_peak = 0
+traversed = 75
+path = 116
+source = 149
+destination = 315
+mud = 66
+water = 250
+heat_low = 15
+heat_high = 85
+snake_head = 265
+snake_body = 315
+snake_tail = 0
+food = 175
+mouse_coat = 250
+mouse_accent = 330
+mouse_tail = 330
+
+[ember-night.lightness]
+mouse_accent = 0.45
+mouse_tail = 0.55
+
+[ember-night.chroma]
+mouse_coat = 0.015
+mouse_accent = 0.12
+mouse_tail = 0.12
+
+[parchment-night]
+category = "night"
+family = "night"
+ground_chroma = 0.025
+mark_chroma = 0.12
+
+[parchment-night.hue]
+open = 85
+visiting = 110
+visiting_peak = 0
+traversed = 110
+path = 166
+source = 276
+destination = 76
+mud = 57
+water = 241
+heat_low = 119
+heat_high = 50
+snake_head = 310
+snake_body = 255
+snake_tail = 215
+food = 35
+mouse_coat = 220
+mouse_accent = 300
+mouse_tail = 300
+
+[parchment-night.chroma]
+mouse_coat = 0.03
+
+[fjord]
+category = "night"
+family = "night"
+ground_chroma = 0.045
+mark_chroma = 0.1
+
+[fjord.hue]
+open = 260
+visiting = 215
+visiting_peak = 0
+traversed = 215
+path = 355
+source = 332
+destination = 83
+mud = 64
+water = 254
+heat_low = 180
+heat_high = 40
+snake_head = 279
+snake_body = 250
+snake_tail = 205
+food = 100
+mouse_coat = 80
+mouse_accent = 20
+mouse_tail = 30
+
+[fjord.chroma]
+mouse_coat = 0.03
+
+[safe-night]
+category = "night"
+family = "night"
+ground_chroma = 0.03
+mark_chroma = 0.13
+
+[safe-night.hue]
+open = 240
+visiting = 265
+visiting_peak = 0
+traversed = 265
+path = 185
+source = 190
+destination = 100
+mud = 66
+water = 250
+heat_low = 259
+heat_high = 74
+snake_head = 255
+snake_body = 215
+snake_tail = 304
+food = 85
+mouse_coat = 85
+mouse_accent = 265
+mouse_tail = 265
+
+[safe-night.lightness]
+mouse_coat = 0.86
+mouse_accent = 0.26
+mouse_tail = 0.3
+
+[safe-night.chroma]
+mouse_coat = 0.13
+mouse_accent = 0.06
+mouse_tail = 0.08
+
+[grayscale]
+category = "single_hue"
+family = "single"
+ground_chroma = 0
+mark_chroma = 0
+
+[red-biased]
+category = "single_hue"
+family = "single"
+ground_chroma = 0.03
+mark_chroma = 0.14
+single_hue = 33
+
+[red-biased.chroma]
+visiting = 0.139
+visiting_peak = 0.12
+traversed = 0.06
+path = 0.134
+source = 0.031
+destination = 0.068
+mud = 0.066
+water = 0.104
+heat_low = 0.119
+heat_high = 0.016
+snake_head = 0.019
+snake_body = 0.18
+snake_tail = 0.075
+food = 0.18
+mouse_coat = 0.02
+mouse_accent = 0.05
+mouse_tail = 0.06
+
+[green-biased]
+category = "single_hue"
+family = "single"
+ground_chroma = 0.03
+mark_chroma = 0.14
+single_hue = 144
+
+[green-biased.chroma]
+visiting = 0.14
+visiting_peak = 0.12
+traversed = 0.061
+path = 0.109
+source = 0.019
+destination = 0.076
+mud = 0.166
+water = 0.161
+heat_low = 0.12
+heat_high = 0.11
+snake_head = 0.13
+snake_body = 0.08
+snake_tail = 0.024
+food = 0.129
+mouse_coat = 0.02
+mouse_accent = 0.05
+mouse_tail = 0.06
+
+[blue-biased]
+category = "single_hue"
+family = "single"
+ground_chroma = 0.03
+mark_chroma = 0.14
+single_hue = 258
+
+[blue-biased.chroma]
+visiting = 0.139
+visiting_peak = 0.12
+traversed = 0.059
+path = 0.129
+source = 0.057
+destination = 0.056
+mud = 0.056
+water = 0.137
+heat_low = 0.119
+heat_high = 0.014
+snake_head = 0.02
+snake_body = 0.179
+snake_tail = 0.079
+food = 0.18
+mouse_coat = 0.02
+mouse_accent = 0.05
+mouse_tail = 0.06
+
+[yellow-biased]
+category = "single_hue"
+family = "single"
+ground_chroma = 0.03
+mark_chroma = 0.14
+single_hue = 96
+
+[yellow-biased.chroma]
+visiting = 0.14
+visiting_peak = 0.104
+traversed = 0.059
+path = 0.07
+source = 0.045
+destination = 0.047
+mud = 0.073
+water = 0.089
+heat_low = 0.108
+heat_high = 0.067
+snake_head = 0.092
+snake_body = 0.079
+snake_tail = 0.003
+food = 0.113
+mouse_coat = 0.02
+mouse_accent = 0.05
+mouse_tail = 0.06
+
+[cyan-biased]
+category = "single_hue"
+family = "single"
+ground_chroma = 0.03
+mark_chroma = 0.14
+single_hue = 197
+
+[cyan-biased.chroma]
+visiting = 0.112
+visiting_peak = 0.085
+traversed = 0.061
+path = 0.058
+source = 0.004
+destination = 0.037
+mud = 0.092
+water = 0.092
+heat_low = 0.088
+heat_high = 0.064
+snake_head = 0.075
+snake_body = 0.08
+snake_tail = 0.08
+food = 0.021
+mouse_coat = 0.02
+mouse_accent = 0.05
+mouse_tail = 0.06
+
+[purple-biased]
+category = "single_hue"
+family = "single"
+ground_chroma = 0.03
+mark_chroma = 0.14
+single_hue = 303
+
+[purple-biased.chroma]
+visiting = 0.139
+visiting_peak = 0.121
+traversed = 0.061
+path = 0.14
+source = 0.056
+destination = 0.079
+mud = 0.06
+water = 0.197
+heat_low = 0.12
+heat_high = 0.016
+snake_head = 0.179
+snake_body = 0.16
+snake_tail = 0.034
+food = 0.019
+mouse_coat = 0.02
+mouse_accent = 0.05
+mouse_tail = 0.06
+
+[pink-biased]
+category = "single_hue"
+family = "single"
+ground_chroma = 0.03
+mark_chroma = 0.14
+single_hue = 345
+
+[pink-biased.chroma]
+visiting = 0.139
+visiting_peak = 0.088
+traversed = 0.061
+path = 0.14
+source = 0.004
+destination = 0.072
+mud = 0.197
+water = 0.061
+heat_low = 0.121
+heat_high = 0.017
+snake_head = 0.02
+snake_body = 0.18
+snake_tail = 0.078
+food = 0.18
+mouse_coat = 0.02
+mouse_accent = 0.05
+mouse_tail = 0.06
+
+[high-contrast]
+category = "high_contrast"
+family = "contrast"
+ground_chroma = 0
+mark_chroma = 0.15
+
+[high-contrast.hue]
+open = 0
+visiting = 210
+visiting_peak = 330
+traversed = 210
+path = 260
+source = 135
+destination = 84
+mud = 65
+water = 245
+heat_low = 300
+heat_high = 100
+snake_head = 145
+snake_body = 195
+snake_tail = 240
+food = 55
+mouse_coat = 270
+mouse_accent = 100
+mouse_tail = 300
+
+[high-contrast.lightness]
+mouse_accent = 0.9
+
+[high-contrast.chroma]
+mouse_coat = 0.06
+mouse_accent = 0.17
+mouse_tail = 0.12
+
+[contrast-ember]
+category = "high_contrast"
+family = "contrast"
+ground_chroma = 0
+mark_chroma = 0.18
+
+[contrast-ember.hue]
+open = 0
+visiting = 140
+visiting_peak = 200
+traversed = 140
+path = 34
+source = 165
+destination = 85
+mud = 56
+water = 242
+heat_low = 150
+heat_high = 22
+snake_head = 265
+snake_body = 215
+snake_tail = 150
+food = 85
+mouse_coat = 265
+mouse_accent = 60
+mouse_tail = 300
+
+[contrast-ember.chroma]
+mouse_coat = 0.03
+
+[contrast-neon]
+category = "high_contrast"
+family = "neon"
+ground_chroma = 0
+mark_chroma = 0.19
+
+[contrast-neon.hue]
+open = 0
+visiting = 140
+visiting_peak = 0
+traversed = 140
+path = 105
+source = 112
+destination = 330
+mud = 49
+water = 260
+heat_low = 199
+heat_high = 289
+snake_head = 320
+snake_body = 252
+snake_tail = 205
+food = 30
+mouse_coat = 100
+mouse_accent = 350
+mouse_tail = 330
+
+[contrast-neon.chroma]
+mouse_coat = 0.03
+
+[ink-night]
+category = "e_ink"
+family = "night"
+ground_chroma = 0
+mark_chroma = 0.1
+
+[ink-night.hue]
+open = 0
+visiting = 290
+visiting_peak = 0
+traversed = 290
+path = 96
+source = 137
+destination = 19
+mud = 67
+water = 243
+heat_low = 100
+heat_high = 329
+snake_head = 195
+snake_body = 145
+snake_tail = 100
+food = 15
+mouse_coat = 85
+mouse_accent = 20
+mouse_tail = 30
+
+[ink-night.chroma]
+traversed = 0
+mouse_coat = 0.03
+
+[slate-ink]
+category = "e_ink"
+family = "night"
+ground_chroma = 0.015
+mark_chroma = 0.1
+
+[slate-ink.hue]
+open = 258
+visiting = 10
+visiting_peak = 0
+traversed = 10
+path = 224
+source = 150
+destination = 41
+mud = 64
+water = 243
+heat_low = 39
+heat_high = 251
+snake_head = 315
+snake_body = 266
+snake_tail = 220
+food = 115
+mouse_coat = 85
+mouse_accent = 15
+mouse_tail = 30
+
+[slate-ink.chroma]
+mouse_coat = 0.03
+
+[paper-day]
+category = "light"
+family = "light"
+ground_chroma = 0.012
+mark_chroma = 0.16
+
+[paper-day.hue]
+open = 92
+visiting = 187
+visiting_peak = 350
+traversed = 187
+path = 290
+source = 138
+destination = 254
+mud = 76
+water = 240
+heat_low = 85
+heat_high = 295
+snake_head = 245
+snake_body = 191
+snake_tail = 145
+food = 10
+mouse_coat = 260
+mouse_accent = 50
+mouse_tail = 40
+
+[paper-day.lightness]
+mouse_accent = 0.62
+mouse_tail = 0.5
+
+[paper-day.chroma]
+mouse_coat = 0.02
+mouse_accent = 0.11
+mouse_tail = 0.12
+
+[linen-day]
+category = "light"
+family = "light"
+ground_chroma = 0.012
+mark_chroma = 0.17
+
+[linen-day.hue]
+open = 248
+visiting = 54
+visiting_peak = 4
+traversed = 54
+path = 145
+source = 145
+destination = 293
+mud = 73
+water = 247
+heat_low = 150
+heat_high = 20
+snake_head = 195
+snake_body = 145
+snake_tail = 100
+food = 330
+mouse_coat = 265
+mouse_accent = 30
+mouse_tail = 25
+
+[linen-day.chroma]
+mouse_coat = 0.03

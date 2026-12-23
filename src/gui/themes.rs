@@ -64,7 +64,7 @@ pub(super) fn bundled(name: &str) -> Option<ColorScheme> {
 }
 
 /// Every colour of `scheme`, with its name and what it paints, in the order the colours window lists them.
-pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str); 18] {
+pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str); 21] {
     [
         (scheme.color_bg, text::colour_background(), text::colour_background_about()),
         (scheme.color_open, text::colour_open(), text::colour_open_about()),
@@ -84,6 +84,9 @@ pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str);
         (scheme.color_snake_body, text::colour_snake_body(), text::colour_snake_body_about()),
         (scheme.color_snake_tail, text::colour_snake_tail(), text::colour_snake_tail_about()),
         (scheme.color_food, text::colour_food(), text::colour_food_about()),
+        (scheme.color_mouse_coat, text::colour_mouse_coat(), text::colour_mouse_coat_about()),
+        (scheme.color_mouse_accent, text::colour_mouse_accent(), text::colour_mouse_accent_about()),
+        (scheme.color_mouse_tail, text::colour_mouse_tail(), text::colour_mouse_tail_about()),
     ]
 }
 
@@ -154,6 +157,7 @@ pub(super) mod rules {
     /// Pairs are keyed `"a/b"` (contrast ratio) or `"a~b"` (OKLab distance).
     #[derive(serde::Deserialize)]
     struct Rules {
+        roles: Vec<String>,
         large: Vec<String>,
         dark: Dark,
         light: Light,
@@ -187,34 +191,15 @@ pub(super) mod rules {
         toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
     }
 
-    /// Every colour key of a scheme, without `color_`, with its colour.
-    fn keyed(s: &ColorScheme) -> [(&'static str, u32); 18] {
-        [
-            ("bg", s.color_bg),
-            ("block", s.color_block),
-            ("open", s.color_open),
-            ("visiting", s.color_visiting),
-            ("visiting_peak", s.color_visiting_peak),
-            ("path", s.color_path),
-            ("source", s.color_source),
-            ("destination", s.color_destination),
-            ("traversed", s.color_traversed),
-            ("perimeter", s.color_perimeter),
-            ("mud", s.color_mud),
-            ("water", s.color_water),
-            ("heat_low", s.color_heat_low),
-            ("heat_high", s.color_heat_high),
-            ("snake_head", s.color_snake_head),
-            ("snake_body", s.color_snake_body),
-            ("snake_tail", s.color_snake_tail),
-            ("food", s.color_food),
-        ]
-    }
-
     /// Every maze colour rule of `assets/rule/theme.toml`, measured on `s`.
     pub(in crate::gui) fn maze_checks(s: &ColorScheme) -> Vec<Check> {
         let r = rules();
-        let colours = keyed(s);
+        let colours = s.keyed();
+        let mut keys: Vec<&str> = colours.iter().map(|(key, _)| *key).collect();
+        let mut roles: Vec<&str> = r.roles.iter().map(String::as_str).collect();
+        keys.sort_unstable();
+        roles.sort_unstable();
+        assert_eq!(keys, roles, "`roles` in assets/rule/theme.toml lists every colour once");
         let c = |key: &str| {
             colours
                 .iter()
@@ -284,6 +269,20 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), roles.len());
         assert!(roles.iter().all(|(_, _, what)| what.ends_with('.')));
+    }
+
+    #[test]
+    fn every_bundled_theme_has_an_input_with_its_category() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/rule/theme-input.toml");
+        let inputs: toml::Table = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for (name, scheme) in all() {
+            let category = inputs
+                .get(*name)
+                .and_then(|input| input.get("category"))
+                .and_then(toml::Value::as_str);
+            assert_eq!(category, Some(scheme.category().key()), "{name}");
+        }
+        assert_eq!(inputs.len(), all().len(), "no input without its theme");
     }
 
     #[test]

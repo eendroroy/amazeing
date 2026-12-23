@@ -207,13 +207,13 @@ impl Scene<'_> {
     /// A mouse from above, looking `toward`: a tail, two round ears, a nose and eyes on a body of radius `r`.
     fn mouse_parts(&self, front: Pos2, toward: Vec2, r: f32) -> Parts {
         let (ahead, side) = (toward.normalized(), toward.normalized().rot90());
-        let coat = color(self.scheme.color_snake_head);
-        let pink = color(self.scheme.color_snake_body);
+        let coat = color(self.scheme.color_mouse_coat);
+        let pink = color(self.scheme.color_mouse_accent);
         let tail = [front - ahead * r * 0.6, front - ahead * r * 1.9];
         // Narrowing to the nose.
         let shoulders = [front + side * r * 0.72, front - side * r * 0.72, front + ahead * r * 1.25];
         let mut parts = vec![
-            (Part::Tail, Shape::line_segment(tail, Stroke::new(r * 0.16, pink))),
+            (Part::Tail, Shape::line_segment(tail, Stroke::new(r * 0.16, color(self.scheme.color_mouse_tail)))),
             (Part::Coat, Shape::circle_filled(front - ahead * r * 0.1, r * 0.75, coat)),
             (Part::Coat, Shape::convex_polygon(shoulders.to_vec(), coat, Stroke::NONE)),
             (Part::Accent, Shape::circle_filled(front + ahead * r * 1.2, r * 0.15, pink)),

@@ -473,6 +473,12 @@ colour_snake_tail = "Snake tail"
 colour_snake_tail_about = "The end of the snake; the body fades into this colour."
 colour_food = "Food"
 colour_food_about = "Food dropped for the snake."
+colour_mouse_coat = "Mouse coat"
+colour_mouse_coat_about = "The mouse's body and ears."
+colour_mouse_accent = "Mouse ears and nose"
+colour_mouse_accent_about = "The insides of the mouse's ears, and its nose."
+colour_mouse_tail = "Mouse tail"
+colour_mouse_tail_about = "The mouse's tail, and the trail it leaves."
 
 # Maze codes
 code_show_hint = "Show the code that makes this maze again, or type another"

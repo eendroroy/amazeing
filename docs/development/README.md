@@ -264,9 +264,11 @@ and check that both give the same result, so a new row is covered at once.
    `[theme_names]` in every `assets/language/*.toml`.
 3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](../reference/themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
-4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/assets/themes/<name_key>.svg`, and
+4. Give it a section in `assets/rule/theme-input.toml` with its category, family and hues. A test checks that each
+   built-in theme has one; `cargo colours NAME` shows the colours it leads to.
+5. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/assets/themes/<name_key>.svg`, and
    add the picture and a row for the theme to [Themes](../reference/themes.md#built-in-themes).
-5. Draw its [app icons](#the-app-icon): `UPDATE_ICONS=1 cargo test --lib icon_pictures_are_up_to_date`.
+6. Draw its [app icons](#the-app-icon): `UPDATE_ICONS=1 cargo test --lib icon_pictures_are_up_to_date`.
 
 ## The app icon
 

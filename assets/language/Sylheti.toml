@@ -476,6 +476,12 @@ colour_snake_tail = "হাপর লেজ"
 colour_snake_tail_about = "হাপর হেষ মাথা; গাও আস্তে আস্তে ই রঙো মিশি যায়।"
 colour_food = "খানি"
 colour_food_about = "হাপর লাগি রাখা খানি।"
+colour_mouse_coat = "উন্দুরর গাও"
+colour_mouse_coat_about = "উন্দুরর শরীল আর কান।"
+colour_mouse_accent = "উন্দুরর কান আর নাক"
+colour_mouse_accent_about = "উন্দুরর কানর ভিতর, আর নাক।"
+colour_mouse_tail = "উন্দুরর লেজ"
+colour_mouse_tail_about = "উন্দুরর লেজ, আর তার থইয়া যাওয়া দাগ।"
 
 # Maze codes
 code_show_hint = "ই গোলকধাঁধা আরবার বানানির কোড দেখাইন, বা আরেকটা লেখইন"

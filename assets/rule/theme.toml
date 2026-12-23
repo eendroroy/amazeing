@@ -4,12 +4,18 @@
 # `cargo colours` (`tools/xtask/src/bin/theme-colours.rs`). After a change: `cargo colours` shows which themes
 # break, `cargo colours --write` rebuilds them, then `cargo test -q theme`.
 #
-# Keys are theme colours without `color_`: bg block open traversed perimeter visiting visiting_peak path source
-# destination mud water heat_low heat_high snake_head snake_body snake_tail food.
+# What each theme sets out to look like is in `theme-input.toml`. Keys are theme colours without `color_`, as in `roles`.
 #
 #   "a/b" = 2.0          contrast ratio of a against b, at least 2.0 (1 = same, 21 = black on white)
 #   "a~b" = 0.1          a and b at least 0.1 apart in OKLab (0.1 clear, 0.2 strong)
 #   "a/b" = [2.0, 0.2]   ratio at least 2.0, or failing that, at least 0.2 apart
+
+# Every colour a theme file holds, in its order.
+roles = [
+    "bg", "block", "open", "visiting", "visiting_peak", "path", "source", "destination", "traversed", "perimeter", "mud",
+    "water", "heat_low", "heat_high", "snake_head", "snake_body", "snake_tail", "food", "mouse_coat", "mouse_accent",
+    "mouse_tail",
+]
 
 # Large areas: they fill most of the picture, so they stay calm.
 large = ["bg", "open", "block", "traversed", "perimeter"]

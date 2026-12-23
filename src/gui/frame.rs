@@ -465,7 +465,11 @@ impl App {
             time,
             motion,
             accent: look::accent(&self.style.scheme),
-            trail: self.tab.has_walker().then(|| canvas::color(self.style.scheme.color_snake_body)),
+            trail: match self.tab {
+                Tab::Snake => Some(canvas::color(self.style.scheme.color_snake_body)),
+                Tab::Mouse => Some(canvas::color(self.style.scheme.color_mouse_tail)),
+                _ => None,
+            },
             background: canvas::color(self.style.scheme.color_bg),
             finale,
             fade,

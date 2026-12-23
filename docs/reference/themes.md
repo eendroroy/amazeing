@@ -22,7 +22,7 @@ same file format loads custom themes.
 ## Built-in themes
 
 Each picture is a mock that shows every colour a theme sets, on the library maze `small-square-loops-31x31`:
-the route found (**Solved**), a search stopped part way, with visited cells, the frontier and its newest cells
+the route found, with a mouse on it (**Solved**), a search stopped part way, with visited cells, the frontier and its newest cells
 (**Searching**), the heatmap's gradient, here by distance from the start (**Heatmap**), and a snake on its way
 along the route to food, with two more pieces out of its reach (**Snake**), drawn as the app draws a moving snake.
 Mud and water are scattered over the maze, the route too; where a mark lies on them, their colour shows through it,
@@ -170,7 +170,7 @@ color_block = 0x101d2a
 
 ## Colour keys
 
-Values are RGB numbers written as hex, for example `0xc3bbaa`. A scheme file needs the first ten keys; the last seven
+Values are RGB numbers written as hex, for example `0xc3bbaa`. A scheme file needs the first ten keys; the others
 are optional.
 
 | Key | Colours | Required |
@@ -189,10 +189,13 @@ are optional.
 | `color_water` | Water cells, and a little of every mark on them | no (`0x2f6fb0`) |
 | `color_heat_low` | Low end of the heatmap gradient | no (`0x4b2e83`) |
 | `color_heat_high` | High end of the heatmap gradient | no (`0x4fd1a5`) |
-| `color_snake_head` | The snake's head on the Snake tab, and the mouse on the Mouse tab | no (`0x3cd895`) |
+| `color_snake_head` | The snake's head on the Snake tab | no (`0x3cd895`) |
 | `color_snake_body` | The snake just behind its head; the body fades from it to the tail colour | no (`0xb4f3fe`) |
 | `color_snake_tail` | The end of the snake's tail | no (`0x0560ba`) |
-| `color_food` | Food dropped for the snake; faded when out of reach | no (`0xffa6ad`) |
+| `color_food` | Food dropped for the snake; faded when out of reach | no (`0xf6c2c4`) |
+| `color_mouse_coat` | The mouse's body and ears on the Mouse tab | no (`color_snake_head`) |
+| `color_mouse_accent` | The insides of the mouse's ears, and its nose | no (`color_snake_body`) |
+| `color_mouse_tail` | The mouse's tail, and the **Trail** effect behind it | no (`color_snake_body`) |
 
 This is `parchment-night.toml`:
 
@@ -310,10 +313,10 @@ Past these rules, every bundled theme's colours come from one formula, worked ou
 - Large areas (background, walls, passages, visited cells, edge) are near-neutral, tinted with the theme's own hue,
   so the coloured marks on them stand out.
 - The marks of a family of themes share one lightness and one chroma and differ by hue, so they read as one set.
-  Each theme keeps the hues it is known by: its path, its start and goal, its search, mud and water.
-- The snake and the food take the two hues furthest from the path, the search and the passages, across the wheel from
-  each other. The body is pale and fades into a vivid tail a turn further round the wheel; the head stands apart
-  from both. Grayscale and a few single-hue themes have no lightness left for the fade, so body and tail match there.
+  Each theme keeps the hues it is known by: its path, its start and goal, its search, mud and water, its snake,
+  mouse and food. [`assets/rule/theme-input.toml`](../../assets/rule/theme-input.toml) holds them, and the theme files
+  are only ever written from it, so the same input always gives the same colours.
+- The snake's body is paler than its head and fades into the tail. Grayscale and a few single-hue themes have no lightness left for the fade, so body and tail match there.
 - Single-hue themes keep their one hue and tell marks apart by lightness, and grayscale stays grey.
 - Each colour is placed in turn as near its target as the rules above allow.
 

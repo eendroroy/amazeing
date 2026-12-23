@@ -476,6 +476,12 @@ colour_snake_tail = "সাপর লেঞ্জা"
 colour_snake_tail_about = "সাপর শেষ মাথা; গা আস্তে আস্তে এই রঙত মিশি যায়।"
 colour_food = "হানা"
 colour_food_about = "সাপর লাই রাখা হানা।"
+colour_mouse_coat = "উন্দুরর গা"
+colour_mouse_coat_about = "উন্দুরর শরীল আর কান।"
+colour_mouse_accent = "উন্দুরর কান আর নাক"
+colour_mouse_accent_about = "উন্দুরর কানর ভিতর, আর নাক।"
+colour_mouse_tail = "উন্দুরর লেঞ্জা"
+colour_mouse_tail_about = "উন্দুরর লেঞ্জা, আর তার ফেলাই যাইন্না দাগ।"
 
 # Maze codes
 code_show_hint = "এই গোলকধাঁধা আরবার বানাইবার কোড দেহান, বা আরেক্কান লেখন"

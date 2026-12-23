@@ -74,6 +74,13 @@ pub(crate) struct ColorScheme {
     pub(crate) color_snake_tail: u32,
     #[serde(default = "default_food")]
     pub(crate) color_food: u32,
+    /// The mouse of the Mouse tab; a scheme that leaves one out takes the snake's.
+    #[serde(default)]
+    pub(crate) color_mouse_coat: u32,
+    #[serde(default)]
+    pub(crate) color_mouse_accent: u32,
+    #[serde(default)]
+    pub(crate) color_mouse_tail: u32,
 }
 
 fn default_snake_head() -> u32 {
@@ -136,7 +143,20 @@ impl<'de> Deserialize<'de> for ColorScheme {
         if let Some(key) = file.keys().next() {
             return Err(D::Error::custom(format!("`{key}` is outside `[metadata]` and `[colors]`")));
         }
-        Self::deserialize(toml::Value::Table(table)).map_err(D::Error::custom)
+        let [coat, accent, tail] =
+            ["color_mouse_coat", "color_mouse_accent", "color_mouse_tail"].map(|key| table.contains_key(key));
+        let mut scheme = Self::deserialize(toml::Value::Table(table)).map_err(D::Error::custom)?;
+        // The mouse was drawn in the snake's colours before it had its own.
+        if !coat {
+            scheme.color_mouse_coat = scheme.color_snake_head;
+        }
+        if !accent {
+            scheme.color_mouse_accent = scheme.color_snake_body;
+        }
+        if !tail {
+            scheme.color_mouse_tail = scheme.color_snake_body;
+        }
+        Ok(scheme)
     }
 }
 
@@ -164,6 +184,9 @@ impl Default for ColorScheme {
             color_snake_body: default_snake_body(),
             color_snake_tail: default_snake_tail(),
             color_food: default_food(),
+            color_mouse_coat: default_snake_head(),
+            color_mouse_accent: default_snake_body(),
+            color_mouse_tail: default_snake_body(),
         }
     }
 }
@@ -292,6 +315,33 @@ impl ColorScheme {
         toml::from_str(text)
     }
 
+    /// Every colour with its key, without `color_`, as `roles` in `assets/rule/theme.toml` lists them.
+    pub(crate) const fn keyed(&self) -> [(&'static str, u32); 21] {
+        [
+            ("bg", self.color_bg),
+            ("block", self.color_block),
+            ("open", self.color_open),
+            ("perimeter", self.color_perimeter),
+            ("path", self.color_path),
+            ("source", self.color_source),
+            ("destination", self.color_destination),
+            ("traversed", self.color_traversed),
+            ("visiting", self.color_visiting),
+            ("visiting_peak", self.color_visiting_peak),
+            ("mud", self.color_mud),
+            ("water", self.color_water),
+            ("heat_low", self.color_heat_low),
+            ("heat_high", self.color_heat_high),
+            ("snake_head", self.color_snake_head),
+            ("snake_body", self.color_snake_body),
+            ("snake_tail", self.color_snake_tail),
+            ("food", self.color_food),
+            ("mouse_coat", self.color_mouse_coat),
+            ("mouse_accent", self.color_mouse_accent),
+            ("mouse_tail", self.color_mouse_tail),
+        ]
+    }
+
     /// The theme's name key: its `name`, else the file name it was loaded from, else nothing.
     pub(crate) fn name_key(&self) -> &str {
         self.name.as_deref().unwrap_or_default()
@@ -335,6 +385,19 @@ mod tests {
         assert_eq!((plain.color_mud, plain.color_water), (default_mud(), default_water()));
         let own: ColorScheme = toml::from_str(&format!("{PLAIN}color_heat_low = 0x010203\n")).unwrap();
         assert_eq!(own.color_heat_low, 0x010203);
+    }
+
+    #[test]
+    fn a_mouse_without_its_own_colours_takes_the_snakes() {
+        let mouse = |keys: &str| {
+            let s: ColorScheme = toml::from_str(&format!("{PLAIN}{keys}")).unwrap();
+            [s.color_mouse_coat, s.color_mouse_accent, s.color_mouse_tail]
+        };
+        assert_eq!(mouse(""), [default_snake_head(), default_snake_body(), default_snake_body()]);
+        let snake = "color_snake_head = 0x010101\ncolor_snake_body = 0x020202\n";
+        assert_eq!(mouse(snake), [0x010101, 0x020202, 0x020202], "the scheme's own snake");
+        let black = format!("{snake}color_mouse_accent = 0x000000\n");
+        assert_eq!(mouse(&black), [0x010101, 0, 0x020202], "one key at a time, black too");
     }
 
     #[test]

@@ -91,30 +91,6 @@ pub fn built_in() -> Vec<(String, String)> {
         .collect()
 }
 
-/// Every colour key without the `color_` prefix, in the order the legend shows them.
-fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 18] {
-    [
-        ("bg", scheme.color_bg),
-        ("block", scheme.color_block),
-        ("open", scheme.color_open),
-        ("perimeter", scheme.color_perimeter),
-        ("path", scheme.color_path),
-        ("source", scheme.color_source),
-        ("destination", scheme.color_destination),
-        ("traversed", scheme.color_traversed),
-        ("visiting", scheme.color_visiting),
-        ("visiting_peak", scheme.color_visiting_peak),
-        ("mud", scheme.color_mud),
-        ("water", scheme.color_water),
-        ("heat_low", scheme.color_heat_low),
-        ("heat_high", scheme.color_heat_high),
-        ("snake_head", scheme.color_snake_head),
-        ("snake_body", scheme.color_snake_body),
-        ("snake_tail", scheme.color_snake_tail),
-        ("food", scheme.color_food),
-    ]
-}
-
 /// A breadth-first search from the first open cell: the order cells are reached, how far each is,
 /// the route to the last open cell, and terrain scattered over it.
 struct Run {
@@ -203,7 +179,7 @@ fn hex(colour: u32) -> String {
 }
 
 fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
-    let colours = colours(scheme);
+    let colours = scheme.keyed();
     let colour = |key: &str| colours.iter().find(|(name, _)| *name == key).map_or(0, |(_, value)| *value);
     let panels = panels(maze, run, &colour);
     let (rows, cols) = (maze.rows(), maze.cols());
@@ -239,7 +215,7 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
     svg
 }
 
-/// The four panels: a solved route, a search part way, a heatmap of distance, and a snake on its way to food.
+/// The four panels: a solved route with a mouse on it, a search part way, a heatmap of distance, and a snake on its way to food.
 fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32) -> [Panel; 4] {
     let (rows, cols) = (maze.rows(), maze.cols());
     // A search stopped part way: the cells it has finished, those waiting, and the newest of those.
@@ -306,10 +282,13 @@ fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32) -> [Panel; 4] {
         }
     };
     let overlay = snake_shapes(&body, food, &stranded, colour);
+    // The mouse a third of the way along the solved route, where it has to stand out from the path too.
+    let third = run.walk.len() / 3;
+    let mouse = mouse_shapes(run.walk[third], run.walk[third + 1], colour);
     let grid = |paint: &dyn Fn(Cell) -> u32| (0..rows).map(|r| (0..cols).map(|c| paint((r, c))).collect()).collect();
     let panel = |title, cells, overlay| Panel { title, cells, overlay };
     [
-        panel("Solved", grid(&solved), String::new()),
+        panel("Solved", grid(&solved), mouse),
         panel("Searching", grid(&searching), String::new()),
         panel("Heatmap", grid(&heatmap), String::new()),
         panel("Snake", grid(&snake), overlay),
@@ -461,6 +440,28 @@ fn snake_shapes(body: &[Cell], food: Cell, stranded: &[Cell], colour: &dyn Fn(&s
     }
     svg.push_str("</g>");
     svg
+}
+
+/// A mouse on the cell `at` looking to `next`, as shapes in cell units, as the app draws it.
+fn mouse_shapes(at: Cell, next: Cell, colour: &dyn Fn(&str) -> u32) -> String {
+    let middle = CELL / PITCH / 2.0;
+    let turn = (next.0 as f32 - at.0 as f32).atan2(next.1 as f32 - at.1 as f32).to_degrees();
+    let (x, y, r) = (at.1 as f32 + middle, at.0 as f32 + middle, 0.6);
+    let [coat, accent, tail, eyes] = ["mouse_coat", "mouse_accent", "mouse_tail", "bg"].map(|key| hex(colour(key)));
+    // Drawn looking along x with a body of radius 1.
+    let round = |x: f32, y: f32, r: f32, fill: &str| format!(r#"<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}"/>"#);
+    let mut svg = format!(
+        r#"<g class="mouse" transform="translate({x:.3} {y:.3}) rotate({turn}) scale({r})"><line x1="-0.6" x2="-1.9" stroke="{tail}" stroke-width="0.16"/>"#
+    );
+    svg += &round(-0.1, 0.0, 0.75, &coat);
+    let _ = write!(svg, r#"<path d="M0 0.72V-0.72L1.25 0Z" fill="{coat}"/>"#);
+    svg += &round(1.2, 0.0, 0.15, &accent);
+    for side in [-1.0, 1.0] {
+        svg += &round(0.1, 0.72 * side, 0.42, &coat);
+        svg += &round(0.1, 0.72 * side, 0.26, &accent);
+        svg += &round(0.62, 0.24 * side, 0.12, &eyes);
+    }
+    svg + "</g>"
 }
 
 #[allow(clippy::too_many_arguments)]
