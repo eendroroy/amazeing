@@ -1,4 +1,4 @@
-//! `amazeing theme-preview`: a preview of a theme as SVG, for `docs/themes.md`.
+//! `amazeing theme-preview`: a preview of a theme as SVG, for `docs/reference/themes.md`.
 //!
 //! Each preview is a mock, not a screenshot: the sample maze `small-square-loops-31x31` solved, part
 //! way through a search, as a heatmap and with a snake on its way to food, with every colour key of the theme named below. Keys a scheme
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 /// The sample maze every preview draws, built in so the command works anywhere.
 const MAZE: &str = include_str!("../../assets/maze/small-square-loops-31x31.maze");
 /// Where previews go unless told otherwise.
-const OUT: &str = "docs/themes";
+const OUT: &str = "docs/assets/themes";
 
 /// How much of mud's or water's own colour shows through a run's mark on it, as the app draws it.
 const GROUND_SHOWS: f32 = 90.0 / 255.0;
@@ -24,6 +24,8 @@ const GROUND_SHOWS: f32 = 90.0 / 255.0;
 /// Distance from one cell centre to the next, and a cell's width, in pixels.
 const PITCH: f32 = 14.0;
 const CELL: f32 = 12.0;
+/// The radius of a cell's corners. It leaves a side of half a pitch between them, which [`panel_svg`] counts in.
+const ROUND: f32 = 2.5;
 const PAD: f32 = 18.0;
 const GAP: f32 = 28.0;
 const FONT: &str = r#"font-family="Helvetica, Arial, sans-serif""#;
@@ -216,9 +218,6 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
         svg,
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#
     );
-    // One cell, drawn once and placed everywhere, in cell units so the places stay short.
-    let (size, round) = (CELL / PITCH, 2.5 / PITCH);
-    let _ = write!(svg, r#"<defs><rect id="c" width="{size}" height="{size}" rx="{round}"/></defs>"#);
     let _ = write!(svg, r#"<rect width="100%" height="100%" fill="{}"/>"#, hex(colour("bg")));
     text(&mut svg, PAD, PAD + 20.0, name, 22, &label, "start", "bold");
     for (index, panel) in panels.iter().enumerate() {
@@ -344,14 +343,28 @@ fn panel_svg(svg: &mut String, panel: &Panel, (left, panel_top): (f32, f32), per
             }
         }
     }
-    let _ = write!(*svg, r#"<g transform="translate({left} {panel_top}) scale({PITCH})">"#);
+    // A cell is the square between its corners, rounded out by its stroke. That square is the unit, so a pitch is two
+    // and every place is a whole number, given from the cell before it to stay short.
+    let side = CELL - 2.0 * ROUND;
+    let _ = write!(
+        *svg,
+        r#"<g transform="translate({} {}) scale({side})" stroke-width="{:.4}" stroke-linejoin="round">"#,
+        left + ROUND,
+        panel_top + ROUND,
+        2.0 * ROUND / side,
+    );
     for (fill, cells) in groups {
-        let _ = write!(*svg, r#"<g fill="{}">"#, hex(fill));
+        let fill = hex(fill);
+        let _ = write!(*svg, r#"<path fill="{fill}" stroke="{fill}" d=""#);
+        let (mut row, mut column) = (0, 0);
         for (r, c) in cells {
-            let _ = write!(*svg, r##"<use href="#c" x="{c}" y="{r}"/>"##);
+            let (r, c) = (r as i32 * 2, c as i32 * 2);
+            let _ = write!(*svg, "m{} {}h1v1h-1z", c - column, r - row);
+            (row, column) = (r, c);
         }
-        svg.push_str("</g>");
+        svg.push_str(r#""/>"#);
     }
+    let _ = write!(*svg, r#"</g><g transform="translate({left} {panel_top}) scale({PITCH})">"#);
     svg.push_str(&panel.overlay);
     svg.push_str("</g>");
 }

@@ -460,8 +460,8 @@ fn theme_preview_draws_every_built_in_theme_or_one_file() {
         .collect();
     std::fs::write(folder.0.join("my.toml"), plain).unwrap();
     let default = folder.run(&["theme-preview", "my.toml"]);
-    assert_eq!(text(&default.stdout).trim(), "docs/themes/my.svg");
-    assert!(folder.read("docs/themes/my.svg").contains(">my</text>"));
+    assert_eq!(text(&default.stdout).trim(), "docs/assets/themes/my.svg");
+    assert!(folder.read("docs/assets/themes/my.svg").contains(">my</text>"));
     assert!(folder.run(&["theme-preview", "my.toml", "--here"]).status.success());
     assert!(folder.read("my.svg").starts_with("<svg"));
     assert!(folder.run(&["theme-preview", "my.toml", "-o", "a/b.svg"]).status.success());
@@ -491,12 +491,12 @@ fn shape_preview_draws_every_shape_or_one() {
     assert!(folder.read("shapes/cairo.svg").starts_with("<svg"));
 
     let one = folder.run(&["shape-preview", "hexagon"]);
-    assert_eq!(text(&one.stdout).trim(), "docs/shapes/hexagon.svg");
+    assert_eq!(text(&one.stdout).trim(), "docs/assets/shapes/hexagon.svg");
     assert!(folder.run(&["shape-preview", "penrose", "--here"]).status.success());
     assert!(folder.read("penrose.svg").starts_with("<svg"));
     // The same shape draws the same picture every time.
     assert!(folder.run(&["shape-preview", "hexagon", "-o", "again.svg"]).status.success());
-    assert_eq!(folder.read("again.svg"), folder.read("docs/shapes/hexagon.svg"));
+    assert_eq!(folder.read("again.svg"), folder.read("docs/assets/shapes/hexagon.svg"));
 
     for refused in [&["shape-preview", "blob"][..], &["shape-preview", "--here", "-o", "x.svg"]] {
         let out = folder.run(refused);
@@ -516,7 +516,7 @@ fn maze_preview_draws_every_sample_or_one_maze() {
 
     // A sample by name, with or without `.maze`, and a file of one's own.
     let one = folder.run(&["maze-preview", "demo-square-spiral-10x10"]);
-    assert_eq!(text(&one.stdout).trim(), "docs/mazes/demo-square-spiral-10x10.svg");
+    assert_eq!(text(&one.stdout).trim(), "docs/assets/mazes/demo-square-spiral-10x10.svg");
     assert!(
         folder
             .run(&["maze-preview", "demo-square-ring-5x5.maze", "--here"])

@@ -195,8 +195,8 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (theme-preview)
 _arguments "${_arguments_options[@]}" : \
-'-o+[With FILE, the SVG to write; without it, the folder \[default\: docs/themes\]]:PATH:_files' \
-'--output=[With FILE, the SVG to write; without it, the folder \[default\: docs/themes\]]:PATH:_files' \
+'-o+[With FILE, the SVG to write; without it, the folder \[default\: docs/assets/themes\]]:PATH:_files' \
+'--output=[With FILE, the SVG to write; without it, the folder \[default\: docs/assets/themes\]]:PATH:_files' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '(-o --output)--here[Write into the current folder instead]' \
@@ -209,8 +209,8 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (shape-preview)
 _arguments "${_arguments_options[@]}" : \
-'-o+[With SHAPE, the SVG to write; without it, the folder \[default\: docs/shapes\]]:PATH:_files' \
-'--output=[With SHAPE, the SVG to write; without it, the folder \[default\: docs/shapes\]]:PATH:_files' \
+'-o+[With SHAPE, the SVG to write; without it, the folder \[default\: docs/assets/shapes\]]:PATH:_files' \
+'--output=[With SHAPE, the SVG to write; without it, the folder \[default\: docs/assets/shapes\]]:PATH:_files' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '(-o --output)--here[Write into the current folder instead]' \
@@ -223,8 +223,8 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (maze-preview)
 _arguments "${_arguments_options[@]}" : \
-'-o+[With MAZE, the SVG to write; without it, the folder \[default\: docs/mazes\]]:PATH:_files' \
-'--output=[With MAZE, the SVG to write; without it, the folder \[default\: docs/mazes\]]:PATH:_files' \
+'-o+[With MAZE, the SVG to write; without it, the folder \[default\: docs/assets/mazes\]]:PATH:_files' \
+'--output=[With MAZE, the SVG to write; without it, the folder \[default\: docs/assets/mazes\]]:PATH:_files' \
 '-C+[Color file (.toml) path]:Colors.toml:_files' \
 '--colors=[Color file (.toml) path]:Colors.toml:_files' \
 '(-o --output)--here[Write into the current folder instead]' \

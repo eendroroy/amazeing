@@ -1,9 +1,11 @@
-//! `amazeing shape-preview`: a preview of a cell shape as SVG, for `docs/shapes.md`.
+//! `amazeing shape-preview`: a preview of a cell shape as SVG, for `docs/reference/shapes.md`.
 //!
 //! Each preview is a 10 by 10 maze in the shape, made by depth-first search from a fixed seed, with the
-//! route between its two farthest ends drawn in, in the chosen theme (`--colors`), else the default one.
+//! route between its two farthest ends drawn in, in the chosen theme (`--colors`), else the default one. Cells of one
+//! colour are one path, as in maze previews, so the pictures stay small enough for the repository.
 
 use super::common::{exit_with, load_scheme};
+use super::maze_preview::compact;
 use crate::cli::{AmazeingArgs, ColorScheme, ShapePreviewArgs};
 use crate::engine::{
     GenerateOptions, GeneratorKind, SolveOptions, SolverKind, farthest_from, generate_maze, middle_cell, solve_maze,
@@ -17,7 +19,7 @@ use crate::svg::{Look, to_svg};
 use std::path::{Path, PathBuf};
 
 /// Where previews go unless told otherwise.
-const OUT: &str = "docs/shapes";
+const OUT: &str = "docs/assets/shapes";
 /// Rows and columns of every preview, and the seed that makes it, so the pictures repeat.
 const SIDE: usize = 10;
 const SEED: u32 = 7;
@@ -84,7 +86,7 @@ fn draw(shape: UnitShape, scheme: &ColorScheme) -> String {
         walls_only: false,
         wall_width: 3.0,
     };
-    to_svg(&maze, scheme, look, &route, &vec![])
+    compact(&to_svg(&maze, scheme, look, &route, &vec![]))
 }
 
 fn solve_options() -> SolveOptions {

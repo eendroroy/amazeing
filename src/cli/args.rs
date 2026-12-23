@@ -74,7 +74,7 @@ pub struct MazePreviewArgs {
     #[clap(value_name = "MAZE")]
     pub maze: Option<PathBuf>,
 
-    /// With MAZE, the SVG to write; without it, the folder [default: docs/mazes]
+    /// With MAZE, the SVG to write; without it, the folder [default: docs/assets/mazes]
     #[clap(short, long, value_name = "PATH")]
     pub output: Option<PathBuf>,
 
@@ -90,7 +90,7 @@ pub struct ShapePreviewArgs {
     #[clap(value_name = "SHAPE", value_parser = shape)]
     pub shape: Option<UnitShape>,
 
-    /// With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]
+    /// With SHAPE, the SVG to write; without it, the folder [default: docs/assets/shapes]
     #[clap(short, long, value_name = "PATH")]
     pub output: Option<PathBuf>,
 
@@ -106,7 +106,7 @@ pub struct ThemePreviewArgs {
     #[clap(value_name = "FILE")]
     pub file: Option<PathBuf>,
 
-    /// With FILE, the SVG to write; without it, the folder [default: docs/themes]
+    /// With FILE, the SVG to write; without it, the folder [default: docs/assets/themes]
     #[clap(short, long, value_name = "PATH")]
     pub output: Option<PathBuf>,
 

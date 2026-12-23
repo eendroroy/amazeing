@@ -11,7 +11,7 @@ lcov.info
 !/tmp/.keep
 
 # Generated docs (drawn by `cargo mazes`)
-/docs/mazes/
+/docs/assets/mazes/
 
 # Downloaded contest mazes; their collection states no licence
 /contrib/mms/

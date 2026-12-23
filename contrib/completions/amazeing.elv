@@ -146,8 +146,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --help 'Print help'
         }
         &'amazeing;theme-preview'= {
-            cand -o 'With FILE, the SVG to write; without it, the folder [default: docs/themes]'
-            cand --output 'With FILE, the SVG to write; without it, the folder [default: docs/themes]'
+            cand -o 'With FILE, the SVG to write; without it, the folder [default: docs/assets/themes]'
+            cand --output 'With FILE, the SVG to write; without it, the folder [default: docs/assets/themes]'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --here 'Write into the current folder instead'
@@ -157,8 +157,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --help 'Print help'
         }
         &'amazeing;shape-preview'= {
-            cand -o 'With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]'
-            cand --output 'With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]'
+            cand -o 'With SHAPE, the SVG to write; without it, the folder [default: docs/assets/shapes]'
+            cand --output 'With SHAPE, the SVG to write; without it, the folder [default: docs/assets/shapes]'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --here 'Write into the current folder instead'
@@ -168,8 +168,8 @@ set edit:completion:arg-completer[amazeing] = {|@words|
             cand --help 'Print help'
         }
         &'amazeing;maze-preview'= {
-            cand -o 'With MAZE, the SVG to write; without it, the folder [default: docs/mazes]'
-            cand --output 'With MAZE, the SVG to write; without it, the folder [default: docs/mazes]'
+            cand -o 'With MAZE, the SVG to write; without it, the folder [default: docs/assets/mazes]'
+            cand --output 'With MAZE, the SVG to write; without it, the folder [default: docs/assets/mazes]'
             cand -C 'Color file (.toml) path'
             cand --colors 'Color file (.toml) path'
             cand --here 'Write into the current folder instead'

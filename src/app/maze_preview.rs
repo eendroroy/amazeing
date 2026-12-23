@@ -1,9 +1,8 @@
-//! `amazeing maze-preview`: a preview of a maze as SVG, for `docs/mazes.md`.
+//! `amazeing maze-preview`: a preview of a maze as SVG, for `docs/examples/mazes.md`.
 //!
 //! Each preview is the maze solved by breadth-first search from its first open cell to its last, the
-//! start and goal `docs/mazes.md` gives, in the chosen theme (`--colors`), else the default one. Walls are thin
-//! lines and cells of one colour are one path, to one decimal place, so the large samples stay small enough for
-//! the repository.
+//! start and goal `docs/examples/mazes.md` gives, in the chosen theme (`--colors`), else the default one. Walls are thin
+//! lines and cells of one colour are one path, to one decimal place, so the large samples stay small.
 
 use super::common::{exit_with, load_scheme};
 use crate::cli::{AmazeingArgs, ColorScheme, MazePreviewArgs};
@@ -15,7 +14,7 @@ use crate::svg::{Look, to_svg};
 use std::path::{Path, PathBuf};
 
 /// Where previews go unless told otherwise.
-const OUT: &str = "docs/mazes";
+const OUT: &str = "docs/assets/mazes";
 
 /// Writes the preview of `MAZE`, or of every built-in sample, and prints each path written.
 pub(super) fn run(global: &AmazeingArgs, args: &MazePreviewArgs) {
@@ -97,14 +96,15 @@ fn draw(maze: &Maze, scheme: &ColorScheme) -> String {
     compact(&to_svg(maze, scheme, look, &route, &vec![]))
 }
 
-/// `svg` with each run of cells merged into one path per colour, and every number cut to one decimal place.
-fn compact(svg: &str) -> String {
+/// `svg` with each run of cells merged into one path per colour, in tenths, and every other number cut to one decimal
+/// place.
+pub(super) fn compact(svg: &str) -> String {
     let mut out = String::with_capacity(svg.len() / 2);
     // Fills in the order first seen, each with its cells as path data.
     let mut groups: Vec<(&str, String)> = vec![];
     let flush = |out: &mut String, groups: &mut Vec<(&str, String)>| {
         for (fill, data) in groups.drain(..) {
-            out.push_str(&format!("<path fill=\"{fill}\" d=\"{data}\"/>\n"));
+            out.push_str(&format!("<path transform=\"scale(.1)\" fill=\"{fill}\" d=\"{data}\"/>\n"));
         }
     };
     for line in svg.lines() {
@@ -119,9 +119,7 @@ fn compact(svg: &str) -> String {
                 groups.push((fill, String::new()));
                 &mut groups.last_mut().expect("just pushed").1
             };
-            data.push('M');
-            data.push_str(&one_decimal(points));
-            data.push('Z');
+            push_outline(data, points);
         } else {
             flush(&mut out, &mut groups);
             out.push_str(&one_decimal(line));
@@ -130,6 +128,26 @@ fn compact(svg: &str) -> String {
     }
     flush(&mut out, &mut groups);
     out
+}
+
+/// Adds the outline `points` (`x,y x,y`) to path `data`, in tenths: its first corner, then the way from each to the next.
+fn push_outline(data: &mut String, points: &str) {
+    let tenths = |number: &str| number.parse::<f32>().map_or(0, |number| (number * 10.0).round() as i32);
+    let mut last = None;
+    for (x, y) in points.split(' ').filter_map(|point| point.split_once(',')) {
+        let (x, y) = (tenths(x), tenths(y));
+        let (letter, dx, dy) = match last {
+            None => ("M", x, y),
+            Some((from_x, from_y, letter)) => (letter, x - from_x, y - from_y),
+        };
+        // A minus sign parts two numbers as well as a space does.
+        let gap = |number: i32| if number < 0 { "" } else { " " };
+        data.push_str(letter);
+        data.push_str(if letter.is_empty() { gap(dx) } else { "" });
+        data.push_str(&format!("{dx}{}{dy}", gap(dy)));
+        last = Some((x, y, if last.is_none() { "l" } else { "" }));
+    }
+    data.push('z');
 }
 
 /// `text` with every decimal fraction cut to its first digit: `12.345` becomes `12.3`.
@@ -166,13 +184,13 @@ mod tests {
 
     #[test]
     fn compact_merges_cells_by_colour_and_cuts_decimals() {
-        let svg = "<svg width=\"10\">\n<polygon points=\"1.234,2.5 3.99,4\" fill=\"#aa\"/>\n\
-                   <polygon points=\"5,6.789\" fill=\"#bb\"/>\n<polygon points=\"7.01,8\" fill=\"#aa\"/>\n\
+        let svg = "<svg width=\"10\">\n<polygon points=\"1.23,2.5 3.99,4 0.5,4 0.5,6\" fill=\"#aa\"/>\n\
+                   <polygon points=\"5,6.79 1,1\" fill=\"#bb\"/>\n<polygon points=\"7.01,8 8,9\" fill=\"#aa\"/>\n\
                    <path d=\"M1.25,2L3,4\" stroke-width=\"3.00\"/>\n</svg>\n";
         assert_eq!(
             compact(svg),
-            "<svg width=\"10\">\n<path fill=\"#aa\" d=\"M1.2,2.5 3.9,4ZM7.0,8Z\"/>\n\
-             <path fill=\"#bb\" d=\"M5,6.7Z\"/>\n<path d=\"M1.2,2L3,4\" stroke-width=\"3.0\"/>\n</svg>\n"
+            "<svg width=\"10\">\n<path transform=\"scale(.1)\" fill=\"#aa\" d=\"M12 25l28 15-35 0 0 20zM70 80l10 10z\"/>\n\
+             <path transform=\"scale(.1)\" fill=\"#bb\" d=\"M50 68l-40-58z\"/>\n<path d=\"M1.2,2L3,4\" stroke-width=\"3.0\"/>\n</svg>\n"
         );
     }
 

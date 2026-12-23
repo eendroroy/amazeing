@@ -156,8 +156,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;theme-preview' {
-            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'With FILE, the SVG to write; without it, the folder [default: docs/themes]')
-            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'With FILE, the SVG to write; without it, the folder [default: docs/themes]')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'With FILE, the SVG to write; without it, the folder [default: docs/assets/themes]')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'With FILE, the SVG to write; without it, the folder [default: docs/assets/themes]')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--here', '--here', [CompletionResultType]::ParameterName, 'Write into the current folder instead')
@@ -168,8 +168,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;shape-preview' {
-            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]')
-            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'With SHAPE, the SVG to write; without it, the folder [default: docs/shapes]')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'With SHAPE, the SVG to write; without it, the folder [default: docs/assets/shapes]')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'With SHAPE, the SVG to write; without it, the folder [default: docs/assets/shapes]')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--here', '--here', [CompletionResultType]::ParameterName, 'Write into the current folder instead')
@@ -180,8 +180,8 @@ Register-ArgumentCompleter -Native -CommandName 'amazeing' -ScriptBlock {
             break
         }
         'amazeing;maze-preview' {
-            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'With MAZE, the SVG to write; without it, the folder [default: docs/mazes]')
-            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'With MAZE, the SVG to write; without it, the folder [default: docs/mazes]')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'With MAZE, the SVG to write; without it, the folder [default: docs/assets/mazes]')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'With MAZE, the SVG to write; without it, the folder [default: docs/assets/mazes]')
             [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--colors', '--colors', [CompletionResultType]::ParameterName, 'Color file (.toml) path')
             [CompletionResult]::new('--here', '--here', [CompletionResultType]::ParameterName, 'Write into the current folder instead')
