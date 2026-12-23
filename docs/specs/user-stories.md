@@ -4,7 +4,7 @@
 
 The journeys show how each kind of user moves through amazeing from start to finish. The stories break the journeys
 into small pieces, each with acceptance criteria and the [requirements](requirements.md) it relies on. Each journey
-is in [journeys/](journeys/) and each story in [stories/](stories/).
+is in [journeys/](journeys) and each story in [stories/](stories).
 
 ## Users
 

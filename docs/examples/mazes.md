@@ -1,5 +1,7 @@
 # Sample mazes
 
+[Documentation](../README.md) · [Worked examples](README.md) · [Demo videos](demos.md)
+
 Every `.maze` file in `assets/maze/` is built into the program (`build.rs` lists the folder for `src/samples.rs`) and shown under
 **File ▸ Library**, in the browser too. To add a sample, put its file there. The large mazes in
 `contrib/maze/` are not built in.
@@ -58,14 +60,14 @@ On `medium-square-terrain-71x71`, BFS finds the fewest cells (route cost 367) an
 
 ## Pictures
 
-To draw every sample solved from its start to its goal, as SVG in `docs/mazes/` (not kept in the repository), run
+To draw every sample solved from its start to its goal, as SVG in `docs/assets/mazes/` (not kept in the repository), run
 from the repository's root:
 
 ```sh
 cargo mazes
 ```
 
-or, with amazeing installed, `amazeing maze-preview`. See [`maze-preview`](cli.md#maze-preview) for one maze or
+or, with amazeing installed, `amazeing maze-preview`. See [`maze-preview`](../reference/cli.md#maze-preview) for one maze or
 another folder.
 
 ## Large mazes (`contrib/maze/`)

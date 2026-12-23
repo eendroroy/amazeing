@@ -1,6 +1,6 @@
 # Demo videos
 
-[Back to the README](../README.md) · [App guide](gui.md)
+[Documentation](../README.md) · [Worked examples](README.md) · [Record a video](../guide/09-export.md#record-a-watched-run)
 
 ## Generating mazes
 

@@ -1,5 +1,7 @@
 # Themes
 
+[Documentation](../README.md)
+
 A theme colours the maze and the window around it. Amazeing has 21 built-in themes in five groups: 6 Night, 8
 Single Hue, 3 High Contrast, 2 E Ink and 2 Light. The default is `twilight-aurora`. Each theme is a TOML file in `assets/theme/`; the
 same file format loads custom themes.
@@ -9,7 +11,7 @@ same file format loads custom themes.
 - **In the app:** the view panel's **Theme** section shows each theme as a named strip of colours, in groups (Night, Single Hue, High Contrast, E Ink, Light) that open one at a time, with names in the language chosen; **Colours…** below
   it lists every colour of the chosen theme and what it paints. The choice is saved in `settings.toml`
   (in a browser, in local storage) and used next time. A theme that came with a
-  [link](web.md#links-to-a-maze) shows for that visit only, unless you pick one. A saved theme that is no longer built in is ignored, and the default is used.
+  [link](../development/web.md#links-to-a-maze) shows for that visit only, unless you pick one. A saved theme that is no longer built in is ignored, and the default is used.
 - **From the command line:** `--colors <FILE>` (`-C`) loads a scheme file. In the app it shows as the theme
   `custom`, and `export` draws with it:
 
@@ -31,17 +33,17 @@ Below them every colour key is named with its value. The pictures come from `ama
 
 Dark backgrounds with light marks: 6 themes.
 
-![twilight_aurora](themes/twilight_aurora.svg)
+![twilight_aurora](../assets/themes/twilight_aurora.svg)
 
-![ocean_night](themes/ocean_night.svg)
+![ocean_night](../assets/themes/ocean_night.svg)
 
-![ember_night](themes/ember_night.svg)
+![ember_night](../assets/themes/ember_night.svg)
 
-![parchment_night](themes/parchment_night.svg)
+![parchment_night](../assets/themes/parchment_night.svg)
 
-![fjord](themes/fjord.svg)
+![fjord](../assets/themes/fjord.svg)
 
-![safe_night](themes/safe_night.svg)
+![safe_night](../assets/themes/safe_night.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -59,21 +61,21 @@ Dark backgrounds with light marks: 6 themes.
 
 8 themes, each in shades of one hue only.
 
-![grayscale](themes/grayscale.svg)
+![grayscale](../assets/themes/grayscale.svg)
 
-![red_biased](themes/red_biased.svg)
+![red_biased](../assets/themes/red_biased.svg)
 
-![green_biased](themes/green_biased.svg)
+![green_biased](../assets/themes/green_biased.svg)
 
-![blue_biased](themes/blue_biased.svg)
+![blue_biased](../assets/themes/blue_biased.svg)
 
-![yellow_biased](themes/yellow_biased.svg)
+![yellow_biased](../assets/themes/yellow_biased.svg)
 
-![cyan_biased](themes/cyan_biased.svg)
+![cyan_biased](../assets/themes/cyan_biased.svg)
 
-![purple_biased](themes/purple_biased.svg)
+![purple_biased](../assets/themes/purple_biased.svg)
 
-![pink_biased](themes/pink_biased.svg)
+![pink_biased](../assets/themes/pink_biased.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -95,11 +97,11 @@ Dark backgrounds with light marks: 6 themes.
 
 Near-white passages or bright marks on black: 3 themes.
 
-![high_contrast](themes/high_contrast.svg)
+![high_contrast](../assets/themes/high_contrast.svg)
 
-![contrast_ember](themes/contrast_ember.svg)
+![contrast_ember](../assets/themes/contrast_ember.svg)
 
-![contrast_neon](themes/contrast_neon.svg)
+![contrast_neon](../assets/themes/contrast_neon.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -115,9 +117,9 @@ Near-white passages or bright marks on black: 3 themes.
 
 Mostly grey with a few soft accents: 2 themes.
 
-![ink_night](themes/ink_night.svg)
+![ink_night](../assets/themes/ink_night.svg)
 
-![slate_ink](themes/slate_ink.svg)
+![slate_ink](../assets/themes/slate_ink.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -131,9 +133,9 @@ Mostly grey with a few soft accents: 2 themes.
 
 Near-white passages with dark walls and marks: 2 themes.
 
-![paper_day](themes/paper_day.svg)
+![paper_day](../assets/themes/paper_day.svg)
 
-![linen_day](themes/linen_day.svg)
+![linen_day](../assets/themes/linen_day.svg)
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
@@ -254,7 +256,7 @@ headings 18 pt and small text 11 pt.
 
 ## Contrast rules
 
-Every built-in theme passes these rules. They live in [`assets/rule/theme.toml`](../assets/rule/theme.toml),
+Every built-in theme passes these rules. They live in [`assets/rule/theme.toml`](../../assets/rule/theme.toml),
 which you can edit by hand; the tests and `cargo colours` both read it, so a change there is enough.
 `bundled_schemes_pass_the_contrast_rules` in `src/gui/themes.rs` checks them, and
 `cargo test -q theme_report -- --ignored --nocapture` prints every measurement, failures marked, while you make a
@@ -343,8 +345,8 @@ amazeing --colors assets/theme/yellow-biased.toml assets/maze/demo-square-ring-5
 ```
 
 Preview a scheme as SVG, in the same form as the previews above, with `amazeing theme-preview my.toml --here`. Run
-`amazeing theme-preview` from the repository to redraw every built-in preview in `docs/themes/`. See
+`amazeing theme-preview` from the repository to redraw every built-in preview in `docs/assets/themes/`. See
 [`theme-preview`](cli.md#theme-preview).
 
 Custom schemes loaded with `--colors` are not checked against the rules. To add a built-in theme, see
-[Adding a theme](development.md#adding-a-theme).
+[Adding a theme](../development/README.md#adding-a-theme).

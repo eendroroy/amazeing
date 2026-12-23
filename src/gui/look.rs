@@ -585,7 +585,7 @@ const SEGMENT_HEIGHT: f32 = 24.0;
 /// How tall a segmented control is with its frame, in points.
 pub(super) const SEGMENTED_HEIGHT: f32 = SEGMENT_HEIGHT + 6.0;
 
-/// The window palette's contrast targets for `scheme`, measured, as `docs/themes.md` lists them.
+/// The window palette's contrast targets for `scheme`, measured, as `docs/reference/themes.md` lists them.
 /// A group's title in a side panel tab: strong text.
 pub(super) fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
     ui.label(egui::RichText::new(text).strong())

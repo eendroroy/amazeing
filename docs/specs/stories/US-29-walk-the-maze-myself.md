@@ -10,4 +10,4 @@ see how my route compares with the shortest.
 - When I ask for a hint, then the next cell of a shortest route from where I stand lights up, and it costs me.
 - When I reach the goal, then the clock stops and I see my score; a maze with a maze code keeps my best.
 - When I stop, then the maze and its ends are as they were.
-- Requirements: FR-PLY-1 to FR-PLY-6.
+- Requirements: FR-PLY-12 to FR-PLY-17.

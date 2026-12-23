@@ -1,6 +1,6 @@
 # Developer guide
 
-[Back to the README](../README.md)
+[Documentation](../README.md) · [Browser build](web.md) · [Contributing](../../CONTRIBUTING.md)
 
 How the code is laid out, how to build and check it, and how to add algorithms, themes and sample mazes.
 
@@ -43,11 +43,11 @@ everything else is internal.
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |
 | `src/fuzzing.rs`, `tools/fuzz/` | What the [fuzz targets](#fuzzing) run, and the targets with their seeds |
 | `src/web.rs` | What the browser build uses in place of files and the command line |
-| `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [docs/mazes.md](mazes.md)) languages (`language/`) and their fonts (`font/`); also the theme colour rules (`rule/`) the tests and `cargo colours` read |
+| `assets/` | Only what is built into the program: themes (`theme/`), sample mazes (`maze/`, see [docs/examples/mazes.md](../examples/mazes.md)) languages (`language/`) and their fonts (`font/`); also the theme colour rules (`rule/`) the tests and `cargo colours` read |
 | `contrib/` | Everything else, laid out as `assets/` is: large mazes (`maze/`), images and the icon (`image/`), and committed shell completions (`completions/`). `contrib/mms/`, ignored by git, is where Mouse looks first for micromouse maps |
 | `tests/` | CLI and integration tests |
 | `benches/` | Criterion benchmarks and their settings |
-| `tools/xtask/` | `xtask` package, helper programs: `check-ci` (the CI checks, run locally: `cargo check-ci`), `theme-colours` (theme colour generator: `cargo colours`) and `tool` (runs an outside tool, installing it if missing) |
+| `tools/xtask/` | `xtask` package, helper programs: `check-ci` (the CI checks, run locally: `cargo check-ci`), `check-docs` (the docs against the app, and their links: `cargo check-docs`), `theme-colours` (theme colour generator: `cargo colours`) and `tool` (runs an outside tool, installing it if missing) |
 | `web/` | The Trunk page; `trunk build --release --cargo-profile web-release` writes `web/dist` |
 
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
@@ -103,13 +103,14 @@ shown, rather than `session.as_ref().unwrap()`.
 CI (`.github/workflows/ci.yml`) runs only when started by hand from GitHub, so run the same checks locally before
 committing. `cargo check-ci` (`tools/xtask/src/bin/check-ci.rs`, in the small `xtask` package) runs them all, goes on past a failure and names every failed step at the end; it
 warns when the local clippy is older than the latest stable or the `wasm32-unknown-unknown` target is missing.
-`cargo check-ci --fast` skips the tests and the benchmark run. Coverage stays a separate step. The script runs:
+`cargo check-ci --fast` skips the tests, the docs check and the benchmark run. Coverage stays a separate step. The script runs:
 
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo clippy --target wasm32-unknown-unknown -- -D warnings
 cargo test
+cargo check-docs               # the docs against the app, and their links
 cargo bench --bench benchmarks -- --test
 cargo deny check               # cargo-deny is installed first if missing
 cargo cov                      # lines must stay at 90% or more
@@ -171,7 +172,7 @@ workspace of its own, so other commands leave it alone.
 
 The scripts in `contrib/completions/` are committed. After changing command-line options, regenerate them with
 `UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`; `cargo test` fails while they are out of
-date. How users install them is in the [command line guide](cli.md#shell-completions).
+date. How users install them is in the [command line guide](../reference/cli.md#shell-completions).
 
 ### Old files
 
@@ -225,8 +226,13 @@ rewrite the file. Symmetric mazes are pinned by hashes in `src/engine/tests/symm
   in the CHANGELOG.
 - **Enum order.** New variants of `GeneratorKind` and `SolverKind` go where they belong without moving the others.
   The catalog rows follow the enum order, checked at compile time.
-- **Docs are tested.** `docs/algorithms.md` tables and the README's algorithm lists and counts are checked against
-  the catalog, the shell completions against the command line, and the sample mazes against their folder.
+- **Docs are checked.** `cargo check-docs` compares the algorithm tables, shape families and README counts with the
+  catalog, and the theme pictures with what the app draws. `cargo test` checks shell completions against the command line and sample mazes against their folder.
+
+## Updating documentation
+
+[Updating the documentation](updating-docs.md) says which pages a change touches, where to check facts, how to write
+them and what to run. In short: update every page the change touches, then run `cargo check-docs`.
 
 ## Adding a generator or solver
 
@@ -237,7 +243,7 @@ rewrite the file. Symmetric mazes are pinned by hashes in `src/engine/tests/symm
    name and alias.
 3. Add a row in the same place in `src/engine/catalog.rs`: picker group, the short description shown on hover, its
    limits and flags (needs a goal, heuristic, weighting, mix), and the run function.
-4. Add it to `docs/algorithms.md` and the README's list, with the same description and limits as the row.
+4. Add it to `docs/reference/algorithms.md` with the row's description and limits. Update the count in the root README.
 5. Regenerate the completions:
    `UPDATE_COMPLETIONS=1 cargo test --lib shell_completions_are_up_to_date`.
 6. Add a CHANGELOG entry under the next version.
@@ -252,10 +258,10 @@ and check that both give the same result, so a new row is covered at once.
    luminance at least 0.4) may be `Light`; a test checks it.
 2. Add the id to `BUNDLED` in `src/gui/themes.rs`, beside the others of its category, and the name key with its text to
    `[theme_names]` in every `assets/language/*.toml`.
-3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](themes.md#contrast-rules) lists. A theme is light when its background's
+3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](../reference/themes.md#contrast-rules) lists. A theme is light when its background's
    relative luminance is at least 0.4.
-4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/themes/<name_key>.svg`, and
-   add the picture and a row for the theme to [Themes](themes.md#built-in-themes).
+4. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/assets/themes/<name_key>.svg`, and
+   add the picture and a row for the theme to [Themes](../reference/themes.md#built-in-themes).
 5. Draw its [app icons](#the-app-icon): `UPDATE_ICONS=1 cargo test --lib icon_pictures_are_up_to_date`.
 
 ## The app icon
@@ -282,12 +288,12 @@ small, medium, large, then by name; there is no list to edit. Large mazes that s
   the name against the file.
 - Names with `braided`, `loops`, `terrain`, `ring`, `spiral` or `corridors` must have several routes between the
   first and last open cells; any other must have one. A test checks this too.
-- Add a row to `docs/mazes.md` with its start, goal and how it was made.
+- Add a row to `docs/examples/mazes.md` with its start, goal and how it was made.
 
 ## Maze files
 
 A `.maze` file is the shape's name on the first line, then one line of cell values per row: `1` open, `0` blocked,
-`-1` outside the maze, `2` mud, `3` water. The [command line guide](cli.md#maze-files) has the details.
+`-1` outside the maze, `2` mud, `3` water. The [command line guide](../reference/cli.md#maze-files) has the details.
 
 ## Releasing
 

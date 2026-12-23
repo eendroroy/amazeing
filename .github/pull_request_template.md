@@ -16,13 +16,14 @@
 - [ ] `cargo clippy --all-targets -- -D warnings`
 - [ ] `cargo clippy --target wasm32-unknown-unknown -- -D warnings`
 - [ ] `cargo test`
+- [ ] `cargo check-docs`
 - [ ] `cargo bench --bench benchmarks -- --test`
 - [ ] `cargo cov` stays at 90% or more
 
 ## Goes with it
 
 - [ ] Tests for the new behaviour
-- [ ] Guides updated (`docs/gui.md`, `docs/cli.md`, `docs/algorithms.md`, README)
+- [ ] Relevant walkthroughs and reference pages updated ([documentation index](../docs/README.md))
 - [ ] Requirement and user story updated under `docs/specs/`
 - [ ] Shell completions regenerated, after a command-line change
 - [ ] Changelog entry under Added, Changed, Fixed or Removed

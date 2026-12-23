@@ -4,7 +4,7 @@
 
 This document says how the app's window is laid out, how each part looks and behaves, and how that changes between a
 desktop, a tablet and a phone. It describes the app as of version 0.16.0 in the
-[changelog](../../CHANGELOG.md). The [app guide](../gui.md) tells a user what each setting does; this document
+[changelog](../../CHANGELOG.md). The [app guide](../reference/gui.md) tells a user what each setting does; this document
 gives the rules a change to the interface must keep. Rules have IDs (`UI-…`) so tests, reviews and requirements can
 point at them.
 
@@ -319,7 +319,7 @@ Effects, top to bottom:
 |---|---|
 | UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. The maze code box has **Copy**, **Copy link** (the maze with the chosen solver and theme) and **Close**, and **Update** while the code is edited. |
 | UI-W2 | Disabled controls and menu items say why on hover; on a phone, a tap on one shows the reason in the status row for a few seconds. |
-| UI-W3 | Shortcuts lists the keys of [the guide](../gui.md#shortcuts). |
+| UI-W3 | Shortcuts lists the keys of [the guide](../reference/gui.md#shortcuts). |
 | UI-W4 | Only one window shows at a time; a modal blocks the rest of the window. |
 | UI-W5 | Pop-ups (pickers, menus) draw above every panel and the settings overlay. |
 
@@ -339,7 +339,7 @@ tooltip; see UI-W2.) See the plan kept outside the repository.
 
 ### 7.2 Keyboard
 
-Keys as in [the guide](../gui.md#shortcuts). Shortcuts are ignored while a text box has focus. While playing, the
+Keys as in [the guide](../reference/gui.md#shortcuts). Shortcuts are ignored while a text box has focus. While playing, the
 arrows, `W` `A` `S` `D`, `H`, `F`, `C`, `N` and `Esc` belong to the game and every other shortcut waits; a click or tap on
 the canvas steps instead of using the tool. In a browser
 `Ctrl`/`Cmd`+`R` reloads the page, so `R` stops a recording there. On Snake, `F` drops random food, `Esc` clears

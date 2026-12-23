@@ -1,6 +1,6 @@
 # Specifications
 
-[Back to the README](../../README.md)
+[Documentation](../README.md)
 
 What amazeing must do, and for whom.
 
@@ -9,7 +9,7 @@ What amazeing must do, and for whom.
 - [UI specification](ui.md): layouts for desktop, tablet and phone, design tokens, components, regions, states and
   interaction rules, each with an ID.
 - [User journeys and stories](user-stories.md): four kinds of user and an index of their journeys
-  ([journeys/](journeys/), one file each) and stories with acceptance criteria ([stories/](stories/), one file each)
+  ([journeys/](journeys), one file each) and stories with acceptance criteria ([stories/](stories), one file each)
   that point back to the requirements.
 
 When a change adds, removes or alters behaviour, update the matching requirement and story here along with the guides

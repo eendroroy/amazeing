@@ -1,6 +1,6 @@
 # Using the app
 
-[Back to the README](../README.md) · [Command line guide](cli.md)
+[Documentation](../README.md) · [Feature walkthroughs](../guide.md) · [Command line guide](cli.md)
 
 The app creates, solves and edits mazes in one window.
 
@@ -17,7 +17,8 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
   **View** stays pressed while the view panel is open.
 - **Tool row** (under the menu bar, from the window's left edge): the **Build**, **Solve**,
   **Snake** and **Mouse** tabs, and at the right end what a click or drag on the maze does, in two groups: **Start** and
-  **Goal**, then the drawing tools on Build. The chosen tool is lit. On Snake the right end holds **Clear food** and
+  **Goal**, then the drawing tools on Build. The chosen tool is lit. **Solve** and **Snake** are greyed out until there
+  is a made maze. On Snake the right end holds **Clear food** and
   **Random food** instead, and on Mouse it is empty.
 - **Side panel** (left): the chosen tab's settings.
 - **Canvas** (centre): the maze.
@@ -75,7 +76,7 @@ Choose **File ▸ Open…** for the system dialog, or **File ▸ Library…** fo
 of the maze you started with, otherwise `contrib/maze` (the large mazes that are not built in) if it exists, otherwise
 the current directory. To list another, type its path in **Folder** and press `Enter`. Below the folder's files,
 **Samples** lists the mazes built into the app (those in `assets/maze`, listed in
-[docs/mazes.md](mazes.md)), so they are there however it was started; saving one asks where. You can also drop
+[docs/examples/mazes.md](../examples/mazes.md)), so they are there however it was started; saving one asks where. You can also drop
 a maze file on the window. However it is opened, a maze opens on the **Solve** tab.
 
 [Micromouse maps](cli.md#micromouse-maps) (`.txt`) open the same way, from **Open…** or by dropping one, with the start
@@ -184,7 +185,7 @@ those options that differ from their defaults and that the method uses:
 | `symmetry=` | `mirrored` or `half-turn`, for a [symmetric maze](algorithms.md#symmetric-mazes) on a flat grid without weave or outline |
 
 **Copy** puts it on the clipboard to share. **Copy link** puts a link to the
-[browser version](web.md#links-to-a-maze) on the clipboard instead, with the code after `#code=`: opening it makes the
+[browser version](../development/web.md#links-to-a-maze) on the clipboard instead, with the code after `#code=`: opening it makes the
 same maze there, with your chosen solver and theme. The desktop app links to the published browser version. A link is
 of the maze shown, so it is off while you edit the code, and for a link too long to share (over 2000 characters); save
 a file then. Edit the code and
@@ -361,6 +362,8 @@ The mouse needs a flat square maze laid out in rooms, which any [micromouse map]
   browser, drop a map on the page instead.
 - Mazes made on **Build** work too when a map can hold them, such as Square ones by `eller`. The mouse then runs from
   the bottom left to the middle.
+
+Until there is such a maze, the canvas is blank. The grid or maze of the other tabs is kept, and shows again there.
 
 A map opened while on Mouse stays there; other mazes open on Solve.
 
@@ -572,7 +575,7 @@ the choice is remembered. Chittagonian and Sylheti are written in Bengali script
 solvers and shapes, and maze codes, stay in English. Numbers in text, the status bar, statistics, the Play, Snake and Mouse panels, sliders and number fields use the language's own digits (Bangla, Chittagonian
 and Sylheti: ০১২৩৪৫৬৭৮৯); the seed keeps ASCII digits, since it is typed back in.
 A number field also reads back what you type in either digits. Each language is a file in `assets/language/`; see
-[development.md](development.md) to add one.
+[development.md](../development/README.md) to add one.
 
 ## Accessibility
 

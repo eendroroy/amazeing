@@ -1,5 +1,7 @@
 # Shapes
 
+[Documentation](../README.md)
+
 A shape is the form of a maze's cells. Amazeing has 25 shapes in five families: 5 Regular, 4 Bricks and weaves,
 6 Tilings, 6 Pentagons and duals and 4 Round and irregular. On the command line the default is `square`.
 
@@ -36,32 +38,32 @@ One or two regular polygons, every cell alike or nearly.
 
 Equilateral triangles, pointing up and down in turn. Each cell has 3 neighbours.
 
-![triangle](shapes/triangle.svg)
+![triangle](../assets/shapes/triangle.svg)
 
 #### `square`
 
 The classic grid. Each cell has 4 neighbours. Every [generator](algorithms.md#generators) but `chartres` works on it.
 
-![square](shapes/square.svg)
+![square](../assets/shapes/square.svg)
 
 #### `rhombus`
 
 Squares turned on their corners, in diamond rows. Each cell has 4 neighbours.
 
-![rhombus](shapes/rhombus.svg)
+![rhombus](../assets/shapes/rhombus.svg)
 
 #### `hexagon`
 
 Hexagons in offset rows. Each cell has 6 neighbours.
 
-![hexagon](shapes/hexagon.svg)
+![hexagon](../assets/shapes/hexagon.svg)
 
 #### `octagon-square`
 
 Octagons with small squares in the gaps between them (the truncated square tiling). An octagon has 8 neighbours,
 a square 4.
 
-![octagon-square](shapes/octagon-square.svg)
+![octagon-square](../assets/shapes/octagon-square.svg)
 
 ### Bricks and weaves
 
@@ -71,25 +73,25 @@ Rectangles and squares laid like bricks, tiles or cloth.
 
 Rectangles in rows, each row shifted half a brick. Each cell has 6 neighbours.
 
-![brick](shapes/brick.svg)
+![brick](../assets/shapes/brick.svg)
 
 #### `herringbone`
 
 Rectangles laid at right angles in a zigzag, as in a wood floor. Each cell has 6 neighbours.
 
-![herringbone](shapes/herringbone.svg)
+![herringbone](../assets/shapes/herringbone.svg)
 
 #### `pythagorean`
 
 Large and small squares, each small square held between four large ones.
 
-![pythagorean](shapes/pythagorean.svg)
+![pythagorean](../assets/shapes/pythagorean.svg)
 
 #### `basketweave`
 
 Pairs of rectangles, the pairs turning a quarter turn from one to the next, as in woven cane.
 
-![basketweave](shapes/basketweave.svg)
+![basketweave](../assets/shapes/basketweave.svg)
 
 ### Tilings
 
@@ -99,37 +101,37 @@ Mixes of regular polygons that meet the same way at every corner.
 
 Rows of squares between rows of triangles.
 
-![elongated-triangular](shapes/elongated-triangular.svg)
+![elongated-triangular](../assets/shapes/elongated-triangular.svg)
 
 #### `trihexagonal`
 
 Hexagons, each ringed by triangles that join it to the next.
 
-![trihexagonal](shapes/trihexagonal.svg)
+![trihexagonal](../assets/shapes/trihexagonal.svg)
 
 #### `snub-square`
 
 Squares at two angles, with triangles between them.
 
-![snub-square](shapes/snub-square.svg)
+![snub-square](../assets/shapes/snub-square.svg)
 
 #### `rhombitrihexagonal`
 
 Hexagons, squares and triangles.
 
-![rhombitrihexagonal](shapes/rhombitrihexagonal.svg)
+![rhombitrihexagonal](../assets/shapes/rhombitrihexagonal.svg)
 
 #### `snub-hexagonal`
 
 Hexagons, each in a pinwheel of triangles.
 
-![snub-hexagonal](shapes/snub-hexagonal.svg)
+![snub-hexagonal](../assets/shapes/snub-hexagonal.svg)
 
 #### `truncated-trihexagonal`
 
 Dodecagons (12 sides), hexagons and squares: the shape with the largest cells.
 
-![truncated-trihexagonal](shapes/truncated-trihexagonal.svg)
+![truncated-trihexagonal](../assets/shapes/truncated-trihexagonal.svg)
 
 ### Pentagons and duals
 
@@ -139,37 +141,37 @@ Pentagons, kites and triangles: the tilings made by swapping the faces and corne
 
 Pentagons, four to a cross, like the street tiles of Cairo.
 
-![cairo](shapes/cairo.svg)
+![cairo](../assets/shapes/cairo.svg)
 
 #### `floret-pentagonal`
 
 Pentagons in six-petalled flowers.
 
-![floret-pentagonal](shapes/floret-pentagonal.svg)
+![floret-pentagonal](../assets/shapes/floret-pentagonal.svg)
 
 #### `deltoidal`
 
 Kites, six meeting in each hexagon.
 
-![deltoidal](shapes/deltoidal.svg)
+![deltoidal](../assets/shapes/deltoidal.svg)
 
 #### `tetrakis-square`
 
 Squares, each cut corner to corner into four right triangles.
 
-![tetrakis-square](shapes/tetrakis-square.svg)
+![tetrakis-square](../assets/shapes/tetrakis-square.svg)
 
 #### `prismatic-pentagonal`
 
 House-shaped pentagons in rows, the rows pointing up and down in turn.
 
-![prismatic-pentagonal](shapes/prismatic-pentagonal.svg)
+![prismatic-pentagonal](../assets/shapes/prismatic-pentagonal.svg)
 
 #### `kisrhombille`
 
 Right triangles, twelve to each hexagon, fanning out from its centre.
 
-![kisrhombille](shapes/kisrhombille.svg)
+![kisrhombille](../assets/shapes/kisrhombille.svg)
 
 ### Round and irregular
 
@@ -181,33 +183,33 @@ A centre cell inside rings of wedge-shaped cells; a ring doubles its cells once 
 counted from the centre, and columns go clockwise from twelve o'clock. The labyrinth generators
 [`classical`](algorithms.md#classical) and [`chartres`](algorithms.md#chartres) work on it.
 
-![circular](shapes/circular.svg)
+![circular](../assets/shapes/circular.svg)
 
 #### `voronoi`
 
 Irregular cells, each the area nearest one of a set of scattered points. The seed places the points, so the same
 seed gives the same cells.
 
-![voronoi](shapes/voronoi.svg)
+![voronoi](../assets/shapes/voronoi.svg)
 
 #### `penrose`
 
 Thick and thin rhombi that cover the plane with no repeating period: no shift of the whole tiling lands it on itself,
 though small patches of it recur throughout.
 
-![penrose](shapes/penrose.svg)
+![penrose](../assets/shapes/penrose.svg)
 
 #### `ammann-beenker`
 
 Squares and 45° rhombi form an eightfold aperiodic tiling. Its pattern does not repeat, and its mixture of tile shapes
 gives it a different maze-cell graph from Penrose.
 
-![ammann-beenker](shapes/ammann-beenker.svg)
+![ammann-beenker](../assets/shapes/ammann-beenker.svg)
 
 ## Redrawing the pictures
 
 ```sh
-cargo shapes                                     # every shape -> docs/shapes/<name>.svg
+cargo shapes                                     # every shape -> docs/assets/shapes/<name>.svg
 amazeing shape-preview cairo --here              # -> ./cairo.svg
 amazeing -C assets/theme/paper-day.toml shape-preview -o out/shapes
 ```

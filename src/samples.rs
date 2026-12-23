@@ -52,7 +52,7 @@ mod tests {
         assert_eq!(listed, files);
     }
 
-    /// `docs/mazes.md` gives each sample's first and last open cells as its start and goal, and
+    /// `docs/examples/mazes.md` gives each sample's first and last open cells as its start and goal, and
     /// names with these kinds promise more than one route between them; the rest have one.
     #[test]
     fn samples_with_loops_have_several_routes_between_their_ends() {

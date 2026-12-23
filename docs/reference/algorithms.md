@@ -1,6 +1,6 @@
 # Algorithms
 
-[Back to the README](../README.md) · [App guide](gui.md) · [Command line guide](cli.md)
+[Documentation](../README.md) · [Choose a generator](../guide/02-generators.md) · [Choose a solver](../guide/04-solvers.md)
 
 Every generator and solver in amazeing: 32 generators and 27 solvers. Names are the ones used in the app and on the
 command line, where the short alias works too.

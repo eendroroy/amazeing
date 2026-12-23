@@ -4,7 +4,7 @@
 
 This document states what amazeing must do (functional requirements) and how well it must do it (non-functional
 requirements). It describes version 0.15.3 and the unreleased work listed in the [changelog](../../CHANGELOG.md). The
-[app guide](../gui.md), [command line guide](../cli.md) and [algorithms](../algorithms.md) give the full details;
+[app guide](../reference/gui.md), [command line guide](../reference/cli.md) and [algorithms](../reference/algorithms.md) give the full details;
 this document names the rules they must keep.
 
 Each requirement has an ID, a priority and a way to check it.
@@ -29,7 +29,7 @@ line tool and a Rust library.
 
 **Out of scope**
 
-- Playing a maze by hand, and chasers (removed in 0.12.2).
+- Chasers in Play (removed in 0.12.2).
 - Accounts, cloud storage, or any network use.
 
 ## 2. Terms
@@ -53,7 +53,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-MOD-1 | A maze is a grid of cells. Walls are blocked cells, not edges between cells. | Must | T |
-| FR-MOD-2 | The app supports every shape listed in the [command line guide](../cli.md#maze-files): `triangle`, `square`, `rhombus`, `hexagon`, `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi`, `penrose` and `ammann-beenker`. | Must | T |
+| FR-MOD-2 | The app supports every shape listed in the [command line guide](../reference/cli.md#maze-files): `triangle`, `square`, `rhombus`, `hexagon`, `octagon-square`, `brick`, `cairo`, `herringbone`, `elongated-triangular`, `trihexagonal`, `snub-square`, `rhombitrihexagonal`, `snub-hexagonal`, `truncated-trihexagonal`, `floret-pentagonal`, `deltoidal`, `tetrakis-square`, `circular`, `prismatic-pentagonal`, `kisrhombille`, `pythagorean`, `basketweave`, `voronoi`, `penrose` and `ammann-beenker`. | Must | T |
 | FR-MOD-3 | Each cell's neighbours depend on the grid's shape. | Must | T |
 | FR-MOD-4 | A maze is saved as a plain text file. Its first line names the shape; `name=value` settings may follow. | Must | T |
 | FR-MOD-5 | Files without terrain load and save exactly as before terrain existed. | Must | T |
@@ -110,7 +110,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-SOL-1 | The user picks a solver from a grouped list of every solver in [Algorithms](../algorithms.md#solvers). | Must | T |
+| FR-SOL-1 | The user picks a solver from a grouped list of every solver in [Algorithms](../reference/algorithms.md#solvers). | Must | T |
 | FR-SOL-2 | Entering **Solve** shows no route. **Solve** shows it at once; from then on it follows the ends and later changes to the settings until the tab is left. | Must | T |
 | FR-SOL-3 | Solvers that use a heuristic show a heuristic picker. It lists the heuristics safe on the shape first and warns when the chosen one may overestimate. On a woven grid, or one with stairs, only `dijkstra`, `auto`, `geometric` and `landmarks` count as safe; `auto` and `geometric` count steps there. On a wrapped square grid `manhattan` and `euclidean` go the shorter way round and are safe too, and `auto` is `manhattan`. | Must | T |
 | FR-SOL-4 | The default heuristic is `auto`, the strongest safe estimate for the shape. | Should | T |
@@ -203,7 +203,7 @@ line tool and a Rust library.
 | FR-CLI-10 | `build --weave` and `generate --weave` (0–100) lay tunnels; `generate` refuses a weave on a grid that is not a flat square or hexagon one, with the reason. | Should | T |
 | FR-CLI-11 | A `.pdf` output of `export` or `generate` is a printable sheet: `--paper` (A4, Letter), `--per-page COLSxROWS` (1–6 each) and `--solution` (route pages after the mazes); `generate --count N` makes N mazes, one seed each, each with its maze code as text and QR that opens the same maze in the window. Sheet options and `--count` above 1 are refused for other outputs, and `--solution` without ends. | Should | T |
 | FR-CLI-12 | `build --floors/--stairs` and `generate --floors/--stairs` stack floors; `generate` refuses floors on a grid that cannot have them, or with a generator that cannot carve them, with the reason. | Could | T |
-| FR-CLI-13 | `list shapes|generators|solvers|themes` prints each with its group and description (from the catalog), `--json` as an array; `report --json` prints every figure as one object; `-q`/`--quiet` leaves out notes and the seed lines; refusals exit with 2 and success with 0, as `docs/cli.md` lists. | Could | T |
+| FR-CLI-13 | `list shapes|generators|solvers|themes` prints each with its group and description (from the catalog), `--json` as an array; `report --json` prints every figure as one object; `-q`/`--quiet` leaves out notes and the seed lines; refusals exit with 2 and success with 0, as `docs/reference/cli.md` lists. | Could | T |
 | FR-CLI-14 | `build --symmetry` and `generate --symmetry` (`none`, `mirrored`, `half-turn`) make symmetric mazes; `generate` refuses a grid, size or generator that cannot be symmetric, with the reason. | Could | T |
 
 ### 3.10 Browser version
@@ -219,12 +219,12 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-PLY-1 | On Solve, **Play**, in the row with Solve and Watch, starts a walk from the start to the goal of a made maze; it is off, saying why, for a blank grid, a running build or solve, or missing ends. | Should | T |
-| FR-PLY-2 | Arrows and `W` `A` `S` `D` step to the open neighbour nearest their direction, two held keys between them; a click or tap on a neighbour steps there, on every shape. On a phone a one-finger swipe steps toward its direction once per cell it crosses (at least 24 points) and does not pan; two fingers still pan and zoom. Walls and the edge do not move the player; on a wrapped grid a step over a joined edge goes to the far side, in the direction pressed. | Should | T |
-| FR-PLY-3 | **Hint** shows the next cell of a shortest route from the player's cell and counts 5 moves; **Fog** hides all but the visited cells, their neighbours and the goal. | Should | T |
-| FR-PLY-4 | The panel shows time, moves, shortest route, hints and score (shortest over moves plus hint cost). Reaching the goal stops the clock. | Should | T |
-| FR-PLY-5 | The best result of a maze with a maze code (higher score, then less time) is kept between runs. | Could | T |
-| FR-PLY-6 | Play never changes the maze, its ends or its saved state; it ends when the maze, goal or tab changes. | Must | T |
+| FR-PLY-12 | On Solve, **Play**, in the row with Solve and Watch, starts a walk from the start to the goal of a made maze; it is off, saying why, for a blank grid, a running build or solve, or missing ends. | Should | T |
+| FR-PLY-13 | Arrows and `W` `A` `S` `D` step to the open neighbour nearest their direction, two held keys between them; a click or tap on a neighbour steps there, on every shape. On a phone a one-finger swipe steps toward its direction once per cell it crosses (at least 24 points) and does not pan; two fingers still pan and zoom. Walls and the edge do not move the player; on a wrapped grid a step over a joined edge goes to the far side, in the direction pressed. | Should | T |
+| FR-PLY-14 | **Hint** shows the next cell of a shortest route from the player's cell and counts 5 moves; **Fog** hides all but the visited cells, their neighbours and the goal. | Should | T |
+| FR-PLY-15 | The panel shows time, moves, shortest route, hints and score (shortest over moves plus hint cost). Reaching the goal stops the clock. | Should | T |
+| FR-PLY-16 | The best result of a maze with a maze code (higher score, then less time) is kept between runs. | Could | T |
+| FR-PLY-17 | Play never changes the maze, its ends or its saved state; it ends when the maze, goal or tab changes. | Must | T |
 | FR-PLY-10 | **Keep changing** (`C`), off at first, opens one passage and closes another 1–30 times a second (default 5) while playing, always leaving one way between any two rooms. The player's cell, the start and the goal stay open; a hint shown and the steps left follow. The changes are made to a copy: the maze itself, its file, code, exports and statistics stay as they are, and it is shown again on **Again** and when play ends. A maze that has changed has no score and keeps no best. | Could | T |
 | FR-PLY-11 | **Keep changing** needs a flat square maze of one floor laid out in rooms, unmasked and not woven, without loops and in one piece; on any other it is off and says why. | Could | T |
 
@@ -268,20 +268,20 @@ line tool and a Rust library.
 | NFR-1 | **Repeatable**: a seed with the same settings always gives the same maze; the same inputs always give the same GIF. | Must | T |
 | NFR-2 | **Responsive**: watching a run stays smooth on large mazes. Each step costs only what changed, and the picture is kept between frames. | Must | M |
 | NFR-3 | **Bounded**: PNG and GIF pictures are limited to 40 million pixels. When more than 20,000 cells are in reach of an effect, cells stay still and only colours change. | Must | T |
-| NFR-4 | **Readable**: every shipped theme passes the [contrast rules](../themes.md#contrast-rules), such as passages against walls at least 5.5:1 and at most 15:1, and the window's own colours keep their contrast targets. Tests check them. Start and goal, search, path, food and snake head also stay apart for colour-blind eyes, which `cargo colours` reports. | Must | T |
+| NFR-4 | **Readable**: every shipped theme passes the [contrast rules](../reference/themes.md#contrast-rules), such as passages against walls at least 5.5:1 and at most 15:1, and the window's own colours keep their contrast targets. Tests check them. Start and goal, search, path, food and snake head also stay apart for colour-blind eyes, which `cargo colours` reports. | Must | T |
 | NFR-5 | **Inclusive**: at least one theme (`safe-night`) keeps the route and ends apart for red-green colour blindness. | Should | D |
 | NFR-6 | **Fonts**: labels use only characters the bundled fonts can draw on every platform (for example `<` and `>`, not arrow symbols). | Must | M |
 | NFR-7 | **Touch**: on a window narrower than 700 points, or under 500 tall and 1000 wide, the maze takes most of the screen, menus fold into one, settings open over the maze or in a drawer, controls are larger, and two fingers pan and pinch. A tap on a control that is off shows why in the status row for a few seconds, as hovering does with a mouse. | Should | T |
 | NFR-8 | **Safe**: no action discards unsaved work without asking. | Must | T |
 | NFR-9 | **Offline**: the app needs no network. | Must | D |
 | NFR-10 | **Portable**: it runs on macOS, Windows, Linux and current browsers; the Release workflow builds a download for each of the three. | Must | M |
-| NFR-11 | **Quality**: code passes `cargo fmt --check`, `cargo clippy -- -D warnings` for the native and browser builds, the test suite, a benchmark run and `cargo deny check` (no known advisories, only licences that fit AGPL-3.0, crates.io only); `cargo check-ci` runs these as CI does and exits non-zero if any fails. | Must | T |
+| NFR-11 | **Quality**: code passes `cargo fmt --check`, `cargo clippy -- -D warnings` for the native and browser builds, the test suite, the docs check (`cargo check-docs`), a benchmark run and `cargo deny check` (no known advisories, only licences that fit AGPL-3.0, crates.io only); `cargo check-ci` runs these as CI does and exits non-zero if any fails. | Must | T |
 | NFR-12 | **Documented**: user-facing changes are reflected in the guides and the changelog. | Should | D |
 | NFR-13 | **Robust**: a damaged or hand-edited maze file, maze code or preset is refused with a message, or opens, draws and solves; none ends the program. Seeded tests open thousands of mangled inputs on every shape. | Must | T |
 | NFR-14 | **Large mazes**: at 1000×1000 cells, a canvas frame after a pan, generation and a solve stay within the budgets in `benches/bench-config.toml`; the canvas draws only the cells in sight, and GIF frames hold only what changed. | Should | T |
 | NFR-15 | **Accessible**: Tab reaches every control in reading order with a focus ring of at least 3:1 in every theme; the canvas and the status row are labelled for screen readers through AccessKit, and run results and errors are announced. | Should | T |
 | NFR-16 | **Localized**: the window shows in English, Bangla, Chittagonian or Sylheti, one file each in `assets/language/`; a key a language lacks shows in English. Numbers in text, the status row, statistics, the Play, Snake and Mouse panels, sliders and number fields use the language's own digits, and number fields read them back; the seed and maze codes keep ASCII digits. | Should | T |
-| NFR-17 | **Light in the browser**: the published browser build is made with the `web-release` profile and `wasm-opt`, which keep it near 3.3 MB gzipped with frames on a 500×500 maze no slower than the `release` build; [Browser version](../web.md#size-and-speed) records the numbers. | Should | M |
+| NFR-17 | **Light in the browser**: the published browser build is made with the `web-release` profile and `wasm-opt`, which keep it near 3.3 MB gzipped with frames on a 500×500 maze no slower than the `release` build; [Browser version](../development/web.md#size-and-speed) records the numbers. | Should | M |
 
 ## 5. Traceability
 

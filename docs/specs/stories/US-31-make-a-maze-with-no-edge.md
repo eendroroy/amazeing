@@ -14,4 +14,4 @@ As a puzzle maker, I want a maze whose edges join, so that a walk can leave one 
 - When I share its maze code or save it, then the wrap goes with it.
 - From the command line, `build --wrap` and `generate --wrap` do the same, and `export --no-seam-marks` leaves the
   marks out.
-- Requirements: FR-MOD-9, FR-GEN-18, FR-CLI-5, FR-CLI-9, FR-VIS-6, FR-VIS-13, FR-SOL-3, FR-PLY-2.
+- Requirements: FR-MOD-9, FR-GEN-18, FR-CLI-5, FR-CLI-9, FR-VIS-6, FR-VIS-13, FR-SOL-3, FR-PLY-13.

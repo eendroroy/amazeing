@@ -1,4 +1,4 @@
-# Fuzz targets, run with cargo-fuzz on nightly Rust: see "Fuzzing" in docs/development.md.
+# Fuzz targets, run with cargo-fuzz on nightly Rust: see "Fuzzing" in docs/development/README.md.
 [package]
 name = "amazeing-fuzz"
 version = "0.0.0"

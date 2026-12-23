@@ -87,7 +87,7 @@ pub(super) fn roles(scheme: &ColorScheme) -> [(u32, &'static str, &'static str);
     ]
 }
 
-/// The contrast rules `docs/themes.md` lists, as measurements that tests assert and the theme report prints.
+/// The contrast rules `docs/reference/themes.md` lists, as measurements that tests assert and the theme report prints.
 #[cfg(test)]
 pub(super) mod rules {
     use crate::cli::{ColorScheme, apart, chroma, contrast, luminance, oklab};
@@ -342,7 +342,7 @@ mod tests {
         assert_eq!(category("nope"), None);
     }
 
-    /// The contrast rules that `docs/themes.md` lists, over every shipped scheme file.
+    /// The contrast rules that `docs/reference/themes.md` lists, over every shipped scheme file.
     #[test]
     fn bundled_schemes_pass_the_contrast_rules() {
         for (name, scheme) in rules::every_scheme_file() {

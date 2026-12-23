@@ -1,6 +1,6 @@
 # Command line guide
 
-[Back to the README](../README.md) · [App guide](gui.md)
+[Documentation](../README.md) · [Command examples](../guide/10-cli.md) · [App guide](gui.md)
 
 The command line opens the app, on a view with your data already in place, and writes and draws mazes without a window.
 Rows and columns count from 0.
@@ -181,13 +181,13 @@ heatmap and with a snake heading for food, with every colour key named below. Pr
 | Option | Meaning |
 |---|---|
 | `FILE` | A scheme file to preview, named by its `name` key, else its file name; without it, every built-in theme |
-| `-o`, `--output <PATH>` | With `FILE`, the SVG to write; without it, the folder. Default: `docs/themes/` |
+| `-o`, `--output <PATH>` | With `FILE`, the SVG to write; without it, the folder. Default: `docs/assets/themes/` |
 | `--here` | Write into the current folder instead; not with `--output` |
 
 Folders are made when missing. A file that cannot be read or is not a valid scheme is refused, as with `--colors`.
 
 ```sh
-amazeing theme-preview                               # every built-in theme -> docs/themes/<name_key>.svg
+amazeing theme-preview                               # every built-in theme -> docs/assets/themes/<name_key>.svg
 amazeing theme-preview -o out/themes                 # every built-in theme -> out/themes/<name>.svg
 amazeing theme-preview my.toml --here                # -> ./my.svg
 amazeing theme-preview my.toml -o previews/mine.svg
@@ -202,11 +202,11 @@ route between its farthest ends, in the `--colors` theme or the default one. Pri
 | Option | Meaning |
 |---|---|
 | `SHAPE` | A shape to preview, as `--shape` takes it; without it, every shape |
-| `-o`, `--output <PATH>` | With `SHAPE`, the SVG to write; without it, the folder. Default: `docs/shapes/` |
+| `-o`, `--output <PATH>` | With `SHAPE`, the SVG to write; without it, the folder. Default: `docs/assets/shapes/` |
 | `--here` | Write into the current folder instead; not with `--output` |
 
 ```sh
-amazeing shape-preview                     # every shape -> docs/shapes/<name>.svg
+amazeing shape-preview                     # every shape -> docs/assets/shapes/<name>.svg
 amazeing shape-preview cairo --here        # -> ./cairo.svg
 amazeing shape-preview hexagon -o hex.svg
 ```
@@ -214,17 +214,17 @@ amazeing shape-preview hexagon -o hex.svg
 ## `maze-preview`
 
 Draws a maze preview as SVG: the maze solved by breadth-first search from its first open cell to its last, in the
-`--colors` theme or the default one, with thin walls and the cells of each colour merged so large mazes stay small. Prints each file written. [Sample mazes](mazes.md#pictures) says how to
+`--colors` theme or the default one, with thin walls and the cells of each colour merged so large mazes stay small. Prints each file written. [Sample mazes](../examples/mazes.md#pictures) says how to
 draw every sample.
 
 | Option | Meaning |
 |---|---|
 | `MAZE` | A maze file, or a built-in sample by name, with or without `.maze`; without it, every built-in sample |
-| `-o`, `--output <PATH>` | With `MAZE`, the SVG to write; without it, the folder. Default: `docs/mazes/` |
+| `-o`, `--output <PATH>` | With `MAZE`, the SVG to write; without it, the folder. Default: `docs/assets/mazes/` |
 | `--here` | Write into the current folder instead; not with `--output` |
 
 ```sh
-amazeing maze-preview                                  # every sample -> docs/mazes/<name>.svg
+amazeing maze-preview                                  # every sample -> docs/assets/mazes/<name>.svg
 amazeing maze-preview demo-square-spiral-10x10 --here  # -> ./demo-square-spiral-10x10.svg
 amazeing maze-preview my.maze -o my.svg
 ```
@@ -329,7 +329,7 @@ square
 ```
 
 `assets/maze` holds ready-made mazes of every size and most shapes, the ones the app has built in;
-[docs/mazes.md](mazes.md) gives a start and goal for each.
+[docs/examples/mazes.md](../examples/mazes.md) gives a start and goal for each.
 
 ### Micromouse maps
 
