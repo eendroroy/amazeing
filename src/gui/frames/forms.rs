@@ -272,6 +272,32 @@ fn a_maze_keeps_changing_in_the_window_by_its_key_and_says_when_it_cannot() {
 }
 
 #[test]
+fn the_snakes_maze_keeps_changing_by_the_same_key_and_says_when_it_cannot() {
+    for (generator, can) in [(GeneratorKind::OriginShift, true), (GeneratorKind::Dfs, false)] {
+        for size in [(1200.0, 800.0), (390.0, 844.0)] {
+            let mut window = Window_::sized(size.0, size.1);
+            let mut app = solved(UnitShape::Square);
+            app.forms.create.generator = generator;
+            app.generate_maze(false);
+            go(&mut app, Tab::Snake);
+            window.settle(&mut app, 2);
+            let own = app.session().canvas.maze().data.clone();
+            window.press(&mut app, egui::Key::C, egui::Modifiers::NONE);
+            window.settle(&mut app, 200);
+            let canvas = &app.session().canvas;
+            assert_eq!(canvas.shown_maze().data != own, can, "{generator}, {size:?}");
+            assert_eq!(canvas.maze().data, own);
+            if size.0 > 1000.0 {
+                let texts = window.texts(&mut app);
+                assert!(texts.iter().any(|(text, ..)| text == "Keep changing"));
+            }
+            window.press(&mut app, egui::Key::C, egui::Modifiers::NONE);
+            assert!(!app.snake.keep_changing);
+        }
+    }
+}
+
+#[test]
 fn the_maze_keeps_its_size_between_build_solve_and_play() {
     for size in [(1200.0, 800.0), (390.0, 844.0), (844.0, 390.0)] {
         let mut window = Window_::sized(size.0, size.1);

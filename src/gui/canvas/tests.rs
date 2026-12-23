@@ -1659,6 +1659,16 @@ fn a_changing_copy_is_drawn_as_a_fresh_build_would_be_and_so_is_the_maze_after_i
         }
         assert!(canvas.is_lent() && canvas.shown_maze().data != own);
         assert_eq!(canvas.maze().data, own);
+        let change = std::iter::repeat_with(|| links.shift(&mut random, &[]))
+            .flatten()
+            .next()
+            .unwrap();
+        let before = canvas.shown_maze().data.clone();
+        canvas.change_copy(&[change]);
+        canvas.turn_copy(&[change.opened, change.closed].into());
+        assert_eq!(canvas.shown_maze().data, before);
+        assert_fresh(&mut canvas, origin, "a change undone");
+        canvas.change_copy(&[change]);
         canvas.take_back();
         assert!(!canvas.is_lent());
         assert_eq!(canvas.shown_maze().data, own);

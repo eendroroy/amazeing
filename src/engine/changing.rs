@@ -1,4 +1,4 @@
-//! A maze that does not keep still while it is walked. Clock-free; the front end keeps the time.
+//! A maze that does not keep still while it is walked, in Play and on Snake. Clock-free; the front end keeps the time.
 
 use crate::maze::living::{Change, Living, LivingRefusal};
 use crate::maze::{Maze, Node, Random};
@@ -29,6 +29,13 @@ impl Changing {
             due: 0.0,
             changed: false,
         })
+    }
+
+    /// Goes on from `maze`, first around `near`: after something else changed it, or to move to another part of it.
+    pub(crate) fn read_again(&mut self, maze: &Maze, near: Node) {
+        if let Ok(living) = Living::of(maze, near) {
+            self.living = living;
+        }
     }
 
     /// The changes to make once `seconds` more have gone by, at `rate` a second. The cells of `keep` stay open.

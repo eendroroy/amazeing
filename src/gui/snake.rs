@@ -1,13 +1,14 @@
 //! Snake: drop food on a made maze and watch a snake go for the closest, by the solver picked.
 
-use super::canvas::Glide;
+use super::canvas::{Canvas, Glide};
 use super::text::{self, Digits};
-use super::{App, Tab, look, pickers};
+use super::{App, Tab, changing, look, pickers};
 use crate::cli::ArgHeuristic;
-use crate::engine::{MAX_FOOD, Mark, Refusal, Snake, SolveOptions, SolverKind};
-use crate::maze::{Maze, Node};
+use crate::engine::{Changing, MAX_FOOD, Mark, Refusal, Snake, SolveOptions, SolverKind};
+use crate::maze::living::LivingRefusal;
+use crate::maze::{Maze, Node, Random};
 use eframe::egui;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 /// How long the snake may grow when never set, and the range it may be set in.
 pub(super) const DEFAULT_LENGTH: u16 = 3;
@@ -49,8 +50,10 @@ pub(super) struct SnakeTab {
     pub(super) state: State,
     /// Whether the snake stands still, for stepping by hand.
     pub(super) paused: bool,
-    /// The snake before each step, the latest last, for Back.
-    history: VecDeque<Snake>,
+    /// Whether the maze keeps changing, where it can.
+    pub(super) keep_changing: bool,
+    /// The snake and the maze before each step, the latest last, for Back.
+    history: VecDeque<Kept>,
     /// Whether the snake's marks are on the canvas.
     shown: bool,
     /// The cells the snake's marks were last put on, to take off before the next.
@@ -72,6 +75,7 @@ impl Default for SnakeTab {
             dropped_at: None,
             state: State::Ready,
             paused: false,
+            keep_changing: false,
             history: VecDeque::new(),
             shown: false,
             painted: vec![],
@@ -88,6 +92,91 @@ pub(super) struct Run {
     since: Option<f64>,
     /// The body before the last timed step, the head first, for gliding from it; empty while still.
     before: Vec<Node>,
+    /// The changes of the maze, or why it cannot change.
+    changing: Result<Changing, LivingRefusal>,
+    /// Until when, on the app's clock, the changes are made; none while they are held.
+    changed_at: Option<f64>,
+    /// The cells that are not as they were at the last step.
+    turned: HashSet<Node>,
+}
+
+/// What Back needs to undo a step.
+struct Kept {
+    /// The snake before the step.
+    snake: Snake,
+    /// The cells that changed between the step before it and this one.
+    turned: HashSet<Node>,
+}
+
+impl Run {
+    fn new(snake: Snake, maze: &Maze) -> Self {
+        Self {
+            changing: Changing::of(maze, snake.head(), Random::fresh_seed()),
+            snake,
+            cells: maze.data.clone(),
+            since: None,
+            before: vec![],
+            changed_at: None,
+            turned: HashSet::new(),
+        }
+    }
+
+    /// Whether `canvas` still shows the maze the snake is on.
+    fn is_on(&self, canvas: &Canvas) -> bool {
+        let changed = self.changing.as_ref().is_ok_and(|changing| changing.changed);
+        changed == canvas.is_lent() && self.cells == canvas.maze().data
+    }
+
+    /// Makes the changes `seconds` owe at `rate` a second, and plans the snake's way again where they cut it. The snake
+    /// and the food keep open ground under them, as does the cell the tail still glides from. Returns whether there
+    /// were any.
+    fn change(&mut self, canvas: &mut Canvas, seconds: f64, rate: f64, options: &SolveOptions) -> bool {
+        let Ok(changing) = &mut self.changing else { return false };
+        let tail = self.before.last().copied();
+        let keep: Vec<Node> = self
+            .snake
+            .body()
+            .chain(tail)
+            .chain(self.snake.foods().iter().copied())
+            .collect();
+        let changes = changing.pass(&keep, seconds, rate);
+        if changes.is_empty() {
+            return false;
+        }
+        canvas.change_copy(&changes);
+        for cell in changes.iter().flat_map(|change| [change.opened, change.closed]) {
+            // A cell changed twice is as it was.
+            if !self.turned.remove(&cell) {
+                self.turned.insert(cell);
+            }
+        }
+        self.snake.changed(canvas.shown_maze(), &changes, options);
+        true
+    }
+
+    /// [`Self::change`] by the app's clock, until `until`; without a rate the changes are held.
+    fn change_until(&mut self, canvas: &mut Canvas, until: f64, rate: Option<f64>, options: &SolveOptions) -> bool {
+        let Some(rate) = rate else {
+            self.changed_at = None;
+            return false;
+        };
+        let last = self.changed_at.unwrap_or(until);
+        self.changed_at = Some(until.max(last));
+        self.change(canvas, until - last, rate, options)
+    }
+
+    /// One cell along the way, kept in `history`; false while idle.
+    fn step(&mut self, maze: &Maze, options: &SolveOptions, history: &mut VecDeque<Kept>) -> bool {
+        let Some(next) = self.snake.stepped(maze, options) else { return false };
+        let snake = std::mem::replace(&mut self.snake, next);
+        self.before = snake.body().collect();
+        if history.len() >= MOST_KEPT {
+            history.pop_front();
+        }
+        let turned = std::mem::take(&mut self.turned);
+        history.push_back(Kept { snake, turned });
+        true
+    }
 }
 
 /// Something the user does on Snake. Every button, key, menu entry, click and setting comes through
@@ -104,6 +193,10 @@ pub(super) enum SnakeMsg {
     Auto(bool),
     Every(f32),
     Keep(usize),
+    /// Lets the maze keep changing, or stops it.
+    KeepChanging(bool),
+    /// How many changes a second.
+    Rate(f64),
     Speed(f32),
     Start,
     Stop,
@@ -131,6 +224,8 @@ pub(super) enum Then {
     Repaint,
     Retarget,
     Resize(u16),
+    ChangeNear,
+    Rate(f64),
     Step,
     Back,
     Reset,
@@ -178,6 +273,15 @@ impl SnakeTab {
                 self.keep = keep;
                 Then::Nothing
             }
+            SnakeMsg::KeepChanging(on) => {
+                // A maze that cannot change leaves the setting as it is, for one that can.
+                if self.run.as_ref().is_none_or(|run| run.changing.is_err()) {
+                    return Then::Nothing;
+                }
+                self.keep_changing = on;
+                if on { Then::ChangeNear } else { Then::Nothing }
+            }
+            SnakeMsg::Rate(rate) => Then::Rate(rate),
             SnakeMsg::Speed(speed) => {
                 self.speed = speed;
                 Then::Nothing
@@ -230,6 +334,8 @@ impl App {
                 }
                 self.paint_snake();
             }
+            Then::ChangeNear => self.change_near_snake(),
+            Then::Rate(rate) => self.change_rate = changing::within(rate),
             Then::Step => self.step_snake(),
             Then::Back => self.step_snake_back(),
             Then::Reset => self.reset_snake(),
@@ -266,6 +372,7 @@ impl App {
 
     /// Forgets the snake and all that goes with it, for a new maze; the settings stay.
     pub(super) fn forget_snake(&mut self) {
+        self.end_snake_changes();
         let snake = &mut self.snake;
         snake.run = None;
         snake.history.clear();
@@ -276,9 +383,30 @@ impl App {
         snake.painted.clear();
     }
 
+    /// Gives the user's maze back if the snake's copy of it is shown. On other tabs a copy is not the snake's.
+    fn end_snake_changes(&mut self) {
+        if self.snake.shown
+            && let Some(session) = &mut self.session
+        {
+            session.canvas.take_back();
+        }
+    }
+
+    /// Changes begin on the snake's way, or near it while it has none.
+    fn change_near_snake(&mut self) {
+        if let (Some(run), Some(session)) = (&mut self.snake.run, &self.session)
+            && let Ok(changing) = &mut run.changing
+        {
+            let route = run.snake.route();
+            let near = route.get(route.len() / 2).copied().unwrap_or(run.snake.head());
+            changing.read_again(session.canvas.shown_maze(), near);
+        }
+    }
+
     /// A new snake on the start, or on the first open cell.
     pub(super) fn reset_snake(&mut self) {
         let max_len = self.snake_length();
+        self.end_snake_changes();
         let Some(session) = &self.session else { return };
         let maze = session.canvas.maze();
         let start = session
@@ -293,18 +421,14 @@ impl App {
         self.snake.state = State::Ready;
         self.snake.paused = false;
         self.snake.dropped_at = None;
-        self.snake.run = start.map(|start| Run {
-            snake: Snake::new(start, max_len),
-            cells: maze.data.clone(),
-            since: None,
-            before: vec![],
-        });
+        self.snake.run = start.map(|start| Run::new(Snake::new(start, max_len), maze));
         self.paint_snake();
     }
 
     /// On entering a tab: a snake ready on Snake, its marks gone elsewhere.
     pub(super) fn enter_snake_tab(&mut self) {
         if self.tab != Tab::Snake {
+            self.end_snake_changes();
             if std::mem::take(&mut self.snake.shown)
                 && let Some(session) = &mut self.session
             {
@@ -315,17 +439,48 @@ impl App {
         if let Some(session) = &mut self.session {
             session.stop();
         }
-        self.snake.shown = false;
         let same = self
             .snake
             .run
             .as_ref()
             .zip(self.session.as_ref())
-            .is_some_and(|(run, session)| run.cells == session.canvas.maze().data);
+            .is_some_and(|(run, session)| run.is_on(&session.canvas));
+        if !same {
+            self.end_snake_changes();
+        }
+        self.snake.shown = false;
         if same {
             self.paint_snake();
         } else {
             self.reset_snake();
+        }
+    }
+
+    /// A new snake once the maze is another, and its marks again once something else redrew the maze.
+    fn follow_maze(&mut self) {
+        let changed = match (&self.snake.run, &self.session) {
+            (Some(run), Some(session)) => !run.is_on(&session.canvas),
+            // A new maze came while on the tab: a new snake, once it is a made maze.
+            (None, Some(_)) => self.snake_refusal().is_none(),
+            _ => false,
+        };
+        // Something else redrew the maze, as Reset in the playback row does: the snake comes back.
+        let wiped = self
+            .snake
+            .run
+            .as_ref()
+            .zip(self.session.as_ref())
+            .is_some_and(|(run, session)| session.canvas.mark_of(run.snake.head()) != Some(Mark::SnakeHead));
+        if changed {
+            self.end_snake_changes();
+        }
+        if wiped {
+            self.snake.shown = false;
+        }
+        if changed {
+            self.reset_snake();
+        } else if wiped {
+            self.paint_snake();
         }
     }
 
@@ -341,27 +496,10 @@ impl App {
         }
         // A run started from a menu here goes on; the snake waits for it.
         if self.session.as_ref().is_none_or(|session| session.is_running()) {
+            self.end_snake_changes();
             return;
         }
-        let changed = match (&self.snake.run, &self.session) {
-            (Some(run), Some(session)) => run.cells != session.canvas.maze().data,
-            // A new maze came while on the tab: a new snake, once it is a made maze.
-            (None, Some(_)) => self.snake_refusal().is_none(),
-            _ => false,
-        };
-        // Something else redrew the maze, as Reset in the playback row does: the snake comes back.
-        let wiped = self
-            .snake
-            .run
-            .as_ref()
-            .zip(self.session.as_ref())
-            .is_some_and(|(run, session)| session.canvas.mark_of(run.snake.head()) != Some(Mark::SnakeHead));
-        if changed {
-            self.reset_snake();
-        } else if wiped {
-            self.snake.shown = false;
-            self.paint_snake();
-        }
+        self.follow_maze();
         if self.snake_going() {
             self.keep_dropping(ctx, now);
         }
@@ -382,33 +520,41 @@ impl App {
         let options = self.snake_options();
         // The playback row's steps slider sets the pace, a cell a step.
         let speed = f64::from(self.snake.speed).max(f64::MIN_POSITIVE);
-        let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
+        // The maze changes whether the snake walks or not; only a pause holds both.
+        let held = self.snake.paused && self.snake_started();
+        let changes = self.snake.keep_changing && !held;
+        let (Some(run), Some(session)) = (&mut self.snake.run, &mut self.session) else {
             return;
         };
+        let rate = (changes && run.changing.is_ok()).then_some(self.change_rate);
+        let mut repaint = false;
         // A stopped snake walks on until it has eaten what it can reach.
-        if !run.snake.moving() || self.snake.state == State::Ready || self.snake.paused {
+        let walks = run.snake.moving() && self.snake.state != State::Ready && !self.snake.paused;
+        if walks {
+            let since = *run.since.get_or_insert(now);
+            let owed = ((now - since) * speed).floor();
+            // After a long frame the snake moves on from now rather than racing to catch up.
+            let due = owed.min(MAX_CATCH_UP);
+            for step in 1..=due as usize {
+                // Steps and changes come in the order they fell due.
+                let at = since + step as f64 / speed;
+                repaint |= run.change_until(&mut session.canvas, at, rate, &options);
+                repaint |= run.step(session.canvas.shown_maze(), &options, &mut self.snake.history);
+            }
+            run.since = Some(if owed > due { now } else { since + due / speed });
+        } else {
             run.since = None;
             run.before.clear();
-            return;
         }
-        let since = *run.since.get_or_insert(now);
-        let owed = ((now - since) * speed).floor();
-        // After a long frame the snake moves on from now rather than racing to catch up.
-        let due = owed.min(MAX_CATCH_UP);
-        let mut moved = false;
-        for _ in 0..due as usize {
-            if let Some(next) = run.snake.stepped(session.canvas.maze(), &options) {
-                let before = std::mem::replace(&mut run.snake, next);
-                run.before = before.body().collect();
-                keep(&mut self.snake.history, before);
-                moved = true;
-            }
-        }
-        run.since = Some(if owed > due { now } else { since + due / speed });
-        if moved {
+        repaint |= run.change_until(&mut session.canvas, now, rate, &options);
+        if repaint {
             self.paint_snake();
         }
-        ctx.request_repaint();
+        if walks {
+            ctx.request_repaint();
+        } else if let Some(rate) = rate {
+            ctx.request_repaint_after(changing::wait(rate));
+        }
     }
 
     /// The snake as drawn now: gliding from where it was before its last step, by how far the next step is owed.
@@ -431,7 +577,7 @@ impl App {
             return;
         };
         let Some(cell) = session.canvas.node(row, col) else { return };
-        match run.snake.drop_food(session.canvas.maze(), cell, &options) {
+        match run.snake.drop_food(session.canvas.shown_maze(), cell, &options) {
             Ok(()) => self.prompts.error = None,
             Err(Refusal::Full) => self.prompts.error = Some(text::snake_full(MAX_FOOD)),
             Err(Refusal::NotOpen | Refusal::Taken) => {}
@@ -457,27 +603,34 @@ impl App {
         }
     }
 
-    /// One cell on.
+    /// One cell on, with the changes of the maze that a step's time owes.
     fn step_snake(&mut self) {
         let options = self.snake_options();
-        let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
+        let seconds = 1.0 / f64::from(self.snake.speed).max(f64::MIN_POSITIVE);
+        let (Some(run), Some(session)) = (&mut self.snake.run, &mut self.session) else {
             return;
         };
-        if let Some(next) = run.snake.stepped(session.canvas.maze(), &options) {
-            let before = std::mem::replace(&mut run.snake, next);
+        if run.step(session.canvas.shown_maze(), &options, &mut self.snake.history) {
             run.before.clear();
-            keep(&mut self.snake.history, before);
+            if self.snake.keep_changing {
+                run.change(&mut session.canvas, seconds, self.change_rate, &options);
+            }
             self.paint_snake();
         }
     }
 
-    /// The snake as it was before its last step, its food too.
+    /// The snake as it was before its last step, its food and the maze too.
     fn step_snake_back(&mut self) {
-        let Some(before) = self.snake.history.pop_back() else { return };
-        if let Some(run) = &mut self.snake.run {
-            run.snake = before;
+        let Some(kept) = self.snake.history.pop_back() else { return };
+        if let (Some(run), Some(session)) = (&mut self.snake.run, &mut self.session) {
+            let turned = std::mem::replace(&mut run.turned, kept.turned);
+            session.canvas.turn_copy(&turned);
+            run.snake = kept.snake;
             run.since = None;
             run.before.clear();
+            if let (false, Ok(changing)) = (turned.is_empty(), &mut run.changing) {
+                changing.read_again(session.canvas.shown_maze(), run.snake.head());
+            }
         }
         self.paint_snake();
     }
@@ -493,7 +646,7 @@ impl App {
         let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) else {
             return;
         };
-        match run.snake.drop_random(session.canvas.maze(), &options, rand::random()) {
+        match run.snake.drop_random(session.canvas.shown_maze(), &options, rand::random()) {
             Ok(_) => self.prompts.error = None,
             Err(Refusal::Full) => self.prompts.error = Some(text::snake_full(MAX_FOOD)),
             Err(Refusal::NotOpen | Refusal::Taken) => {}
@@ -527,7 +680,7 @@ impl App {
     fn retarget_snake(&mut self) {
         let options = self.snake_options();
         if let (Some(run), Some(session)) = (&mut self.snake.run, &self.session) {
-            run.snake.retarget(session.canvas.maze(), &options);
+            run.snake.retarget(session.canvas.shown_maze(), &options);
         }
         self.paint_snake();
     }
@@ -549,7 +702,7 @@ impl App {
         let mut marks: Vec<(Node, Mark)> = vec![];
         // Every leg in the path's colour, fading by its place; nearer legs drawn last, over farther ones.
         let legs = if all_paths {
-            snake.chain(session.canvas.maze(), &options)
+            snake.chain(session.canvas.shown_maze(), &options)
         } else if next_path {
             vec![snake.route().to_vec()]
         } else {
@@ -594,7 +747,7 @@ impl App {
             .as_ref()
             .map(|s| (s.canvas.maze().unit_shape, s.canvas.maze().wrap(), s.canvas.maze().has_shortcuts()));
         let length = self.settings.snake_length.unwrap_or(DEFAULT_LENGTH);
-        for msg in snake_view(ui, &self.snake, length, shape) {
+        for msg in snake_view(ui, &self.snake, length, self.change_rate, shape) {
             self.snake_update(msg);
         }
     }
@@ -612,6 +765,7 @@ fn snake_view(
     ui: &mut egui::Ui,
     tab: &SnakeTab,
     mut length: u16,
+    rate: f64,
     shape: Option<(crate::maze::UnitShape, crate::maze::Wrap, bool)>,
 ) -> Vec<SnakeMsg> {
     let mut msgs = vec![];
@@ -668,6 +822,10 @@ fn snake_view(
     });
     ui.add_space(6.0);
     let Some(run) = &tab.run else { return msgs };
+    let asked = changing::controls(ui, tab.keep_changing, rate, run.changing.as_ref().err().copied());
+    msgs.extend(asked.on.map(SnakeMsg::KeepChanging));
+    msgs.extend(asked.rate.map(SnakeMsg::Rate));
+    ui.add_space(6.0);
     let snake = &run.snake;
     egui::Grid::new("snake stats").num_columns(2).show(ui, |ui| {
         let mut row = |name: &str, value: String| {
@@ -717,14 +875,6 @@ fn first_open(maze: &Maze) -> Option<Node> {
         .and_then(|(row, col)| maze.factory().at(row, col))
 }
 
-/// Keeps `before` for Back, forgetting the oldest past the most kept.
-fn keep(history: &mut VecDeque<Snake>, before: Snake) {
-    if history.len() >= MOST_KEPT {
-        history.pop_front();
-    }
-    history.push_back(before);
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::{Launch, Options, settings};
@@ -735,12 +885,7 @@ mod tests {
     fn tab_with_snake() -> SnakeTab {
         let start = crate::maze::NodeFactory::new(3, 3).at(1, 1).unwrap();
         SnakeTab {
-            run: Some(Run {
-                snake: Snake::new(start, 3),
-                cells: vec![],
-                since: None,
-                before: vec![],
-            }),
+            run: Some(Run::new(Snake::new(start, 3), &Maze::new(UnitShape::Square, 3, 3, crate::maze::OPEN))),
             ..SnakeTab::default()
         }
     }
@@ -1102,5 +1247,196 @@ mod tests {
         }
         assert!(!app.snake_started(), "fed and stopped: the run is over");
         app.abort_recording();
+    }
+
+    /// A new snake on a maze on rooms that keeps changing.
+    fn on_rooms(side: usize) -> App {
+        let mut app = ready();
+        app.forms.create.generator = crate::engine::GeneratorKind::Wilson;
+        (app.forms.create.rows, app.forms.create.cols) = (side, side);
+        app.new_grid();
+        app.pick_end((0, 0), false);
+        app.generate_maze(false);
+        app.tab = Tab::Snake;
+        app.enter_tab();
+        app.snake_update(SnakeMsg::KeepChanging(true));
+        app
+    }
+
+    fn shown(app: &App) -> Vec<Vec<i8>> {
+        app.session().canvas.shown_maze().data.clone()
+    }
+
+    fn own(app: &App) -> Vec<Vec<i8>> {
+        app.session().canvas.maze().data.clone()
+    }
+
+    /// Lets `seconds` go by in frames of a tenth, and returns the time.
+    fn wait(app: &mut App, now: f64, seconds: f64) -> f64 {
+        let frames = (seconds * 10.0).round() as usize;
+        for frame in 0..=frames {
+            app.tick_snake(&egui::Context::default(), now + frame as f64 / 10.0);
+        }
+        now + seconds
+    }
+
+    #[test]
+    fn the_maze_changes_all_the_time_but_while_paused() {
+        let mut app = on_rooms(15);
+        let made = own(&app);
+        let mut now = 0.0;
+        let mut goes_on = |app: &mut App, changes: bool, when: &str| {
+            let before = shown(app);
+            now = wait(app, now, 5.0);
+            assert_eq!(shown(app) != before, changes, "{when}");
+            assert_eq!(own(app), made, "{when}: the user's maze is left alone");
+        };
+        goes_on(&mut app, true, "before Start");
+        app.snake_update(SnakeMsg::Start);
+        goes_on(&mut app, true, "waiting for food");
+        app.snake_update(SnakeMsg::Pause);
+        goes_on(&mut app, false, "paused");
+        app.snake_update(SnakeMsg::Stop);
+        goes_on(&mut app, true, "stopped, which no longer counts as paused");
+        app.snake_update(SnakeMsg::KeepChanging(false));
+        goes_on(&mut app, false, "turned off");
+        assert_ne!(shown(&app), made, "it stays as it has become");
+        app.snake_update(SnakeMsg::KeepChanging(true));
+        goes_on(&mut app, true, "turned on again");
+        app.snake_update(SnakeMsg::Rate(900.0));
+        assert_eq!(app.change_rate, 30.0);
+    }
+
+    #[test]
+    fn a_changing_maze_keeps_ground_under_the_snake_and_its_marks_in_step() {
+        for (length, rate) in [(3, 5.0), (200, 30.0)] {
+            let mut app = on_rooms(15);
+            app.snake_update(SnakeMsg::Length(length));
+            app.snake_update(SnakeMsg::Rate(rate));
+            app.snake_update(SnakeMsg::Paths { next: true, all: true });
+            app.snake_update(SnakeMsg::Speed(20.0));
+            app.snake_update(SnakeMsg::Start);
+            for turn in 0..400 {
+                app.snake_update(SnakeMsg::DropRandom);
+                app.tick_snake(&egui::Context::default(), f64::from(turn) / 7.0);
+                let (run, canvas) = (app.snake.run.as_ref().unwrap(), &app.session().canvas);
+                let open = |node: &Node| canvas.shown_maze()[*node] == crate::maze::OPEN;
+                assert!(run.snake.body().chain(run.before.last().copied()).all(|node| open(&node)));
+                assert!(run.snake.foods().iter().chain(run.snake.route()).all(open));
+                assert_eq!(canvas.mark_of(run.snake.head()), Some(Mark::SnakeHead));
+                assert!(run.snake.route().iter().all(|&node| canvas.mark_of(node).is_some()));
+            }
+            assert!(app.snake.run.as_ref().unwrap().snake.eaten > 20);
+        }
+    }
+
+    #[test]
+    fn back_gives_each_earlier_maze_and_snake_even_after_a_long_wait() {
+        let mut app = on_rooms(11);
+        app.snake_update(SnakeMsg::Start);
+        app.snake_update(SnakeMsg::Rate(30.0));
+        // The snake waits for food for an hour, at a frame a second.
+        for second in 0..3_600 {
+            app.tick_snake(&egui::Context::default(), f64::from(second));
+        }
+        assert!(app.snake.run.as_ref().unwrap().turned.len() <= 11 * 11);
+        app.snake_update(SnakeMsg::DropRandom);
+        app.snake_update(SnakeMsg::Pause);
+        let state = |app: &App| {
+            let snake = &app.snake.run.as_ref().unwrap().snake;
+            (shown(app), snake.body().collect::<Vec<_>>(), snake.steps)
+        };
+        let mut states = vec![];
+        for _ in 0..200 {
+            let before = state(&app);
+            app.snake_update(SnakeMsg::Step);
+            if state(&app).2 > before.2 {
+                states.push(before);
+            } else {
+                app.snake_update(SnakeMsg::DropRandom);
+            }
+        }
+        assert!(states.len() > 100 && states.windows(2).any(|pair| pair[0].0 != pair[1].0));
+        while let Some(before) = states.pop() {
+            assert!(app.can_step_snake_back());
+            app.snake_update(SnakeMsg::Back);
+            assert_eq!(state(&app), before);
+        }
+        assert!(!app.can_step_snake_back());
+        // From there it goes on, on the maze that is shown.
+        app.snake_update(SnakeMsg::Pause);
+        let now = wait(&mut app, 4_000.0, 1.0);
+        for _ in 0..20 {
+            app.snake_update(SnakeMsg::DropRandom);
+        }
+        wait(&mut app, now, 20.0);
+        assert!(app.snake.run.as_ref().unwrap().snake.eaten > 0);
+    }
+
+    #[test]
+    fn the_users_maze_comes_back_however_the_snake_leaves_the_changing_one() {
+        type End = fn(&mut App);
+        let ends: [(&str, End); 6] = [
+            ("reset", |app| app.snake_update(SnakeMsg::Reset)),
+            ("another tab", |app| {
+                app.tab = Tab::Solve;
+                app.enter_tab();
+            }),
+            ("mouse", |app| {
+                app.tab = Tab::Mouse;
+                app.enter_tab();
+            }),
+            ("another maze", |app| {
+                app.forms.create.seed += 1;
+                app.generate_maze(false);
+            }),
+            ("a watched build", |app| app.generate_maze(true)),
+            ("a watched solve", |app| {
+                app.pick_end((14, 14), true);
+                app.watch_solve();
+                app.tick_snake(&egui::Context::default(), 9.1);
+            }),
+        ];
+        for (name, end) in ends {
+            let mut app = on_rooms(15);
+            app.snake_update(SnakeMsg::Start);
+            let now = wait(&mut app, 0.0, 9.0);
+            assert_ne!(shown(&app), own(&app));
+            end(&mut app);
+            assert!(!app.session().canvas.is_lent(), "{name}");
+            // Coming back to it, a new snake waits on the user's maze.
+            if app.tab != Tab::Snake && app.snake_refusal().is_none() {
+                app.tab = Tab::Snake;
+                app.enter_tab();
+                assert_eq!((app.snake.state, shown(&app)), (State::Ready, own(&app)), "{name}");
+                assert!(app.snake.keep_changing, "{name}: the setting stays");
+                wait(&mut app, now, 2.0);
+                assert_ne!(shown(&app), own(&app), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_snake_keeps_its_changed_maze_when_its_tab_is_picked_again() {
+        let mut app = on_rooms(15);
+        app.snake_update(SnakeMsg::Start);
+        wait(&mut app, 0.0, 5.0);
+        let changed = shown(&app);
+        app.enter_tab();
+        assert_eq!((shown(&app), app.snake.state), (changed, State::Running));
+    }
+
+    #[test]
+    fn a_maze_that_cannot_change_keeps_the_setting_for_one_that_can() {
+        let mut app = on_rooms(9);
+        let made = own(&app);
+        app.forms.create.generator = crate::engine::GeneratorKind::Dfs;
+        app.generate_maze(false);
+        app.tab = Tab::Snake;
+        app.enter_tab();
+        assert_ne!(own(&app), made);
+        app.snake_update(SnakeMsg::KeepChanging(false));
+        wait(&mut app, 0.0, 5.0);
+        assert!(app.snake.keep_changing && !app.session().canvas.is_lent());
     }
 }

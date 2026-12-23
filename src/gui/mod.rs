@@ -339,7 +339,7 @@ struct App {
     race: Option<Race>,
     /// A walk through the maze by the user, while playing.
     game: Option<play::Game>,
-    /// How many changes a second a maze that keeps changing makes in Play.
+    /// How many changes a second a maze that keeps changing makes, in Play and on Snake.
     change_rate: f64,
     /// The snake of the Snake tab, and how it is shown.
     snake: snake::SnakeTab,

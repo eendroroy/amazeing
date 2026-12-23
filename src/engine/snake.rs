@@ -3,6 +3,7 @@
 
 use super::dispatch::{SolveOptions, solve_maze};
 use super::reach::distances;
+use crate::maze::living::Change;
 use crate::maze::{Maze, Node, OPEN};
 use std::collections::VecDeque;
 
@@ -163,6 +164,18 @@ impl Snake {
         self.route = route.unwrap_or_default();
         self.stranded = stranded;
         self.rest = None;
+    }
+
+    /// Takes in `changes` just made to `maze`, whose rooms are all joined with one way between any two: a way stands until
+    /// one of its cells closes, so only then is it planned again.
+    pub(crate) fn changed(&mut self, maze: &Maze, changes: &[Change], options: &SolveOptions) {
+        let cut = |way: &[Node]| way.iter().any(|node| changes.iter().any(|change| change.closed == *node));
+        // A solver that found no way to some food may find one now.
+        if cut(&self.route) || !self.stranded.is_empty() {
+            self.retarget(maze, options);
+        } else if self.rest.as_ref().is_some_and(|rest| rest.iter().any(|leg| cut(leg))) {
+            self.rest = None;
+        }
     }
 
     fn eat_under_head(&mut self) -> bool {
@@ -384,6 +397,50 @@ mod tests {
                     assert!(matches!(solver.row().walk, Walk::Wander | Walk::FollowWall), "{name} {solver:?}");
                     assert_eq!(snake.stranded(), [maze.own(far)], "{name} {solver:?}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_snake_feeds_in_a_maze_that_keeps_changing() {
+        use crate::engine::Changing;
+        for seed in 1..=20 {
+            for (length, rate) in [(3, 1.0), (3, 30.0), (200, 1.0), (200, 30.0)] {
+                let mut maze = Maze::new(UnitShape::Square, 15, 15, BLOCK);
+                let start = maze.factory().at(0, 0).unwrap();
+                let generate = GenerateOptions {
+                    generator: GeneratorKind::Wilson,
+                    seed,
+                    ..Default::default()
+                };
+                generate_maze(&mut maze, &[start], None, &generate);
+                let options = options(SolverKind::Bfs);
+                let mut snake = Snake::new(start, length);
+                let mut changing = Changing::of(&maze, start, seed).unwrap();
+                let mut pick = u64::from(seed);
+                for _ in 0..500 {
+                    pick = pick.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                    if snake.foods().len() < 5 {
+                        snake.drop_random(&maze, &options, pick >> 32).unwrap();
+                    }
+                    let keep: Vec<Node> = snake.body().chain(snake.foods().iter().copied()).collect();
+                    let changes = changing.pass(&keep, 0.2, rate);
+                    for change in &changes {
+                        (maze[change.opened], maze[change.closed]) = (OPEN, BLOCK);
+                    }
+                    let route = snake.route().to_vec();
+                    snake.changed(&maze, &changes, &options);
+                    if !route.iter().any(|&node| maze[node] == BLOCK) && changes.len() == 1 {
+                        assert_eq!(snake.route(), route, "a way that still stands is kept");
+                    }
+                    assert!(keep.iter().all(|&node| maze[node] == OPEN));
+                    assert!(snake.route().iter().all(|&node| maze[node] == OPEN));
+                    assert_eq!(snake.stranded(), [], "every room can be reached");
+                    let head = snake.head();
+                    assert!(snake.step(&maze, &options));
+                    assert!(maze.linked(head).any(|next| next == snake.head()));
+                }
+                assert!(snake.eaten > 5 && changing.changed, "seed {seed}, length {length}, rate {rate}");
             }
         }
     }

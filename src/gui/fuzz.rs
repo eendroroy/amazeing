@@ -319,3 +319,48 @@ fn play_takes_any_messages_in_any_order() {
         draw(&mut app, &ctx);
     }
 }
+
+#[test]
+fn a_snake_takes_any_messages_in_any_order_while_the_maze_changes() {
+    use super::snake::SnakeMsg;
+    for seed in 0..40 {
+        let random = &mut Random::new(seed);
+        let ctx = egui::Context::default();
+        let mut app = app();
+        (app.forms.create.shape, app.forms.create.rows, app.forms.create.cols) =
+            (UnitShape::Square, 1 + random.below(12), 1 + random.below(12));
+        app.forms.create.generator =
+            [GeneratorKind::Wilson, GeneratorKind::OriginShift, GeneratorKind::Dfs][random.below(3)];
+        app.new_grid();
+        app.generate_maze(false);
+        app.tab = Tab::Snake;
+        app.enter_tab();
+        let mut now = 0.0;
+        for _ in 0..300 {
+            app.snake_update(match random.below(16) {
+                0 | 1 => SnakeMsg::Start,
+                2 if random.below(5) == 0 => SnakeMsg::Stop,
+                3 => SnakeMsg::Pause,
+                4 | 5 => SnakeMsg::Step,
+                6 | 7 => SnakeMsg::Back,
+                8 if random.below(9) == 0 => SnakeMsg::Reset,
+                9 => SnakeMsg::KeepChanging(random.below(4) > 0),
+                10 => SnakeMsg::Rate([f64::MIN, 0.0, 1.0, 30.0, f64::MAX][random.below(5)]),
+                11 => SnakeMsg::DropAt(random.below(14), random.below(14)),
+                12 => SnakeMsg::Speed([1e-9, 1.0, 20.0, 1_000.0][random.below(4)]),
+                13 => SnakeMsg::Length(3 + random.below(198) as u16),
+                14 => SnakeMsg::ClearFood,
+                _ => SnakeMsg::DropRandom,
+            });
+            now += [0.0, 0.016, 0.5, 60.0][random.below(4)];
+            app.tick_snake(&ctx, now);
+            if random.below(40) == 0 {
+                app.tab = [Tab::Solve, Tab::Mouse, Tab::Snake][random.below(3)];
+                app.enter_tab();
+                app.tab = Tab::Snake;
+                app.enter_tab();
+            }
+        }
+        draw(&mut app, &ctx);
+    }
+}

@@ -1,4 +1,4 @@
-//! **Keep changing**, as Play offers it: the checkbox, the rate, and why a maze cannot change.
+//! **Keep changing**, as Play and Snake offer it: the checkbox, the rate, and why a maze cannot change.
 
 use super::reasons::DisabledReason;
 use super::text::{self, Digits};

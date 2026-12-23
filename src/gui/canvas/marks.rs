@@ -133,6 +133,16 @@ impl Canvas {
         self.put_walls(&cells);
     }
 
+    /// Closes the open ones of `cells` in the copy that is drawn, and opens the others: undoes what changed them.
+    pub(in crate::gui) fn turn_copy(&mut self, cells: &std::collections::HashSet<Node>) {
+        if cells.is_empty() || !self.is_lent() {
+            return;
+        }
+        let turned = |node: &Node| if self.maze[*node] == OPEN { BLOCK } else { OPEN };
+        let cells: Vec<_> = cells.iter().map(|node| ((node.row, node.col), turned(node))).collect();
+        self.put_walls(&cells);
+    }
+
     /// Draws the user's maze again, in place of a changing copy of it.
     pub(in crate::gui) fn take_back(&mut self) {
         let Some(own) = self.own.take() else { return };
