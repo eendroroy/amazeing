@@ -81,6 +81,16 @@ pub(super) fn run(args: &ThemePreviewArgs) {
     }
 }
 
+/// The preview of every built-in theme, after its name.
+pub fn built_in() -> Vec<(String, String)> {
+    let maze = parse_maze(MAZE).expect("the sample is a maze");
+    let run = Run::new(&maze);
+    let themes = crate::gui::themes::all().iter();
+    themes
+        .map(|(_, scheme)| (scheme.name_key().to_owned(), draw(scheme.name_key(), scheme, &maze, &run)))
+        .collect()
+}
+
 /// Every colour key without the `color_` prefix, in the order the legend shows them.
 fn colours(scheme: &ColorScheme) -> [(&'static str, u32); 18] {
     [
@@ -464,30 +474,6 @@ fn text(svg: &mut String, x: f32, y: f32, value: &str, size: u32, fill: &str, an
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The checked-in previews are what the command draws, so they never drift from the themes.
-    #[test]
-    fn built_in_previews_match_the_checked_in_pictures() {
-        let maze = parse_maze(MAZE).unwrap();
-        let run = Run::new(&maze);
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join(OUT);
-        let mut wanted = Vec::new();
-        for (_, scheme) in crate::gui::themes::all() {
-            let name = scheme.name_key();
-            let drawn = draw(name, scheme, &maze, &run);
-            let kept = std::fs::read_to_string(folder.join(format!("{name}.svg"))).unwrap();
-            assert!(drawn == kept, "{name}.svg is out of date; run `cargo themes`");
-            wanted.push(format!("{name}.svg"));
-        }
-        let mut found: Vec<String> = std::fs::read_dir(&folder)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|file| file.ends_with(".svg"))
-            .collect();
-        wanted.sort();
-        found.sort();
-        assert_eq!(found, wanted, "stale or missing previews in {OUT}");
-    }
 
     /// A file without a name key is drawn under its own file name.
     #[test]

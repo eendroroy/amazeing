@@ -26,6 +26,11 @@ mod web;
 #[doc(hidden)]
 pub mod fuzzing;
 
+/// What `cargo check-docs` holds the docs to, not a stable interface.
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(hidden)]
+pub mod doc_facts;
+
 /// Hooks for the benchmarks, not a stable interface.
 #[doc(hidden)]
 pub mod bench {

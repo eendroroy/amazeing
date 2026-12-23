@@ -20,6 +20,8 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test
         run: cargo test
+      - name: Check the docs
+        run: cargo check-docs
       - name: Check benchmarks run
         run: cargo bench --bench benchmarks -- --test
 

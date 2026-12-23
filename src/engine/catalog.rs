@@ -101,7 +101,7 @@ impl SolverGroup {
 
 /// The grids a generator works on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Limits {
+pub(crate) enum Limits {
     /// Every shape, mask and number of sources.
     Any,
     /// Square grids.
@@ -129,7 +129,7 @@ pub(crate) struct GeneratorRow {
     pub(super) place: u8,
     /// What its mazes are like, as the docs' table says.
     pub(crate) about: &'static str,
-    pub(super) limits: Limits,
+    pub(crate) limits: Limits,
     /// Cannot start until a goal is chosen.
     pub(crate) needs_goal: bool,
     /// Uses the heuristic and the jumble setting.
@@ -591,45 +591,6 @@ mod tests {
     use clap::ValueEnum;
     use std::collections::HashSet;
 
-    const ALGORITHMS: &str = include_str!("../../docs/algorithms.md");
-    const README: &str = include_str!("../../README.md");
-
-    /// The line of the docs' table that names `name` and links into the docs, to a solver's
-    /// section or not.
-    fn table_line(name: &str, solver: bool) -> &'static str {
-        let start = format!("| [`{name}`](#");
-        let named = |line: &&str| line.starts_with(&start) && line[start.len()..].starts_with("solver-") == solver;
-        let mut lines = ALGORITHMS.lines().filter(named);
-        let line = lines.next().unwrap_or_else(|| panic!("no table row names {name}"));
-        assert!(lines.next().is_none(), "two table rows name {name}");
-        line
-    }
-
-    /// The cells of a table line, without the outer bars.
-    fn cells(line: &str) -> Vec<&str> {
-        line.trim_matches('|').split(" | ").map(str::trim).collect()
-    }
-
-    fn alias(kind: &impl ValueEnum) -> String {
-        let value = kind.to_possible_value().unwrap();
-        let aliases: Vec<&str> = value.get_name_and_aliases().skip(1).collect();
-        format!("`{}`", aliases.join("`, `"))
-    }
-
-    /// The names the README lists in the paragraph under a heading such as `### Generators (28)`,
-    /// with the count the heading gives.
-    fn readme_list(heading: &str) -> (usize, Vec<&'static str>) {
-        let label = format!("{heading} (");
-        let start = README.find(&label).unwrap_or_else(|| panic!("README lists no {heading}"));
-        let rest = &README[start..];
-        let count = rest[label.len()..].split(')').next().unwrap().parse().unwrap();
-        // The list is the first paragraph after the heading's line.
-        let rest = rest[rest.find('\n').unwrap_or(rest.len())..].trim_start();
-        let end = rest.find("\n\n").unwrap_or(rest.len());
-        let names = rest[..end].split('`').skip(1).step_by(2).collect();
-        (count, names)
-    }
-
     #[test]
     fn every_kind_has_one_row_and_one_place() {
         assert_eq!(GENERATORS.len(), GeneratorKind::value_variants().len());
@@ -642,71 +603,5 @@ mod tests {
         assert_eq!(places.len(), GENERATORS.len(), "two generators share a place");
         let places: HashSet<_> = SOLVERS.iter().map(|row| (row.group, row.place)).collect();
         assert_eq!(places.len(), SOLVERS.len(), "two solvers share a place");
-    }
-
-    #[test]
-    fn the_docs_and_readme_describe_every_generator_as_its_row_does() {
-        for row in GENERATORS {
-            let name = row.kind.to_string();
-            let cells = cells(table_line(&name, false));
-            assert_eq!((cells[1], cells[2]), (alias(&row.kind).as_str(), row.about), "{name}");
-            let limits = cells.get(3).copied().unwrap_or_default();
-            assert_eq!(limits.contains("Needs a destination"), row.needs_goal, "{name}");
-            assert_eq!(limits.contains("grids"), row.limits != Limits::Any, "{name}");
-            let circular = matches!(row.limits, Limits::Labyrinth(_));
-            assert_eq!(limits.contains("ircular grids"), circular, "{name}");
-            let rooms = matches!(row.limits, Limits::Rooms | Limits::RoomsFourByFour | Limits::Labyrinth(_));
-            assert_eq!(limits.contains("one source"), rooms, "{name}");
-            assert_eq!(limits.contains("at least 4 by 4"), row.limits == Limits::RoomsFourByFour, "{name}");
-        }
-        let (count, names) = readme_list("Generators");
-        let expected: Vec<String> = GENERATORS.iter().map(|row| row.kind.to_string()).collect();
-        assert_eq!(count, GENERATORS.len());
-        assert_eq!(sorted(&names), sorted(&expected));
-    }
-
-    #[test]
-    fn the_docs_and_readme_describe_every_solver_as_its_row_does() {
-        for row in SOLVERS {
-            let name = row.kind.to_string();
-            let cells = cells(table_line(&name, true));
-            assert_eq!((cells[1], cells[2]), (alias(&row.kind).as_str(), row.about), "{name}");
-            assert_eq!(cells[4] == "Yes", row.heuristic, "{name}: Uses a heuristic");
-        }
-        let (count, names) = readme_list("Solvers");
-        let expected: Vec<String> = SOLVERS.iter().map(|row| row.kind.to_string()).collect();
-        assert_eq!(count, SOLVERS.len());
-        assert_eq!(sorted(&names), sorted(&expected));
-    }
-
-    #[test]
-    fn the_docs_list_the_shapes_each_heuristic_is_safe_on() {
-        use crate::cli::ArgHeuristic;
-        use crate::maze::UnitShape;
-        for heu in ArgHeuristic::value_variants() {
-            let name = heu.to_string();
-            let start = format!("| `{name}`");
-            let line = ALGORITHMS
-                .lines()
-                .find(|line| line.starts_with(&start))
-                .unwrap_or_else(|| panic!("{name}"));
-            let safe: Vec<String> = UnitShape::ALL
-                .iter()
-                .filter(|shape| heu.safe_on(shape))
-                .map(|shape| format!("`{shape}`"))
-                .collect();
-            let expected = if safe.len() == UnitShape::ALL.len() {
-                "Every shape".to_owned()
-            } else {
-                safe.join(", ")
-            };
-            assert_eq!(cells(line)[3], expected, "{name}");
-        }
-    }
-
-    fn sorted(names: &[impl AsRef<str>]) -> Vec<String> {
-        let mut names: Vec<String> = names.iter().map(|name| name.as_ref().to_owned()).collect();
-        names.sort();
-        names
     }
 }

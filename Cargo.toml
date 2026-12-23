@@ -12,7 +12,7 @@ repository = "https://github.com/eendroroy/amazeing"
 license = "AGPL-3.0"
 keywords = ["maze"]
 categories = ["algorithms", "visualization"]
-exclude = ["target", "make-dmg.sh", "contrib/image", "contrib/maze"]
+exclude = ["target", "make-dmg.sh", "contrib/image", "contrib/maze", "docs"]
 
 [workspace]
 members = ["tools/xtask"]

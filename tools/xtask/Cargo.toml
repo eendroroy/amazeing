@@ -1,6 +1,7 @@
-# Helper programs for working on the app; a workspace member, so they build without the app and run from any
-# folder of the repository:
+# Helper programs for working on the app; a workspace member, so all but `check-docs` build without the app, and they
+# run from any folder of the repository:
 #   cargo check-ci [--fast]                     the CI checks, run locally (src/bin/check-ci.rs)
+#   cargo check-docs                          the docs against the app, and their links (src/bin/check-docs.rs)
 #   cargo colours [--write] [THEME...]          built-in theme colours from assets/rule/theme.toml
 #   cargo cov | fuzz-run | trunk [ARGUMENTS]    a tool listed below, installed first if missing (src/bin/tool.rs)
 [package]
@@ -13,6 +14,11 @@ publish = false
 [[bin]]
 name = "check-ci"
 path = "src/bin/check-ci.rs"
+
+[[bin]]
+name = "check-docs"
+path = "src/bin/check-docs.rs"
+required-features = ["app"]
 
 [[bin]]
 name = "theme-colours"
@@ -34,7 +40,12 @@ cargo-llvm-cov = { version = "0.8.7", locked = true }
 # For `cargo trunk`; also needs `rustup target add wasm32-unknown-unknown`.
 trunk = { version = "0.21.14", locked = true }
 
+[features]
+# The app itself, which only `check-docs` needs.
+app = ["dep:amazeing"]
+
 [dependencies]
+amazeing = { path = "../..", optional = true }
 toml = "1"
 serde = { version = "1", features = ["derive"] }
 

@@ -1,6 +1,6 @@
 //! Runs the checks of .github/workflows/ci.yml locally (CI runs only when started by hand).
 //!
-//! Usage: `cargo check-ci [--fast]`. `--fast` skips the test suite and the benchmark run.
+//! Usage: `cargo check-ci [--fast]`. `--fast` skips the test suite, the docs check and the benchmark run.
 //!
 //! Every step runs even after one fails; the failed ones are named at the end, and the exit code is 1.
 
@@ -15,7 +15,9 @@ fn main() -> ExitCode {
             "--fast" => fast = true,
             "-h" | "--help" => {
                 println!("Runs the checks of .github/workflows/ci.yml locally.");
-                println!("Usage: cargo check-ci [--fast]   --fast skips the test suite and the benchmark run.");
+                println!(
+                    "Usage: cargo check-ci [--fast]   --fast skips the test suite, the docs check and the benchmark run."
+                );
                 return ExitCode::SUCCESS;
             }
             _ => {
@@ -36,6 +38,7 @@ fn main() -> ExitCode {
     ];
     if !fast {
         steps.push(("test", &["test"]));
+        steps.push(("docs", &["check-docs"]));
         steps.push(("bench (test mode)", &["bench", "--bench", "benchmarks", "--", "--test"]));
     }
 

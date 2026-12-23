@@ -362,27 +362,6 @@ mod tests {
         assert_eq!((seeded.to_string().as_str(), UnitShape::from_str("voronoi-42")), ("voronoi-42", Ok(seeded)));
     }
 
-    /// The README's shape table lists every family under its heading, with its shapes in order.
-    #[test]
-    fn readme_lists_every_shape_under_its_family() {
-        const README: &str = include_str!("../../README.md");
-        for family in ShapeFamily::ALL {
-            let start = format!("| {} | ", family.heading());
-            let line = README
-                .lines()
-                .find(|line| line.starts_with(&start))
-                .unwrap_or_else(|| panic!("{start}"));
-            let listed: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
-            let specs = UnitShape::ALL.map(UnitShape::spec);
-            let expected: Vec<&str> = specs
-                .iter()
-                .filter(|spec| spec.family == family)
-                .map(|spec| spec.slug)
-                .collect();
-            assert_eq!(listed, expected, "{}", family.heading());
-        }
-    }
-
     #[test]
     fn old_octagon_reads_as_square() {
         assert_eq!(UnitShape::from_str("octagon"), Ok(UnitShape::Square));

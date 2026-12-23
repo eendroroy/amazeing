@@ -13,7 +13,7 @@ mod maze_preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod pdf;
 #[cfg(not(target_arch = "wasm32"))]
-mod preview;
+pub(crate) mod preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod report;
 #[cfg(not(target_arch = "wasm32"))]

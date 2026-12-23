@@ -3,6 +3,7 @@
 # Checks
 bench-check = "bench --bench benchmarks -- --test"
 check-ci = "run --quiet --release -p xtask --bin check-ci --"
+check-docs = "run --quiet -p xtask --features app --bin check-docs"
 fuzz-run = "run --quiet --release -p xtask --bin tool -- cargo-fuzz run --fuzz-dir tools/fuzz" # needs +nightly
 lint = "clippy --all-targets -- -D warnings"
 lint-web = "clippy --target wasm32-unknown-unknown -- -D warnings"
