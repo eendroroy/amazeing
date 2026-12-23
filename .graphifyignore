@@ -1,0 +1,2 @@
+# The graph itself. A trailing slash alone (`graphify-out/`) matches nothing here.
+graphify-out/**

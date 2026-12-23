@@ -1,13 +1,13 @@
 ## graphify-rs
 
-This project has a graphify-rs knowledge graph at /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/.
+This project has a graphify-rs knowledge graph in `graphify-out/` (ignored by git). Run these from the repository root.
 
 Rules:
 - Before answering architecture or codebase questions, query the graph instead of reading GRAPH_REPORT.md, wiki/ or raw doc files in full:
-  `graphify-rs query --graph /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/graph.json "<question>"` (`--budget <tokens>` to cap output, default 2000; `--dfs` for deep paths)
-- Overview: `graphify-rs stats /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729/graph.json`
+  `graphify-rs query --graph graphify-out/graph.json "<question>"` (`--budget <tokens>` to cap output, default 2000; `--dfs` for deep paths)
+- Overview: `graphify-rs stats graphify-out/graph.json`
 - Open source/doc files only at ranges the query points to; never read whole docs to search
-- After modifying code files in this session, run `graphify-rs build --path . --output /Users/indrajit/.graphify-rs/amazeing-74dc3b01c0a47729 --no-llm --update` to keep the graph current (fast, AST-only, ~2-5s)
+- After modifying code files in this session, run `graphify-rs build --path . --output graphify-out --no-llm --update` to keep the graph current (fast, AST-only, ~2-5s)
 
 ## Search
 - `rg` only (no `grep -r`, `find`, `fd`, `ls -R`). Files: `rg --files -g '<glob>' <path> | head -n 30`.
@@ -21,6 +21,13 @@ Rules:
 - Test targeted: `cargo test -q -p <crate> <name> 2>&1 | tail -n 30`. Full suite only when asked.
 - Fix first error, re-check. `cargo fmt`, never discuss format.
 - Deps: `cargo tree -p <crate> --depth 1`. API: docs.rs, not registry sources.
+
+## Docs
+- Asked to update docs, or changed behaviour: read `docs/development/updating-docs.md` first (whole file) and follow it.
+- Bare "update docs" = uncommitted work + commits since the last `docs:` commit.
+- Facts from code or `--help`, never memory. Changelog: `## Unreleased` only, plain language.
+- Stale text out of scope: report `file:line`, don't fix.
+- Finish with `cargo check-docs`.
 
 ## Output: EXTREMELY MINIMAL
 - Fragments, not sentences. No filler, hedges, praise, offers, preamble, recap, headers, tables, sources lists.
