@@ -12,7 +12,7 @@ use super::walker::Walk;
 use super::*;
 use crate::cli::ArgEffect;
 use crate::engine::{GeneratorKind, SolverKind};
-use crate::maze::UnitShape;
+use crate::maze::{UnitShape, Wrap};
 use clap::ValueEnum;
 
 /// Frames a second of the scenes.
@@ -117,7 +117,7 @@ pub(super) fn dressed(effects: Effects, theme: &str) -> App {
 /// Sets the grid up as `side` cells square, always the same.
 fn grid(app: &mut App, generator: GeneratorKind, side: usize) {
     let create = &mut app.forms.create;
-    (create.shape, create.rows, create.cols) = (UnitShape::Square, side, side);
+    (create.rows, create.cols) = (side, side);
     (create.generator, create.seed, create.keep_seed) = (generator, 4, true);
     app.new_grid();
     app.pick_end((0, 0), false);
@@ -137,7 +137,12 @@ pub(super) fn solve(app: App, solver: SolverKind) -> Scene {
 }
 
 /// The same over a maze `side` cells square.
-fn solve_over(mut app: App, solver: SolverKind, side: usize) -> Scene {
+fn solve_over(app: App, solver: SolverKind, side: usize) -> Scene {
+    solve_shaped(app, solver, UnitShape::Square, side)
+}
+
+fn solve_shaped(mut app: App, solver: SolverKind, shape: UnitShape, side: usize) -> Scene {
+    app.forms.create.shape = shape;
     grid(&mut app, GeneratorKind::Dfs, side);
     app.pick_end((side - 1, side - 1), true);
     app.generate_maze(false);
@@ -272,7 +277,15 @@ fn only_the_cells_that_change_are_drawn_and_none_is_left_out() {
     for look in looks {
         let app = || dressed(look_of(look), "twilight-aurora");
         let solve = |solver| solve_over(app(), solver, 21);
-        for mut scene in [build(app()), solve(SolverKind::Dfs), solve(SolverKind::Bfs), snake(app(), 2)] {
+        let mut scenes = vec![build(app()), solve(SolverKind::Dfs), solve(SolverKind::Bfs), snake(app(), 2)];
+        for (shape, wrap) in [(UnitShape::Hexagon, Wrap::None), (UnitShape::Square, Wrap::Both)] {
+            let mut app = app();
+            app.forms.create.wrap = wrap;
+            scenes.push(solve_shaped(app, SolverKind::Dfs, shape, 20));
+            let maze = scenes.last().unwrap().app.session().canvas.maze();
+            assert_eq!((maze.unit_shape, maze.wrap()), (shape, wrap));
+        }
+        for mut scene in scenes {
             for _ in 0..60 {
                 scene.play(0.05);
                 same(&mut scene, look, "running");
@@ -300,12 +313,13 @@ fn only_the_cells_that_change_are_drawn_and_none_is_left_out() {
 }
 
 /// How long the effects take to draw on a dense maze, in milliseconds, and the cells, rings, corners and neighbours
-/// they go through, frame by frame. `COST_LOOKS` names other looks, as [`scene_report`] does.
+/// they go through, frame by frame. `COST_LOOKS` names other looks, as [`scene_report`] does, and
+/// `COST_SIDE` another maze.
 /// Run with `cargo test --lib effect_cost_report -- --ignored --nocapture`.
 #[test]
 #[ignore = "a measurement, not a check"]
 fn effect_cost_report() {
-    const SIDE: usize = 241;
+    let side = std::env::var("COST_SIDE").map_or(241, |side| side.parse().expect("a number of cells"));
     const FRAMES: usize = 160;
     let usual = "none,torch,ripple,trail,pop,reveal,frontier,backtrack,beacon,flow,all,calm";
     let looks = std::env::var("COST_LOOKS").unwrap_or_else(|_| usual.to_owned());
@@ -330,14 +344,15 @@ fn effect_cost_report() {
     for look in looks.split(',') {
         let app = || dressed(look_of(look), "twilight-aurora");
         if !["flow"].contains(&look) {
-            let mut scene = solve_over(app(), SolverKind::Dfs, SIDE);
-            scene.app.forms.speed = 6000.0;
+            let mut scene = solve_over(app(), SolverKind::Dfs, side);
+            // A tenth of the maze a second.
+            scene.app.forms.speed = (side * side) as f32 / 10.0;
             scene.play(1.5);
-            scene.app.forms.speed = 600.0;
+            scene.app.forms.speed = (side * side) as f32 / 100.0;
             measure(format!("{look}, searching"), &mut scene);
         }
         if ["flow", "ripple", "beacon", "all"].contains(&look) {
-            let mut scene = solve_over(app(), SolverKind::Dfs, SIDE);
+            let mut scene = solve_over(app(), SolverKind::Dfs, side);
             scene.app.forms.speed = 1.0e6;
             scene.until(|app| !app.session().is_running());
             scene.app.forms.speed = 60.0;

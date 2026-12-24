@@ -9,7 +9,7 @@ use crate::geometry::Point;
 use crate::geometry::centres::Seam;
 use crate::gui::effects::{
     self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, flow_band, least_kept, left_behind,
-    recent, ring, torchlight, trail, unreached,
+    recent, ring, torchlight, trail, trail_haste, unreached,
 };
 use crate::maze::Terrain;
 use crate::maze::steps::SHOWN_DEPTH;

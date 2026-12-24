@@ -223,6 +223,7 @@ impl Lane<'_> {
             .map(|at| seconds(at) * scene.pace);
         let cells = self.route.len() as f32;
         let mut colors = self.colors.clone();
+        let haste = trail_haste(scene.pace);
         for (index, &centre) in scene.centres.iter().enumerate() {
             let (row, col) = (index / self.cols, index % self.cols);
             let own = self.colors[row][col];
@@ -253,9 +254,9 @@ impl Lane<'_> {
             }
             if chosen.trail
                 && let Some(at) = self.reached[index]
-                && recent(seconds(at))
+                && recent(seconds(at) * haste)
             {
-                fill = effects::mix(fill, bright, trail(seconds(at), sizes));
+                fill = effects::mix(fill, bright, trail(seconds(at) * haste, sizes));
             }
             // After the trail, so that a fresh trail does not hide the doors.
             if let Some(breath) = chosen.frontier

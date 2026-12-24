@@ -310,7 +310,7 @@ pub(super) fn trail_fraction(age: f32) -> f32 {
 }
 
 /// How many times faster than usual the trail of a run at `steps_per_second` goes.
-pub(super) fn trail_haste(steps_per_second: f32) -> f32 {
+pub(crate) fn trail_haste(steps_per_second: f32) -> f32 {
     let seconds = TRAIL_SECONDS * (TRAIL_PACE / steps_per_second.max(TRAIL_PACE)).sqrt();
     TRAIL_SECONDS / seconds.max(TRAIL_LEAST)
 }
