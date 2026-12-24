@@ -409,6 +409,7 @@ generation brings back the blank grid.
 | Animated GIF of the picked solve | **File ▸ Export ▸ GIF of the solve** | The maze's path with a `.gif` extension |
 | Animated GIF of how the maze was made | **File ▸ Export ▸ GIF of the generation** | The maze's path with a `.gif` extension |
 | Animated GIF of a race of compared solvers | **File ▸ Export ▸ GIF of the race**, while the lanes are shown | The maze's path with a `.gif` extension; lanes side by side in the order of the Solve list, unlabelled |
+| Mazes laid out for printing | **File → Export → Printable sheet…** | The maze's path with a `.pdf` extension |
 | Picture of the canvas | **File ▸ Export ▸ PNG of the view** (`Ctrl`/`Cmd`+`I`) | `maze_<time>_<rows>_<cols>.png` in the current directory |
 
 GIFs draw the effects that show and only change colours: **Torch**, **Ripple** (drawn as colour), **Trail**,
@@ -421,6 +422,25 @@ canvas. The `export` command draws the same effects with `--effects`. GIFs omit 
 **GIF of the generation** makes the maze again from the same blank grid, picks and seed, and ends on the finished
 maze. It draws no effects or filled thin-wall view; **Walls only** follows the changing walls as the maze is made. It is offered for a maze
 generated in this session and not changed by hand since.
+
+### Printable sheets
+
+**File → Export → Printable sheet…** writes a PDF as the [command line](cli.md#printable-sheets) does, with the same
+look, captions and codes.
+
+| Control | Meaning |
+|---|---|
+| **Mazes** | 1 prints the maze shown, opened or drawn ones included. More, up to 500, are made new from the Build settings, one seed each, and the maze shown stays. Large mazes allow fewer: 399 at the usual 41 × 61, 4 at 500 × 500 |
+| **Paper** | A4 or Letter |
+| **A page** | Mazes across × down each page, 1 to 6 each |
+| **Solution pages** | After the mazes, the same pages again with each route from start to goal. The maze shown needs both ends and a route between them |
+
+New mazes start from **Keep**'s seed or a fresh one, use the ends you picked on Build's grid, and follow **Difficulty**
+while **Keep** is off; a message counts the mazes that only came close. A maze changed by hand, opened from a file or cut
+to a picture has no maze code, so it prints without one and without a QR code. You can go on working while the PDF is
+written.
+
+### Files
 
 **Save** asks for a path the first time; a new grid is named `maze_<rows>_<cols>_<shape>.maze` in the library folder.
 To overwrite a different existing file, press the button a second time.

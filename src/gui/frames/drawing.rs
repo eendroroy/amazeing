@@ -93,10 +93,13 @@ fn every_window_draws() {
     let mut window = Window_::new();
     for made in [false, true] {
         let mut app = if made { solved(UnitShape::Square) } else { app() };
-        for open in [Window::Library, Window::Save, Window::Presets, Window::Statistics, Window::Help] {
+        for open in [Window::Library, Window::Save, Window::Print, Window::Presets, Window::Statistics, Window::Help] {
             app.window = Some(open);
             window.settle(&mut app, 2);
         }
+        app.printing.count = 3;
+        app.window = Some(Window::Print);
+        window.settle(&mut app, 2);
     }
 }
 

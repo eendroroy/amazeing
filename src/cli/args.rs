@@ -306,7 +306,7 @@ pub struct GenerateArgs {
     pub difficulty: Option<Level>,
 
     /// Mazes to make, from --seed on, one seed each; more than one needs a .pdf --output
-    #[clap(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=500))]
+    #[clap(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=i64::from(crate::sheet::MOST)))]
     pub count: u32,
 
     #[clap(flatten)]
@@ -343,7 +343,8 @@ fn per_page(text: &str) -> Result<(u8, u8), String> {
     let bad = || format!("'{text}' is not COLSxROWS, such as 2x3, with each 1 to 6");
     let (across, down) = text.split_once(['x', 'X']).ok_or_else(bad)?;
     let (across, down): (u8, u8) = (across.trim().parse().map_err(|_| bad())?, down.trim().parse().map_err(|_| bad())?);
-    if (1..=6).contains(&across) && (1..=6).contains(&down) {
+    let most = 1..=crate::sheet::MOST_ACROSS;
+    if most.contains(&across) && most.contains(&down) {
         Ok((across, down))
     } else {
         Err(bad())

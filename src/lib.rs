@@ -16,6 +16,7 @@ mod golden;
 pub(crate) mod gui;
 pub(crate) mod micromouse;
 pub(crate) mod samples;
+pub(crate) mod sheet;
 pub(crate) mod svg;
 pub(crate) mod util;
 #[cfg(target_arch = "wasm32")]

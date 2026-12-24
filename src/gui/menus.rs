@@ -112,6 +112,7 @@ impl Tool {
 pub(super) enum Window {
     Library,
     Save,
+    Print,
     Presets,
     Statistics,
     Help,
@@ -141,7 +142,7 @@ fn shortcuts() -> [(&'static str, &'static str); 12] {
 
 impl App {
     /// Whether there is a maze that can be saved.
-    fn savable(&self) -> bool {
+    pub(super) fn savable(&self) -> bool {
         self.session.as_ref().is_some_and(|s| !s.draft() && !s.is_running())
     }
 
@@ -291,6 +292,9 @@ impl App {
                 let generation = ui.add_enabled(made, egui::Button::new(text::export_gif_generation()));
                 if generation.on_disabled_reason(text::generation_needs_recipe()).clicked() {
                     self.export_generation_gif();
+                }
+                if ui.button(text::export_sheet()).clicked() {
+                    self.window = Some(Window::Print);
                 }
                 ui.separator();
                 let mut on = self.recorder.on;
@@ -581,6 +585,7 @@ impl App {
         let title = match window {
             Window::Library => text::window_library(),
             Window::Save => text::window_save(),
+            Window::Print => text::window_print(),
             Window::Presets => text::window_presets(),
             Window::Statistics => text::window_statistics(),
             Window::Help => text::shortcuts(),
@@ -602,6 +607,7 @@ impl App {
             .show(ctx, |ui| match window {
                 Window::Library => done = self.library_ui(ui),
                 Window::Save => done = self.save_ui(ui),
+                Window::Print => done = self.printing_ui(ui),
                 Window::Presets => self.presets_ui(ui),
                 Window::Statistics => self.statistics_ui(ui),
                 Window::Colours => self.colours_ui(ui),

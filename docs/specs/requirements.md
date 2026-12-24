@@ -186,6 +186,7 @@ line tool and a Rust library.
 | FR-FIL-9 | The video settings show while the recorder is on: size (720p to 4K, or the canvas), quality, frame rate, frame shape, area (maze or canvas), margin and both pauses. With the recorder on, **Fit** keeps the margin around the maze; with it off, the maze fills the canvas. | Should | T |
 | FR-FIL-10 | Maze files, maze codes and presets written by every released version open, and make the same maze or picture as before; fixtures of each format and a golden hash guard it, and a change to them is named in the changelog. Files from 0.7 and before, which name the outline on a line before the shape, open too. Presets naming removed effects are refused by name. | Should | T |
 | FR-FIL-11 | Micromouse text maps open as square mazes with the start and goal picked; **Save as…** and `export` write a flat square maze laid out in rooms as one, adding missing outer walls. Reading a written map gives the same map; a ragged, cut or unclosed map is refused with its line. | Could | T |
+| FR-FIL-12 | **Printable sheet…** writes a PDF, the same as `generate` does for the same settings (FR-CLI-11): the maze shown, drawn ones included, or a set of up to 500 new mazes from the Build settings, one seed each, fewer when they are large. A maze without a maze code prints without one. Writing leaves the window usable, in the browser too. | Should | T |
 
 ### 3.9 Command line
 

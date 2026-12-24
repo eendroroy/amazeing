@@ -128,6 +128,7 @@ impl App {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.prompts.confirm = Some(Discard::Close);
         }
+        self.tick_printing(ui.ctx());
         // A GIF being written has no input to wake the window with.
         if self.prompts.notice.as_deref() == Some(text::writing_gif()) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));

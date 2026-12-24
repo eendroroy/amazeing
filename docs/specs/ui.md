@@ -329,11 +329,12 @@ Effects, top to bottom:
 
 | ID | Rule |
 |---|---|
-| UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. The maze code box has **Copy**, **Copy link** (the maze with the chosen solver and theme) and **Close**, and **Update** while the code is edited. |
+| UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Printable sheet…, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. The maze code box has **Copy**, **Copy link** (the maze with the chosen solver and theme) and **Close**, and **Update** while the code is edited. |
 | UI-W2 | Disabled controls and menu items say why on hover; on a phone, a tap on one shows the reason in the status row for a few seconds. |
 | UI-W3 | Shortcuts lists the keys of [the guide](../reference/gui.md#shortcuts). |
 | UI-W4 | Only one window shows at a time; a modal blocks the rest of the window. |
 | UI-W5 | Pop-ups (pickers, menus) draw above every panel and the settings overlay. |
+| UI-W6 | Printable sheet: **Mazes**, with a line saying whether the shown maze or new ones print; **Paper**; **A page**; **Solution pages**, greyed out for a shown maze without ends; the number of pages; **Save PDF**, greyed out with the reason while nothing can print or a PDF is being written. |
 
 Planned for phones (not built): windows as bottom sheets with **Done**, the menu as one list, pickers as sheets of
 44-point rows, and a gestures page in place of Shortcuts. (Reasons for off controls show on a tap instead of a long-press

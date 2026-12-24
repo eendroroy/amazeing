@@ -325,18 +325,8 @@ impl App {
     pub(super) fn new_grid(&mut self) -> bool {
         self.forget_walkers();
         let (shape, rows, cols) = (self.forms.create.shape, self.forms.create.rows, self.forms.create.cols);
-        let wrap = self.forms.create.wrap_here();
-        let floors = self.forms.create.floors_here();
-        let symmetry = self.forms.create.symmetry_here();
-        let session = match self.forms.create.mask_image() {
-            Ok(None) => Session::wrapped(shape, rows, cols, wrap, floors, symmetry, &self.style.scheme),
-            Ok(Some(_)) if wrap != crate::maze::Wrap::None => Err(crate::engine::GridError::WrappedOutline),
-            Ok(Some(_)) if floors > 1 => Err(crate::engine::GridError::FloorsOutline),
-            Ok(Some(mask)) => Session::masked(shape, rows, cols, &mask, &self.style.scheme),
-            Err(error) => Err(error),
-        };
-        let session = match session {
-            Ok(session) => session,
+        let session = match self.forms.create.blank() {
+            Ok((blank, dropped)) => Session::draft_of(blank, dropped, &self.style.scheme),
             Err(error) => {
                 self.prompts.error = Some(error.to_string());
                 return false;

@@ -498,9 +498,39 @@ pub(super) fn could_not_write(path: &std::path::Path, error: &dyn std::fmt::Disp
 }
 fixed! {
     writing_gif,
+    writing_pdf,
     wrapped_no_outline,
     floors_no_outline,
     no_preset_folder,
+}
+
+// ── Printable sheet ──────────────────────────────────────────────────────────────────────────────
+
+fixed! {
+    print_count,
+    print_count_hint,
+    /// One maze: the one shown.
+    print_shown,
+    /// More: new ones.
+    print_set,
+    print_paper,
+    paper_a4,
+    paper_letter,
+    print_per_page,
+    print_per_page_hint,
+    print_solutions,
+    print_solutions_hint,
+    print_save,
+    print_needs_maze,
+    print_no_route,
+}
+/// How many pages the sheets take.
+pub(super) fn print_pages(count: usize) -> String {
+    fill_in("print_pages", &[("count", &count)])
+}
+/// Mazes of a set for which no seed gave the difficulty asked for.
+pub(super) fn print_missed(count: usize) -> String {
+    fill_in("print_missed", &[("count", &count)])
 }
 
 // ── Window ───────────────────────────────────────────────────────────────────────────────────────
@@ -1337,6 +1367,7 @@ fixed! {
     export_gif_race,
     export_gif_solve,
     export_gif_generation,
+    export_sheet,
     record_watched,
     presets_menu,
     undo,
@@ -1368,6 +1399,7 @@ fixed! {
     hint_erase,
     window_library,
     window_save,
+    window_print,
     window_presets,
     window_statistics,
     window_colours,

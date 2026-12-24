@@ -10,5 +10,8 @@ As a teacher, I want a page of mazes to print, with the answers on later pages, 
 - When I export a maze file to `.pdf`, with `--start`, `--goal` and `--solution`, then its route follows on the next
   page.
 - Given A4 or Letter paper, then `--paper` fits the page to it.
+- When I set **Mazes** to 12 and **A page** to 2 × 2 in **Printable sheet…** and tick **Solution pages**, then I get the
+  same worksheet from the window or the browser, made from my Build settings.
+- Given a maze I drew, when I print one maze, then it prints without a maze code or QR code.
 - Given another output, then the sheet options are refused with the reason.
-- Requirements: FR-CLI-11.
+- Requirements: FR-CLI-11, FR-FIL-12.

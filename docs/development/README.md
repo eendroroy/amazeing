@@ -38,6 +38,7 @@ everything else is internal.
 | `src/gui/` | The `eframe` app: panels, menus, canvas, races, themes, presets, settings; effects in `lighting.rs` (the controls and how a frame is lit) and `effects.rs` (sizes and formulas, shared with GIFs) |
 | `src/app/`, `src/cli/` | The command line: arguments, colour files, completions, and the `generate`, `report` and `export` commands |
 | `src/svg.rs`, `src/raster.rs`, `src/animation/` | SVG, PNG and GIF output without a window; GIFs draw effects frame by frame |
+| `src/sheet/` | Printable sheets for the command line and the window: laying out (`mod.rs`), making a set of mazes (`set.rs`), writing step by step (`job.rs`) and the PDF itself (`pdf.rs`) |
 | `src/file.rs` | Reading and writing `.maze` files |
 | `src/micromouse.rs` | Reading and writing micromouse maps, and their text cut up by cell for Mouse |
 | `src/samples.rs`, `build.rs` | The sample mazes built into the program |

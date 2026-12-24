@@ -1,6 +1,7 @@
-use crate::cli::{ColorScheme, SolveCoordinate};
+use crate::cli::{ColorScheme, Paper, SheetArgs, SolveCoordinate};
 use crate::file::load_maze_from_file;
 use crate::maze::{Maze, Node, OPEN};
+use crate::sheet::Layout;
 use std::path::Path;
 
 static QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -34,6 +35,29 @@ pub(super) fn load_scheme(path: Option<&Path>) -> Option<ColorScheme> {
 
 pub(super) fn exit_with(message: &str) -> ! {
     clap::Error::raw(clap::error::ErrorKind::InvalidValue, format!("{message}\n")).exit()
+}
+
+/// How the sheet options lay the mazes out.
+pub(super) fn sheet_layout(args: &SheetArgs) -> Layout {
+    Layout {
+        paper: args.paper,
+        across: usize::from(args.per_page.0),
+        down: usize::from(args.per_page.1),
+        solutions: args.solution,
+    }
+}
+
+/// Which sheet option was given, for an output that is not a PDF.
+pub(super) fn misplaced_sheet_option(args: &SheetArgs) -> Option<&'static str> {
+    if args.solution {
+        Some("--solution")
+    } else if args.per_page != (1, 1) {
+        Some("--per-page")
+    } else if args.paper != Paper::default() {
+        Some("--paper")
+    } else {
+        None
+    }
 }
 
 pub(super) fn resolve_node(

@@ -1,16 +1,13 @@
-use crate::app::common::{exit_with, note, quiet};
-use crate::app::sheet::{Entry, Layout, sheets};
+use crate::app::common::{exit_with, misplaced_sheet_option, note, quiet, sheet_layout};
 use crate::cli::{GenerateArgs, GridArgs};
-use crate::engine::{
-    GenerateOptions, SolveOptions, SolverKind, TRIES, farthest_from, generate_maze, middle_cell, seek, solve_maze,
-    stacked_blank,
-};
+use crate::engine::{GenerateOptions, TRIES, generate_maze, middle_cell, seek, stacked_blank};
 use crate::file::{dump_maze_to_file, write_atomically};
 use crate::gui::maze_code::printed;
 use crate::maze::Random;
 use crate::maze::heuristics::Heuristic;
 use crate::maze::node::WeightDirection;
 use crate::maze::{Maze, Node};
+use crate::sheet::{Set, sheets};
 
 impl GridArgs {
     /// The blank grid these flags ask for, or why there is none.
@@ -38,7 +35,7 @@ impl GridArgs {
     }
 }
 
-pub(super) fn run(args: &GenerateArgs) {
+pub(crate) fn run(args: &GenerateArgs) {
     let pdf = args
         .output
         .extension()
@@ -47,7 +44,7 @@ pub(super) fn run(args: &GenerateArgs) {
         if args.count > 1 {
             exit_with("--count makes a printable sheet; give a .pdf --output");
         }
-        if let Some(option) = Layout::misplaced(&args.sheet) {
+        if let Some(option) = misplaced_sheet_option(&args.sheet) {
             exit_with(&format!("{option} lays out a printable sheet; give a .pdf --output"));
         }
     }
@@ -125,55 +122,35 @@ fn sheet(args: &GenerateArgs, blank: &Maze, source: Node, seed: u32) {
     let size = (args.grid.rows as usize, args.grid.cols as usize);
     let start = (source.row, source.col);
     let outline = crate::cli::outline_of(args.grid.outline, &args.grid.text);
-    let made = |seed: u32| {
-        let (shape, generator) = (args.grid.shape, args.generator);
-        let (wrap, weave, symmetry) = (args.grid.wrap, args.grid.weave, args.grid.symmetry);
-        printed(shape, size, generator, seed, wrap, weave, outline.clone(), symmetry, start)
+    let (shape, generator) = (args.grid.shape, args.generator);
+    let (wrap, weave, symmetry) = (args.grid.wrap, args.grid.weave, args.grid.symmetry);
+    let set = Set {
+        blank: blank.clone(),
+        size,
+        starts: vec![source],
+        goal: None,
+        level: args.difficulty,
+        recipe: Box::new(move |seed| {
+            let (code, options) = printed(shape, size, generator, seed, wrap, weave, outline.clone(), symmetry, start);
+            (Some(code), options)
+        }),
     };
     let mut entries = vec![];
     for number in 0..args.count {
-        let mut seed = seed.wrapping_add(number);
-        if let Some(level) = args.difficulty {
-            let (_, options) = made(seed);
-            if let Some(sought) = seek(blank, &[source], None, &options, level, TRIES) {
-                if !sought.hit {
-                    note(&format!("note: seed {seed}: no {level} maze in {TRIES} seeds; kept the closest"));
-                }
-                seed = sought.seed;
-            }
+        let first = seed.wrapping_add(number);
+        let made = set.make(first);
+        if let Some(level) = args.difficulty.filter(|_| made.missed) {
+            note(&format!("note: seed {first}: no {level} maze in {TRIES} seeds; kept the closest"));
         }
-        let (code, options) = made(seed);
-        let mut maze = blank.clone();
-        let outcome = generate_maze(&mut maze, &[source], None, &options);
-        outcome.notes.iter().for_each(|text| note(&format!("seed {seed}: {text}")));
-        let goal = outcome.goal.or_else(|| farthest_from(&maze, source));
-        let route = goal
-            .map(|goal| solve_maze(&maze, source, goal, &route_options()))
-            .unwrap_or_default();
+        let seed = made.seed;
+        made.notes.iter().for_each(|text| note(&format!("seed {seed}: {text}")));
         if !quiet() {
             println!("seed {seed}");
         }
-        entries.push(Entry {
-            caption: format!(
-                "{} {}x{} {}, seed {seed}",
-                args.grid.shape, args.grid.rows, args.grid.cols, args.generator
-            ),
-            ends: goal.map(|goal| (source, goal)),
-            route,
-            code: Some(code),
-            maze,
-        });
+        entries.push(made.entry);
     }
-    let bytes = sheets(&entries, Layout::of(&args.sheet));
+    let bytes = sheets(&entries, sheet_layout(&args.sheet));
     if let Err(error) = write_atomically(&args.output, |temporary| std::fs::write(temporary, &bytes)) {
         exit_with(&format!("could not write '{}': {error}", args.output.display()));
-    }
-}
-
-fn route_options() -> SolveOptions {
-    SolveOptions {
-        solver: SolverKind::Bfs,
-        heuristic: Heuristic::Dijkstra,
-        ..Default::default()
     }
 }

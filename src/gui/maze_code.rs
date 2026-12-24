@@ -275,6 +275,12 @@ impl App {
     }
 }
 
+/// Whether a code can hold the settings: not an outline picture, nor letters with the `;` that splits a code.
+pub(super) fn holds(form: &CreateForm) -> bool {
+    let splits = matches!(&form.outline, Some(Outline::Text(text)) if text.contains(';'));
+    form.mask.trim().is_empty() && form.mask_data.is_none() && !splits
+}
+
 /// The code of a maze made from `form`'s settings, as they are, from `starts` to `goal` (none for
 /// a goal the maze picks itself).
 pub(super) fn encode(form: &CreateForm, starts: &[Cell], goal: Option<Cell>) -> String {

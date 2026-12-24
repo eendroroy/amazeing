@@ -5,13 +5,13 @@ use super::text::{self, Digits};
 use super::{look, pickers};
 use crate::cli::{ArgHeuristic, ArgWeightDirection};
 use crate::engine::outline::{Outline, Silhouette};
-use crate::engine::{DEFAULT_WEIGHT, Level, MAX_WEIGHT, TRIES};
+use crate::engine::{DEFAULT_WEIGHT, GridError, Level, MAX_WEIGHT, TRIES, apply_mask, stacked_blank};
 use crate::engine::{
     GenerateOptions, GeneratorKind, HeatKind, Routes, SolveOptions, SolverKind, Symmetry, SymmetryRefusal, blank_maze,
     load_mask,
 };
 use crate::maze::topology::Topology;
-use crate::maze::{Random, UnitShape, Wrap};
+use crate::maze::{Maze, Random, UnitShape, Wrap};
 use clap::ValueEnum;
 use eframe::egui;
 use std::fmt::Display;
@@ -138,7 +138,7 @@ pub(super) struct CreateForm {
     /// Path of an outline picture for new grids; empty for none.
     pub(super) mask: String,
     /// A PNG carried by a preset, used while `mask` is empty.
-    pub(super) mask_data: Option<std::rc::Rc<[u8]>>,
+    pub(super) mask_data: Option<std::sync::Arc<[u8]>>,
     /// The difficulty to try seeds for while the seed is not kept; none for any.
     pub(super) difficulty: Option<Level>,
     /// Which edges of new grids join.
@@ -219,7 +219,7 @@ impl CreateForm {
     }
 
     /// The mask for a new grid, from the path or else from a preset.
-    pub(super) fn mask_image(&self) -> Result<Option<image::RgbaImage>, crate::engine::GridError> {
+    pub(super) fn mask_image(&self) -> Result<Option<image::RgbaImage>, GridError> {
         if let Some(outline) = &self.outline {
             let aspect = crate::engine::outline::aspect(self.shape, self.rows, self.cols);
             return outline.picture(aspect).map(Some);
@@ -228,10 +228,29 @@ impl CreateForm {
         if !path.is_empty() {
             return load_mask(Path::new(path)).map(Some);
         }
-        let decode = |data: &std::rc::Rc<[u8]>| {
-            crate::engine::decode_mask(data).map_err(|error| crate::engine::GridError::PresetMask(error.to_string()))
+        let decode = |data: &std::sync::Arc<[u8]>| {
+            crate::engine::decode_mask(data).map_err(|error| GridError::PresetMask(error.to_string()))
         };
         self.mask_data.as_ref().map(decode).transpose()
+    }
+
+    /// The blank grid these settings ask for, and how many parts of its outline picture were left out for lying apart.
+    pub(super) fn blank(&self) -> Result<(Maze, usize), GridError> {
+        let (wrap, floors) = (self.wrap_here(), self.floors_here());
+        match self.mask_image()? {
+            None => {
+                let mut blank = stacked_blank(self.shape, self.rows, self.cols, wrap, floors, 1.0)?;
+                self.symmetry_here().trim(&mut blank);
+                Ok((blank, 0))
+            }
+            Some(_) if wrap != Wrap::None => Err(GridError::WrappedOutline),
+            Some(_) if floors > 1 => Err(GridError::FloorsOutline),
+            Some(mask) => {
+                let mut blank = blank_maze(self.shape, self.rows, self.cols, 1.0);
+                let dropped = apply_mask(&mut blank, &mask)?;
+                Ok((blank, dropped))
+            }
+        }
     }
 
     /// The shape and size pickers. `area` is the size of the canvas, which **Fill** matches.

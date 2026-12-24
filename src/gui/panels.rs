@@ -404,29 +404,30 @@ impl App {
         }
     }
 
+    /// The ends the user picked on a grid of the make Build asks for, not those the app chose.
+    pub(super) fn own_picks(&self) -> (Vec<Node>, Option<Node>) {
+        let shown = self.forms.shown_grid.as_ref();
+        let same = shown.is_some_and(|shown| alike_but_trimmed(shown, &self.grid_key()));
+        let Some(session) = self.session.as_ref().filter(|_| same) else {
+            return (vec![], None);
+        };
+        let picks = session.selection();
+        let starts = if session.auto_start() { vec![] } else { picks.sources.clone() };
+        (starts, picks.destination.filter(|_| !session.auto_goal()))
+    }
+
     /// Shows a blank grid. Picks carry over from a grid of the same make, where their cells are still in it; ends the
     /// app chose are chosen again.
     fn new_grid_with_picks(&mut self) -> bool {
-        let same = self
-            .forms
-            .shown_grid
-            .as_ref()
-            .is_some_and(|shown| alike_but_trimmed(shown, &self.grid_key()));
-        let picks = same
-            .then(|| {
-                self.session
-                    .as_ref()
-                    .map(|s| (s.selection().clone(), s.auto_start(), s.auto_goal()))
-            })
-            .flatten();
+        let (starts, goal) = self.own_picks();
         if !self.new_grid() {
             return false;
         }
-        if let (Some((picks, auto_start, auto_goal)), Some(session)) = (picks, &mut self.session) {
-            for node in picks.sources.into_iter().filter(|_| !auto_start) {
+        if let Some(session) = &mut self.session {
+            for node in starts {
                 session.pick_for_generation((node.row, node.col), false);
             }
-            if let Some(node) = picks.destination.filter(|_| !auto_goal) {
+            if let Some(node) = goal {
                 session.pick_for_generation((node.row, node.col), true);
             }
         }
@@ -826,8 +827,6 @@ impl App {
 /// The code of the maze about to be made; only a plain grid has one: an outline or drawn walls are not in it.
 fn code_of(create: &CreateForm, session: &Session) -> Option<String> {
     let blank = match &create.outline {
-        // A code cannot hold a `;`, which splits it.
-        Some(crate::engine::outline::Outline::Text(text)) if text.contains(';') => None,
         Some(outline) => crate::engine::outline::outlined_blank(create.shape, create.rows, create.cols, outline)
             .ok()
             .map(|(blank, _)| blank),
@@ -845,9 +844,7 @@ fn code_of(create: &CreateForm, session: &Session) -> Option<String> {
             blank
         }),
     };
-    let plain = create.mask.trim().is_empty()
-        && create.mask_data.is_none()
-        && blank.is_some_and(|blank| session.canvas.maze().data == blank.data);
+    let plain = maze_code::holds(create) && blank.is_some_and(|blank| session.canvas.maze().data == blank.data);
     plain.then(|| {
         let starts: Vec<_> = session.selection().sources.iter().map(|node| (node.row, node.col)).collect();
         let goal = session.selection().destination.map(|node| (node.row, node.col));

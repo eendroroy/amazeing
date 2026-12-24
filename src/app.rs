@@ -5,21 +5,17 @@ mod common;
 #[cfg(not(target_arch = "wasm32"))]
 mod export;
 #[cfg(not(target_arch = "wasm32"))]
-mod generate;
+pub(crate) mod generate;
 #[cfg(not(target_arch = "wasm32"))]
 mod list;
 #[cfg(not(target_arch = "wasm32"))]
 mod maze_preview;
-#[cfg(not(target_arch = "wasm32"))]
-mod pdf;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod report;
 #[cfg(not(target_arch = "wasm32"))]
 mod shape_preview;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) mod sheet;
 #[cfg(not(target_arch = "wasm32"))]
 mod window;
 

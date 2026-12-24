@@ -153,6 +153,7 @@ exists_press_again = "'{path}' আগে থেকেই আছে। ওপর�
 # A file that could not be written.
 could_not_write = "'{path}' লেখা যায়নি: {error}"
 writing_gif = "GIF লেখা হচ্ছে…"
+writing_pdf = "PDF লেখা হচ্ছে…"
 picture_too_large = "ছবিটি অনেক বড় হয়ে যাবে"
 picture_empty = "ছবিটি খালি হবে; আরও বড় জুম দিন"
 gif_not_remade = "এই গোলকধাঁধা আবার বানানো যায় না"
@@ -161,6 +162,26 @@ gif_too_wide = "একটি GIF-এর প্রতি পাশে সর্�
 wrapped_no_outline = "মোড়ানো গ্রিডে কোনো আউটলাইন হয় না"
 floors_no_outline = "তলাওয়ালা গ্রিডে কোনো আউটলাইন হয় না"
 no_preset_folder = "প্রিসেটের জন্য কোনো কনফিগারেশন ফোল্ডার নেই।"
+
+# Printable sheet
+print_count = "গোলকধাঁধা"
+print_count_hint = "১ দিলে দেখানো গোলকধাঁধা ছাপে। বেশি দিলে তৈরির সেটিংস থেকে নতুন বানায়, প্রতিটির আলাদা সিড; বড় গোলকধাঁধা কম ধরে।"
+print_shown = "দেখানো গোলকধাঁধা, হাতে আঁকা হলেও।"
+print_set = "তৈরির সেটিংস থেকে নতুন গোলকধাঁধা, প্রতিটির আলাদা সিড।"
+print_paper = "কাগজ"
+paper_a4 = "A4"
+paper_letter = "Letter"
+print_per_page = "প্রতি পাতায়"
+print_per_page_hint = "প্রতি পাতায় পাশাপাশি × ওপর-নিচ গোলকধাঁধা"
+print_solutions = "সমাধানের পাতা"
+print_solutions_hint = "গোলকধাঁধার পরে শুরু থেকে লক্ষ্যের পথসহ পাতা যোগ করে"
+print_save = "PDF সংরক্ষণ"
+print_needs_maze = "আগে একটি গোলকধাঁধা তৈরি করুন বা খুলুন, আর চলা শেষ হতে দিন"
+print_no_route = "শুরু ও লক্ষ্যের মধ্যে কোনো পথ নেই, তাই ছাপার মতো সমাধান নেই।"
+# How many pages the sheets take.
+print_pages = "পাতা: {count}"
+# Mazes of a set for which no seed gave the difficulty asked for.
+print_missed = "চাওয়া কাঠিন্যের কাছাকাছি, ঠিক তা নয়: {count}টি।"
 
 # Window
 speed_hint = "প্রতি সেকেন্ডে ধাপ"
@@ -752,6 +773,7 @@ export_png = "দৃশ্যের PNG"
 export_gif_race = "দৌড়ের GIF"
 export_gif_solve = "সমাধানের GIF"
 export_gif_generation = "তৈরির GIF"
+export_sheet = "ছাপার পাতা…"
 record_watched = "দেখা চলা রেকর্ড করুন"
 presets_menu = "প্রিসেট…"
 undo = "আগের অবস্থায় ফেরান"
@@ -783,6 +805,7 @@ hint_water = "পানি আঁকতে টেনে নিন (খরচ ১
 hint_erase = "কাদা ও পানি সরাতে টেনে নিন। ডান-টানলে সরে।"
 window_library = "লাইব্রেরি"
 window_save = "এই নামে সংরক্ষণ"
+window_print = "ছাপার পাতা"
 window_presets = "প্রিসেট"
 window_statistics = "পরিসংখ্যান"
 window_colours = "থিমের রং"

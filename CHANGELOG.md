@@ -25,6 +25,9 @@ What changed in each version of Amazeing, newest first.
   out in rooms, such as those made with Wilson.
 - **Reveal on Mouse**: turn on **View ▸ Effects ▸ Reveal** and each wall lights up as the mouse first sees it, and
   each opening at its two sides, so you can follow what it learns.
+- **Printable sheets in the app and browser**: **File → Export → Printable sheet…** saves a PDF to print. Print the maze
+  you see, even one you drew, or a whole set of new ones from your Build settings, with several to a page and the
+  answers on pages after them. New mazes carry a QR code that holds the maze's code.
 - **Origin shift**, a new method on Build that mixes a simple maze by moving one passage at a time. Use **Watch** to see
   it happen.
 

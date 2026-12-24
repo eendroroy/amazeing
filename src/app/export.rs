@@ -1,6 +1,5 @@
 use crate::animation::{GifEffects, Style, solve_gif};
-use crate::app::common::{exit_with, load_maze, load_scheme, resolve_node};
-use crate::app::sheet::{Entry, Layout, sheets};
+use crate::app::common::{exit_with, load_maze, load_scheme, misplaced_sheet_option, resolve_node, sheet_layout};
 use crate::cli::{AmazeingArgs, ColorScheme, ExportArgs, SolveCoordinate};
 use crate::engine::SolverKind;
 use crate::engine::{SolveOptions, solve_maze};
@@ -9,6 +8,7 @@ use crate::maze::heuristics::Heuristic;
 use crate::maze::{Maze, Node};
 use crate::micromouse;
 use crate::raster::Painter;
+use crate::sheet::{Entry, sheets};
 use crate::svg::{Look, cell_colors, to_svg};
 use std::fs;
 use std::path::Path;
@@ -27,7 +27,7 @@ pub(super) fn run(global: &AmazeingArgs, args: &ExportArgs) {
         exit_with("--effects are drawn into a GIF; give a .gif --output");
     }
     if format != Format::Pdf
-        && let Some(option) = Layout::misplaced(&args.sheet)
+        && let Some(option) = misplaced_sheet_option(&args.sheet)
     {
         exit_with(&format!("{option} lays out a printable sheet; give a .pdf --output"));
     }
@@ -114,7 +114,7 @@ fn save_pdf(args: &ExportArgs, maze: Maze, ends: Option<(Node, Node)>, route: Ve
         code: None,
         maze,
     };
-    let bytes = sheets(&[entry], Layout::of(&args.sheet));
+    let bytes = sheets(&[entry], sheet_layout(&args.sheet));
     write_atomically(&args.output, |temporary| fs::write(temporary, &bytes))
 }
 

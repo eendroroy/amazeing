@@ -8,7 +8,7 @@
 - **SVG drawing** scales cleanly for a slide, diagram or print layout. Finish the maze first. Check thin lines at the size readers will see.
 - **GIF** replays generation, a search or a race. The available choices depend on the maze and selection.
 - **Video** records a watched run with on-screen motion. Choose this for cell fades, moving effects and a controlled lead-in or ending.
-- **PDF** lays out puzzles and optional solution pages through the CLI.
+- **Printable sheet…** lays out puzzles and optional solution pages as a PDF, for one maze or a set.
 - **Micromouse map** stores room walls as text for compatible simulators. Use **Save as…** with `.txt` or CLI export.
 
 ## Make a GIF
@@ -49,6 +49,11 @@ Enable recording and press **Start**. After the lead-in, press **C** to resume c
 
 ## Print and exchange
 
-For a printable pack use [the PDF commands](10-cli.md#print-a-puzzle-pack). Choose A4 or Letter. **Per page** takes columns × rows, the reverse of maze dimensions. Add solution pages after the puzzle pages. Print a single page first to check line weight and room for a pencil.
+1. Set the shape, size and method on **Build**. To print a maze you drew or opened, show it instead.
+2. Open **File → Export → Printable sheet…**. Leave **Mazes** at 1 for the maze shown, or raise it for a set of new ones.
+3. Choose A4 or Letter. **A page** takes columns × rows, the reverse of maze dimensions.
+4. Tick **Solution pages** to add the answers after the puzzles, then press **Save PDF**.
+
+Print a single page first to check line weight and room for a pencil. Scan the QR code under a new maze to read its [maze code](../reference/gui.md#maze-code), which makes the same maze again. For scripts use [the PDF commands](10-cli.md#print-a-puzzle-pack).
 
 To exchange a micromouse map, generate a flat square room maze with Wilson or Eller. Save as `.txt` and reopen in **Mouse**. Check the contest indicators separately. A map carries wall geometry only. Use `.maze` to preserve terrain and other maze data.

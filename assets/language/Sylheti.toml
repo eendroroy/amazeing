@@ -154,6 +154,7 @@ exists_press_again = "'{path}' আগেউ আছে। উপরে লেখ�
 # A file that could not be written.
 could_not_write = "'{path}' লেখা গেছে না: {error}"
 writing_gif = "GIF লেখা অর…"
+writing_pdf = "PDF লেখা অর…"
 picture_too_large = "ছবিটা বেশি বড় অই যাইবো"
 picture_empty = "ছবিটা খালি অইবো; আরো বড় জুম দেইন"
 gif_not_remade = "ই গোলকধাঁধা আবার বানানি যায় না"
@@ -162,6 +163,26 @@ gif_too_wide = "একটা GIF-র হর পাশে বেশি অইল�
 wrapped_no_outline = "মোড়ানি গ্রিডো আউটলাইন অয় না"
 floors_no_outline = "তলাওয়ালা গ্রিডো আউটলাইন অয় না"
 no_preset_folder = "প্রিসেট রাখার লাগি কোনো কনফিগ ফোল্ডার নাই।"
+
+# Printable sheet
+print_count = "গোলকধাঁধা"
+print_count_hint = "১ দিলে দেখানি গোলকধাঁধা ছাপে। বেশি দিলে বানানির সেটিংস থাকি নয়া বানায়, হর একটার আলাদা সিড; বড় গোলকধাঁধা কম ধরে।"
+print_shown = "দেখানি গোলকধাঁধা, হাতে আঁকা অইলেও।"
+print_set = "বানানির সেটিংস থাকি নয়া গোলকধাঁধা, হর একটার আলাদা সিড।"
+print_paper = "কাগজ"
+paper_a4 = "A4"
+paper_letter = "Letter"
+print_per_page = "হর ফাতাত"
+print_per_page_hint = "হর ফাতাত পাশাপাশি × উপরে-নিচে গোলকধাঁধা"
+print_solutions = "সমাধানর ফাতা"
+print_solutions_hint = "গোলকধাঁধার বাদে হুরু থাকি লক্ষ্যর ফথ লইয়া ফাতা যোগ করে"
+print_save = "PDF সেভ"
+print_needs_maze = "আগে একটা গোলকধাঁধা বানাইন বা খুলইন, আর চলা হেষ অইতে দেইন"
+print_no_route = "হুরু আর লক্ষ্যর মাঝে কোনো ফথ নাই, অউ লাগি ছাপার সমাধান নাই।"
+# How many pages the sheets take.
+print_pages = "ফাতা: {count}"
+# Mazes of a set for which no seed gave the difficulty asked for.
+print_missed = "চাওয়া কঠিনর কাছাকাছি, ঠিক অটা নায়: {count}টা।"
 
 # Window
 speed_hint = "সেকেন্ডো কয় ধাপ"
@@ -753,6 +774,7 @@ export_png = "চেহারার PNG"
 export_gif_race = "দৌড়র GIF"
 export_gif_solve = "সমাধানর GIF"
 export_gif_generation = "বানানির GIF"
+export_sheet = "ছাপার ফাতা…"
 record_watched = "দেখা চলা রেকর্ড করইন"
 presets_menu = "প্রিসেট…"
 undo = "আগর লাখান ফিরাইন"
@@ -784,6 +806,7 @@ hint_water = "ফানি আঁকার লাগি টানইন (খর�
 hint_erase = "ফেক আর ফানি হরানির লাগি টানইন। ডাইন-টানে হরায়।"
 window_library = "লাইব্রেরি"
 window_save = "নয়া নামে সেভ"
+window_print = "ছাপার ফাতা"
 window_presets = "প্রিসেট"
 window_statistics = "হিসাব"
 window_colours = "থিমর রং"

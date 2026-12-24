@@ -38,17 +38,20 @@ wheel, over three runs of 4 seconds each.
 `"z"` downloads a little less but slows frames by a third, so the profile keeps `"s"`. First frame is measured from a
 local server, so download time is left out. About 2.2 MB of the file is data, mostly the fonts.
 
+Printable sheets, with the QR code library, added 52 kB to the `.wasm`, 20 kB with Brotli (24 December 2026).
+
 ## Differences from the desktop app
 
 - **File ▸ Library…** lists the [built-in sample mazes](../examples/mazes.md), one or more of each size and most
   cell shapes. Drop your own `.maze` file or [micromouse map](../reference/cli.md#micromouse-maps) on the page to open it.
 - **Mouse** has no **Open map…** and no list of **Maps**: drop a map on the page, or make a contest maze with **New**.
-- Saving a maze, SVG, PNG or GIF downloads the file. A recorded video downloads too, as MP4 where the browser can
+- Saving a maze, SVG, PNG, GIF or printable sheet downloads the file. A recorded video downloads too, as MP4 where the browser can
   make one and WebM otherwise; `Ctrl`/`Cmd`+`R` reloads the page there, so `R` stops a recording instead.
 - Presets, system file dialogs and mask paths are not available.
 - The theme you pick is kept in the browser's local storage; one that came with a [link](#links-to-a-maze) is not.
 - There are no background threads. Animated runs are worked out as they are shown, as on the desktop, but showing a
-  solve at once and searching for all paths can pause the page on a large maze.
+  solve at once and searching for all paths can pause the page on a large maze. A printable sheet is written a maze or a
+  page at a time between frames, so only a single large maze can pause it.
 - There is no command line.
 
 ## Links to a maze

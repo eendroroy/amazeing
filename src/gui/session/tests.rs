@@ -1,7 +1,9 @@
 use super::*;
 use crate::engine::{GeneratorKind, HeatKind, SolverKind};
+use crate::engine::{apply_mask, blank_maze};
 use crate::file::load_maze_from_file;
 use crate::maze::BLOCK;
+use crate::maze::UnitShape;
 
 const SOLVE: SolveOptions = SolveOptions {
     solver: SolverKind::Bfs,
@@ -225,10 +227,12 @@ fn a_blank_grid_can_be_drawn_by_hand() {
 #[test]
 fn a_mask_shapes_the_blank_grid() {
     let black = image::RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 0, 255]));
-    let session = Session::masked(UnitShape::Square, 5, 5, &black, &ColorScheme::default()).unwrap();
+    let mut blank = blank_maze(UnitShape::Square, 5, 5, 1.0);
+    let dropped = apply_mask(&mut blank, &black).unwrap();
+    let session = Session::draft_of(blank, dropped, &ColorScheme::default());
     assert!(session.draft && session.message.is_none());
     let white = image::RgbaImage::from_pixel(2, 2, image::Rgba([255, 255, 255, 255]));
-    assert!(Session::masked(UnitShape::Square, 5, 5, &white, &ColorScheme::default()).is_err());
+    assert!(apply_mask(&mut blank_maze(UnitShape::Square, 5, 5, 1.0), &white).is_err());
 }
 
 #[test]

@@ -30,6 +30,7 @@ mod pickers;
 mod play;
 mod playback;
 mod presets;
+mod printing;
 mod race;
 mod race_view;
 mod reasons;
@@ -324,6 +325,7 @@ struct Library {
 }
 
 /// Questions and messages waiting for the user.
+#[derive(Default)]
 struct Prompts {
     confirm: Option<Discard>,
     close_confirmed: bool,
@@ -378,6 +380,7 @@ struct App {
     /// The canvas in the frame before, while the start grid waits for it to settle.
     start_area: Option<egui::Rect>,
     code_box: maze_code::CodeBox,
+    printing: printing::Printing,
     /// Whether the route was asked for, with Solve or Watch, since the Solve tab was entered.
     route_asked: bool,
     icon: app_icon::AppIcon,
@@ -474,12 +477,7 @@ impl App {
                 #[cfg(target_arch = "wasm32")]
                 dropped: channel(),
             },
-            prompts: Prompts {
-                confirm: None,
-                close_confirmed: false,
-                notice: None,
-                error: None,
-            },
+            prompts: Prompts::default(),
             snapshot: Snapshot {
                 area: egui::Rect::NOTHING,
                 pixels_per_point: 1.0,
@@ -489,6 +487,7 @@ impl App {
             fill_at_start: None,
             start_area: None,
             code_box: Default::default(),
+            printing: Default::default(),
             route_asked: false,
             icon: Default::default(),
         };

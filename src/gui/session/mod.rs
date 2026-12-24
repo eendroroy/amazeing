@@ -5,14 +5,13 @@ use super::text;
 use crate::cli::ColorScheme;
 use crate::engine::{
     Difficulty, GenerateOptions, Generation, Heat, LiveSolve, Mark, MazeStats, Outcome, Progress, Selection,
-    SolveOptions, SolveReport, Solving, apply_mask, blank_maze, farthest_from, generate_maze, heat, maze_stats, rate,
-    solve_report,
+    SolveOptions, SolveReport, Solving, farthest_from, generate_maze, heat, maze_stats, rate, solve_report,
 };
 use crate::file::{dump_maze_to_file, write_bytes};
 use crate::gui::canvas::{Canvas, Pin};
 use crate::gui::history::History;
 use crate::gui::lighting::Finale;
-use crate::maze::{Maze, Node, OPEN, Terrain, UnitShape, VOID};
+use crate::maze::{Maze, Node, OPEN, Terrain, VOID};
 use crate::micromouse;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -233,40 +232,17 @@ impl Session {
     }
 
     #[cfg(test)]
-    pub(super) fn blank(shape: UnitShape, rows: usize, cols: usize, scheme: &ColorScheme) -> Self {
-        Self::new(Canvas::new(blank_maze(shape, rows, cols, 1.0), scheme), None, true)
+    pub(super) fn blank(shape: crate::maze::UnitShape, rows: usize, cols: usize, scheme: &ColorScheme) -> Self {
+        Self::new(Canvas::new(crate::engine::blank_maze(shape, rows, cols, 1.0), scheme), None, true)
     }
 
-    /// A blank grid whose edges join as `wrap` says; a flat one as [`Session::blank`], without what `symmetry` trims.
-    pub(super) fn wrapped(
-        shape: UnitShape,
-        rows: usize,
-        cols: usize,
-        wrap: crate::maze::Wrap,
-        floors: usize,
-        symmetry: crate::engine::Symmetry,
-        scheme: &ColorScheme,
-    ) -> Result<Self, crate::engine::GridError> {
-        let mut maze = crate::engine::stacked_blank(shape, rows, cols, wrap, floors, 1.0)?;
-        symmetry.trim(&mut maze);
-        Ok(Self::new(Canvas::new(maze, scheme), None, true))
-    }
-
-    /// A blank grid cut to the outline in `mask`.
-    pub(super) fn masked(
-        shape: UnitShape,
-        rows: usize,
-        cols: usize,
-        mask: &image::RgbaImage,
-        scheme: &ColorScheme,
-    ) -> Result<Self, crate::engine::GridError> {
-        let mut maze = blank_maze(shape, rows, cols, 1.0);
-        let dropped = apply_mask(&mut maze, mask)?;
-        let mut session = Self::new(Canvas::new(maze, scheme), None, true);
+    /// A blank grid to make a maze on, with `dropped` parts of its outline left out.
+    pub(super) fn draft_of(blank: Maze, dropped: usize, scheme: &ColorScheme) -> Self {
+        let mut session = Self::new(Canvas::new(blank, scheme), None, true);
         if dropped > 0 {
             session.message = Some(text::mask_parts_dropped(dropped));
         }
-        Ok(session)
+        session
     }
 
     /// What to draw over the maze at a size that shows at any zoom: the ends.

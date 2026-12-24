@@ -36,9 +36,9 @@ pub(crate) use catalog::{generator_groups, solver_groups};
 pub(crate) use changing::Changing;
 pub(crate) use contest::{CONTEST_SIZES, Rule, contest_maze, contest_rules};
 pub(crate) use difficulty::{Difficulty, Level, TRIES, rate, seek};
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use dispatch::solve_maze;
-pub(crate) use dispatch::{DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze};
+pub(crate) use dispatch::{
+    DEFAULT_WEIGHT, GenerateOptions, MAX_WEIGHT, Outcome, Routes, SolveOptions, generate_maze, solve_maze,
+};
 pub(crate) use error::{GridError, PlayError};
 pub(crate) use generation::Generation;
 pub(crate) use heat::{Heat, HeatKind, heat};

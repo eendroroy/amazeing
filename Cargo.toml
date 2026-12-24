@@ -43,6 +43,7 @@ clap = { version = "4", features = ["color", "derive"] }
 rand = "0.10"
 image = { version = "0.25", default-features = false, features = ["gif", "png"] }
 gif = "0.14"
+qrcode = { version = "0.15", default-features = false }
 epaint_default_fonts = "0.38"
 skrifa = "0.50"
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "wayland", "wgpu", "x11"] }
@@ -78,7 +79,6 @@ web-sys = { version = "0.3", features = [
 serde_json = { version = "1", features = ["preserve_order"] }
 rfd = "0.18.0"
 openh264 = "0.9"
-qrcode = { version = "0.15", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
