@@ -1,0 +1,692 @@
+//! The one bar along the top: the menus, the maze's name, the tabs, the tools and what shows the maze, folded step by
+//! step until it fits the window.
+
+use super::menus::{MENU_GAP, Tool, Window, menu_from};
+use super::reasons::DisabledReason;
+use super::text;
+use super::{App, Layout, Tab, look};
+use crate::cli::ColorScheme;
+use eframe::egui::{self, vec2};
+
+/// How tall the bar is around its controls and the frame of a group, in points: 40 for a mouse, 46 for fingers.
+fn bar_height(ui: &egui::Ui) -> f32 {
+    (look::segmented_height(ui) + 4.0).max(40.0)
+}
+
+/// How far the bar is folded. Each step keeps those before it, so the least used gives way first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Fold {
+    Nothing,
+    /// The drawing tools are behind one button.
+    Drawing,
+    /// Maze code is under More.
+    Code,
+    /// File and Edit are one Menu.
+    Menus,
+    /// Menu, View and Fit are icons, and the maze's name is in the menu.
+    Icons,
+    /// Start and Goal are behind the drawing tools' button.
+    Tools,
+    /// Fit is under More, or in the menu of a window without one.
+    Fit,
+    /// The tabs are behind one button, and the menus under More.
+    Tabs,
+}
+
+impl Fold {
+    const ALL: [Self; 8] = [
+        Self::Nothing,
+        Self::Drawing,
+        Self::Code,
+        Self::Menus,
+        Self::Icons,
+        Self::Tools,
+        Self::Fit,
+        Self::Tabs,
+    ];
+}
+
+/// A part of the bar, in the order the Tab key takes them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Item {
+    File,
+    Edit,
+    /// File and Edit in one, and in an upright window whatever has no button of its own.
+    Menu,
+    Name,
+    Tabs,
+    Tools,
+    Code,
+    View,
+    Fit,
+    More,
+}
+
+/// The bar's parts at the left end, where they stay put from tab to tab, and those at the right.
+fn items(fold: Fold, upright: bool) -> (Vec<Item>, Vec<Item>) {
+    let shown = |item: &Item| match item {
+        Item::File | Item::Edit => !upright && fold < Fold::Menus,
+        Item::Menu => upright || (Fold::Menus..Fold::Tabs).contains(&fold),
+        Item::Name => !upright && fold < Fold::Icons,
+        Item::Code => !upright && fold < Fold::Code,
+        Item::Fit => fold < Fold::Fit,
+        // An upright window has the tabs, and View as one of them, in its sheet, and one menu for the rest.
+        Item::Tabs | Item::View | Item::More => !upright,
+        Item::Tools => true,
+    };
+    let left = [Item::File, Item::Edit, Item::Menu, Item::Name, Item::Tabs];
+    let right = [Item::Tools, Item::Code, Item::View, Item::Fit, Item::More];
+    let keep = |all: [Item; 5]| all.into_iter().filter(shown).collect();
+    (keep(left), keep(right))
+}
+
+/// The least and the most room the maze's name gets, in points. It has a place of its own width, so that the tabs do
+/// not move when the name changes.
+const NAME_ROOM: (f32, f32) = (72.0, 180.0);
+
+/// The room on each side of a tab's name, in points, besides what [`look::segmented_or`] keeps.
+const TAB_PADDING: f32 = 7.0;
+
+/// The radius of the colour dot before a tool's name, in points.
+const SWATCH_RADIUS: f32 = 4.5;
+
+/// The gap between the buttons of a group, in points, and the margin and stroke of the frame around them.
+const GROUP_GAP: f32 = 2.0;
+const GROUP_FRAME: f32 = 6.0;
+
+/// How wide the bar's buttons are at least, in points.
+const BUTTON_WIDTH: f32 = 24.0;
+
+type Tools = Vec<(Tool, &'static str, egui::Key)>;
+
+/// How wide a button with `name` is.
+fn button_width(ui: &egui::Ui, name: &str) -> f32 {
+    let spacing = ui.spacing();
+    let sides = 2.0 * (spacing.button_padding.x + spacing.icon_spacing);
+    (look::text_width(ui, name) + sides).max(BUTTON_WIDTH)
+}
+
+/// How wide a tool's button is.
+fn tool_width(ui: &egui::Ui, name: &str) -> f32 {
+    let spacing = ui.spacing();
+    look::text_width(ui, name) + 2.0 * spacing.button_padding.x + SWATCH_RADIUS * 2.0 + 1.0 + spacing.icon_spacing
+}
+
+/// How wide a group is whose buttons are this wide.
+fn group_width(buttons: &[f32]) -> f32 {
+    buttons.iter().sum::<f32>() + GROUP_GAP * buttons.len().saturating_sub(1) as f32 + GROUP_FRAME
+}
+
+fn widest(widths: impl Iterator<Item = f32>) -> f32 {
+    widths.fold(0.0, f32::max)
+}
+
+/// A raised button of the bar, `chosen` or not.
+pub(super) fn bar_button(
+    ui: &mut egui::Ui,
+    scheme: &ColorScheme,
+    name: &str,
+    chosen: bool,
+    enabled: bool,
+) -> egui::Response {
+    let size = vec2(button_width(ui, name), 0.0);
+    look::button(ui, scheme, name, chosen, enabled, size)
+}
+
+/// Like [`bar_button`], showing `icon`; `name` is what a screen reader hears.
+fn bar_icon(
+    ui: &mut egui::Ui,
+    scheme: &ColorScheme,
+    (icon, name): (look::Icon, &str),
+    chosen: bool,
+    enabled: bool,
+) -> egui::Response {
+    let size = look::icon_button_size(ui);
+    let response = look::button(ui, scheme, "", chosen, enabled, size);
+    let colour = match (enabled, chosen) {
+        (false, _) => ui.visuals().weak_text_color(),
+        (true, true) => ui.visuals().selection.stroke.color,
+        (true, false) => ui.style().interact(&response).fg_stroke.color,
+    };
+    look::draw_icon(ui.painter(), response.rect.center(), size.y * 0.32, icon, colour);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, name));
+    response
+}
+
+impl App {
+    /// The top bar: one row of one height on every tab.
+    pub(super) fn top_bar(&mut self, ui: &mut egui::Ui) {
+        self.keep_tab_open();
+        let height = bar_height(ui);
+        let mut frame = egui::Frame::side_top_panel(ui.style());
+        (frame.inner_margin.top, frame.inner_margin.bottom) = (0, 0);
+        egui::Panel::top("top bar")
+            .resizable(false)
+            .frame(frame)
+            .exact_size(height)
+            .show(ui, |ui| self.bar_items(ui, height));
+    }
+
+    /// Folds the bar as far as it must be and lays its parts out from both ends.
+    fn bar_items(&mut self, ui: &mut egui::Ui, height: f32) {
+        let bar = egui::Rect::from_min_size(ui.max_rect().min, vec2(ui.available_width(), height));
+        let gap = ui.spacing().item_spacing.x;
+        let upright = self.style.layout == Layout::Portrait;
+        let needs = |ui: &egui::Ui, fold: Fold| {
+            let (left, right) = items(fold, upright);
+            let all: Vec<f32> = left.iter().chain(&right).map(|item| self.item_width(ui, *item, fold)).collect();
+            all.iter().sum::<f32>() + gap * all.len().saturating_sub(1) as f32
+        };
+        let last = Fold::Tabs;
+        let fold = Fold::ALL
+            .into_iter()
+            .find(|fold| needs(ui, *fold) <= bar.width())
+            .unwrap_or(last);
+        // The name takes what is spare up to its most, and the tools of this tab the rest.
+        let spare = (bar.width() - needs(ui, fold)).max(0.0);
+        let (left, right) = items(fold, upright);
+        let name_more = if left.contains(&Item::Name) {
+            spare.min(NAME_ROOM.1 - NAME_ROOM.0)
+        } else {
+            0.0
+        };
+
+        let mut x = bar.left();
+        for item in left {
+            let more = if item == Item::Name { name_more } else { 0.0 };
+            let width = self.item_width(ui, item, fold) + more;
+            self.bar_item(ui, item, fold, egui::Rect::from_min_size(egui::pos2(x, bar.top()), vec2(width, height)));
+            x += width + gap;
+        }
+        let widths: Vec<f32> = right.iter().map(|item| self.item_width(ui, *item, fold)).collect();
+        let after = widths[1..].iter().map(|width| width + gap).sum::<f32>();
+        // The tools reach from the tabs to the buttons after them, and sit at the right of that.
+        let room = (bar.right() - after - x).max(0.0);
+        let tools = self.strip_width(ui, self.tab, self.strip_fold(ui, room)).min(room);
+        x = bar.right() - after - tools;
+        for (item, width) in right.into_iter().zip(widths) {
+            let width = if item == Item::Tools { tools } else { width };
+            self.bar_item(ui, item, fold, egui::Rect::from_min_size(egui::pos2(x, bar.top()), vec2(width, height)));
+            x += width + gap;
+        }
+    }
+
+    /// How wide a part of the bar is at this fold. The tools are as wide as the widest tab's, so that changing tabs
+    /// folds nothing else.
+    fn item_width(&self, ui: &egui::Ui, item: Item, fold: Fold) -> f32 {
+        let icon = look::icon_button_size(ui).x;
+        let or_icon = |name: &str| if fold < Fold::Icons { button_width(ui, name) } else { icon };
+        match item {
+            Item::File => button_width(ui, text::menu_file()),
+            Item::Edit => button_width(ui, text::menu_edit()),
+            Item::Menu => or_icon(text::menu()),
+            Item::Name => NAME_ROOM.0,
+            Item::Tabs if fold < Fold::Tabs => {
+                let names = Tab::ALL.map(|tab| look::text_width(ui, tab.name()) + 2.0 * (TAB_PADDING + 2.0));
+                group_width(&names)
+            }
+            // Room on both sides of the name for the arrow after it.
+            Item::Tabs => widest(Tab::ALL.iter().map(|tab| look::text_width(ui, tab.name()))) + 44.0,
+            Item::Tools => widest(Tab::ALL.iter().map(|tab| self.strip_width(ui, *tab, fold))),
+            Item::Code => button_width(ui, text::maze_code()),
+            Item::View => or_icon(text::menu_view()),
+            Item::Fit => or_icon(text::fit()),
+            Item::More => icon,
+        }
+    }
+
+    fn bar_item(&mut self, ui: &mut egui::Ui, item: Item, fold: Fold, rect: egui::Rect) {
+        let place = egui::UiBuilder::new()
+            .id_salt(item)
+            .max_rect(rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Center));
+        ui.scope_builder(place, |ui| match item {
+            Item::File => {
+                let button = bar_button(ui, &self.style.scheme, text::menu_file(), false, true);
+                menu_from(&button, |ui| self.file_menu(ui));
+            }
+            Item::Edit => {
+                let button = bar_button(ui, &self.style.scheme, text::menu_edit(), false, true);
+                menu_from(&button, |ui| self.edit_menu(ui));
+            }
+            Item::Menu => {
+                let button = if fold < Fold::Icons {
+                    bar_button(ui, &self.style.scheme, text::menu(), false, true)
+                } else {
+                    let icon = (look::Icon::Menu, text::menu());
+                    bar_icon(ui, &self.style.scheme, icon, false, true).on_hover_text(text::menu())
+                };
+                menu_from(&button, |ui| self.one_menu(ui, fold));
+            }
+            Item::Name => self.bar_name(ui),
+            Item::Tabs if fold < Fold::Tabs => self.tab_row(ui, false),
+            Item::Tabs => self.tab_button(ui, rect.width()),
+            Item::Tools => self.tool_strip(ui, rect.width()),
+            Item::Code => self.code_button(ui),
+            Item::View => self.view_button(ui, fold),
+            Item::Fit => self.fit_button(ui, fold),
+            Item::More => {
+                let icon = (look::Icon::Dots, text::more());
+                let button = bar_icon(ui, &self.style.scheme, icon, false, true).on_hover_text(text::more());
+                menu_from(&button, |ui| self.more_menu(ui, fold));
+            }
+        });
+    }
+
+    /// The maze's name, cut short when it must be, and a dot while it has unsaved changes.
+    fn bar_name(&mut self, ui: &mut egui::Ui) {
+        ui.separator();
+        let (Some(whole), Some(file)) = (self.title(), self.file_name()) else {
+            return;
+        };
+        let Some(session) = &self.session else { return };
+        let dot = if session.unsaved() { 10.0 } else { 0.0 };
+        let name = ui
+            .scope(|ui| {
+                ui.set_max_width((ui.available_width() - dot).max(0.0));
+                ui.add(egui::Label::new(file).truncate())
+            })
+            .inner;
+        if dot > 0.0 {
+            let at = name.rect.right_center() + vec2(6.0, 0.0);
+            ui.painter().circle_filled(at, 2.5, ui.visuals().text_color());
+        }
+        name.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &whole));
+        let path = session.path().map(|path| path.display().to_string());
+        name.on_hover_text(path.map_or(whole.clone(), |path| format!("{whole}\n{path}")));
+    }
+
+    fn view_button(&mut self, ui: &mut egui::Ui, fold: Fold) {
+        let locked = self.view_locked();
+        let (scheme, shown, name) = (&self.style.scheme, self.view_shown(), text::menu_view());
+        let view = if fold < Fold::Icons {
+            bar_button(ui, scheme, name, shown, !locked)
+        } else {
+            bar_icon(ui, scheme, (look::Icon::Eye, name), shown, !locked)
+        };
+        let view = view.on_disabled_reason(text::locked_recording());
+        if view.on_hover_text(text::view_hint()).clicked() {
+            self.toggle_view();
+        }
+    }
+
+    /// Whether the maze can be fitted, and why not.
+    fn fit_refusal(&self) -> Option<&'static str> {
+        if self.view_locked() {
+            Some(text::locked_recording())
+        } else {
+            self.on_canvas().is_none().then(text::no_maze)
+        }
+    }
+
+    fn fit_button(&mut self, ui: &mut egui::Ui, fold: Fold) {
+        let refusal = self.fit_refusal();
+        let (scheme, name) = (&self.style.scheme, text::fit());
+        let fit = if fold < Fold::Icons {
+            bar_button(ui, scheme, name, false, refusal.is_none())
+        } else {
+            bar_icon(ui, scheme, (look::Icon::Fit, name), false, refusal.is_none())
+        };
+        let fit = fit.on_disabled_reason(refusal.unwrap_or_default());
+        let hint = if self.style.touch { text::fit_screen_hint() } else { text::fit_hint() };
+        if fit.on_hover_text(hint).clicked() {
+            self.fit();
+        }
+    }
+
+    /// File and Edit in one menu; in an upright window, all that has no button in its bar too.
+    fn one_menu(&mut self, ui: &mut egui::Ui, fold: Fold) {
+        let upright = self.style.layout == Layout::Portrait;
+        if upright || fold >= Fold::Icons {
+            self.name_in_menu(ui);
+        }
+        ui.menu_button(text::menu_file(), |ui| self.file_menu(ui));
+        ui.menu_button(text::menu_edit(), |ui| self.edit_menu(ui));
+        if upright {
+            let locked = self.view_locked();
+            let view = ui.add_enabled(!locked, egui::Button::selectable(self.view_shown(), text::view_settings()));
+            if view.on_disabled_reason(text::locked_recording()).clicked() {
+                self.toggle_view();
+            }
+            self.rest_of_menu(ui, fold);
+        }
+    }
+
+    /// What the bar has no room for, the shortcuts and the languages.
+    fn more_menu(&mut self, ui: &mut egui::Ui, fold: Fold) {
+        if fold >= Fold::Tabs {
+            self.one_menu(ui, fold);
+        }
+        if fold >= Fold::Code && ui.button(text::maze_code_menu()).clicked() {
+            self.open_code();
+        }
+        self.rest_of_menu(ui, fold);
+    }
+
+    fn rest_of_menu(&mut self, ui: &mut egui::Ui, fold: Fold) {
+        if fold >= Fold::Fit {
+            let refusal = self.fit_refusal();
+            let fit = ui.add_enabled(refusal.is_none(), egui::Button::new(text::fit_screen_hint()));
+            if fit.on_disabled_reason(refusal.unwrap_or_default()).clicked() {
+                self.fit();
+            }
+        }
+        if self.style.layout == Layout::Portrait || fold >= Fold::Code {
+            ui.separator();
+        }
+        if ui.button(text::shortcuts()).clicked() {
+            self.window = Some(Window::Help);
+        }
+        ui.menu_button(text::language_menu(), |ui| self.language_menu(ui));
+    }
+
+    fn name_in_menu(&self, ui: &mut egui::Ui) {
+        if let Some(title) = self.title() {
+            ui.add(egui::Label::new(egui::RichText::new(title).weak()).truncate());
+            ui.separator();
+        }
+    }
+
+    /// The languages, each by its own name.
+    fn language_menu(&mut self, ui: &mut egui::Ui) {
+        for (id, name) in text::languages() {
+            if ui.add(egui::Button::selectable(text::language() == id, name)).clicked() && text::set_language(id) {
+                self.settings.language = Some(id.to_owned());
+                ui.ctx().request_repaint();
+            }
+        }
+    }
+
+    /// Leaves Solve once its maze is gone, as after a code that made none: Build is where to make another.
+    fn keep_tab_open(&mut self) {
+        if self.tab == Tab::Solve && self.maze_refusal().is_some() {
+            self.tab = Tab::Build;
+            self.enter_tab();
+        }
+    }
+
+    /// Why each tab cannot be opened now. Mouse opens without a maze, to make or open one there.
+    fn tab_refusals(&self) -> [Option<&'static str>; 4] {
+        Tab::ALL.map(|tab| match tab {
+            Tab::Solve | Tab::Snake => self.maze_refusal(),
+            Tab::Mouse if self.build_watched() => Some(text::play_needs_still()),
+            _ => None,
+        })
+    }
+
+    /// Goes to a tab and shows its settings.
+    fn choose_tab(&mut self, tab: Tab) {
+        self.style.sheet_video = false;
+        self.style.sheet_view = false;
+        if tab != self.tab {
+            self.tab = tab;
+            self.enter_tab();
+        }
+    }
+
+    /// The tabs, and with `view` one more for the view settings.
+    pub(super) fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
+        self.keep_tab_open();
+        let mut names = Tab::ALL.map(Tab::name).to_vec();
+        if view {
+            names.push(text::tab_view());
+        }
+        let chosen = match Tab::ALL.iter().position(|tab| *tab == self.tab) {
+            _ if view && self.style.sheet_view => Tab::ALL.len(),
+            at => at.unwrap_or(0),
+        };
+        let Some(index) = look::segmented_or(ui, &self.style.scheme, &names, chosen, &self.tab_refusals()) else {
+            return;
+        };
+        if let Some(tab) = Tab::ALL.get(index) {
+            self.choose_tab(*tab);
+            return;
+        }
+        self.style.sheet_video = false;
+        self.style.sheet_view = true;
+        // Nothing opens over the maze while it is recorded.
+        self.style.folded = self.style.folded && self.view_locked();
+    }
+
+    /// The tabs folded: the open one, on a button that lists them all.
+    fn tab_button(&mut self, ui: &mut egui::Ui, width: f32) {
+        let button = look::button(ui, &self.style.scheme, self.tab.name(), true, true, vec2(width, 0.0));
+        let at = button.rect.right_center() - vec2(13.0, 0.0);
+        let colour = ui.visuals().selection.stroke.color;
+        look::draw_icon(ui.painter(), at, 6.0, look::Icon::More, colour);
+        menu_from(&button, |ui| {
+            for (tab, refusal) in Tab::ALL.into_iter().zip(self.tab_refusals()) {
+                let choice = egui::Button::selectable(tab == self.tab, tab.name());
+                let choice = ui.add_enabled(refusal.is_none(), choice);
+                if choice.on_disabled_reason(refusal.unwrap_or_default()).clicked() {
+                    self.choose_tab(tab);
+                }
+            }
+        });
+    }
+
+    /// The tools of the open tab. Only Build changes cells; Snake takes clicks for food, and Mouse none.
+    pub(super) fn tools(&self) -> impl Iterator<Item = (Tool, &'static str, egui::Key)> + use<> {
+        Self::tools_of(self.tab)
+    }
+
+    fn tools_of(tab: Tab) -> impl Iterator<Item = (Tool, &'static str, egui::Key)> + use<> {
+        Tool::ALL
+            .into_iter()
+            .filter(move |(tool, ..)| tab == Tab::Build || (tab == Tab::Solve && !tool.edits()))
+            .map(|(tool, name, key)| (tool, name(), key))
+    }
+
+    /// Picking the ends and drawing are two groups of tools.
+    fn tool_groups(tab: Tab) -> (Tools, Tools) {
+        Self::tools_of(tab).partition(|(tool, ..)| !tool.edits())
+    }
+
+    /// How wide a tab's tools are at this fold.
+    fn strip_width(&self, ui: &egui::Ui, tab: Tab, fold: Fold) -> f32 {
+        let height = look::control_height(ui);
+        let widths = |tools: &Tools| -> Vec<f32> { tools.iter().map(|(_, name, _)| tool_width(ui, name)).collect() };
+        // One tool, as wide as the widest so that picking another moves nothing, and the arrow.
+        let folded = |tools: &Tools| group_width(&[widest(widths(tools).into_iter()), height]);
+        match tab {
+            Tab::Mouse => 0.0,
+            Tab::Snake => {
+                let [clear, random] = [text::snake_clear(), text::snake_random()].map(|name| food_width(ui, name));
+                group_width(&if fold < Fold::Tools { [clear, random] } else { [random, height] })
+            }
+            Tab::Build | Tab::Solve if fold >= Fold::Tools => folded(&Self::tools_of(tab).collect()),
+            Tab::Build | Tab::Solve => {
+                let (ends, drawing) = Self::tool_groups(tab);
+                let drawing = match drawing.is_empty() {
+                    true => return group_width(&widths(&ends)),
+                    false if fold < Fold::Drawing => group_width(&widths(&drawing)),
+                    false => folded(&drawing),
+                };
+                group_width(&widths(&ends)) + ui.spacing().item_spacing.x + drawing
+            }
+        }
+    }
+
+    /// The least fold at which the open tab's tools take no more than `room` points.
+    fn strip_fold(&self, ui: &egui::Ui, room: f32) -> Fold {
+        let fits = |fold: &Fold| self.strip_width(ui, self.tab, *fold) <= room + 0.5;
+        [Fold::Nothing, Fold::Drawing].into_iter().find(fits).unwrap_or(Fold::Tools)
+    }
+
+    /// The tab's tools, in `room` points across: without room for all, the drawing tools fold behind one button, and
+    /// then all of them.
+    pub(super) fn tool_strip(&mut self, ui: &mut egui::Ui, room: f32) {
+        // A tool left over from another tab gives way to Start.
+        if !self.tools().any(|(tool, ..)| tool == self.tool) {
+            self.tool = Tool::Start;
+        }
+        let fold = self.strip_fold(ui, room);
+        match self.tab {
+            // Mouse has nothing to pick.
+            Tab::Mouse => return,
+            // Snake has no tools; its strip drops food at random.
+            Tab::Snake => return self.food_strip(ui, fold),
+            Tab::Build | Tab::Solve => {}
+        }
+        // The cells belong to a build being watched.
+        let free = !self.build_watched();
+        ui.add_enabled_ui(free, |ui| {
+            if fold >= Fold::Tools {
+                let all: Tools = self.tools().collect();
+                self.folded_tools(ui, &all);
+                return;
+            }
+            let (ends, drawing) = Self::tool_groups(self.tab);
+            self.tool_group(ui, &ends);
+            if fold == Fold::Drawing {
+                self.folded_tools(ui, &drawing);
+            } else if !drawing.is_empty() {
+                self.tool_group(ui, &drawing);
+            }
+        });
+        if self.tool.edits() {
+            self.style.paint = self.tool;
+        }
+    }
+
+    /// Buttons side by side in one frame.
+    fn group(&mut self, ui: &mut egui::Ui, add: impl FnOnce(&mut Self, &mut egui::Ui)) {
+        look::segment_frame(&self.style.scheme).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = GROUP_GAP;
+                add(self, ui);
+            });
+        });
+    }
+
+    fn tool_group(&mut self, ui: &mut egui::Ui, tools: &Tools) {
+        self.group(ui, |app, ui| {
+            for &(tool, name, key) in tools {
+                app.tool_button(ui, tool, name, key, 0.0);
+            }
+        });
+    }
+
+    /// Tools folded: the one in hand, or else the one last drawn with, and a button listing them all.
+    fn folded_tools(&mut self, ui: &mut egui::Ui, tools: &Tools) {
+        let find = |hand: Tool| tools.iter().find(|(tool, ..)| *tool == hand);
+        let Some(&(tool, name, key)) = find(self.tool).or_else(|| find(self.style.paint)).or(tools.first()) else {
+            return;
+        };
+        let width = widest(tools.iter().map(|(_, name, _)| tool_width(ui, name)));
+        self.group(ui, |app, ui| {
+            app.tool_button(ui, tool, name, key, width);
+            let more = other_button(ui);
+            egui::Popup::menu(&more).gap(MENU_GAP).show(|ui| {
+                for &(tool, name, key) in tools {
+                    app.tool_button(ui, tool, name, key, 0.0);
+                }
+            });
+        });
+    }
+
+    /// Snake's buttons in the tools' place; folded, clearing is behind the other.
+    fn food_strip(&mut self, ui: &mut egui::Ui, fold: Fold) {
+        self.group(ui, |app, ui| {
+            if fold < Fold::Tools {
+                app.clear_food(ui);
+            }
+            let random = ui
+                .add_enabled(app.snake.takes_food(), food_button(ui, text::snake_random()))
+                .on_hover_text(text::snake_random_hint());
+            if random.clicked() {
+                app.snake_update(super::SnakeMsg::DropRandom);
+            }
+            if fold >= Fold::Tools {
+                let more = other_button(ui);
+                egui::Popup::menu(&more).gap(MENU_GAP).show(|ui| app.clear_food(ui));
+            }
+        });
+    }
+
+    fn clear_food(&mut self, ui: &mut egui::Ui) {
+        let clear = ui
+            .add_enabled(self.snake.run.is_some(), food_button(ui, text::snake_clear()))
+            .on_hover_text(text::snake_clear_hint());
+        if clear.clicked() {
+            self.snake_update(super::SnakeMsg::ClearFood);
+        }
+    }
+
+    /// One tool of the strip, at least `width` wide: raised and coloured when chosen, quiet otherwise, with a dot in
+    /// its colour.
+    fn tool_button(&mut self, ui: &mut egui::Ui, tool: Tool, name: &'static str, key: egui::Key, width: f32) {
+        // A slot before the name holds a dot in the colour the tool picks or paints.
+        let slot = egui::IdSalt::new(("swatch", name));
+        let dot = egui::Atom::custom(slot, egui::Vec2::splat(SWATCH_RADIUS * 2.0 + 1.0));
+        let chosen = self.tool == tool;
+        let mut at = None;
+        let mut lay = |ui: &mut egui::Ui, button: egui::Button| {
+            let laid = button.atom_ui(ui);
+            at = laid.rect(slot).map(|rect| rect.center());
+            laid.response
+        };
+        let button = egui::Button::new((dot, name))
+            .selected(chosen)
+            .corner_radius(look::RAISED_ROUNDING)
+            .min_size(vec2(width, look::control_height(ui)));
+        let response = if chosen {
+            let button = button.fill(egui::Color32::TRANSPARENT);
+            look::raised(ui, &self.style.scheme, true, |ui| lay(ui, button))
+        } else {
+            lay(ui, button.frame_when_inactive(false))
+        }
+        .on_hover_text(text::tool_hint(name, &key));
+        if response.clicked() {
+            self.tool = tool;
+        }
+        let Some(at) = at else { return };
+        let edge = if chosen {
+            ui.visuals().selection.stroke.color
+        } else {
+            ui.visuals().widgets.inactive.fg_stroke.color
+        };
+        let stroke = egui::Stroke::new(1.0, edge.gamma_multiply(0.7));
+        match self.swatch(tool) {
+            Some(fill) => ui.painter().circle(at, SWATCH_RADIUS, fill, stroke),
+            None => ui.painter().circle_stroke(at, SWATCH_RADIUS, stroke),
+        };
+    }
+
+    /// The colour a tool picks or paints; none for Erase, which takes colour away.
+    fn swatch(&self, tool: Tool) -> Option<egui::Color32> {
+        let scheme = &self.style.scheme;
+        let hex = match tool {
+            Tool::Start => scheme.color_source,
+            Tool::Goal => scheme.color_destination,
+            Tool::Open => scheme.color_open,
+            Tool::Wall => scheme.color_block,
+            Tool::Mud => scheme.color_mud,
+            Tool::Water => scheme.color_water,
+            Tool::Erase => return None,
+        };
+        Some(super::canvas::color(hex))
+    }
+}
+
+/// The arrow after a folded group, which lists the rest of it.
+fn other_button(ui: &mut egui::Ui) -> egui::Response {
+    let height = look::control_height(ui);
+    let button = egui::Button::new("").frame_when_inactive(false).min_size(vec2(height, height));
+    let more = ui.add(button).on_hover_text(text::other_tools());
+    more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text::other_tools()));
+    let colour = ui.style().interact(&more).fg_stroke.color;
+    look::draw_icon(ui.painter(), more.rect.center(), height * 0.3, look::Icon::More, colour);
+    more
+}
+
+fn food_button(ui: &egui::Ui, name: &'static str) -> egui::Button<'static> {
+    egui::Button::new(name)
+        .corner_radius(look::RAISED_ROUNDING)
+        .frame_when_inactive(false)
+        .min_size(vec2(food_width(ui, name), look::control_height(ui)))
+}
+
+fn food_width(ui: &egui::Ui, name: &str) -> f32 {
+    look::text_width(ui, name) + 2.0 * ui.spacing().button_padding.x
+}

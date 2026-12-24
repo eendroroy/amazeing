@@ -33,7 +33,7 @@ Both exercises include a ready-to-open maze and a command to launch it.
 
 ## Find a blocked control
 
-- **No tools or settings visible** — expand **Settings** or open **Menu** on a narrow screen. **?** shows shortcuts. Use the language button to switch between English, Bangla, Chittagonian and Sylheti.
+- **No tools or settings visible** — expand **Settings** on a phone, or open the arrow beside the tool shown. **More** (three dots), or **Menu** on a phone held upright, holds what the top bar has no room for, the shortcuts, and **Language** to switch between English, Bangla, Chittagonian and Sylheti.
 - **Generate unavailable** — check the reason beside the method, finish the run or reset it. Try a single flat square grid with defaults to isolate incompatible options.
 - **Solve or Play unavailable** — select two distinct open cells on a completed maze. Check connectivity with BFS.
 - **Keep changing unavailable** — use a connected, loop-free square room maze. [Check the layout](guide/07-play.md#check-the-layout) or open [shift.maze](examples/shift.maze).

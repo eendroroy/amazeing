@@ -74,11 +74,10 @@ impl App {
         self.actions_folding(ui);
     }
 
-    /// The side panel as a drawer at the side of a phone on its side: the tabs, the settings, which
-    /// scroll, and the main buttons at its foot.
+    /// The side panel as a drawer at the side of a phone on its side: the settings, which scroll, and the main
+    /// buttons at its foot.
     pub(super) fn drawer(&mut self, ui: &mut egui::Ui) {
         ui.spacing_mut().slider_width = 80.0;
-        self.tab_row(ui, true);
         egui::Panel::bottom("drawer actions").show_separator_line(false).show(ui, |ui| {
             ui.add_space(4.0);
             self.tab_actions(ui);
@@ -191,44 +190,6 @@ impl App {
                         .show(ui, |ui| self.phone_settings(ui));
                 });
             });
-    }
-
-    /// The Build and Solve tabs, and with `view` a third for the view settings.
-    pub(super) fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
-        let tabs = [Tab::Build, Tab::Solve, Tab::Snake, Tab::Mouse];
-        let names = [text::tab_build(), text::tab_solve(), text::tab_snake(), text::tab_mouse(), text::tab_view()];
-        let names = if view { &names[..] } else { &names[..tabs.len()] };
-        let refusal = self.maze_refusal();
-        if self.tab == Tab::Solve && refusal.is_some() {
-            // The maze is gone, as after a code that made none: Build is where to make another.
-            self.tab = Tab::Build;
-            self.enter_tab();
-        }
-        // Mouse opens without a maze, to make or open one there.
-        let refusals = tabs.map(|tab| match tab {
-            Tab::Solve | Tab::Snake => refusal,
-            Tab::Mouse if self.build_watched() => Some(text::play_needs_still()),
-            _ => None,
-        });
-        let chosen = match tabs.iter().position(|tab| *tab == self.tab) {
-            _ if view && self.style.sheet_view => tabs.len(),
-            at => at.unwrap_or(0),
-        };
-        let Some(index) = look::segmented_or(ui, &self.style.scheme, names, chosen, &refusals) else {
-            return;
-        };
-        self.style.sheet_video = false;
-        if index == tabs.len() {
-            self.style.sheet_view = true;
-            // Nothing opens over the maze while it is recorded.
-            self.style.folded = self.style.folded && self.view_locked();
-            return;
-        }
-        self.style.sheet_view = false;
-        if tabs[index] != self.tab {
-            self.tab = tabs[index];
-            self.enter_tab();
-        }
     }
 
     pub(super) fn tab_actions(&mut self, ui: &mut egui::Ui) {

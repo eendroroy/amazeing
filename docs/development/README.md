@@ -54,7 +54,7 @@ everything else is internal.
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
 `frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
 presets, themes, new grids), `printing.rs` (the printable sheet window), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
-`race_view.rs`, `panels.rs`, `play.rs`, `app_icon/` (the icon that follows theme and maze), `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and
+`race_view.rs`, `bars.rs` (the top bar and how it folds), `menus.rs` (what the menus hold), `panels.rs`, `play.rs`, `app_icon/` (the icon that follows theme and maze), `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and
 `share_link.rs` (links that carry a code, solver and theme). `snake.rs` and `mouse.rs` are tabs whose walker moves by
 itself; `walker.rs` answers for whichever is shown, so that playback, keys, light and the recorder ask once. Tests are in `tests.rs`. Larger parts are folders split the same way:
 
@@ -90,7 +90,7 @@ Every piece of text the window shows is looked up through `src/gui/text.rs`: a f
 `assets/language/`, one TOML file per language; `build.rs` builds in every `.toml` there (English first) and every
 `.ttf`/`.otf` font in `assets/font/`, which is added after the usual fonts. English needs no font file: it is drawn with egui's
 built-in fonts (Ubuntu Light, and Hack for monospace), which every other script falls back from. Adding a language is
-adding a file (and a font if its script needs one) and rebuilding: the language button, right of **?** in the menu bar, lists it. A language's `[language]`
+adding a file (and a font if its script needs one) and rebuilding: **Language**, under **More** in the top bar, lists it. A language's `[language]`
 section may set `digits`, its ten digits zero to nine, which numbers filled into its text, the status bar and sliders and number fields (`.digits()` from `text::Digits`) use. A key a
 language lacks shows in English; the tests in `text.rs` check that every language has English's keys and `{name}`s and
 that the bundled fonts draw every character. To add window text, add a key to `English.toml` and every other language,
@@ -132,7 +132,7 @@ cargo cov                      # lines must stay at 90% or more
 - Run one test with `cargo test --lib NAME`.
 - `src/gui/frames/` runs whole frames of the app without a window, so panels, menus and the canvas are tested
   like everything else. `mod.rs` holds the harness (`Window_`, `app`, `solved`); tests sit by topic in `access`,
-  `drawing`, `ends`, `floors`, `forms`, `motion`, `phone`, `room` and `runs`. A test can change the language: each
+  `bars`, `drawing`, `ends`, `floors`, `forms`, `motion`, `mouse_text`, `phone`, `room` and `runs`. A test can change the language: each
   test's thread has its own.
 - `frames/room.rs` holds the least share of each window the maze may have. Raise a share with a change that gives the
   maze more.

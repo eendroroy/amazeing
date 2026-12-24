@@ -407,7 +407,15 @@ pub(super) enum Icon {
     Back,
     Step,
     Reset,
+    /// An arrow down, for a list.
     More,
+    /// Three lines, for a menu.
+    Menu,
+    /// Three dots, for what has no button of its own.
+    Dots,
+    Eye,
+    /// Four corners.
+    Fit,
 }
 
 /// How large a button holding only an icon is: 30 × 24 for a mouse, 36 square for fingers, so that a row of them
@@ -438,6 +446,22 @@ pub(super) fn draw_icon(painter: &egui::Painter, at: egui::Pos2, r: f32, icon: I
         Icon::Pause => vec![bar(-0.4), bar(0.4)],
         Icon::Back => vec![bar(-0.75), triangle(vec![p(0.75, -0.8), p(0.75, 0.8), p(-0.45, 0.0)])],
         Icon::Step => vec![triangle(vec![p(-0.75, -0.8), p(0.45, 0.0), p(-0.75, 0.8)]), bar(0.75)],
+        Icon::Menu => [-0.6, 0.0, 0.6]
+            .map(|y| Shape::line_segment([p(-0.85, y), p(0.85, y)], stroke))
+            .to_vec(),
+        Icon::Dots => [-0.75, 0.0, 0.75]
+            .map(|x| Shape::circle_filled(p(x, 0.0), r * 0.2, colour))
+            .to_vec(),
+        Icon::Eye => {
+            let lid = |side: f32| {
+                let across = (0..=16).map(|i| i as f32 / 8.0 - 1.0);
+                Shape::line(across.map(|x| p(x, side * 0.65 * (1.0 - x * x))).collect(), stroke)
+            };
+            vec![lid(-1.0), lid(1.0), Shape::circle_filled(at, r * 0.28, colour)]
+        }
+        Icon::Fit => [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+            .map(|(x, y)| Shape::line(vec![p(x * 0.8, y * 0.3), p(x * 0.8, y * 0.8), p(x * 0.3, y * 0.8)], stroke))
+            .to_vec(),
         Icon::More => vec![triangle(vec![p(-0.7, -0.35), p(0.7, -0.35), p(0.0, 0.45)])],
         Icon::Reset => {
             // Most of a circle, with an arrowhead at its open end.
@@ -621,9 +645,11 @@ pub(super) fn segmented_or(
 const SEGMENT_WIDTH: f32 = 76.0;
 /// Room on each side of a choice's name, in points.
 const SEGMENT_PADDING: f32 = 2.0;
+/// Room beyond the padding that the longest name keeps, in points, before choices stop being equally wide.
+const SEGMENT_AIR: f32 = 8.0;
 
 /// How wide each choice of a segmented control is: all as wide, up to [`SEGMENT_WIDTH`], when that fits
-/// every name; otherwise each as wide as its name, sharing what room is left, so a long name never
+/// every name with [`SEGMENT_AIR`] to spare; otherwise each as wide as its name, sharing what room is left, so a long name never
 /// pushes the control past the space it has.
 fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> + Clone + use<'a> {
     let count = names.len().max(1) as f32;
@@ -638,7 +664,8 @@ fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> +
         })
         .collect();
     let even = SEGMENT_WIDTH.min(room / count);
-    let fits = needs.iter().all(|need| *need <= even);
+    let air = if even < SEGMENT_WIDTH { SEGMENT_AIR } else { 0.0 };
+    let fits = needs.iter().all(|need| *need + air <= even);
     let spare = ((room - needs.iter().sum::<f32>()) / count).max(0.0);
     needs.into_iter().map(move |need| if fits { even } else { need + spare })
 }

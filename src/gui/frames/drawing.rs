@@ -78,7 +78,7 @@ fn the_menus_draw_with_and_without_a_maze() {
                 app.file_menu(ui);
                 app.edit_menu(ui);
                 app.view_sections(ui);
-                app.menu_bar(ui);
+                app.top_bar(ui);
             });
         }
         if made {
@@ -218,19 +218,8 @@ fn a_phone_screen_leaves_the_maze_the_width_and_most_of_the_height() {
         }
     }
 
-    // Build's tools wrap onto two lines at most and the other tabs' fit one; each hint fits one line.
+    // Each hint fits one line.
     let line = PHONE.0 - 16.0;
-    for (tab, lines) in [(Tab::Build, 2.0), (Tab::Solve, 1.0)] {
-        go(&mut app, tab);
-        let mut height = 0.0;
-        egui::__run_test_ui(|ui| {
-            let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(line, 400.0));
-            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
-                height = ui.horizontal_wrapped(|ui| app.tool_strip(ui, line)).response.rect.height();
-            });
-        });
-        assert!(height <= lines * 40.0, "tab {}: the tools are {height} high", tab as u8);
-    }
     let mut hints = vec![];
     for (tool, ..) in Tool::ALL {
         app.tool = tool;

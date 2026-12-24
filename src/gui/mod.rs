@@ -1,6 +1,7 @@
 //! The `eframe` front end: open, create and solve mazes.
 
 mod app_icon;
+mod bars;
 pub(crate) mod canvas;
 mod capture;
 mod changing;
@@ -219,6 +220,19 @@ enum Tab {
     Snake,
     /// A micromouse learns the maze and runs it.
     Mouse,
+}
+
+impl Tab {
+    const ALL: [Self; 4] = [Self::Build, Self::Solve, Self::Snake, Self::Mouse];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Build => text::tab_build(),
+            Self::Solve => text::tab_solve(),
+            Self::Snake => text::tab_snake(),
+            Self::Mouse => text::tab_mouse(),
+        }
+    }
 }
 
 /// Something that would throw away unsaved changes, waiting for the user to agree.

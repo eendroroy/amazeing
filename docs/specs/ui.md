@@ -32,12 +32,12 @@ depend on it: see [UI-T4](#73-touch).
 | Layout | When | Used by |
 |---|---|---|
 | **Desktop** | width ≥ 700 and not Landscape | desktop windows, tablets in either orientation, laptops |
-| **Portrait** | width < 700 | phones held upright, narrow desktop windows |
-| **Landscape** | width ≥ 700, height < 500 and width < 1000 | phones on their side, short desktop windows |
+| **Portrait** | width < 700 and not Landscape | phones held upright, narrow desktop windows |
+| **Landscape** | height < 500 and width from 560 to 1000 | phones on their side, short desktop windows |
 
 | ID | Rule |
 |---|---|
-| UI-L1 | A window of 1200 × 800 (the test size) is Desktop; 375 × 812 is Portrait; 812 × 375 is Landscape. |
+| UI-L1 | A window of 1200 × 800 (the test size) is Desktop; 375 × 812 is Portrait; 812 × 375 and 568 × 320 are Landscape. |
 | UI-L2 | Changing layout keeps every setting, the maze, the view and any run; only placement changes. |
 | UI-L3 | A tablet (768 × 1024, 1024 × 768) uses Desktop. Its touch rules are those of [section 7.3](#73-touch). |
 
@@ -45,9 +45,7 @@ depend on it: see [UI-T4](#73-touch).
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ File  Edit │ maze.maze (unsaved)                Maze code  View  Fit  ?      │  menu bar
-├──────────────────────────────────────────────────────────────────────────────┤
-│ [Build|Solve]                        [●Start ●Goal] [●Open ●Wall ●Mud …]     │  tool row
+│ File Edit │ maze •  [Build|Solve|…]  [●Start ●Goal][●Open …]  Code View Fit ⋯│  top bar
 ├──────────────┬────────────────────────────────────────────────┬──────────────┤
 │ side panel   │                                                │ view panel   │
 │ (tab form,   │                  canvas                        │ (theme,      │
@@ -63,10 +61,10 @@ depend on it: see [UI-T4](#73-touch).
 
 | ID | Rule |
 |---|---|
-| UI-D1 | Menu bar across the top. Left: **File**, **Edit**, a separator, the title (`Untitled` or the file name, with `(unsaved)`), hovering it shows the full path. Right, from the edge inward: the language button, **?**, **Fit**, **View** (pressed while the view panel shows), **Maze code**. |
-| UI-D2 | Tool row under it, from the window's left edge: the Build, Solve, Snake and Mouse tabs as a segmented control, then, pushed to the right end, the tool groups (ends, then drawing tools on Build). Where the row lacks room for every tool, the drawing tools fold behind one button, as in [Portrait](#23-portrait-phone-upright). On Snake the food buttons stand there instead ([5.2a](#52a-snake-tab)); on Mouse nothing does, and the row keeps its height. |
+| UI-D1 | One top bar across the window, of one height on every tab. Left: **File**, **Edit**, a separator, the maze's name and the Build, Solve, Snake and Mouse tabs as a segmented control. Right, from the edge inward: **More** (⋯: Shortcuts, Language), **Fit**, **View** (pressed while the view panel shows), **Maze code**, then the tool groups (ends, then drawing tools on Build). The name (`Untitled` or the file's) has a place 72 to 180 wide, cut to fit, with a dot while unsaved; hovering it shows it whole, with the full path. |
+| UI-D2 | Where the bar lacks room it folds one step at a time, in this order, until everything fits: the name shortens; the drawing tools fold behind one ▼ button; Maze code moves to More; File and Edit become one **Menu**; Menu, View and Fit become icons, and the name moves into Menu; Start and Goal join the ▼; Fit moves to More; the tabs become one button that lists them, and Menu joins More. The step is the same on every tab, so only the tools change from tab to tab. On Snake the food buttons stand in the tools' place ([5.2a](#52a-snake-tab)); on Mouse it is empty. |
 | UI-D3 | Side panel at the left, 220 wide to start, resizable by dragging its edge except while recording. It scrolls; the video settings, when the recorder is on, sit at its foot outside the scroll. |
-| UI-D4 | View panel at the right, under the tool row, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |
+| UI-D4 | View panel at the right, under the top bar, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |
 | UI-D5 | Bottom bar from the window's left edge: the tab's main buttons in a column at the left, a separator, then the playback row over the status row. |
 | UI-D6 | The canvas takes everything left. |
 
@@ -74,9 +72,7 @@ depend on it: see [UI-T4](#73-touch).
 
 ```
 ┌─────────────────────────────┐
-│ Menu        Untitled Fit  ? │  top bar
-├─────────────────────────────┤
-│ [●Start ●Goal] [●Wall  ▼]   │  tool row
+│ ☰ [●Start ●Goal][●Wall ▼] ⛶ │  top bar
 ├─────────────────────────────┤
 │                             │
 │                             │
@@ -96,8 +92,8 @@ depend on it: see [UI-T4](#73-touch).
 
 | ID | Rule |
 |---|---|
-| UI-M1 | Top bar: **Menu** (File, Edit and View settings as submenus and items), then the title truncated to fit, **Fit** and **?** at the right. No Maze code or View button; both are in Menu. |
-| UI-M2 | Tool row: Start and Goal, then one drawing tool (the one in hand, or the last used) with a painted ▼ button listing the others in a pop-up. The row never wraps. |
+| UI-M1 | Top bar: **Menu**, the tools and **Fit**, at the height and in the folding order of [UI-D1 and UI-D2](#22-desktop). Menu holds the title, File, Edit, View settings, Shortcuts and Language, and Fit once it folds. |
+| UI-M2 | Folded drawing tools show the one in hand, or the last used, beside a painted ▼ button listing the others in a pop-up. |
 | UI-M3 | Playback row is one line, exactly as tall as a control whatever it holds ([UI-R4](#9-recording)). Icons are painted; the speed slider takes the rest of the width, showing its value only when at least 124 points are left. |
 | UI-M4 | Status row shows a new hint for 4 seconds, or a run's message, before the usual pieces return. |
 | UI-M5 | Sheet at the bottom: Build / Solve / Snake / Mouse / View tabs and a **Settings** toggle, then the tab's main buttons. The toggle takes the room it needs first and the tabs share the rest, so none covers it at 360 wide. |
@@ -109,12 +105,10 @@ depend on it: see [UI-T4](#73-touch).
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ Menu [●Start ●Goal][●Wall ▼]                        Fit  ?   │  one top row
+│ File Edit │ maze •[Build|…][●Start ●Goal][●Wall ▼] View Fit ⋯│  top bar
 ├────────────────┬─────────────────────────────────────────────┤
-│ [Build|Solve|  │                                             │
-│  View]         │                                             │
-│ settings       │                 canvas                      │
-│ (scroll)       │                                             │
+│ settings       │                                             │
+│ (scroll)       │                 canvas                      │
 │                ├─────────────────────────────────────────────┤
 │ [Generate]     │ ● ⏸ ⏮ ⏭ ⟲ ──●── 100                         │
 │ [Watch]        │ hexagon 23 × 47                         31% │
@@ -123,8 +117,8 @@ depend on it: see [UI-T4](#73-touch).
 
 | ID | Rule |
 |---|---|
-| UI-S1 | Menu and tools share one top row; there is no separate tool row. |
-| UI-S2 | A drawer at the left, 220 wide, not resizable: tabs at the top, the settings scrolling, the main buttons at its foot. |
+| UI-S1 | The top bar is Desktop's, tabs and View included, and folds the same way. |
+| UI-S2 | A drawer at the left, 220 wide, not resizable: the open tab's settings, or the view panel's sections while **View** is pressed, scrolling, with the main buttons at its foot. |
 | UI-S3 | The drawer stays while recording; hiding it would resize the recorded frame. |
 | UI-S4 | Playback and status rows sit under the canvas, as in Portrait. |
 
@@ -173,6 +167,7 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 
 | Token | Mouse | Touch |
 |---|---|---|
+| top bar, tall | 40 | 46 |
 | item spacing | 6 × 4 | 8 × 8 |
 | button padding | 8 × 3 | 12 × 5 |
 | control height: buttons, fields, tools, segmented choices, phone playback row | 24 | 36 |
@@ -193,7 +188,7 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 | window shadow | offset 0,10, blur 28, black at 140 (dark) or 40 (light) alpha |
 | pop-up shadow | offset 0,6, blur 18, same colour |
 | tool buttons | colour dot radius 4.5 |
-| segmented control | choices up to 76 wide, 2 apart, 2 padding |
+| segmented control | choices up to 76 wide, 2 apart, 2 padding; equally wide only while the longest name keeps 8 more |
 | main (action) buttons | equal shares of the row, or, where a name needs more, each its name's width and an equal share of what is left |
 | bar buttons | at least 24 wide |
 | status row | 24 tall; nothing in it is tapped |
@@ -203,13 +198,13 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 
 | ID | Component | Look and behaviour |
 |---|---|---|
-| UI-K1 | **Bar button** | Text button in the menu bar at global style, at least 24 wide; pressed state for toggles (View). |
+| UI-K1 | **Bar button** | Button in the top bar at global style, at least 24 wide: its name, or an icon with the name as tooltip where the bar is short; pressed state for toggles (View). |
 | UI-K2 | **Bar menu** | A bar button that opens a pop-up menu 4 below it; hovering another bar menu while one is open switches to it. |
 | UI-K3 | **Raised button** | Soft shadow below, faint light above; chosen ones filled with accent and ink text. Used for tools, tabs' chosen choice and the main buttons. Disabled ones rest like the others, never as a faded chosen one. |
-| UI-K4 | **Segmented control** | Choices in a sunken frame; the chosen one raised. Equal widths up to 76 when all names fit, otherwise each as wide as its name, sharing what is left, never wider than the space. A choice that cannot be taken now has a flat grey plate and faded text, with the reason as tooltip. Used for tabs, effect modes, heatmap, area. |
+| UI-K4 | **Segmented control** | Choices in a sunken frame; the chosen one raised. Equal widths up to 76 when all names fit with room to spare, otherwise each as wide as its name, sharing what is left, never wider than the space. A choice that cannot be taken now has a flat grey plate and faded text, with the reason as tooltip. Used for tabs, effect modes, heatmap, area. |
 | UI-K6 | **Tool button** | Colour dot (theme colour of what it picks or paints; an empty ring for Erase) then the name. Chosen: raised, accent. Tooltip gives the key. Tools group in segment frames: ends, drawing. |
-| UI-K7 | **Paint tools** (phones) | One tool button plus a ▼ button painted as a triangle; the pop-up lists every drawing tool; picking one makes it the shown tool. |
-| UI-K8 | **Icon button** | Painted icon (Play, Pause, Back, Step, Reset, More) in the widget's text colour, muted when disabled. |
+| UI-K7 | **Folded tools** | One tool button plus a ▼ button painted as a triangle; the pop-up lists every tool folded into it; picking one makes it the shown tool. |
+| UI-K8 | **Icon button** | Painted icon (Play, Pause, Back, Step, Reset, More, and Menu, View and Fit in a short top bar) in the widget's text colour, muted when disabled. |
 | UI-K9 | **Record button** | A red dot in a toggle: grey when off, red when on, pulsing (radius 3.5–5, every 0.6 s) while recording. Desktop: dot then `Record`; phones: the dot centred in a square icon button. |
 | UI-K10 | **Video chip** (phones) | Selectable button naming size and frame (`1080p · Area`); chosen while the video page shows; hidden while recording. |
 | UI-K11 | **Checkbox** | Standard; a tri-state **All** shows a dash when some but not all it controls are on. |
@@ -252,7 +247,7 @@ Solver (grouped picker), Heuristic indented under it when the solver takes one �
 paths** · **Longest** (3–200) · **Keep dropping food**, with **Seconds** and **Up to** · **Keep changing** with its rate, as in
 Play · Food, Eaten, Steps, Length,
 and how many foods are out of reach. Main buttons: **Start**, **Stop**, half each; Start is off while the snake runs,
-Stop until it does. The tool row's right end holds **Clear food** and **Random food** in place of the tools; Random
+Stop until it does. The top bar holds **Clear food** and **Random food** in place of the tools; Random
 food is off after Stop. The View panel offers no Cell transitions, Pop, Flow or heatmap here. On the canvas the snake is one rounded body
 that glides between cells, its head a little wider with eyes and in its own colour, the body fading and thinning evenly
 from the body colour behind the head to the tail colour at the tip; food is round pieces with a shine. All of it lies
@@ -271,7 +266,7 @@ finished · **Maze** | **Text**, segmented, off while recording · **Only what t
 each with a tick · **Maps** (not in a browser): **Folder**, a button with the folder's name that opens a folder picker,
 **Filter by name**, a list that scrolls.
 
-Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tool row's right end is empty, a click on the maze
+Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tools' place in the top bar is empty, a click on the maze
 does nothing, and the View panel offers what it does on Snake. The tab opens whatever the maze, except while a build is
 watched; until there is a maze the mouse can run, the canvas is blank, and **Fit** and **PNG of the view** are off. The start and goal rooms are coloured in place of the pins. The mouse is drawn from above in its coat, accent
 and tail colours, a little larger than a cell, gliding through the openings and turning on the spot. Its outline and the
@@ -421,8 +416,8 @@ tool in hand, a theme that came with a link.
 
 | Rule | Check |
 |---|---|
-| UI-P1, UI-P4 | `frames/room.rs`: at nine window sizes from 360 × 640 to 1440 × 900, with a mouse or a finger, on every tab and in every language, the maze keeps its share of the window and no control is cut off |
-| UI-D2 | `frames/room.rs`: the drawing tools fold only where the row lacks room |
+| UI-P1, UI-P4 | `frames/room.rs`: at ten window sizes from 568 × 320 to 1440 × 900, with a mouse or a finger, on every tab and in every language, the maze keeps its share of the window and no control is cut off |
+| UI-D1, UI-D2, UI-M1, UI-S1 | `frames/bars.rs`: from 340 to 1600 wide, with a mouse or a finger, in every language, the top bar is one row of one height on every tab, nothing in it overlaps and only the tools change; its parts fold in order; what folds is under **More**; the name moves no tab |
 | UI-L1, UI-M7, UI-S1–S2 | `frames/phone.rs`: a phone gives the maze most of the screen; a phone on its side has a drawer |
 | UI-M6, UI-R1, UI-R5 | `frames/phone.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
 | UI-T1 | `frames/phone.rs`: a tap picks the cell under it |
@@ -433,5 +428,5 @@ tool in hand, a theme that came with a link.
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
 | Density | `look.rs`: a mouse gets tight rows and fingers get room; `frames/room.rs`: with a mouse, every button, field and slider is at least 24 tall |
-| UI-R2 | Manual: record a run on a phone-size window and compare the frame |
+| UI-R2 | `frames/bars.rs`: on a phone every frame of a recorded solve has one size, and on wide windows nothing above it moves. Manual: record a run on a phone-size window and compare the frame |
 | UI-V6 | `geometry/centres.rs`: two bars per crossing passage, each tip in no cell; `svg.rs` and `raster.rs`: exports draw them in the pair's colour, and not when hidden |

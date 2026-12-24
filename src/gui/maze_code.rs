@@ -105,7 +105,7 @@ impl App {
             text::code_type_hint()
         };
         let scheme = self.style.scheme.clone();
-        if super::menus::wide_bar_button(ui, &scheme, text::maze_code())
+        if super::bars::bar_button(ui, &scheme, text::maze_code(), false, true)
             .on_hover_text(tip)
             .clicked()
         {

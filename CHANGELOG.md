@@ -56,6 +56,11 @@ What changed in each version of Amazeing, newest first.
 - **Pictures from the command line**: `amazeing theme-preview`, `shape-preview` and `maze-preview` now save into
   folders under `docs/assets/` unless you choose a place. To keep using your old folder, name it with `--output`.
   The files are smaller and look the same.
+- **One bar at the top**: the menus, the tabs, the tools, **View** and **Fit** share one row, so the maze gets more room.
+  - A dot after the maze's name means it has changes you have not saved.
+  - Shortcuts and languages are under **More**, the three dots at the right, or under **Menu** on a phone held upright.
+  - In a narrow window, what you use least folds away first, and stays within reach under **More** or an arrow.
+  - On a phone on its side, the tabs are in the bar and the settings have the whole drawer.
 - **Easier to use in any window**:
   - In a window too narrow for every drawing tool, the row shows one of them, with an arrow that lists the others.
     **Erase** used to be cut off there.

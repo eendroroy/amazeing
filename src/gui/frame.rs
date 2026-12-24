@@ -240,17 +240,15 @@ impl App {
         }
     }
 
-    /// The menu, the tool row, and the sheet, drawer or view panel the layout has.
+    /// The top bar, and the sheet, drawer or view panel the layout has.
     fn edge_panels(&mut self, ui: &mut egui::Ui, layout: Layout) {
-        egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
-        // Before the view panel, so that the tools keep the window's whole width beside it.
-        self.tool_row(ui, layout);
+        self.top_bar(ui);
         if layout == Layout::Portrait {
             // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
             // open over the maze.
             egui::Panel::bottom("sheet").resizable(false).show(ui, |ui| self.sheet(ui));
         } else if layout == Layout::Landscape {
-            // A drawer at the side holds the tabs, the settings and the main buttons.
+            // A drawer at the side holds the settings and the main buttons.
             egui::Panel::left("drawer")
                 .default_size(SIDE_WIDTH)
                 .resizable(false)
@@ -270,34 +268,6 @@ impl App {
             if open != self.style.view_open && !self.view_locked() {
                 self.toggle_view();
             }
-        }
-    }
-
-    /// The tool row; on a phone on its side the tools share the top row with the menu.
-    fn tool_row(&mut self, ui: &mut egui::Ui, layout: Layout) {
-        if layout != Layout::Landscape {
-            egui::Panel::top("tool row").resizable(false).show(ui, |ui| {
-                // A narrow screen keeps the row for the tools and has the tabs in its sheet.
-                if self.style.narrow {
-                    ui.horizontal(|ui| self.tool_strip(ui, ui.available_width()));
-                } else {
-                    ui.horizontal(|ui| {
-                        self.tab_row(ui, false);
-                        // The tool groups at the right end, pushed over by their width in the frame before.
-                        let id = egui::Id::unique("tool groups width");
-                        let width: f32 = ui.ctx().data(|data| data.get_temp(id)).unwrap_or(0.0);
-                        let room = ui.available_width();
-                        ui.add_space((room - width).max(0.0));
-                        let left = ui.cursor().min.x;
-                        self.tool_strip(ui, room);
-                        let used = ui.min_rect().right() - left;
-                        if (used - width).abs() > 0.5 {
-                            ui.ctx().data_mut(|data| data.insert_temp(id, used));
-                            ui.ctx().request_repaint();
-                        }
-                    });
-                }
-            });
         }
     }
 

@@ -55,7 +55,7 @@ fn draw(app: &mut App) {
     for tab in [Tab::Build, Tab::Solve, Tab::Snake, Tab::Mouse] {
         app.tab = tab;
         egui::__run_test_ui(|ui| {
-            app.menu_bar(ui);
+            app.top_bar(ui);
             app.tool_strip(ui, f32::INFINITY);
             app.sheet(ui);
             app.windows(ui.ctx());

@@ -23,23 +23,24 @@ enum By {
 /// maze may have. The shares are the ones the layout gives, rounded down; raise them with a change that gives the
 /// maze more.
 type Shown = (f32, f32, By, Open, f32);
-const WINDOWS: [Shown; 16] = [
-    (1440.0, 900.0, By::Mouse, Open::Nothing, 0.73),
-    (1440.0, 900.0, By::Mouse, Open::View, 0.586),
-    (1200.0, 800.0, By::Mouse, Open::Nothing, 0.69),
-    (1200.0, 800.0, By::Mouse, Open::View, 0.52),
-    (1024.0, 768.0, By::Mouse, Open::Nothing, 0.658),
-    (1024.0, 768.0, By::Touch, Open::Nothing, 0.603),
-    (1024.0, 768.0, By::Touch, Open::View, 0.407),
-    (768.0, 1024.0, By::Mouse, Open::Nothing, 0.607),
-    (768.0, 1024.0, By::Touch, Open::Nothing, 0.574),
-    (700.0, 1000.0, By::Mouse, Open::Nothing, 0.581),
-    (700.0, 1000.0, By::Mouse, Open::View, 0.274),
-    (600.0, 900.0, By::Mouse, Open::Nothing, 0.783),
-    (844.0, 390.0, By::Touch, Open::Nothing, 0.483),
-    (390.0, 844.0, By::Touch, Open::Nothing, 0.693),
-    (390.0, 844.0, By::Touch, Open::Settings, 0.277),
-    (360.0, 640.0, By::Touch, Open::Nothing, 0.595),
+const WINDOWS: [Shown; 17] = [
+    (1440.0, 900.0, By::Mouse, Open::Nothing, 0.753),
+    (1440.0, 900.0, By::Mouse, Open::View, 0.604),
+    (1200.0, 800.0, By::Mouse, Open::Nothing, 0.714),
+    (1200.0, 800.0, By::Mouse, Open::View, 0.539),
+    (1024.0, 768.0, By::Mouse, Open::Nothing, 0.682),
+    (1024.0, 768.0, By::Touch, Open::Nothing, 0.646),
+    (1024.0, 768.0, By::Touch, Open::View, 0.437),
+    (768.0, 1024.0, By::Mouse, Open::Nothing, 0.624),
+    (768.0, 1024.0, By::Touch, Open::Nothing, 0.603),
+    (700.0, 1000.0, By::Mouse, Open::Nothing, 0.597),
+    (700.0, 1000.0, By::Mouse, Open::View, 0.283),
+    (600.0, 900.0, By::Mouse, Open::Nothing, 0.81),
+    (844.0, 390.0, By::Touch, Open::Nothing, 0.485),
+    (568.0, 320.0, By::Touch, Open::Nothing, 0.356),
+    (390.0, 844.0, By::Touch, Open::Nothing, 0.742),
+    (390.0, 844.0, By::Touch, Open::Settings, 0.297),
+    (360.0, 640.0, By::Touch, Open::Nothing, 0.66),
 ];
 
 /// Runs `check` on every window, language and tab, and gathers what it finds wrong. It is given the least share
@@ -211,28 +212,4 @@ fn every_control_is_large_enough_for_what_moves_the_pointer() {
         small
     });
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-}
-
-#[test]
-fn drawing_tools_fold_only_where_the_row_lacks_room() {
-    for (language, _) in text::languages() {
-        for (width, view, folds) in
-            [(700.0, true, None), (768.0, false, None), (840.0, false, None), (1200.0, true, Some(false))]
-        {
-            let mut window = Window_::sized(width, 900.0);
-            crate::gui::set_fonts(&window.ctx);
-            window.ctx.enable_accesskit();
-            let mut app = app();
-            assert!(text::set_language(language));
-            app.style.view_open = view;
-            window.settle(&mut app, 4);
-            assert_eq!(cut_off(&mut window, &mut app), Vec::<String>::new(), "{language}, {width} wide");
-            let names = window.spoken(&mut app).nodes;
-            let has = |name: &str| names.iter().any(|(_, node)| node.label() == Some(name));
-            // Erase is in the row, or behind the button that lists the rest.
-            let folded = has(text::other_tools());
-            assert!(folded != has(text::tool_erase()), "{language}, {width} wide");
-            assert!(folds.is_none_or(|folds| folds == folded), "{language}, {width} wide");
-        }
-    }
 }

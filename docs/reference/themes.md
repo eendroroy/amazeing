@@ -238,7 +238,7 @@ targets hold in every theme: a fixed blend toward white would barely change the 
 
 | Surface | Used for | Dark schemes | Light schemes | Contrast |
 | --- | --- | --- | --- | --- |
-| Panel | Side panel, menu bar, status bar | background L + 0.03, held to 0.19–0.25 | background L + 0.02, held to 0.84–0.88 | |
+| Panel | Side panel, top bar, status bar | background L + 0.03, held to 0.19–0.25 | background L + 0.02, held to 0.84–0.88 | |
 | Sunken | Text fields | darker than panel | lighter than panel | 1.1:1 to panel |
 | Surface | Buttons, pickers | lighter than panel | lighter than panel | 1.3:1 to panel |
 | Hover | A widget under the pointer | lighter than surface | darker than surface | 1.1:1 to surface |

@@ -15,7 +15,7 @@ Coordinates use `row,column`, counted from zero. The upper-left cell of a square
 
 ## Paint on Build
 
-Select a tool and drag across the cells to change. Use **Other drawing tools** when the toolbar is compact. Right-drag to pan on desktop.
+Select a tool and drag across the cells to change. Where one drawing tool shows, the arrow beside it lists the others. Right-drag to pan on desktop.
 
 - **O · Open** cuts plain passage through walls and clears terrain on painted cells. Hold **Shift** with this tool to block cells.
 - **W · Wall** closes cells. Closing the only bridge between two areas can make the goal unreachable.

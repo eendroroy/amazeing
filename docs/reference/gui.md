@@ -12,15 +12,20 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
 
 ## The window
 
-- **Menu bar** (top): the **File** and **Edit** menus and the maze's file name (`Untitled` until it is saved, marked
-  `(unsaved)` while it has changes) on the left; **Maze code**, **View**, **Fit** and **?** (shortcuts) on the right.
-  **View** stays pressed while the view panel is open.
-- **Tool row** (under the menu bar, from the window's left edge): the **Build**, **Solve**,
-  **Snake** and **Mouse** tabs, and at the right end what a click or drag on the maze does, in two groups: **Start** and
-  **Goal**, then the drawing tools on Build. In a window too narrow for all of them, one drawing tool shows, with an
-  arrow listing the others. The chosen tool is lit. **Solve** and **Snake** are greyed out until there
-  is a made maze. On Snake the right end holds **Clear food** and
-  **Random food** instead, and on Mouse it is empty.
+- **Top bar**: one row, from left to right:
+  - The **File** and **Edit** menus and the maze's file name (`Untitled` until it is saved, with a dot while it has
+    changes). Point at the name to see it whole.
+  - The **Build**, **Solve**, **Snake** and **Mouse** tabs. **Solve** and **Snake** are greyed out until there is a made
+    maze.
+  - What a click or drag on the maze does, in two groups: **Start** and **Goal**, then the drawing tools on Build. The
+    chosen tool is lit. On Snake **Clear food** and **Random food** stand here instead, and on Mouse nothing does.
+  - **Maze code**, **View** (pressed while the view panel is open), **Fit** and **More** (three dots), which holds the
+    [shortcuts](#shortcuts) and the [language](#language).
+
+  In a narrower window the bar folds what is used least: one drawing tool shows, with an arrow listing the others;
+  **Maze code** moves to **More**; **File** and **Edit** become one **Menu**; **Menu**, **View** and **Fit** turn into
+  icons. In the smallest, **Start** and **Goal** are behind the arrow too, **Fit** is under **More**, and one button
+  lists the tabs.
 - **Side panel** (left): the chosen tab's settings.
 - **Canvas** (centre): the maze.
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
@@ -37,16 +42,16 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
   any piece to see what it means. When the playback row has too little room left, the hint goes on a line of its own below it. On a phone the
   playback row is one line of drawn icons and the hint shows in the status row for a few seconds instead.
 
-On a phone held upright (a window narrower than 700 points) the maze takes the screen. The top bar has one **Menu**
-holding File, Edit and View settings, then the maze's name, **Fit** and **?**. Under it are **Start**, **Goal** and
-one drawing tool, with an arrow listing the others. Playback is a row of symbols (pause, back, step, reset) and the speed;
-the status row shows a new hint for a few seconds. At the bottom are the tabs, with a third, **View**, in place of
+On a phone held upright (a window narrower than 700 points) the maze takes the screen. The top bar has one **Menu**,
+the tools and **Fit**. The menu holds the maze's name, File, Edit, View settings, the shortcuts and the language. Playback is a row of symbols (pause, back, step, reset) and the speed;
+the status row shows a new hint for a few seconds. At the bottom are the tabs, with one more, **View**, in place of
 the view panel, **Settings**, and the main buttons. **Settings** opens the tab's settings over the lower part of
 the maze; a tap on the maze above them, or starting a run, folds them away. Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off
 in the status row, as pointing at it does with a mouse.
 
-On a phone on its side (a window under 500 points tall and under 1000 wide) the menu and tools share the top row,
-and a drawer at the left holds the tabs, the settings and the main buttons.
+On a phone on its side (a window under 500 points tall and 560 to 1000 wide) the top bar is the same as on a
+desktop, and a drawer at the left holds the settings and the main buttons. **View** opens in the drawer too; a tab
+brings its settings back.
 
 With the recorder on, a phone shows a chip beside the record button naming the video's size and frame, such as `1080p · 9:16`. It
 opens the video settings over the maze, with **Done** to close them. While recording the playback row holds Stop,
@@ -166,7 +171,7 @@ See [Algorithms](algorithms.md) for how the generators differ.
 
 ### Maze code
 
-**Maze code** in the menu bar, left of **View** (or **Edit ▸ Maze code…**), opens the code of a made maze: one line
+**Maze code** in the top bar (or **Edit ▸ Maze code…**) opens the code of a made maze: one line
 that makes the same maze again, in parts split by `;`, such as `hexagon;49x50;dfs;seed=1392627385;start=24,25;braid=10`.
 It starts with the shape, the size (rows x columns) and the method, then lists the seed and the picked ends, and only
 those options that differ from their defaults and that the method uses:
@@ -614,7 +619,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 
 ## Language
 
-The language button at the right end of the menu bar, right of **?**, shows the window in English, Bangla (বাংলা), Chittagonian (চাটগাঁইয়া) or Sylheti (সিলেটি);
+**Language**, under **More** at the right end of the top bar or under **Menu** on a phone held upright, shows the window in English, Bangla (বাংলা), Chittagonian (চাটগাঁইয়া) or Sylheti (সিলেটি);
 the choice is remembered. Chittagonian and Sylheti are written in Bengali script. Names of generators,
 solvers and shapes, and maze codes, stay in English. Numbers in text, the status bar, statistics, the Play, Snake and Mouse panels, sliders and number fields use the language's own digits (Bangla, Chittagonian
 and Sylheti: ০১২৩৪৫৬৭৮৯); the seed keeps ASCII digits, since it is typed back in.

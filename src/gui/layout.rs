@@ -42,11 +42,11 @@ pub(super) const STATUS_ROW: f32 = 24.0;
 /// The smallest cell the start grid has on a touch screen, in points, so a finger can pick one.
 pub(super) const TOUCH_CELL: f32 = 12.0;
 
-/// Below this height, a window up to [`LANDSCAPE_WIDTH`] wide is laid out as a phone on its side.
+/// Below this height, a window as wide as [`LANDSCAPE_WIDTHS`] is laid out as a phone on its side.
 pub(super) const SHORT: f32 = 500.0;
 
-/// The widest window laid out as a phone on its side.
-pub(super) const LANDSCAPE_WIDTH: f32 = 1000.0;
+/// The narrowest and the widest window laid out as a phone on its side.
+pub(super) const LANDSCAPE_WIDTHS: std::ops::Range<f32> = 560.0..1000.0;
 
 /// How the window is laid out, from its size.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -62,10 +62,10 @@ pub(super) enum Layout {
 
 impl Layout {
     pub(super) fn of(size: egui::Vec2) -> Self {
-        if size.x < NARROW {
-            Self::Portrait
-        } else if size.y < SHORT && size.x < LANDSCAPE_WIDTH {
+        if size.y < SHORT.min(size.x) && LANDSCAPE_WIDTHS.contains(&size.x) {
             Self::Landscape
+        } else if size.x < NARROW {
+            Self::Portrait
         } else {
             Self::Desktop
         }

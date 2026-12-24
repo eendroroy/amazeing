@@ -162,7 +162,9 @@ impl App {
             return;
         }
         if self.style.layout.compact() {
-            self.style.sheet_view = !self.style.sheet_view;
+            // The video settings give way to the view's.
+            let video = std::mem::take(&mut self.style.sheet_video);
+            self.style.sheet_view = video || !self.style.sheet_view;
             self.style.folded = false;
         } else {
             self.style.view_open = !self.style.view_open;
@@ -177,7 +179,7 @@ impl App {
     /// Whether the view settings are showing.
     pub(super) fn view_shown(&self) -> bool {
         if self.style.layout.compact() {
-            self.style.sheet_view
+            self.style.sheet_view && !self.video_page_shown()
         } else {
             self.style.view_open
         }

@@ -1368,6 +1368,7 @@ fixed! {
     menu_view,
     view_hint,
     menu,
+    more,
     view_settings,
     fit_screen_hint,
     untitled,
