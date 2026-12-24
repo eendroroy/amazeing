@@ -5,7 +5,7 @@ use super::*;
 use crate::gui::mouse::MouseMsg;
 use crate::gui::recorder::Phase;
 use crate::gui::snake::SnakeMsg;
-use crate::gui::{Layout, text};
+use crate::gui::text;
 
 /// A control's place, and what a screen reader calls it.
 pub(super) type Control = (egui::Rect, String);
@@ -133,7 +133,7 @@ impl Bar {
         let app = &mut self.app;
         let mut output = self.window.ctx.run_ui(input, |ui| {
             crate::gui::look::dress(ui.ctx(), &app.style.scheme, false);
-            app.style.layout = Layout::Landscape;
+            app.style.layout = Layout::Low;
             app.top_bar(ui);
         });
         output.textures_delta.clear();
@@ -170,7 +170,7 @@ fn the_bar_folds_its_least_used_parts_first() {
     let mut bar = Bar::new();
     let has = |controls: &[Control], name: &str| controls.iter().any(|(_, own)| own == name);
     // The widest bar without each part, in the order they are to give way.
-    let mut without = [0.0_f32; 7];
+    let mut without = [0.0_f32; 8];
     for width in (300..=1400).rev().step_by(5) {
         let shown = bar.at(width as f32);
         assert_eq!(overlap(&shown), None, "{width} wide");
@@ -183,6 +183,7 @@ fn the_bar_folds_its_least_used_parts_first() {
             fit.is_some_and(|(rect, _)| rect.width() > 31.0),
             has(&shown, "Start") && has(&shown, "Goal"),
             fit.is_some(),
+            has(&shown, "View"),
             has(&shown, "Solve"),
         ];
         for (kept, without) in kept.into_iter().zip(&mut without) {
@@ -207,7 +208,8 @@ fn what_the_bar_has_no_room_for_is_under_more() {
 
     bar.at(300.0);
     let shown = bar.click("More");
-    for name in ["File", "Edit", "Maze code…", "Fit the maze to the screen", "Shortcuts", "Language"] {
+    for name in ["File", "Edit", "Maze code…", "View settings", "Fit the maze to the screen", "Shortcuts", "Language"]
+    {
         assert!(shown.iter().any(|(_, own)| own.starts_with(name)), "no {name} in {shown:?}");
     }
     bar.click("Shortcuts");
@@ -256,13 +258,13 @@ fn a_phone_on_its_side_swaps_the_views_settings_with_the_tabs_from_the_bar() {
     window.click(&mut app, view, egui::Modifiers::NONE);
     assert!(app.view_shown());
     // The video's settings cover the view's, and View brings its own back.
-    app.toggle_video_page();
+    app.toggle_page(Page::Video);
     assert!(!app.view_shown());
     window.click(&mut app, view, egui::Modifiers::NONE);
-    assert!(app.view_shown() && !app.video_page_shown());
+    assert!(app.page_shown() == Some(Page::View));
     let solve = spot(&mut window, &mut app, "Solve");
     window.click(&mut app, solve, egui::Modifiers::NONE);
-    assert!(!app.view_shown() && app.tab == Tab::Solve);
+    assert!(app.page_shown() == Some(Page::Tab) && app.tab == Tab::Solve);
 }
 
 #[test]
@@ -357,6 +359,9 @@ fn recorded(run: Run, (width, height, touch): (f32, f32, bool), language: &str, 
         Run::Mouse => app.mouse_update(MouseMsg::Start),
     }
     let place = format!("{run:?}, {width} x {height}, touch {touch}, {language}, lead-in {lead_in}");
+    // The first picture is taken before the canvas has drawn the maze that a run has just made.
+    app.record(&window.ctx);
+    let first = app.record_area();
     // A lead-in stands still; a solve is followed a few frames past its end.
     let (mut ended, mut left) = (lead_in > 0.0, if lead_in > 0.0 { 6 } else { 40 });
     while left > 0 {
@@ -366,6 +371,9 @@ fn recorded(run: Run, (width, height, touch): (f32, f32, bool), language: &str, 
             (ended, left) = (true, 3);
         }
         assert!(app.recorder.is_recording(), "{place}: stopped");
+        let recorded = app.record_area();
+        let off = (recorded.min - first.min).length().max((recorded.max - first.max).length());
+        assert!(off < 0.5, "{place}: the first picture is of {first:?}, a later one of {recorded:?}");
         areas.push(app.snapshot.area);
     }
     assert!(areas.len() > 5, "{place}: recorded {} frames", areas.len());

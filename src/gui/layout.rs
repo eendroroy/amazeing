@@ -43,28 +43,31 @@ pub(super) const STATUS_ROW: f32 = 24.0;
 /// The smallest cell the start grid has on a touch screen, in points, so a finger can pick one.
 pub(super) const TOUCH_CELL: f32 = 12.0;
 
-/// Below this height, a window as wide as [`LANDSCAPE_WIDTHS`] is laid out as a phone on its side.
-pub(super) const SHORT: f32 = 500.0;
+/// Below this height, in points, the settings slide over the canvas instead of taking width from it.
+pub(super) const SHORT: f32 = 480.0;
 
-/// The narrowest and the widest window laid out as a phone on its side.
-pub(super) const LANDSCAPE_WIDTHS: std::ops::Range<f32> = 560.0..1000.0;
+/// The narrowest low window whose two bars hold what they must, in points; narrower ones are laid out upright.
+pub(super) const LOW_WIDTH: f32 = 560.0;
+
+/// From this width, in points, the view settings have a panel of their own, at the right.
+pub(super) const TWO_PANELS: f32 = 1600.0;
 
 /// How the window is laid out, from its size.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Layout {
-    /// Side panels beside the maze.
+    /// The settings beside the maze.
     #[default]
     Desktop,
     /// A phone held upright: the maze across the width, the settings in a sheet along the bottom.
     Portrait,
-    /// A phone on its side: one row along the top, the settings in a drawer at the side.
-    Landscape,
+    /// A low window, such as a phone on its side: Desktop's bars, with the settings over the maze from the left.
+    Low,
 }
 
 impl Layout {
     pub(super) fn of(size: egui::Vec2) -> Self {
-        if size.y < SHORT.min(size.x) && LANDSCAPE_WIDTHS.contains(&size.x) {
-            Self::Landscape
+        if size.y < SHORT && size.x >= LOW_WIDTH {
+            Self::Low
         } else if size.x < NARROW {
             Self::Portrait
         } else {
@@ -72,7 +75,7 @@ impl Layout {
         }
     }
 
-    /// Whether this is a phone's layout, with bigger buttons and folded menus.
+    /// Whether the settings lie over the maze, closed until asked for.
     pub(super) fn compact(self) -> bool {
         self != Self::Desktop
     }

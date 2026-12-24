@@ -16,9 +16,6 @@ use crate::maze::Node;
 use clap::ValueEnum;
 use eframe::egui;
 
-/// How much of the maze's height a phone's settings cover while open.
-const SHEET_SHARE: f32 = 0.6;
-
 /// Shown instead of a number while the run that it describes is still being watched.
 const WATCHED: &str = "…";
 
@@ -47,32 +44,6 @@ fn alike_but_trimmed(a: &GridKey, b: &GridKey) -> bool {
 }
 
 impl App {
-    pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
-        // Short enough that a slider, its value and its name fit the panel.
-        ui.spacing_mut().slider_width = 80.0;
-        // The tabs sit in the top bar and the main buttons in the bottom bar; the video settings
-        // stay at the foot of the panel.
-        if self.recorder.on {
-            egui::Panel::bottom("video").show(ui, |ui| {
-                ui.add_space(4.0);
-                self.video_section(ui);
-            });
-        }
-        self.settings_area(ui, Self::tab_form);
-    }
-
-    /// Settings that scroll in a panel's room. They widen the panel where they need to, but not while a recording
-    /// holds the canvas, and with it the video's frame, at its size.
-    fn settings_area(&mut self, ui: &mut egui::Ui, add: impl FnOnce(&mut Self, &mut egui::Ui)) {
-        let room = ui.available_rect_before_wrap();
-        let mut area = ui.new_child(egui::UiBuilder::new().max_rect(room));
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(&mut area, |ui| add(self, ui));
-        let used = if self.frame_held() { room } else { room.union(area.min_rect()) };
-        ui.advance_cursor_after_rect(used);
-    }
-
     /// The side panel as a sheet along the bottom of a phone held upright: the tabs, with the view
     /// settings as a third, a toggle for the settings, which open over the maze, and the main
     /// buttons under the thumb.
@@ -83,118 +54,7 @@ impl App {
             self.settings_toggle(ui);
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| self.tab_row(ui, true));
         });
-        self.actions_folding(ui);
-    }
-
-    /// The side panel as a drawer at the side of a phone on its side: the settings, which scroll.
-    pub(super) fn drawer(&mut self, ui: &mut egui::Ui) {
-        ui.spacing_mut().slider_width = 80.0;
-        self.settings_area(ui, Self::phone_settings);
-    }
-
-    /// A phone's settings: the video's, which the Video chip opens, or the tab's or the view's.
-    fn phone_settings(&mut self, ui: &mut egui::Ui) {
-        if self.style.sheet_video && self.recorder.on {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                if ui.button(text::done()).clicked() {
-                    self.close_video_page();
-                }
-            });
-            self.video_section(ui);
-            return;
-        }
-        if self.style.sheet_view {
-            self.view_sections(ui);
-        } else {
-            self.tab_form(ui);
-        }
-    }
-
-    /// Shows or hides the settings over the maze. Locked while recording, so nothing covers it.
-    fn settings_toggle(&mut self, ui: &mut egui::Ui) {
-        let locked = self.view_locked();
-        let shown = ui.add_enabled(!locked, egui::Button::new(text::settings()).selected(!self.style.folded));
-        let shown = shown.on_disabled_reason(text::locked_recording());
-        if shown.on_hover_text(text::settings_hint()).clicked() {
-            self.style.folded = !self.style.folded;
-            self.style.sheet_video = false;
-        }
-    }
-
-    /// Opens or closes a phone's video settings, from the Video chip.
-    pub(super) fn toggle_video_page(&mut self) {
-        if self.video_page_shown() {
-            self.close_video_page();
-        } else if !self.view_locked() {
-            self.style.sheet_video = true;
-            self.style.folded = false;
-        }
-    }
-
-    /// Whether a phone shows its video settings.
-    pub(super) fn video_page_shown(&self) -> bool {
-        let open = !self.style.folded || self.style.layout == super::Layout::Landscape;
-        self.style.sheet_video && self.recorder.on && open
-    }
-
-    /// Leaves the video settings: a phone held upright folds them away, one on its side goes back to
-    /// the tab's.
-    fn close_video_page(&mut self) {
-        self.style.sheet_video = false;
-        if self.style.layout == super::Layout::Portrait {
-            self.style.folded = true;
-        }
-    }
-
-    /// The main buttons; starting a run folds the settings away, so the run has the screen.
-    fn actions_folding(&mut self, ui: &mut egui::Ui) {
-        let running = |app: &Self| {
-            app.session.as_ref().is_some_and(|s| s.is_running()) || app.race.is_some() || app.mouse_started()
-        };
-        let before = running(self);
         self.tab_actions(ui, look::action_height(ui));
-        if running(self) && !before {
-            self.style.folded = true;
-        }
-    }
-
-    /// A phone's settings, over the lower part of the maze in `over` while they are open. A tap on
-    /// the maze above them folds them away.
-    pub(super) fn sheet_settings(&mut self, ctx: &egui::Context, over: egui::Rect) {
-        if self.style.folded || self.view_locked() || !over.is_positive() {
-            return;
-        }
-        let height = (over.height() * SHEET_SHARE).round();
-        let rect = egui::Rect::from_min_max(egui::pos2(over.left(), over.bottom() - height), over.max);
-        // A veil over the rest of the maze, which takes the tap that folds the settings.
-        let veil = egui::Area::new(egui::Id::unique("sheet veil"))
-            .order(egui::Order::Middle)
-            .fixed_pos(over.min)
-            .show(ctx, |ui| {
-                let (_, response) = ui.allocate_exact_size(over.size(), egui::Sense::click_and_drag());
-                ui.painter().rect_filled(over, 0.0, egui::Color32::from_black_alpha(60));
-                response
-            })
-            .inner;
-        if veil.clicked() || veil.drag_started() {
-            self.style.folded = true;
-            self.style.sheet_video = false;
-        }
-        egui::Area::new(egui::Id::unique("sheet settings"))
-            .order(egui::Order::Middle)
-            .fixed_pos(rect.min)
-            .show(ctx, |ui| {
-                let fill = ctx.global_style().visuals.panel_fill;
-                let stroke = ctx.global_style().visuals.widgets.noninteractive.bg_stroke;
-                egui::Frame::NONE.fill(fill).stroke(stroke).inner_margin(8).show(ui, |ui| {
-                    let inner = rect.size() - egui::vec2(16.0, 16.0);
-                    ui.set_min_size(inner);
-                    ui.set_max_size(inner);
-                    egui::ScrollArea::vertical()
-                        .auto_shrink(false)
-                        .show(ui, |ui| self.phone_settings(ui));
-                });
-            });
     }
 
     pub(super) fn tab_actions(&mut self, ui: &mut egui::Ui, height: f32) {
@@ -206,7 +66,7 @@ impl App {
         }
     }
 
-    fn tab_form(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn tab_form(&mut self, ui: &mut egui::Ui) {
         // Room for the first field's hover outline, which the scroll area would otherwise clip.
         ui.add_space(FORM_TOP);
         match self.tab {

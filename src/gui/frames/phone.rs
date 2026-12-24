@@ -1,41 +1,6 @@
-//! The view panel and the phone layouts: sheets, drawers, taps and pinches.
+//! The phone layouts: the sheet, taps and pinches.
 
 use super::*;
-
-#[test]
-fn the_view_panel_opens_and_closes_beside_the_canvas_and_is_remembered() {
-    let mut window = Window_::new();
-    let mut app = solved(UnitShape::Square);
-    assert!(!app.style.view_open, "closed the first time");
-    window.settle(&mut app, 12);
-    let alone = app.snapshot.area.width();
-
-    window.press(&mut app, egui::Key::V, egui::Modifiers::NONE);
-    window.settle(&mut app, 12);
-    assert!(app.style.view_open);
-    let beside = app.snapshot.area.width();
-    window.press(&mut app, egui::Key::V, egui::Modifiers::NONE);
-    window.settle(&mut app, 12);
-    assert!(!app.style.view_open);
-    assert!(alone - beside > 150.0, "the canvas takes the panel's room: {beside} then {alone}");
-    assert_eq!(app.current_settings().view_panel, Some(false));
-
-    let remembered = settings::Settings {
-        view_panel: Some(false),
-        ..Default::default()
-    };
-    let options = Options {
-        maze: None,
-        scheme: None,
-        launch: Launch::Open,
-    };
-    assert!(!App::new(options, remembered).style.view_open);
-
-    app.toggle_view();
-    window.settle(&mut app, 12);
-    assert!(app.style.view_open);
-    assert!((app.snapshot.area.width() - beside).abs() < 1.0);
-}
 
 #[test]
 fn the_view_settings_change_what_the_menu_did() {
@@ -64,16 +29,13 @@ fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
 
     window.press(&mut app, egui::Key::V, egui::Modifiers::NONE);
     window.settle(&mut app, 3);
-    assert!(app.style.sheet_view && !app.style.view_open, "the wide panel's choice is left alone");
-    assert!(app.view_shown());
+    assert!(app.view_shown() && !app.style.view_open, "the wide panel's choice is left alone");
     assert!(app.snapshot.area.width() >= 374.0);
     // The sheet grows to its scrolling limit, and the maze keeps the rest.
     assert!(app.snapshot.area.height() >= 0.3 * 812.0, "{:?}", app.snapshot.area);
 
-    go(&mut app, Tab::Solve);
-    app.style.sheet_view = false;
-    window.settle(&mut app, 2);
-    assert!(!app.view_shown());
+    window.press(&mut app, egui::Key::B, egui::Modifiers::NONE);
+    assert!(app.page_shown().is_none());
 }
 
 #[test]
@@ -117,17 +79,17 @@ fn a_phones_video_settings_open_over_the_maze_from_the_chip() {
     window.settle(&mut app, 3);
     let armed = app.snapshot.area;
     assert_eq!(armed.size(), bare.size(), "turning the recorder on keeps the maze's room");
-    app.toggle_video_page();
+    app.toggle_page(Page::Video);
     window.settle(&mut app, 3);
-    assert!(app.video_page_shown());
+    assert_eq!(app.page_shown(), Some(Page::Video));
     assert_eq!(app.snapshot.area, armed, "the video settings cover the maze instead of shrinking it");
     // A second tap closes it, and turning the recorder off forgets it.
-    app.toggle_video_page();
-    assert!(!app.video_page_shown() && app.style.folded);
-    app.toggle_video_page();
+    app.toggle_page(Page::Video);
+    assert_eq!(app.page_shown(), None);
+    app.toggle_page(Page::Video);
     app.recorder.on = false;
     window.settle(&mut app, 2);
-    assert!(!app.style.sheet_video);
+    assert!(app.page_shown().is_none() && app.style.page == Page::Tab);
 }
 
 /// A finger's tap at `at`, as a browser sends it: touch, pointer press, then release and the
@@ -280,9 +242,8 @@ fn the_effects_section_fits_beside_the_maze_at_every_size() {
     for (width, height) in [(375.0, 812.0), (768.0, 1024.0), (SCREEN.0, SCREEN.1)] {
         let mut window = Window_::sized(width, height);
         let mut app = solved(UnitShape::Square);
-        app.style.view_open = true;
-        app.style.sheet_view = true;
-        app.style.folded = false;
+        window.settle(&mut app, 1);
+        app.open_page(Page::View);
         for mode in EffectMode::ALL {
             app.set_effect_mode(mode);
             window.settle(&mut app, 2);
@@ -294,18 +255,6 @@ fn the_effects_section_fits_beside_the_maze_at_every_size() {
             assert!(allowed.light || !effects.torch, "{mode:?}");
         }
     }
-}
-
-#[test]
-fn a_phone_on_its_side_has_a_drawer_and_one_top_row() {
-    let mut window = Window_::touched(812.0, 375.0);
-    let mut app = solved(UnitShape::Square);
-    window.settle(&mut app, 3);
-    assert_eq!(app.style.layout, crate::gui::Layout::Landscape);
-    let area = app.snapshot.area;
-    assert!(area.height() >= 0.6 * 375.0, "{area:?}");
-    assert!(area.left() > 150.0, "the drawer is at the left: {area:?}");
-    assert_eq!(crate::gui::Layout::of(egui::vec2(SCREEN.0, SCREEN.1)), crate::gui::Layout::Desktop);
 }
 
 #[test]
@@ -488,13 +437,12 @@ fn cell_transitions_can_be_toggled_in_both_layouts() {
         let mut window = Window_::sized(width, height);
         let mut app = solved(UnitShape::Square);
         assert!(!app.style.effects.along.transitions);
-        app.style.view_open = true;
-        app.style.sheet_view = true;
-        app.style.folded = false;
         app.style.themes_open = false;
         app.set_effect_mode(EffectMode::All);
         for tab in [Tab::Build, Tab::Solve] {
             go(&mut app, tab);
+            window.settle(&mut app, 1);
+            app.open_page(Page::View);
             window.settle(&mut app, 5);
             let before = app.style.effects.along.transitions;
             let (_, rect, visible) = window

@@ -31,6 +31,10 @@ impl App {
             super::status::close_list(ui.ctx());
             return;
         }
+        // Then it closes settings that lie over the maze, unless a list open in them takes it.
+        if pressed(ui, egui::Key::Escape) && !egui::Popup::is_any_open(ui.ctx()) && self.close_over() {
+            return;
+        }
         // Play takes the arrows and letters; the rest wait until it stops.
         if self.game.is_some() {
             self.play_keys(ui);
@@ -75,7 +79,7 @@ impl App {
         }
     }
 
-    /// Saving, the tools and the view panel.
+    /// Saving, the tools and the settings panel.
     fn window_keys(&mut self, ui: &egui::Ui) {
         if command(ui, egui::Key::I) {
             self.save_image(ui.ctx());
@@ -87,6 +91,9 @@ impl App {
             if pressed(ui, key) {
                 self.tool = tool;
             }
+        }
+        if pressed(ui, egui::Key::B) {
+            self.toggle_panel();
         }
         if pressed(ui, egui::Key::V) {
             self.toggle_view();

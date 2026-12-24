@@ -227,12 +227,10 @@ fn a_build_drawn_at_once_never_locks_the_form() {
 fn the_build_tab_lists_only_the_effects_a_build_shows() {
     let mut window = Window_::sized(SCREEN.0, SCREEN.1);
     let mut app = solved(UnitShape::Square);
-    app.style.view_open = true;
-    app.style.sheet_view = true;
-    app.style.folded = false;
     app.set_effect_mode(EffectMode::Custom);
     app.style.effects.along.beacon = true;
     let listed = |window: &mut Window_, app: &mut App| {
+        app.open_page(Page::View);
         window.settle(app, 2);
         let texts = window.texts(app);
         ["Trail", "Cell transitions", "Reveal", "Frontier", "Beacon"]
@@ -254,7 +252,7 @@ fn the_build_tab_lists_only_the_effects_a_build_shows() {
 fn a_race_keeps_the_frontier_and_flow_as_chosen_for_the_next_single_solve() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
-    (app.style.view_open, app.style.sheet_view, app.style.folded) = (true, true, false);
+    app.open_page(Page::View);
     app.style.themes_open = false;
     app.set_effect_mode(EffectMode::Custom);
     go(&mut app, Tab::Solve);
@@ -292,7 +290,7 @@ fn a_race_keeps_the_frontier_and_flow_as_chosen_for_the_next_single_solve() {
 fn reveal_on_mouse_is_a_choice_of_its_own() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);
-    (app.style.view_open, app.style.sheet_view, app.style.folded) = (true, true, false);
+    app.open_page(Page::View);
     app.style.themes_open = false;
     let click = |window: &mut Window_, app: &mut App, name: &str, last: bool| {
         window.settle(app, 2);

@@ -18,7 +18,7 @@ Sizes are in points (logical pixels). "Accent", "panel" and the other colour nam
 | UI-P1 | **The maze comes first.** Every layout gives the canvas the most room it can; settings fold, float or scroll before the canvas shrinks. |
 | UI-P2 | **One look from the maze.** Every surface colour is drawn from the theme's background, and the one highlight colour (the accent) from its start and goal colours, so the chrome always matches the maze. |
 | UI-P3 | **Nothing moves under a recording.** While a video records, no panel changes size and nothing is drawn over the recorded area. |
-| UI-P4 | **Same features everywhere.** A phone reaches every feature a desktop has; only the way in changes (a menu, a sheet, a drawer). |
+| UI-P4 | **Same features everywhere.** A phone reaches every feature a desktop has; only the way in changes (a menu, a sheet, a panel that slides over). |
 | UI-P5 | **Draw what the fonts lack.** Labels use only characters the bundled fonts draw; symbols (play, pause, step, menu arrows) are painted as shapes ([NFR-6](requirements.md)). |
 | UI-P6 | **Quiet until chosen.** Resting widgets are flat and faint; the chosen tool, tab, mode and main button are raised and filled with the accent. |
 
@@ -31,13 +31,13 @@ depend on it: see [UI-T4](#73-touch).
 
 | Layout | When | Used by |
 |---|---|---|
-| **Desktop** | width ≥ 700 and not Landscape | desktop windows, tablets in either orientation, laptops |
-| **Portrait** | width < 700 and not Landscape | phones held upright, narrow desktop windows |
-| **Landscape** | height < 500 and width from 560 to 1000 | phones on their side, short desktop windows |
+| **Desktop** | width ≥ 700 and not Low | desktop windows, tablets in either orientation, laptops |
+| **Portrait** | width < 700 and not Low | phones held upright, narrow desktop windows |
+| **Low** | height < 480 and width ≥ 560 | phones on their side, low desktop windows |
 
 | ID | Rule |
 |---|---|
-| UI-L1 | A window of 1200 × 800 (the test size) is Desktop; 375 × 812 is Portrait; 812 × 375 and 568 × 320 are Landscape. |
+| UI-L1 | A window of 1200 × 800 (the test size) is Desktop; 375 × 812 is Portrait; 844 × 390, 568 × 320 and 1200 × 450 are Low. |
 | UI-L2 | Changing layout keeps every setting, the maze, the view and any run; only placement changes. |
 | UI-L3 | A tablet (768 × 1024, 1024 × 768) uses Desktop. Its touch rules are those of [section 7.3](#73-touch). |
 
@@ -45,14 +45,14 @@ depend on it: see [UI-T4](#73-touch).
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ File Edit │ maze •  [Build|Solve|…]  [●Start ●Goal][●Open …]  Code View Fit ⋯│  top bar
+│ ◧ File Edit │ maze • [Build|Solve|…]  [●Start ●Goal][●Open …] Code View Fit ⋯│  top bar
 ├──────────────┬────────────────────────────────────────────────┬──────────────┤
-│ side panel   │                                                │ view panel   │
-│ (tab form,   │                  canvas                        │ (theme,      │
-│  scrolls)    │                                                │  effects,    │
-│              │                                                │  walls,      │
-│ video (when  │                                                │  heatmap)    │
-│ recorder on) │                                                │              │
+│ settings     │                                                │ view, from   │
+│ panel: the   │                  canvas                        │ 1600 wide    │
+│ tab's, the   │                                                │ (theme,      │
+│ view's or    │                                                │  effects,    │
+│ the video's  │                                                │  walls,      │
+│ (scrolls)    │                                                │  heatmap)    │
 ├──────────────┴────────────────────────────────────────────────┴──────────────┤
 │ [Generate][Watch] │ ⏸ ⏮ ⏭ ⟲ ──●── 100 │ Hexagon 43 × 59 · … +3   12,4 31% │ ●│  bottom bar
 └──────────────────────────────────────────────────────────────────────────────┘
@@ -60,10 +60,10 @@ depend on it: see [UI-T4](#73-touch).
 
 | ID | Rule |
 |---|---|
-| UI-D1 | One top bar across the window, of one height on every tab. Left: **File**, **Edit**, a separator, the maze's name and the Build, Solve, Snake and Mouse tabs as a segmented control. Right, from the edge inward: **More** (⋯: Shortcuts, Language), **Fit**, **View** (pressed while the view panel shows), **Maze code**, then the tool groups (ends, then drawing tools on Build). The name (`Untitled` or the file's) has a place 72 to 180 wide, cut to fit, with a dot while unsaved; hovering it shows it whole, with the full path. |
-| UI-D2 | Where the bar lacks room it folds one step at a time, in this order, until everything fits: the name shortens; the drawing tools fold behind one ▼ button; Maze code moves to More; File and Edit become one **Menu**; Menu, View and Fit become icons, and the name moves into Menu; Start and Goal join the ▼; Fit moves to More; the tabs become one button that lists them, and Menu joins More. The step is the same on every tab, so only the tools change from tab to tab. On Snake the food buttons stand in the tools' place ([5.2a](#52a-snake-tab)); on Mouse it is empty. |
-| UI-D3 | Side panel at the left, 220 wide to start, resizable by dragging its edge except while recording. It scrolls; the video settings, when the recorder is on, sit at its foot outside the scroll. |
-| UI-D4 | View panel at the right, under the top bar, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |
+| UI-D1 | One top bar across the window, of one height on every tab. Left: **Settings** (◧, pressed while the settings panel shows), **File**, **Edit**, a separator, the maze's name and the Build, Solve, Snake and Mouse tabs as a segmented control. Right, from the edge inward: **More** (⋯: Shortcuts, Language), **Fit**, **View** (pressed while the view's settings show), **Maze code**, then the tool groups (ends, then drawing tools on Build). The name (`Untitled` or the file's) has a place 72 to 180 wide, cut to fit, with a dot while unsaved; hovering it shows it whole, with the full path. |
+| UI-D2 | Where the bar lacks room it folds one step at a time, in this order, until everything fits: the name shortens; the drawing tools fold behind one ▼ button; Maze code moves to More; File and Edit become one **Menu**; Menu, View and Fit become icons, and the name moves into Menu; Start and Goal join the ▼; Fit moves to More; View follows it; the tabs become one button that lists them, and Menu joins More. The step is the same on every tab, so only the tools change from tab to tab. On Snake the food buttons stand in the tools' place ([5.2a](#52a-snake-tab)); on Mouse it is empty. |
+| UI-D3 | One settings panel at the left, 220 wide to start, scrolling. It shows one page at a time: the open tab's settings, the view's ([5.3](#53-view-settings)) or, while the recorder is on, the video's. **Settings** or `B` closes it, whatever it shows, and opens it at the tab's page. **View** or `V` opens the view's page, and then goes back to the tab's; so does choosing a tab, which leaves a closed panel closed. Dragging its edge resizes or closes it. It is open at first launch, and the app remembers whether it was open, and at the tab's or the view's page. |
+| UI-D4 | From 1600 wide the view's settings have a panel of their own at the right, 240 wide, which **View**, `V` or dragging its edge opens and closes, apart from the one at the left. It starts closed and is remembered. A view page open at the left moves there when the window grows to 1600. |
 | UI-D5 | One bottom bar across the window under every panel, as tall as the top bar whatever it holds: the tab's main buttons, 204 wide together on every tab, playback, the status, then the recorder at the right end, with a hairline between each two. |
 | UI-D6 | The canvas takes everything left. |
 | UI-D7 | Where the bar lacks room the status gives way first, down to 170 wide, or 120 while recording. After that, one step at a time: the speed slider shortens from 100 to 60; Stop and Abort of a recording keep only their symbols; the slider loses its value; the main buttons and playback share one place. That place holds playback during a run, and otherwise the main buttons with **Reset**. Last, the slider goes. |
@@ -97,30 +97,29 @@ depend on it: see [UI-T4](#73-touch).
 | UI-M3 | Playback row is one line, exactly as tall as a control whatever it holds ([UI-R4](#9-recording)). Icons are painted; the speed slider takes the rest of the width, showing its value only when at least 124 points are left. |
 | UI-M4 | The status has a row of its own, 24 tall; a tap counts from 4 above it to 8 below. |
 | UI-M5 | Sheet at the bottom: Build / Solve / Snake / Mouse / View tabs and a **Settings** toggle, then the tab's main buttons. The toggle takes the room it needs first and the tabs share the rest, so none covers it at 360 wide. |
-| UI-M6 | Settings start folded. Open, they float over the lower 60% of the canvas with a 60-alpha black veil over the rest; the canvas does not shrink. A tap or drag on the veil folds them. Starting a run, the snake or the mouse folds them. |
+| UI-M6 | Settings start closed. Open, they float over the lower 60% of the canvas with a 60-alpha black veil over the rest; the canvas does not shrink. A tap or drag on the veil, or `Esc`, closes them. Starting a run, the snake or the mouse closes them. |
 | UI-M7 | With the canvas folded open, it fills at least 60% of the screen's height at 375 × 812. |
-| UI-M8 | The View tab shows the view panel's sections in the overlay; `V` and Menu ▸ View settings switch to it. |
+| UI-M8 | The View tab shows the view's settings in the overlay; `V` and Menu ▸ View settings open it there. |
 
-### 2.4 Landscape (phone on its side)
+### 2.4 Low (phone on its side)
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ File Edit │ maze •[Build|…][●Start ●Goal][●Wall ▼] View Fit ⋯│  top bar
-├────────────────┬─────────────────────────────────────────────┤
-│ settings       │                                             │
-│ (scroll)       │                 canvas                      │
-│                │                                             │
-├────────────────┴─────────────────────────────────────────────┤
+│ ◧ ☰ [Build|Solve|…]            [●Start ●Goal][●Wall ▼] 👁 ⛶ ⋯│  top bar
+├──────────────────┬───────────────────────────────────────────┤
+│ settings (over   ┊                                           │
+│ the canvas,      ┊              canvas                       │
+│ scrolls)         ┊                                           │
+├──────────────────┴───────────────────────────────────────────┤
 │ [Generate][Watch] │ ⏸ ⏮ ⏭ ⟲ ──●── │ Hexagon 23 × 47 … +4 │ ● │  bottom bar
 └──────────────────────────────────────────────────────────────┘
 ```
 
 | ID | Rule |
 |---|---|
-| UI-S1 | The top bar is Desktop's, tabs and View included, and folds the same way. |
-| UI-S2 | A drawer at the left, 220 wide, not resizable: the open tab's settings, or the view panel's sections while **View** is pressed, scrolling. |
-| UI-S3 | The drawer stays while recording; hiding it would resize the recorded frame. |
-| UI-S4 | The bottom bar is Desktop's, and gives way the same way ([UI-D7](#22-desktop)). |
+| UI-L4 | The two bars are Desktop's and give way in the same order ([UI-D2 and UI-D7](#22-desktop)). |
+| UI-L5 | The settings panel, with Desktop's pages, buttons and keys, slides over the canvas from the left, between the bars: 280 wide, and at most 70% of the window. It starts closed, and the canvas keeps its size. The maze beside it keeps its colours, so a theme shows true as it is picked. A click or drag on that maze closes the panel and does nothing else; so do `Esc`, and starting a run, the snake or the mouse. |
+| UI-L6 | At 844 × 390 the maze has at least 75% of the window while the settings are closed. |
 
 ## 3. Design tokens
 
@@ -248,7 +247,7 @@ paths** · **Longest** (3–200) · **Keep dropping food**, with **Seconds** and
 Play · Food, Eaten, Steps, Length,
 and how many foods are out of reach. Main buttons: **Start**, **Stop**, half each; Start is off while the snake runs,
 Stop until it does. The top bar holds **Clear food** and **Random food** in place of the tools; Random
-food is off after Stop. The View panel offers no Cell transitions, Pop, Flow or heatmap here. On the canvas the snake is one rounded body
+food is off after Stop. View offers no Cell transitions, Pop, Flow or heatmap here. On the canvas the snake is one rounded body
 that glides between cells, its head a little wider with eyes and in its own colour, the body fading and thinning evenly
 from the body colour behind the head to the tail colour at the tip; food is round pieces with a shine. All of it lies
 inside an outline of one or two lines, chosen per theme so that the edge keeps 3:1 against every ground of the tab. A
@@ -267,7 +266,7 @@ each with a tick · **Maps** (not in a browser): **Folder**, a button with the f
 **Filter by name**, a list that scrolls.
 
 Main buttons: **Start**, **Stop**, half each, enabled as on Snake. The tools' place in the top bar is empty, a click on the maze
-does nothing, and the View panel offers what it does on Snake. The tab opens whatever the maze, except while a build is
+does nothing, and View offers what it does on Snake. The tab opens whatever the maze, except while a build is
 watched; until there is a maze the mouse can run, the canvas is blank, and **Fit** and **PNG of the view** are off. The start and goal rooms are coloured in place of the pins. The mouse is drawn from above in its coat, accent
 and tail colours, a little larger than a cell, gliding through the openings and turning on the spot. Its outline and the
 sizes follow the snake's rules, on the map's text too: below 12 pixels a cell it loses eyes, nose and ear insets, and
@@ -287,7 +286,7 @@ off, saying why.
 | `random-mouse` is out of patience | Gave up after N moves |
 | **Stop** | Stopped |
 
-### 5.3 View panel or View tab
+### 5.3 View settings
 
 Theme · Effects · Floors (on a maze of floors: All floors or Floor 1…N; `Page Up`/`Page Down`) · Walls (Perimeter, Thin walls, Walls only, then Seam marks on its own row, enabled only on a wrapped grid, then Thickness) · Heatmap (Off, Order, Distance) · App icon (Follows the maze, Fixed; not on Wayland). Thin walls and Walls only exclude each other. A blank grid in Walls only shows faint unit outlines until it is generated or edited.
 
@@ -380,12 +379,12 @@ there `T` switches between **Maze** and **Text**.
 
 | State | What changes |
 |---|---|
-| Running | Pause enabled; Step and Back disabled; settings overlay folds on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the status reads "Locked while the build is watched: press Reset or let it finish". |
+| Running | Pause enabled; Step and Back disabled; settings over the canvas close on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the status reads "Locked while the build is watched: press Reset or let it finish". |
 | Paused | Build stays locked as when running. Step and Back enabled (only here, in every mode, Snake and Mouse included); the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple and a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
 | Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows, after Ripple's burst from the goal. |
-| Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
+| Recorder armed | Border dim; the chip shows; on Desktop the settings panel opens at the video's page. |
 | Lead-in | `Starting in N`; Pause and Step disabled; run held. |
-| Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, panel resize, the settings overlay and the video page locked. An upright phone's row drops Back, Step, Reset and speed. |
+| Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, the settings panel and its size locked. An upright phone's row drops Back, Step, Reset and speed. |
 | Finishing | `Finishing the video…`; recorder settings and toggle disabled. |
 | Race | Lanes; Pause and Reset; speed. |
 
@@ -393,11 +392,12 @@ there `T` switches between **Maze** and **Text**.
 
 | ID | Rule |
 |---|---|
-| UI-R1 | Turning the recorder on never shrinks the canvas on a phone; on Desktop the video settings take the side panel's foot. |
-| UI-R2 | The canvas rectangle while recording equals the one just before Watch: the bars never change height, and from the click on the side panel keeps its width. |
-| UI-R3 | Nothing opens over the canvas while recording: the settings overlay, the video page, the view panel and the list of statistics are locked. A list left open closes as the recording starts, and is left out of a picture of the view. |
+| UI-R1 | Turning the recorder on opens the video's page in Desktop's settings panel; elsewhere nothing opens, and the canvas keeps its size. |
+| UI-R2 | The canvas rectangle while recording equals the one just before Watch: the bars never change height, and from the click on the settings panel keeps its width. The first picture frames the maze as every later one does. |
+| UI-R3 | While recording, the settings panel stays open or closed as it was, and its buttons and keys are off, saying why. Nothing opens over the canvas: the settings and the list of statistics are locked, and close as the recording starts. |
 | UI-R4 | The phone playback row is always as tall as a control, so swapping its controls never moves the canvas. |
-| UI-R5 | On phones the video page opens from the chip, over the canvas (Portrait) or in the drawer (Landscape), with **Done** at the top right. |
+| UI-R5 | A chip beside the record button names the video's size and frame, such as `1080p · 9:16`, while the recorder is on and not at work. It opens and closes the video's page, which has **Done** at the top right. |
+| UI-R6 | **PNG of the view** leaves out whatever lies over the canvas: the list of statistics closes, and the settings hide for the frames in which the picture is taken, then show again. |
 
 ## 10. Accessibility
 
@@ -410,17 +410,18 @@ there `T` switches between **Maze** and **Text**.
 
 ## 11. Persistence
 
-Kept between launches: window size, library folder, theme, whether the view panel and its Theme section are open,
-whether the app's icon follows the maze, and the video settings. Not kept: effects (off at launch), the folded state of phone settings (folded at launch), the
+Kept between launches: window size, library folder, theme, whether the settings panel is open and at which page, whether the view's own panel and the Theme section are open,
+whether the app's icon follows the maze, and the video settings. Not kept: effects (off at launch), settings open over the canvas (closed at launch), the
 tool in hand, a theme that came with a link.
 
 ## 12. Checks
 
 | Rule | Check |
 |---|---|
-| UI-P1, UI-P4 | `frames/room.rs`: at ten window sizes from 568 × 320 to 1440 × 900, with a mouse or a finger, on every tab and in every language, the maze keeps its share of the window and no control is cut off |
-| UI-D1, UI-D2, UI-M1, UI-S1 | `frames/bars.rs`: from 340 to 1600 wide, with a mouse or a finger, in every language, the top bar is one row of one height on every tab, nothing in it overlaps and only the tools change; its parts fold in order; what folds is under **More**; the name moves no tab |
-| UI-L1, UI-M7, UI-S1–S2 | `frames/phone.rs`: a phone gives the maze most of the screen; a phone on its side has a drawer |
+| UI-P1, UI-P4 | `frames/room.rs`: at thirteen window sizes from 568 × 320 to 1920 × 1080, with a mouse or a finger, with the settings open and closed, on every tab and in every language, the maze keeps its share of the window and no control is cut off |
+| UI-D1, UI-D2, UI-M1, UI-L4 | `frames/bars.rs`: from 340 to 1600 wide, with a mouse or a finger, in every language, the top bar is one row of one height on every tab, nothing in it overlaps and only the tools change; its parts fold in order; what folds is under **More**; the name moves no tab |
+| UI-L1, UI-M7 | `frames/phone.rs`: a phone gives the maze most of the screen |
+| UI-D3, UI-D4, UI-L5, UI-R1, UI-R3, UI-R5, UI-R6 | `frames/panel.rs`: keys, buttons and tabs open, swap and close the panel; its state is remembered, and older settings files open it; there are two panels from 1600 wide; every page opens from the controls of eleven window sizes; a click beside a panel over the maze only closes it; a run closes it, a recording holds it and a picture leaves it out |
 | UI-M6, UI-R1, UI-R5 | `frames/phone.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
 | UI-T1 | `frames/phone.rs`: a tap picks the cell under it |
 | UI-T2, UI-T3 | `frames/phone.rs`: two fingers pinch without painting; a stroke that becomes a pinch is taken back |
@@ -430,7 +431,7 @@ tool in hand, a theme that came with a link.
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
 | Density | `look.rs`: a mouse gets tight rows and fingers get room; `frames/room.rs`: with a mouse, every button, field and slider is at least 24 tall |
-| UI-D5, UI-D7, UI-S4, UI-B1 | `frames/bottom.rs`: from 568 to 1540 wide, with a mouse or a finger, in every language, on every tab, idle, running, racing, playing and recording, the bottom bar is one line of one height, nothing in it overlaps and the buttons a run needs are there |
+| UI-D5, UI-D7, UI-L4, UI-B1 | `frames/bottom.rs`: from 568 to 1540 wide, with a mouse or a finger, in every language, on every tab, idle, running, racing, playing and recording, the bottom bar is one line of one height, nothing in it overlaps and the buttons a run needs are there |
 | UI-B4, UI-B6, UI-B7, UI-R3 | `frames/bottom.rs`: errors, messages, hints and pieces take turns; the count and the list agree; the list opens by mouse, touch and keyboard, follows a run and closes for a recording and a picture |
-| UI-R2 | `frames/bars.rs`: from 700 to 1400 wide and on phones, with a mouse or a finger, in every language, a recorded build, solve, race, snake and mouse keep the canvas they started from. Manual: record a run on a phone-size window and compare the frame |
+| UI-R2 | `frames/bars.rs`: from 700 to 1400 wide and on phones, with a mouse or a finger, in every language, a recorded build, solve, race, snake and mouse keep the canvas they started from, and the recorded area too, from the first picture on. Manual: record a run on a phone-size window and compare the frame |
 | UI-V6 | `geometry/centres.rs`: two bars per crossing passage, each tip in no cell; `svg.rs` and `raster.rs`: exports draw them in the pair's colour, and not when hidden |

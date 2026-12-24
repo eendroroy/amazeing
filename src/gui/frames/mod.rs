@@ -2,7 +2,8 @@
 
 use super::canvas::{self, PIN_RADIUS};
 use super::menus::{Tool, Window};
-use super::{App, Launch, Options, Tab, settings};
+use super::pages::Page;
+use super::{App, Launch, Layout, Options, Tab, settings};
 use crate::engine::{GeneratorKind, HeatKind, SolverKind, farthest_from};
 use crate::geometry::walls;
 use crate::gui::lighting::{self, EffectMode};
@@ -20,6 +21,7 @@ mod floors;
 mod forms;
 mod motion;
 mod mouse_text;
+mod panel;
 mod phone;
 mod room;
 mod runs;
@@ -204,12 +206,17 @@ fn go(app: &mut App, tab: Tab) {
 }
 
 fn app() -> App {
+    remembering(settings::Settings::default())
+}
+
+/// An app that starts with these settings.
+fn remembering(settings: settings::Settings) -> App {
     let options = Options {
         maze: None,
         scheme: None,
         launch: Launch::Open,
     };
-    App::new(options, settings::Settings::default())
+    App::new(options, settings)
 }
 
 /// An app showing a made maze of this shape with both ends picked.

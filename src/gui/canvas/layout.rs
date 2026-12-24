@@ -21,6 +21,21 @@ impl Canvas {
         self.follow_fit = true;
     }
 
+    /// Fits the maze to `area` unless it has been panned or zoomed, with a video's `margin` around it and no room at all
+    /// without one. Returns the scale at which it fits.
+    pub(in crate::gui) fn lay_out(&mut self, area: Rect, margin: Option<f32>) -> f32 {
+        let focus = self.scene(area).focus();
+        let mut fitted = match margin {
+            Some(margin) => Viewport::fit_with_margin(focus.size(), area.size(), margin),
+            None => Viewport::fit(focus.size(), area.size()),
+        };
+        fitted.offset -= focus.min.to_vec2() * fitted.scale;
+        if self.follow_fit {
+            self.view = fitted;
+        }
+        fitted.scale
+    }
+
     /// Whether the maze is still fitted to the window, neither panned nor zoomed.
     pub(in crate::gui) fn is_fitted(&self) -> bool {
         self.follow_fit

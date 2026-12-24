@@ -1,6 +1,7 @@
 //! The app's side of the recorder: starting with a watched run, holding the run through the
 //! lead-in, capturing the screen, locking the view, the controls and the settings window.
 
+use super::pages::Page;
 use super::reasons::DisabledReason;
 use super::recorder::{self, Area, Phase, Quality, Resolution, Shape, sink};
 use super::text::{self, Digits};
@@ -77,6 +78,10 @@ impl App {
     }
 
     fn begin_recording(&mut self, ctx: &egui::Context) {
+        // A watched build has just made its maze, which no frame has laid out yet.
+        if let Some(session) = &mut self.session {
+            session.canvas.lay_out(self.snapshot.area, Some(self.recorder.settings.margin));
+        }
         let area = self.record_area().size() * ctx.pixels_per_point();
         let format = self.recorder.format(area, self.style.scheme.color_bg);
         let name = recorder::file_name(&self.video_words());
@@ -227,13 +232,7 @@ impl App {
         let recording = self.recorder.is_recording();
         let enabled = self.session.is_some() && !self.recorder.is_busy();
         let button = recorder::record_button(ui, self.recorder.on, recording, enabled);
-        let tip = if self.recorder.on && self.style.layout.compact() {
-            text::recorder_on_compact()
-        } else if self.recorder.on {
-            text::recorder_on()
-        } else {
-            text::recorder_off()
-        };
+        let tip = if self.recorder.on { text::recorder_on() } else { text::recorder_off() };
         let button = button.on_hover_text(tip).on_disabled_reason(if self.session.is_none() {
             text::recorder_needs_maze()
         } else {
@@ -241,16 +240,17 @@ impl App {
         });
         if button.clicked() {
             self.recorder.on = !self.recorder.on;
+            // Beside the maze its settings show at once; over it they wait for the chip.
+            if self.recorder.on && !self.style.layout.compact() {
+                self.open_page(Page::Video);
+            }
         }
-        if !self.recorder.on {
-            self.style.sheet_video = false;
-        }
-        // A phone's video settings open from a chip naming the size and frame.
+        // The video settings open from a chip naming the size and frame.
         if let Some(name) = self.video_chip() {
-            let chip = egui::Button::selectable(self.video_page_shown(), name);
+            let chip = egui::Button::selectable(self.page_shown() == Some(Page::Video), name);
             let chip = ui.add_enabled(!self.recorder.is_busy(), chip);
             if chip.on_hover_text(text::video_settings()).clicked() {
-                self.toggle_video_page();
+                self.toggle_page(Page::Video);
             }
         }
         if recording {
@@ -272,9 +272,9 @@ impl App {
         }
     }
 
-    /// The name of a phone's button for the video's settings, while it shows.
+    /// The name of the button for the video's settings, while it shows.
     fn video_chip(&self) -> Option<String> {
-        let shown = self.style.layout.compact() && self.recorder.on && !self.recorder.is_busy();
+        let shown = self.recorder.on && !self.recorder.is_busy();
         let settings = &self.recorder.settings;
         shown.then(|| format!("{} · {}", settings.resolution.label(), settings.shape.label()))
     }
@@ -396,8 +396,20 @@ impl App {
         }
     }
 
-    /// The video settings, at the bottom of the side panel above the main button while the
-    /// recorder is on. They wait while a recording is made.
+    /// The name of the video's page, and the button that leaves it.
+    fn video_title(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.strong(text::video());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let done = ui.add_enabled(!self.view_locked(), egui::Button::new(text::done()));
+                if done.on_disabled_reason(text::locked_recording()).clicked() {
+                    self.toggle_page(Page::Video);
+                }
+            });
+        });
+    }
+
+    /// The video settings, a page of the settings panel while the recorder is on. They wait while a recording is made.
     pub(super) fn video_section(&mut self, ui: &mut egui::Ui) {
         if !self.recorder.on {
             return;
@@ -405,7 +417,7 @@ impl App {
         let busy = self.recorder.is_busy();
         let before = self.recorder.settings;
         let area = self.record_area().size() * ui.ctx().pixels_per_point();
-        ui.strong(text::video());
+        self.video_title(ui);
         ui.separator();
         ui.add_enabled_ui(!busy, |ui| {
             let settings = &mut self.recorder.settings;

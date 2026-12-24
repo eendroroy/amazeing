@@ -27,6 +27,7 @@ mod look;
 pub(crate) mod maze_code;
 mod menus;
 mod mouse;
+mod pages;
 mod panels;
 mod pickers;
 mod play;
@@ -297,14 +298,17 @@ struct Style {
     walls_only: bool,
     /// How thick thin walls are, in pixels at zoom 1.
     wall_width: f32,
-    /// On a narrow screen, whether the settings are folded away under the tabs.
+    /// What the settings panel shows, or showed before it closed.
+    page: pages::Page,
+    /// Whether it is open beside the canvas.
+    panel_open: bool,
+    /// Whether it is closed where it lies over the canvas, in a low or an upright window.
     folded: bool,
-    /// Whether the view panel shows beside the canvas on a wide screen.
+    /// Whether the window has room for the view settings in a panel of their own, and whether that is open.
+    two_panels: bool,
     view_open: bool,
-    /// On a narrow screen, whether the sheet shows the view settings instead of a tab.
-    sheet_view: bool,
-    /// On a phone, whether the settings show the video's, which the Video chip opens.
-    sheet_video: bool,
+    /// Whether a run or a game was going at the last frame.
+    ran: bool,
     /// Whether the view settings' Theme section is open.
     themes_open: bool,
     /// Whether the Theme section should scroll the chosen theme into view at its next frame.
@@ -359,6 +363,8 @@ struct Snapshot {
     /// Screen pixels per point at the last frame.
     pixels_per_point: f32,
     saved: (Sender<capture::Saved>, Receiver<capture::Saved>),
+    /// For how many more frames nothing lies over the canvas, for a picture of it.
+    clear: u8,
 }
 
 struct App {
@@ -426,10 +432,15 @@ impl Style {
             wall_width: crate::geometry::walls::WALL_WIDTH,
             // A phone's settings start folded, so the maze gets the screen.
             folded: true,
+            page: match settings.panel {
+                Some(settings::Panel::View) => pages::Page::View,
+                _ => pages::Page::Tab,
+            },
+            panel_open: settings.panel != Some(settings::Panel::Closed),
+            two_panels: false,
             view_open: settings.view_panel.unwrap_or(false),
+            ran: false,
             mouse_reveal: settings.mouse_reveal.unwrap_or(false),
-            sheet_view: false,
-            sheet_video: false,
             themes_open: settings.themes_open.unwrap_or(true),
             icon_follows: settings.icon_follows(),
             scroll_to_theme: true,
@@ -501,6 +512,7 @@ impl App {
                 area: egui::Rect::NOTHING,
                 pixels_per_point: 1.0,
                 saved: channel(),
+                clear: 0,
             },
             recorder,
             start_grid: None,

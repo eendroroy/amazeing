@@ -13,7 +13,9 @@ pub(super) struct Settings {
     pub(super) folder: Option<String>,
     pub(super) theme: Option<String>,
     pub(super) window: Option<[f32; 2]>,
-    /// Whether the view panel was open; open when never set.
+    /// What the settings panel beside the maze showed; the tab's settings when never set.
+    pub(super) panel: Option<Panel>,
+    /// Whether the view settings were open in a panel of their own, in a window with room for two; closed when never set.
     pub(super) view_panel: Option<bool>,
     /// Whether the view panel's Theme section was open; open when never set.
     pub(super) themes_open: Option<bool>,
@@ -33,6 +35,16 @@ pub(super) struct Settings {
     pub(super) mouse_text: Option<bool>,
     /// Whether the sides of rooms light up on Mouse as it first sees them; they do not when never set.
     pub(super) mouse_reveal: Option<bool>,
+}
+
+/// What the settings panel beside the maze showed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Panel {
+    Closed,
+    /// The open tab's settings.
+    Tab,
+    View,
 }
 
 impl Settings {
@@ -100,6 +112,7 @@ mod tests {
             folder: Some("mazes".to_owned()),
             theme: Some("parchment-night".to_owned()),
             window: None,
+            panel: Some(Panel::View),
             view_panel: Some(false),
             themes_open: Some(false),
             icon_follows: Some(false),

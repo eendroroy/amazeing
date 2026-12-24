@@ -8,7 +8,7 @@ same file format loads custom themes.
 
 ## Choosing a theme
 
-- **In the app:** the view panel's **Theme** section shows each theme as a named strip of colours, in groups (Night, Single Hue, High Contrast, E Ink, Light) that open one at a time, with names in the language chosen; **Colours…** below
+- **In the app:** **View ▸ Theme** shows each theme as a named strip of colours, in groups (Night, Single Hue, High Contrast, E Ink, Light) that open one at a time, with names in the language chosen; **Colours…** below
   it lists every colour of the chosen theme and what it paints. The choice is saved in `settings.toml`
   (in a browser, in local storage) and used next time. A theme that came with a
   [link](../development/web.md#links-to-a-maze) shows for that visit only, unless you pick one. A saved theme that is no longer built in is ignored, and the default is used.
@@ -357,7 +357,7 @@ Small marks may be lighter than 0.90: a search stays bright against the passages
 
 ## Making a theme
 
-Copy a scheme from `assets/theme/` and change its colours. **Colours…** in the view panel shows what each colour
+Copy a scheme from `assets/theme/` and change its colours. **View ▸ Theme ▸ Colours…** shows what each colour
 paints, and [Colour keys](#colour-keys) lists every field.
 
 Load a scheme file with `--colors`:

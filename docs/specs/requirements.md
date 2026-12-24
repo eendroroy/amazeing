@@ -152,7 +152,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-VIS-1 | The view panel holds theme, effects, walls, heatmap and app icon. **View** or `V` opens and closes it. It starts closed and the app remembers the choice. | Must | T |
+| FR-VIS-1 | One settings panel shows the open tab's settings, the view's (theme, effects, walls, heatmap and app icon) or the video's. `B` or its button closes it to give the maze the room, and opens it; **View** or `V` swaps the view's settings in. With room for both, the view's have a panel of their own. It starts open and the app remembers how it was left. | Must | T |
 | FR-VIS-2 | The theme grid shows four rows of named colour strips in category groups (Night, Single Hue, High Contrast, E Ink, Light, and Custom for a loaded file), one group open at a time; the rest scroll. | Should | M |
 | FR-VIS-3 | **Colours…** lists every colour of the chosen theme with a swatch, a name and what it paints. | Should | T |
 | FR-VIS-4 | The whole window takes its colours from the theme. | Should | M |
@@ -169,7 +169,7 @@ line tool and a Rust library.
 | FR-VIS-10 | Mud and water stay visible under a run's marks (visited cells, frontier, route, heatmap), which mix in part of the ground's colour, in the app and in exported pictures, GIFs and videos. | Should | T |
 | FR-VIS-11 | 21 built-in themes in five groups: 6 Night, 8 Single Hue, 3 High Contrast, 2 E Ink and 2 Light; no two look almost alike in a solved maze, a search, the heatmap or the snake game; the window follows a light theme with light panels. | Should | T |
 | FR-VIS-12 | Single-hue built-in themes: `grayscale` and red, green, blue, yellow, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
-| FR-VIS-18 | While the app is open its icon takes the theme's colours and the shape of the maze's cells, 0.3 s after they last changed, on macOS, Windows, X11 and in a browser tab; shapes too fine for an icon show hexagons. **App icon** in the view panel can fix it to the usual icon, and the choice is kept. | May | T |
+| FR-VIS-18 | While the app is open its icon takes the theme's colours and the shape of the maze's cells, 0.3 s after they last changed, on macOS, Windows, X11 and in a browser tab; shapes too fine for an icon show hexagons. **View ▸ App icon** can fix it to the usual icon, and the choice is kept. | May | T |
 
 ### 3.8 Files, export and presets
 
@@ -182,7 +182,7 @@ line tool and a Rust library.
 | FR-FIL-5 | GIFs draw the colour effects, Frontier and Backtrack included, leave out Pop and Cell transitions, and are the same every time for the same maze and settings. | Should | T |
 | FR-FIL-6 | Presets save and load all settings, including the mask image; they export and import as one file. | Should | T |
 | FR-FIL-7 | Window size, library folder, theme and panel state are kept in `settings.toml` (local storage in a browser). A theme that came with a link is not kept (FR-GEN-22). | Should | T |
-| FR-FIL-8 | With **Record** on, **Watch** records the run as an MP4 for YouTube: from a lead-in pause before it to an end pause after it, then offers to save it under a name made from the run. **Stop** saves early, **Abort** discards; pan, zoom, Fit, the View panel and the video settings are locked while recording. | Should | M |
+| FR-FIL-8 | With **Record** on, **Watch** records the run as an MP4 for YouTube: from a lead-in pause before it to an end pause after it, then offers to save it under a name made from the run. **Stop** saves early, **Abort** discards; pan, zoom, Fit, the settings panel and the video settings are locked while recording. | Should | M |
 | FR-FIL-9 | The video settings show while the recorder is on: size (720p to 4K, or the canvas), quality, frame rate, frame shape, area (maze or canvas), margin and both pauses. With the recorder on, **Fit** keeps the margin around the maze; with it off, the maze fills the canvas. | Should | T |
 | FR-FIL-10 | Maze files, maze codes and presets written by every released version open, and make the same maze or picture as before; fixtures of each format and a golden hash guard it, and a change to them is named in the changelog. Files from 0.7 and before, which name the outline on a line before the shape, open too. Presets naming removed effects are refused by name. | Should | T |
 | FR-FIL-11 | Micromouse text maps open as square mazes with the start and goal picked; **Save as…** and `export` write a flat square maze laid out in rooms as one, adding missing outer walls. Reading a written map gives the same map; a ragged, cut or unclosed map is refused with its line. | Could | T |
@@ -274,7 +274,7 @@ line tool and a Rust library.
 | NFR-4 | **Readable**: every shipped theme passes the [contrast rules](../reference/themes.md#contrast-rules), such as passages against walls at least 5.5:1 and at most 15:1, and the window's own colours keep their contrast targets. Tests check them. Start and goal, search, path, food and snake head also stay apart for colour-blind eyes, which `cargo colours` reports. The snake, the mouse and the food that can be reached are drawn inside an outline that stands at least 3:1 from whatever they cross, with or without effects. | Must | T |
 | NFR-5 | **Inclusive**: at least one theme (`safe-night`) keeps the route and ends apart for red-green colour blindness. | Should | D |
 | NFR-6 | **Fonts**: labels use only characters the bundled fonts can draw on every platform (for example `<` and `>`, not arrow symbols). | Must | M |
-| NFR-7 | **Touch**: on a window narrower than 700 points, or under 500 tall and 560 to 1000 wide, the maze takes most of the screen, menus fold into one, settings open over the maze or in a drawer, and two fingers pan and pinch. On a touch screen of any size controls are larger. A tap on a control that is off shows why in the status for a few seconds, as hovering does with a mouse. | Should | T |
+| NFR-7 | **Touch**: on a window narrower than 700 points, or under 480 tall, the maze takes most of the screen, menus fold into one, settings open over the maze, and two fingers pan and pinch. On a touch screen of any size controls are larger. A tap on a control that is off shows why in the status for a few seconds, as hovering does with a mouse. | Should | T |
 | NFR-8 | **Safe**: no action discards unsaved work without asking. | Must | T |
 | NFR-9 | **Offline**: the app needs no network. | Must | D |
 | NFR-10 | **Portable**: it runs on macOS, Windows, Linux and current browsers; the Release workflow builds a download for each of the three. | Must | M |

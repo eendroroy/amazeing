@@ -25,6 +25,8 @@ impl App {
 
         self.style.narrow = narrow;
         self.style.layout = layout;
+        self.style.two_panels = layout == Layout::Desktop && screen.width() >= TWO_PANELS;
+        self.settle_page(ui.ctx());
         self.top_bar(ui);
         if narrow {
             // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
@@ -32,21 +34,13 @@ impl App {
             egui::Panel::bottom("sheet").resizable(false).show(ui, |ui| self.sheet(ui));
         }
         let bar = self.reserve_bottom_bar(ui);
-        self.edge_panels(ui, layout);
-        if layout == Layout::Desktop {
-            egui::Panel::left("side")
-                .default_size(SIDE_WIDTH)
-                .resizable(!self.view_locked())
-                .show(ui, |ui| self.side_panel(ui));
-        }
+        self.docked_panels(ui);
 
         let view = self.canvas_view();
         let over = ui.available_rect_before_wrap();
         let pointed = self.show_canvas(ui, &view);
         let later = self.bottom_bar(ui, bar);
-        if narrow {
-            self.sheet_settings(ui.ctx(), over);
-        }
+        self.panel_over(ui.ctx(), over);
 
         self.canvas_clicks(ui, &pointed, &view);
         self.drag_end_by_key(ui, &pointed);
@@ -235,32 +229,6 @@ impl App {
             self.fade.follow(focus, session.is_solving() || walker.is_some(), elapsed);
             if let Some(race) = &mut self.race {
                 race.follow_lights(shown.needs_light(), elapsed);
-            }
-        }
-    }
-
-    /// The drawer or the view panel, between the two bars.
-    fn edge_panels(&mut self, ui: &mut egui::Ui, layout: Layout) {
-        if layout == Layout::Landscape {
-            // A drawer at the side holds the settings.
-            egui::Panel::left("drawer")
-                .default_size(SIDE_WIDTH)
-                .resizable(false)
-                .show(ui, |ui| self.drawer(ui));
-        } else if layout == Layout::Desktop {
-            let mut open = self.style.view_open;
-            egui::Panel::right("view")
-                .default_size(view_panel::VIEW_WIDTH)
-                .size_range(200.0..=360.0)
-                .resizable(!self.view_locked())
-                .show_collapsible(ui, &mut open, |ui| {
-                    egui::ScrollArea::vertical()
-                        .auto_shrink(false)
-                        .show(ui, |ui| self.view_sections(ui));
-                });
-            // Dragging the panel's edge can close it, or open it again.
-            if open != self.style.view_open && !self.view_locked() {
-                self.toggle_view();
             }
         }
     }

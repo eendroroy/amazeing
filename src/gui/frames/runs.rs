@@ -79,19 +79,18 @@ fn grid(window: &mut Window_, app: &mut App) -> (usize, usize) {
 fn an_untouched_start_grid_follows_the_canvas() {
     let mut window = Window_::new();
     let mut app = app();
-    app.style.view_open = true;
-    let beside_view = grid(&mut window, &mut app);
-    app.toggle_view();
+    let beside = grid(&mut window, &mut app);
+    app.toggle_panel();
     let alone = grid(&mut window, &mut app);
-    assert!(alone.1 > beside_view.1, "a wider canvas gets more columns: {alone:?} after {beside_view:?}");
+    assert!(alone.1 > beside.1, "a wider canvas gets more columns: {alone:?} after {beside:?}");
     let area = app.snapshot.area.size();
     let shown = app.session().canvas.extent();
     let scale = (area.x / shown.x).min(area.y / shown.y);
     let bands = area - shown * scale;
     assert!(bands.max_elem() < 0.1 * area.min_elem(), "bands of {bands:?} in {area:?}");
     // The same canvas gives the same grid, however often it changed.
-    app.toggle_view();
-    assert_eq!(grid(&mut window, &mut app), beside_view);
+    app.toggle_panel();
+    assert_eq!(grid(&mut window, &mut app), beside);
     window.size = egui::vec2(700.0, 1000.0);
     let tall = grid(&mut window, &mut app);
     assert!(tall.0 > tall.1, "a tall canvas gets more rows: {tall:?}");
@@ -120,12 +119,11 @@ fn a_grid_someone_has_touched_keeps_its_size() {
     for (touch, make) in touches {
         let mut window = Window_::new();
         let mut app = app();
-        app.style.view_open = true;
         grid(&mut window, &mut app);
         make(&mut app);
         let maze = |app: &App| (app.session().canvas.maze().rows(), app.session().canvas.maze().cols());
         let before = maze(&app);
-        app.toggle_view();
+        app.toggle_panel();
         window.settle(&mut app, 12);
         assert_eq!(maze(&app), before, "{touch}");
     }

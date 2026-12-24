@@ -155,40 +155,8 @@ impl App {
 }
 
 impl App {
-    /// Opens or closes the view settings: the panel on a wide screen, the sheet's View tab on a narrow one.
-    pub(super) fn toggle_view(&mut self) {
-        // The canvas keeps its size while a video is recorded.
-        if self.view_locked() {
-            return;
-        }
-        if self.style.layout.compact() {
-            // The video settings give way to the view's.
-            let video = std::mem::take(&mut self.style.sheet_video);
-            self.style.sheet_view = video || !self.style.sheet_view;
-            self.style.folded = false;
-        } else {
-            self.style.view_open = !self.style.view_open;
-            // A browser never closes the app, so it keeps the choice as soon as it changes.
-            #[cfg(target_arch = "wasm32")]
-            if let Err(error) = super::settings::store(&self.current_settings()) {
-                self.prompts.error = Some(error.to_string());
-            }
-        }
-    }
-
-    /// Whether the view settings are showing.
-    pub(super) fn view_shown(&self) -> bool {
-        if self.style.layout.compact() {
-            self.style.sheet_view && !self.video_page_shown()
-        } else {
-            self.style.view_open
-        }
-    }
-
     /// Every view section, top to bottom.
     pub(super) fn view_sections(&mut self, ui: &mut egui::Ui) {
-        // Short enough that a slider, its value and its name fit the panel.
-        ui.spacing_mut().slider_width = 80.0;
         // Room for the first widget's hover outline, which the scroll area would otherwise clip.
         ui.add_space(3.0);
         self.theme_part(ui);

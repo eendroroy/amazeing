@@ -768,7 +768,6 @@ pub(super) fn video_downloaded(file: &dyn std::fmt::Display, note: &str) -> Stri
     fill_in("video_downloaded", &[("file", &file), ("note", &note)])
 }
 fixed! {
-    recorder_on_compact,
     recorder_on,
     recorder_off,
     recorder_needs_maze,
@@ -1363,6 +1362,7 @@ fixed! {
     keys_step,
     keys_reset,
     keys_fit,
+    keys_panel,
     keys_view,
     keys_text,
     keys_save,

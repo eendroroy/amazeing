@@ -60,7 +60,7 @@ What changed in each version of Amazeing, newest first.
   - A dot after the maze's name means it has changes you have not saved.
   - Shortcuts and languages are under **More**, the three dots at the right, or under **Menu** on a phone held upright.
   - In a narrow window, what you use least folds away first, and stays within reach under **More** or an arrow.
-  - On a phone on its side, the tabs are in the bar and the settings have the whole drawer.
+  - On a phone on its side, the tabs are in the bar.
 - **One bar at the bottom**: the main buttons, playback, the numbers about your maze and the record button share one
   row, so the maze gets more room.
   - **Click the numbers to see them all**, each with its name, even in a small window. They keep up with a run, and you
@@ -69,11 +69,20 @@ What changed in each version of Amazeing, newest first.
   - The hint about the tool you picked shows for a few seconds, then makes way for the numbers. Click them to read it
     again.
   - On a phone on its side, the main buttons are in the bar. A small phone shows playback in their place during a run.
+- **One settings panel, and you can close it**: press `B`, or the first button of the top bar, and the maze takes the
+  whole width. Press it again to bring the settings back. The app remembers how you left it.
+  - **View** now shows in the same panel, in place of the tab's settings, so opening it no longer makes the maze smaller.
+    **View** again, or a tab, brings the tab's settings back. In a very wide window both fit, one at each side.
+  - On a phone on its side, and in a low window, the settings start closed and slide over the maze. Click the maze
+    beside them to close them. The maze has about three quarters of the screen, up from a little over half.
+  - The settings for videos are in the panel too, all in view at once. A button beside the record button, such as
+    `1080p · 9:16`, opens them.
+  - **PNG of the view** leaves out settings that lie over the maze.
 - **Easier to use in any window**:
   - In a window too narrow for every drawing tool, the row shows one of them, with an arrow that lists the others.
     **Erase** used to be cut off there.
   - Buttons, boxes and sliders beside the maze are a little taller, and the maze keeps its size.
-  - The blank grid at start fills the space again when you resize the window or close **View**, until you touch it.
+  - The blank grid at start fills the space again when you resize the window or close the settings, until you touch it.
   - On a phone, **Settings** looks like a button.
   - Buttons, boxes and sliders are larger on any touch screen, tablets included. A narrow window used with a mouse keeps
     the smaller ones.
@@ -93,6 +102,7 @@ What changed in each version of Amazeing, newest first.
 - On a phone on its side, **Play** is no longer cut off.
 - In Bangla, Chittagonian and Sylheti, opening **Snake** no longer makes the maze narrower.
 - The maze no longer changes size as a recording starts, which showed as a jump at the start of the video.
+- A video of a build no longer opens with the maze tiny in a corner for an instant.
 
 ## 0.16.0
 

@@ -414,6 +414,8 @@ pub(super) enum Icon {
     /// Three dots, for what has no button of its own.
     Dots,
     Eye,
+    /// A window with a panel at its left.
+    Panel,
     /// Four corners.
     Fit,
 }
@@ -458,6 +460,14 @@ pub(super) fn draw_icon(painter: &egui::Painter, at: egui::Pos2, r: f32, icon: I
                 Shape::line(across.map(|x| p(x, side * 0.65 * (1.0 - x * x))).collect(), stroke)
             };
             vec![lid(-1.0), lid(1.0), Shape::circle_filled(at, r * 0.28, colour)]
+        }
+        Icon::Panel => {
+            let frame = egui::Rect::from_min_max(p(-0.85, -0.7), p(0.85, 0.7));
+            let side = frame.with_max_x(p(-0.25, 0.0).x);
+            vec![
+                Shape::rect_filled(side, r * 0.15, colour),
+                Shape::rect_stroke(frame, r * 0.15, stroke, egui::StrokeKind::Middle),
+            ]
         }
         Icon::Fit => [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
             .map(|(x, y)| Shape::line(vec![p(x * 0.8, y * 0.3), p(x * 0.8, y * 0.8), p(x * 0.3, y * 0.8)], stroke))

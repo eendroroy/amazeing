@@ -301,10 +301,15 @@ impl App {
         animation::GifEffects::from_names(&names, self.style.effect_strength, &self.style.scheme)
     }
 
-    pub(super) fn save_image(&self, ctx: &egui::Context) {
-        let Some(session) = self.on_canvas() else { return };
+    pub(super) fn save_image(&mut self, ctx: &egui::Context) {
+        if self.on_canvas().is_none() {
+            return;
+        }
         // The picture is of the window, so nothing may lie over the maze.
         super::status::close_list(ctx);
+        self.snapshot.clear = super::pages::PICTURE_FRAMES;
+        ctx.request_repaint();
+        let Some(session) = self.on_canvas() else { return };
         let millis = web_time::SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
         let maze = session.canvas.maze();
         let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());

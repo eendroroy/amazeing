@@ -5,7 +5,7 @@
 As someone who uses the keyboard or a screen reader, I want to build and solve mazes in the
 window, so that the app works for me.
 
-- When I press Tab, then focus moves down the side panel in reading order, and a ring I can see in any theme marks
+- When I press Tab, then focus moves down the settings panel in reading order, and a ring I can see in any theme marks
   where it is.
 - When I click, then the ring goes away until I press Tab again.
 - Given a screen reader, then the canvas says the maze's shape, size and ends, and the status row reads every piece,

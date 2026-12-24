@@ -19,17 +19,21 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
     maze.
   - What a click or drag on the maze does, in two groups: **Start** and **Goal**, then the drawing tools on Build. The
     chosen tool is lit. On Snake **Clear food** and **Random food** stand here instead, and on Mouse nothing does.
-  - **Maze code**, **View** (pressed while the view panel is open), **Fit** and **More** (three dots), which holds the
+  - **Maze code**, **View** (pressed while its settings show), **Fit** and **More** (three dots), which holds the
     [shortcuts](#shortcuts) and the [language](#language).
 
   In a narrower window the bar folds what is used least: one drawing tool shows, with an arrow listing the others;
   **Maze code** moves to **More**; **File** and **Edit** become one **Menu**; **Menu**, **View** and **Fit** turn into
-  icons. In the smallest, **Start** and **Goal** are behind the arrow too, **Fit** is under **More**, and one button
-  lists the tabs.
-- **Side panel** (left): the chosen tab's settings.
+  icons. In the smallest, **Start** and **Goal** are behind the arrow too, **Fit** and **View** are under **More**, and one
+  button lists the tabs.
+- **Settings panel** (left): the chosen tab's settings. The panel's own button, at the left end of the top bar, or `B`
+  closes it to give the maze its room, and opens it again. **View** or `V` shows the view's settings there instead:
+  theme, effects, walls and heatmap; the same again, or a tab, brings the tab's back. While the recorder is on, the
+  [video's settings](#record-videos) have their turn too. Dragging the panel's edge resizes or closes it, and the app
+  remembers how you left it.
 - **Canvas** (centre): the maze.
-- **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
-  edge resizes or closes it. It starts closed; the app remembers whether you left it open.
+- **View panel** (right): in a window at least 1600 points wide the view's settings have this panel to themselves, so
+  both can be open. It starts closed.
 - **Bottom bar**, one row along the window, from left to right:
   - The tab's main buttons: **Generate** and **Watch**, **Solve**, **Watch** and **Play**, or **Start** and **Stop**.
   - Playback: pause, back, step, reset and the speed. Each button's name and key are in its tooltip.
@@ -41,17 +45,17 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
 
 On a phone held upright (a window narrower than 700 points) the maze takes the screen. The top bar has one **Menu**,
 the tools and **Fit**. The menu holds the maze's name, File, Edit, View settings, the shortcuts and the language. Playback is a row of symbols (pause, back, step, reset) and the speed;
-the status has a row of its own. At the bottom are the tabs, with one more, **View**, in place of
-the view panel, **Settings**, and the main buttons. **Settings** opens the tab's settings over the lower part of
-the maze; a tap on the maze above them, or starting a run, folds them away. Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off
+the status has a row of its own. At the bottom are the tabs, with one more, **View**, for the
+view's settings, then **Settings**, and the main buttons. **Settings** opens the tab's settings over the lower part of
+the maze; a tap on the maze above them, or starting a run, closes them. Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off
 in the status, as pointing at it does with a mouse.
 
-On a phone on its side (a window under 500 points tall and 560 to 1000 wide) the top bar is the same as on a
-desktop, so is the bottom bar, and a drawer at the left holds the settings. **View** opens in the drawer too; a tab
-brings its settings back.
+On a phone on its side (a window under 480 points tall and at least 560 wide) both bars are the same as on a desktop. The
+settings start closed, and slide over the maze from the left without shrinking it. A click on the maze beside them,
+`Esc` or starting a run closes them.
 
-With the recorder on, a phone shows a chip beside the record button naming the video's size and frame, such as `1080p · 9:16`. It
-opens the video settings over the maze, with **Done** to close them. While recording the playback row holds Stop,
+With the recorder on, a chip beside the record button names the video's size and frame, such as `1080p · 9:16`. It
+opens the video settings, with **Done** to leave them. While recording the playback row holds Stop,
 Abort and the time, and nothing changes size, so the video's frame stays as it was.
 
 On a touch screen, buttons, boxes and sliders are larger, and the start grid has cells large enough to tap. A phone's or
@@ -249,7 +253,7 @@ for later solves, so a watched run does not wait for it). Under **About this maz
 corridor length, then the shortest route's share of the open cells, its turns and the branches off it
 ([what these mean](algorithms.md#texture)).
 
-The view panel's **Heatmap** colours cells by the order the solver reached them, or by their distance from the start. It is
+**View ▸ Heatmap** colours cells by the order the solver reached them, or by their distance from the start. It is
 included in an SVG export.
 
 Under **Paths**, **Show every path** draws all routes that do not repeat a cell, with the shortest highlighted.
@@ -398,8 +402,7 @@ A map opened while on Mouse stays there; other mazes open on Solve.
 - **Maze | Text** (`T`) switches between the maze and the text of its map. **Text** shows the letters of the `.txt` file
   as they are, posts, walls, `S` and `G`. A maze from no map, or changed on Build since it was opened, shows the text it
   would be saved as. Too small to read, its walls are drawn as lines. The run, the zoom and the colours of the rooms
-  carry on, and the choice is remembered. It is locked while recording. The **Walls** settings of the view panel wait
-  until the maze is back.
+  carry on, and the choice is remembered. It is locked while recording. **View ▸ Walls** waits until the maze is back.
 - **Only what the mouse knows** shows walls it has not seen in a colour between wall and open. Turn it off to see the
   whole maze. In **Text**, those walls are left out.
 - **Best route so far** draws the shortest way to the goal it knows.
@@ -484,7 +487,7 @@ races included.
 1. Press the dot at the right end of the bottom bar, or at the left of playback on a phone held upright (or **File ▸
    Export ▸ Record watched runs**). It turns red, and a dim border marks what will be recorded. The recorder stays on
    until you press the dot again, and its
-   settings show at the foot of the side panel while it is on.
+   settings open in the settings panel.
 2. Press **Watch** on **Build** or **Solve**. Recording starts at once; the run waits through the **lead-in pause**
    ("Starting in 2"), then plays. The dot pulses and the border turns solid while recording.
    On **Snake**, **Start** starts it the same way; after **Stop**, the run ends once the snake has eaten the last food.
@@ -503,8 +506,8 @@ While recording:
 - Pan, zoom and **Fit** are locked, the **View** panel stays shown or hidden as it was, and the maze's area keeps its
   size, so the picture holds still.
 
-While the recorder is on, its settings show at the foot of the side panel (on a phone, behind the chip beside the
-record button), each name above its choices. They are kept between launches, and wait while a recording is made:
+While the recorder is on, the chip beside the record button opens its settings, each name above its choices. They are
+kept between launches, and wait while a recording is made:
 
 | Setting | Choices | Default |
 |---|---|---|
@@ -529,7 +532,7 @@ makes the video: MP4 where it can (Chrome, Safari, Edge), otherwise WebM (Firefo
 
 ## Display and presets
 
-The view panel holds these, in sections:
+**View** holds these, in sections:
 
 - **Theme:** a strip per theme, two to a row, showing on its background its open, wall, start, goal, route and
   visited colours, with its name above; click one to use it. Four rows show at a time and the rest scroll.
@@ -627,9 +630,8 @@ The view panel holds these, in sections:
 **Export…** and **Import…** copy a preset to or from any file. A preset includes the mask image, so one file is enough
 to share the settings and, with **Keep** ticked, the seed.
 
-The app remembers the window size, the library folder, the theme and whether the view panel and
-its Theme section are open in
-`settings.toml`, next to the presets folder.
+The app remembers the window size, the library folder, the theme, which panels are open and
+whether the Theme section is, in `settings.toml`, next to the presets folder.
 
 Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.config/amazeing/presets`), or
 `%APPDATA%\amazeing\presets` on Windows.
@@ -645,8 +647,8 @@ A number field also reads back what you type in either digits. Each language is 
 
 ## Accessibility
 
-- **Keyboard:** Tab moves through every control in reading order: the menu, the view panel when it is open, the tools,
-  the side panel from top to bottom, the canvas, then the bottom bar; Shift+Tab goes back, and Enter presses the focused control.
+- **Keyboard:** Tab moves through every control in reading order: the top bar, the panels
+  from top to bottom, the canvas, then the bottom bar; Shift+Tab goes back, and Enter presses the focused control.
   A ring in the theme's accent, or its text colour where the accent would show under 3:1, marks the focused control
   while the keyboard moves focus; a click or touch hides it.
 - **Screen readers:** the app speaks through AccessKit. The canvas reads as the maze's shape and size and where its
@@ -663,7 +665,8 @@ A number field also reads back what you type in either digits. Each language is 
 | Scroll or pinch | Zoom |
 | `0` | Fit the maze to the window |
 | `Page Down`, `Page Up` | Show the next floor, the one before, or all (a maze of floors) |
-| `V` | Show or hide the view panel |
+| `B` | Show or hide the settings panel |
+| `V` | Show or hide the view's settings |
 | `S`, `G`, `O`, `W`, `M`, `A`, `E` | Pick a [tool](#tools) |
 | `Shift`+click with Start | Set the goal |
 | Hold `F` / `Shift`+`F` on Solve | Drag the start / goal with the pointer |

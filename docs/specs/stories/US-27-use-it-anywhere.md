@@ -6,7 +6,7 @@ As any user, I want the app in a browser and on a phone, so that I need not inst
 
 - On a phone held upright the maze takes most of the screen: one **Menu**, the tabs and main buttons at the bottom,
   and settings that open over the maze and fold when a run starts. On its side the tabs
-  are in the top bar and a drawer holds the settings.
+  are in the top bar and the settings slide over the maze from the left.
 - On a phone or tablet, buttons and boxes are large enough for my finger, whichever way I hold it.
 - Two fingers pan and pinch; a stroke that turns into a pinch is taken back.
 - With the recorder on, a chip opens the video settings, and Stop and Abort stay on screen while recording.

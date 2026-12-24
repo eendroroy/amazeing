@@ -8,8 +8,11 @@ use crate::gui::{PlayMsg, text};
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Open {
     Nothing,
-    View,
+    /// The tab's settings.
     Settings,
+    View,
+    /// Both, side by side.
+    Both,
 }
 
 /// What moves the pointer.
@@ -23,21 +26,31 @@ enum By {
 /// maze may have. The shares are the ones the layout gives, rounded down; raise them with a change that gives the
 /// maze more.
 type Shown = (f32, f32, By, Open, f32);
-const WINDOWS: [Shown; 17] = [
-    (1440.0, 900.0, By::Mouse, Open::Nothing, 0.771),
-    (1440.0, 900.0, By::Mouse, Open::View, 0.619),
-    (1200.0, 800.0, By::Mouse, Open::Nothing, 0.735),
-    (1200.0, 800.0, By::Mouse, Open::View, 0.554),
-    (1024.0, 768.0, By::Mouse, Open::Nothing, 0.703),
-    (1024.0, 768.0, By::Touch, Open::Nothing, 0.691),
-    (1024.0, 768.0, By::Touch, Open::View, 0.484),
-    (768.0, 1024.0, By::Mouse, Open::Nothing, 0.657),
-    (768.0, 1024.0, By::Touch, Open::Nothing, 0.649),
-    (700.0, 1000.0, By::Mouse, Open::Nothing, 0.63),
-    (700.0, 1000.0, By::Mouse, Open::View, 0.315),
-    (600.0, 900.0, By::Mouse, Open::Nothing, 0.81),
-    (844.0, 390.0, By::Touch, Open::Nothing, 0.564),
-    (568.0, 320.0, By::Touch, Open::Nothing, 0.436),
+const WINDOWS: [Shown; 27] = [
+    (1920.0, 1080.0, By::Mouse, Open::Both, 0.704),
+    (1600.0, 900.0, By::Mouse, Open::Both, 0.649),
+    (1600.0, 900.0, By::Mouse, Open::Nothing, 0.911),
+    (1440.0, 900.0, By::Mouse, Open::Settings, 0.771),
+    (1440.0, 900.0, By::Mouse, Open::View, 0.771),
+    (1200.0, 800.0, By::Mouse, Open::Settings, 0.734),
+    (1200.0, 800.0, By::Mouse, Open::View, 0.734),
+    (1200.0, 800.0, By::Mouse, Open::Nothing, 0.899),
+    (1024.0, 768.0, By::Mouse, Open::Settings, 0.703),
+    (1024.0, 768.0, By::Touch, Open::Settings, 0.691),
+    (1024.0, 768.0, By::Touch, Open::View, 0.689),
+    (1024.0, 768.0, By::Touch, Open::Nothing, 0.88),
+    (768.0, 1024.0, By::Mouse, Open::Settings, 0.657),
+    (768.0, 1024.0, By::Touch, Open::Settings, 0.649),
+    (768.0, 1024.0, By::Touch, Open::Nothing, 0.91),
+    (700.0, 1000.0, By::Mouse, Open::View, 0.63),
+    (700.0, 1000.0, By::Mouse, Open::Nothing, 0.919),
+    (600.0, 900.0, By::Mouse, Open::Nothing, 0.809),
+    (1200.0, 450.0, By::Mouse, Open::Nothing, 0.822),
+    (844.0, 390.0, By::Touch, Open::Nothing, 0.764),
+    (844.0, 390.0, By::Touch, Open::Settings, 0.508),
+    (844.0, 390.0, By::Touch, Open::View, 0.508),
+    (568.0, 320.0, By::Touch, Open::Nothing, 0.712),
+    (568.0, 320.0, By::Touch, Open::Settings, 0.358),
     (390.0, 844.0, By::Touch, Open::Nothing, 0.742),
     (390.0, 844.0, By::Touch, Open::Settings, 0.297),
     (360.0, 640.0, By::Touch, Open::Nothing, 0.66),
@@ -58,13 +71,19 @@ fn everywhere(check: fn(&mut Window_, &mut App, f32) -> Vec<String>) -> Vec<Stri
             let mut app = app();
             assert!(text::set_language(language));
             app.show("map.txt".into(), crate::file::parse_maze(MAP).unwrap());
-            app.style.view_open = open == Open::View;
-            app.style.folded = open != Open::Settings;
             for (tab, name) in
                 [(Tab::Build, "Build"), (Tab::Solve, "Solve"), (Tab::Snake, "Snake"), (Tab::Mouse, "Mouse")]
             {
                 go(&mut app, tab);
-                window.settle(&mut app, 4);
+                window.settle(&mut app, 1);
+                match open {
+                    Open::Nothing => (app.style.folded, app.style.panel_open) = (true, false),
+                    Open::Settings | Open::Both => app.open_page(Page::Tab),
+                    Open::View => app.open_page(Page::View),
+                }
+                app.style.view_open = open == Open::Both;
+                // Long enough for a panel to have slid open or shut.
+                window.settle(&mut app, 6);
                 let found = check(&mut window, &mut app, least);
                 let place = format!("{width} x {height}, {by:?}, {open:?} open, {language}, {name}");
                 wrong.extend(found.into_iter().map(|found| format!("{place}: {found}")));
@@ -82,13 +101,16 @@ fn everywhere(check: fn(&mut Window_, &mut App, f32) -> Vec<String>) -> Vec<Stri
 fn share(window: &Window_, app: &App) -> f32 {
     let mut maze = app.snapshot.area;
     assert!(maze.is_positive() && !app.mouse_waits(), "no maze is shown");
-    if !app.style.folded {
+    if app.style.layout.compact() && app.page_shown().is_some() {
         let sheet = egui::Id::unique("sheet settings");
         let sheet = window
             .ctx
             .memory(|memory| memory.area_rect(sheet))
             .expect("the settings are open");
-        maze.max.y = sheet.top();
+        match app.style.layout {
+            Layout::Low => maze.min.x = sheet.right(),
+            _ => maze.max.y = sheet.top(),
+        }
     }
     maze.area() / (window.size.x * window.size.y)
 }

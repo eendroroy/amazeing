@@ -11,7 +11,7 @@ use crate::gui::{Layout, PlayMsg, text};
 
 /// What goes on while the bar is looked at.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum State {
+pub(super) enum State {
     Idle,
     /// The recorder is on, waiting for a run.
     Armed,
@@ -38,7 +38,7 @@ const STATES: [State; 8] = [
 
 /// A window with the app's own fonts, which tells screen readers what it shows. Its size is a width, a height and
 /// whether fingers touch it.
-fn opened(size: (f32, f32, bool)) -> Window_ {
+pub(super) fn opened(size: (f32, f32, bool)) -> Window_ {
     let window = if size.2 {
         Window_::touched(size.0, size.1)
     } else {
@@ -57,7 +57,7 @@ fn staged(tab: Tab, state: State, size: (f32, f32, bool), language: &str) -> (Wi
 }
 
 /// Puts a new app in this state on `tab`.
-fn stage(window: &mut Window_, tab: Tab, state: State, language: &str) -> App {
+pub(super) fn stage(window: &mut Window_, tab: Tab, state: State, language: &str) -> App {
     let mut app = solved(UnitShape::Triangle);
     assert!(text::set_language(language));
     if tab == Tab::Mouse {

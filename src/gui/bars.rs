@@ -2,6 +2,7 @@
 //! step until it fits the window.
 
 use super::menus::{MENU_GAP, Tool, Window, menu_from};
+use super::pages::Page;
 use super::reasons::DisabledReason;
 use super::text;
 use super::{App, Layout, Tab, look};
@@ -29,12 +30,14 @@ pub(super) enum Fold {
     Tools,
     /// Fit is under More, or in the menu of a window without one.
     Fit,
+    /// So is View.
+    View,
     /// The tabs are behind one button, and the menus under More.
     Tabs,
 }
 
 impl Fold {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::Nothing,
         Self::Drawing,
         Self::Code,
@@ -42,6 +45,7 @@ impl Fold {
         Self::Icons,
         Self::Tools,
         Self::Fit,
+        Self::View,
         Self::Tabs,
     ];
 }
@@ -49,6 +53,8 @@ impl Fold {
 /// A part of the bar, in the order the Tab key takes them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Item {
+    /// Opens and closes the settings.
+    Panel,
     File,
     Edit,
     /// File and Edit in one, and in an upright window whatever has no button of its own.
@@ -65,19 +71,22 @@ enum Item {
 /// The bar's parts at the left end, where they stay put from tab to tab, and those at the right.
 fn items(fold: Fold, upright: bool) -> (Vec<Item>, Vec<Item>) {
     let shown = |item: &Item| match item {
+        // An upright window has a button for them in its sheet.
+        Item::Panel => !upright,
         Item::File | Item::Edit => !upright && fold < Fold::Menus,
         Item::Menu => upright || (Fold::Menus..Fold::Tabs).contains(&fold),
         Item::Name => !upright && fold < Fold::Icons,
         Item::Code => !upright && fold < Fold::Code,
         Item::Fit => fold < Fold::Fit,
+        Item::View => !upright && fold < Fold::View,
         // An upright window has the tabs, and View as one of them, in its sheet, and one menu for the rest.
-        Item::Tabs | Item::View | Item::More => !upright,
+        Item::Tabs | Item::More => !upright,
         Item::Tools => true,
     };
-    let left = [Item::File, Item::Edit, Item::Menu, Item::Name, Item::Tabs];
+    let left = [Item::Panel, Item::File, Item::Edit, Item::Menu, Item::Name, Item::Tabs];
     let right = [Item::Tools, Item::Code, Item::View, Item::Fit, Item::More];
-    let keep = |all: [Item; 5]| all.into_iter().filter(shown).collect();
-    (keep(left), keep(right))
+    let keep = |all: &[Item]| all.iter().filter(|item| shown(item)).copied().collect();
+    (keep(&left), keep(&right))
 }
 
 /// The least and the most room the maze's name gets, in points. It has a place of its own width, so that the tabs do
@@ -217,6 +226,7 @@ impl App {
         let icon = look::icon_button_size(ui).x;
         let or_icon = |name: &str| if fold < Fold::Icons { button_width(ui, name) } else { icon };
         match item {
+            Item::Panel | Item::More => icon,
             Item::File => button_width(ui, text::menu_file()),
             Item::Edit => button_width(ui, text::menu_edit()),
             Item::Menu => or_icon(text::menu()),
@@ -231,7 +241,6 @@ impl App {
             Item::Code => button_width(ui, text::maze_code()),
             Item::View => or_icon(text::menu_view()),
             Item::Fit => or_icon(text::fit()),
-            Item::More => icon,
         }
     }
 
@@ -241,6 +250,7 @@ impl App {
             .max_rect(rect)
             .layout(egui::Layout::left_to_right(egui::Align::Center));
         ui.scope_builder(place, |ui| match item {
+            Item::Panel => self.panel_button(ui),
             Item::File => {
                 let button = bar_button(ui, &self.style.scheme, text::menu_file(), false, true);
                 menu_from(&button, |ui| self.file_menu(ui));
@@ -296,6 +306,15 @@ impl App {
         name.on_hover_text(path.map_or(whole.clone(), |path| format!("{whole}\n{path}")));
     }
 
+    fn panel_button(&mut self, ui: &mut egui::Ui) {
+        let (locked, open) = (self.view_locked(), self.page_shown().is_some());
+        let panel = bar_icon(ui, &self.style.scheme, (look::Icon::Panel, text::settings()), open, !locked);
+        let panel = panel.on_disabled_reason(text::locked_recording());
+        if panel.on_hover_text(text::settings_hint()).clicked() {
+            self.toggle_panel();
+        }
+    }
+
     fn view_button(&mut self, ui: &mut egui::Ui, fold: Fold) {
         let locked = self.view_locked();
         let (scheme, shown, name) = (&self.style.scheme, self.view_shown(), text::menu_view());
@@ -343,11 +362,7 @@ impl App {
         ui.menu_button(text::menu_file(), |ui| self.file_menu(ui));
         ui.menu_button(text::menu_edit(), |ui| self.edit_menu(ui));
         if upright {
-            let locked = self.view_locked();
-            let view = ui.add_enabled(!locked, egui::Button::selectable(self.view_shown(), text::view_settings()));
-            if view.on_disabled_reason(text::locked_recording()).clicked() {
-                self.toggle_view();
-            }
+            self.view_in_menu(ui);
             self.rest_of_menu(ui, fold);
         }
     }
@@ -360,7 +375,18 @@ impl App {
         if fold >= Fold::Code && ui.button(text::maze_code_menu()).clicked() {
             self.open_code();
         }
+        if fold >= Fold::View {
+            self.view_in_menu(ui);
+        }
         self.rest_of_menu(ui, fold);
+    }
+
+    fn view_in_menu(&mut self, ui: &mut egui::Ui) {
+        let locked = self.view_locked();
+        let view = ui.add_enabled(!locked, egui::Button::selectable(self.view_shown(), text::view_settings()));
+        if view.on_disabled_reason(text::locked_recording()).clicked() {
+            self.toggle_view();
+        }
     }
 
     fn rest_of_menu(&mut self, ui: &mut egui::Ui, fold: Fold) {
@@ -415,9 +441,8 @@ impl App {
     }
 
     /// Goes to a tab and shows its settings.
-    fn choose_tab(&mut self, tab: Tab) {
-        self.style.sheet_video = false;
-        self.style.sheet_view = false;
+    pub(super) fn choose_tab(&mut self, tab: Tab) {
+        self.style.page = Page::Tab;
         if tab != self.tab {
             self.tab = tab;
             self.enter_tab();
@@ -432,7 +457,7 @@ impl App {
             names.push(text::tab_view());
         }
         let chosen = match Tab::ALL.iter().position(|tab| *tab == self.tab) {
-            _ if view && self.style.sheet_view => Tab::ALL.len(),
+            _ if view && self.view_shown() => Tab::ALL.len(),
             at => at.unwrap_or(0),
         };
         let Some(index) = look::segmented_or(ui, &self.style.scheme, &names, chosen, &self.tab_refusals()) else {
@@ -442,10 +467,10 @@ impl App {
             self.choose_tab(*tab);
             return;
         }
-        self.style.sheet_video = false;
-        self.style.sheet_view = true;
         // Nothing opens over the maze while it is recorded.
-        self.style.folded = self.style.folded && self.view_locked();
+        if !self.view_locked() {
+            self.open_page(Page::View);
+        }
     }
 
     /// The tabs folded: the open one, on a button that lists them all.

@@ -42,18 +42,9 @@ impl Canvas {
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let described = self.describe(&options.pins);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &described));
-        // No room at all unless a video is being framed.
-        let focus = self.scene(area).focus();
-        let mut fitted = match options.margin {
-            Some(margin) => Viewport::fit_with_margin(focus.size(), area.size(), margin),
-            None => Viewport::fit(focus.size(), area.size()),
-        };
-        fitted.offset -= focus.min.to_vec2() * fitted.scale;
-        if self.follow_fit {
-            self.view = fitted;
-        }
+        let fitted = self.lay_out(area, options.margin);
 
-        let (touching, swiped) = self.navigate(ui, &response, area, fitted.scale, options);
+        let (touching, swiped) = self.navigate(ui, &response, area, fitted, options);
         self.density = ui.ctx().pixels_per_point();
         self.detail = Some(Detail::of(self.cell_size * self.view.scale * self.density, self.detail));
         let pointer = response.hover_pos();

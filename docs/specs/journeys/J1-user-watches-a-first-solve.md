@@ -4,7 +4,7 @@
 
 | Step | User does | The app does | User feels |
 |---|---|---|---|
-| 1 | Opens the app. | Shows Build with a blank grid. The view panel stays closed, so the maze has room. | Curious |
+| 1 | Opens the app. | Shows Build with a blank grid. The settings panel is open beside it, and `B` closes it. | Curious |
 | 2 | Clicks **Generate**. | Makes a maze at once, growing from the middle, and picks a far goal. | Pleased |
 | 3 | Switches to the **Solve** tab, picks `bfs` and presses **Solve**. | Shows the route at once. | Interested |
 | 4 | Presses **Watch**. | Plays the search step by step. | Engaged |

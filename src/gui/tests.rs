@@ -59,7 +59,7 @@ fn draw(app: &mut App) {
             app.tool_strip(ui, f32::INFINITY);
             app.sheet(ui);
             app.windows(ui.ctx());
-            app.side_panel(ui);
+            app.settings_page(ui);
             app.playback(ui, playback::Buttons::All);
             app.status_row(ui, Some((0, 0)), None, None);
             app.shortcuts(ui);
@@ -600,26 +600,37 @@ fn the_status_row_drops_pieces_rather_than_overflow() {
 }
 
 #[test]
-fn no_view_section_makes_the_view_panel_wider() {
+fn no_view_section_makes_the_side_panel_wider() {
     // The panel's width less its margins.
-    const CONTENT_WIDTH: f32 = view_panel::VIEW_WIDTH - 16.0;
+    const CONTENT_WIDTH: f32 = SIDE_WIDTH - 16.0;
     let mut app = app();
     app.show(PathBuf::from("w.maze"), Maze::new(crate::maze::UnitShape::Square, 5, 5, OPEN));
     app.style.thin_walls = true;
-    for themes_open in [true, false] {
-        app.style.themes_open = themes_open;
-        let mut width = 0.0;
-        egui::__run_test_ui(|ui| {
-            look::dress(ui.ctx(), &app.style.scheme, false);
-            ui.set_style(ui.ctx().global_style());
-            let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(CONTENT_WIDTH, 2000.0));
-            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
-                app.view_sections(ui);
-                width = ui.min_rect().width();
-            });
-        });
-        assert!(width <= CONTENT_WIDTH + 0.5, "Theme open {themes_open}: {width} wide");
+    app.style.page = pages::Page::View;
+    for (language, touch) in text::languages().into_iter().flat_map(|(id, _)| [(id, false), (id, true)]) {
+        text::set_language(language);
+        let ctx = egui::Context::default();
+        set_fonts(&ctx);
+        for themes_open in [true, false] {
+            app.style.themes_open = themes_open;
+            let mut width = 0.0;
+            for _ in 0..2 {
+                let mut shown = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    look::dress(ui.ctx(), &app.style.scheme, touch);
+                    ui.set_style(ui.ctx().global_style());
+                    let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(CONTENT_WIDTH, 2000.0));
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                        app.settings_page(ui);
+                        width = ui.min_rect().width();
+                    });
+                });
+                shown.textures_delta.clear();
+            }
+            let place = format!("{language}, touch {touch}, Theme open {themes_open}");
+            assert!(width <= CONTENT_WIDTH + 0.5, "{place}: {width} wide");
+        }
     }
+    text::set_language("English");
 }
 
 #[test]
@@ -650,7 +661,7 @@ fn no_tab_makes_the_side_panel_wider() {
                 ui.set_style(ui.ctx().global_style());
                 let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(CONTENT_WIDTH, 2000.0));
                 ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
-                    app.side_panel(ui);
+                    app.settings_page(ui);
                     width = ui.min_rect().width();
                 });
             });
