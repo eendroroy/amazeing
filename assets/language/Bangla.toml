@@ -91,6 +91,7 @@ could_not_encode_settings = "সেটিংস এনকোড করা যা
 # The maze's shape and size.
 status_size = "{shape} {rows} x {cols}"
 status_size_hint = "গ্রিডের আকৃতি, সারি ও কলাম"
+status_size_word = "মাপ"
 status_seed = "সিড"
 status_seed_hint = "যে সিড এই গোলকধাঁধা বানিয়েছে"
 status_difficulty = "কাঠিন্য"
@@ -102,8 +103,10 @@ status_loops_hint = "স্বাধীন লুপ: একটি গাছে�
 # A solver's place in a race.
 status_place = "{place}. {solver}"
 status_places_hint = "সমাধানকারীরা কে কোথায় শেষ করেছে"
+status_places_word = "স্থান"
 status_step = "ধাপ"
 status_step_hint = "দেখা চলায় নেওয়া ধাপ"
+status_watched_word = "চলার সময়"
 status_landmark = "নিশানা"
 status_landmark_hint = "খোঁজার আগে নিশানা বাছা হচ্ছে, আর প্রতিটি থেকে গোলকধাঁধা মাপা হচ্ছে"
 status_no_route = "নেই"
@@ -116,6 +119,7 @@ status_cost_hint = "পথটির খরচ, আর সবচেয়ে স�
 # How long one solve takes, in milliseconds.
 status_ms = "{ms} মি.সে."
 status_time_hint = "একবার সমাধানে কত সময় লাগে"
+status_time_word = "সময়"
 status_cell = "ঘর"
 status_cell_hint = "পয়েন্টারের নিচের ঘর, সারি,কলাম হিসেবে"
 # Mud under the pointer, with what entering it costs.
@@ -126,13 +130,17 @@ status_open = "খোলা"
 status_wall = "দেয়াল"
 status_outside = "বাইরে"
 status_kind_hint = "ঘরটি কী; কাদা ও পানি পার হতে বেশি খরচ"
+status_kind_word = "ধরন"
 status_start_word = "শুরু"
 # A start after the first, counted from one.
 status_start = "শুরু {number}"
 status_goal = "লক্ষ্য"
 status_end_hint = "এই ঘরে বেছে নেওয়া প্রান্ত"
+status_end_word = "প্রান্ত"
 status_along_hint = "পথ ধরে ঘরটি কতদূর"
 status_zoom_hint = "জুম"
+status_zoom_word = "জুম"
+status_all = "সব পরিসংখ্যান"
 
 # Files and exports
 filter_maze = "গোলকধাঁধা"
@@ -185,7 +193,6 @@ print_missed = "চাওয়া কাঠিন্যের কাছাক�
 
 # Window
 speed_hint = "প্রতি সেকেন্ডে ধাপ"
-speed = "ধাপ প্রতি সেকেন্ডে"
 save_before_drop = "আরেকটি ছাড়ার আগে বর্তমান গোলকধাঁধা সংরক্ষণ করুন।"
 # A maze file that would not read.
 invalid_maze_file = "অবৈধ গোলকধাঁধা ফাইল '{path}': {error}"
@@ -239,6 +246,7 @@ snake_start_hint = "সাপ চালু করুন; রেকর্ড চ�
 snake_stop = "থামুন"
 snake_stop_hint = "খাবার থামান; সাপ বাকিটা খায়, তারপর রেকর্ড চালু থাকলে ভিডিও শেষ হয়"
 hint_snake = "খাবার রাখতে একটি ঘরে ক্লিক করুন। F এলোমেলো একটি রাখে, Esc সরিয়ে দেয়।"
+hint_snake_narrow = "খাবার রাখতে একটি ঘর ছুঁয়ে দিন।"
 snake_random = "এলোমেলো খাবার"
 snake_random_hint = "সাপ পৌঁছাতে পারে এমন এলোমেলো ঘরে খাবার রাখুন (F)"
 snake_auto = "খাবার রাখতে থাকুন"
@@ -342,7 +350,7 @@ quality_high = "উচ্চ"
 frame_area = "এলাকা"
 area_canvas = "ক্যানভাস"
 area_maze = "গোলকধাঁধা"
-record = "    রেকর্ড"
+record = "রেকর্ড"
 encoder_stopped = "ভিডিও এনকোডার থেমে গেছে"
 nothing_recorded = "কিছুই রেকর্ড হয়নি"
 video_bad_size = "ভিডিও {width}×{height} হতে পারে না"

@@ -92,6 +92,7 @@ could_not_encode_settings = "সেটিংস এনকোড করা গে
 # The maze's shape and size.
 status_size = "{shape} {rows} x {cols}"
 status_size_hint = "গ্রিডর গড়ন, সারি আর কলাম"
+status_size_word = "মাপ"
 status_seed = "সিড"
 status_seed_hint = "যে সিডে ই গোলকধাঁধা বানাইছে"
 status_difficulty = "কঠিন"
@@ -103,8 +104,10 @@ status_loops_hint = "আলাদা লুপ: একটা গাছো যত
 # A solver's place in a race.
 status_place = "{place}. {solver}"
 status_places_hint = "কোন সমাধানকারী কত নম্বরো হেষ করছে"
+status_places_word = "নম্বর"
 status_step = "ধাপ"
 status_step_hint = "দেখা চলাত কয় ধাপ গেছে"
+status_watched_word = "চলার টাইম"
 status_landmark = "নিশানা"
 status_landmark_hint = "বিসরানির আগে নিশানা বাছা অর, আর হর একটা থাকি গোলকধাঁধা মাপা অর"
 status_no_route = "নাই"
@@ -117,6 +120,7 @@ status_cost_hint = "ফথটার খরচ, আর হকলর চাইত�
 # How long one solve takes, in milliseconds.
 status_ms = "{ms} মি.সে."
 status_time_hint = "একবার সমাধান করতে কতো টাইম লাগে"
+status_time_word = "টাইম"
 status_cell = "ঘর"
 status_cell_hint = "পয়েন্টারর তলর ঘর, সারি,কলাম"
 # Mud under the pointer, with what entering it costs.
@@ -127,13 +131,17 @@ status_open = "খোলা"
 status_wall = "দেওয়াল"
 status_outside = "বাইরে"
 status_kind_hint = "ঘরটা কিতা; ফেক আর ফানি ফার অইতে খরচ বেশি"
+status_kind_word = "ধরন"
 status_start_word = "হুরু"
 # A start after the first, counted from one.
 status_start = "হুরু {number}"
 status_goal = "লক্ষ্য"
 status_end_hint = "ই ঘরো বাছিয়া লওয়া মাথা"
+status_end_word = "মাথা"
 status_along_hint = "ফথ ধরি ঘরটা কতদূর"
 status_zoom_hint = "জুম"
+status_zoom_word = "জুম"
+status_all = "হকল হিসাব"
 
 # Files and exports
 filter_maze = "গোলকধাঁধা"
@@ -186,7 +194,6 @@ print_missed = "চাওয়া কঠিনর কাছাকাছি, ঠ
 
 # Window
 speed_hint = "সেকেন্ডো কয় ধাপ"
-speed = "ধাপ/সেকেন্ড"
 save_before_drop = "আরেকটা ছাড়ার আগে ই গোলকধাঁধা সেভ করইন।"
 # A maze file that would not read.
 invalid_maze_file = "গোলকধাঁধার ফাইল '{path}' গড়বড়: {error}"
@@ -240,6 +247,7 @@ snake_start_hint = "হাপ ছাড়ি দেইন; রেকর্ড �
 snake_stop = "থামাইন"
 snake_stop_hint = "খানি দেওয়া থামাইন; হাপ বাকিটা খাইলায়, বাদে রেকর্ড চালু থাকলে ভিডিও হেষ অয়"
 hint_snake = "খানি রাখার লাগি একটা ঘরো ক্লিক করইন। F এলোমেলো একটা রাখে, Esc হরাই দেয়।"
+hint_snake_narrow = "খানি রাখার লাগি একটা ঘর ছুঁই দেইন।"
 snake_random = "এলোমেলো খানি"
 snake_random_hint = "হাপ যাইতে ফারে এমন এলোমেলো ঘরো খানি রাখইন (F)"
 snake_auto = "খানি রাখি যাইন"
@@ -343,7 +351,7 @@ quality_high = "বেশি"
 frame_area = "জাগা"
 area_canvas = "ক্যানভাস"
 area_maze = "গোলকধাঁধা"
-record = "    রেকর্ড"
+record = "রেকর্ড"
 encoder_stopped = "ভিডিও এনকোডার থামি গেছে"
 nothing_recorded = "কুনতা রেকর্ড অইছে না"
 video_bad_size = "ভিডিও {width}×{height} অইতে পারে না"

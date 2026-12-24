@@ -86,14 +86,9 @@ impl App {
         self.actions_folding(ui);
     }
 
-    /// The side panel as a drawer at the side of a phone on its side: the settings, which scroll, and the main
-    /// buttons at its foot.
+    /// The side panel as a drawer at the side of a phone on its side: the settings, which scroll.
     pub(super) fn drawer(&mut self, ui: &mut egui::Ui) {
         ui.spacing_mut().slider_width = 80.0;
-        egui::Panel::bottom("drawer actions").show_separator_line(false).show(ui, |ui| {
-            ui.add_space(4.0);
-            self.tab_actions(ui);
-        });
         self.settings_area(ui, Self::phone_settings);
     }
 
@@ -157,7 +152,7 @@ impl App {
             app.session.as_ref().is_some_and(|s| s.is_running()) || app.race.is_some() || app.mouse_started()
         };
         let before = running(self);
-        self.tab_actions(ui);
+        self.tab_actions(ui, look::action_height(ui));
         if running(self) && !before {
             self.style.folded = true;
         }
@@ -202,12 +197,12 @@ impl App {
             });
     }
 
-    pub(super) fn tab_actions(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn tab_actions(&mut self, ui: &mut egui::Ui, height: f32) {
         match self.tab {
-            Tab::Build => self.build_actions(ui),
-            Tab::Solve => self.solve_actions(ui),
-            Tab::Snake => self.snake_actions(ui, look::action_height(ui)),
-            Tab::Mouse => self.mouse_actions(ui, look::action_height(ui)),
+            Tab::Build => self.build_actions(ui, height),
+            Tab::Solve => self.solve_actions(ui, height),
+            Tab::Snake => self.snake_actions(ui, height),
+            Tab::Mouse => self.mouse_actions(ui, height),
         }
     }
 
@@ -515,14 +510,13 @@ impl App {
         }
     }
 
-    fn build_actions(&mut self, ui: &mut egui::Ui) {
+    fn build_actions(&mut self, ui: &mut egui::Ui, height: f32) {
         let ready = self.build_refusal().is_none();
         let locked = self.build_watched();
         let mut msgs = vec![];
         ui.horizontal(|ui| {
             let scheme = &self.style.scheme;
             let watch_width = 88.0;
-            let height = look::action_height(ui);
             let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
             let generate = look::button(ui, scheme, strong(text::generate()), true, ready, egui::vec2(wide, height));
             let generate = if locked { generate.on_disabled_reason(text::locked()) } else { generate };
@@ -732,9 +726,9 @@ impl App {
         about_maze(ui, stats, solution);
     }
 
-    fn solve_actions(&mut self, ui: &mut egui::Ui) {
+    fn solve_actions(&mut self, ui: &mut egui::Ui, height: f32) {
         if self.game.is_some() {
-            self.play_actions(ui, look::action_height(ui));
+            self.play_actions(ui, height);
             return;
         }
         let ready = self
@@ -746,7 +740,7 @@ impl App {
         ui.horizontal(|ui| {
             let scheme = self.style.scheme.clone();
             let names = [text::solve(), text::watch(), text::play()];
-            let [first, second, third] = look::button_row(ui, names, look::action_height(ui));
+            let [first, second, third] = look::button_row(ui, names, height);
             let button = look::button(ui, &scheme, strong(text::solve()), true, ready, first);
             solve = button
                 .on_hover_text(text::solve_hint())

@@ -98,28 +98,14 @@ pub(in crate::gui) fn draw_border(ctx: &egui::Context, area: Rect, colour: Color
 }
 
 /// The record button: a red dot, pulsing while recording, in a toggle.
-/// A `compact` button is the dot alone, for a narrow window.
-pub(in crate::gui) fn record_button(
-    ui: &mut egui::Ui,
-    on: bool,
-    recording: bool,
-    enabled: bool,
-    compact: bool,
-) -> egui::Response {
-    let response = if compact {
-        // As wide as the other icons, the dot in its middle.
-        let size = crate::gui::look::icon_button_size(ui);
-        let button = egui::Button::new("").selected(on).min_size(size);
-        ui.add_enabled(enabled, button)
-    } else {
-        ui.add_enabled(enabled, egui::Button::new(text::record()).selected(on))
-    };
+pub(in crate::gui) fn record_button(ui: &mut egui::Ui, on: bool, recording: bool, enabled: bool) -> egui::Response {
+    let button = egui::Button::new("")
+        .selected(on)
+        .min_size(crate::gui::look::icon_button_size(ui));
+    let response = ui.add_enabled(enabled, button);
+    let name = text::record();
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, on, name));
     let red = Color32::from_rgb(0xe0, 0x30, 0x30);
-    let centre = if compact {
-        response.rect.center()
-    } else {
-        response.rect.left_center() + egui::vec2(12.0, 0.0)
-    };
     let (radius, colour) = if recording {
         let time = ui.input(|i| i.time);
         let beat = ((time % PULSE_SECONDS) / PULSE_SECONDS) as f32;
@@ -131,19 +117,34 @@ pub(in crate::gui) fn record_button(
     } else {
         (4.0, ui.visuals().weak_text_color())
     };
-    ui.painter().circle_filled(centre, radius, colour);
+    ui.painter().circle_filled(response.rect.center(), radius, colour);
     response
 }
 
-/// A small square or cross drawn before a button's label, since the desktop font has neither.
-pub(in crate::gui) fn icon_button(ui: &mut egui::Ui, label: &str, cross: bool) -> egui::Response {
-    let response = ui.button(format!("    {label}"));
-    let centre_only = label.is_empty();
-    let colour = ui.visuals().text_color();
-    let centre = if centre_only {
-        response.rect.center()
+/// The room before a button's label for the symbol drawn there.
+fn after_symbol(label: &str) -> String {
+    format!("    {label}")
+}
+
+/// How wide [`icon_button`] is with its label.
+pub(in crate::gui) fn icon_button_width(ui: &egui::Ui, label: &str) -> f32 {
+    crate::gui::look::text_width(ui, &after_symbol(label)) + 2.0 * ui.spacing().button_padding.x
+}
+
+/// A small square or cross drawn before a button's label, since the desktop font has neither, or without `named` on
+/// its own.
+pub(in crate::gui) fn icon_button(ui: &mut egui::Ui, label: &str, cross: bool, named: bool) -> egui::Response {
+    let response = if named {
+        ui.button(after_symbol(label))
     } else {
+        ui.add(egui::Button::new("").min_size(crate::gui::look::icon_button_size(ui)))
+    };
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
+    let colour = ui.visuals().text_color();
+    let centre = if named {
         response.rect.left_center() + egui::vec2(12.0, 0.0)
+    } else {
+        response.rect.center()
     };
     let half = 4.0;
     if cross {

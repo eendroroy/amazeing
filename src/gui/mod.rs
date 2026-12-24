@@ -2,6 +2,7 @@
 
 mod app_icon;
 mod bars;
+mod bottom;
 pub(crate) mod canvas;
 mod capture;
 mod changing;
@@ -321,8 +322,9 @@ struct Style {
     touch: bool,
     /// The drawing tool a phone's tool row shows while an end is picked instead.
     paint: menus::Tool,
-    /// The hint a phone's status row shows, and when it last changed.
-    hint: (String, f64),
+    /// The hint and the run's message, which the status shows for a while when they change.
+    hint: status::Fresh,
+    message: status::Fresh,
     /// Whether the window was too narrow for side panels at the last frame.
     narrow: bool,
 }
@@ -436,7 +438,8 @@ impl Style {
             layout: Layout::Desktop,
             touch: coarse_pointer(),
             paint: menus::Tool::Wall,
-            hint: (String::new(), f64::NEG_INFINITY),
+            hint: status::Fresh::default(),
+            message: status::Fresh::default(),
             narrow: false,
         }
     }

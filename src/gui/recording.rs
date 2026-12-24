@@ -9,7 +9,7 @@ use eframe::egui::{self, Rect};
 
 impl App {
     /// Whether a run or a race is going.
-    fn run_going(&self) -> bool {
+    pub(super) fn run_going(&self) -> bool {
         self.race.as_ref().is_some_and(|race| race.is_running())
             || self.session.as_ref().is_some_and(Session::is_running)
             || self.walker_started()
@@ -221,14 +221,13 @@ impl App {
         }
     }
 
-    /// The record toggle, and while recording the Stop and Abort buttons and the time recorded.
-    pub(super) fn recorder_controls(&mut self, ui: &mut egui::Ui) {
-        let phase = self.recorder.phase();
+    /// The record toggle, and while recording the Stop and Abort buttons, as symbols alone without `names`, and the
+    /// time recorded. As wide as [`Self::recorder_width`] says.
+    pub(super) fn recorder_controls(&mut self, ui: &mut egui::Ui, names: bool) {
         let recording = self.recorder.is_recording();
         let enabled = self.session.is_some() && !self.recorder.is_busy();
-        let compact = self.style.layout.compact();
-        let button = recorder::record_button(ui, self.recorder.on, recording, enabled, compact);
-        let tip = if self.recorder.on && compact {
+        let button = recorder::record_button(ui, self.recorder.on, recording, enabled);
+        let tip = if self.recorder.on && self.style.layout.compact() {
             text::recorder_on_compact()
         } else if self.recorder.on {
             text::recorder_on()
@@ -247,9 +246,7 @@ impl App {
             self.style.sheet_video = false;
         }
         // A phone's video settings open from a chip naming the size and frame.
-        if compact && self.recorder.on && !recording && phase != Phase::Finishing {
-            let settings = &self.recorder.settings;
-            let name = format!("{} · {}", settings.resolution.label(), settings.shape.label());
+        if let Some(name) = self.video_chip() {
             let chip = egui::Button::selectable(self.video_page_shown(), name);
             let chip = ui.add_enabled(!self.recorder.is_busy(), chip);
             if chip.on_hover_text(text::video_settings()).clicked() {
@@ -257,28 +254,63 @@ impl App {
             }
         }
         if recording {
-            if recorder::icon_button(ui, text::recording_stop(), false)
+            if recorder::icon_button(ui, text::recording_stop(), false, names)
                 .on_hover_text(text::recording_stop_hint())
                 .clicked()
             {
                 self.stop_recording();
             }
-            if recorder::icon_button(ui, text::recording_abort(), true)
+            if recorder::icon_button(ui, text::recording_abort(), true, names)
                 .on_hover_text(text::recording_abort_hint())
                 .clicked()
             {
                 self.abort_recording();
             }
-            match phase {
-                Phase::LeadIn(left) => ui.label(text::starting_in(left.ceil() as u32)),
-                _ => ui.label(text::recording_for(&super::status::clock(self.recorder.clock() as f32))),
-            };
-        } else if phase == Phase::Finishing {
-            ui.label(text::finishing_video());
         }
-        if !compact {
-            ui.separator();
+        if let Some(says) = self.recorder_says(self.recorder.phase()) {
+            ui.label(says);
         }
+    }
+
+    /// The name of a phone's button for the video's settings, while it shows.
+    fn video_chip(&self) -> Option<String> {
+        let shown = self.style.layout.compact() && self.recorder.on && !self.recorder.is_busy();
+        let settings = &self.recorder.settings;
+        shown.then(|| format!("{} · {}", settings.resolution.label(), settings.shape.label()))
+    }
+
+    /// What the recorder says after its buttons.
+    fn recorder_says(&self, phase: Phase) -> Option<String> {
+        match phase {
+            Phase::Idle => None,
+            Phase::LeadIn(left) => Some(text::starting_in(left.ceil() as u32)),
+            Phase::Recording | Phase::Tail(_) => {
+                Some(text::recording_for(&super::status::clock(self.recorder.clock() as f32)))
+            }
+            Phase::Finishing => Some(text::finishing_video().to_owned()),
+        }
+    }
+
+    /// How wide the recorder's part of the bar is. It stays the same from the lead-in to the end of a recording.
+    pub(super) fn recorder_width(&self, ui: &egui::Ui, names: bool) -> f32 {
+        let (icon, gap) = (super::look::icon_button_size(ui).x, super::bottom::BUTTON_GAP);
+        let mut width = icon;
+        if let Some(name) = self.video_chip() {
+            width += gap + super::look::text_width(ui, &name) + 2.0 * ui.spacing().button_padding.x;
+        }
+        if self.recorder.is_recording() {
+            for name in [text::recording_stop(), text::recording_abort()] {
+                width += gap + if names { recorder::icon_button_width(ui, name) } else { icon };
+            }
+            // Digits differ a little in width, so the time is measured as noughts.
+            let noughts = if self.recorder.clock() < 600.0 { 0.0 } else { 600.0 };
+            let longest = (self.recorder.settings.lead_in.ceil() as u32).max(1);
+            let says = [text::starting_in(longest), text::recording_for(&super::status::clock(noughts))];
+            width += gap + says.iter().map(|says| super::look::text_width(ui, says)).fold(0.0, f32::max);
+        } else if let Some(says) = self.recorder_says(self.recorder.phase()) {
+            width += gap + super::look::text_width(ui, &says);
+        }
+        width
     }
 
     /// Asks before throwing a recording away from the keyboard.

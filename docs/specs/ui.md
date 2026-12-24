@@ -54,8 +54,7 @@ depend on it: see [UI-T4](#73-touch).
 │ video (when  │                                                │  heatmap)    │
 │ recorder on) │                                                │              │
 ├──────────────┴────────────────────────────────────────────────┴──────────────┤
-│ [Generate][Watch] │ ● Record  Pause  Back  Step      Reset  ──●── 100 …  hint │  playback row
-│                   │ hexagon 43 × 59 · seed … · steps …          12,4 · 31%   │  status row
+│ [Generate][Watch] │ ⏸ ⏮ ⏭ ⟲ ──●── 100 │ Hexagon 43 × 59 · … +3   12,4 31% │ ●│  bottom bar
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -65,8 +64,9 @@ depend on it: see [UI-T4](#73-touch).
 | UI-D2 | Where the bar lacks room it folds one step at a time, in this order, until everything fits: the name shortens; the drawing tools fold behind one ▼ button; Maze code moves to More; File and Edit become one **Menu**; Menu, View and Fit become icons, and the name moves into Menu; Start and Goal join the ▼; Fit moves to More; the tabs become one button that lists them, and Menu joins More. The step is the same on every tab, so only the tools change from tab to tab. On Snake the food buttons stand in the tools' place ([5.2a](#52a-snake-tab)); on Mouse it is empty. |
 | UI-D3 | Side panel at the left, 220 wide to start, resizable by dragging its edge except while recording. It scrolls; the video settings, when the recorder is on, sit at its foot outside the scroll. |
 | UI-D4 | View panel at the right, under the top bar, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |
-| UI-D5 | Bottom bar from the window's left edge: the tab's main buttons in a column at the left, a separator, then the playback row over the status row. |
+| UI-D5 | One bottom bar across the window under every panel, as tall as the top bar whatever it holds: the tab's main buttons, 204 wide together on every tab, playback, the status, then the recorder at the right end, with a hairline between each two. |
 | UI-D6 | The canvas takes everything left. |
+| UI-D7 | Where the bar lacks room the status gives way first, down to 170 wide, or 120 while recording. After that, one step at a time: the speed slider shortens from 100 to 60; Stop and Abort of a recording keep only their symbols; the slider loses its value; the main buttons and playback share one place. That place holds playback during a run, and otherwise the main buttons with **Reset**. Last, the slider goes. |
 
 ### 2.3 Portrait (phone upright)
 
@@ -95,7 +95,7 @@ depend on it: see [UI-T4](#73-touch).
 | UI-M1 | Top bar: **Menu**, the tools and **Fit**, at the height and in the folding order of [UI-D1 and UI-D2](#22-desktop). Menu holds the title, File, Edit, View settings, Shortcuts and Language, and Fit once it folds. |
 | UI-M2 | Folded drawing tools show the one in hand, or the last used, beside a painted ▼ button listing the others in a pop-up. |
 | UI-M3 | Playback row is one line, exactly as tall as a control whatever it holds ([UI-R4](#9-recording)). Icons are painted; the speed slider takes the rest of the width, showing its value only when at least 124 points are left. |
-| UI-M4 | Status row shows a new hint for 4 seconds, or a run's message, before the usual pieces return. |
+| UI-M4 | The status has a row of its own, 24 tall; a tap counts from 4 above it to 8 below. |
 | UI-M5 | Sheet at the bottom: Build / Solve / Snake / Mouse / View tabs and a **Settings** toggle, then the tab's main buttons. The toggle takes the room it needs first and the tabs share the rest, so none covers it at 360 wide. |
 | UI-M6 | Settings start folded. Open, they float over the lower 60% of the canvas with a 60-alpha black veil over the rest; the canvas does not shrink. A tap or drag on the veil folds them. Starting a run, the snake or the mouse folds them. |
 | UI-M7 | With the canvas folded open, it fills at least 60% of the screen's height at 375 × 812. |
@@ -109,18 +109,18 @@ depend on it: see [UI-T4](#73-touch).
 ├────────────────┬─────────────────────────────────────────────┤
 │ settings       │                                             │
 │ (scroll)       │                 canvas                      │
-│                ├─────────────────────────────────────────────┤
-│ [Generate]     │ ● ⏸ ⏮ ⏭ ⟲ ──●── 100                         │
-│ [Watch]        │ hexagon 23 × 47                         31% │
-└────────────────┴─────────────────────────────────────────────┘
+│                │                                             │
+├────────────────┴─────────────────────────────────────────────┤
+│ [Generate][Watch] │ ⏸ ⏮ ⏭ ⟲ ──●── │ Hexagon 23 × 47 … +4 │ ● │  bottom bar
+└──────────────────────────────────────────────────────────────┘
 ```
 
 | ID | Rule |
 |---|---|
 | UI-S1 | The top bar is Desktop's, tabs and View included, and folds the same way. |
-| UI-S2 | A drawer at the left, 220 wide, not resizable: the open tab's settings, or the view panel's sections while **View** is pressed, scrolling, with the main buttons at its foot. |
+| UI-S2 | A drawer at the left, 220 wide, not resizable: the open tab's settings, or the view panel's sections while **View** is pressed, scrolling. |
 | UI-S3 | The drawer stays while recording; hiding it would resize the recorded frame. |
-| UI-S4 | Playback and status rows sit under the canvas, as in Portrait. |
+| UI-S4 | The bottom bar is Desktop's, and gives way the same way ([UI-D7](#22-desktop)). |
 
 ## 3. Design tokens
 
@@ -167,11 +167,11 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 
 | Token | Mouse | Touch |
 |---|---|---|
-| top bar, tall | 40 | 46 |
+| top bar and bottom bar, tall | 40 | 46 |
 | item spacing | 6 × 4 | 8 × 8 |
 | button padding | 8 × 3 | 12 × 5 |
 | control height: buttons, fields, tools, segmented choices, phone playback row | 24 | 36 |
-| main (action) buttons, tall | 32 | 44 |
+| main (action) buttons, tall | 32, in the bottom bar 30 | 44, in the bottom bar 42 |
 | other buttons of the side panel, tall | 28 | 36 |
 | icon buttons | 30 × 24 | 36 × 36 |
 | checkbox | 14 | 24 |
@@ -191,7 +191,7 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 | segmented control | choices up to 76 wide, 2 apart, 2 padding; equally wide only while the longest name keeps 8 more |
 | main (action) buttons | equal shares of the row, or, where a name needs more, each its name's width and an equal share of what is left |
 | bar buttons | at least 24 wide |
-| status row | 24 tall; nothing in it is tapped |
+| Portrait's status row | 24 tall |
 | icon buttons | icon in a square 0.64 × height across |
 
 ## 4. Components
@@ -323,18 +323,20 @@ Effects, top to bottom:
 
 | ID | Rule |
 |---|---|
-| UI-B1 | Desktop playback row: record toggle, separator, Pause/Resume, `Back`, `Step`, Reset, speed slider (1–20,000 steps per second, logarithmic), watched time, message, hint right-aligned and truncated. It wraps; the hint takes its own line when under 160 points are left. While recording it takes no more lines than it had ([UI-R2](#9-recording)): what has no room is left out: the hint, the message or the watched time, the slider's name, and at some widths the slider. Every button stays. |
-| UI-B2 | Phone playback row: record dot, video chip (recorder on), Pause/Resume, Back, Step, Reset as icons, speed slider. No watched time, message or hint; those go to the status row. |
+| UI-B1 | Playback: Pause/Resume, Back, Step and Reset as icons, then the speed slider with its value (1–20,000 steps per second, logarithmic). A race has only Pause and Reset. |
+| UI-B2 | The recorder: a record dot, which stays put as the rest comes and goes; on phones a video chip while it is on; while recording Stop, Abort and the time. |
 | UI-B3 | Every playback button's tooltip names its key. Disabled ones say why. |
-| UI-B4 | Status row: an error in the error colour, or a notice, takes the whole row; otherwise pieces by rank, the least useful giving way first when short. |
-| UI-B5 | Once a made maze has both ends, the status row shows **difficulty** as level and score, such as `Hard 55`. |
+| UI-B4 | The status says one thing at a time: an error, in the error colour; then, unless the pointer is on a cell, a notice, why a tapped control is off (touch), a run's new message for 8 s, or a new hint for 4 s; otherwise its pieces. |
+| UI-B5 | Once a made maze has both ends, the status shows **difficulty** as level and score, such as `Hard 55`. |
+| UI-B6 | The pieces give way by rank, the least useful first, and a count such as `+4` says how many are left out. The size stays to the last. |
+| UI-B7 | The status is a button. A click, a tap or `Enter` opens a list just above it: what is being said and the hint, whole, then every piece with its name, by maze, run and pointer. It follows a run, its values can be selected and copied, and it scrolls in a window too low for it. `Esc`, a second click or a click elsewhere closes it; that `Esc` does nothing else. |
 
 ## 6. Windows, menus and pop-ups
 
 | ID | Rule |
 |---|---|
 | UI-W1 | File: Open… (desktop app only), Library…, Save, Save as…, Export ▸ (SVG, PNG, GIF of the solve or race, GIF of the generation, Printable sheet…, Record watched runs), Presets…. Edit: Undo, Redo, Maze code…, Clear start and goal. The maze code box has **Copy**, **Copy link** (the maze with the chosen solver and theme) and **Close**, and **Update** while the code is edited. |
-| UI-W2 | Disabled controls and menu items say why on hover; on a phone, a tap on one shows the reason in the status row for a few seconds. |
+| UI-W2 | Disabled controls and menu items say why on hover; on a phone, a tap on one shows the reason in the status for a few seconds. |
 | UI-W3 | Shortcuts lists the keys of [the guide](../reference/gui.md#shortcuts). |
 | UI-W4 | Only one window shows at a time; a modal blocks the rest of the window. |
 | UI-W5 | Pop-ups (pickers, menus) draw above every panel and the settings overlay. |
@@ -378,12 +380,12 @@ there `T` switches between **Maze** and **Text**.
 
 | State | What changes |
 |---|---|
-| Running | Pause enabled; Step and Back disabled; settings overlay folds on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the hint row reads "Locked while the build is watched: press Reset or let it finish". |
+| Running | Pause enabled; Step and Back disabled; settings overlay folds on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the status reads "Locked while the build is watched: press Reset or let it finish". |
 | Paused | Build stays locked as when running. Step and Back enabled (only here, in every mode, Snake and Mouse included); the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple and a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
 | Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows, after Ripple's burst from the goal. |
 | Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
 | Lead-in | `Starting in N`; Pause and Step disabled; run held. |
-| Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, panel resize, the settings overlay and the video page locked. Phone row keeps its height and drops Back, Step, Reset and speed. |
+| Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, panel resize, the settings overlay and the video page locked. An upright phone's row drops Back, Step, Reset and speed. |
 | Finishing | `Finishing the video…`; recorder settings and toggle disabled. |
 | Race | Lanes; Pause and Reset; speed. |
 
@@ -392,8 +394,8 @@ there `T` switches between **Maze** and **Text**.
 | ID | Rule |
 |---|---|
 | UI-R1 | Turning the recorder on never shrinks the canvas on a phone; on Desktop the video settings take the side panel's foot. |
-| UI-R2 | The canvas rectangle while recording equals the one just before Watch: from the click on, the bottom bar keeps its height and the side panel its width. |
-| UI-R3 | Nothing opens over the canvas while recording: the settings overlay, the video page and the view panel are locked. |
+| UI-R2 | The canvas rectangle while recording equals the one just before Watch: the bars never change height, and from the click on the side panel keeps its width. |
+| UI-R3 | Nothing opens over the canvas while recording: the settings overlay, the video page, the view panel and the list of statistics are locked. A list left open closes as the recording starts, and is left out of a picture of the view. |
 | UI-R4 | The phone playback row is always as tall as a control, so swapping its controls never moves the canvas. |
 | UI-R5 | On phones the video page opens from the chip, over the canvas (Portrait) or in the drawer (Landscape), with **Done** at the top right. |
 
@@ -428,5 +430,7 @@ tool in hand, a theme that came with a link.
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
 | Density | `look.rs`: a mouse gets tight rows and fingers get room; `frames/room.rs`: with a mouse, every button, field and slider is at least 24 tall |
-| UI-R2 | `frames/bars.rs`: from 700 to 1400 wide and on phones, with a mouse or a finger, in every language, a recorded build, solve, race, snake and mouse keep the canvas they started from, and the row keeps its buttons. Manual: record a run on a phone-size window and compare the frame |
+| UI-D5, UI-D7, UI-S4, UI-B1 | `frames/bottom.rs`: from 568 to 1540 wide, with a mouse or a finger, in every language, on every tab, idle, running, racing, playing and recording, the bottom bar is one line of one height, nothing in it overlaps and the buttons a run needs are there |
+| UI-B4, UI-B6, UI-B7, UI-R3 | `frames/bottom.rs`: errors, messages, hints and pieces take turns; the count and the list agree; the list opens by mouse, touch and keyboard, follows a run and closes for a recording and a picture |
+| UI-R2 | `frames/bars.rs`: from 700 to 1400 wide and on phones, with a mouse or a finger, in every language, a recorded build, solve, race, snake and mouse keep the canvas they started from. Manual: record a run on a phone-size window and compare the frame |
 | UI-V6 | `geometry/centres.rs`: two bars per crossing passage, each tip in no cell; `svg.rs` and `raster.rs`: exports draw them in the pair's colour, and not when hidden |

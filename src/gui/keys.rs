@@ -26,6 +26,11 @@ impl App {
         if ui.ctx().egui_wants_keyboard_input() {
             return;
         }
+        // Esc closes the open list of statistics, and does nothing else.
+        if super::status::list_open(ui.ctx()) && pressed(ui, egui::Key::Escape) {
+            super::status::close_list(ui.ctx());
+            return;
+        }
         // Play takes the arrows and letters; the rest wait until it stops.
         if self.game.is_some() {
             self.play_keys(ui);

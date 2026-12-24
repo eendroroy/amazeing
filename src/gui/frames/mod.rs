@@ -13,6 +13,7 @@ use std::path::PathBuf;
 
 mod access;
 mod bars;
+mod bottom;
 mod drawing;
 mod ends;
 mod floors;
@@ -103,6 +104,14 @@ impl Window_ {
 
     /// Each piece of text drawn in a frame, where it is, and whether its clip rectangle shows all of it.
     fn texts(&mut self, app: &mut App) -> Vec<(String, egui::Rect, bool)> {
+        let texts = self.clipped_texts(app).into_iter();
+        texts
+            .map(|(text, rect, clip)| (text, rect, clip.expand(0.5).contains_rect(rect)))
+            .collect()
+    }
+
+    /// Each piece of text drawn in a frame, where it is, and its clip rectangle.
+    fn clipped_texts(&mut self, app: &mut App) -> Vec<(String, egui::Rect, egui::Rect)> {
         self.time += 0.05;
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
@@ -115,7 +124,7 @@ impl Window_ {
         for clipped in &output.shapes {
             if let egui::Shape::Text(text) = &clipped.shape {
                 let rect = text.visual_bounding_rect();
-                texts.push((text.galley.text().to_owned(), rect, clipped.clip_rect.expand(0.5).contains_rect(rect)));
+                texts.push((text.galley.text().to_owned(), rect, clipped.clip_rect));
             }
         }
         texts
@@ -139,6 +148,13 @@ impl Window_ {
         for _ in 0..frames {
             self.frame(app, vec![], egui::Modifiers::NONE);
         }
+    }
+
+    /// Lets this many seconds go by, for what the status says for a while.
+    fn wait(&mut self, app: &mut App, seconds: f64) {
+        self.settle(app, 2);
+        self.time += seconds;
+        self.settle(app, 2);
     }
 
     fn press(&mut self, app: &mut App, key: egui::Key, modifiers: egui::Modifiers) {

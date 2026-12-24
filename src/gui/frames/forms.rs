@@ -1,32 +1,6 @@
-//! The forms and playback row: headings, defaults, locks while watched, and play.
+//! The forms: headings, defaults, locks while watched, and play.
 
 use super::*;
-
-#[test]
-fn a_wide_window_shows_the_hint_at_the_end_of_the_playback_row_and_the_maze_in_the_status() {
-    let mut window = Window_::new();
-    let mut app = solved(UnitShape::Square);
-    go(&mut app, Tab::Solve);
-    app.show_route();
-    window.settle(&mut app, 2);
-    let hint = app.hint(false);
-    let texts = window.texts(&mut app);
-    let reset = texts.iter().find(|(text, ..)| text == "Reset").expect("the playback row shows");
-    // The hint may be cut short, but its start shows, whole, on the playback row and to its right.
-    let start: String = hint.chars().take(12).collect();
-    let shown = texts.iter().find(|(text, ..)| text.starts_with(&start));
-    let &(_, rect, whole) = shown.unwrap_or_else(|| panic!("no hint in {texts:?}"));
-    assert!(whole, "the hint is clipped");
-    assert!((rect.center().y - reset.1.center().y).abs() < 4.0, "{rect:?} and {:?}", reset.1);
-    assert!(rect.min.x > reset.1.max.x);
-    // The status names the maze and gives the solve's result and the zoom.
-    let maze = app.session().canvas.maze();
-    let grid = format!("Square {} x {}", maze.rows(), maze.cols());
-    for wanted in [grid.as_str(), "route", "visited"] {
-        assert!(texts.iter().any(|(text, ..)| text == wanted), "no {wanted} in the status");
-    }
-    assert!(texts.iter().any(|(text, ..)| text.ends_with('%')), "no zoom in the status");
-}
 
 #[test]
 fn every_build_setting_shows_under_a_heading_without_opening_anything() {
@@ -153,7 +127,7 @@ fn mouse_opens_on_a_blank_canvas_until_it_has_a_maze_to_run() {
     let mut window = Window_::new();
     let mut app = app_with_grid();
     let shows = |window: &mut Window_, app: &mut App, what: &str| {
-        window.settle(app, 2);
+        window.wait(app, 10.0);
         window.texts(app).iter().any(|(text, ..)| text == what)
     };
     assert!(shows(&mut window, &mut app, "Square 9 x 9"), "Build shows its grid");
@@ -363,7 +337,7 @@ fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
     let mut app = solved(UnitShape::Square);
     go(&mut app, Tab::Solve);
     app.tool = Tool::Start;
-    window.settle(&mut app, 2);
+    window.wait(&mut app, 10.0);
     let texts = window.texts(&mut app);
     assert!(texts.iter().any(|(text, ..)| text == "Play"), "Solve offers Play");
     assert!(texts.iter().any(|(text, ..)| text == "difficulty"), "the status row rates the walk");

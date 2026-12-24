@@ -4,7 +4,7 @@ use super::*;
 use crate::gui::look;
 
 /// The widget keyboard focus is on, and where.
-fn focused(window: &Window_) -> Option<(egui::Id, egui::Rect)> {
+pub(super) fn focused(window: &Window_) -> Option<(egui::Id, egui::Rect)> {
     let id = window.ctx.memory(|memory| memory.focused())?;
     Some((id, window.ctx.read_response(id)?.rect))
 }

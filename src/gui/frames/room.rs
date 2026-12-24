@@ -24,20 +24,20 @@ enum By {
 /// maze more.
 type Shown = (f32, f32, By, Open, f32);
 const WINDOWS: [Shown; 17] = [
-    (1440.0, 900.0, By::Mouse, Open::Nothing, 0.753),
-    (1440.0, 900.0, By::Mouse, Open::View, 0.604),
-    (1200.0, 800.0, By::Mouse, Open::Nothing, 0.714),
-    (1200.0, 800.0, By::Mouse, Open::View, 0.539),
-    (1024.0, 768.0, By::Mouse, Open::Nothing, 0.682),
-    (1024.0, 768.0, By::Touch, Open::Nothing, 0.646),
-    (1024.0, 768.0, By::Touch, Open::View, 0.437),
-    (768.0, 1024.0, By::Mouse, Open::Nothing, 0.624),
-    (768.0, 1024.0, By::Touch, Open::Nothing, 0.603),
-    (700.0, 1000.0, By::Mouse, Open::Nothing, 0.597),
-    (700.0, 1000.0, By::Mouse, Open::View, 0.283),
+    (1440.0, 900.0, By::Mouse, Open::Nothing, 0.771),
+    (1440.0, 900.0, By::Mouse, Open::View, 0.619),
+    (1200.0, 800.0, By::Mouse, Open::Nothing, 0.735),
+    (1200.0, 800.0, By::Mouse, Open::View, 0.554),
+    (1024.0, 768.0, By::Mouse, Open::Nothing, 0.703),
+    (1024.0, 768.0, By::Touch, Open::Nothing, 0.691),
+    (1024.0, 768.0, By::Touch, Open::View, 0.484),
+    (768.0, 1024.0, By::Mouse, Open::Nothing, 0.657),
+    (768.0, 1024.0, By::Touch, Open::Nothing, 0.649),
+    (700.0, 1000.0, By::Mouse, Open::Nothing, 0.63),
+    (700.0, 1000.0, By::Mouse, Open::View, 0.315),
     (600.0, 900.0, By::Mouse, Open::Nothing, 0.81),
-    (844.0, 390.0, By::Touch, Open::Nothing, 0.485),
-    (568.0, 320.0, By::Touch, Open::Nothing, 0.356),
+    (844.0, 390.0, By::Touch, Open::Nothing, 0.564),
+    (568.0, 320.0, By::Touch, Open::Nothing, 0.436),
     (390.0, 844.0, By::Touch, Open::Nothing, 0.742),
     (390.0, 844.0, By::Touch, Open::Settings, 0.297),
     (360.0, 640.0, By::Touch, Open::Nothing, 0.66),
@@ -101,7 +101,7 @@ fn cut_off(window: &mut Window_, app: &mut App) -> Vec<String> {
         let (whole, seen) = (control.rect, control.interact_rect);
         let sideways = whole.left() < seen.left() - 0.5 || whole.right() > seen.right() + 0.5;
         let lengthways = whole.top() < seen.top() - 0.5 || whole.bottom() > seen.bottom() + 0.5;
-        // Settings longer than their panel scroll, with the bottom bar or the buttons still under them. What
+        // Settings longer than their panel scroll, with the bottom bar still under them. What
         // the window's own edge cuts off on that side is one of those buttons.
         let scrolls = layer.order != egui::Order::Background
             || whole.left() >= maze.right()

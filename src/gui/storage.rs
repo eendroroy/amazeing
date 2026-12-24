@@ -303,6 +303,8 @@ impl App {
 
     pub(super) fn save_image(&self, ctx: &egui::Context) {
         let Some(session) = self.on_canvas() else { return };
+        // The picture is of the window, so nothing may lie over the maze.
+        super::status::close_list(ctx);
         let millis = web_time::SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_millis());
         let maze = session.canvas.maze();
         let name = format!("maze_{millis}_{}_{}.png", maze.rows(), maze.cols());

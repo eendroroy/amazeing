@@ -418,6 +418,7 @@ pub(super) fn status_size(shape: &str, rows: usize, cols: usize) -> String {
 }
 fixed! {
     status_size_hint,
+    status_size_word,
     status_seed,
     status_seed_hint,
     status_difficulty,
@@ -433,8 +434,10 @@ pub(super) fn status_place(place: usize, solver: &str) -> String {
 }
 fixed! {
     status_places_hint,
+    status_places_word,
     status_step,
     status_step_hint,
+    status_watched_word,
     status_landmark,
     status_landmark_hint,
     status_no_route,
@@ -451,6 +454,7 @@ pub(super) fn status_ms(ms: f64) -> String {
 }
 fixed! {
     status_time_hint,
+    status_time_word,
     status_cell,
     status_cell_hint,
 }
@@ -467,6 +471,7 @@ fixed! {
     status_wall,
     status_outside,
     status_kind_hint,
+    status_kind_word,
     status_start_word,
 }
 /// A start after the first, counted from one.
@@ -476,8 +481,11 @@ pub(super) fn status_start(number: usize) -> String {
 fixed! {
     status_goal,
     status_end_hint,
+    status_end_word,
     status_along_hint,
     status_zoom_hint,
+    status_zoom_word,
+    status_all,
 }
 
 // ── Files and exports ────────────────────────────────────────────────────────────────────────────
@@ -552,7 +560,6 @@ pub(super) fn print_missed(count: usize) -> String {
 
 fixed! {
     speed_hint,
-    speed,
     #[cfg(target_arch = "wasm32")]
     save_before_drop,
 }
@@ -1177,6 +1184,7 @@ fixed! {
     snake_stop,
     snake_stop_hint,
     hint_snake,
+    hint_snake_narrow,
     snake_random,
     snake_random_hint,
     snake_auto,

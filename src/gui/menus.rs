@@ -235,17 +235,17 @@ impl App {
         }
     }
 
-    /// What a click on the maze will do. The narrow layout's hint is one short line about taps,
-    /// with no keys, Shift or right-drag.
-    pub(super) fn hint(&self, narrow: bool) -> &'static str {
+    /// What a click on the maze will do, or for `touch` what a tap will: one short line with no keys, Shift or
+    /// right-drag.
+    pub(super) fn hint(&self, touch: bool) -> &'static str {
         if self.mouse_waits() {
             return text::mouse_needs_rooms();
         }
         let Some(session) = &self.session else {
-            return if narrow { text::hint_empty_narrow() } else { text::hint_empty() };
+            return if touch { text::hint_empty_narrow() } else { text::hint_empty() };
         };
         if let Some(race) = &self.race {
-            return match (race.instant, narrow) {
+            return match (race.instant, touch) {
                 (true, false) => text::hint_comparing(),
                 (true, true) => text::hint_comparing_narrow(),
                 (false, false) => text::hint_racing(),
@@ -253,12 +253,12 @@ impl App {
             };
         }
         if self.tab == Tab::Snake {
-            return text::hint_snake();
+            return if touch { text::hint_snake_narrow() } else { text::hint_snake() };
         }
         if self.tab == Tab::Mouse {
             return text::hint_mouse();
         }
-        if narrow {
+        if touch {
             return match self.tool {
                 Tool::Start if self.tab == Tab::Build && session.draft() => text::hint_pick_start_narrow(),
                 Tool::Start => text::hint_start_narrow(),

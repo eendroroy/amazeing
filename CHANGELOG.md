@@ -61,6 +61,14 @@ What changed in each version of Amazeing, newest first.
   - Shortcuts and languages are under **More**, the three dots at the right, or under **Menu** on a phone held upright.
   - In a narrow window, what you use least folds away first, and stays within reach under **More** or an arrow.
   - On a phone on its side, the tabs are in the bar and the settings have the whole drawer.
+- **One bar at the bottom**: the main buttons, playback, the numbers about your maze and the record button share one
+  row, so the maze gets more room.
+  - **Click the numbers to see them all**, each with its name, even in a small window. They keep up with a run, and you
+    can select them to copy. A count such as `+4` says how many the bar had no room for.
+  - Pause, back, step and reset are symbols. Point at one for its name and key.
+  - The hint about the tool you picked shows for a few seconds, then makes way for the numbers. Click them to read it
+    again.
+  - On a phone on its side, the main buttons are in the bar. A small phone shows playback in their place during a run.
 - **Easier to use in any window**:
   - In a window too narrow for every drawing tool, the row shows one of them, with an arrow that lists the others.
     **Erase** used to be cut off there.
@@ -69,6 +77,7 @@ What changed in each version of Amazeing, newest first.
   - On a phone, **Settings** looks like a button.
   - Buttons, boxes and sliders are larger on any touch screen, tablets included. A narrow window used with a mouse keeps
     the smaller ones.
+  - Hints on a tablet speak of taps, not clicks.
 - **For developers**: a new report measures how well the snake, the mouse and the food stand out in each theme.
   `cargo colours` now chooses a theme's colours together, from what `assets/rule/theme-input.toml` says it should look
   like, and `--check` tells whether the theme files are up to date. Tests now hold every theme to more colour rules, and
@@ -83,9 +92,7 @@ What changed in each version of Amazeing, newest first.
 - On a phone or tablet, a tap on the maze picks the start or goal. It did nothing before.
 - On a phone on its side, **Play** is no longer cut off.
 - In Bangla, Chittagonian and Sylheti, opening **Snake** no longer makes the maze narrower.
-- The maze no longer changes size as a recording starts, which showed as a jump at the start of the video. In a
-  smaller window the hint under the maze, and at some widths the speed, is hidden while recording, to make room for
-  **Stop** and **Abort**.
+- The maze no longer changes size as a recording starts, which showed as a jump at the start of the video.
 
 ## 0.16.0
 

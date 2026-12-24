@@ -4,7 +4,6 @@ use super::*;
 
 impl App {
     /// One frame of the whole window.
-    /// One frame of the whole window.
     pub(super) fn frame(&mut self, ui: &mut egui::Ui) {
         self.tick_games(ui);
         self.follow_theme(ui.ctx());
@@ -26,8 +25,14 @@ impl App {
 
         self.style.narrow = narrow;
         self.style.layout = layout;
+        self.top_bar(ui);
+        if narrow {
+            // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
+            // open over the maze.
+            egui::Panel::bottom("sheet").resizable(false).show(ui, |ui| self.sheet(ui));
+        }
+        let bar = self.reserve_bottom_bar(ui);
         self.edge_panels(ui, layout);
-        let (bar, bar_height_id, bar_height) = self.reserve_bottom_bar(ui);
         if layout == Layout::Desktop {
             egui::Panel::left("side")
                 .default_size(SIDE_WIDTH)
@@ -38,7 +43,7 @@ impl App {
         let view = self.canvas_view();
         let over = ui.available_rect_before_wrap();
         let pointed = self.show_canvas(ui, &view);
-        let status = Some(self.fill_bottom_bar(ui, bar, (bar_height_id, bar_height), layout));
+        let later = self.bottom_bar(ui, bar);
         if narrow {
             self.sheet_settings(ui.ctx(), over);
         }
@@ -53,13 +58,7 @@ impl App {
         self.abort_dialog(ui.ctx());
         self.code_dialog(ui.ctx());
 
-        if let Some(rect) = status {
-            let stats = self.session.as_mut().and_then(Session::maze_stats);
-            let difficulty = self.session.as_mut().and_then(Session::maze_difficulty);
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                self.status_row(ui, pointed.hovered, stats, difficulty)
-            });
-        }
+        self.finish_bottom_bar(ui, &later, pointed.hovered);
         self.fill_start_grid(ui.ctx());
         self.request_frames(ui.ctx(), &view);
     }
@@ -240,20 +239,15 @@ impl App {
         }
     }
 
-    /// The top bar, and the sheet, drawer or view panel the layout has.
+    /// The drawer or the view panel, between the two bars.
     fn edge_panels(&mut self, ui: &mut egui::Ui, layout: Layout) {
-        self.top_bar(ui);
-        if layout == Layout::Portrait {
-            // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
-            // open over the maze.
-            egui::Panel::bottom("sheet").resizable(false).show(ui, |ui| self.sheet(ui));
-        } else if layout == Layout::Landscape {
-            // A drawer at the side holds the settings and the main buttons.
+        if layout == Layout::Landscape {
+            // A drawer at the side holds the settings.
             egui::Panel::left("drawer")
                 .default_size(SIDE_WIDTH)
                 .resizable(false)
                 .show(ui, |ui| self.drawer(ui));
-        } else {
+        } else if layout == Layout::Desktop {
             let mut open = self.style.view_open;
             egui::Panel::right("view")
                 .default_size(view_panel::VIEW_WIDTH)
@@ -269,30 +263,6 @@ impl App {
                 self.toggle_view();
             }
         }
-    }
-
-    /// Keeps the bottom bar's room, and returns it with the id and height its controls had last frame.
-    fn reserve_bottom_bar(&mut self, ui: &mut egui::Ui) -> (egui::Rect, egui::Id, f32) {
-        // The bottom bar's room is kept here, so that it reaches the window's left edge under the side
-        // panel, but its controls are made after the side panel and the canvas, so the Tab key reaches
-        // them in reading order: the tools, the side panel, the canvas, then the bar.
-        let bar_height_id = egui::Id::unique("bottom bar height");
-        let bar_height: f32 = ui
-            .ctx()
-            .data(|data| data.get_temp(bar_height_id))
-            .unwrap_or(ui.spacing().interact_size.y + ui.spacing().item_spacing.y + STATUS_ROW);
-        // On a phone on its side the bar keeps clear of the screen's edge.
-        let margin = if self.style.layout == Layout::Landscape {
-            2.0 * ui.spacing().window_margin.top as f32
-        } else {
-            BAR_MARGIN
-        };
-        let mut bar = egui::Rect::NOTHING;
-        egui::Panel::bottom("bottom")
-            .resizable(false)
-            .exact_size(bar_height + margin)
-            .show(ui, |ui| bar = ui.max_rect());
-        (bar, bar_height_id, bar_height)
     }
 
     /// How the canvas is to show the maze this frame.
@@ -345,29 +315,6 @@ impl App {
                 }
             });
         pointed
-    }
-
-    /// Fills the bottom bar, keeping its height for the next frame, and returns the room for the status row.
-    fn fill_bottom_bar(
-        &mut self,
-        ui: &mut egui::Ui,
-        bar: egui::Rect,
-        (bar_height_id, bar_height): (egui::Id, f32),
-        layout: Layout,
-    ) -> egui::Rect {
-        let mut bar_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(bar)
-                .layout(egui::Layout::top_down(egui::Align::Min)),
-        );
-        // The status row is filled after the canvas has reported the hovered cell.
-        let status = self.bottom_bar(&mut bar_ui, layout, bar_height);
-        let used = bar_ui.min_rect().height();
-        if (used - bar_height).abs() > 0.5 && !self.frame_held() {
-            ui.ctx().data_mut(|data| data.insert_temp(bar_height_id, used));
-            ui.ctx().request_repaint();
-        }
-        status
     }
 
     /// A swipe or click on the canvas: a step, a snake turn or a picked end.
@@ -517,24 +464,6 @@ impl App {
             Some(cell) if flowing || flooding || finale.is_some() => (after.options(strength), Some(light(cell, 1.0))),
             _ => (Effects::default().options(strength), None),
         }
-    }
-
-    /// The bottom bar's controls, and where the status row goes: on a phone the playback and status
-    /// rows; otherwise the main buttons at the left end, as wide as the side panel, beside them.
-    pub(super) fn bottom_bar(&mut self, ui: &mut egui::Ui, layout: Layout, height: f32) -> egui::Rect {
-        if layout.compact() {
-            return self.bottom_rows(ui, height);
-        }
-        ui.horizontal(|ui| {
-            ui.allocate_ui_with_layout(
-                egui::vec2(SIDE_WIDTH - 16.0, 2.0 * ui.spacing().interact_size.y),
-                egui::Layout::top_down(egui::Align::Min).with_main_align(egui::Align::Center),
-                |ui| self.tab_actions(ui),
-            );
-            ui.separator();
-            ui.vertical(|ui| self.bottom_rows(ui, height)).inner
-        })
-        .inner
     }
 
     /// How the sides the mouse first sees show, if they do: on Mouse with its own Reveal on, but never under None.

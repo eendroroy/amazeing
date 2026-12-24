@@ -8,8 +8,8 @@ use super::{App, Layout, Tab, look};
 use crate::cli::ColorScheme;
 use eframe::egui::{self, vec2};
 
-/// How tall the bar is around its controls and the frame of a group, in points: 40 for a mouse, 46 for fingers.
-fn bar_height(ui: &egui::Ui) -> f32 {
+/// How tall the top and the bottom bar are around its controls and the frame of a group, in points: 40 for a mouse, 46 for fingers.
+pub(super) fn bar_height(ui: &egui::Ui) -> f32 {
     (look::segmented_height(ui) + 4.0).max(40.0)
 }
 

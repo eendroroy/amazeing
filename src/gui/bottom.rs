@@ -1,0 +1,232 @@
+//! The bottom bar: the main buttons, playback, the status and the recorder on one line of one height; on a phone held
+//! upright, a row of playback over the status.
+
+use super::playback::Buttons;
+use super::*;
+use eframe::egui::{Rect, vec2};
+
+/// How wide the main buttons are together, the same on every tab: as the side panel's contents above them.
+const MAINS_WIDTH: f32 = SIDE_WIDTH - 16.0;
+
+/// The least room, in points, the status is left while anything else can give way: beside both the main buttons and
+/// playback, and beside one of them or a recording's buttons.
+const STATUS_LEAST: (f32, f32) = (170.0, 120.0);
+
+/// The room between two parts of the bar, with a hairline in its middle, in points.
+const PART_GAP: f32 = 17.0;
+
+/// The gap between the buttons of a part, in points.
+pub(super) const BUTTON_GAP: f32 = 4.0;
+
+/// The shortest and the longest track of the speed slider, in points.
+const TRACK: (f32, f32) = (60.0, 100.0);
+
+/// What the bar gives up when the status, which gives way first, is down to its least.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Fold {
+    /// The main buttons and playback both show, or only the one of use: playback during a run, else the main buttons.
+    both: bool,
+    /// A recording's Stop and Abort show their names, not only their symbols.
+    names: bool,
+    speed: Speed,
+}
+
+/// How much of the speed slider shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Speed {
+    /// At its longest, with its value.
+    Long,
+    /// Shorter, with its value.
+    Short,
+    /// At its shortest, without its value.
+    Bare,
+    Gone,
+}
+
+impl Speed {
+    /// The least room it takes after the buttons.
+    fn least(self) -> f32 {
+        match self {
+            Self::Long => BUTTON_GAP + TRACK.1 + SPEED_VALUE_WIDTH,
+            Self::Short => BUTTON_GAP + TRACK.0 + SPEED_VALUE_WIDTH,
+            Self::Bare => BUTTON_GAP + TRACK.0 + SPEED_BARE_MARGIN,
+            Self::Gone => 0.0,
+        }
+    }
+}
+
+impl Fold {
+    /// Every step, in order. Names go before the parts share a place, so that a button stays where it was when a
+    /// recording starts.
+    const ALL: [Self; 9] = [
+        Self::new(true, true, Speed::Long),
+        Self::new(true, true, Speed::Short),
+        Self::new(true, false, Speed::Short),
+        Self::new(true, false, Speed::Bare),
+        Self::new(false, true, Speed::Long),
+        Self::new(false, true, Speed::Short),
+        Self::new(false, false, Speed::Short),
+        Self::new(false, false, Speed::Bare),
+        Self::new(false, false, Speed::Gone),
+    ];
+
+    const fn new(both: bool, names: bool, speed: Speed) -> Self {
+        Self { both, names, speed }
+    }
+}
+
+/// The parts of the bar that wait for the canvas to say which cell the pointer is on.
+pub(super) struct Later {
+    status: Rect,
+    /// The recorder's place, and whether its buttons show their names; none where it is in the playback row.
+    recorder: Option<(Rect, bool)>,
+}
+
+/// Lays a part of the bar out in `rect`, centred from top to bottom.
+fn part(ui: &mut egui::Ui, rect: Rect, layout: egui::Layout, add: impl FnOnce(&mut egui::Ui)) {
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(layout), |ui| {
+        ui.spacing_mut().item_spacing.x = BUTTON_GAP;
+        add(ui);
+    });
+}
+
+impl App {
+    /// Keeps the bottom bar's room, before the side panel and the canvas so that it reaches the window's left edge.
+    /// Its controls are made after them, so that the Tab key takes the tools, the side panel, the canvas, then the bar.
+    pub(super) fn reserve_bottom_bar(&self, ui: &mut egui::Ui) -> Rect {
+        let mut frame = egui::Frame::side_top_panel(ui.style());
+        let height = if self.style.layout == Layout::Portrait {
+            look::control_height(ui) + ROW_GAP + STATUS_ROW + BAR_MARGIN
+        } else {
+            (frame.inner_margin.top, frame.inner_margin.bottom) = (0, 0);
+            bars::bar_height(ui)
+        };
+        let mut bar = Rect::NOTHING;
+        egui::Panel::bottom("bottom")
+            .resizable(false)
+            .frame(frame)
+            .exact_size(height)
+            .show(ui, |ui| bar = ui.max_rect());
+        bar
+    }
+
+    /// Fills the bottom bar but for what [`Self::finish_bottom_bar`] adds.
+    pub(super) fn bottom_bar(&mut self, ui: &mut egui::Ui, bar: Rect) -> Later {
+        if self.style.layout == Layout::Portrait {
+            let row = look::control_height(ui);
+            let place = Rect::from_min_size(bar.min, vec2(bar.width(), row));
+            part(ui, place, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                self.recorder_controls(ui, true);
+                // A recording needs the room for Stop, Abort and the time.
+                let recording = self.recorder.is_recording();
+                self.playback(ui, if recording { Buttons::Pause } else { Buttons::All });
+            });
+            let status = Rect::from_min_size(place.left_bottom() + vec2(0.0, ROW_GAP), vec2(bar.width(), STATUS_ROW));
+            return Later { status, recorder: None };
+        }
+        let line = self.line(ui, bar);
+        if let Some(rect) = line.mains {
+            let height = rect.height();
+            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.tab_actions(ui, height));
+        }
+        part(ui, line.playback, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            self.playback(ui, line.buttons);
+        });
+        let hairline = ui.visuals().widgets.noninteractive.bg_stroke;
+        for x in line.hairlines {
+            ui.painter().vline(x, bar.shrink2(vec2(0.0, 10.0)).y_range(), hairline);
+        }
+        Later {
+            status: line.status,
+            recorder: Some((line.recorder, line.names)),
+        }
+    }
+
+    /// The status, once the canvas has said which cell the pointer is on, then the recorder after it.
+    pub(super) fn finish_bottom_bar(&mut self, ui: &mut egui::Ui, later: &Later, cell: Option<(usize, usize)>) {
+        let stats = self.session.as_mut().and_then(Session::maze_stats);
+        let difficulty = self.session.as_mut().and_then(Session::maze_difficulty);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(later.status), |ui| {
+            self.status_row(ui, cell, stats, difficulty);
+        });
+        if let Some((rect, names)) = later.recorder {
+            // From the right, so that the record button stays put as the others come and go.
+            part(ui, rect, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.recorder_controls(ui, names);
+            });
+        }
+    }
+
+    /// Folds the bar as far as it must be and places its parts.
+    fn line(&self, ui: &egui::Ui, bar: Rect) -> Line {
+        let icon = look::icon_button_size(ui).x;
+        let buttons = |count: usize| count as f32 * (icon + BUTTON_GAP) - BUTTON_GAP;
+        let playback = buttons(if self.race.is_some() { 2 } else { 4 });
+        let running = self.run_going();
+        // Of the two, the one of use, and how wide playback is.
+        let shows = |fold: Fold| {
+            let mains = fold.both || !running;
+            // Reset stays beside the main buttons, for the traces of the last run.
+            let playback = if fold.both || running { playback + fold.speed.least() } else { icon };
+            (mains, playback)
+        };
+        let needs = |fold: Fold| {
+            let (mains, playback) = shows(fold);
+            let mains = if mains { MAINS_WIDTH + PART_GAP } else { 0.0 };
+            mains + playback + 2.0 * PART_GAP + self.recorder_width(ui, fold.names)
+        };
+        // A recording takes room for its own buttons from the status before any other button moves.
+        let roomy = !self.recorder.is_recording();
+        let least = |fold: Fold| if fold.both && roomy { STATUS_LEAST.0 } else { STATUS_LEAST.1 };
+        let last = Fold::ALL[Fold::ALL.len() - 1];
+        let fold = Fold::ALL
+            .into_iter()
+            .find(|fold| needs(*fold) + least(*fold) <= bar.width())
+            .unwrap_or(last);
+
+        let (mains, playback) = shows(fold);
+        let spare = (bar.width() - needs(fold) - least(fold)).max(0.0);
+        let track = if fold.speed == Speed::Short { spare.min(TRACK.1 - TRACK.0) } else { 0.0 };
+        let (playback, buttons) = if mains && !fold.both {
+            (playback, Buttons::Reset)
+        } else {
+            (playback + track, Buttons::All)
+        };
+        let mut hairlines = vec![];
+        let mut x = bar.left();
+        let mut place = |width: f32, height: f32, hairlines: &mut Vec<f32>| {
+            let size = vec2(width, height);
+            let rect = Rect::from_min_size(egui::pos2(x, bar.center().y - height / 2.0), size);
+            x += width + PART_GAP;
+            hairlines.push(x - PART_GAP / 2.0);
+            rect
+        };
+        let mains = mains.then(|| place(MAINS_WIDTH, look::segmented_height(ui), &mut hairlines));
+        let playback = place(playback, bar.height(), &mut hairlines);
+        let recorder = bar.with_min_x(bar.right() - self.recorder_width(ui, fold.names));
+        hairlines.push(recorder.left() - PART_GAP / 2.0);
+        // The status may be left less than its least, never less than nothing.
+        let right = (recorder.left() - PART_GAP).max(x);
+        Line {
+            mains,
+            playback,
+            buttons,
+            status: Rect::from_x_y_ranges(x..=right, bar.shrink2(vec2(0.0, 1.0)).y_range()),
+            recorder,
+            names: fold.names,
+            hairlines,
+        }
+    }
+}
+
+/// Where the parts of the bar go.
+struct Line {
+    mains: Option<Rect>,
+    playback: Rect,
+    buttons: Buttons,
+    status: Rect,
+    recorder: Rect,
+    /// Whether a recording's buttons show their names.
+    names: bool,
+    hairlines: Vec<f32>,
+}

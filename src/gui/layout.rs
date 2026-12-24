@@ -1,4 +1,4 @@
-//! How the window is laid out by its size: side panel, phone rows, race lanes, and the hint and speed rows.
+//! How the window is laid out by its size: side panel, phone rows, race lanes, and the speed slider.
 
 use super::*;
 
@@ -30,13 +30,14 @@ pub(super) const LANE_GRID_STICKINESS: f32 = 0.9;
 /// Starting width of the side panel; it can be dragged wider.
 pub(super) const SIDE_WIDTH: f32 = 220.0;
 
-/// How much taller the bottom bar is than its controls, in points.
+/// How much taller an upright phone's bottom bar is than its rows, and the gap between them, in points.
 pub(super) const BAR_MARGIN: f32 = 8.0;
+pub(super) const ROW_GAP: f32 = 4.0;
 
 /// Below this width, in points, the side panel becomes a sheet along the bottom, as on a phone.
 pub(super) const NARROW: f32 = 700.0;
 
-/// How tall the status row is, in points: there is nothing in it to tap.
+/// How tall an upright phone's status row is, in points.
 pub(super) const STATUS_ROW: f32 = 24.0;
 
 /// The smallest cell the start grid has on a touch screen, in points, so a finger can pick one.
@@ -77,51 +78,36 @@ impl Layout {
     }
 }
 
-/// The hint at the end of the playback row: quiet, cut short when the row is, and whole on hover.
-/// Too little room left on the row would leave only a few letters, so it goes on a line of its own.
-pub(super) fn hint_ui(ui: &mut egui::Ui, hint: Option<&str>) {
-    let Some(hint) = hint else { return };
-    if ui.available_size_before_wrap().x < HINT_LEAST_WIDTH {
-        ui.end_row();
+/// The animation speed. The track takes the rest of the row, beside its value while there is room for both; none shows
+/// where there is no room for a track. True when the user moved it.
+pub(super) fn speed_slider(ui: &mut egui::Ui, speed: &mut f32) -> bool {
+    let room = ui.available_width();
+    let valued = room >= SPEED_VALUE_WIDTH + 60.0;
+    let track = room - if valued { SPEED_VALUE_WIDTH } else { SPEED_BARE_MARGIN };
+    if track < 24.0 {
+        return false;
     }
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        ui.add(egui::Label::new(egui::RichText::new(hint).weak()).truncate())
-            .on_hover_text(hint);
-    });
-}
-
-/// The least room, in points, the hint takes at the end of the playback row before it moves to a line
-/// of its own.
-pub(super) const HINT_LEAST_WIDTH: f32 = 160.0;
-
-/// About how much wider the speed slider is than its track, with its value and name.
-pub(super) const SPEED_LABELS_WIDTH: f32 = 210.0;
-
-/// The animation speed. In a wrapping row it starts a new line when the rest of this one is too
-/// short, since a row only wraps a widget that does not fit as a whole.
-/// True when the user moved it.
-pub(super) fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool, named: bool) -> bool {
-    let needed = ui.spacing().slider_width + if named { SPEED_LABELS_WIDTH } else { SPEED_VALUE_WIDTH };
-    if ui.layout().main_wrap && ui.available_size_before_wrap().x < needed {
-        ui.end_row();
+    ui.spacing_mut().slider_width = track;
+    let (range, name) = (1.0..=20_000.0, text::speed_hint());
+    let slider = egui::Slider::new(speed, range.clone())
+        .logarithmic(true)
+        .integer()
+        .show_value(false);
+    let slider = ui.add(slider).on_hover_text(name);
+    if !valued {
+        return slider.changed();
     }
-    let slider = egui::Slider::new(speed, 1.0..=20_000.0).digits().logarithmic(true).integer();
-    if compact {
-        // The track takes what the buttons leave, beside its value while there is room for both.
-        let room = ui.available_width();
-        let valued = room >= SPEED_VALUE_WIDTH + 60.0;
-        let track = if valued { room - SPEED_VALUE_WIDTH } else { room - 8.0 };
-        ui.spacing_mut().slider_width = track.max(24.0);
-        ui.add(slider.show_value(valued)).on_hover_text(text::speed_hint()).changed()
-    } else if named {
-        ui.add(slider.text(text::speed())).changed()
-    } else {
-        ui.add(slider).on_hover_text(text::speed_hint()).changed()
-    }
+    let pace = f64::from(*speed) * 0.01;
+    let value = egui::DragValue::new(speed).range(range).max_decimals(0).speed(pace).digits();
+    let value = ui.add(value).on_hover_text(name);
+    slider.changed() || value.changed()
 }
 
 /// About how wide the speed slider's value is, beside its track where it has no name.
 pub(super) const SPEED_VALUE_WIDTH: f32 = 64.0;
+
+/// The room kept beside the speed slider's track where its value does not show, in points.
+pub(super) const SPEED_BARE_MARGIN: f32 = 8.0;
 
 /// How long a phone's status row shows a new hint, in seconds.
 pub(super) const HINT_SECONDS: f64 = 4.0;

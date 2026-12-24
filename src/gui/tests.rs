@@ -60,7 +60,7 @@ fn draw(app: &mut App) {
             app.sheet(ui);
             app.windows(ui.ctx());
             app.side_panel(ui);
-            app.playback(ui, f32::INFINITY);
+            app.playback(ui, playback::Buttons::All);
             app.status_row(ui, Some((0, 0)), None, None);
             app.shortcuts(ui);
         });
@@ -443,7 +443,7 @@ fn a_race_starts_draws_and_closes_with_its_maze() {
     };
     egui::__run_test_ui(|ui| {
         app.solve_tab(ui);
-        app.playback(ui, f32::INFINITY);
+        app.playback(ui, playback::Buttons::All);
         app.show_race(ui, &view);
     });
     app.set_theme("parchment-night");
@@ -550,7 +550,7 @@ fn an_opened_maze_goes_to_solve_from_any_tab() {
 }
 
 #[test]
-fn the_title_names_the_file_and_the_playback_row_wraps() {
+fn the_title_names_the_file() {
     let mut app = app();
     (app.forms.create.rows, app.forms.create.cols) = (9, 9);
     app.new_grid();
@@ -559,21 +559,6 @@ fn the_title_names_the_file_and_the_playback_row_wraps() {
     assert_eq!(app.title().as_deref(), Some("Untitled  (unsaved)"));
     app.show(PathBuf::from("dir/kept.maze"), Maze::new(crate::maze::UnitShape::Square, 5, 5, OPEN));
     assert_eq!(app.title().as_deref(), Some("kept.maze"));
-
-    // In a window 800 points wide, the row beside the side panel is this wide.
-    const ROW: f32 = 800.0 - SIDE_WIDTH - 16.0;
-    let session = app.session_mut();
-    session.view.steps = 401;
-    session.message = Some("The goal could not be opened, so the cell farthest from the start is the goal.".into());
-    let mut width = 0.0;
-    egui::__run_test_ui(|ui| {
-        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(ROW, 400.0));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
-            app.playback(ui, f32::INFINITY);
-            width = ui.min_rect().width();
-        });
-    });
-    assert!(width <= ROW + 0.5, "the row is {width} wide");
 }
 
 #[test]

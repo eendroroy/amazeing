@@ -30,27 +30,24 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
 - **Canvas** (centre): the maze.
 - **View panel** (right): theme, effects, walls and heatmap. **View** or `V` opens and closes it, and dragging its
   edge resizes or closes it. It starts closed; the app remembers whether you left it open.
-- **Playback and status** (bottom, from the window's left edge): the tab's main buttons (**Generate** and **Watch**,
-  **Solve** and **Watch**, or **Start** and **Stop**) at the left end, then pause, **Back**, **Step**, reset, speed,
-  how long the run has been watched and messages
-  (each button's key is in its tooltip), ending with the hint, what the current tool will do; when the row is short
-  the hint is cut, and hovering it shows it whole. The status row below gives the shape and size, the seed behind a
-  generated maze, the [difficulty](algorithms.md#difficulty) of the walk between the picked ends, its dead ends and loops, then the step of a watched run or the solve's route, visited cells, cost
-  and time (or, after a race, the finishing order). At its right end are the cell under the pointer (as
-  `row,column`, counted from 0), what it is (open, wall, mud or water and its cost), whether it is the start or goal,
-  how far along the route it is, and the zoom. When the row is short the least useful pieces give way first; hover
-  any piece to see what it means. When the playback row has too little room left, the hint goes on a line of its own below it. On a phone the
-  playback row is one line of drawn icons and the hint shows in the status row for a few seconds instead.
+- **Bottom bar**, one row along the window, from left to right:
+  - The tab's main buttons: **Generate** and **Watch**, **Solve**, **Watch** and **Play**, or **Start** and **Stop**.
+  - Playback: pause, back, step, reset and the speed. Each button's name and key are in its tooltip.
+  - The [status](#status).
+  - The red dot, which [records videos](#record-videos).
+
+  In a narrower window the speed slider shortens, then the main buttons and playback take turns: playback shows
+  during a run.
 
 On a phone held upright (a window narrower than 700 points) the maze takes the screen. The top bar has one **Menu**,
 the tools and **Fit**. The menu holds the maze's name, File, Edit, View settings, the shortcuts and the language. Playback is a row of symbols (pause, back, step, reset) and the speed;
-the status row shows a new hint for a few seconds. At the bottom are the tabs, with one more, **View**, in place of
+the status has a row of its own. At the bottom are the tabs, with one more, **View**, in place of
 the view panel, **Settings**, and the main buttons. **Settings** opens the tab's settings over the lower part of
 the maze; a tap on the maze above them, or starting a run, folds them away. Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off
-in the status row, as pointing at it does with a mouse.
+in the status, as pointing at it does with a mouse.
 
 On a phone on its side (a window under 500 points tall and 560 to 1000 wide) the top bar is the same as on a
-desktop, and a drawer at the left holds the settings and the main buttons. **View** opens in the drawer too; a tab
+desktop, so is the bottom bar, and a drawer at the left holds the settings. **View** opens in the drawer too; a tab
 brings its settings back.
 
 With the recorder on, a phone shows a chip beside the record button naming the video's size and frame, such as `1080p · 9:16`. It
@@ -62,7 +59,25 @@ tablet's browser starts this way; elsewhere it begins once you touch the screen,
 narrow window used with a mouse keeps the smaller sizes.
 
 Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again. 100% draws a cell about
-15 points across, whatever the shape, so the zoom in the status row compares across shapes.
+15 points across, whatever the shape, so the zoom in the status compares across shapes.
+
+### Status
+
+The status, in the bottom bar, says what the maze is and what the last run found:
+
+| About | Pieces |
+|---|---|
+| The maze | Shape and size, the seed behind a generated maze, the [difficulty](algorithms.md#difficulty) of the walk between the picked ends, dead ends, loops |
+| The run | The step of a watched run and how long it has been watched; a solve's route, visited cells, cost and time; after a race, the finishing order |
+| The pointer | The cell under it (as `row,column`, counted from 0), what it is (open, wall, mud or water and its cost), whether it is the start or goal, how far along the route it is; the zoom |
+
+- When it is short of room, the least useful pieces give way first, and a count such as `+4` says how many are left out.
+- **Click it, tap it or press `Enter` on it to list every piece** with its name. The list follows a run, and you can
+  select its values to copy them. `Esc`, a second click or a click elsewhere closes it. It stays shut while a video is
+  recorded.
+- A new message shows for 8 seconds, and a new hint, what the current tool will do, for 4, before the pieces come back.
+  Pointing at the maze brings the pieces back at once. The whole hint is in the list and in the status's tooltip.
+- An error stays until it no longer holds. Point at any piece to see what it means.
 
 ## Tools
 
@@ -245,7 +260,7 @@ safe on every shape too. `landmarks` also sees the walls and terrain and usually
 the maze the first time it is solved with it, which takes a few milliseconds, and keeps the result until the maze
 changes. With **Show landmarks getting ready** ticked (off at first; it appears while a solver uses `landmarks`), a
 watched solve with `landmarks` first shows how it got ready: each landmark is marked in turn in the
-trail's peak colour and the maze fills outwards from it in heatmap colours, near cells first, while the status row shows
+trail's peak colour and the maze fills outwards from it in heatmap colours, near cells first, while the status shows
 **landmark** *3/8*. The search then starts on a cleared maze; these steps are not counted as its steps. The list shows the heuristics safe on the maze's shape
 first and the rest under **May overestimate on …**, and the form says when the chosen one may overestimate. The Build form offers none of `auto`, `geometric` and `landmarks`, so a seed always makes the same
 maze.
@@ -466,8 +481,9 @@ Opening another maze or closing the window asks before discarding unsaved change
 The recorder saves watched runs as MP4 videos ready for YouTube. It records the canvas as you see it, effects and
 races included.
 
-1. Press **Record** at the start of the playback row (or **File ▸ Export ▸ Record watched runs**). Its dot turns red,
-   and a dim border marks what will be recorded. The recorder stays on until you press **Record** again, and its
+1. Press the dot at the right end of the bottom bar, or at the left of playback on a phone held upright (or **File ▸
+   Export ▸ Record watched runs**). It turns red, and a dim border marks what will be recorded. The recorder stays on
+   until you press the dot again, and its
    settings show at the foot of the side panel while it is on.
 2. Press **Watch** on **Build** or **Solve**. Recording starts at once; the run waits through the **lead-in pause**
    ("Starting in 2"), then plays. The dot pulses and the border turns solid while recording.
@@ -485,8 +501,7 @@ While recording:
   **Stop**.
 - **Pause** pauses the recording too, so the video has no frozen stretch.
 - Pan, zoom and **Fit** are locked, the **View** panel stays shown or hidden as it was, and the maze's area keeps its
-  size, so the picture holds still. In a window under about 1300 points wide the playback row leaves out the hint, and
-  at some widths the speed.
+  size, so the picture holds still.
 
 While the recorder is on, its settings show at the foot of the side panel (on a phone, behind the chip beside the
 record button), each name above its choices. They are kept between launches, and wait while a recording is made:
@@ -635,7 +650,7 @@ A number field also reads back what you type in either digits. Each language is 
   A ring in the theme's accent, or its text colour where the accent would show under 3:1, marks the focused control
   while the keyboard moves focus; a click or touch hides it.
 - **Screen readers:** the app speaks through AccessKit. The canvas reads as the maze's shape and size and where its
-  start and goal are. The status row reads every piece about the maze and the run, also those it has no room to
+  start and goal are. The status reads every piece about the maze and the run, also those it has no room to
   show, and is read again when a run ends or its result changes; errors are read at once.
 - **Motion:** effects are off at each launch, and **None** keeps them off; in a browser that asks for reduced motion
   the mode starts at **Calm**.

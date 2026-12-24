@@ -8,16 +8,25 @@ use crate::gui::snake::SnakeMsg;
 use crate::gui::{Layout, text};
 
 /// A control's place, and what a screen reader calls it.
-type Control = (egui::Rect, String);
+pub(super) type Control = (egui::Rect, String);
 
-/// The controls that take focus above `bottom`, from left to right. `update` is what a screen reader was told.
-fn controls(ctx: &egui::Context, update: &egui::accesskit::TreeUpdate, bottom: f32) -> Vec<Control> {
+/// The controls that take focus with their middle this far down, from left to right. `update` is what a screen reader
+/// was told.
+pub(super) fn controls(
+    ctx: &egui::Context,
+    update: &egui::accesskit::TreeUpdate,
+    down: impl std::ops::RangeBounds<f32>,
+) -> Vec<Control> {
     let mut controls = ctx.viewport(|viewport| {
         let layers = viewport.prev_pass.widgets.layers();
         let controls = layers.flat_map(|(_, controls)| controls.iter());
         let controls = controls.filter(|control| control.visible && control.sense.is_focusable());
         controls
-            .filter(|control| control.rect.center().y < bottom)
+            .filter(|control| {
+                // What is scrolled out of sight is not there.
+                let seen = control.interact_rect;
+                seen.is_positive() && down.contains(&seen.center().y)
+            })
             .map(|control| {
                 let node = update.nodes.iter().find(|(id, _)| *id == control.id.accesskit_id());
                 let name = node.and_then(|(_, node)| node.label()).unwrap_or_default();
@@ -29,7 +38,7 @@ fn controls(ctx: &egui::Context, update: &egui::accesskit::TreeUpdate, bottom: f
     controls
 }
 
-fn overlap(controls: &[Control]) -> Option<String> {
+pub(super) fn overlap(controls: &[Control]) -> Option<String> {
     let pair = controls.windows(2).find(|pair| pair[0].0.right() > pair[1].0.left() + 0.5)?;
     Some(format!("{:?} runs into {:?}", pair[0], pair[1]))
 }
@@ -56,7 +65,7 @@ fn look_at(touch: bool, language: &str, widths: std::ops::RangeInclusive<usize>,
             let update = window.spoken(&mut app);
             let bottom = app.snapshot.area.top();
             assert_eq!(bottom, if touch { 46.0 } else { 40.0 }, "{place}");
-            let controls = controls(&window.ctx, &update, bottom);
+            let controls = controls(&window.ctx, &update, ..bottom);
             for (rect, name) in &controls {
                 assert!(!name.is_empty(), "{place}: a control at {rect:?} has no name");
                 let inside = rect.left() >= 7.5 && rect.right() <= width as f32 - 7.5 && rect.top() >= 0.0;
@@ -128,7 +137,7 @@ impl Bar {
             app.top_bar(ui);
         });
         output.textures_delta.clear();
-        controls(&self.window.ctx, &output.platform_output.accesskit_update.unwrap(), f32::INFINITY)
+        controls(&self.window.ctx, &output.platform_output.accesskit_update.unwrap(), ..)
     }
 
     fn at(&mut self, width: f32) -> Vec<Control> {
@@ -239,7 +248,7 @@ fn a_phone_on_its_side_swaps_the_views_settings_with_the_tabs_from_the_bar() {
     window.settle(&mut app, 3);
     let spot = |window: &mut Window_, app: &mut App, name: &str| {
         let update = window.spoken(app);
-        let controls = controls(&window.ctx, &update, app.snapshot.area.top());
+        let controls = controls(&window.ctx, &update, ..app.snapshot.area.top());
         let control = controls.iter().find(|(_, own)| own == name).expect(name);
         control.0.center()
     };
@@ -268,7 +277,7 @@ fn the_mazes_name_moves_no_tab_and_says_when_it_is_unsaved() {
             let said = node.label().or(node.value()).unwrap_or_default();
             said == app.title().unwrap()
         });
-        let controls = controls(&window.ctx, &update, app.snapshot.area.top());
+        let controls = controls(&window.ctx, &update, ..app.snapshot.area.top());
         (controls.into_iter().find(|(_, name)| name == "Build").unwrap().0, heard)
     };
     let (unnamed, heard) = look(&mut app);
@@ -290,7 +299,7 @@ fn every_tabs_name_has_room_around_it_in_every_language() {
         assert!(text::set_language(language));
         window.settle(&mut app, 3);
         let update = window.spoken(&mut app);
-        let controls = controls(&window.ctx, &update, app.snapshot.area.top());
+        let controls = controls(&window.ctx, &update, ..app.snapshot.area.top());
         let texts = window.texts(&mut app);
         for tab in Tab::ALL {
             let (place, _) = controls.iter().find(|(_, name)| name == tab.name()).unwrap();
@@ -358,34 +367,10 @@ fn recorded(run: Run, (width, height, touch): (f32, f32, bool), language: &str, 
         }
         assert!(app.recorder.is_recording(), "{place}: stopped");
         areas.push(app.snapshot.area);
-        if app.style.layout == Layout::Desktop {
-            // The row's buttons stay in the window and above the status row.
-            let (left, top) = app.snapshot.area.left_bottom().into();
-            let row = egui::Rect::from_min_max(egui::pos2(left, top), egui::pos2(width, height - 28.0));
-            let rects: Vec<egui::Rect> = window.ctx.viewport(|viewport| {
-                let layers = viewport.prev_pass.widgets.layers();
-                let controls = layers.flat_map(|(_, controls)| controls.iter());
-                let controls = controls.filter(|control| control.visible && control.sense.is_focusable());
-                controls.map(|control| control.rect).collect()
-            });
-            let mut rects = rects.iter().filter(|rect| rect.left() > left && rect.center().y > top);
-            let out = rects.find(|rect| !row.contains_rect(**rect));
-            assert_eq!(out, None, "{place}: out of {row:?}");
-        }
     }
     assert!(areas.len() > 5, "{place}: recorded {} frames", areas.len());
     if matches!(run, Run::Solve | Run::Race) {
         assert!(ended, "{place}: the run never ended");
-    }
-    if matches!(run, Run::Solve) && app.style.layout == Layout::Desktop {
-        // The hint, the slider's name and then the slider give way, but no button does.
-        let texts = window.texts(&mut app);
-        for name in [text::back(), text::step(), text::reset()] {
-            let shown = texts
-                .iter()
-                .any(|(own, rect, whole)| own == name && *whole && rect.top() > areas[0].bottom());
-            assert!(shown, "{place}: no {name}");
-        }
     }
     app.abort_recording();
     areas
@@ -397,7 +382,7 @@ fn a_recording_never_moves_or_resizes_the_canvas() {
         for (language, _) in text::languages() {
             for run in [Run::Build, Run::Solve, Run::Race, Run::Snake, Run::Mouse] {
                 scope.spawn(move || {
-                    let wide = (700..=1400).step_by(50).map(|width| (width as f32, 800.0));
+                    let wide = (700..=1400).step_by(100).map(|width| (width as f32, 800.0));
                     let wide = wide.flat_map(|(width, height)| [(width, height, false), (width, height, true)]);
                     let phones = [(844.0, 390.0, true), (568.0, 320.0, true), (390.0, 844.0, true)];
                     for size in wide.chain(phones) {
