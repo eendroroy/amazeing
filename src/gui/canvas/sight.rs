@@ -434,6 +434,22 @@ impl Canvas {
         }
     }
 
+    /// Whether a frame of `view` fitted to `side` points, drawn from the cells known to change, is the one drawn from
+    /// every cell, and the frontier kept up to date the one worked out from the start.
+    pub(in crate::gui) fn draws_all_that_changes(&mut self, side: f32, view: &View) -> bool {
+        let Some(light) = view.light else { return true };
+        let area = Rect::from_min_size(Pos2::ZERO, Vec2::splat(side));
+        self.view = Viewport::fit(self.size, area.size());
+        self.set_thin(view.thin_walls);
+        self.refresh_effects(&view.effects);
+        let same = self.with_cache(area, |scene, cache| {
+            let lit = scene.lit(&view.effects, light, cache.world());
+            scene.lit_mesh(cache, &lit) == scene.lit_mesh_of_all(cache, &lit)
+        });
+        let frontier = !view.effects.along().frontier || self.run.frontier_holds(&self.maze, &self.marks);
+        same && frontier
+    }
+
     /// Draws a frame of `view` fitted to `side` points, and says how many seconds it took and what it did.
     pub(in crate::gui) fn effect_cost(&mut self, side: f32, view: &View) -> (f64, [usize; 4]) {
         let area = Rect::from_min_size(Pos2::ZERO, Vec2::splat(side));

@@ -259,6 +259,46 @@ fn a_scene_plays_the_same_every_time() {
     }
 }
 
+/// Drawing only the cells known to change leaves none out, on each tab and through pauses, steps back and restarts.
+#[test]
+fn only_the_cells_that_change_are_drawn_and_none_is_left_out() {
+    let every = "torch+ripple+trail+cell-transitions+pop+flow+frontier+beacon";
+    let looks = ["torch", "ripple", "trail", "pop", "flow", "frontier", "beacon", every];
+    let same = |scene: &mut Scene, look: &str, moment: &str| {
+        let view = scene.app.canvas_view();
+        let whole = scene.app.session_mut().canvas.draws_all_that_changes(600.0, &view);
+        assert!(whole, "{} with {look}, {moment}, at {:.2} s", scene.name, scene.now);
+    };
+    for look in looks {
+        let app = || dressed(look_of(look), "twilight-aurora");
+        let solve = |solver| solve_over(app(), solver, 21);
+        for mut scene in [build(app()), solve(SolverKind::Dfs), solve(SolverKind::Bfs), snake(app(), 2)] {
+            for _ in 0..60 {
+                scene.play(0.05);
+                same(&mut scene, look, "running");
+            }
+            for _ in 0..6 {
+                scene.app.session_mut().step_back();
+                scene.frame();
+                same(&mut scene, look, "stepping back");
+                scene.play(0.1);
+                same(&mut scene, look, "paused");
+            }
+            scene.app.forms.speed = 1.0e5;
+            for _ in 0..40 {
+                scene.play(0.1);
+                same(&mut scene, look, "at its end");
+            }
+            if scene.name == "solve" {
+                scene.app.forms.speed = 24.0;
+                scene.app.watch_solve();
+                scene.play(0.5);
+                same(&mut scene, look, "started again");
+            }
+        }
+    }
+}
+
 /// How long the effects take to draw on a dense maze, in milliseconds, and the cells, rings, corners and neighbours
 /// they go through, frame by frame. `COST_LOOKS` names other looks, as [`scene_report`] does.
 /// Run with `cargo test --lib effect_cost_report -- --ignored --nocapture`.

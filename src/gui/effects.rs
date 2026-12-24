@@ -181,6 +181,9 @@ pub(crate) fn ring(distance: f32, age: f32, sizes: &Sizes) -> f32 {
     if !(0.0..PULSE_SECONDS).contains(&age) {
         return 0.0;
     }
+    if !ring_span(age, sizes).contains(&distance) {
+        return 0.0;
+    }
     let ahead = distance - age * sizes.speed;
     let lead = RIPPLE_LEAD * sizes.wavelength;
     let t = ahead.abs() / if ahead > 0.0 { lead } else { sizes.wavelength - lead };
@@ -191,7 +194,15 @@ pub(crate) fn ring(distance: f32, age: f32, sizes: &Sizes) -> f32 {
     shape * (1.0 - age / PULSE_SECONDS) * smooth_falloff(distance, sizes.ripple)
 }
 
+/// How near to where it started and how far from it the ring of a ripple that started `age` seconds ago shows, in points.
+pub(super) fn ring_span(age: f32, sizes: &Sizes) -> std::ops::Range<f32> {
+    let crest = age * sizes.speed;
+    let lead = RIPPLE_LEAD * sizes.wavelength;
+    (crest - (sizes.wavelength - lead)).max(0.0)..(crest + lead).min(sizes.ripple)
+}
+
 /// How far from where it started a ripple's ring can show, in points.
+#[cfg(test)]
 pub(super) fn ring_reach(sizes: &Sizes) -> f32 {
     (PULSE_SECONDS * sizes.speed + RIPPLE_LEAD * sizes.wavelength).min(sizes.ripple)
 }
@@ -493,6 +504,13 @@ pub(crate) fn flow_band(cells: f32) -> f32 {
 /// length of gap, but never less than [`FLOW_LEAST_PASS`] of travel.
 pub(super) fn flow_period(cells: f32, speed: f32) -> f32 {
     (cells + 2.0 * flow_band(cells)).max(speed * FLOW_LEAST_PASS)
+}
+
+/// The places on such a route the band covers with its head `head` cells on since the route was set, which may go past
+/// the route's end.
+pub(super) fn flow_span(head: f32, cells: f32, speed: f32) -> std::ops::Range<usize> {
+    let head = head.rem_euclid(flow_period(cells, speed));
+    (head - flow_band(cells)).max(0.0).ceil() as usize..head.floor() as usize + 1
 }
 
 /// How much of the bright colour the route cell `place` cells from the start takes, with the

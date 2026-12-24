@@ -12,7 +12,6 @@ use crate::maze::{Node, Phase, Rank, Trace};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::future::{Future, poll_fn};
-use std::hash::{BuildHasherDefault, Hasher};
 use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
@@ -44,27 +43,7 @@ fn key(node: Node) -> u64 {
     ((node.row as u64) << 32) | node.col as u64
 }
 
-/// Hashes a cell key with one multiplication; keys are already spread over the grid.
-#[derive(Default)]
-struct KeyHasher(u64);
-
-impl Hasher for KeyHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-
-    fn write(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
-            self.0 = (self.0.rotate_left(8) ^ u64::from(byte)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        }
-    }
-
-    fn write_u64(&mut self, value: u64) {
-        self.0 = (value ^ (value >> 29)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    }
-}
-
-type ByKey<V> = HashMap<u64, V, BuildHasherDefault<KeyHasher>>;
+type ByKey<V> = crate::util::ByCell<u64, V>;
 
 /// What a walker's route holds of one cell.
 #[derive(Clone, Copy)]

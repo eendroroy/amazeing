@@ -32,7 +32,8 @@ impl Canvas {
                 .collect()
         };
         let shown = effects::halo(self.marks.len(), &ends[0], &ends[1], open);
-        self.halo = Halo { shown, ends };
+        let cells = (0..shown.len()).filter(|&cell| shown[cell] > 0.0).collect();
+        self.halo = Halo { shown, cells, ends };
     }
 
     /// Draws the pins at their cells' centres, outlined in black or white, whichever stands out

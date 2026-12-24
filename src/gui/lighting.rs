@@ -1,11 +1,13 @@
 //! The visual effects around the newest visited cell of an animation.
 
+use std::cell::Cell;
+
 use super::text;
 use crate::cli::ArgEffect;
 use crate::geometry::Point;
 use crate::geometry::centres::Seam;
 use crate::gui::effects::{
-    FINALE_SECONDS, Sizes, Tints, ambient, bright, color_effect, mix, ring, ring_reach, torchlight,
+    FINALE_SECONDS, Sizes, Tints, ambient, bright, color_effect, mix, ring, ring_span, torchlight, unreached,
 };
 use crate::gui::work::{Work, note};
 use crate::maze::{Node, Terrain};
@@ -431,22 +433,7 @@ impl EffectOptions {
         self.effects.along
     }
 
-    /// Whether an effect along the run changes cells beyond the effects' reach.
-    pub(super) fn reaches_every_cell(&self) -> bool {
-        let Along {
-            trail,
-            pop,
-            reveal,
-            flow,
-            frontier,
-            backtrack,
-            beacon,
-            ..
-        } = self.effects.along;
-        trail || pop || reveal || flow || frontier || backtrack || beacon
-    }
-
-    fn torch(&self) -> bool {
+    pub(super) fn torch(&self) -> bool {
         self.effects.torch
     }
 
@@ -573,6 +560,9 @@ pub(super) struct Lit<'a> {
     pub(super) seam: Seam,
     /// The least of its own colour a cell not reached yet keeps under Reveal and Torch together, by its terrain.
     pub(super) least_kept: [f32; Terrain::ALL.len()],
+    /// The last colour the fog was worked out for beyond the torch's reach, and what it came to, by the cells' terrain and
+    /// for walls: most of a large maze is one of those few colours.
+    pub(super) fog: [Cell<(Color32, [u8; 4])>; Terrain::ALL.len() + 1],
 }
 
 impl Lit<'_> {
@@ -591,13 +581,15 @@ impl Lit<'_> {
     /// Asked of every cell of a lit frame: left as a call, such a frame takes half as long again.
     #[inline]
     pub(super) fn touches(&self, centre: Point) -> bool {
-        if self.distance(centre) <= self.effects.reach(&self.sizes) {
-            return true;
-        }
-        let reach = ring_reach(&self.sizes);
-        self.pulses
-            .iter()
-            .any(|pulse| self.seam.distance(pulse.at, centre) * self.scale <= reach)
+        let near = self.effects.torch() && self.distance(centre) <= self.effects.reach(&self.sizes);
+        near || self
+            .rings()
+            .any(|(pulse, span)| span.contains(&(self.seam.distance(pulse.at, centre) * self.scale)))
+    }
+
+    /// The ripples running, each with how near to its start and how far from it its ring shows.
+    fn rings(&self) -> impl Iterator<Item = (&Pulse, std::ops::Range<f32>)> {
+        self.pulses.iter().map(|pulse| (pulse, ring_span(pulse.age, &self.sizes)))
     }
 
     /// Whether the band crossing the maze at a run's end shows this frame.
@@ -625,14 +617,40 @@ impl Lit<'_> {
         torchlight(self.distance(centre), &self.sizes)
     }
 
+    /// The colour `base` takes under the fog at `centre`, on open ground of `terrain` or on a wall.
+    pub(super) fn fogged(
+        &self,
+        centre: Point,
+        base: [u8; 4],
+        terrain: Option<Terrain>,
+        background: [u8; 3],
+    ) -> [u8; 4] {
+        let least = self.least_kept[terrain.unwrap_or_default() as usize];
+        let torch = self.effects.torch();
+        let fog = |kept| unreached(kept, least, base, background, &self.sizes);
+        if torch && self.distance(centre) <= self.sizes.torch {
+            return fog(self.kept_at(centre));
+        }
+        let last = &self.fog[terrain.map_or(Terrain::ALL.len(), |terrain| terrain as usize)];
+        let [r, g, b, a] = base;
+        let key = Color32::from_rgba_premultiplied(r, g, b, a);
+        if last.get().0 != key {
+            last.set((key, fog(if torch { ambient(&self.sizes) } else { 1.0 })));
+        }
+        last.get().1
+    }
+
     /// How strongly the ripples' rings show on the cell centred at `centre`, and how far they push
     /// it, in maze units.
     fn ripples(&self, centre: Point) -> (f32, (f32, f32)) {
         let (mut strength, mut push) = (0.0, (0.0, 0.0));
-        note(Work::Rings, self.pulses.len());
-        for pulse in &self.pulses {
+        for (pulse, span) in self.rings() {
             let (dx, dy) = self.seam.fold(pulse.at, centre);
             let length = dx.hypot(dy);
+            if !span.contains(&(length * self.scale)) {
+                continue;
+            }
+            note(Work::Rings, 1);
             let ring = ring(length * self.scale, pulse.age, &self.sizes);
             strength += ring;
             if length > 0.001 {
@@ -649,7 +667,7 @@ impl Lit<'_> {
 
     /// Moves `points` of the cell centred at `centre` as the shape-changing effects move them.
     pub(super) fn deform(&self, centre: Point, points: &mut [Point]) {
-        if !(self.bends && self.effects.bends()) {
+        if !self.moves() {
             return;
         }
         if self.effects.ripple() {
@@ -658,6 +676,11 @@ impl Lit<'_> {
                 *point = (point.0 + dx, point.1 + dy);
             }
         }
+    }
+
+    /// Whether the ripples move cells this frame.
+    pub(super) fn moves(&self) -> bool {
+        self.bends && self.effects.bends() && !self.pulses.is_empty()
     }
 
     /// The colour the light and the ripples give something of colour `fill` at `centre`.

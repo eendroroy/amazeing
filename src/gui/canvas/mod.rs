@@ -203,6 +203,8 @@ pub(super) struct Canvas {
 struct Halo {
     /// How strongly, on each cell.
     shown: Vec<f32>,
+    /// The cells it shows on.
+    cells: Vec<usize>,
     /// The starts and the goals it was worked out for.
     ends: [Vec<usize>; 2],
 }
@@ -307,7 +309,7 @@ impl Canvas {
             run: &self.run,
             glide: self.glide.as_ref(),
             sides: &self.sides,
-            halo: &self.halo.shown,
+            halo: &self.halo,
             size: self.size,
             cell_size: self.cell_size,
             seam: self.seam,

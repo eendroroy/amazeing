@@ -7,6 +7,8 @@ use super::*;
 const LEAST_SWEPT: f32 = 8.0;
 /// The least a cell measures on screen, in points, for the sides a frontier door opens to to show.
 const LEAST_NOTCHED: f32 = 9.0;
+/// The corners and the triangles' indices most doors take, their notches with them.
+const ROOM_FOR_A_DOOR: (usize, usize) = (24, 48);
 /// How much of a side the notch in a door's frame takes.
 const NOTCH: f32 = 0.45;
 
@@ -27,8 +29,7 @@ pub(super) struct Scene<'a> {
     pub(super) run: &'a Run,
     pub(super) glide: Option<&'a Glide>,
     pub(super) sides: &'a Sides,
-    /// How strongly Beacon's halo shows on each cell.
-    pub(super) halo: &'a [f32],
+    pub(super) halo: &'a Halo,
     /// How large the maze and a typical cell are, in maze units.
     pub(super) size: Vec2,
     pub(super) cell_size: f32,
@@ -207,6 +208,8 @@ impl Scene<'_> {
             pulses: vec![],
             seam: self.seam,
             least_kept: [0.0; Terrain::ALL.len()],
+            // No colour is transparent, so none is taken for one worked out.
+            fog: Default::default(),
         };
         if effects.along().reveal {
             let [r, g, b, _] = light.background.to_array();
@@ -218,7 +221,8 @@ impl Scene<'_> {
         if effects.effects.ripple {
             lit.pulses = self.run.pulses_at(light.motion);
         }
-        lit.bends = self.in_reach(&lit, world).count() <= MOST_BENT_CELLS;
+        // Only ripples move cells.
+        lit.bends = !effects.effects.ripple || self.in_reach(&lit, world).nth(MOST_BENT_CELLS).is_none();
         lit
     }
 
@@ -253,9 +257,9 @@ impl Scene<'_> {
         if along.reveal && tints.reveal > 0.0 {
             let base = own(fill);
             let cols = self.maze.cols();
-            let least = lit.least_kept[self.maze.terrain(index / cols, index % cols) as usize];
-            let kept = lit.kept_at(self.centres[index]);
-            let [r, g, b, _] = effects::unreached(kept, least, base, background, sizes);
+            let (row, col) = (index / cols, index % cols);
+            let terrain = (self.maze.data[row][col] == OPEN).then(|| self.maze.terrain(row, col));
+            let [r, g, b, _] = lit.fogged(self.centres[index], base, terrain, background);
             fill = Some(effects::mix(base, [r, g, b], tints.reveal));
         }
         if along.backtrack && tints.backtrack > 0.0 {
@@ -281,7 +285,7 @@ impl Scene<'_> {
             scale = self.run.pop(index, lit.light.motion, sizes);
         }
         if along.beacon
-            && let Some(&ring) = self.halo.get(index).filter(|&&ring| ring > 0.0)
+            && let Some(&ring) = self.halo.shown.get(index).filter(|&&ring| ring > 0.0)
         {
             let still = lit.effects.effects.calm;
             let amount = ring * effects::beacon(lit.light.motion, still, sizes);
@@ -391,25 +395,76 @@ impl Scene<'_> {
     /// again.
     pub(super) fn lit_mesh(&self, cache: &mut MeshCache, lit: &Lit) -> Arc<Mesh> {
         let base = self.mesh(cache);
-        if self.walls_only { base } else { self.light_up(&base, cache, lit) }
+        if self.walls_only {
+            return base;
+        }
+        let cells = cache.world().and_then(|world| self.changed(lit, world));
+        self.light_up(&base, cache, lit, cells)
     }
 
-    /// `base` with the light on, its cells where the mesh last drawn put them.
-    fn light_up(&self, base: &Mesh, cache: &MeshCache, lit: &Lit) -> Arc<Mesh> {
-        let mut mesh = base.clone();
+    /// [`Self::lit_mesh`] drawn from every cell.
+    #[cfg(test)]
+    pub(super) fn lit_mesh_of_all(&self, cache: &mut MeshCache, lit: &Lit) -> Arc<Mesh> {
+        let base = self.mesh(cache);
+        self.light_up(&base, cache, lit, None)
+    }
+
+    /// The cells the effects change, in order, but for the torch dimming all alike beyond its reach; none when they may be
+    /// any: fog, dead ends and a build's flood lie all over the maze.
+    fn changed(&self, lit: &Lit, world: &Painted) -> Option<Vec<usize>> {
+        let along = lit.effects.along();
+        if along.reveal || along.backtrack || (along.flow && self.run.is_flooding()) {
+            return None;
+        }
+        let mut cells = self.run.changed_along(along);
+        if lit.effects.torch() || !lit.pulses.is_empty() {
+            cells.extend(self.in_reach(lit, Some(world)));
+        }
+        if along.beacon {
+            cells.extend_from_slice(&self.halo.cells);
+        }
+        if lit.finale().is_some() {
+            cells.extend(self.run.flow.iter().map(|&(cell, _)| cell));
+        }
+        cells.sort_unstable();
+        cells.dedup();
+        Some(cells)
+    }
+
+    /// `base` with every colour dimmed as the torch dims those beyond its reach.
+    fn dimmed(&self, base: &Mesh, lit: &Lit) -> Mesh {
+        // With room for the doors, so that adding them does not copy the whole mesh again.
+        let doors = if lit.effects.along().frontier { self.run.doors() } else { 0 };
+        let mut mesh = Mesh::with_texture(base.texture_id);
+        mesh.vertices.reserve_exact(base.vertices.len() + doors * ROOM_FOR_A_DOOR.0);
+        mesh.vertices.extend_from_slice(&base.vertices);
+        mesh.indices.reserve_exact(base.indices.len() + doors * ROOM_FOR_A_DOOR.1);
+        mesh.indices.extend_from_slice(&base.indices);
         let ambient = lit.ambient();
-        let background = lit.light.background;
         if ambient < 1.0 {
+            // Neighbouring corners mostly share a colour, worked out once.
+            let mut last = (Color32::TRANSPARENT, Color32::TRANSPARENT);
             for vertex in &mut mesh.vertices {
-                vertex.color = toward(vertex.color, background, ambient);
+                if vertex.color != last.0 {
+                    last = (vertex.color, toward(vertex.color, lit.light.background, ambient));
+                }
+                vertex.color = last.1;
             }
         }
+        mesh
+    }
+
+    /// `base` with the light on, its cells where the mesh last drawn put them; `changed` are the cells the effects may
+    /// change beyond the torch's even dimming, or none for all.
+    fn light_up(&self, base: &Mesh, cache: &MeshCache, lit: &Lit, changed: Option<Vec<usize>>) -> Arc<Mesh> {
+        let ambient = lit.ambient();
+        let background = lit.light.background;
+        let mut mesh = self.dimmed(base, lit);
         let Some(world) = cache.world() else { return Arc::new(mesh) };
         let shown = cache.shown();
-        let cells: Box<dyn Iterator<Item = usize>> = if lit.effects.reaches_every_cell() || lit.finale().is_some() {
-            Box::new(0..self.centres.len())
-        } else {
-            Box::new(self.in_reach(lit, Some(world)))
+        let cells: Box<dyn Iterator<Item = usize>> = match changed {
+            Some(cells) => Box::new(cells.into_iter()),
+            None => Box::new(0..self.centres.len()),
         };
         let mut corners = vec![];
         for index in cells {
@@ -424,10 +479,14 @@ impl Scene<'_> {
             if !near && along.is_none() && scale == 1.0 && door == 0.0 {
                 continue;
             }
-            corners.clear();
-            corners.extend_from_slice(self.corners(index));
-            if corners.len() != count as usize {
+            let own = self.corners(index);
+            if own.len() != count as usize {
                 continue;
+            }
+            let moves = scale != 1.0 || (near && lit.moves());
+            corners.clear();
+            if moves || door > 0.0 {
+                corners.extend_from_slice(own);
             }
             if scale != 1.0 {
                 for point in &mut corners {
@@ -457,9 +516,13 @@ impl Scene<'_> {
             let coat = coat.unwrap_or(Coat::Plain(fill));
             note(Work::Corners, count as usize);
             let vertices = &mut mesh.vertices[start as usize..(start + count) as usize];
-            for (corner, (vertex, &point)) in vertices.iter_mut().zip(&corners).enumerate() {
-                vertex.pos = self.to_screen(point);
+            for (corner, vertex) in vertices.iter_mut().enumerate() {
                 vertex.color = coat.at(corner);
+            }
+            if moves {
+                for (vertex, &point) in vertices.iter_mut().zip(&corners) {
+                    vertex.pos = self.to_screen(point);
+                }
             }
             if door > 0.0 {
                 self.draw_door(&mut mesh, index, &corners, fill, door);
@@ -486,7 +549,7 @@ impl Scene<'_> {
         for &point in &door {
             mesh.colored_vertex(self.to_screen(point), colour);
         }
-        clip_ears(base, &door, &mut mesh.indices);
+        triangulate(self.is_ring_cell(index), base, &door, &mut mesh.indices);
         if self.cell_size * self.view.scale < LEAST_NOTCHED {
             return;
         }
@@ -682,7 +745,7 @@ mod tests {
         scheme: ColorScheme,
         dress: Dress,
         run: Run,
-        halo: Vec<f32>,
+        halo: Halo,
         sides: Sides,
     }
 
@@ -697,7 +760,7 @@ mod tests {
                 scheme: ColorScheme::default(),
                 dress: Dress::new(&ColorScheme::default()),
                 run: Run::new(5),
-                halo: vec![0.0; 5],
+                halo: Halo::default(),
                 sides: Sides::default(),
                 maze,
             }
@@ -782,7 +845,7 @@ mod tests {
         let mut parts = Parts::new();
         parts.mark(1.0, 0, VISITING);
         parts.mark(1.0, 1, Mark::Traversed);
-        parts.halo[3] = 1.0;
+        parts.halo.shown = vec![0.0, 0.0, 0.0, 1.0, 0.0];
         let changed = |effect| {
             (0..5)
                 .filter(|&cell| parts.look(effect, 9.0, cell).0.is_some())

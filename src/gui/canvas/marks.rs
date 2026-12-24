@@ -211,6 +211,7 @@ impl Canvas {
     fn ground_changed(&mut self) {
         self.cache.ground_changed();
         self.halo.shown.clear();
+        self.run.forget_frontier();
     }
 
     /// Changes one cell of the maze itself.

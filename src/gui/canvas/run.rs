@@ -2,7 +2,7 @@
 //! settling after a build, flow and the frontier. Nothing here draws.
 
 use super::*;
-use std::collections::HashMap;
+use crate::util::ByCell;
 
 /// These tints change with the mark. Fade their weights with the base colour so a
 /// fresh trail or the removal of fog cannot hide the first frame of a transition.
@@ -102,6 +102,29 @@ pub(super) struct Past {
     reached: Vec<f32>,
     born: Vec<f32>,
     pulses: Vec<(Point, f32)>,
+    fresh: Vec<usize>,
+}
+
+/// What a mark means to the frontier.
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    Unreached,
+    Newest,
+    /// Reached and left behind. A cell on the way to the newest one is too: a depth-first search comes back to its
+    /// branches last.
+    Passed,
+    Other,
+}
+
+impl Stage {
+    fn of(mark: Option<Mark>) -> Self {
+        match mark {
+            None | Some(Mark::Destination) => Self::Unreached,
+            Some(Mark::Visiting(Rank::MAX)) => Self::Newest,
+            Some(Mark::Visiting(_) | Mark::Traversed) => Self::Passed,
+            _ => Self::Other,
+        }
+    }
 }
 
 /// The state of the effects along a run, apart from the marks.
@@ -114,7 +137,9 @@ pub(super) struct Run {
     motion: f32,
     pub(super) transition_duration: Option<f32>,
     pub(super) transition_effects: Along,
-    transitions: HashMap<usize, Transition>,
+    transitions: ByCell<usize, Transition>,
+    /// Whether each cell is among them: asked several times of every cell of a frame.
+    changing: Vec<bool>,
     /// Whether the cells a build opens one after the other take their colour from where they join.
     pub(super) sweeps: bool,
     /// The cell the last step of a build that opened any opened, if it was just one.
@@ -123,9 +148,13 @@ pub(super) struct Run {
     pub(super) reached: Vec<f32>,
     /// When the run last reached each cell, on the motion clock, for Pop.
     pub(super) born: Vec<f32>,
+    /// The cells reached of late, some more than once: those whose trail shows or that still grow are all among them.
+    fresh: Vec<usize>,
+    /// The cells whose marks came to mean something else to the frontier since it was last worked out.
+    turned: Vec<usize>,
     /// The cells a solve may grow from next, each with the cells beside it that it has not reached, worked out again
     /// once the marks change.
-    frontier: Option<HashMap<usize, Vec<usize>>>,
+    frontier: Option<ByCell<usize, Vec<usize>>>,
     /// How many steps a second the run takes, for the effects that follow its pace; none when not told.
     pace: Option<f32>,
     /// The ripples newly reached cells started: where, and when on the motion clock.
@@ -158,11 +187,14 @@ impl Run {
             motion: 0.0,
             transition_duration: None,
             transition_effects: Along::default(),
-            transitions: HashMap::new(),
+            transitions: ByCell::default(),
+            changing: vec![false; cells],
             sweeps: false,
             opened: None,
             reached: vec![f32::NEG_INFINITY; cells],
             born: vec![f32::NEG_INFINITY; cells],
+            fresh: vec![],
+            turned: vec![],
             frontier: None,
             pace: None,
             pulses: vec![],
@@ -182,6 +214,11 @@ impl Run {
     pub(super) fn set_clocks(&mut self, run: f32, motion: f32) -> bool {
         self.clock = run;
         self.motion = motion;
+        let mut fresh = std::mem::take(&mut self.fresh);
+        fresh.retain(|&index| {
+            effects::recent(self.trail_age(index, run)) || (motion - self.born[index]) < effects::POP_SECONDS
+        });
+        self.fresh = fresh;
         let Some((_, start)) = self.settling else { return false };
         if motion - start >= FADE_OUT_SECONDS {
             self.settling = None;
@@ -209,6 +246,9 @@ impl Run {
 
     fn fade(&self, index: usize) -> Option<(&Transition, f32)> {
         let duration = self.transition_duration?;
+        if !self.changing[index] {
+            return None;
+        }
         let fade = self.transitions.get(&index)?;
         if self.motion >= fade.start + duration {
             return None;
@@ -259,8 +299,10 @@ impl Run {
         };
         if fade.across.is_none() && fade.from == (to, after) {
             self.transitions.remove(&index);
+            self.changing[index] = false;
         } else {
             self.transitions.insert(index, fade);
+            self.changing[index] = true;
         }
     }
 
@@ -308,12 +350,18 @@ impl Run {
     }
 
     pub(super) fn clear_transitions(&mut self) {
-        self.transitions.clear();
+        for (index, _) in self.transitions.drain() {
+            self.changing[index] = false;
+        }
     }
 
     pub(super) fn retire_transitions(&mut self) {
         if let Some(duration) = self.transition_duration {
-            self.transitions.retain(|_, fade| self.motion < fade.start + duration);
+            self.transitions.retain(|&index, fade| {
+                let still = self.motion < fade.start + duration;
+                self.changing[index] = still;
+                still
+            });
         }
     }
 
@@ -328,13 +376,16 @@ impl Run {
                 self.ripple(centre);
             }
         }
-        self.frontier = None;
+        if self.frontier.is_some() && Stage::of(old) != Stage::of(new) {
+            self.turned.push(index);
+        }
     }
 
     /// The run comes to a cell now.
     pub(super) fn reach(&mut self, index: usize) {
         self.reached[index] = self.clock;
         self.born[index] = self.motion;
+        self.fresh.push(index);
     }
 
     /// Starts a ripple at `centre`, once the last has had its gap.
@@ -357,7 +408,6 @@ impl Run {
         for index in cells {
             (self.reached[index], self.born[index]) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
         }
-        self.frontier = None;
         self.pulses.clear();
         self.opened = None;
     }
@@ -369,7 +419,8 @@ impl Run {
         self.opened = None;
         self.reached.fill(f32::NEG_INFINITY);
         self.born.fill(f32::NEG_INFINITY);
-        self.frontier = None;
+        self.fresh.clear();
+        self.forget_frontier();
         self.pulses.clear();
         self.left = None;
         self.settling = None;
@@ -382,12 +433,13 @@ impl Run {
             reached: std::mem::take(&mut self.reached),
             born: std::mem::take(&mut self.born),
             pulses: std::mem::take(&mut self.pulses),
+            fresh: std::mem::take(&mut self.fresh),
         }
     }
 
     /// Goes on from a finished build's `past` and the marks it `left`.
     pub(super) fn keep_past(&mut self, past: Past, left: Vec<Option<Mark>>) {
-        (self.reached, self.born, self.pulses) = (past.reached, past.born, past.pulses);
+        (self.reached, self.born, self.pulses, self.fresh) = (past.reached, past.born, past.pulses, past.fresh);
         self.left = Some(left);
     }
 
@@ -444,6 +496,7 @@ impl Run {
         }
         if pop && self.motion - self.born[index] >= crate::gui::lighting::PAUSED_POP_SECONDS {
             self.born[index] = self.motion;
+            self.fresh.push(index);
         }
     }
 
@@ -470,7 +523,8 @@ impl Run {
         let shown = effects.effects;
         let age = |born: f32| motion - born;
         let rippling = shown.ripple && self.pulses.iter().any(|&(_, born)| age(born) < PULSE_SECONDS);
-        let popping = shown.along.pop && self.born.iter().any(|&born| (0.0..effects::POP_SECONDS).contains(&age(born)));
+        let popping = shown.along.pop
+            && (self.fresh.iter()).any(|&index| (0.0..effects::POP_SECONDS).contains(&age(self.born[index])));
         let flowing = shown.along.flow && !self.flow.is_empty();
         let breathing = (shown.along.beacon || shown.along.frontier) && !shown.calm;
         rippling || popping || flowing || breathing || self.settling.is_some() || self.transitioning()
@@ -480,26 +534,86 @@ impl Run {
     /// done with, not among those it is visiting now, that still have an open neighbour it has not
     /// reached.
     pub(super) fn refresh_frontier(&mut self, maze: &Maze, marks: &[Option<Mark>]) {
-        if self.frontier.is_some() {
-            return;
-        }
         let (grid, cols) = (maze.grid(), maze.cols());
-        // A cell on the way to the newest one is left behind too: a depth-first search comes back to its branches last.
-        let reached = |mark: Option<Mark>| match mark {
-            Some(Mark::Visiting(rank)) => rank != Rank::MAX,
-            mark => mark == Some(Mark::Traversed),
-        };
-        let unreached = |cell: usize| {
-            maze.data[cell / cols][cell % cols] == OPEN && matches!(marks[cell], None | Some(Mark::Destination))
-        };
-        let ways = |cell: usize| {
+        let unreached =
+            |cell: usize| maze.data[cell / cols][cell % cols] == OPEN && Stage::of(marks[cell]) == Stage::Unreached;
+        let around = |cell: usize| {
             let around = grid.neighbours(cell);
             note(Work::Neighbours, around.len());
-            let ways: Vec<usize> = around.into_iter().filter(|&next| unreached(next)).collect();
-            (!ways.is_empty()).then_some((cell, ways))
+            around
         };
-        let done = (0..marks.len()).filter(|&cell| reached(marks[cell]));
-        self.frontier = Some(done.filter_map(ways).collect());
+        let ways = |cell: usize| -> Vec<usize> {
+            if Stage::of(marks[cell]) != Stage::Passed {
+                return vec![];
+            }
+            around(cell).into_iter().filter(|&next| unreached(next)).collect()
+        };
+        let mut turned = std::mem::take(&mut self.turned);
+        let (cells, mut frontier): (Vec<usize>, _) = match self.frontier.take() {
+            // Only the cells that changed and those beside them can have opened or closed a way.
+            Some(frontier) => {
+                turned.sort_unstable();
+                turned.dedup();
+                let beside: Vec<usize> = turned.iter().flat_map(|&cell| around(cell)).collect();
+                turned.extend(beside);
+                turned.sort_unstable();
+                turned.dedup();
+                (turned, frontier)
+            }
+            None => ((0..marks.len()).collect(), ByCell::default()),
+        };
+        for cell in cells {
+            let ways = ways(cell);
+            if ways.is_empty() {
+                frontier.remove(&cell);
+            } else {
+                frontier.insert(cell, ways);
+            }
+        }
+        self.frontier = Some(frontier);
+    }
+
+    /// Whether the frontier kept up to date is the one worked out from the start.
+    #[cfg(test)]
+    pub(super) fn frontier_holds(&mut self, maze: &Maze, marks: &[Option<Mark>]) -> bool {
+        let kept = self.frontier.clone();
+        self.forget_frontier();
+        self.refresh_frontier(maze, marks);
+        kept == self.frontier
+    }
+
+    /// Forgets the frontier, as when cells open or close.
+    pub(super) fn forget_frontier(&mut self) {
+        self.frontier = None;
+        self.turned.clear();
+    }
+
+    /// The cells that `along` changes on their own, some more than once and some unchanged after all.
+    pub(super) fn changed_along(&self, along: Along) -> Vec<usize> {
+        let mut cells = vec![];
+        if along.trail || along.pop {
+            cells.extend_from_slice(&self.fresh);
+            cells.extend(self.changing_cells());
+        }
+        if along.frontier {
+            cells.extend(self.frontier.iter().flatten().map(|(&cell, _)| cell));
+        }
+        if along.flow {
+            let route = self.flow.len();
+            let (head, speed) = self.flow_head;
+            let lit = effects::flow_span(head, route as f32, speed);
+            cells.extend(
+                self.flow[lit.start.min(route)..lit.end.min(route)]
+                    .iter()
+                    .map(|&(cell, _)| cell),
+            );
+        }
+        cells
+    }
+
+    /// How many frontier doors show.
+    pub(super) fn doors(&self) -> usize {
+        self.frontier.as_ref().map_or(0, |frontier| frontier.len())
     }
 
     /// The cells a cell of the frontier last worked out opens to; none off it.
@@ -631,7 +745,7 @@ mod tests {
         assert_eq!(frontier(&run), [0]);
         marks[1] = Some(Mark::Traversed);
         run.note_change(1, (0.0, 0.0), None, marks[1]);
-        assert!(frontier(&run).is_empty(), "dropped until asked for");
+        assert_eq!(frontier(&run), [0], "as it was until asked for");
         run.refresh_frontier(&maze, &marks);
         assert_eq!(frontier(&run), [1], "the first has no unreached neighbour left");
     }
