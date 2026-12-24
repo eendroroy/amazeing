@@ -12,9 +12,10 @@ choose routes again and again as the goal moves.
   **Keep dropping food** on, new food keeps coming.
 - While it runs, then it glides smoothly from cell to cell as one rounded body, with round pieces of food ahead of it.
 - When I look at the snake, then its head has a colour of its own and its body fades into a different tail colour.
+- Then an outline keeps the snake and the food it can reach apart from walls, passages and route, in any theme.
 - While the snake moves, then **Back** and **Step** are greyed out; when I pause, then they move it one cell.
 - When I press **Stop**, then no more food comes, and the snake eats what is left and stays.
 - Given **Record** is on, when I press Start, then the video starts; after Stop it ends once the food is eaten and the
   end pause has passed.
 - When I make or open another maze, then the snake starts again from nothing, with my settings kept.
-- Requirements: FR-SNK-1 to FR-SNK-10, FR-FIL-8.
+- Requirements: FR-SNK-1 to FR-SNK-10, FR-FIL-8, NFR-4.

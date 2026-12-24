@@ -63,8 +63,9 @@ itself; `walker.rs` answers for whichever is shown, so that playback, keys, ligh
   (`paint`: a scene's layers, in order), `run.rs` (what the effects remember of a run: clocks, pulses, cell fades,
   flow; no egui drawing), `run_state.rs` (the canvas's side of it), `show.rs` (a frame: input, pan, zoom, swipes, strokes),
   `snake.rs`, `mouse.rs`, `rim.rs` (the line that keeps the snake, mouse and food clear of any ground, and how much detail their
-  size has room for), `pins.rs`, `paint.rs` (colours and mesh pieces), `bench.rs` (frames without a window, for the
-  benchmarks) and `tests.rs`.
+  size has room for), `letters.rs` (the text of a map in place of walls), `portrait.rs` (the snake, mouse and food as SVG, for
+  the theme pictures), `pins.rs`, `paint.rs` (colours and mesh pieces), `bench.rs` (frames without a window, for the
+  benchmarks), `sight.rs` (frames as pixels, for `src/gui/sight.rs`) and `tests.rs`.
 - `session/`: `mod.rs` (state and queries), `build.rs`, `solve.rs`, `run.rs` (a watched run over time), `edit.rs`
   (drawing by hand, undo) and `tests.rs`.
 - `recorder/`: `mod.rs` (settings and the recording's phases), `capture.rs` (area, picture, border, buttons),
@@ -259,15 +260,16 @@ and check that both give the same result, so a new row is covered at once.
 
 ## Adding a theme
 
-1. Add `assets/theme/NAME.toml` with `name` (the id in snake case, `twilight_aurora`), `category` and every colour
-   field, including `color_mud`, `color_water`, `color_heat_low` and `color_heat_high`. Only a light theme (background
-   luminance at least 0.4) may be `Light`; a test checks it.
-2. Add the id to `BUNDLED` in `src/gui/themes.rs`, beside the others of its category, and the name key with its text to
-   `[theme_names]` in every `assets/language/*.toml`.
-3. Run `cargo test --lib themes`. It checks every bundled theme against the contrast and colour-distance rules, which [Themes](../reference/themes.md#contrast-rules) lists. A theme is light when its background's
-   relative luminance is at least 0.4.
-4. Give it a section in `assets/rule/theme-input.toml` with its category, family and hues. A test checks that each
-   built-in theme has one; `cargo colours NAME` shows the colours it leads to.
+1. Give it a section, named by its id (`twilight-aurora`), in `assets/rule/theme-input.toml` with its category, family
+   and hues; the top of the file explains each key. Only a light theme (background luminance at least 0.4) may be
+   `light`; a test checks it.
+2. `cargo colours NAME` shows the colours it leads to, the wishes they miss, or the rules that leave it none. Change the
+   input until they suit, then add `--write` to save `assets/theme/NAME.toml`. Never edit that file by hand: the next
+   `--write` replaces it.
+3. Add the id to `BUNDLED` in `src/gui/themes.rs`, beside the others of its category, and the name key (the id in snake
+   case, `twilight_aurora`) with its text to `[theme_names]` in every `assets/language/*.toml`.
+4. Run `cargo test --lib themes`. It checks every built-in theme against the
+   [contrast rules](../reference/themes.md#contrast-rules), and that each has an input.
 5. Draw its preview with `cargo themes`, which redraws every built-in theme in `docs/assets/themes/<name_key>.svg`, and
    add the picture and a row for the theme to [Themes](../reference/themes.md#built-in-themes).
 6. Draw its [app icons](#the-app-icon): `UPDATE_ICONS=1 cargo test --lib icon_pictures_are_up_to_date`.

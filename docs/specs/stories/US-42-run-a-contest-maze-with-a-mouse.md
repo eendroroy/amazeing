@@ -12,6 +12,7 @@ how ways of exploring compare.
 - Given **Explore with** is on **Auto**, when the run ends, then its route is the shortest there is.
 - When I pick another way to explore, then a new mouse waits on the start, and after its run I can compare its route with
   the shortest there is.
+- When I look for the mouse, then I find it at once on any ground, in any theme and at any zoom, and see which way it looks.
 - When I explore by following a wall in a contest maze, then the mouse tells me it goes in circles.
 - When I pause, then **Back** and **Step** move it one step, and what it knows goes back with it.
 - When I pick a size and press **New**, then I get a new contest maze that keeps every contest rule.
@@ -23,4 +24,4 @@ how ways of exploring compare.
   on where it was.
 - Given **Record** is on, when I press **Start**, then the video starts, and it ends after the speed run, or where the
   mouse gives up.
-- Requirements: FR-MMS-1 to FR-MMS-13, FR-FIL-1, FR-FIL-8, FR-FIL-11.
+- Requirements: FR-MMS-1 to FR-MMS-14, FR-FIL-1, FR-FIL-8, FR-FIL-11, NFR-4.

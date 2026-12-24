@@ -528,8 +528,8 @@ The view panel holds these, in sections:
     **Trail**, **Reveal** and **Backtrack** blend with the cell colour. If the cell changes again,
     the next fade starts from the colour you see. Pausing lets fades finish.
     **Step** and **Back** fade in either direction. Switching the effect off shows the current colours immediately.
-  - **Trail:** newly reached cells keep a bright glow, the accent halfway to white, that stays strong for a while and
-    then fades within two seconds.
+  - **Trail:** newly reached cells keep a bright glow that stays strong for a while and then fades within two seconds. It
+    is the accent halfway to white; on Snake the colour of the snake's body, and on Mouse that of the mouse's tail.
   - **Pop:** newly carved or visited cells grow from smaller to full size over 0.6 seconds, overshooting a little
     before they settle.
   - **Reveal:** cells the run has not reached yet sit dimmed toward the background, until the run ends.

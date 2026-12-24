@@ -313,7 +313,7 @@ Effects, top to bottom:
 | UI-V3 | A race shows lanes in a grid shaped to make each maze largest, each titled 24 tall; an overlay shows one maze with a legend. |
 | UI-V4 | While the recorder is on, Fit leaves the video's margin, and a border marks the recorded area. |
 | UI-V5 | Effects run as in [FR-PLY-2 to FR-PLY-9](requirements.md); they come in over 0.2 s and fade out over 1 s. |
-| UI-V6 | On a wrapped grid, each passage across a joined edge shows a short bar across the edge on both sides, half in and half out, in a colour of its own; hues are spread so neighbouring passages differ. Hidden with **Seam marks** off. |
+| UI-V6 | On a wrapped grid, each passage across a joined edge shows a short bar across the edge on both sides, half in and half out, in a colour of its own; hues are spread so neighbouring passages differ. The snake crosses over them. Hidden with **Seam marks** off. |
 
 ### 5.5 Playback and status
 
