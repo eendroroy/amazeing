@@ -19,6 +19,22 @@ impl Frame {
         }
     }
 
+    /// `frames`, all of a size, in rows of `across` with a gap between them.
+    pub(in crate::gui) fn sheet(frames: &[Self], across: usize) -> Self {
+        const GAP: usize = 4;
+        let (width, height) = (frames[0].width, frames[0].height);
+        let down = frames.len().div_ceil(across);
+        let mut all = Self::new(across * (width + GAP) - GAP, down * (height + GAP) - GAP, Color32::GRAY);
+        for (index, frame) in frames.iter().enumerate() {
+            let (left, top) = (index % across * (width + GAP), index / across * (height + GAP));
+            for (row, line) in frame.pixels.chunks_exact(width).enumerate() {
+                let start = (top + row) * all.width + left;
+                all.pixels[start..start + width].copy_from_slice(line);
+            }
+        }
+        all
+    }
+
     pub(in crate::gui) fn save(&self, path: &std::path::Path) {
         let bytes = self.pixels.iter().flat_map(|p| [p.r(), p.g(), p.b()]).collect();
         let picture = image::RgbImage::from_raw(self.width as u32, self.height as u32, bytes).expect("a whole picture");
@@ -418,7 +434,7 @@ impl Canvas {
         }
     }
 
-    fn picture(&mut self, easel: &mut Easel, size: Vec2, time: f64, view: &View) -> Frame {
+    pub(in crate::gui) fn picture(&mut self, easel: &mut Easel, size: Vec2, time: f64, view: &View) -> Frame {
         let pixels = (size * easel.density).round();
         let mut frame = Frame::new(pixels.x as usize, pixels.y as usize, Color32::BLACK);
         // The first pass of a new window only measures it.

@@ -188,6 +188,16 @@ impl Along {
         }
     }
 
+    /// The effects along the run that show in a race's lanes: not Frontier, which would cost each lane its own search for
+    /// open ground every frame, nor Flow, as no lane shows its route alone.
+    pub(super) fn for_race() -> Self {
+        Self {
+            flow: false,
+            frontier: false,
+            ..Self::every(true)
+        }
+    }
+
     /// Those on in both.
     pub(super) fn and(self, other: Self) -> Self {
         Self {
@@ -364,9 +374,9 @@ impl Effects {
         self
     }
 
-    /// Without Frontier, which only a solve has.
-    pub(super) fn without_frontier(mut self) -> Self {
-        self.along.frontier = false;
+    /// Only the effects that show in a race's lanes, as [`Along::for_race`] names them.
+    pub(super) fn for_race(mut self) -> Self {
+        self.along = self.along.and(Along::for_race());
         self
     }
 

@@ -419,7 +419,8 @@ impl App {
     }
 
     fn effects_section(&mut self, ui: &mut egui::Ui) {
-        for msg in effects_view(ui, &self.style, self.tab) {
+        let racing = self.tab == Tab::Solve && self.race.is_some();
+        for msg in effects_view(ui, &self.style, self.tab, racing) {
             self.view_update(msg);
         }
     }
@@ -489,8 +490,9 @@ fn walls_view(ui: &mut egui::Ui, style: &super::Style, wrapped: bool, text: bool
 }
 
 /// The four modes, then every control, each enabled as the mode allows, drawn from the look. A control the mode
-/// disables is off. The toggles are set on a copy, which comes back if the user changed it.
-fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab) -> Vec<ViewMsg> {
+/// disables is off, as is one a race on screen has no use for. The toggles are set on a copy, which comes back if the
+/// user changed it.
+fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab, racing: bool) -> Vec<ViewMsg> {
     let mut msgs = vec![];
     let names = EffectMode::ALL.map(EffectMode::name);
     let chosen = EffectMode::ALL.iter().position(|m| *m == style.effects_mode).unwrap_or(0);
@@ -516,29 +518,78 @@ fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab) -> Vec<ViewMs
     }
     let mut effects = style.effects;
     ui.add_space(4.0);
-    effect_toggles(ui, &mut effects, mode, tab);
+    effect_toggles(ui, &mut effects, mode, tab, racing);
     if effects != style.effects {
         msgs.push(ViewMsg::Effects(effects));
     }
     msgs
 }
 
-/// All, then a toggle for every effect `tab` shows, enabled as `mode` allows.
-fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, tab: Tab) {
-    let allowed = mode.allows();
-    // Which toggles the mode leaves enabled, and why the others are not.
-    // The Build tab lists only the effects a build shows; the others keep their state.
-    let listed = match tab {
+/// What the effects that differ between the tabs do on one of them.
+struct Hints {
+    torch: &'static str,
+    ripple: &'static str,
+    trail: &'static str,
+    flow: &'static str,
+}
+
+impl Hints {
+    fn of(tab: Tab, racing: bool) -> Self {
+        let run = Self {
+            torch: text::torch_about(),
+            ripple: text::ripple_about(),
+            trail: text::trail_about(),
+            flow: text::flow_about(),
+        };
+        match tab {
+            Tab::Build => Self {
+                flow: text::flow_build_about(),
+                ..run
+            },
+            // No burst crosses a race.
+            Tab::Solve if racing => run,
+            Tab::Solve => Self {
+                ripple: text::ripple_solve_about(),
+                ..run
+            },
+            Tab::Snake => Self {
+                torch: text::torch_snake_about(),
+                ripple: text::ripple_snake_about(),
+                trail: text::trail_snake_about(),
+                ..run
+            },
+            Tab::Mouse => Self {
+                torch: text::torch_mouse_about(),
+                ripple: text::ripple_mouse_about(),
+                trail: text::trail_mouse_about(),
+                ..run
+            },
+        }
+    }
+}
+
+/// The effects along a run that `tab` lists, those that show there; the others keep their state.
+fn listed_on(tab: Tab) -> Along {
+    match tab {
         Tab::Build => Along::for_build(),
         Tab::Snake | Tab::Mouse => Along::for_snake(),
         Tab::Solve => Along::every(true),
-    };
+    }
+}
+
+/// All, then a toggle for every effect `tab` shows, enabled as `mode` allows and a race on screen, if `racing`, shows it.
+fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, tab: Tab, racing: bool) {
+    let allowed = mode.allows();
+    // Which toggles the mode leaves enabled, and why the others are not.
+    let listed = listed_on(tab);
+    let left = if racing { Along::for_race() } else { Along::every(true) };
     let open = Along {
         pop: allowed.moving,
         flow: allowed.moving,
         ..Along::every(allowed.colours)
     }
-    .and(listed);
+    .and(listed)
+    .and(left);
     let (torch_open, ripple_open) = (allowed.light, allowed.moving);
     let why = if mode == EffectMode::None {
         text::effects_off_by_none()
@@ -549,18 +600,21 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
         + usize::from(torch_open && effects.torch)
         + usize::from(ripple_open && effects.ripple);
     let total = open.count() + usize::from(torch_open) + usize::from(ripple_open);
+    // What a race leaves out keeps its state for the next single solver.
+    let without = |kept: bool| if kept { why } else { text::effects_off_by_race() };
+    let hints = Hints::of(tab, racing);
     let along = &mut effects.along;
     let toggles = [
-        (&mut effects.torch, text::torch(), text::torch_about(), torch_open),
-        (&mut effects.ripple, text::ripple(), text::ripple_about(), ripple_open),
-        (&mut along.trail, text::trail(), text::trail_about(), open.trail),
-        (&mut along.transitions, text::cell_transitions(), text::cell_transitions_about(), open.transitions),
-        (&mut along.pop, text::pop(), text::pop_about(), open.pop),
-        (&mut along.reveal, text::reveal(), text::reveal_about(), open.reveal),
-        (&mut along.flow, text::flow(), text::flow_about(), open.flow),
-        (&mut along.frontier, text::frontier(), text::frontier_about(), open.frontier),
-        (&mut along.backtrack, text::backtrack(), text::backtrack_about(), open.backtrack),
-        (&mut along.beacon, text::beacon(), text::beacon_about(), open.beacon),
+        (&mut effects.torch, text::torch(), hints.torch, torch_open, why),
+        (&mut effects.ripple, text::ripple(), hints.ripple, ripple_open, why),
+        (&mut along.trail, text::trail(), hints.trail, open.trail, why),
+        (&mut along.transitions, text::cell_transitions(), text::cell_transitions_about(), open.transitions, why),
+        (&mut along.pop, text::pop(), text::pop_about(), open.pop, why),
+        (&mut along.reveal, text::reveal(), text::reveal_about(), open.reveal, why),
+        (&mut along.flow, text::flow(), hints.flow, open.flow, without(left.flow)),
+        (&mut along.frontier, text::frontier(), text::frontier_about(), open.frontier, without(left.frontier)),
+        (&mut along.backtrack, text::backtrack(), text::backtrack_about(), open.backtrack, why),
+        (&mut along.beacon, text::beacon(), text::beacon_about(), open.beacon, why),
     ];
     let listed = [
         true,
@@ -589,7 +643,7 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
             .on_hover_text(text::all_effects_hint())
             .on_disabled_reason(why)
             .changed();
-        for (index, (on, name, hint, enabled)) in toggles.enumerate() {
+        for (index, (on, name, hint, enabled, why)) in toggles.enumerate() {
             if index % 2 == 1 {
                 ui.end_row();
             }
@@ -669,4 +723,23 @@ fn theme_strip(
     };
     painter.rect_stroke(rect, radius, outline, StrokeKind::Outside);
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_tab_says_what_its_own_effects_do() {
+        let of = |tab, racing| Hints::of(tab, racing);
+        let (build, solve, race) = (of(Tab::Build, false), of(Tab::Solve, false), of(Tab::Solve, true));
+        assert_ne!(build.flow, solve.flow, "a build floods, a solve sends a band");
+        assert_ne!(build.ripple, solve.ripple, "only a solve ends in a burst");
+        assert_eq!(race.ripple, build.ripple, "and none crosses a race");
+        let (snake, mouse) = (of(Tab::Snake, false), of(Tab::Mouse, false));
+        for hint in [|hints: &Hints| hints.torch, |hints: &Hints| hints.ripple, |hints: &Hints| hints.trail] {
+            assert_ne!(hint(&snake), hint(&mouse));
+            assert!(hint(&snake) != hint(&solve) && hint(&mouse) != hint(&solve));
+        }
+    }
 }

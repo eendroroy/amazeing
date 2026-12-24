@@ -29,8 +29,7 @@ impl App {
 
     /// A race lane's own light, around its solver's newest cell, as the session's view gives it.
     pub(super) fn lane_view(&self, lane: &race::Lane, view: &canvas::View) -> canvas::View {
-        // Frontier would cost each lane its own search for open ground every frame.
-        let effects = self.effects_shown().without_frontier();
+        let effects = self.effects_shown().for_race();
         let light = lane.fade.fading().map(|cell| Light {
             cell,
             time: self.run_time,

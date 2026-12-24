@@ -276,6 +276,44 @@ fn the_build_tab_lists_only_the_effects_a_build_shows() {
 }
 
 #[test]
+fn a_race_keeps_the_frontier_and_flow_as_chosen_for_the_next_single_solve() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    (app.style.view_open, app.style.sheet_view, app.style.folded) = (true, true, false);
+    app.style.themes_open = false;
+    app.set_effect_mode(EffectMode::Custom);
+    go(&mut app, Tab::Solve);
+    let click = |window: &mut Window_, app: &mut App, name: &str| {
+        let texts = window.texts(app);
+        // The last of a name: All is a quick pick too, above the toggles.
+        let (_, rect, _) = texts
+            .iter()
+            .rfind(|(text, ..)| text == name)
+            .unwrap_or_else(|| panic!("{name}"));
+        window.click(app, rect.center(), egui::Modifiers::NONE);
+    };
+    let along = |app: &App| app.style.effects.along;
+    window.settle(&mut app, 5);
+    click(&mut window, &mut app, "Frontier");
+    assert!(along(&app).frontier, "one solver runs alone");
+    app.forms.speed = 1.0;
+    app.forms.compare = vec![SolverKind::Bfs.into(), SolverKind::Dfs.into()];
+    app.start_race();
+    window.settle(&mut app, 2);
+    let before = along(&app);
+    click(&mut window, &mut app, "Frontier");
+    click(&mut window, &mut app, "Flow");
+    assert_eq!(along(&app), before, "a race leaves both as they are");
+    click(&mut window, &mut app, crate::gui::text::all_effects());
+    let after = along(&app);
+    assert!(after.trail && after.beacon && after.frontier && !after.flow, "{after:?}");
+    app.race = None;
+    window.settle(&mut app, 1);
+    click(&mut window, &mut app, "Flow");
+    assert!(along(&app).flow, "and it can be picked again after the race");
+}
+
+#[test]
 fn play_takes_the_keys_and_clicks_and_leaves_the_tools_alone() {
     let mut window = Window_::new();
     let mut app = solved(UnitShape::Square);

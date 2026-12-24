@@ -36,6 +36,8 @@ mod reasons;
 mod recorder;
 mod recording;
 mod requests;
+#[cfg(test)]
+mod scenes;
 mod session;
 mod settings;
 mod share_link;
