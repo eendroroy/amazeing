@@ -211,9 +211,6 @@ struct Chroma {
 struct Generator {
     margin_ratio: f64,
     margin_apart: f64,
-    /// Rules only this program holds the themes to.
-    #[serde(default)]
-    require: BTreeMap<String, f64>,
     /// How far apart two colours are wished to be, and how much that weighs.
     prefer: BTreeMap<String, (f64, f64)>,
 }
@@ -258,7 +255,7 @@ fn split(pair: &str, sep: char) -> (usize, usize) {
 }
 
 impl Rules {
-    /// The rules but for `waived` ones of `generator.require`.
+    /// The rules but for `waived` ones.
     fn load(root: &Path, waived: &[String]) -> Self {
         let text = std::fs::read_to_string(root.join("assets/rule/theme.toml")).expect("assets/rule/theme.toml");
         let f: RulesFile = toml::from_str(&text).expect("assets/rule/theme.toml parses");
@@ -266,6 +263,7 @@ impl Rules {
         let large: Vec<usize> = f.large.iter().map(|k| key(k)).collect();
         let pairs = |map: &BTreeMap<String, f64>, sep| {
             map.iter()
+                .filter(|(p, _)| !waived.contains(p))
                 .map(|(p, &v)| {
                     let (a, b) = split(p, sep);
                     (a, b, v)
@@ -276,21 +274,13 @@ impl Rules {
         for &k in &large {
             max_chroma[k] = f.chroma.large_max;
         }
-        if let Some(unknown) = waived.iter().find(|pair| !f.generator.require.contains_key(*pair)) {
-            panic!("waive: no {unknown} in generator.require");
+        let known = |pair: &String| f.ratio.contains_key(pair) || f.apart.contains_key(pair);
+        if let Some(unknown) = waived.iter().find(|pair| !known(pair)) {
+            panic!("waive: no {unknown} in [ratio] or [apart]");
         }
-        let own = |sep: char| {
-            f.generator
-                .require
-                .iter()
-                .filter(move |(p, _)| p.contains(sep) && !waived.contains(p))
-                .map(|(p, v)| (p.clone(), *v))
-        };
-        let ratio = f.ratio.clone().into_iter().chain(own('/')).collect();
-        let distance = f.apart.clone().into_iter().chain(own('~')).collect();
         Rules {
-            ratio: pairs(&ratio, '/'),
-            apart: pairs(&distance, '~'),
+            ratio: pairs(&f.ratio, '/'),
+            apart: pairs(&f.apart, '~'),
             either: f
                 .either
                 .iter()
@@ -460,7 +450,7 @@ struct Input {
     mark_chroma: f64,
     /// The one hue of a single-hue theme.
     single_hue: Option<f64>,
-    /// Rules of `generator.require` this theme has no room for.
+    /// Rules this theme has no room for.
     #[serde(default)]
     waive: Vec<String>,
     /// OKLCH hue by colour, in degrees; the ground takes that of `open`.

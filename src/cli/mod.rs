@@ -15,6 +15,4 @@ pub(crate) use args::{
 pub(crate) use colors::chroma;
 #[cfg(test)]
 pub(crate) use colors::light_example;
-#[cfg(any(test, not(target_arch = "wasm32")))]
-pub(crate) use colors::luminance;
-pub(crate) use colors::{Category, ColorScheme, apart, contrast, from_oklab, oklab};
+pub(crate) use colors::{Category, ColorScheme, apart, contrast, from_oklab, luminance, oklab};

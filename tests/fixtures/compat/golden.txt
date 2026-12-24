@@ -1,11 +1,11 @@
-0.12.2-square.maze b8e61b67582d247c
+0.12.2-square.maze 1a87a3fca35598a2
 0.12.2.toml acedc8f6e9f5c58f
-0.14.5-octagon-square.maze bfa1a597875ac1f7
-0.14.5-octagon.maze 6825b28893bce08b
+0.14.5-octagon-square.maze 491fa894cf31a47e
+0.14.5-octagon.maze d748b159180ca292
 0.14.5.toml d304820744db50e0
-0.7.6-rectangle-hexagon.maze 4a66ea29f861c87d
-0.7.6-rectangle-square.maze 8701042baab1e0a4
-0.9.1-square.maze 6825b28893bce08b
+0.7.6-rectangle-hexagon.maze 1375393ab82317a1
+0.7.6-rectangle-square.maze 9721f85b794494a5
+0.9.1-square.maze d748b159180ca292
 code:hexagon;49x50;dfs;seed=1392627385;start=24,25;braid=10 72143f4df0e97777
 code:octagon;21x21;kruskal;seed=5;start=10,10 c90d1bd675b75309
 code:square;21x21;a-star;seed=11;start=0,0;goal=20,20;heuristic=euclidean;jumble=4;weighting=forward;mix=30 26715c7d276f205f

@@ -26,6 +26,8 @@ mod marks;
 mod mouse;
 mod paint;
 mod pins;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod portrait;
 mod rim;
 mod run;
 mod run_state;

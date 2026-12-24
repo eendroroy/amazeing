@@ -360,24 +360,7 @@ apply. `generate` always writes a maze file.
 
 ## Colour scheme files
 
-[Themes](themes.md) describes each key, the built-in themes and the rules they follow. All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. Thin walls take `color_block`; `color_perimeter` is the outline around the maze. A scheme whose background has a relative luminance of at least 0.4 is light, and the app's panels turn light with it. The files in `assets/theme/` are ready to use or copy; this is `parchment-night.toml`:
-
-```toml
-color_bg = 0x14110d
-color_block = 0x2b241b
-color_open = 0x938b7d
-color_visiting = 0x7fd6cf
-color_visiting_peak = 0xfff8eb
-color_path = 0x9ee493
-color_source = 0xa5a3e9
-color_destination = 0xefa464
-color_traversed = 0x4c4133
-color_perimeter = 0x8a6f55
-color_mud = 0x8f6648
-color_water = 0x8bc2e9
-color_heat_low = 0xa34a3d
-color_heat_high = 0xe0cb7e
-```
+[Themes](themes.md) describes each key, the built-in themes and the rules they follow. All values are RGB numbers. `color_heat_low` and `color_heat_high`, the ends of the heatmap gradient, and `color_mud` and `color_water` are optional. Thin walls take `color_block`; `color_perimeter` is the outline around the maze. A scheme whose background has a relative luminance of at least 0.4 is light, and the app's panels turn light with it. The files in `assets/theme/` are ready to use or copy; [Colour keys](themes.md#colour-keys) shows one whole.
 
 ## Shell completions
 

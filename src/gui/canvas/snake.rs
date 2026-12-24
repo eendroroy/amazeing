@@ -89,7 +89,6 @@ impl Scene<'_> {
     /// corner or wobbles. It fades and thins evenly from behind the head to the tip of the tail, inside one outline.
     /// Parts that jump, across a wrapped edge or a shortcut, do not slide, and leave a gap.
     pub(super) fn glide_parts(&self, glide: &Glide) -> Parts {
-        let size = self.cell_size * self.view.scale;
         let points = self.glide_points(glide);
         if let Some(look) = glide.look {
             // A mouse walks alone.
@@ -100,23 +99,28 @@ impl Scene<'_> {
                 .map_or(vec![], |(middle, _)| self.mouse_parts(middle, look));
         }
         let mut parts = self.food_parts();
-        let pixel = 1.0 / self.density;
-        let small = self.detail <= Detail::Bold;
         let count = glide.body.len();
-        let last = count.saturating_sub(1).max(1) as f32;
         let colour = |at: f32| self.dress.ramp[usize::from(body_level(at, count))];
-        // The outline lies inside this, so that a snake keeps to its passage; where cells are few pixels, it may not.
-        let (body, tip, least) = if small { (0.5, 0.3, 0.75) } else { (0.46, 0.24, 1.25) };
-        let reach = self.dress.snake.reach(self.detail, self.density);
-        let radius = |at: f32| (size * (body - (body - tip) * at.min(last) / last) - reach).max(least * pixel);
+        let radius = self.girth(count);
         for (grow, line) in self.dress.snake.lines(self.detail, self.density) {
             self.tube(&points, |at| radius(at) + grow, |_| line, &mut parts);
         }
-        self.tube(&points, radius, colour, &mut parts);
+        self.tube(&points, &radius, colour, &mut parts);
         if let Some(Some((front, _))) = points.first() {
             parts.extend(self.head_parts(*front, self.heading(glide, &points)));
         }
         parts
+    }
+
+    /// The radius of a body of `count` parts by how far down it, without its outline.
+    pub(super) fn girth(&self, count: usize) -> impl Fn(f32) -> f32 + use<> {
+        let (size, pixel) = (self.cell_size * self.view.scale, 1.0 / self.density);
+        let last = count.saturating_sub(1).max(1) as f32;
+        // The outline lies inside this, so that a snake keeps to its passage; where cells are few pixels, it may not.
+        let small = self.detail <= Detail::Bold;
+        let (body, tip, least) = if small { (0.5, 0.3, 0.75) } else { (0.46, 0.24, 1.25) };
+        let reach = self.dress.snake.reach(self.detail, self.density);
+        move |at| (size * (body - (body - tip) * at.min(last) / last) - reach).max(least * pixel)
     }
 
     /// The body along `points`, round at every one, by how far down the body each is.
@@ -184,7 +188,7 @@ impl Scene<'_> {
     }
 
     /// The head, a little wider than the body and over it, so that its outline parts it from the neck.
-    fn head_parts(&self, front: Pos2, toward: Option<Vec2>) -> Parts {
+    pub(super) fn head_parts(&self, front: Pos2, toward: Option<Vec2>) -> Parts {
         let size = self.cell_size * self.view.scale;
         let paint = color(self.scheme.color_snake_head);
         let toward = toward.map(Vec2::normalized);
@@ -270,33 +274,36 @@ impl Scene<'_> {
         points
     }
 
-    /// The food as round pieces inside an outline, with a shine; food out of reach is faded, outline and all.
+    /// The food on its cells.
     fn food_parts(&self) -> Parts {
-        let size = self.cell_size * self.view.scale;
         let mut parts = vec![];
         for (index, mark) in self.marks.iter().enumerate() {
-            let Some(mark @ Mark::Food(reached)) = *mark else { continue };
+            let Some(Mark::Food(reached)) = *mark else { continue };
             let Some(&at) = self.centres.get(index) else { continue };
-            let at = self.to_screen(at);
-            let part = if reached { Part::Food } else { Part::Stranded };
-            let reach = self.dress.food.reach(self.detail, self.density);
-            let r = (size * 0.56 - reach).max(1.5 / self.density);
-            for (grow, line) in self.dress.food.lines(self.detail, self.density) {
-                let line = if reached {
-                    line
-                } else {
-                    mix(line, color(self.scheme.color_open), STRANDED)
-                };
-                parts.push((part, Shape::circle_filled(at, r + grow, line)));
-            }
-            let paint = fill(self.scheme, OPEN, Some(mark));
-            parts.push((part, Shape::circle_filled(at, r, paint)));
-            if self.detail >= Detail::Plain {
-                let shine = mix(paint, Color32::WHITE, 0.55);
-                parts.push((part, Shape::circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, shine)));
-            }
+            self.food_piece(self.to_screen(at), reached, &mut parts);
         }
         parts
+    }
+
+    /// A round piece of food on `at` inside an outline, with a shine; out of reach it is faded, outline and all.
+    pub(super) fn food_piece(&self, at: Pos2, reached: bool, parts: &mut Parts) {
+        let part = if reached { Part::Food } else { Part::Stranded };
+        let reach = self.dress.food.reach(self.detail, self.density);
+        let r = (self.cell_size * self.view.scale * 0.56 - reach).max(1.5 / self.density);
+        for (grow, line) in self.dress.food.lines(self.detail, self.density) {
+            let line = if reached {
+                line
+            } else {
+                mix(line, color(self.scheme.color_open), STRANDED)
+            };
+            parts.push((part, Shape::circle_filled(at, r + grow, line)));
+        }
+        let paint = fill(self.scheme, OPEN, Some(Mark::Food(reached)));
+        parts.push((part, Shape::circle_filled(at, r, paint)));
+        if self.detail >= Detail::Plain {
+            let shine = mix(paint, Color32::WHITE, 0.55);
+            parts.push((part, Shape::circle_filled(at + vec2(-0.35, -0.35) * r, r * 0.28, shine)));
+        }
     }
 }
 

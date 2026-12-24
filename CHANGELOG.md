@@ -32,12 +32,17 @@ What changed in each version of Amazeing, newest first.
   to see why.
 - **A snake and food you can always find**: they now have an outline that shows on walls, passages and the path alike, and
   the body fades and thins evenly from head to tail. Zoom far out and a ring with a pointer marks the head.
+- **Every theme has new colours**: the snake, its food and the mouse are easier to tell from the maze and from each
+  other, and in the single-colour themes a search stands out more from the cells it has finished. Each theme keeps
+  its look, and app icons and pictures match. A colour scheme of your own stays as it is; only the snake and food
+  colours it leaves out change.
 - **Pictures from the command line**: `amazeing theme-preview`, `shape-preview` and `maze-preview` now save into
   folders under `docs/assets/` unless you choose a place. To keep using your old folder, name it with `--output`.
   The files are smaller and look the same.
 - **For developers**: a new report measures how well the snake, the mouse and the food stand out in each theme.
   `cargo colours` now chooses a theme's colours together, from what `assets/rule/theme-input.toml` says it should look
-  like, and `--check` tells whether the theme files are up to date.
+  like, and `--check` tells whether the theme files are up to date. Tests now hold every theme to more colour rules, and
+  check that the snake, the mouse and the food stand out in drawn frames.
 
 ## 0.16.0
 

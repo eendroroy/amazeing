@@ -318,6 +318,30 @@ fn scheme_of(theme: &str) -> ColorScheme {
     }
 }
 
+/// The project's bar for cells of 12 pixels and more: nine tenths of every outline in every frame stands out, and no
+/// stretch longer than a tenth is lost. The few pixels in between are corners that no line fills whole.
+#[test]
+fn the_snake_the_mouse_and_the_food_stand_out_on_any_ground() {
+    let mut short = vec![];
+    for Measured {
+        theme,
+        moment,
+        look,
+        outline,
+        eyes,
+    } in measure(&PILOTS, &[16.0], 1.0, None)
+    {
+        let Outline { part, length, clear, gap, .. } = outline;
+        if length >= SLIVER && (clear < 0.9 || gap > 0.1) {
+            short.push(format!("{theme}, {moment}, {look}: {part:?} {clear:.2} clear, {gap:.2} lost"));
+        }
+        if eyes.0 == 0 || eyes.1 < 4.5 {
+            short.push(format!("{theme}, {moment}, {look}: eyes {eyes:?}"));
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}
+
 /// Prints how each theme's own colours stand to each other, before anything is drawn.
 #[test]
 #[ignore = "a measurement, not a check"]

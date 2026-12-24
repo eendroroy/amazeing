@@ -4,7 +4,7 @@
 # `cargo colours` (`tools/xtask/src/bin/theme-colours.rs`). After a change: `cargo colours` shows which themes
 # break, `cargo colours --write` rebuilds them, then `cargo test -q theme`.
 #
-# What each theme sets out to look like is in `theme-input.toml`. Keys are theme colours without `color_`, as in `roles`.
+# What each theme sets out to look like, and which of `[ratio]` and `[apart]` it is let off, is in `theme-input.toml`. Keys are theme colours without `color_`, as in `roles`.
 #
 #   "a/b" = 2.0          contrast ratio of a against b, at least 2.0 (1 = same, 21 = black on white)
 #   "a~b" = 0.1          a and b at least 0.1 apart in OKLab (0.1 clear, 0.2 strong)
@@ -37,6 +37,7 @@ chroma = { large_max = 0.12, marks_max = 0.20 }   # OKLCH chroma; marks: every c
 # search
 "visiting/open"             = 1.9   # was 1.8; times visiting_peak/visiting must stay under ~3.0 on dark themes
 "visiting/block"            = 3.0
+"visiting/traversed"        = 1.5   # a search under way against what it is done with
 "visiting_peak/open"        = 3.0
 "visiting_peak/traversed"   = 2.0
 "visiting_peak/visiting"    = 1.6   # white peak over the search: see visiting/open
@@ -83,6 +84,15 @@ chroma = { large_max = 0.12, marks_max = 0.20 }   # OKLCH chroma; marks: every c
 "food~snake_head"           = 0.1
 "food~snake_body"           = 0.1
 "food~snake_tail"           = 0.1
+"snake_body~snake_tail"     = 0.1   # the tail's end shows
+# mouse
+"mouse_coat~open"           = 0.1
+"mouse_coat~path"           = 0.1
+"mouse_coat~traversed"      = 0.1
+"mouse_coat~mouse_accent"   = 0.15
+"mouse_tail~open"           = 0.1
+"mouse_tail~path"           = 0.1
+"mouse_tail~traversed"      = 0.1
 
 [either]
 "path/open"                 = [2.5, 0.2]
@@ -100,18 +110,6 @@ chroma = { large_max = 0.12, marks_max = 0.20 }   # OKLCH chroma; marks: every c
 [generator]
 margin_ratio = 1.0                              # placed colours keep this much over each rule,
 margin_apart = 0.005                            # so a theme does not sit on its edge
-
-# Rules held only here, until every built-in theme is rebuilt.
-[generator.require]
-"visiting/traversed"        = 1.5     # a search under way against what it is done with
-"snake_body~snake_tail"     = 0.1     # the tail's end shows
-"mouse_coat~open"           = 0.1
-"mouse_coat~path"           = 0.1
-"mouse_coat~traversed"      = 0.1
-"mouse_coat~mouse_accent"   = 0.15
-"mouse_tail~open"           = 0.1
-"mouse_tail~path"           = 0.1
-"mouse_tail~traversed"      = 0.1
 
 # Wishes, as [goal, weight]: a colour moves towards the goal as far as its weight outdoes how far it leaves the look
 # asked for in `theme-input.toml`. "a~b" is measured as the most colour-blind of protanopia, deuteranopia,

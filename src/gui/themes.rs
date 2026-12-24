@@ -191,9 +191,21 @@ pub(super) mod rules {
         toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
     }
 
-    /// Every maze colour rule of `assets/rule/theme.toml`, measured on `s`.
-    pub(in crate::gui) fn maze_checks(s: &ColorScheme) -> Vec<Check> {
-        let r = rules();
+    /// The rules `assets/rule/theme-input.toml` lets the theme `name` off.
+    fn waived(name: &str) -> Vec<String> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/rule/theme-input.toml");
+        let inputs: toml::Table = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let list = inputs.get(name).and_then(|input| input.get("waive")).cloned();
+        list.map_or_else(Vec::new, |list| list.try_into().unwrap())
+    }
+
+    /// Every maze colour rule of `assets/rule/theme.toml` that holds for the theme `name`, measured on `s`.
+    pub(in crate::gui) fn maze_checks(name: &str, s: &ColorScheme) -> Vec<Check> {
+        let mut r = rules();
+        for rule in waived(name) {
+            let known = r.ratio.remove(&rule).or(r.apart.remove(&rule));
+            assert!(known.is_some(), "{name} waives {rule}, which is no rule");
+        }
         let colours = s.keyed();
         let mut keys: Vec<&str> = colours.iter().map(|(key, _)| *key).collect();
         let mut roles: Vec<&str> = r.roles.iter().map(String::as_str).collect();
@@ -345,7 +357,7 @@ mod tests {
     #[test]
     fn bundled_schemes_pass_the_contrast_rules() {
         for (name, scheme) in rules::every_scheme_file() {
-            for check in rules::maze_checks(&scheme) {
+            for check in rules::maze_checks(&name, &scheme) {
                 assert!(check.pass, "{name}: {check}");
             }
         }
@@ -357,7 +369,7 @@ mod tests {
     #[ignore = "a report, not a check"]
     fn theme_report() {
         for (name, scheme) in rules::every_scheme_file() {
-            let checks: Vec<_> = rules::maze_checks(&scheme)
+            let checks: Vec<_> = rules::maze_checks(&name, &scheme)
                 .into_iter()
                 .chain(super::super::look::palette_checks(&scheme))
                 .collect();

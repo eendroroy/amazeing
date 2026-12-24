@@ -7,6 +7,7 @@
 use super::common::exit_with;
 use crate::cli::{ColorScheme, ThemePreviewArgs};
 use crate::file::parse_maze;
+use crate::gui::canvas::portrait::Portrait;
 use crate::maze::random::Random;
 use crate::maze::{Maze, OPEN, Terrain};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -181,7 +182,7 @@ fn hex(colour: u32) -> String {
 fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
     let colours = scheme.keyed();
     let colour = |key: &str| colours.iter().find(|(name, _)| *name == key).map_or(0, |(_, value)| *value);
-    let panels = panels(maze, run, &colour);
+    let panels = panels(maze, run, &colour, &Portrait::new(scheme, PITCH));
     let (rows, cols) = (maze.rows(), maze.cols());
     let side = cols as f32 * PITCH;
     let panel_top = PAD + 66.0;
@@ -216,7 +217,7 @@ fn draw(name: &str, scheme: &ColorScheme, maze: &Maze, run: &Run) -> String {
 }
 
 /// The four panels: a solved route with a mouse on it, a search part way, a heatmap of distance, and a snake on its way to food.
-fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32) -> [Panel; 4] {
+fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32, portrait: &Portrait) -> [Panel; 4] {
     let (rows, cols) = (maze.rows(), maze.cols());
     // A search stopped part way: the cells it has finished, those waiting, and the newest of those.
     let (done, waiting) = (run.order.len() * 45 / 100, run.order.len() * 52 / 100);
@@ -269,10 +270,8 @@ fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32) -> [Panel; 4] {
             on_ground(cell, mix(colour("heat_low"), colour("heat_high"), level))
         }
     };
-    // A snake part way along the route, drawn as the app draws it moving: one rounded body along the cell centres,
-    // thinning and fading from the body's colour to the tail's, a bigger head with eyes, the way on to the food it
-    // heads for in the path's colour, and round food with a shine, two pieces out of reach faded into the passages.
-    // The cells under the snake and the food show their ground.
+    // A snake part way along the route, the way on to the food it heads for in the path's colour, and two pieces of food
+    // out of reach. The cells under the snake and the food show their ground.
     let (body, food, leg, stranded) = snake_on(run);
     let snake = |cell: Cell| {
         if leg.contains(&cell) && !ends_or_walls(cell) {
@@ -281,10 +280,18 @@ fn panels(maze: &Maze, run: &Run, colour: &dyn Fn(&str) -> u32) -> [Panel; 4] {
             base(cell)
         }
     };
-    let overlay = snake_shapes(&body, food, &stranded, colour);
+    let middle = |(r, c): Cell| (c as f32 * PITCH + CELL / 2.0, r as f32 * PITCH + CELL / 2.0);
+    let body: Vec<_> = body.into_iter().map(middle).collect();
+    let food: Vec<_> = stranded
+        .into_iter()
+        .map(|cell| (middle(cell), false))
+        .chain([(middle(food), true)])
+        .collect();
+    let overlay = portrait.snake(&body, &food);
     // The mouse a third of the way along the solved route, where it has to stand out from the path too.
     let third = run.walk.len() / 3;
-    let mouse = mouse_shapes(run.walk[third], run.walk[third + 1], colour);
+    let (at, next) = (middle(run.walk[third]), middle(run.walk[third + 1]));
+    let mouse = portrait.mouse(at, (next.0 - at.0, next.1 - at.1));
     let grid = |paint: &dyn Fn(Cell) -> u32| (0..rows).map(|r| (0..cols).map(|c| paint((r, c))).collect()).collect();
     let panel = |title, cells, overlay| Panel { title, cells, overlay };
     [
@@ -353,7 +360,7 @@ fn panel_svg(svg: &mut String, panel: &Panel, (left, panel_top): (f32, f32), per
         }
         svg.push_str(r#""/>"#);
     }
-    let _ = write!(*svg, r#"</g><g transform="translate({left} {panel_top}) scale({PITCH})">"#);
+    let _ = write!(*svg, r#"</g><g transform="translate({left} {panel_top})">"#);
     svg.push_str(&panel.overlay);
     svg.push_str("</g>");
 }
@@ -379,89 +386,6 @@ fn legend_svg(
         text(svg, x, y + 46.0, &format!("color_{key}"), 12, label, "start", "normal");
         text(svg, x + swatch, y + 46.0, &hex(colour(key)), 12, muted, "end", "normal");
     }
-}
-
-/// The snake and its food as shapes over the cells, in cell units: `body` runs head first.
-fn snake_shapes(body: &[Cell], food: Cell, stranded: &[Cell], colour: &dyn Fn(&str) -> u32) -> String {
-    let middle = CELL / PITCH / 2.0;
-    let at = |(r, c): Cell| (c as f32 + middle, r as f32 + middle);
-    let last = (body.len() - 1).max(1) as f32;
-    // The head its own colour; behind it the body fades from its colour to the tail's, and thins.
-    let paint = |part: usize| match part {
-        0 => colour("snake_head"),
-        _ => mix(colour("snake_body"), colour("snake_tail"), (part as f32 - 1.0) / (last - 1.0).max(1.0)),
-    };
-    let radius = |part: usize| 0.42 - 0.12 * part as f32 / last;
-    let mut svg = String::from(r#"<g class="snake">"#);
-    // The food under the snake, round with a shine; out of reach faded most of the way into the passages.
-    let pieces = std::iter::once((food, colour("food")))
-        .chain(stranded.iter().map(|&cell| (cell, mix(colour("food"), colour("open"), 0.6))));
-    for (cell, fill) in pieces {
-        let ((x, y), r) = (at(cell), 0.52);
-        let _ = write!(svg, r#"<circle cx="{x:.3}" cy="{y:.3}" r="{r}" fill="{}"/>"#, hex(fill));
-        let shine = mix(fill, 0xffffff, 0.55);
-        let (sx, sy) = (x - 0.35 * r, y - 0.35 * r);
-        let _ = write!(svg, r#"<circle cx="{sx:.3}" cy="{sy:.3}" r="{:.3}" fill="{}"/>"#, r * 0.28, hex(shine));
-    }
-    // Tail first, so the parts nearer the head lie on top: a round joint at each part and a band to the next,
-    // its colour turning from one part's to the next's along it, as the app's body does.
-    for part in (0..body.len()).rev() {
-        let ((x, y), r) = (at(body[part]), radius(part));
-        if let Some(&next) = body.get(part + 1) {
-            let (nx, ny) = at(next);
-            let _ = write!(
-                svg,
-                r#"<linearGradient id="s{part}" gradientUnits="userSpaceOnUse" x1="{x:.3}" y1="{y:.3}" x2="{nx:.3}" y2="{ny:.3}"><stop stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient>"#,
-                hex(paint(part)),
-                hex(paint(part + 1))
-            );
-            let _ = write!(
-                svg,
-                r#"<line x1="{x:.3}" y1="{y:.3}" x2="{nx:.3}" y2="{ny:.3}" stroke="url(#s{part})" stroke-width="{:.3}"/>"#,
-                r * 2.0
-            );
-        }
-        let _ = write!(svg, r#"<circle cx="{x:.3}" cy="{y:.3}" r="{r:.3}" fill="{}"/>"#, hex(paint(part)));
-    }
-    // The head a little bigger, with eyes in the background's colour looking the way it goes.
-    let ((x, y), r) = (at(body[0]), 0.48);
-    let _ = write!(svg, r#"<circle cx="{x:.3}" cy="{y:.3}" r="{r}" fill="{}"/>"#, hex(colour("snake_head")));
-    if let Some(&behind) = body.get(1) {
-        let (bx, by) = at(behind);
-        let (ax, ay) = (x - bx, y - by);
-        let length = ax.hypot(ay).max(f32::EPSILON);
-        let (ax, ay) = (ax / length, ay / length);
-        let (sx, sy) = (-ay, ax);
-        for eye in [-1.0, 1.0] {
-            let (ex, ey) = (x + ax * r * 0.35 + sx * eye * r * 0.45, y + ay * r * 0.35 + sy * eye * r * 0.45);
-            let _ =
-                write!(svg, r#"<circle cx="{ex:.3}" cy="{ey:.3}" r="{:.3}" fill="{}"/>"#, r * 0.18, hex(colour("bg")));
-        }
-    }
-    svg.push_str("</g>");
-    svg
-}
-
-/// A mouse on the cell `at` looking to `next`, as shapes in cell units, as the app draws it.
-fn mouse_shapes(at: Cell, next: Cell, colour: &dyn Fn(&str) -> u32) -> String {
-    let middle = CELL / PITCH / 2.0;
-    let turn = (next.0 as f32 - at.0 as f32).atan2(next.1 as f32 - at.1 as f32).to_degrees();
-    let (x, y, r) = (at.1 as f32 + middle, at.0 as f32 + middle, 0.6);
-    let [coat, accent, tail, eyes] = ["mouse_coat", "mouse_accent", "mouse_tail", "bg"].map(|key| hex(colour(key)));
-    // Drawn looking along x with a body of radius 1.
-    let round = |x: f32, y: f32, r: f32, fill: &str| format!(r#"<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}"/>"#);
-    let mut svg = format!(
-        r#"<g class="mouse" transform="translate({x:.3} {y:.3}) rotate({turn}) scale({r})"><line x1="-0.6" x2="-1.9" stroke="{tail}" stroke-width="0.16"/>"#
-    );
-    svg += &round(-0.1, 0.0, 0.75, &coat);
-    let _ = write!(svg, r#"<path d="M0 0.72V-0.72L1.25 0Z" fill="{coat}"/>"#);
-    svg += &round(1.2, 0.0, 0.15, &accent);
-    for side in [-1.0, 1.0] {
-        svg += &round(0.1, 0.72 * side, 0.42, &coat);
-        svg += &round(0.1, 0.72 * side, 0.26, &accent);
-        svg += &round(0.62, 0.24 * side, 0.12, &eyes);
-    }
-    svg + "</g>"
 }
 
 #[allow(clippy::too_many_arguments)]

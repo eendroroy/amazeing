@@ -47,12 +47,12 @@ Dark backgrounds with light marks: 6 themes.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `twilight-aurora` | `#010306` | `#101d2a` | `#7e95ad` | `#fbb460` | `#93e195` → `#056374` |
-| `ocean-night` | `#000404` | `#051f20` | `#719a9c` | `#ff987d` | `#0b665a` → `#fdbe63` |
-| `ember-night` | `#020300` | `#1b1d0b` | `#929575` | `#dfee85` | `#8ae29c` → `#dca3f7` |
-| `parchment-night` | `#030201` | `#1f1b12` | `#9a9282` | `#75e4b9` | `#bec8fd` → `#7c5300` |
-| `fjord` | `#010206` | `#121b2a` | `#8293ae` | `#feafcd` | `#7e4777` → `#eac57d` |
-| `safe-night` | `#010305` | `#121d24` | `#8295a3` | `#58f1e0` | `#016763` → `#decc60` |
+| `twilight-aurora` | `#010206` | `#0f1c29` | `#7d94ac` | `#ffb864` | `#93e195` → `#02617b` |
+| `ocean-night` | `#000203` | `#051e20` | `#6f999b` | `#ffa685` | `#006650` → `#f8c964` |
+| `ember-night` | `#020200` | `#1b1c06` | `#919474` | `#d2ec87` | `#77e4ab` → `#e6b1ff` |
+| `parchment-night` | `#010000` | `#1e1911` | `#989080` | `#73e2b7` | `#bdc1ff` → `#7d4f02` |
+| `fjord` | `#000003` | `#111a29` | `#8192ad` | `#ffadc5` | `#7d4676` → `#eac57d` |
+| `safe-night` | `#010204` | `#121c23` | `#8194a2` | `#4fe4cc` | `#00685a` → `#decc60` |
 
 - `safe-night` keeps the trail, path and ends apart for red-green colour blindness.
 - `parchment-night` is warm brown with a green path.
@@ -79,14 +79,14 @@ Dark backgrounds with light marks: 6 themes.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `grayscale` | `#0b0b0b` | `#222222` | `#dddddd` | `#3b3b3b` | `#202020` → `#020202` |
-| `red-biased` | `#100908` | `#2b1e1b` | `#f1d7d1` | `#751400` | `#aa918b` → `#3f150c` |
-| `green-biased` | `#080d08` | `#1c241b` | `#d2e3d1` | `#024508` | `#7b857b` → `#012703` |
-| `blue-biased` | `#080b10` | `#1b222c` | `#d2dff2` | `#00377c` | `#6c83a4` → `#12243f` |
-| `yellow-biased` | `#0d0b06` | `#242216` | `#e3dec8` | `#453a03` | `#898263` → `#272002` |
-| `cyan-biased` | `#060d0d` | `#152525` | `#c7e4e4` | `#014243` | `#808383` → `#042425` |
-| `purple-biased` | `#0c0a0f` | `#241f2a` | `#e1d9ee` | `#4e2379` | `#8a7b9f` → `#2c1843` |
-| `pink-biased` | `#0f090c` | `#291e24` | `#edd6e2` | `#6d104f` | `#838081` → `#3b132c` |
+| `grayscale` | `#0b0b0b` | `#202020` | `#dddddd` | `#393939` | `#1f1f1f` → `#010101` |
+| `red-biased` | `#100908` | `#2b1e1b` | `#f1d7d1` | `#731502` | `#ab928c` → `#3f150d` |
+| `green-biased` | `#080d08` | `#1c241b` | `#d2e3d1` | `#004508` | `#747d73` → `#012703` |
+| `blue-biased` | `#080b10` | `#1b222c` | `#d2dff2` | `#01377c` | `#6e809a` → `#12243f` |
+| `yellow-biased` | `#0d0b06` | `#252216` | `#e4dec8` | `#453a03` | `#898263` → `#27210b` |
+| `cyan-biased` | `#060d0d` | `#152525` | `#c7e4e4` | `#024244` | `#818282` → `#042525` |
+| `purple-biased` | `#0c0a0f` | `#231f29` | `#e1d9ee` | `#4e2278` | `#8a7b9f` → `#2c1843` |
+| `pink-biased` | `#0f090c` | `#291d23` | `#edd6e2` | `#6c0f4e` | `#807f7f` → `#3b132c` |
 
 - `grayscale` uses only greys.
 - `red-biased`, `green-biased`, `blue-biased`, `yellow-biased`, `cyan-biased`, `purple-biased` and
@@ -105,13 +105,13 @@ Near-white passages or bright marks on black: 3 themes.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `high-contrast` | `#0b0b0b` | `#222222` | `#dddddd` | `#3165be` | `#61a039` → `#dca619` |
-| `contrast-ember` | `#0b0b0b` | `#222222` | `#dddddd` | `#ba2f0f` | `#039d71` → `#a9800b` |
-| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#f7e81b` | `#d2d6a5` → `#ff8af5` |
+| `high-contrast` | `#0b0b0b` | `#222222` | `#dddddd` | `#3267bf` | `#5f9c35` → `#d59f02` |
+| `contrast-ember` | `#0b0b0b` | `#212121` | `#dddddd` | `#bc2b02` | `#01a984` → `#ad7507` |
+| `contrast-neon` | `#020202` | `#1b1b1b` | `#929292` | `#f0e210` | `#bfc503` → `#ff8bf6` |
 
 - `high-contrast` has near-black walls and near-white passages, for a phone in sunlight or low vision.
-- `contrast-ember` (orange route, teal search) draws near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
-  marks: a yellow route, a cyan search and white newest cells.
+- `contrast-ember` (orange route, green search) draws near-white passages on black like `high-contrast`; `contrast-neon` draws grey passages with neon
+  marks: a yellow route, a green search and white newest cells.
 
 ### E Ink
 
@@ -123,8 +123,8 @@ Mostly grey with a few soft accents: 2 themes.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#decb7d` | `#416a2e` → `#feb9b9` |
-| `slate-ink` | `#020204` | `#181b20` | `#8c929b` | `#7edafc` | `#2d6d3e` → `#77351b` |
+| `ink-night` | `#020202` | `#1b1b1b` | `#929292` | `#d8cd7f` | `#416a2f` → `#feb9b9` |
+| `slate-ink` | `#000001` | `#161a1f` | `#8b919a` | `#72e5ff` | `#2c6c3d` → `#76341a` |
 
 - `ink-night` (neutral, sepia route) and `slate-ink` (cool, aqua route) are mostly grey with a few soft
   accents, calm for long sessions and e-paper monitors.
@@ -139,8 +139,8 @@ Near-white passages with dark walls and marks: 2 themes.
 
 | Theme | Background | Walls | Passages | Path | Start → goal |
 | --- | --- | --- | --- | --- | --- |
-| `paper-day` | `#d2d1cd` | `#23221d` | `#f8f5ec` | `#654db6` | `#38830f` → `#2376d1` |
-| `linen-day` | `#ced1d4` | `#1f2226` | `#eff6fd` | `#007b1e` | `#38a744` → `#7555c7` |
+| `paper-day` | `#d2d1ce` | `#23221d` | `#f8f5ec` | `#6951bb` | `#37820e` → `#1a71cb` |
+| `linen-day` | `#ced1d4` | `#1f2225` | `#eff6fd` | `#017c1f` | `#37a643` → `#7555c7` |
 
 - `paper-day` (cream paper and ink-black walls) and `linen-day` (cool blue-grey paper, navy walls) draw
   dark walls and marks on near-white passages, for daylight and print.
@@ -189,10 +189,10 @@ are optional.
 | `color_water` | Water cells, and a little of every mark on them | no (`0x2f6fb0`) |
 | `color_heat_low` | Low end of the heatmap gradient | no (`0x4b2e83`) |
 | `color_heat_high` | High end of the heatmap gradient | no (`0x4fd1a5`) |
-| `color_snake_head` | The snake's head on the Snake tab | no (`0x3cd895`) |
-| `color_snake_body` | The snake just behind its head; the body fades from it to the tail colour | no (`0xb4f3fe`) |
-| `color_snake_tail` | The end of the snake's tail | no (`0x0560ba`) |
-| `color_food` | Food dropped for the snake; faded when out of reach | no (`0xf6c2c4`) |
+| `color_snake_head` | The snake's head on the Snake tab | no (`0x20e8b7`) |
+| `color_snake_body` | The snake just behind its head; the body fades from it to the tail colour | no (`0xc0f9ff`) |
+| `color_snake_tail` | The end of the snake's tail | no (`0x94d7fe`) |
+| `color_food` | Food dropped for the snake; faded when out of reach | no (`0xff8c82`) |
 | `color_mouse_coat` | The mouse's body and ears on the Mouse tab | no (`color_snake_head`) |
 | `color_mouse_accent` | The insides of the mouse's ears, and its nose | no (`color_snake_body`) |
 | `color_mouse_tail` | The mouse's tail, and the **Trail** effect behind it | no (`color_snake_body`) |
@@ -205,24 +205,27 @@ name = "parchment_night"
 category = "night"
 
 [colors]
-color_bg = 0x030201
-color_block = 0x201b12
-color_open = 0x9c9383
-color_visiting = 0x55e0d7
+color_bg = 0x010000
+color_block = 0x1e1911
+color_open = 0x989080
+color_visiting = 0xcfd271
 color_visiting_peak = 0xffffff
-color_path = 0xa8de8f
-color_source = 0xc7c5ff
-color_destination = 0xfbc36f
-color_traversed = 0x51493b
-color_perimeter = 0x82796a
+color_path = 0x73e2b7
+color_source = 0xbdc1ff
+color_destination = 0x7d4f02
+color_traversed = 0x4d4d20
+color_perimeter = 0x81796a
 color_mud = 0x9c6235
-color_water = 0x3578a4
-color_heat_low = 0x985247
-color_heat_high = 0xe5d187
-color_snake_head = 0xdf9bfc
-color_snake_body = 0xdbe6fe
-color_snake_tail = 0x07d2fe
-color_food = 0xffc48a
+color_water = 0x3678a4
+color_heat_low = 0x64712b
+color_heat_high = 0xffc09e
+color_snake_head = 0xd59dfe
+color_snake_body = 0xd5efff
+color_snake_tail = 0x0cd3ff
+color_food = 0xfebd91
+color_mouse_coat = 0xddf9fe
+color_mouse_accent = 0x8c6ebd
+color_mouse_tail = 0xa689da
 ```
 
 ## How the window follows the theme
@@ -271,7 +274,7 @@ difference.
 | Passages / walls | 5.5:1, and at most 15:1 |
 | Passages / background, walls / background (dark themes) | 1.2:1 |
 | Perimeter / background | 3:1 |
-| Visited cells / walls, visited cells / passages | 1.5:1 |
+| Visited cells / walls, visited cells / passages, frontier / visited cells | 1.5:1 |
 | Frontier / passages | 1.9:1 and 0.1 apart |
 | Frontier / walls | 3:1 |
 | Frontier / path, start, goal | 0.1 apart |
@@ -294,14 +297,20 @@ difference.
 | Snake head, body, tail, food / passages | 2:1 or 0.2 apart |
 | Snake head, body, tail, food / walls | 2:1 |
 | Snake head, body, tail, food / path | 0.1 apart |
-| Snake head / body, snake head / tail, food / head, body and tail | 0.1 apart |
+| Snake head / body, snake head / tail, snake body / tail, food / head, body and tail | 0.1 apart |
+| Mouse coat, tail / passages, path, visited cells | 0.1 apart |
+| Mouse coat / its ears and nose | 0.15 apart |
 
-`cargo colours` holds a new theme to more than the tests do, in `[generator.require]` of the same file: the frontier
-1.5:1 against visited cells, the snake's tail 0.1 from its body, and the mouse's coat and tail 0.1 from passages, path
-and visited cells. A theme without room for one of them says so with `waive` in its input, as `grayscale` does for
-the snake's tail.
+A theme without room for one of the contrast ratios or distances says so with `waive` in its
+[input](../../assets/rule/theme-input.toml), and the tests let it off. Only `grayscale` does, for the snake's tail
+against its body: it has greys enough for the head, the body and the food, but not for a fourth.
 
-It also has wishes, in `[generator.prefer]`, and names each one a theme misses, and by how much:
+The colours alone do not have to carry the snake, the mouse and the food: the app draws each inside an outline that
+stands out from everything it crosses. `the_snake_the_mouse_and_the_food_stand_out_on_any_ground` in
+`src/gui/sight.rs` draws them in six themes, with and without effects, and checks that at least 90% of every edge
+stands at 3:1 from what is around it, with no longer gap than a tenth, and that the eyes stand at 4.5:1.
+
+`cargo colours` also has wishes, in `[generator.prefer]`, and names each one a theme misses, and by how much:
 
 - **Snake, mouse and food:** 3:1 against passages, or as near it as a colour can get there; the mouse's coat also against
   the path, visited cells and its ears. Night themes with mid-grey passages reach it only with near-white.
@@ -324,7 +333,7 @@ Past these rules, every bundled theme's colours come from one formula, worked ou
   Each theme keeps the hues it is known by: its path, its start and goal, its search, mud and water, its snake,
   mouse and food. [`assets/rule/theme-input.toml`](../../assets/rule/theme-input.toml) holds them, and the theme files
   are only ever written from it, so the same input always gives the same colours.
-- The snake's body is paler than its head and fades into the tail. Grayscale and a few single-hue themes have no lightness left for the fade, so body and tail match there.
+- The snake's body is paler than its head, except in grayscale, and fades into the tail. In grayscale the two share one grey, so only its narrowing shows the tail.
 - Single-hue themes keep their one hue and tell marks apart by lightness, and grayscale stays grey.
 - A theme's colours are chosen together, so one gives way where that leaves the others more room. The palette nearest to
   the look asked for wins; keeping the ground and the path counts three times as much as the other colours, and a wish

@@ -8,7 +8,7 @@
 # mark_chroma    how colourful the colours on them are
 # single_hue     the one hue of a single-hue theme, in degrees of OKLCH: 30 red, 60 orange, 90 yellow, 145 green,
 #                195 cyan, 260 blue, 300 purple, 350 pink
-# waive          rules of `generator.require` in `theme.toml` that the theme has no room for
+# waive          rules of `[ratio]` or `[apart]` in `theme.toml` that the theme has no room for
 # hue            the hue of each colour; the background, walls and perimeter take that of `open`
 # lightness      0 black to 1 white, and
 # chroma         for colours that part from their family's

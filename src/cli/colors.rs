@@ -84,19 +84,19 @@ pub(crate) struct ColorScheme {
 }
 
 fn default_snake_head() -> u32 {
-    0x3cd895
+    0x20e8b7
 }
 
 fn default_snake_body() -> u32 {
-    0xb4f3fe
+    0xc0f9ff
 }
 
 fn default_snake_tail() -> u32 {
-    0x0560ba
+    0x94d7fe
 }
 
 fn default_food() -> u32 {
-    0xf6c2c4
+    0xff8c82
 }
 
 fn default_mud() -> u32 {
@@ -166,27 +166,27 @@ impl Default for ColorScheme {
         Self {
             name: Some("twilight_aurora".to_owned()),
             category: Some(Category::Night),
-            color_bg: 0x010306,
-            color_block: 0x101d2a,
-            color_open: 0x7e95ad,
+            color_bg: 0x010206,
+            color_block: 0x0f1c29,
+            color_open: 0x7d94ac,
             color_visiting: 0xfcb2fe,
-            color_path: 0xfbb460,
+            color_path: 0xffb864,
             color_visiting_peak: 0xffffff,
             color_source: 0x93e195,
-            color_destination: 0x056374,
+            color_destination: 0x02617b,
             color_traversed: 0x5e3c5f,
             color_perimeter: 0x667d94,
-            color_heat_low: 0x735b9d,
-            color_heat_high: 0x86e7c7,
+            color_heat_low: 0x725a9c,
+            color_heat_high: 0x85e7c6,
             color_mud: 0x9a6425,
             color_water: 0x3e75ac,
             color_snake_head: default_snake_head(),
             color_snake_body: default_snake_body(),
             color_snake_tail: default_snake_tail(),
             color_food: default_food(),
-            color_mouse_coat: default_snake_head(),
-            color_mouse_accent: default_snake_body(),
-            color_mouse_tail: default_snake_body(),
+            color_mouse_coat: 0xfbf4da,
+            color_mouse_accent: 0xc05b6e,
+            color_mouse_tail: 0xdc6756,
         }
     }
 }
