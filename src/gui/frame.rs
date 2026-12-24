@@ -151,6 +151,7 @@ impl App {
             .then(|| effects::transition_seconds(self.forms.speed, self.style.effect_strength));
         let glide = self.walker_glide(ui.input(|i| i.time));
         let walker = self.walker_head();
+        let sides = self.sides_look();
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
@@ -166,6 +167,7 @@ impl App {
                 building && !shown.calm,
             );
             session.canvas.set_clocks(self.run_time, self.motion_time);
+            session.canvas.show_sides(sides);
             // The passages step back a little on Snake, so the snake and its food stand out.
             session.canvas.set_dim(if self.tab == Tab::Snake { SNAKE_DIM } else { 0.0 });
             // The snake and the mouse glide between cells rather than jumping.
@@ -444,14 +446,12 @@ impl App {
         }
         // While a run is paused the maze holds still: new frames only while something moves.
         let lit = view.light.is_some() || self.race.as_ref().is_some_and(Race::is_lit);
-        let settling = self
-            .session
+        let settling = self.session.as_ref().is_some_and(|session| {
+            session.canvas.is_settling() || session.canvas.transitioning() || session.canvas.lights_sides()
+        }) || self
+            .race
             .as_ref()
-            .is_some_and(|session| session.canvas.is_settling() || session.canvas.transitioning())
-            || self
-                .race
-                .as_ref()
-                .is_some_and(|race| race.lanes.iter().any(|lane| lane.canvas.transitioning()));
+            .is_some_and(|race| race.lanes.iter().any(|lane| lane.canvas.transitioning()));
         let moving = self.frozen() && self.moving(&view.effects);
         if (lit && (!self.frozen() || moving)) || settling || self.session.as_ref().is_some_and(Session::is_busy) {
             ctx.request_repaint();
@@ -541,6 +541,17 @@ impl App {
             ui.vertical(|ui| self.bottom_rows(ui)).inner
         })
         .inner
+    }
+
+    /// How the sides the mouse first sees show, if they do: on Mouse with its own Reveal on, but never under None.
+    pub(super) fn sides_look(&self) -> Option<canvas::SideLook> {
+        let shown =
+            self.tab == Tab::Mouse && self.style.mouse_reveal && self.style.effects_mode != lighting::EffectMode::None;
+        shown.then(|| canvas::SideLook {
+            seconds: effects::side_seconds(self.mouse.speed),
+            strength: self.style.effect_strength,
+            still: self.effects_shown().calm,
+        })
     }
 
     /// The effects drawn.

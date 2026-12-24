@@ -23,6 +23,7 @@ fn the_folder_and_theme_are_remembered() {
         themes_open: Some(false),
         icon_follows: Some(false),
         mouse_text: Some(true),
+        mouse_reveal: Some(true),
         ..Default::default()
     };
     let options = Options {

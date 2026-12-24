@@ -19,6 +19,7 @@ pub(super) fn paint(scene: &Scene, cache: &mut MeshCache, painter: &egui::Painte
     if options.seam_marks {
         scene.draw_seam_stubs(cache, painter);
     }
+    scene.draw_sides(painter, options.wall_width);
     scene.draw_snake(cache, painter, &mesh);
     if let Some(walls) = scene.walls(cache, options.wall_width, lit.as_ref()) {
         painter.add(Shape::Mesh(walls));

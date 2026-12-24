@@ -332,6 +332,11 @@ impl Before {
     pub(crate) fn heading(&self) -> usize {
         self.heading
     }
+
+    /// The sides it saw for the first time, each of a room.
+    pub(crate) fn learned(&self) -> &[(usize, usize)] {
+        &self.learned
+    }
 }
 
 impl Mouse {

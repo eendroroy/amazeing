@@ -2,7 +2,7 @@
 //!
 //! `cargo test -q --lib scene_report -- --ignored` saves strips of frames in `target/scenes`. `SCENE_DIR` names another
 //! folder, `SCENE_THEMES` and `SCENE_CELLS` the themes and cell widths in pixels, and `SCENE_LOOKS` the effects: `all`,
-//! `calm`, `none`, or effect names joined by `+`, each look apart by a comma.
+//! `calm`, `none`, or effect names joined by `+`, each look apart by a comma. `SCENE_WALLS` draws them `thin`, or `only` them.
 
 use super::canvas::sight::{Easel, Frame};
 use super::lighting::{EffectMode, Effects};
@@ -109,6 +109,8 @@ pub(super) fn dressed(effects: Effects, theme: &str) -> App {
     let mut app = App::new(options, settings::Settings::default());
     app.style.effects = effects;
     app.style.effects_mode = EffectMode::of(&effects);
+    let walls = std::env::var("SCENE_WALLS").unwrap_or_default();
+    (app.style.thin_walls, app.style.walls_only) = (walls == "thin", walls == "only");
     app
 }
 
@@ -166,6 +168,7 @@ pub(super) fn snake(mut app: App, foods: usize) -> Scene {
 /// A mouse on its way through a contest maze it does not know.
 pub(super) fn mouse(mut app: App) -> Scene {
     app.new_grid();
+    app.style.mouse_reveal = app.style.effects.along.reveal;
     app.tab = Tab::Mouse;
     app.enter_tab();
     app.show_contest_maze(8, 4);

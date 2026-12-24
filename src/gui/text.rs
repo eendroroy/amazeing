@@ -837,6 +837,7 @@ fixed! {
     pop_about,
     reveal,
     reveal_about,
+    reveal_mouse_about,
     flow,
     flow_about,
     flow_build_about,

@@ -46,6 +46,8 @@ pub(super) enum ViewMsg {
     Strength(f32),
     /// The effects as set by hand.
     Effects(Effects),
+    /// Reveal on Mouse.
+    MouseReveal(bool),
     /// Whether the app's icon follows the theme and the maze.
     IconFollows(bool),
 }
@@ -103,6 +105,10 @@ impl super::Style {
             ViewMsg::Effects(effects) => {
                 let before = std::mem::replace(&mut self.effects, effects);
                 self.set_by_hand(before);
+            }
+            ViewMsg::MouseReveal(on) => {
+                self.mouse_reveal = on;
+                return ViewThen::Keep;
             }
             ViewMsg::IconFollows(on) => {
                 self.icon_follows = on;
@@ -497,7 +503,12 @@ fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab, racing: bool)
     let names = EffectMode::ALL.map(EffectMode::name);
     let chosen = EffectMode::ALL.iter().position(|m| *m == style.effects_mode).unwrap_or(0);
     if let Some(index) = look::segmented(ui, &style.scheme, &names, chosen) {
-        msgs.push(ViewMsg::EffectMode(EffectMode::ALL[index]));
+        let mode = EffectMode::ALL[index];
+        msgs.push(ViewMsg::EffectMode(mode));
+        // Picked here these switch on all that Mouse lists; a preset or a pick on another tab leaves its own Reveal be.
+        if tab == Tab::Mouse && matches!(mode, EffectMode::Calm | EffectMode::All) {
+            msgs.push(ViewMsg::MouseReveal(true));
+        }
     }
     let mode = style.effects_mode;
     // What the mode does, under it.
@@ -517,8 +528,19 @@ fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab, racing: bool)
         msgs.push(ViewMsg::Strength(strength));
     }
     let mut effects = style.effects;
+    // Mouse has a Reveal of its own in the place of a solve's.
+    let own = style.mouse_reveal && mode != EffectMode::None;
+    if tab == Tab::Mouse {
+        effects.along.reveal = own;
+    }
     ui.add_space(4.0);
     effect_toggles(ui, &mut effects, mode, tab, racing);
+    if tab == Tab::Mouse {
+        let set = std::mem::replace(&mut effects.along.reveal, style.effects.along.reveal);
+        if set != own {
+            msgs.push(ViewMsg::MouseReveal(set));
+        }
+    }
     if effects != style.effects {
         msgs.push(ViewMsg::Effects(effects));
     }
@@ -530,6 +552,7 @@ struct Hints {
     torch: &'static str,
     ripple: &'static str,
     trail: &'static str,
+    reveal: &'static str,
     transitions: &'static str,
     flow: &'static str,
 }
@@ -540,6 +563,7 @@ impl Hints {
             torch: text::torch_about(),
             ripple: text::ripple_about(),
             trail: text::trail_about(),
+            reveal: text::reveal_about(),
             transitions: text::cell_transitions_about(),
             flow: text::flow_about(),
         };
@@ -565,6 +589,7 @@ impl Hints {
                 torch: text::torch_mouse_about(),
                 ripple: text::ripple_mouse_about(),
                 trail: text::trail_mouse_about(),
+                reveal: text::reveal_mouse_about(),
                 ..run
             },
         }
@@ -575,7 +600,11 @@ impl Hints {
 fn listed_on(tab: Tab) -> Along {
     match tab {
         Tab::Build => Along::for_build(),
-        Tab::Snake | Tab::Mouse => Along::for_snake(),
+        Tab::Snake => Along::for_snake(),
+        Tab::Mouse => Along {
+            reveal: true,
+            ..Along::for_snake()
+        },
         Tab::Solve => Along::every(true),
     }
 }
@@ -613,7 +642,7 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
         (&mut along.trail, text::trail(), hints.trail, open.trail, why),
         (&mut along.transitions, text::cell_transitions(), hints.transitions, open.transitions, why),
         (&mut along.pop, text::pop(), text::pop_about(), open.pop, why),
-        (&mut along.reveal, text::reveal(), text::reveal_about(), open.reveal, why),
+        (&mut along.reveal, text::reveal(), hints.reveal, open.reveal, why),
         (&mut along.flow, text::flow(), hints.flow, open.flow, without(left.flow)),
         (&mut along.frontier, text::frontier(), text::frontier_about(), open.frontier, without(left.frontier)),
         (&mut along.backtrack, text::backtrack(), text::backtrack_about(), open.backtrack, why),
@@ -745,5 +774,6 @@ mod tests {
             assert_ne!(hint(&snake), hint(&mouse));
             assert!(hint(&snake) != hint(&solve) && hint(&mouse) != hint(&solve));
         }
+        assert_ne!(mouse.reveal, solve.reveal, "a mouse sees sides, a solve reaches cells");
     }
 }

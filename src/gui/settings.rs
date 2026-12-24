@@ -31,6 +31,8 @@ pub(super) struct Settings {
     pub(super) map_folder: Option<String>,
     /// Whether Mouse shows the map's text rather than the maze; it does not when never set.
     pub(super) mouse_text: Option<bool>,
+    /// Whether the sides of rooms light up on Mouse as it first sees them; they do not when never set.
+    pub(super) mouse_reveal: Option<bool>,
 }
 
 impl Settings {
@@ -108,6 +110,7 @@ mod tests {
             snake_length: Some(42),
             map_folder: Some("maps".to_owned()),
             mouse_text: Some(true),
+            mouse_reveal: Some(true),
         };
         settings.set_window([900.0, 700.0]);
         save(&file, &settings).unwrap();

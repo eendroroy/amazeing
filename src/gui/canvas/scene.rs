@@ -22,6 +22,7 @@ pub(super) struct Scene<'a> {
     pub(super) density: f32,
     pub(super) run: &'a Run,
     pub(super) glide: Option<&'a Glide>,
+    pub(super) sides: &'a Sides,
     /// How strongly Beacon's halo shows on each cell.
     pub(super) halo: &'a [f32],
     /// How large the maze and a typical cell are, in maze units.
@@ -641,6 +642,7 @@ mod tests {
         dress: Dress,
         run: Run,
         halo: Vec<f32>,
+        sides: Sides,
     }
 
     impl Parts {
@@ -655,6 +657,7 @@ mod tests {
                 dress: Dress::new(&ColorScheme::default()),
                 run: Run::new(5),
                 halo: vec![0.0; 5],
+                sides: Sides::default(),
                 maze,
             }
         }
@@ -680,6 +683,7 @@ mod tests {
                 density: 1.0,
                 run: &self.run,
                 glide: None,
+                sides: &self.sides,
                 halo: &self.halo,
                 size: vec2(5.0, 1.0),
                 cell_size: 1.0,

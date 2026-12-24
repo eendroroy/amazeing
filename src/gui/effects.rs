@@ -63,6 +63,15 @@ const POP_OVERSHOOT: f32 = 1.70158;
 const POP_LARGEST: f32 = 1.06;
 /// How much of its own colour a cell the run has not reached keeps under Reveal, at strength 1.
 const REVEAL_KEPT: f32 = 0.2;
+/// How strongly a side of a room shows as the mouse first sees it, and how wide its strokes are, as a share of a cell.
+pub(super) const SIDE_PEAK: f32 = 0.95;
+pub(super) const SIDE_WIDTH: f32 = 0.14;
+/// The part of its time it shows in full, and how much wider than its own width it starts.
+const SIDE_HELD: f32 = 0.3;
+const SIDE_SWELL: f32 = 0.7;
+/// How many steps of the mouse it shows for, and the least and the most seconds.
+const SIDE_STEPS: f32 = 8.0;
+const SIDE_SECONDS: (f32, f32) = (0.4, 1.2);
 /// How far apart a wall and a passage the run has not reached stay under Reveal and Torch together, as the eye sees
 /// them (0.1 is plain to see).
 const REVEAL_APART: f64 = 0.13;
@@ -276,6 +285,23 @@ pub(super) fn pop(age: f32, sizes: &Sizes) -> f32 {
     let rest = t - 1.0;
     let eased = 1.0 + (POP_OVERSHOOT + 1.0) * rest * rest * rest + POP_OVERSHOOT * rest * rest;
     (from + (1.0 - from) * eased).min(POP_LARGEST)
+}
+
+/// How strongly a side of a room shows `age` seconds after the mouse first saw it, of the `seconds` it shows for, from 1
+/// to 0, and how many times its own width it has: wider at first, unless it is `still`. None once it is over.
+pub(super) fn side(age: f32, seconds: f32, still: bool) -> Option<(f32, f32)> {
+    let gone = age / seconds;
+    if !(0.0..1.0).contains(&gone) {
+        return None;
+    }
+    let left = 1.0 - ((gone - SIDE_HELD) / (1.0 - SIDE_HELD)).max(0.0);
+    let swell = (1.0 - gone / SIDE_HELD).max(0.0);
+    Some((left * left * (3.0 - 2.0 * left), if still { 1.0 } else { 1.0 + SIDE_SWELL * swell * swell }))
+}
+
+/// How long the sides the mouse sees show at `steps_per_second`: for a few steps, within what the eye can follow.
+pub(super) fn side_seconds(steps_per_second: f32) -> f32 {
+    (SIDE_STEPS / steps_per_second.max(f32::EPSILON)).clamp(SIDE_SECONDS.0, SIDE_SECONDS.1)
 }
 
 /// A cell the run has not reached yet, sunk toward the background as under fog. Where the torch leaves the cell `lit`

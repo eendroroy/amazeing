@@ -271,7 +271,8 @@ fn the_build_tab_lists_only_the_effects_a_build_shows() {
     assert_eq!(listed(&mut window, &mut app), [true; 5]);
     for tab in [Tab::Snake, Tab::Mouse] {
         go(&mut app, tab);
-        assert!(!listed(&mut window, &mut app)[1]);
+        let mouse = tab == Tab::Mouse;
+        assert_eq!(listed(&mut window, &mut app), [true, false, mouse, false, false]);
     }
 }
 
@@ -311,6 +312,49 @@ fn a_race_keeps_the_frontier_and_flow_as_chosen_for_the_next_single_solve() {
     window.settle(&mut app, 1);
     click(&mut window, &mut app, "Flow");
     assert!(along(&app).flow, "and it can be picked again after the race");
+}
+
+#[test]
+fn reveal_on_mouse_is_a_choice_of_its_own() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    (app.style.view_open, app.style.sheet_view, app.style.folded) = (true, true, false);
+    app.style.themes_open = false;
+    let click = |window: &mut Window_, app: &mut App, name: &str, last: bool| {
+        window.settle(app, 2);
+        let texts = window.texts(app);
+        let mut named = texts.iter().filter(|(text, ..)| text == name);
+        let (_, rect, _) = if last { named.next_back() } else { named.next() }.unwrap_or_else(|| panic!("{name}"));
+        window.click(app, rect.center(), egui::Modifiers::NONE);
+    };
+    let look = |app: &App| app.sides_look();
+    // Effects a preset or another tab brings leave it off.
+    app.set_effect_mode(EffectMode::All);
+    go(&mut app, Tab::Mouse);
+    assert!(app.style.effects.along.reveal && !app.style.mouse_reveal && look(&app).is_none());
+    click(&mut window, &mut app, "Reveal", true);
+    assert!(app.style.mouse_reveal && look(&app).is_some_and(|look| !look.still));
+    assert_eq!(app.effect_mode(), EffectMode::All, "the other effects stay as they are");
+    assert_eq!(app.current_settings().mouse_reveal, Some(true), "it is remembered");
+    click(&mut window, &mut app, "Reveal", true);
+    assert!(!app.style.mouse_reveal && app.style.effects.along.reveal, "Solve keeps its own");
+    // Calm picked here switches it on, and holds it still; None never shows it.
+    click(&mut window, &mut app, "Calm", false);
+    assert!(look(&app).is_some_and(|look| look.still));
+    click(&mut window, &mut app, "None", false);
+    assert!(app.style.mouse_reveal && look(&app).is_none());
+    click(&mut window, &mut app, "Reveal", true);
+    assert!(app.style.mouse_reveal, "its switch is off with the rest");
+    // The box over the switches takes it along, and it goes no further than Mouse.
+    click(&mut window, &mut app, "Custom", false);
+    assert!(look(&app).is_some());
+    click(&mut window, &mut app, crate::gui::text::all_effects(), true);
+    assert!(app.style.effects.torch && app.style.effects.along.trail && app.style.mouse_reveal);
+    click(&mut window, &mut app, crate::gui::text::all_effects(), true);
+    assert!(!app.style.effects.torch && !app.style.mouse_reveal);
+    app.style.mouse_reveal = true;
+    go(&mut app, Tab::Solve);
+    assert!(look(&app).is_none());
 }
 
 #[test]

@@ -33,6 +33,7 @@ mod run;
 mod run_state;
 mod scene;
 mod show;
+mod sides;
 #[cfg(test)]
 pub(in crate::gui) mod sight;
 mod snake;
@@ -45,6 +46,8 @@ use paint::*;
 use rim::{Detail, Dress, Rim, ink};
 use run::Run;
 use scene::{Scene, on_screen};
+use sides::Sides;
+pub(super) use sides::{SeenSide, SideLook};
 #[cfg(test)]
 pub(in crate::gui) use snake::Part;
 pub(super) use snake::body_level;
@@ -191,6 +194,8 @@ pub(super) struct Canvas {
     halo: (Vec<f32>, Vec<usize>),
     /// What the effects along the run remember of it.
     run: Run,
+    /// The sides of rooms the mouse has just come to know.
+    sides: Sides,
 }
 
 /// What thin walls are drawn from.
@@ -273,6 +278,7 @@ impl Canvas {
             ends: vec![],
             halo: (vec![], vec![]),
             run,
+            sides: Sides::default(),
         }
     }
 
@@ -291,6 +297,7 @@ impl Canvas {
             density: self.density,
             run: &self.run,
             glide: self.glide.as_ref(),
+            sides: &self.sides,
             halo: &self.halo.0,
             size: self.size,
             cell_size: self.cell_size,
@@ -385,6 +392,7 @@ impl Canvas {
         self.marks.fill(None);
         self.halo = (vec![], vec![]);
         self.run.forget();
+        self.unsee(None);
         self.cache.maze_changed();
         // The ends of a new maze are new, even where they were before.
         self.ends.clear();

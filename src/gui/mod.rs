@@ -266,6 +266,8 @@ struct Style {
     effects: Effects,
     /// Which effect controls are enabled, and what they start as.
     effects_mode: lighting::EffectMode,
+    /// Reveal on Mouse, a choice of its own: the sides of rooms light up as the mouse first sees them.
+    mouse_reveal: bool,
     /// How large and strong the effects are; 1 is as designed.
     effect_strength: f32,
     show_perimeter: bool,
@@ -404,6 +406,7 @@ impl Style {
             // A phone's settings start folded, so the maze gets the screen.
             folded: true,
             view_open: settings.view_panel.unwrap_or(false),
+            mouse_reveal: settings.mouse_reveal.unwrap_or(false),
             sheet_view: false,
             sheet_video: false,
             themes_open: settings.themes_open.unwrap_or(true),
@@ -558,6 +561,7 @@ impl App {
         settings.themes_open = Some(self.style.themes_open);
         settings.icon_follows = Some(self.style.icon_follows);
         settings.mouse_text = Some(self.mouse.text);
+        settings.mouse_reveal = Some(self.style.mouse_reveal);
         settings.video = self.recorder.settings;
         if self.style.theme != themes::CUSTOM && !self.style.theme_from_link {
             settings.theme = Some(self.style.theme.clone());

@@ -1,6 +1,6 @@
 //! Mouse: a micromouse learns a maze of rooms, goes back to the start and runs the shortest route it found.
 
-use super::canvas::Glide;
+use super::canvas::{Glide, SeenSide};
 use super::session::{FRAME_BUDGET, Session};
 use super::text;
 use super::walker::Walk;
@@ -107,6 +107,8 @@ pub(super) struct Run {
     since: Option<f64>,
     /// The room and heading before the last timed step, for gliding from them; none while still.
     before: Option<(usize, usize)>,
+    /// The sides of rooms it first saw since it was last painted.
+    learned: Vec<(usize, usize)>,
     /// The cells it came through since it was last painted, for the effects.
     passed: Vec<(usize, usize)>,
 }
@@ -216,6 +218,7 @@ impl Run {
             cells: maze.data.clone(),
             since: None,
             before: None,
+            learned: vec![],
             passed: vec![],
         })
     }
@@ -225,6 +228,7 @@ impl Run {
         let Some(before) = self.mouse.step(&self.rooms) else { return false };
         self.before = Some((before.at(), before.heading()));
         self.passed.extend(self.cells_to(before.at()));
+        self.learned.extend(before.learned());
         if history.len() >= MOST_KEPT {
             history.pop_front();
         }
@@ -309,14 +313,19 @@ impl App {
             }
             Then::Back => {
                 if let (Some(run), Some(before)) = (&mut self.mouse.run, self.mouse.history.pop_back()) {
+                    let unseen: Vec<_> = (before.learned().iter())
+                        .filter_map(|&(room, side)| run.rooms.between(room, side))
+                        .collect();
                     let left = run.back(before);
                     (run.before, run.since) = (None, None);
                     if let Some(session) = &mut self.session {
-                        let left: Vec<Node> = left
-                            .into_iter()
-                            .filter_map(|(row, col)| session.canvas.node(row, col))
-                            .collect();
+                        let nodes = |cells: Vec<(usize, usize)>| -> Vec<Node> {
+                            let nodes = cells.into_iter().filter_map(|(row, col)| session.canvas.node(row, col));
+                            nodes.collect()
+                        };
+                        let (left, unseen) = (nodes(left), nodes(unseen));
                         session.canvas.unpass(&left);
+                        session.canvas.unsee(Some(&unseen));
                     }
                 }
                 self.paint_mouse();
@@ -396,6 +405,9 @@ impl App {
             .as_ref()
             .filter(|_| runs)
             .and_then(|session| Run::new(session.canvas.maze(), self.mouse.explorer));
+        if let Some(session) = &mut self.session {
+            session.canvas.unsee(None);
+        }
         self.paint_mouse();
     }
 
@@ -538,6 +550,18 @@ impl App {
             .drain(..)
             .filter_map(|(row, col)| session.canvas.node(row, col))
             .collect();
+        let learned: Vec<SeenSide> = std::mem::take(&mut run.learned)
+            .into_iter()
+            .filter_map(|(room, side)| {
+                let node = |(row, col): (usize, usize)| session.canvas.node(row, col);
+                Some(SeenSide {
+                    cell: node(run.rooms.between(room, side)?)?,
+                    from: node(run.rooms.cell(room))?,
+                    wall: run.mouse.known(room, side)?,
+                })
+            })
+            .collect();
+        session.canvas.see(learned);
         session.canvas.unmark(&gone);
         session.canvas.apply(&put);
         session.canvas.pass(&passed);
@@ -888,6 +912,7 @@ fn rules_view(ui: &mut egui::Ui, rules: &[(Rule, bool)]) {
 mod tests {
     use super::super::{Launch, Options, settings};
     use super::*;
+    use crate::maze::{BLOCK, OPEN};
 
     /// An app on Mouse with a contest maze.
     fn ready() -> App {
@@ -1055,6 +1080,99 @@ mod tests {
         app.walk(Walk::Back);
         assert_eq!(at(&app), was);
         assert_eq!(app.session().canvas.reached_at(left[0]), None);
+    }
+
+    #[test]
+    fn each_side_it_comes_to_know_is_told_once_at_any_speed() {
+        for speed in [20.0, 200.0, 2000.0] {
+            let mut app = ready();
+            app.mouse.speed = speed;
+            let from_the_start = {
+                let run = app.mouse.run.as_ref().unwrap();
+                run.mouse.clone()
+            };
+            assert!(app.session().canvas.sides_seen().is_empty(), "what it knows as it is put down is not news");
+            app.mouse_update(MouseMsg::Start);
+            let mut now = 0.0;
+            while app.mouse_started() {
+                play(&mut app, &mut now, 1.0);
+                assert!(now < 3000.0, "it never ends");
+            }
+            let (run, canvas) = (app.mouse.run.as_ref().unwrap(), &app.session().canvas);
+            let sides = canvas.sides_seen();
+            let news = (0..run.rooms.len())
+                .flat_map(|room| [(room, 1), (room, 2)])
+                .filter(|&(room, side)| run.rooms.next(room, side).is_some())
+                .filter(|&(room, side)| from_the_start.known(room, side).is_none())
+                .filter_map(|(room, side)| Some((run.rooms.between(room, side)?, run.mouse.known(room, side)?)));
+            let mut news: Vec<_> = news.map(|((row, col), wall)| (row, col, wall)).collect();
+            let mut told: Vec<_> = sides.iter().map(|side| (side.cell.row, side.cell.col, side.wall)).collect();
+            news.sort_unstable();
+            told.sort_unstable();
+            assert_eq!(told, news, "at {speed}");
+            for side in &sides {
+                let away = side.cell.row.abs_diff(side.from.row) + side.cell.col.abs_diff(side.from.col);
+                assert_eq!(away, 1, "{side:?} is of the room it is seen from");
+            }
+        }
+    }
+
+    #[test]
+    fn a_turn_keeps_the_sides_told_and_a_step_back_or_a_new_mouse_takes_them_back() {
+        let mut app = ready();
+        app.mouse_update(MouseMsg::Start);
+        app.walk(Walk::Pause);
+        let at = |app: &App| app.mouse.run.as_ref().unwrap().mouse.at();
+        let told = |app: &App| app.session().canvas.sides_seen();
+        let (mut turns, mut again) = (0, 0);
+        for _ in 0..200 {
+            let (was, before) = (at(&app), told(&app));
+            app.walk(Walk::Step);
+            let after = told(&app);
+            assert_eq!(after[..before.len()], before, "what is told stays told");
+            turns += usize::from(at(&app) == was && after == before);
+            again += usize::from(at(&app) != was && after == before);
+            app.walk(Walk::Back);
+            assert_eq!(told(&app), before);
+            app.walk(Walk::Step);
+            assert_eq!(told(&app), after, "the same step tells the same");
+        }
+        assert!(turns > 0, "it turns on the spot");
+        assert!(again > 0, "rooms it knows tell nothing");
+        app.walk(Walk::Reset);
+        assert!(told(&app).is_empty());
+    }
+
+    #[test]
+    fn mazes_that_look_the_same_so_far_are_told_the_same() {
+        let run = |cells: Option<Vec<Vec<i8>>>, steps: usize| {
+            let mut app = ready();
+            if let Some(cells) = cells {
+                let mut maze = app.session().canvas.maze().clone();
+                maze.data = cells;
+                app.session_mut().canvas.set_maze(maze);
+                app.forget_mouse();
+                app.tick_mouse(&egui::Context::default(), 0.0);
+            }
+            app.mouse_update(MouseMsg::OnlyKnown(true));
+            app.mouse_update(MouseMsg::Start);
+            app.walk(Walk::Pause);
+            (0..steps).for_each(|_| app.walk(Walk::Step));
+            app
+        };
+        let first = run(None, 120);
+        let (known, canvas) = (first.mouse.run.as_ref().unwrap(), &first.session().canvas);
+        // Every side it has not seen, the other way about.
+        let mut cells = canvas.maze().data.clone();
+        for (room, side) in (0..known.rooms.len()).flat_map(|room| [(room, 1), (room, 2)]) {
+            if let (None, Some((row, col))) = (known.mouse.known(room, side), known.rooms.between(room, side)) {
+                cells[row][col] = if cells[row][col] == BLOCK { OPEN } else { BLOCK };
+            }
+        }
+        assert_ne!(cells, canvas.maze().data);
+        let second = run(Some(cells), 120);
+        assert_eq!(second.session().canvas.sides_seen(), canvas.sides_seen());
+        assert!(second.session().canvas.marks() == canvas.marks(), "nothing else tells them apart either");
     }
 
     #[test]
