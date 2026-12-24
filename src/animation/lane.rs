@@ -77,7 +77,7 @@ impl<'a> Lane<'a> {
             })
             .collect();
         let ends = [source.row * cols + source.col, destination.row * cols + destination.col];
-        let halo = effects::halo(neighbours.len(), &ends, |cell| neighbours[cell].clone());
+        let halo = effects::halo(neighbours.len(), &ends[..1], &ends[1..], |cell| neighbours[cell].clone());
         colors[source.row][source.col] = scheme.color_source;
         colors[destination.row][destination.col] = scheme.color_destination;
         Self {

@@ -8,8 +8,8 @@ use crate::file::write_bytes;
 use crate::geometry::Point;
 use crate::geometry::centres::Seam;
 use crate::gui::effects::{
-    self, FLOW_BAND_CELLS, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, least_kept,
-    left_behind, recent, ring, torchlight, trail, unreached,
+    self, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, flow_band, least_kept, left_behind,
+    recent, ring, torchlight, trail, unreached,
 };
 use crate::maze::Terrain;
 use crate::maze::steps::SHOWN_DEPTH;
@@ -241,7 +241,7 @@ fn lanes_gif(
     // the run's pace, as far as a quarter of the frames allow.
     let longest = lanes.iter().map(|lane| lane.route.len()).max().unwrap_or(0) as f32;
     let flowing = |per_frame: f32| {
-        let crossing = (longest + FLOW_BAND_CELLS) / per_frame.max(f32::EPSILON);
+        let crossing = (longest + flow_band(longest)) / per_frame.max(f32::EPSILON);
         if chosen.flow && longest > 0.0 {
             (crossing.ceil() as usize).min(style.frames / 4)
         } else {

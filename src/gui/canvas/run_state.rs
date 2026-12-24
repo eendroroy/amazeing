@@ -159,6 +159,11 @@ impl Canvas {
         self.run.pulses.iter().map(|&(_, born)| born).collect()
     }
 
+    /// Tells the effects that follow the run's pace how many steps a second it takes.
+    pub(in crate::gui) fn set_pace(&mut self, steps_per_second: f32) {
+        self.run.set_pace(steps_per_second);
+    }
+
     /// Moves the flow band on by `seconds` at `speed` route cells a second.
     pub(in crate::gui) fn advance_flow(&mut self, seconds: f32, speed: f32) {
         self.run.advance_flow(seconds, speed);

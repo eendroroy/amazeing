@@ -13,14 +13,17 @@ impl Canvas {
             })
             .collect();
         let cols = self.maze.cols();
-        let ends: Vec<usize> = self.ends.iter().map(|(node, _, _)| node.row * cols + node.col).collect();
-        if self.halo.0.len() != self.marks.len() || self.halo.1 != ends {
+        let ends = [Pin::Start, Pin::Goal].map(|wanted| {
+            let own = self.ends.iter().filter(|&&(_, pin, _)| pin == wanted);
+            own.map(|(node, _, _)| node.row * cols + node.col).collect::<Vec<usize>>()
+        });
+        if self.halo.shown.len() != self.marks.len() || self.halo.ends != ends {
             self.refresh_halo(ends);
         }
     }
 
     /// Works out the cells around the start and the goal that Beacon's halo covers.
-    pub(super) fn refresh_halo(&mut self, ends: Vec<usize>) {
+    pub(super) fn refresh_halo(&mut self, ends: [Vec<usize>; 2]) {
         let cols = self.maze.cols();
         let open = |cell: usize| {
             self.links(cell)
@@ -28,8 +31,8 @@ impl Canvas {
                 .filter(|&next| self.maze.data[next / cols][next % cols] != BLOCK)
                 .collect()
         };
-        let halo = effects::halo(self.marks.len(), &ends, open);
-        self.halo = (halo, ends);
+        let shown = effects::halo(self.marks.len(), &ends[0], &ends[1], open);
+        self.halo = Halo { shown, ends };
     }
 
     /// Draws the pins at their cells' centres, outlined in black or white, whichever stands out

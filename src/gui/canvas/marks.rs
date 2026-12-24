@@ -210,7 +210,7 @@ impl Canvas {
     /// Forgets what was worked out from which cells are open: the overlays, and Beacon's halo until the next frame.
     fn ground_changed(&mut self) {
         self.cache.ground_changed();
-        self.halo.0.clear();
+        self.halo.shown.clear();
     }
 
     /// Changes one cell of the maze itself.

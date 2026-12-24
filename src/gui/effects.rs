@@ -6,7 +6,9 @@
 use std::ops::RangeInclusive;
 
 /// How far the torch reaches, as a share of the canvas's shorter side.
-const TORCH_REACH: f32 = 0.30;
+const TORCH_REACH: f32 = 0.34;
+/// How much of that reach is lit evenly, before the light eases off.
+const TORCH_CORE: f32 = 0.18;
 /// How much of their own colour cells beyond the torch keep, the rest being the background
 /// (0 = background, 1 = untouched), at strength 1.
 const TORCH_AMBIENT: f32 = 0.62;
@@ -20,6 +22,8 @@ const MOST_TINT: f32 = 0.9;
 const RIPPLE_REACH: f32 = 0.25;
 /// How wide a ripple's ring is, as a share of the canvas's shorter side.
 const WAVELENGTH: f32 = 0.08;
+/// How much of that width leads the crest; the rest trails off behind it.
+const RIPPLE_LEAD: f32 = 0.25;
 /// How long the ripple a newly reached cell starts lasts, in seconds of the run.
 pub(crate) const PULSE_SECONDS: f32 = 3.0;
 /// The least time between two ripples starting, in seconds of the run: a second, a slow pulse,
@@ -41,15 +45,24 @@ const RIPPLE_SPEED: f32 = 0.08;
 const RIPPLE_PUSH: f32 = 0.006;
 /// The shape ripple never pushes a cell further than this share of a cell.
 const PUSH_CELLS: f32 = 0.35;
+/// Ripples push cells only from this size on screen, in points, and in full from the second: smaller ones would tear
+/// thin walls apart.
+const PUSHED_CELLS: (f32, f32) = (6.0, 10.0);
 /// How much of the bright accent a ripple's crest gives a cell, at strength 1.
-const RIPPLE_PEAK: f32 = 0.25;
+const RIPPLE_PEAK: f32 = 0.55;
 
-/// How long a newly reached cell keeps its trail, in seconds.
+/// How long a newly reached cell keeps its trail, in seconds, and the least at speed.
 const TRAIL_SECONDS: f32 = 2.0;
+const TRAIL_LEAST: f32 = 0.7;
+/// How many steps a second the trail keeps its whole time up to; faster runs shorten it, so that two legs side by side
+/// stay two.
+const TRAIL_PACE: f32 = 40.0;
 /// How much of the accent a cell takes the moment it is reached, at strength 1.
 const TRAIL_PEAK: f32 = 0.9;
 /// How the trail eases out: under 1, a cell keeps most of its trail for longer, then lets it go.
 const TRAIL_EASE: f32 = 0.6;
+/// How much of the trail is its clear head, which goes within this part of its time.
+const TRAIL_HEAD: (f32, f32) = (0.2, 0.2);
 /// How long a newly reached cell takes to grow to full size, in seconds.
 pub(super) const POP_SECONDS: f32 = 0.6;
 /// How large a newly reached cell starts, at strength 1.
@@ -59,6 +72,9 @@ const POP_SMALLEST: f32 = 0.2;
 /// How far a growing cell overshoots before it settles, as a share of how far it grows: a pop
 /// rather than a fade-in.
 const POP_OVERSHOOT: f32 = 1.70158;
+/// How many cells a second grow in full; more grow less, down to the least share, so that a broad wave leaves no gaps.
+const POP_PACE: f32 = 25.0;
+const POP_LEAST: f32 = 0.35;
 /// The largest a growing cell is drawn, so that it never covers a wall.
 const POP_LARGEST: f32 = 1.06;
 /// How much of its own colour a cell the run has not reached keeps under Reveal, at strength 1.
@@ -79,9 +95,9 @@ const REVEAL_APART: f64 = 0.13;
 /// leaves.
 const REVEAL_MOST_KEPT: f32 = 0.45;
 /// How much of its own colour a cell the run stepped back past keeps under Backtrack, at strength 1.
-const BACKTRACK_KEPT: f32 = 0.45;
+const BACKTRACK_KEPT: f32 = 0.68;
 /// How grey a cell the run stepped back past turns (0 = its colour, 1 = grey), at strength 1.
-const BACKTRACK_GREY: f32 = 0.9;
+const BACKTRACK_GREY: f32 = 0.45;
 /// How far a frontier cell's door moves toward the colour opposite its own lightness, at strength 1.
 const FRONTIER_PEAK: f32 = 0.6;
 /// How often the doors breathe, in times a second: slow, far below three flashes a second.
@@ -90,8 +106,14 @@ const FRONTIER_HERTZ: f32 = 0.5;
 const FRONTIER_DIP: f32 = 0.3;
 /// How large a door is drawn inside its cell, leaving a ring of the cell's own colour around it.
 pub(super) const FRONTIER_INSET: f32 = 0.8;
-/// How long the band travelling along the route is, in route cells.
-pub(crate) const FLOW_BAND_CELLS: f32 = 6.0;
+/// How long the band travelling along the route is, in route cells, at least and at most, and as a share of a route
+/// between: on a short one it is short, so that it is seen to move.
+const FLOW_BAND_CELLS: (f32, f32) = (3.0, 10.0);
+const FLOW_BAND_SHARE: f32 = 0.35;
+/// How many of those cells the band's nose takes to brighten.
+const FLOW_NOSE: f32 = 1.0;
+/// How the band dims behind its nose: over 1, its tail is long and quiet.
+const FLOW_TAIL: f32 = 1.7;
 /// The least time a pass of the band takes, in seconds, so no cell lights more than three times
 /// a second (WCAG 2.3.1).
 const FLOW_LEAST_PASS: f32 = 1.0 / 3.0;
@@ -128,7 +150,8 @@ impl Sizes {
             ripple: RIPPLE_REACH * reach,
             wavelength: (WAVELENGTH * side).max(f32::EPSILON),
             speed: RIPPLE_SPEED * side,
-            push: (RIPPLE_PUSH * reach).min(PUSH_CELLS * cell),
+            push: (RIPPLE_PUSH * reach).min(PUSH_CELLS * cell)
+                * ((cell - PUSHED_CELLS.0) / (PUSHED_CELLS.1 - PUSHED_CELLS.0)).clamp(0.0, 1.0),
             strength,
             finale_band: (FINALE_BAND * reach).max(f32::EPSILON),
         }
@@ -152,21 +175,25 @@ pub(super) fn smooth_falloff(distance: f32, radius: f32) -> f32 {
 }
 
 /// How strongly the ring of a ripple that started `age` seconds ago shows `distance` points from
-/// where it started: the most on the ring, which widens over time, and fading as it ages.
+/// where it started: the most on the ring, which widens over time, and fading as it ages. It rises at once and trails
+/// off softly behind.
 pub(crate) fn ring(distance: f32, age: f32, sizes: &Sizes) -> f32 {
     if !(0.0..PULSE_SECONDS).contains(&age) {
         return 0.0;
     }
-    let t = (distance - age * sizes.speed) / (sizes.wavelength / 2.0);
-    if t.abs() >= 1.0 {
+    let ahead = distance - age * sizes.speed;
+    let lead = RIPPLE_LEAD * sizes.wavelength;
+    let t = ahead.abs() / if ahead > 0.0 { lead } else { sizes.wavelength - lead };
+    if t >= 1.0 {
         return 0.0;
     }
-    (1.0 - t * t) * (1.0 - age / PULSE_SECONDS) * smooth_falloff(distance, sizes.ripple)
+    let shape = if ahead > 0.0 { 1.0 - t * t } else { (1.0 - t) * (1.0 - t) };
+    shape * (1.0 - age / PULSE_SECONDS) * smooth_falloff(distance, sizes.ripple)
 }
 
 /// How far from where it started a ripple's ring can show, in points.
 pub(super) fn ring_reach(sizes: &Sizes) -> f32 {
-    (PULSE_SECONDS * sizes.speed + sizes.wavelength / 2.0).min(sizes.ripple)
+    (PULSE_SECONDS * sizes.speed + RIPPLE_LEAD * sizes.wavelength).min(sizes.ripple)
 }
 
 /// Where the band of the burst that started `age` seconds ago has come to, in points
@@ -218,7 +245,8 @@ pub(super) fn ripple_tint(ripple: f32, sizes: &Sizes) -> f32 {
 /// How much of its own colour the torch leaves a cell `distance` points from the lit one.
 pub(crate) fn torchlight(distance: f32, sizes: &Sizes) -> f32 {
     let ambient = ambient(sizes);
-    ambient + (1.0 - ambient) * smooth_falloff(distance, sizes.torch)
+    let core = TORCH_CORE * sizes.torch;
+    ambient + (1.0 - ambient) * smooth_falloff((distance - core).max(0.0), sizes.torch - core)
 }
 
 /// How much of their own colour the torch leaves cells beyond its reach.
@@ -265,7 +293,20 @@ pub(super) fn trail_fraction(age: f32) -> f32 {
     if !(0.0..TRAIL_SECONDS).contains(&age) {
         return 0.0;
     }
-    (1.0 - age / TRAIL_SECONDS).powf(TRAIL_EASE)
+    let (gone, (head, soon)) = (age / TRAIL_SECONDS, TRAIL_HEAD);
+    let fresh = (1.0 - gone / soon).max(0.0);
+    head * fresh * fresh + (1.0 - head) * (1.0 - gone).powf(TRAIL_EASE)
+}
+
+/// How many times faster than usual the trail of a run at `steps_per_second` goes.
+pub(super) fn trail_haste(steps_per_second: f32) -> f32 {
+    let seconds = TRAIL_SECONDS * (TRAIL_PACE / steps_per_second.max(TRAIL_PACE)).sqrt();
+    TRAIL_SECONDS / seconds.max(TRAIL_LEAST)
+}
+
+/// How much of its growing a cell shows of a run at `steps_per_second`, from 1 down.
+pub(super) fn pop_share(steps_per_second: f32) -> f32 {
+    (POP_PACE / steps_per_second.max(POP_PACE)).sqrt().max(POP_LEAST)
 }
 
 /// Whether a cell reached `age` seconds ago still shows its trail or is still growing.
@@ -274,12 +315,12 @@ pub(crate) fn recent(age: f32) -> bool {
 }
 
 /// How large a cell reached `age` seconds ago is drawn: small at once, growing a little past full
-/// size (never beyond [`POP_LARGEST`]) and settling at full size after [`POP_SECONDS`].
-pub(super) fn pop(age: f32, sizes: &Sizes) -> f32 {
+/// size (never beyond [`POP_LARGEST`]) and settling at full size after [`POP_SECONDS`]. It grows by a `share` of the usual.
+pub(super) fn pop(age: f32, share: f32, sizes: &Sizes) -> f32 {
     if !(0.0..POP_SECONDS).contains(&age) {
         return 1.0;
     }
-    let from = (1.0 - (1.0 - POP_FROM) * sizes.strength).max(POP_SMALLEST);
+    let from = (1.0 - (1.0 - POP_FROM) * sizes.strength * share).max(POP_SMALLEST);
     let t = age / POP_SECONDS;
     // Back-out: overshoots, then settles.
     let rest = t - 1.0;
@@ -365,28 +406,54 @@ const BEACON_PEAK: f32 = 0.8;
 const BEACON_HERTZ: f32 = 0.5;
 /// How far the halo dims between breaths, as a share of its brightest.
 const BEACON_DIP: f32 = 0.25;
-/// How strongly the halo's outer ring shows, as a share of its inner ring.
-const BEACON_OUTER: f32 = 0.5;
+/// How strongly the halo's inner and outer rings show: brightest beside the start, and one cell off the goal, so that
+/// the two differ even while still.
+const BEACON_START: (f32, f32) = (1.0, 0.35);
+const BEACON_GOAL: (f32, f32) = (0.45, 1.0);
+/// The most of the halo a cell takes that lies between a start and a goal close together.
+const BEACON_SHARED: f32 = 0.4;
 
-/// How strongly Beacon's halo shows on each of `cells` cells around the `ends`, given each cell's
-/// open `neighbours`: fully on the open cells beside an end, at half on those beside them, and
+/// How strongly Beacon's halo shows on each of `cells` cells around the `starts` and the `goals`, given each cell's
+/// open `neighbours`: on the open cells beside an end and on those beside them, less where the two meet, and
 /// never on the ends themselves.
-pub(crate) fn halo(cells: usize, ends: &[usize], neighbours: impl Fn(usize) -> Vec<usize>) -> Vec<f32> {
+pub(crate) fn halo(
+    cells: usize,
+    starts: &[usize],
+    goals: &[usize],
+    neighbours: impl Fn(usize) -> Vec<usize>,
+) -> Vec<f32> {
+    let is_end = |cell: &usize| starts.contains(cell) || goals.contains(cell);
+    let mut halo = rings(cells, starts, BEACON_START, is_end, &neighbours);
+    for (shown, goal) in halo.iter_mut().zip(rings(cells, goals, BEACON_GOAL, is_end, &neighbours)) {
+        let both = *shown > 0.0 && goal > 0.0;
+        *shown = if both { BEACON_SHARED } else { shown.max(goal) };
+    }
+    halo
+}
+
+/// The two rings around the `ends` alone.
+fn rings(
+    cells: usize,
+    ends: &[usize],
+    (inside, outside): (f32, f32),
+    is_end: impl Fn(&usize) -> bool,
+    neighbours: &impl Fn(usize) -> Vec<usize>,
+) -> Vec<f32> {
     let mut halo = vec![0.0; cells];
     let inner: Vec<usize> = ends
         .iter()
         .flat_map(|&end| neighbours(end))
-        .filter(|next| !ends.contains(next))
+        .filter(|next| !is_end(next))
         .collect();
     for &cell in &inner {
         for next in neighbours(cell) {
-            if !ends.contains(&next) && halo[next] == 0.0 {
-                halo[next] = BEACON_OUTER;
+            if !is_end(&next) && halo[next] == 0.0 {
+                halo[next] = outside;
             }
         }
     }
     for &cell in &inner {
-        halo[cell] = 1.0;
+        halo[cell] = inside;
     }
     halo
 }
@@ -416,23 +483,34 @@ pub(super) fn flood(progress: f32, share: f32, sizes: &Sizes) -> f32 {
     (FLOOD_PEAK * sizes.strength).min(MOST_TINT) * (std::f32::consts::PI * behind / FLOOD_BAND).sin()
 }
 
+/// How long the band is on a route of `cells` cells, in cells.
+pub(crate) fn flow_band(cells: f32) -> f32 {
+    (FLOW_BAND_SHARE * cells).clamp(FLOW_BAND_CELLS.0, FLOW_BAND_CELLS.1)
+}
+
 /// How many route cells one pass of the band covers, its gap included, on a route of `cells`
 /// cells crossed at `speed` cells a second: the route, the band entering and leaving, and one band
 /// length of gap, but never less than [`FLOW_LEAST_PASS`] of travel.
 pub(super) fn flow_period(cells: f32, speed: f32) -> f32 {
-    (cells + 2.0 * FLOW_BAND_CELLS).max(speed * FLOW_LEAST_PASS)
+    (cells + 2.0 * flow_band(cells)).max(speed * FLOW_LEAST_PASS)
 }
 
 /// How much of the bright colour the route cell `place` cells from the start takes, with the
 /// band's head `head` cells on since the route was set, on a route of `cells` cells crossed at
-/// `speed` cells a second: each pass runs from the start to the goal, the most in the band's
-/// middle.
+/// `speed` cells a second: each pass runs from the start to the goal, the most in the band's nose, with a quiet tail
+/// behind it.
 pub(crate) fn flow(head: f32, place: f32, cells: f32, speed: f32, sizes: &Sizes) -> f32 {
     let behind = head.rem_euclid(flow_period(cells, speed)) - place;
-    if !(0.0..=FLOW_BAND_CELLS).contains(&behind) {
+    let band = flow_band(cells);
+    if !(0.0..=band).contains(&behind) {
         return 0.0;
     }
-    (FLOW_PEAK * sizes.strength).min(1.0) * (std::f32::consts::PI * behind / FLOW_BAND_CELLS).sin()
+    let shape = if behind < FLOW_NOSE {
+        behind / FLOW_NOSE
+    } else {
+        (1.0 - (behind - FLOW_NOSE) / (band - FLOW_NOSE)).powf(FLOW_TAIL)
+    };
+    (FLOW_PEAK * sizes.strength).min(1.0) * shape
 }
 
 #[cfg(test)]
@@ -469,6 +547,21 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_dead_end_stays_apart_from_walls_and_from_what_is_not_reached_in_every_theme() {
+        let bytes = |colour| crate::gui::canvas::color(colour).to_array();
+        let packed = |[r, g, b, _]: [u8; 4]| u32::from_be_bytes([0, r, g, b]);
+        for (name, scheme) in crate::gui::themes::all() {
+            let [r, g, b, _] = bytes(scheme.color_bg);
+            let left = packed(left_behind(bytes(scheme.color_traversed), [r, g, b], &sizes()));
+            let from = |other| crate::cli::apart(left, other);
+            let (wall, open) = (from(scheme.color_block), from(scheme.color_open));
+            assert!(wall > 0.065 && open > 0.12, "{name}: {wall:.3} from a wall, {open:.3} from open ground");
+            let passed = from(scheme.color_traversed);
+            assert!(passed > 0.045, "{name}: {passed:.3} from a cell the run has passed");
         }
     }
 
@@ -569,8 +662,12 @@ mod tests {
                 .flatten()
                 .collect()
         };
-        let halo = halo(7, &[0, 6], row);
-        assert_eq!(halo, [0.0, 1.0, BEACON_OUTER, 0.0, BEACON_OUTER, 1.0, 0.0]);
+        let (start, goal) = (BEACON_START, BEACON_GOAL);
+        assert_eq!(halo(7, &[0], &[6], row), [0.0, start.0, start.1, 0.0, goal.1, goal.0, 0.0]);
+        // One room apart, the passage between them takes little of either.
+        let near = halo(7, &[2], &[4], row);
+        assert_eq!(near[2..5], [0.0, BEACON_SHARED, 0.0]);
+        assert_eq!((near[1], near[5]), (start.0, goal.0));
     }
 
     #[test]
@@ -666,26 +763,26 @@ mod tests {
         let sizes = sizes();
         assert!(trail(1.5, &sizes) > 0.0, "still showing after a second and a half");
         let half = trail(TRAIL_SECONDS / 2.0, &sizes) / trail(0.0, &sizes);
-        assert!(half > 0.6, "eases out rather than fading evenly: {half}");
+        assert!(half > 0.5, "eases out rather than fading evenly: {half}");
         assert!(trail(0.0, &sizes) <= MOST_TINT);
     }
 
     #[test]
     fn pop_grows_to_full_size() {
         let sizes = sizes();
-        assert!((pop(0.0, &sizes) - POP_FROM).abs() < 1e-6);
-        assert!(pop(0.05, &sizes) > pop(0.0, &sizes));
-        assert_eq!(pop(POP_SECONDS, &sizes), 1.0);
-        assert!(pop(0.0, &Sizes::new(SIDE, 20.0, 2.0)) >= POP_SMALLEST);
+        assert!((pop(0.0, 1.0, &sizes) - POP_FROM).abs() < 1e-6);
+        assert!(pop(0.05, 1.0, &sizes) > pop(0.0, 1.0, &sizes));
+        assert_eq!(pop(POP_SECONDS, 1.0, &sizes), 1.0);
+        assert!(pop(0.0, 1.0, &Sizes::new(SIDE, 20.0, 2.0)) >= POP_SMALLEST);
     }
 
     #[test]
     fn pop_overshoots_a_little_and_settles_in_time() {
         for strength in [0.5, 1.0, 2.0] {
             let sizes = Sizes::new(SIDE, 20.0, strength);
-            let most = (0..=600).map(|ms| pop(ms as f32 / 1000.0, &sizes)).fold(0.0, f32::max);
+            let most = (0..=600).map(|ms| pop(ms as f32 / 1000.0, 1.0, &sizes)).fold(0.0, f32::max);
             assert!(most > 1.0 && most <= POP_LARGEST, "{most}");
-            assert_eq!(pop(POP_SECONDS, &sizes), 1.0);
+            assert_eq!(pop(POP_SECONDS, 1.0, &sizes), 1.0);
         }
         const { assert!(POP_SECONDS >= 0.6 - 1e-6) };
         const { assert!(crate::gui::lighting::PAUSED_POP_SECONDS > POP_SECONDS) };
@@ -718,8 +815,8 @@ mod tests {
         };
         assert!(lit(0.0).is_empty(), "it has not come in yet");
         assert_eq!(lit(2.0), [0.0, 1.0], "it enters at the start");
-        assert!(lit(25.0).iter().all(|&place| (19.0..25.0).contains(&place)), "then moves along");
-        assert!(lit(cells + FLOW_BAND_CELLS).is_empty(), "and leaves past the goal before the next pass");
+        assert!(lit(25.0).iter().all(|&place| (25.0 - flow_band(cells)..25.0).contains(&place)), "then moves along");
+        assert!(lit(cells + flow_band(cells)).is_empty(), "and leaves past the goal before the next pass");
         assert_eq!(lit(flow_period(cells, speed) + 2.0), [0.0, 1.0], "the next pass starts at the start");
     }
 
@@ -728,6 +825,6 @@ mod tests {
         // A short route at a high speed: each pass takes at least a third of a second.
         let speed = 1000.0;
         assert!(flow_period(5.0, speed) / speed >= FLOW_LEAST_PASS - 1e-6);
-        assert_eq!(flow_period(40.0, 10.0), 40.0 + 2.0 * FLOW_BAND_CELLS, "slow runs keep a band-long gap");
+        assert_eq!(flow_period(40.0, 10.0), 40.0 + 2.0 * flow_band(40.0), "slow runs keep a band-long gap");
     }
 }

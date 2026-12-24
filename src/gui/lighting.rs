@@ -7,6 +7,7 @@ use crate::geometry::centres::Seam;
 use crate::gui::effects::{
     FINALE_SECONDS, Sizes, Tints, ambient, bright, color_effect, mix, ring, ring_reach, torchlight,
 };
+use crate::gui::work::{Work, note};
 use crate::maze::{Node, Terrain};
 use eframe::egui::Color32;
 
@@ -628,6 +629,7 @@ impl Lit<'_> {
     /// it, in maze units.
     fn ripples(&self, centre: Point) -> (f32, (f32, f32)) {
         let (mut strength, mut push) = (0.0, (0.0, 0.0));
+        note(Work::Rings, self.pulses.len());
         for pulse in &self.pulses {
             let (dx, dy) = self.seam.fold(pulse.at, centre);
             let length = dx.hypot(dy);

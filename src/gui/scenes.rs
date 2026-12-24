@@ -132,9 +132,14 @@ pub(super) fn build(mut app: App) -> Scene {
 }
 
 /// A watched solve that leaves branches behind on its way.
-pub(super) fn solve(mut app: App, solver: SolverKind) -> Scene {
-    grid(&mut app, GeneratorKind::Dfs, 17);
-    app.pick_end((16, 16), true);
+pub(super) fn solve(app: App, solver: SolverKind) -> Scene {
+    solve_over(app, solver, 17)
+}
+
+/// The same over a maze `side` cells square.
+fn solve_over(mut app: App, solver: SolverKind, side: usize) -> Scene {
+    grid(&mut app, GeneratorKind::Dfs, side);
+    app.pick_end((side - 1, side - 1), true);
     app.generate_maze(false);
     app.tab = Tab::Solve;
     app.enter_tab();
@@ -251,5 +256,53 @@ fn a_scene_plays_the_same_every_time() {
         one.play(0.2);
         other.play(0.2);
         assert!(one.picture(6.0).pixels == other.picture(6.0).pixels, "{name}");
+    }
+}
+
+/// How long the effects take to draw on a dense maze, in milliseconds, and the cells, rings, corners and neighbours
+/// they go through, frame by frame. `COST_LOOKS` names other looks, as [`scene_report`] does.
+/// Run with `cargo test --lib effect_cost_report -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn effect_cost_report() {
+    const SIDE: usize = 241;
+    const FRAMES: usize = 160;
+    let usual = "none,torch,ripple,trail,pop,reveal,frontier,backtrack,beacon,flow,all,calm";
+    let looks = std::env::var("COST_LOOKS").unwrap_or_else(|_| usual.to_owned());
+    println!("{:<24} {:>7} {:>7} {:>9} {:>9} {:>9} {:>9}", "", "median", "p95", "cells", "rings", "corners", "asked");
+    let measure = |name: String, scene: &mut Scene| {
+        let mut costs = vec![];
+        let mut work = [0; 4];
+        for _ in 0..FRAMES {
+            scene.frame();
+            let view = scene.app.canvas_view();
+            let (seconds, done) = scene.app.session_mut().canvas.effect_cost(964.0, &view);
+            costs.push(seconds * 1000.0);
+            for (all, more) in work.iter_mut().zip(done) {
+                *all += more;
+            }
+        }
+        costs.sort_by(f64::total_cmp);
+        let [cells, rings, corners, asked] = work.map(|all| all / FRAMES);
+        let (median, late) = (costs[FRAMES / 2], costs[FRAMES * 95 / 100]);
+        println!("{name:<24} {median:>7.2} {late:>7.2} {cells:>9} {rings:>9} {corners:>9} {asked:>9}");
+    };
+    for look in looks.split(',') {
+        let app = || dressed(look_of(look), "twilight-aurora");
+        if !["flow"].contains(&look) {
+            let mut scene = solve_over(app(), SolverKind::Dfs, SIDE);
+            scene.app.forms.speed = 6000.0;
+            scene.play(1.5);
+            scene.app.forms.speed = 600.0;
+            measure(format!("{look}, searching"), &mut scene);
+        }
+        if ["flow", "ripple", "beacon", "all"].contains(&look) {
+            let mut scene = solve_over(app(), SolverKind::Dfs, SIDE);
+            scene.app.forms.speed = 1.0e6;
+            scene.until(|app| !app.session().is_running());
+            scene.app.forms.speed = 60.0;
+            scene.play(if look == "ripple" { 0.0 } else { 2.5 });
+            measure(format!("{look}, found"), &mut scene);
+        }
     }
 }

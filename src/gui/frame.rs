@@ -152,6 +152,7 @@ impl App {
         let glide = self.walker_glide(ui.input(|i| i.time));
         let walker = self.walker_head();
         let sides = self.sides_look();
+        let pace = if self.tab.has_walker() { self.walker_speed() } else { self.forms.speed };
         if let Some(session) = &mut self.session {
             // A long pause between frames must not turn into a burst of steps.
             let elapsed = ui.input(|i| i.stable_dt).min(0.1);
@@ -168,6 +169,7 @@ impl App {
             );
             session.canvas.set_clocks(self.run_time, self.motion_time);
             session.canvas.show_sides(sides);
+            session.canvas.set_pace(pace);
             // The passages step back a little on Snake, so the snake and its food stand out.
             session.canvas.set_dim(if self.tab == Tab::Snake { SNAKE_DIM } else { 0.0 });
             // The snake and the mouse glide between cells rather than jumping.
@@ -176,6 +178,7 @@ impl App {
             session.tick(self.forms.speed * elapsed, options);
             if let Some(race) = &mut self.race {
                 race.set_clocks(self.run_time, self.motion_time, transitions, shown.along);
+                race.lanes.iter_mut().for_each(|lane| lane.canvas.set_pace(pace));
                 race.tick(self.forms.speed * elapsed, session.selection());
             }
             let advance = effect_advance(frozen, elapsed, session.view.steps.saturating_sub(before), self.forms.speed);

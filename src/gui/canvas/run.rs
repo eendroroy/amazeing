@@ -123,8 +123,11 @@ pub(super) struct Run {
     pub(super) reached: Vec<f32>,
     /// When the run last reached each cell, on the motion clock, for Pop.
     pub(super) born: Vec<f32>,
-    /// Which cells a solve may grow from next, worked out again once the marks change.
-    frontier: Option<Vec<bool>>,
+    /// The cells a solve may grow from next, each with the cells beside it that it has not reached, worked out again
+    /// once the marks change.
+    frontier: Option<HashMap<usize, Vec<usize>>>,
+    /// How many steps a second the run takes, for the effects that follow its pace; none when not told.
+    pace: Option<f32>,
     /// The ripples newly reached cells started: where, and when on the motion clock.
     pub(super) pulses: Vec<(Point, f32)>,
     /// The marks a build left when it finished, which the effects along the run go on reading
@@ -161,6 +164,7 @@ impl Run {
             reached: vec![f32::NEG_INFINITY; cells],
             born: vec![f32::NEG_INFINITY; cells],
             frontier: None,
+            pace: None,
             pulses: vec![],
             left: None,
             settling: None,
@@ -223,7 +227,7 @@ impl Run {
         way: Option<Point>,
     ) {
         let along = self.transition_effects;
-        let age = self.clock - self.reached[index];
+        let age = self.trail_age(index, self.clock);
         let before = Tints::new(old, age, along);
         let entering = matches!(new, Some(Mark::Visiting(_))) && !matches!(old, Some(Mark::Visiting(_)));
         let after = Tints::new(new, if entering { 0.0 } else { age }, along);
@@ -275,9 +279,24 @@ impl Run {
         along: Along,
         across: Option<f32>,
     ) -> Tints {
-        let target = Tints::new(mark, time - self.reached[index], along);
+        let target = Tints::new(mark, self.trail_age(index, time), along);
         self.fade(index)
             .map_or(target, |(fade, t)| fade.shown(t, (Color32::default(), target), across).1)
+    }
+
+    /// Tells the effects that follow the run's pace how many steps a second it takes.
+    pub(super) fn set_pace(&mut self, steps_per_second: f32) {
+        self.pace = Some(steps_per_second);
+    }
+
+    /// How long ago the run reached the cell `index` at `time`, in seconds of a trail of the usual length.
+    fn trail_age(&self, index: usize, time: f32) -> f32 {
+        (time - self.reached[index]) * self.pace.map_or(1.0, effects::trail_haste)
+    }
+
+    /// How large a cell is drawn at `motion` seconds while it grows.
+    pub(super) fn pop(&self, index: usize, motion: f32, sizes: &Sizes) -> f32 {
+        effects::pop(motion - self.born[index], self.pace.map_or(1.0, effects::pop_share), sizes)
     }
 
     pub(super) fn transitioning(&self) -> bool {
@@ -465,19 +484,27 @@ impl Run {
             return;
         }
         let (grid, cols) = (maze.grid(), maze.cols());
-        let reached = |mark: Option<Mark>| matches!(mark, Some(Mark::Traversed));
+        // A cell on the way to the newest one is left behind too: a depth-first search comes back to its branches last.
+        let reached = |mark: Option<Mark>| match mark {
+            Some(Mark::Visiting(rank)) => rank != Rank::MAX,
+            mark => mark == Some(Mark::Traversed),
+        };
         let unreached = |cell: usize| {
             maze.data[cell / cols][cell % cols] == OPEN && matches!(marks[cell], None | Some(Mark::Destination))
         };
-        let frontier = (0..marks.len())
-            .map(|cell| reached(marks[cell]) && grid.neighbours(cell).into_iter().any(unreached))
-            .collect();
-        self.frontier = Some(frontier);
+        let ways = |cell: usize| {
+            let around = grid.neighbours(cell);
+            note(Work::Neighbours, around.len());
+            let ways: Vec<usize> = around.into_iter().filter(|&next| unreached(next)).collect();
+            (!ways.is_empty()).then_some((cell, ways))
+        };
+        let done = (0..marks.len()).filter(|&cell| reached(marks[cell]));
+        self.frontier = Some(done.filter_map(ways).collect());
     }
 
-    /// Whether a cell is on the frontier last worked out.
-    pub(super) fn on_frontier(&self, index: usize) -> bool {
-        self.frontier.as_ref().is_some_and(|frontier| frontier[index])
+    /// The cells a cell of the frontier last worked out opens to; none off it.
+    pub(super) fn ways_on(&self, index: usize) -> Option<&[usize]> {
+        self.frontier.as_ref()?.get(&index).map(Vec::as_slice)
     }
 
     /// Sets the `route` the flow band travels along, through cells with their middles at `centres`
@@ -598,7 +625,7 @@ mod tests {
         let maze = Maze::new(UnitShape::Square, 1, 4, OPEN);
         let mut marks = vec![None; 4];
         let mut run = Run::new(4);
-        let frontier = |run: &Run| (0..4).filter(|&cell| run.on_frontier(cell)).collect::<Vec<_>>();
+        let frontier = |run: &Run| (0..4).filter(|&cell| run.ways_on(cell).is_some()).collect::<Vec<_>>();
         marks[0] = Some(Mark::Traversed);
         run.refresh_frontier(&maze, &marks);
         assert_eq!(frontier(&run), [0]);

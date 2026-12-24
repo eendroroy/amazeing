@@ -8,6 +8,7 @@ use crate::gui::hit_grid::{HitGrid, distance_to};
 use crate::gui::lighting::{Along, EffectOptions, FADE_OUT_SECONDS, Finale, Light, Lit, MOST_BENT_CELLS, Pulse};
 use crate::gui::text;
 use crate::gui::viewport::Viewport;
+use crate::gui::work::{Work, note};
 use crate::maze::{BLOCK, Maze, Node, OPEN, Rank, Terrain, Topology, UnitShape};
 use crate::micromouse::Pieces;
 use crate::svg::{GROUND_SHOWS, WALL_ONLY_TINT, blend, open_color};
@@ -189,13 +190,21 @@ pub(super) struct Canvas {
     glide: Option<Glide>,
     /// The start and goal last drawn, each with when it came there.
     ends: Vec<(Node, Pin, f64)>,
-    /// The open cells beside the start or the goal, where Beacon's halo shows, and the cells of
-    /// the ends it was worked out for.
-    halo: (Vec<f32>, Vec<usize>),
+    /// The open cells beside the start or the goal, where Beacon's halo shows.
+    halo: Halo,
     /// What the effects along the run remember of it.
     run: Run,
     /// The sides of rooms the mouse has just come to know.
     sides: Sides,
+}
+
+/// Where Beacon's halo shows.
+#[derive(Default)]
+struct Halo {
+    /// How strongly, on each cell.
+    shown: Vec<f32>,
+    /// The starts and the goals it was worked out for.
+    ends: [Vec<usize>; 2],
 }
 
 /// What thin walls are drawn from.
@@ -276,7 +285,7 @@ impl Canvas {
             dim: 0.0,
             glide: None,
             ends: vec![],
-            halo: (vec![], vec![]),
+            halo: Halo::default(),
             run,
             sides: Sides::default(),
         }
@@ -298,7 +307,7 @@ impl Canvas {
             run: &self.run,
             glide: self.glide.as_ref(),
             sides: &self.sides,
-            halo: &self.halo.0,
+            halo: &self.halo.shown,
             size: self.size,
             cell_size: self.cell_size,
             seam: self.seam,
@@ -390,7 +399,7 @@ impl Canvas {
         self.own = None;
         self.seam = Seam::of(&self.maze, &self.polygons);
         self.marks.fill(None);
-        self.halo = (vec![], vec![]);
+        self.halo = Halo::default();
         self.run.forget();
         self.unsee(None);
         self.cache.maze_changed();

@@ -53,6 +53,7 @@ pub(crate) mod themes;
 mod view_panel;
 mod viewport;
 mod walker;
+mod work;
 
 use crate::animation;
 use crate::cli::ColorScheme;

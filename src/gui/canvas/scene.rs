@@ -5,6 +5,10 @@ use super::*;
 /// The least width of a cell on screen, in points, for its colour to cross it from one side; a smaller one takes it
 /// everywhere at once.
 const LEAST_SWEPT: f32 = 8.0;
+/// The least a cell measures on screen, in points, for the sides a frontier door opens to to show.
+const LEAST_NOTCHED: f32 = 9.0;
+/// How much of a side the notch in a door's frame takes.
+const NOTCH: f32 = 0.45;
 
 /// What a frame shows. The large data is borrowed from the canvas; only small values are its own.
 pub(super) struct Scene<'a> {
@@ -260,7 +264,7 @@ impl Scene<'_> {
             fill = Some(effects::mix(base, [r, g, b], tints.backtrack));
         }
         // Drawn over the cell after everything else, so that a fresh trail does not hide it.
-        let mut door = if along.frontier && self.run.on_frontier(index) {
+        let mut door = if along.frontier && self.run.ways_on(index).is_some() {
             effects::frontier(lit.light.motion, lit.effects.effects.calm, sizes)
         } else {
             0.0
@@ -274,7 +278,7 @@ impl Scene<'_> {
             fill = Some(effects::mix(own(fill), toward, trail));
         }
         if along.pop {
-            scale = effects::pop(lit.light.motion - self.run.born[index], sizes);
+            scale = self.run.pop(index, lit.light.motion, sizes);
         }
         if along.beacon
             && let Some(&ring) = self.halo.get(index).filter(|&&ring| ring > 0.0)
@@ -415,6 +419,7 @@ impl Scene<'_> {
             }
             let centre = self.centres[index];
             let near = lit.touches(centre);
+            note(Work::Looked, 1);
             let (along, scale, door) = self.run_look(index, lit);
             if !near && along.is_none() && scale == 1.0 && door == 0.0 {
                 continue;
@@ -450,22 +455,25 @@ impl Scene<'_> {
                 Coat::Corners(across.into_iter().map(|across| shine(at(across))).collect())
             });
             let coat = coat.unwrap_or(Coat::Plain(fill));
+            note(Work::Corners, count as usize);
             let vertices = &mut mesh.vertices[start as usize..(start + count) as usize];
             for (corner, (vertex, &point)) in vertices.iter_mut().zip(&corners).enumerate() {
                 vertex.pos = self.to_screen(point);
                 vertex.color = coat.at(corner);
             }
             if door > 0.0 {
-                self.draw_door(&mut mesh, centre, &corners, fill, door);
+                self.draw_door(&mut mesh, index, &corners, fill, door);
             }
         }
         Arc::new(mesh)
     }
 
-    /// Adds a frontier door to `mesh`: the cell with corners `corners` around `centre`, drawn smaller
+    /// Adds a frontier door to `mesh`: the cell `index` with corners `corners`, drawn smaller
     /// over it, its colour `fill` moved `amount` of the way toward the colour opposite its lightness,
-    /// so that a ring of the cell's own colour frames it.
-    pub(super) fn draw_door(&self, mesh: &mut Mesh, centre: Point, corners: &[Point], fill: Color32, amount: f32) {
+    /// so that a ring of the cell's own colour frames it. Where the cells are large enough to tell, the ring is notched
+    /// on each side the run may still go on by.
+    pub(super) fn draw_door(&self, mesh: &mut Mesh, index: usize, corners: &[Point], fill: Color32, amount: f32) {
+        let centre = self.centres[index];
         let fill = fill.to_array();
         let [r, g, b, a] = effects::mix(fill, effects::frontier_mark(fill), amount);
         let colour = Color32::from_rgba_premultiplied(r, g, b, a);
@@ -479,6 +487,39 @@ impl Scene<'_> {
             mesh.colored_vertex(self.to_screen(point), colour);
         }
         clip_ears(base, &door, &mut mesh.indices);
+        if self.cell_size * self.view.scale < LEAST_NOTCHED {
+            return;
+        }
+        for &next in self.run.ways_on(index).unwrap_or_default() {
+            let Some((a, b)) = self.side_toward(index, corners, next) else {
+                continue;
+            };
+            // The middle of that side, from the door's edge out to the cell's.
+            let along = |t: f32| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            let (from, to) = (along(0.5 - NOTCH / 2.0), along(0.5 + NOTCH / 2.0));
+            let inner = |(x, y): Point| (centre.0 + (x - centre.0) * inset, centre.1 + (y - centre.1) * inset);
+            let base = mesh.vertices.len() as u32;
+            for point in [inner(from), from, to, inner(to)] {
+                mesh.colored_vertex(self.to_screen(point), colour);
+            }
+            mesh.indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    }
+
+    /// The side of the cell `index`, with corners `corners`, that faces the cell `next`: the one whose middle lies most
+    /// that way. None across a joined edge or between floors, where no side on screen leads there.
+    fn side_toward(&self, index: usize, corners: &[Point], next: usize) -> Option<(Point, Point)> {
+        let (from, to) = (self.centres[index], self.centres[next]);
+        let way = (to.0 - from.0, to.1 - from.1);
+        if self.is_ring_cell(index) || way.0.hypot(way.1) > 2.0 * self.cell_size {
+            return None;
+        }
+        let sides = corners.iter().copied().zip(corners.iter().copied().cycle().skip(1));
+        let reach = |&(a, b): &(Point, Point)| {
+            let middle = ((a.0 + b.0) / 2.0 - from.0, (a.1 + b.1) / 2.0 - from.1);
+            middle.0 * way.0 + middle.1 * way.1
+        };
+        sides.max_by(|a, b| reach(a).total_cmp(&reach(b)))
     }
 
     /// The part of the maze, in maze coordinates, that the canvas shows, with room for a light to bend cells into it.

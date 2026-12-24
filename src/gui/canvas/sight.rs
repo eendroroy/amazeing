@@ -434,6 +434,29 @@ impl Canvas {
         }
     }
 
+    /// Draws a frame of `view` fitted to `side` points, and says how many seconds it took and what it did.
+    pub(in crate::gui) fn effect_cost(&mut self, side: f32, view: &View) -> (f64, [usize; 4]) {
+        let area = Rect::from_min_size(Pos2::ZERO, Vec2::splat(side));
+        self.view = Viewport::fit(self.size, area.size());
+        self.set_thin(view.thin_walls);
+        crate::gui::work::taken();
+        let started = std::time::Instant::now();
+        if view.light.is_some() {
+            self.refresh_effects(&view.effects);
+        }
+        let drawn = self.with_cache(area, |scene, cache| {
+            let lit = view.light.map(|light| scene.lit(&view.effects, light, cache.world()));
+            let mesh = match &lit {
+                Some(lit) => scene.lit_mesh(cache, lit),
+                None => scene.mesh(cache),
+            };
+            let walls = scene.walls(cache, view.wall_width, lit.as_ref());
+            (mesh, walls)
+        });
+        std::hint::black_box(drawn);
+        (started.elapsed().as_secs_f64(), crate::gui::work::taken())
+    }
+
     pub(in crate::gui) fn picture(&mut self, easel: &mut Easel, size: Vec2, time: f64, view: &View) -> Frame {
         let pixels = (size * easel.density).round();
         let mut frame = Frame::new(pixels.x as usize, pixels.y as usize, Color32::BLACK);
