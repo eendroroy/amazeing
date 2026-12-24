@@ -39,7 +39,7 @@ mod snake;
 #[cfg(test)]
 mod tests;
 
-use cache::{Bars, MeshCache, Painted, Span};
+use cache::{Bars, Coat, MeshCache, Painted, Span};
 pub(super) use paint::contrast;
 use paint::*;
 use rim::{Detail, Dress, Rim, ink};

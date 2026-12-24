@@ -530,6 +530,7 @@ struct Hints {
     torch: &'static str,
     ripple: &'static str,
     trail: &'static str,
+    transitions: &'static str,
     flow: &'static str,
 }
 
@@ -539,10 +540,12 @@ impl Hints {
             torch: text::torch_about(),
             ripple: text::ripple_about(),
             trail: text::trail_about(),
+            transitions: text::cell_transitions_about(),
             flow: text::flow_about(),
         };
         match tab {
             Tab::Build => Self {
+                transitions: text::cell_transitions_build_about(),
                 flow: text::flow_build_about(),
                 ..run
             },
@@ -608,7 +611,7 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
         (&mut effects.torch, text::torch(), hints.torch, torch_open, why),
         (&mut effects.ripple, text::ripple(), hints.ripple, ripple_open, why),
         (&mut along.trail, text::trail(), hints.trail, open.trail, why),
-        (&mut along.transitions, text::cell_transitions(), text::cell_transitions_about(), open.transitions, why),
+        (&mut along.transitions, text::cell_transitions(), hints.transitions, open.transitions, why),
         (&mut along.pop, text::pop(), text::pop_about(), open.pop, why),
         (&mut along.reveal, text::reveal(), text::reveal_about(), open.reveal, why),
         (&mut along.flow, text::flow(), hints.flow, open.flow, without(left.flow)),
@@ -734,6 +737,7 @@ mod tests {
         let of = |tab, racing| Hints::of(tab, racing);
         let (build, solve, race) = (of(Tab::Build, false), of(Tab::Solve, false), of(Tab::Solve, true));
         assert_ne!(build.flow, solve.flow, "a build floods, a solve sends a band");
+        assert_ne!(build.transitions, solve.transitions, "only a build opens cells from a side");
         assert_ne!(build.ripple, solve.ripple, "only a solve ends in a burst");
         assert_eq!(race.ripple, build.ripple, "and none crosses a race");
         let (snake, mouse) = (of(Tab::Snake, false), of(Tab::Mouse, false));

@@ -36,10 +36,65 @@ impl Tints {
     }
 }
 
+/// How many places along the way through a cell are kept of a fade caught while its colour crossed the cell.
+const SAMPLES: usize = 6;
+
 struct Transition {
-    from: Color32,
-    tints: Tints,
+    /// The colour and tints the cell turns from, in its middle if they differ across it.
+    from: (Color32, Tints),
+    /// The same at even steps from where the cell is entered to its far side, for a fade that began while another
+    /// was crossing it.
+    across: Option<Box<[(Color32, Tints); SAMPLES]>>,
     start: f32,
+    /// Which way a build opened the cell, as a way of length 1 in maze coordinates, if it is known.
+    way: Option<Point>,
+    /// Whether the new colour comes in along that way rather than everywhere at once.
+    sweeps: bool,
+}
+
+/// How soft the edge of a colour coming in is, as a share of the cell it crosses.
+const SWEEP_EDGE: f32 = 0.8;
+/// A cell going on being visited by a run takes a colour so close to its last, channel by channel, that a fade goes on.
+const SAME_COLOUR: u8 = 6;
+
+impl Transition {
+    /// How far the fade has come `across` of the way through the cell, `progress` through the whole of it: the same
+    /// everywhere, but where the colour comes in along a way. Everywhere without a place.
+    fn at(&self, progress: f32, across: Option<f32>) -> f32 {
+        match across {
+            Some(across) if self.sweeps => {
+                ((progress * (1.0 + SWEEP_EDGE) - across.clamp(0.0, 1.0)) / SWEEP_EDGE).clamp(0.0, 1.0)
+            }
+            _ => progress,
+        }
+    }
+
+    /// What the cell turns from, `across` of the way through it, or in its middle.
+    fn from(&self, across: Option<f32>) -> (Color32, Tints) {
+        let (Some(samples), Some(across)) = (&self.across, across) else {
+            return self.from;
+        };
+        let place = across.clamp(0.0, 1.0) * (SAMPLES - 1) as f32;
+        let before = (place as usize).min(SAMPLES - 2);
+        let ((a, a_tints), (b, b_tints)) = (samples[before], samples[before + 1]);
+        let rest = place - before as f32;
+        (mix(a, b, rest), a_tints.blend(b_tints, rest))
+    }
+
+    /// What shows of the fade, `progress` through the whole of it, `across` of the way through the cell, while it
+    /// turns to the colour and tints `to`.
+    fn shown(&self, progress: f32, (colour, tints): (Color32, Tints), across: Option<f32>) -> (Color32, Tints) {
+        let ((from, from_tints), t) = (self.from(across), self.at(progress, across));
+        (mix(from, colour, t), from_tints.blend(tints, t))
+    }
+}
+
+/// Whether two colours look the same but for a small step.
+fn close(a: Color32, b: Color32) -> bool {
+    a.to_array()
+        .into_iter()
+        .zip(b.to_array())
+        .all(|(a, b)| a.abs_diff(b) <= SAME_COLOUR)
 }
 
 /// What a finished build passes on to the maze it made.
@@ -60,6 +115,10 @@ pub(super) struct Run {
     pub(super) transition_duration: Option<f32>,
     pub(super) transition_effects: Along,
     transitions: HashMap<usize, Transition>,
+    /// Whether the cells a build opens one after the other take their colour from where they join.
+    pub(super) sweeps: bool,
+    /// The cell the last step of a build that opened any opened, if it was just one.
+    pub(super) opened: Option<usize>,
     /// When the run last reached each cell, on the run's clock, for Trail.
     pub(super) reached: Vec<f32>,
     /// When the run last reached each cell, on the motion clock, for Pop.
@@ -97,6 +156,8 @@ impl Run {
             transition_duration: None,
             transition_effects: Along::default(),
             transitions: HashMap::new(),
+            sweeps: false,
+            opened: None,
             reached: vec![f32::NEG_INFINITY; cells],
             born: vec![f32::NEG_INFINITY; cells],
             frontier: None,
@@ -152,13 +213,14 @@ impl Run {
         Some((fade, progress))
     }
 
+    /// Starts a fade of the cell `index` as its mark turns from `old` to `new` and its colour from `previous` to `to`,
+    /// or goes on from what is on screen. A build that opened the cell came the `way` given, if that is known.
     pub(super) fn transition(
         &mut self,
         index: usize,
-        old: Option<Mark>,
-        new: Option<Mark>,
-        previous: Color32,
-        to: Color32,
+        (old, new): (Option<Mark>, Option<Mark>),
+        (previous, to): (Color32, Color32),
+        way: Option<Point>,
     ) {
         let along = self.transition_effects;
         let age = self.clock - self.reached[index];
@@ -168,27 +230,54 @@ impl Run {
         if previous == to && before == after {
             return;
         }
-        let (from, tints) = match self.fade(index) {
-            Some((fade, t)) => (mix(fade.from, previous, t), fade.tints.blend(before, t)),
-            None => (previous, before),
+        let fade = match self.fade(index) {
+            // The run only moved on: the fade does too, toward a colour a shade off.
+            Some(_) if before == after && close(previous, to) => return,
+            Some((fade, t)) => {
+                let shown = |across| fade.shown(t, (previous, before), across);
+                let uneven = fade.sweeps || fade.across.is_some();
+                Transition {
+                    from: shown(uneven.then_some(0.5)),
+                    across: uneven
+                        .then(|| Box::new(std::array::from_fn(|at| shown(Some(at as f32 / (SAMPLES - 1) as f32))))),
+                    start: self.motion,
+                    way: way.or(fade.way),
+                    sweeps: way.is_some(),
+                }
+            }
+            None => Transition {
+                from: (previous, before),
+                across: None,
+                start: self.motion,
+                way,
+                sweeps: way.is_some(),
+            },
         };
-        if from == to && tints == after {
+        if fade.across.is_none() && fade.from == (to, after) {
             self.transitions.remove(&index);
         } else {
-            self.transitions.insert(
-                index,
-                Transition {
-                    from,
-                    tints,
-                    start: self.motion,
-                },
-            );
+            self.transitions.insert(index, fade);
         }
     }
 
-    pub(super) fn tints(&self, index: usize, mark: Option<Mark>, time: f32, along: Along) -> Tints {
+    /// The way the colour of the cell `index` differs along, while it does.
+    pub(super) fn way(&self, index: usize) -> Option<Point> {
+        let (fade, _) = self.fade(index)?;
+        fade.way.filter(|_| fade.sweeps || fade.across.is_some())
+    }
+
+    /// The tints of the cell `index`, `across` of the way through it, or in its middle.
+    pub(super) fn tints(
+        &self,
+        index: usize,
+        mark: Option<Mark>,
+        time: f32,
+        along: Along,
+        across: Option<f32>,
+    ) -> Tints {
         let target = Tints::new(mark, time - self.reached[index], along);
-        self.fade(index).map_or(target, |(fade, t)| fade.tints.blend(target, t))
+        self.fade(index)
+            .map_or(target, |(fade, t)| fade.shown(t, (Color32::default(), target), across).1)
     }
 
     pub(super) fn transitioning(&self) -> bool {
@@ -251,12 +340,14 @@ impl Run {
         }
         self.frontier = None;
         self.pulses.clear();
+        self.opened = None;
     }
 
     /// Forgets the last run. The clocks and the route the flow band travels stay.
     pub(super) fn forget(&mut self) {
         self.transition_duration = None;
         self.clear_transitions();
+        self.opened = None;
         self.reached.fill(f32::NEG_INFINITY);
         self.born.fill(f32::NEG_INFINITY);
         self.frontier = None;
@@ -298,12 +389,13 @@ impl Run {
         self.flood = flood;
     }
 
-    /// The colour of a cell whose own is `own`, while the cells settle.
-    pub(super) fn settled(&self, index: usize, own: Color32) -> Color32 {
+    /// The colour of a cell whose own is `own`, while the cells settle, `across` of the way through it, or in its middle.
+    pub(super) fn settled(&self, index: usize, own: Color32, across: Option<f32>) -> Color32 {
         if let Some((before, start)) = &self.settling {
             return mix(before[index], own, (self.motion - start) / FADE_OUT_SECONDS);
         }
-        self.fade(index).map_or(own, |(fade, t)| mix(fade.from, own, t))
+        self.fade(index)
+            .map_or(own, |(fade, t)| mix(fade.from(across).0, own, fade.at(t, across)))
     }
 
     /// Whether Flow's flood is crossing a just-built maze.
@@ -473,12 +565,12 @@ mod tests {
         assert!(!run.set_clocks(5.0, 5.0), "nothing to recolour");
         run.settle(vec![Color32::BLACK], Some(vec![0.5]));
         assert!(run.is_settling() && run.is_flooding());
-        assert_eq!(run.settled(0, Color32::WHITE), Color32::BLACK);
+        assert_eq!(run.settled(0, Color32::WHITE, None), Color32::BLACK);
         assert!(run.set_clocks(5.0, 5.0 + FADE_OUT_SECONDS / 2.0));
         assert_eq!(run.flood_at(0, 5.0 + FADE_OUT_SECONDS / 2.0), Some((0.5, 0.5)));
         assert!(run.set_clocks(5.0, 5.0 + FADE_OUT_SECONDS), "once more, for the cells' own colours");
         assert!(!run.is_settling() && !run.is_flooding());
-        assert_eq!(run.settled(0, Color32::WHITE), Color32::WHITE);
+        assert_eq!(run.settled(0, Color32::WHITE, None), Color32::WHITE);
         assert!(!run.set_clocks(5.0, 9.0));
     }
 

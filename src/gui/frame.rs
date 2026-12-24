@@ -159,9 +159,11 @@ impl App {
                 session.view.watched += elapsed;
             }
             let watched = !matches!(session.view.run, session::Run::Idle);
+            let building = session.build_watched();
             session.canvas.set_transitions(
                 transitions.filter(|_| watched),
-                if session.build_watched() { shown.for_build().along } else { shown.along },
+                if building { shown.for_build().along } else { shown.along },
+                building && !shown.calm,
             );
             session.canvas.set_clocks(self.run_time, self.motion_time);
             // The passages step back a little on Snake, so the snake and its food stand out.

@@ -20,8 +20,11 @@ impl Canvas {
         }
     }
 
-    pub(in crate::gui) fn set_transitions(&mut self, seconds: Option<f32>, along: Along) {
+    /// Fades cells between colours over `seconds`, or not at all. With `sweeps`, the cells a build opens one after the
+    /// other take theirs from where they join.
+    pub(in crate::gui) fn set_transitions(&mut self, seconds: Option<f32>, along: Along, sweeps: bool) {
         self.run.transition_effects = along;
+        self.run.sweeps = sweeps && seconds.is_some();
         self.run.set_transition_duration(seconds);
         if seconds.is_none() && self.run.transitioning() {
             self.repaint_transitions();

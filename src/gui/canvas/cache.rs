@@ -102,20 +102,20 @@ impl MeshCache {
     }
 
     /// Recolours `cells`, each as `fill` says, in the meshes already built.
-    pub(super) fn recolour(&mut self, cells: impl IntoIterator<Item = usize>, fill: impl Fn(usize) -> Color32) {
+    pub(super) fn recolour(&mut self, cells: impl IntoIterator<Item = usize>, fill: impl Fn(usize) -> Coat) {
         let Some(world) = &mut self.world else { return };
         for index in cells {
             let fill = fill(index);
-            paint(&mut world.mesh, world.cells[index], fill);
+            paint(&mut world.mesh, world.cells[index], &fill);
             if let Some(shown) = &mut self.mesh {
                 let spot = shown.spot(world, index);
-                paint(Arc::make_mut(&mut shown.mesh), spot, fill);
+                paint(Arc::make_mut(&mut shown.mesh), spot, &fill);
             }
         }
     }
 
     /// Recolours all `count` cells; the screen mesh is made again from the recoloured one.
-    pub(super) fn recolour_all(&mut self, count: usize, fill: impl Fn(usize) -> Color32) {
+    pub(super) fn recolour_all(&mut self, count: usize, fill: impl Fn(usize) -> Coat) {
         self.mesh = None;
         self.recolour(0..count, fill);
     }
@@ -209,8 +209,23 @@ impl MeshCache {
 }
 
 /// Colours the vertices `start..start + count`.
-fn paint(mesh: &mut Mesh, (start, count): Span, fill: Color32) {
-    for vertex in &mut mesh.vertices[start as usize..(start + count) as usize] {
-        vertex.color = fill;
+fn paint(mesh: &mut Mesh, (start, count): Span, fill: &Coat) {
+    for (corner, vertex) in mesh.vertices[start as usize..(start + count) as usize].iter_mut().enumerate() {
+        vertex.color = fill.at(corner);
+    }
+}
+
+/// What a cell is coloured with: one colour, or one for each corner while its colour crosses it.
+pub(super) enum Coat {
+    Plain(Color32),
+    Corners(Vec<Color32>),
+}
+
+impl Coat {
+    pub(super) fn at(&self, corner: usize) -> Color32 {
+        match self {
+            Self::Plain(fill) => *fill,
+            Self::Corners(fills) => fills.get(corner).copied().unwrap_or_default(),
+        }
     }
 }

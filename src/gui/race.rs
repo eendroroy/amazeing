@@ -188,7 +188,7 @@ impl Race {
         along: crate::gui::lighting::Along,
     ) {
         for lane in &mut self.lanes {
-            lane.canvas.set_transitions(transitions.filter(|_| !self.instant), along);
+            lane.canvas.set_transitions(transitions.filter(|_| !self.instant), along, false);
             lane.canvas.set_clocks(run, motion);
         }
     }

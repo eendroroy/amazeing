@@ -425,6 +425,7 @@ ripple_snake_about = "The food the snake is going for sends out rings while it m
 ripple_mouse_about = "Rooms ripple as the mouse reaches them"
 cell_transitions = "Cell transitions"
 cell_transitions_about = "Fade each cell into its new colour as the maze is built or solved."
+cell_transitions_build_about = "Cells fade into their new colours. One carved beside the last takes its colour in from the side they share"
 trail = "Trail"
 trail_about = "Newly reached cells keep a fading glow in the accent, like a comet's tail"
 trail_snake_about = "Cells the snake has just left keep a fading glow in its own colour"

@@ -832,6 +832,7 @@ fixed! {
     trail_mouse_about,
     cell_transitions,
     cell_transitions_about,
+    cell_transitions_build_about,
     pop,
     pop_about,
     reveal,

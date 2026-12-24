@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// The least width of a cell on screen, in points, for its colour to cross it from one side; a smaller one takes it
+/// everywhere at once.
+const LEAST_SWEPT: f32 = 8.0;
+
 /// What a frame shows. The large data is borrowed from the canvas; only small values are its own.
 pub(super) struct Scene<'a> {
     pub(super) maze: &'a Maze,
@@ -39,7 +43,41 @@ pub(super) struct Scene<'a> {
 impl Scene<'_> {
     /// The colour of a cell, by its index.
     pub(super) fn fill_of(&self, index: usize) -> Color32 {
-        self.run.settled(index, self.own_fill(index))
+        self.fill_at(index, None)
+    }
+
+    /// The colour of a cell `across` of the way through it as its colour crosses it, or in its middle.
+    fn fill_at(&self, index: usize, across: Option<f32>) -> Color32 {
+        self.run.settled(index, self.own_fill(index), across)
+    }
+
+    /// How far each corner of a cell lies along the way its colour crosses it, from 0 to 1, while it does and the cell
+    /// is large enough on screen to tell.
+    fn corners_across(&self, index: usize) -> Option<Vec<f32>> {
+        let way = self.run.way(index)?;
+        if self.walls_only || self.cell_size * self.view.scale < LEAST_SWEPT {
+            return None;
+        }
+        let along = |&(x, y): &Point| x * way.0 + y * way.1;
+        let corners = self.corners(index);
+        let (from, to) = corners
+            .iter()
+            .map(along)
+            .fold((f32::MAX, f32::MIN), |(from, to), at| (from.min(at), to.max(at)));
+        (to > from).then(|| corners.iter().map(|corner| (along(corner) - from) / (to - from)).collect())
+    }
+
+    /// The corners of a cell as drawn while nothing moves it.
+    fn corners(&self, index: usize) -> &[Point] {
+        self.thin.map_or(&self.shapes[index], |thin| &thin.outlines[index])
+    }
+
+    /// What a cell's surface is coloured with before the effects.
+    pub(super) fn coat(&self, index: usize) -> Coat {
+        match self.corners_across(index) {
+            Some(across) => Coat::Corners(across.into_iter().map(|at| self.fill_at(index, Some(at))).collect()),
+            None => Coat::Plain(self.surface_fill(index)),
+        }
     }
 
     /// Open ground's colour, dimmed as set.
@@ -183,6 +221,11 @@ impl Scene<'_> {
     /// How the effects along the run show a cell: its colour, when they change it, how large it is
     /// drawn, and how strongly a frontier door shows on it (0 = none).
     pub(super) fn run_look(&self, index: usize, lit: &Lit) -> (Option<Color32>, f32, f32) {
+        self.run_look_at(index, lit, None)
+    }
+
+    /// [`Self::run_look`], `across` of the way through the cell as its colour crosses it, or in its middle.
+    fn run_look_at(&self, index: usize, lit: &Lit, across: Option<f32>) -> (Option<Color32>, f32, f32) {
         let along = lit.effects.along();
         let sizes = &lit.sizes;
         let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
@@ -192,8 +235,8 @@ impl Scene<'_> {
         // After a build, the marks it left, until a new run marks the cell.
         let mark = self.marks[index].or_else(|| self.run.left_on(index));
         let mut fill: Option<[u8; 4]> = None;
-        let own = |fill: Option<[u8; 4]>| fill.unwrap_or_else(|| self.fill_of(index).to_array());
-        let tints = self.run.tints(index, mark, lit.light.time, along);
+        let own = |fill: Option<[u8; 4]>| fill.unwrap_or_else(|| self.fill_at(index, across).to_array());
+        let tints = self.run.tints(index, mark, lit.light.time, along, across);
         if along.reveal && tints.reveal > 0.0 {
             let base = own(fill);
             let [r, g, b, _] = effects::unreached(base, background, sizes);
@@ -286,14 +329,15 @@ impl Scene<'_> {
             if !matches!(*cell, OPEN | BLOCK) {
                 continue;
             }
-            let fill = self.surface_fill(index);
+            let fill = self.coat(index);
             corners.clone_from(self.thin.map_or(polygon, |thin| &thin.outlines[index]));
             let base = mesh.vertices.len() as u32;
-            mesh.vertices.extend(corners.iter().map(|&point| epaint::Vertex {
-                pos: place(point),
-                uv: epaint::WHITE_UV,
-                color: fill,
-            }));
+            mesh.vertices
+                .extend(corners.iter().enumerate().map(|(corner, &point)| epaint::Vertex {
+                    pos: place(point),
+                    uv: epaint::WHITE_UV,
+                    color: fill.at(corner),
+                }));
             let count = corners.len() as u32;
             cells[index] = (base, count);
             let first = mesh.indices.len() as u32;
@@ -363,7 +407,8 @@ impl Scene<'_> {
             if !near && along.is_none() && scale == 1.0 && door == 0.0 {
                 continue;
             }
-            corners.clone_from(self.thin.map_or(&self.shapes[index], |thin| &thin.outlines[index]));
+            corners.clear();
+            corners.extend_from_slice(self.corners(index));
             if corners.len() != count as usize {
                 continue;
             }
@@ -373,14 +418,30 @@ impl Scene<'_> {
                 }
             }
             let fill = along.unwrap_or_else(|| self.fill_of(index));
-            let fill = if near {
-                lit.light_cell(centre, fill, &mut corners)
-            } else {
-                toward(fill, background, ambient)
+            if near {
+                lit.deform(centre, &mut corners);
+            }
+            let shine = |fill| {
+                if near {
+                    lit.colour(centre, fill)
+                } else {
+                    toward(fill, background, ambient)
+                }
             };
-            for (vertex, &point) in mesh.vertices[start as usize..(start + count) as usize].iter_mut().zip(&corners) {
+            let fill = shine(fill);
+            let coat = self.corners_across(index).map(|across| {
+                let at = |at| {
+                    self.run_look_at(index, lit, Some(at))
+                        .0
+                        .unwrap_or_else(|| self.fill_at(index, Some(at)))
+                };
+                Coat::Corners(across.into_iter().map(|across| shine(at(across))).collect())
+            });
+            let coat = coat.unwrap_or(Coat::Plain(fill));
+            let vertices = &mut mesh.vertices[start as usize..(start + count) as usize];
+            for (corner, (vertex, &point)) in vertices.iter_mut().zip(&corners).enumerate() {
                 vertex.pos = self.to_screen(point);
-                vertex.color = fill;
+                vertex.color = coat.at(corner);
             }
             if door > 0.0 {
                 self.draw_door(&mut mesh, centre, &corners, fill, door);

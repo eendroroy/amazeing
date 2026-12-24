@@ -646,12 +646,6 @@ impl Lit<'_> {
         }
     }
 
-    /// Applies the effects to the cell centred at `centre`: its corners and its colour.
-    pub(super) fn light_cell(&self, centre: Point, fill: Color32, corners: &mut [Point]) -> Color32 {
-        self.deform(centre, corners);
-        self.colour(centre, fill)
-    }
-
     /// The colour the light and the ripples give something of colour `fill` at `centre`.
     pub(super) fn colour(&self, centre: Point, fill: Color32) -> Color32 {
         let effects = self.effects;
