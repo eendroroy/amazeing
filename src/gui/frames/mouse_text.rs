@@ -108,7 +108,7 @@ fn switching_leaves_the_run_and_the_view_alone_and_stays_on_mouse() {
 
 #[test]
 fn text_too_small_to_read_is_drawn_as_lines() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = app();
     go(&mut app, Tab::Mouse);
     app.show_contest_maze(32, 4);

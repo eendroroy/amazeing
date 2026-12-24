@@ -333,9 +333,9 @@ impl App {
         }
         start.fills = Some(area);
         let (mut rows, mut cols) = start.asked;
-        // A phone starts with fewer, larger cells, big enough to tap.
-        if self.style.layout.compact() {
-            let most = (area.x / PHONE_CELL) * (area.y / PHONE_CELL);
+        // A small touch screen starts with fewer, larger cells, big enough to tap.
+        if self.style.touch {
+            let most = (area.x / TOUCH_CELL) * (area.y / TOUCH_CELL);
             let shrink = (most / (rows * cols) as f32).sqrt().min(1.0);
             rows = ((rows as f32 * shrink).round() as usize).max(2);
             cols = ((cols as f32 * shrink).round() as usize).max(2);

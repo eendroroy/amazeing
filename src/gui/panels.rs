@@ -65,7 +65,7 @@ impl App {
     /// settings as a third, a toggle for the settings, which open over the maze, and the main
     /// buttons under the thumb.
     pub(super) fn sheet(&mut self, ui: &mut egui::Ui) {
-        let row = egui::vec2(ui.available_width(), look::SEGMENTED_HEIGHT);
+        let row = egui::vec2(ui.available_width(), look::segmented_height(ui));
         ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // The toggle first, so that the tabs share what room it leaves.
             self.settings_toggle(ui);
@@ -235,8 +235,8 @@ impl App {
         match self.tab {
             Tab::Build => self.build_actions(ui),
             Tab::Solve => self.solve_actions(ui),
-            Tab::Snake => self.snake_actions(ui, ACTION_HEIGHT),
-            Tab::Mouse => self.mouse_actions(ui, ACTION_HEIGHT),
+            Tab::Snake => self.snake_actions(ui, look::action_height(ui)),
+            Tab::Mouse => self.mouse_actions(ui, look::action_height(ui)),
         }
     }
 
@@ -551,14 +551,14 @@ impl App {
         ui.horizontal(|ui| {
             let scheme = &self.style.scheme;
             let watch_width = 88.0;
+            let height = look::action_height(ui);
             let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
-            let generate =
-                look::button(ui, scheme, strong(text::generate()), true, ready, egui::vec2(wide, ACTION_HEIGHT));
+            let generate = look::button(ui, scheme, strong(text::generate()), true, ready, egui::vec2(wide, height));
             let generate = if locked { generate.on_disabled_reason(text::locked()) } else { generate };
             if generate.clicked() {
                 msgs.push(BuildMsg::Generate { watch: false });
             }
-            let watch = look::button(ui, scheme, text::watch(), false, ready, egui::vec2(watch_width, ACTION_HEIGHT));
+            let watch = look::button(ui, scheme, text::watch(), false, ready, egui::vec2(watch_width, height));
             if watch.on_hover_text(text::watch_build_hint()).clicked() {
                 msgs.push(BuildMsg::Generate { watch: true });
             }
@@ -763,7 +763,7 @@ impl App {
 
     fn solve_actions(&mut self, ui: &mut egui::Ui) {
         if self.game.is_some() {
-            self.play_actions(ui, ACTION_HEIGHT);
+            self.play_actions(ui, look::action_height(ui));
             return;
         }
         let ready = self
@@ -775,7 +775,7 @@ impl App {
         ui.horizontal(|ui| {
             let scheme = self.style.scheme.clone();
             let names = [text::solve(), text::watch(), text::play()];
-            let [first, second, third] = look::button_row(ui, names, ACTION_HEIGHT);
+            let [first, second, third] = look::button_row(ui, names, look::action_height(ui));
             let button = look::button(ui, &scheme, strong(text::solve()), true, ready, first);
             solve = button
                 .on_hover_text(text::solve_hint())
@@ -1023,7 +1023,7 @@ fn solve_view(
         ui.horizontal(|ui| {
             let picker = egui::ComboBox::from_id_salt(("compare", index));
             edit |= pickers::solver(ui, picker, &mut contender.solver);
-            let stop = look::button(ui, scheme, "×", false, true, egui::vec2(28.0, 24.0));
+            let stop = look::button(ui, scheme, "×", false, true, egui::vec2(28.0, look::control_height(ui)));
             if stop.on_hover_text(text::stop_comparing_hint()).clicked() {
                 msgs.push(SolveMsg::StopComparing(index));
             }
@@ -1070,7 +1070,11 @@ fn group_heading(ui: &mut egui::Ui, title: &str, changed: bool) -> bool {
         changed
             && ui
                 .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.link(egui::RichText::new(text::defaults()).small())
+                    let name = egui::WidgetText::from(egui::RichText::new(text::defaults()).small());
+                    let font = egui::TextStyle::Small;
+                    let wide = name.clone().into_galley(ui, None, f32::INFINITY, font).size().x;
+                    // Small type, but room enough around it to hit.
+                    ui.add_sized([wide.max(24.0), 24.0], egui::Link::new(name))
                         .on_hover_text(text::defaults_hint())
                         .clicked()
                 })
@@ -1082,9 +1086,6 @@ fn group_heading(ui: &mut egui::Ui, title: &str, changed: bool) -> bool {
 /// Space between headed groups, as in the View panel.
 const GROUP_GAP: f32 = 6.0;
 
-/// How tall the main buttons at the foot of the side panel are, in points.
-const ACTION_HEIGHT: f32 = 32.0;
-
 /// The name on a tab's main button.
 fn strong(name: &str) -> egui::RichText {
     egui::RichText::new(name).strong()
@@ -1092,7 +1093,7 @@ fn strong(name: &str) -> egui::RichText {
 
 /// A plain button of the side panel, raised like the tools.
 fn side_button(ui: &mut egui::Ui, scheme: &crate::cli::ColorScheme, name: &str, enabled: bool) -> egui::Response {
-    look::button(ui, scheme, name, false, enabled, egui::vec2(0.0, 28.0))
+    look::button(ui, scheme, name, false, enabled, egui::vec2(0.0, look::control_height(ui).max(28.0)))
 }
 
 /// The solvers compared side by side, a column each; what a watched run found is held back while it is watched.

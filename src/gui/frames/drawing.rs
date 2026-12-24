@@ -201,7 +201,7 @@ fn clicks_pick_the_ends_and_strokes_draw_cells() {
 #[test]
 fn a_phone_screen_leaves_the_maze_the_width_and_most_of_the_height() {
     const PHONE: (f32, f32) = (375.0, 812.0);
-    let mut window = Window_::sized(PHONE.0, PHONE.1);
+    let mut window = Window_::touched(PHONE.0, PHONE.1);
     let mut app = app();
     (app.forms.create.rows, app.forms.create.cols) = (11, 11);
     app.new_grid();

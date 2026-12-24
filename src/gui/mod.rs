@@ -302,6 +302,9 @@ struct Style {
     theme_group: Option<themes::Category>,
     /// How the window was laid out at the last frame.
     layout: Layout,
+    /// Whether controls have the sizes for fingers: from the start on a phone's or tablet's browser, else from the
+    /// first touch.
+    touch: bool,
     /// The drawing tool a phone's tool row shows while an end is picked instead.
     paint: menus::Tool,
     /// The hint a phone's status row shows, and when it last changed.
@@ -417,6 +420,7 @@ impl Style {
             theme_from_link: false,
             theme_group: themes::category(theme),
             layout: Layout::Desktop,
+            touch: coarse_pointer(),
             paint: menus::Tool::Wall,
             hint: (String::new(), f64::NEG_INFINITY),
             narrow: false,
@@ -596,14 +600,25 @@ fn launch_effects() -> lighting::EffectMode {
 /// Whether the browser asks for reduced motion (`prefers-reduced-motion: reduce`). eframe does not
 /// pass the desktop's setting on, so the desktop app always answers no.
 fn reduced_motion() -> bool {
+    media_matches("(prefers-reduced-motion: reduce)")
+}
+
+/// Whether the browser's main pointer is a finger (`pointer: coarse`). The desktop app waits for a touch instead.
+fn coarse_pointer() -> bool {
+    media_matches("(pointer: coarse)")
+}
+
+/// Whether a CSS media query holds in the browser; never in the desktop app.
+fn media_matches(query: &str) -> bool {
     #[cfg(target_arch = "wasm32")]
     {
         web_sys::window()
-            .and_then(|window| window.match_media("(prefers-reduced-motion: reduce)").ok().flatten())
+            .and_then(|window| window.match_media(query).ok().flatten())
             .is_some_and(|query| query.matches())
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
+        let _ = query;
         false
     }
 }

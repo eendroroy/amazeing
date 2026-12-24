@@ -391,8 +391,7 @@ impl App {
         if !self.tools().any(|(tool, ..)| tool == self.tool) {
             self.tool = Tool::Start;
         }
-        // A thin strip for a mouse; fingers on a narrow screen get taller buttons.
-        let height = if self.style.layout.compact() { 32.0 } else { 24.0 };
+        let height = look::control_height(ui);
         // Mouse has nothing to pick; the row keeps its height, so the maze keeps its size.
         if self.tab == Tab::Mouse {
             ui.allocate_space(egui::vec2(0.0, height + 6.0));

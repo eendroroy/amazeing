@@ -107,9 +107,9 @@ pub(in crate::gui) fn record_button(
     compact: bool,
 ) -> egui::Response {
     let response = if compact {
-        // A square button as wide as the other icons, the dot in its middle.
-        let side = ui.spacing().interact_size.y;
-        let button = egui::Button::new("").selected(on).min_size(egui::vec2(side * 1.25, side));
+        // As wide as the other icons, the dot in its middle.
+        let size = crate::gui::look::icon_button_size(ui);
+        let button = egui::Button::new("").selected(on).min_size(size);
         ui.add_enabled(enabled, button)
     } else {
         ui.add_enabled(enabled, egui::Button::new(text::record()).selected(on))

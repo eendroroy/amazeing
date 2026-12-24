@@ -26,13 +26,14 @@ Sizes are in points (logical pixels). "Accent", "panel" and the other colour nam
 
 ### 2.1 Choosing a layout
 
-The layout is chosen every frame from the window's size in points (`Layout::of`).
+The layout is chosen every frame from the window's size in points (`Layout::of`). How large controls are does not
+depend on it: see [UI-T4](#73-touch).
 
-| Layout | When | Used by | Density |
-|---|---|---|---|
-| **Desktop** | width ≥ 700 and not Landscape | desktop windows, tablets in either orientation, laptops | Compact |
-| **Portrait** | width < 700 | phones held upright, narrow desktop windows | Comfortable |
-| **Landscape** | width ≥ 700, height < 500 and width < 1000 | phones on their side, short desktop windows | Comfortable |
+| Layout | When | Used by |
+|---|---|---|
+| **Desktop** | width ≥ 700 and not Landscape | desktop windows, tablets in either orientation, laptops |
+| **Portrait** | width < 700 | phones held upright, narrow desktop windows |
+| **Landscape** | width ≥ 700, height < 500 and width < 1000 | phones on their side, short desktop windows |
 
 | ID | Rule |
 |---|---|
@@ -85,7 +86,7 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 │ │ scrolls)                │ │
 │ └─────────────────────────┘ │
 ├─────────────────────────────┤
-│ ●  ⏸  ⏮  ⏭  ⟲  ───●── 100   │  playback row (drawn icons), 36 tall
+│ ●  ⏸  ⏮  ⏭  ⟲  ───●── 100   │  playback row (drawn icons)
 │ hexagon 53 × 29        31%  │  status row
 ├─────────────────────────────┤
 │ [Build|…|View]    Settings  │  sheet: five tabs and the settings toggle
@@ -97,7 +98,7 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 |---|---|
 | UI-M1 | Top bar: **Menu** (File, Edit and View settings as submenus and items), then the title truncated to fit, **Fit** and **?** at the right. No Maze code or View button; both are in Menu. |
 | UI-M2 | Tool row: Start and Goal, then one drawing tool (the one in hand, or the last used) with a painted ▼ button listing the others in a pop-up. The row never wraps. |
-| UI-M3 | Playback row is one line, exactly 36 tall whatever it holds ([UI-R4](#9-recording)). Icons are painted; the speed slider takes the rest of the width, showing its value only when at least 124 points are left. |
+| UI-M3 | Playback row is one line, exactly as tall as a control whatever it holds ([UI-R4](#9-recording)). Icons are painted; the speed slider takes the rest of the width, showing its value only when at least 124 points are left. |
 | UI-M4 | Status row shows a new hint for 4 seconds, or a run's message, before the usual pieces return. |
 | UI-M5 | Sheet at the bottom: Build / Solve / Snake / Mouse / View tabs and a **Settings** toggle, then the tab's main buttons. The toggle takes the room it needs first and the tabs share the rest, so none covers it at 360 wide. |
 | UI-M6 | Settings start folded. Open, they float over the lower 60% of the canvas with a 60-alpha black veil over the rest; the canvas does not shrink. A tap or drag on the veil folds them. Starting a run, the snake or the mouse folds them. |
@@ -168,11 +169,20 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 
 ### 3.3 Spacing and size
 
-| Token | Compact (Desktop) | Comfortable (Portrait, Landscape) |
+Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
+
+| Token | Mouse | Touch |
 |---|---|---|
-| item spacing | 6 × 4 | 8 × 7 |
+| item spacing | 6 × 4 | 8 × 8 |
 | button padding | 8 × 3 | 12 × 5 |
-| interact height | 24 | 24 |
+| control height: buttons, fields, tools, segmented choices, phone playback row | 24 | 36 |
+| main (action) buttons, tall | 32 | 44 |
+| other buttons of the side panel, tall | 28 | 36 |
+| icon buttons | 30 × 24 | 36 × 36 |
+| checkbox | 14 | 24 |
+| slider handle, across | 19 | 29 |
+| theme strips, tall | 16 | 28 |
+| start-grid cell, at least | – | 12 |
 | window margin | 8 | 12 |
 
 | Token | Value |
@@ -182,13 +192,12 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 | slider rail | 6, circular handle |
 | window shadow | offset 0,10, blur 28, black at 140 (dark) or 40 (light) alpha |
 | pop-up shadow | offset 0,6, blur 18, same colour |
-| tool buttons | 24 tall on Desktop, 32 on phones; colour dot radius 4.5 |
-| segmented control | 24 tall; choices up to 76 wide, 2 apart, 2 padding |
-| main (action) buttons | 32 tall; equal shares of the row, or, where a name needs more, each its name's width and an equal share of what is left |
+| tool buttons | colour dot radius 4.5 |
+| segmented control | choices up to 76 wide, 2 apart, 2 padding |
+| main (action) buttons | equal shares of the row, or, where a name needs more, each its name's width and an equal share of what is left |
 | bar buttons | at least 24 wide |
-| phone playback row | 36 tall |
-| icon buttons | 1.25 × interact height wide, interact height tall; icon in a square 0.64 × height across |
-| phone start-grid cell | at least 12 |
+| status row | 24 tall; nothing in it is tapped |
+| icon buttons | icon in a square 0.64 × height across |
 
 ## 4. Components
 
@@ -366,7 +375,9 @@ there `T` switches between **Maze** and **Text**.
 | UI-T1 | One finger acts as the pointer: tap picks, drag paints or pans as the tool says. |
 | UI-T2 | Two fingers pan and pinch about their centre, whatever the tool, and never paint or pick. |
 | UI-T3 | A stroke that becomes a pinch when the second finger lands is taken back, leaving nothing to undo. |
-| UI-T4 | On phones, buttons are at least 32 tall (tools, main buttons) and the start grid's cells at least 12. |
+| UI-T4 | Controls take the touch sizes of [section 3.3](#33-spacing-and-size) in any layout: from the start in a browser whose main pointer is a finger, else from the first touch. They keep them until the app closes. |
+| UI-T5 | The change waits for the finger to lift, so nothing moves under it, and for a recording to end. |
+| UI-T6 | On a touch screen everything to tap is at least 24 × 24, and buttons, fields and sliders at least 36 tall. Only the edges that resize a panel are narrower. |
 
 ## 8. States
 
@@ -377,7 +388,7 @@ there `T` switches between **Maze** and **Text**.
 | Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows, after Ripple's burst from the goal. |
 | Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
 | Lead-in | `Starting in N`; Pause and Step disabled; run held. |
-| Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, panel resize, the settings overlay and the video page locked. Phone row keeps 36 tall and drops Back, Step, Reset and speed. |
+| Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, panel resize, the settings overlay and the video page locked. Phone row keeps its height and drops Back, Step, Reset and speed. |
 | Finishing | `Finishing the video…`; recorder settings and toggle disabled. |
 | Race | Lanes; Pause and Reset; speed. |
 
@@ -388,7 +399,7 @@ there `T` switches between **Maze** and **Text**.
 | UI-R1 | Turning the recorder on never shrinks the canvas on a phone; on Desktop the video settings take the side panel's foot. |
 | UI-R2 | The canvas rectangle while recording equals the one just before Watch. |
 | UI-R3 | Nothing opens over the canvas while recording: the settings overlay, the video page and the view panel are locked. |
-| UI-R4 | The phone playback row is a fixed 36 tall, so swapping its controls never moves the canvas. |
+| UI-R4 | The phone playback row is always as tall as a control, so swapping its controls never moves the canvas. |
 | UI-R5 | On phones the video page opens from the chip, over the canvas (Portrait) or in the drawer (Landscape), with **Done** at the top right. |
 
 ## 10. Accessibility
@@ -410,14 +421,17 @@ tool in hand, a theme that came with a link.
 
 | Rule | Check |
 |---|---|
-| UI-P1, UI-P4 | `frames/room.rs`: at eight window sizes from 360 × 640 to 1440 × 900, on every tab and in every language, the maze keeps its share of the window and no control is cut off |
+| UI-P1, UI-P4 | `frames/room.rs`: at nine window sizes from 360 × 640 to 1440 × 900, with a mouse or a finger, on every tab and in every language, the maze keeps its share of the window and no control is cut off |
 | UI-D2 | `frames/room.rs`: the drawing tools fold only where the row lacks room |
 | UI-L1, UI-M7, UI-S1–S2 | `frames/phone.rs`: a phone gives the maze most of the screen; a phone on its side has a drawer |
 | UI-M6, UI-R1, UI-R5 | `frames/phone.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
+| UI-T1 | `frames/phone.rs`: a tap picks the cell under it |
 | UI-T2, UI-T3 | `frames/phone.rs`: two fingers pinch without painting; a stroke that becomes a pinch is taken back |
+| UI-T4, UI-T5 | `frames/phone.rs`: a tablet takes the touch sizes after its first tap and a narrow window with a mouse does not; they wait for the finger and for a recording |
+| UI-T6 | `frames/room.rs`: every control is large enough for what moves the pointer |
 | UI-E1–E4 | `lighting.rs` and `frames/phone.rs`: each mode opens as itself; a change by hand makes Custom |
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
-| Density | `look.rs`: a wide window is packed tighter and a narrow one keeps room for touch; `frames/room.rs`: every control on Desktop is at least 24 tall |
+| Density | `look.rs`: a mouse gets tight rows and fingers get room; `frames/room.rs`: with a mouse, every button, field and slider is at least 24 tall |
 | UI-R2 | Manual: record a run on a phone-size window and compare the frame |
 | UI-V6 | `geometry/centres.rs`: two bars per crossing passage, each tip in no cell; `svg.rs` and `raster.rs`: exports draw them in the pair's colour, and not when hidden |

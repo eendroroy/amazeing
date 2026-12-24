@@ -42,8 +42,7 @@ holding File, Edit and View settings, then the maze's name, **Fit** and **?**. U
 one drawing tool, with an arrow listing the others. Playback is a row of symbols (pause, back, step, reset) and the speed;
 the status row shows a new hint for a few seconds. At the bottom are the tabs, with a third, **View**, in place of
 the view panel, **Settings**, and the main buttons. **Settings** opens the tab's settings over the lower part of
-the maze; a tap on the maze above them, or starting a run, folds them away. The start grid has cells large enough
-to tap. Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off
+the maze; a tap on the maze above them, or starting a run, folds them away. Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off
 in the status row, as pointing at it does with a mouse.
 
 On a phone on its side (a window under 500 points tall and under 1000 wide) the menu and tools share the top row,
@@ -52,6 +51,10 @@ and a drawer at the left holds the tabs, the settings and the main buttons.
 With the recorder on, a phone shows a chip beside the record button naming the video's size and frame, such as `1080p · 9:16`. It
 opens the video settings over the maze, with **Done** to close them. While recording the playback row holds Stop,
 Abort and the time, and nothing changes size, so the video's frame stays as it was.
+
+On a touch screen, buttons, boxes and sliders are larger, and the start grid has cells large enough to tap. A phone's or
+tablet's browser starts this way; elsewhere it begins once you touch the screen, and lasts until you close the app. A
+narrow window used with a mouse keeps the smaller sizes.
 
 Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again. 100% draws a cell about
 15 points across, whatever the shape, so the zoom in the status row compares across shapes.

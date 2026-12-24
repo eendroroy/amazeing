@@ -11,7 +11,8 @@ impl App {
         let screen = ui.max_rect();
         let layout = Layout::of(screen.size());
         let narrow = layout == Layout::Portrait;
-        look::dress(ui.ctx(), &self.style.scheme, layout.compact());
+        self.note_touch(ui);
+        look::dress(ui.ctx(), &self.style.scheme, self.style.touch);
         self.note_keyboard_focus(ui);
         look::ring_focus(ui.ctx(), &self.style.scheme, self.style.keyboard_focus);
         self.window_events(ui);
@@ -87,6 +88,20 @@ impl App {
         };
         if ctx.theme() != theme {
             ctx.set_theme(theme);
+        }
+    }
+
+    /// Controls take the sizes for fingers at the first touch and keep them. They wait for the finger to lift, so that
+    /// nothing moves under it, and for a recording to end, since taller bars would resize its frame.
+    fn note_touch(&mut self, ui: &egui::Ui) {
+        if self.style.touch || self.view_locked() || !ui.input(|input| input.has_touch_screen()) {
+            return;
+        }
+        // What a tap did is worked out in the frame it ends, from where things are.
+        if ui.input(|input| input.pointer.any_released()) {
+            ui.ctx().request_repaint();
+        } else if !ui.input(|input| input.any_touches() || input.pointer.any_down()) {
+            self.style.touch = true;
         }
     }
 
@@ -295,9 +310,9 @@ impl App {
         let bar_height: f32 = ui
             .ctx()
             .data(|data| data.get_temp(bar_height_id))
-            .unwrap_or(2.0 * ui.spacing().interact_size.y + ui.spacing().item_spacing.y);
-        // A phone keeps the bar clear of the screen's edge.
-        let margin = if self.style.layout.compact() {
+            .unwrap_or(ui.spacing().interact_size.y + ui.spacing().item_spacing.y + STATUS_ROW);
+        // On a phone on its side the bar keeps clear of the screen's edge.
+        let margin = if self.style.layout == Layout::Landscape {
             2.0 * ui.spacing().window_margin.top as f32
         } else {
             BAR_MARGIN

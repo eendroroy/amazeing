@@ -49,6 +49,24 @@ impl Window_ {
         }
     }
 
+    /// A phone's or tablet's window, on which a finger has already tapped.
+    fn touched(width: f32, height: f32) -> Self {
+        let window = Self::sized(width, height);
+        let touch = |phase| egui::Event::Touch {
+            device_id: egui::TouchDeviceId(1),
+            id: egui::TouchId(1),
+            phase,
+            pos: egui::Pos2::ZERO,
+            force: None,
+        };
+        let input = egui::RawInput {
+            events: vec![touch(egui::TouchPhase::Start), touch(egui::TouchPhase::End)],
+            ..Default::default()
+        };
+        run(&window.ctx, input, |_| {});
+        window
+    }
+
     /// One frame with these events and modifiers.
     fn frame(&mut self, app: &mut App, events: Vec<egui::Event>, _modifiers: egui::Modifiers) {
         self.time += 0.05;

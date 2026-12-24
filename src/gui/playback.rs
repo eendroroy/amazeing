@@ -14,8 +14,10 @@ impl App {
     /// when the window is narrow.
     /// The playback row, and the room under it for the status row, which is filled later.
     pub(super) fn bottom_rows(&mut self, ui: &mut egui::Ui) -> egui::Rect {
+        // Nothing in the status row is tapped, so it needs no gap for a finger.
+        ui.spacing_mut().item_spacing.y = ui.spacing().item_spacing.y.min(4.0);
         self.playback(ui);
-        let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let size = egui::vec2(ui.available_width(), STATUS_ROW);
         ui.allocate_space(size).1
     }
 
@@ -41,10 +43,12 @@ impl App {
         let row = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
             if compact {
                 // One height whatever the row holds, so the maze, and a video's frame, never move.
-                let size = egui::vec2(ui.available_width(), PHONE_ROW);
+                let size = egui::vec2(ui.available_width(), look::control_height(ui));
                 let layout = egui::Layout::left_to_right(egui::Align::Center);
                 ui.allocate_ui_with_layout(size, layout, |ui| {
-                    ui.set_min_height(PHONE_ROW);
+                    ui.set_min_height(size.y);
+                    // Closer than usual, so that the speed fits beside the buttons.
+                    ui.spacing_mut().item_spacing.x = 4.0;
                     add(ui);
                 });
             } else {

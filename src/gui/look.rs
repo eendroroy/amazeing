@@ -155,26 +155,33 @@ impl Palette {
 struct Density {
     item_spacing: Vec2,
     button_padding: Vec2,
+    /// How tall buttons, fields and rows are.
     interact_height: f32,
+    /// How wide a checkbox is, its tick, and the arrow that opens a section.
+    boxes: (f32, f32, f32),
     window_margin: i8,
 }
 
 impl Density {
-    const COMFORTABLE: Self = Self {
-        item_spacing: vec2(8.0, 7.0),
+    /// For fingers: a row and the gap under it are 44 tall.
+    const TOUCH: Self = Self {
+        item_spacing: vec2(8.0, 8.0),
         button_padding: vec2(12.0, 5.0),
-        interact_height: 24.0,
+        interact_height: 36.0,
+        boxes: (24.0, 14.0, 24.0),
         window_margin: 12,
     };
+    /// For a mouse.
     const COMPACT: Self = Self {
         item_spacing: vec2(6.0, 4.0),
         button_padding: vec2(8.0, 3.0),
         interact_height: 24.0,
+        boxes: (14.0, 8.0, 18.0),
         window_margin: 8,
     };
 
-    fn of(narrow: bool) -> Self {
-        if narrow { Self::COMFORTABLE } else { Self::COMPACT }
+    fn of(touch: bool) -> Self {
+        if touch { Self::TOUCH } else { Self::COMPACT }
     }
 
     fn is_on(self, style: &egui::Style) -> bool {
@@ -225,10 +232,10 @@ pub(super) fn ring_focus(ctx: &egui::Context, scheme: &ColorScheme, by_keyboard:
     );
 }
 
-/// Styles every widget after `scheme`, packed for a narrow or a wide window, unless that is already done.
-pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
+/// Styles every widget after `scheme`, sized for fingers or for a mouse, unless that is already done.
+pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, touch: bool) {
     let (palette, accent) = look_of(scheme);
-    let density = Density::of(narrow);
+    let density = Density::of(touch);
     let style = ctx.global_style();
     if style.visuals.selection.bg_fill == accent && style.visuals.panel_fill == palette.panel && density.is_on(&style) {
         return;
@@ -246,6 +253,7 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, narrow: bool) {
         spacing.item_spacing = density.item_spacing;
         spacing.button_padding = density.button_padding;
         spacing.interact_size.y = density.interact_height;
+        (spacing.icon_width, spacing.icon_width_inner, spacing.indent) = density.boxes;
         spacing.menu_margin = egui::Margin::same(6);
         spacing.window_margin = egui::Margin::same(density.window_margin);
         spacing.slider_rail_height = 6.0;
@@ -402,13 +410,20 @@ pub(super) enum Icon {
     More,
 }
 
-/// A square button showing `icon`, as tall as the row's buttons.
+/// How large a button holding only an icon is: 30 × 24 for a mouse, 36 square for fingers, so that a row of them
+/// fits a phone.
+pub(super) fn icon_button_size(ui: &Ui) -> egui::Vec2 {
+    let height = control_height(ui);
+    vec2((height * 1.25).min(36.0), height)
+}
+
+/// A button showing `icon`, as tall as the row's buttons.
 pub(super) fn icon_button(ui: &mut Ui, icon: Icon, enabled: bool) -> Response {
-    let side = ui.spacing().interact_size.y;
-    let response = ui.add_enabled(enabled, egui::Button::new("").min_size(vec2(side * 1.25, side)));
+    let size = icon_button_size(ui);
+    let response = ui.add_enabled(enabled, egui::Button::new("").min_size(size));
     let colour = ui.style().interact(&response).fg_stroke.color;
     let colour = if enabled { colour } else { ui.visuals().weak_text_color() };
-    draw_icon(ui.painter(), response.rect.center(), side * 0.32, icon, colour);
+    draw_icon(ui.painter(), response.rect.center(), size.y * 0.32, icon, colour);
     response
 }
 
@@ -466,6 +481,17 @@ pub(super) fn button(
         button = button.fill(Color32::TRANSPARENT);
     }
     raised(ui, scheme, chosen, |ui| ui.add_enabled(enabled, button))
+}
+
+/// How tall a control is: 24 for a mouse, 36 for fingers. Read from the window's style, since a row may set a height
+/// of its own.
+pub(super) fn control_height(ui: &Ui) -> f32 {
+    ui.ctx().global_style().spacing.interact_size.y
+}
+
+/// How tall a tab's main buttons are: 32 for a mouse, 44 for fingers.
+pub(super) fn action_height(ui: &Ui) -> f32 {
+    control_height(ui) + 8.0
 }
 
 /// How wide `text` is on a button.
@@ -551,7 +577,7 @@ pub(super) fn segmented_or(
     chosen: usize,
     refusals: &[Option<&str>],
 ) -> Option<usize> {
-    let height = SEGMENT_HEIGHT;
+    let height = control_height(ui);
     let mut clicked = None;
     let sizes = segment_widths(ui, names).map(|width| vec2(width, height));
     segment_frame(scheme).show(ui, |ui| {
@@ -616,10 +642,10 @@ fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> +
     let spare = ((room - needs.iter().sum::<f32>()) / count).max(0.0);
     needs.into_iter().map(move |need| if fits { even } else { need + spare })
 }
-/// How tall each choice of a segmented control is, in points.
-const SEGMENT_HEIGHT: f32 = 24.0;
 /// How tall a segmented control is with its frame, in points.
-pub(super) const SEGMENTED_HEIGHT: f32 = SEGMENT_HEIGHT + 6.0;
+pub(super) fn segmented_height(ui: &Ui) -> f32 {
+    control_height(ui) + 6.0
+}
 
 /// The window palette's contrast targets for `scheme`, measured, as `docs/reference/themes.md` lists them.
 /// A group's title in a side panel tab: strong text.
@@ -680,20 +706,23 @@ mod tests {
     }
 
     #[test]
-    fn a_wide_window_is_packed_tighter_and_a_narrow_one_keeps_room_for_touch() {
+    fn a_mouse_gets_tight_rows_and_fingers_get_room() {
         let ctx = egui::Context::default();
         let scheme = crate::gui::themes::bundled(crate::gui::themes::names().next().unwrap()).unwrap();
-        for narrow in [false, true, false] {
-            dress(&ctx, &scheme, narrow);
+        for touch in [false, true, false] {
+            dress(&ctx, &scheme, touch);
             let style = ctx.global_style();
-            let density = Density::of(narrow);
-            assert!(density.is_on(&style), "narrow {narrow}");
+            let density = Density::of(touch);
+            assert!(density.is_on(&style), "touch {touch}");
             assert_eq!(style.spacing.interact_size.y, density.interact_height);
+            assert_eq!(style.spacing.icon_width, density.boxes.0);
         }
-        let (wide, narrow) = (Density::of(false), Density::of(true));
-        assert!(wide.item_spacing.y < narrow.item_spacing.y);
-        // Buttons stay big enough to hit with a mouse.
-        assert!(wide.interact_height >= 24.0);
+        let (mouse, touch) = (Density::of(false), Density::of(true));
+        assert!(mouse.item_spacing.y < touch.item_spacing.y);
+        assert!(mouse.interact_height >= 24.0);
+        assert!(touch.interact_height >= 36.0 && touch.interact_height + touch.item_spacing.y >= 44.0);
+        // Boxes and arrows are the smallest things to tap.
+        assert!(touch.boxes.0.min(touch.boxes.2) >= 24.0);
     }
 
     #[test]

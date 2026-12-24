@@ -69,11 +69,14 @@ impl Canvas {
         }
 
         let hovered = pointer.and_then(|p| self.cell_under(area, p));
+        // A finger that lifts is no longer over anything, so a tap is where it was, not where the pointer is.
+        let clicked = response.interact_pointer_pos().filter(|_| response.clicked() && !touching);
+        let clicked = clicked.and_then(|p| self.cell_under(area, p));
         let stroke_cancelled = touching && self.stroke.is_some();
         let (painted, stroke_ended) = self.paint_stroke(ui, &response, area, options.painting && !touching);
         Pointed {
             hovered,
-            clicked: hovered.filter(|_| response.clicked() && !touching),
+            clicked,
             painted,
             stroke_ended,
             stroke_cancelled,

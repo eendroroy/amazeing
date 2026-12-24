@@ -30,17 +30,17 @@ pub(super) const LANE_GRID_STICKINESS: f32 = 0.9;
 /// Starting width of the side panel; it can be dragged wider.
 pub(super) const SIDE_WIDTH: f32 = 220.0;
 
-/// How much taller a desktop's bottom bar is than its controls, in points.
+/// How much taller the bottom bar is than its controls, in points.
 pub(super) const BAR_MARGIN: f32 = 8.0;
 
 /// Below this width, in points, the side panel becomes a sheet along the bottom, as on a phone.
 pub(super) const NARROW: f32 = 700.0;
 
-/// How tall a phone's playback row is, in points.
-pub(super) const PHONE_ROW: f32 = 36.0;
+/// How tall the status row is, in points: there is nothing in it to tap.
+pub(super) const STATUS_ROW: f32 = 24.0;
 
-/// The smallest cell a phone's start grid has, in points, so a finger can pick one.
-pub(super) const PHONE_CELL: f32 = 12.0;
+/// The smallest cell the start grid has on a touch screen, in points, so a finger can pick one.
+pub(super) const TOUCH_CELL: f32 = 12.0;
 
 /// Below this height, a window up to [`LANDSCAPE_WIDTH`] wide is laid out as a phone on its side.
 pub(super) const SHORT: f32 = 500.0;

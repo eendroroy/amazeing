@@ -12,30 +12,46 @@ enum Open {
     Settings,
 }
 
-/// Each window looked at: its width and height, what is open, and the least share of it the maze may have.
-/// The shares are the ones the layout gives, rounded down; raise them with a change that gives the maze more.
-const WINDOWS: [(f32, f32, Open, f32); 12] = [
-    (1440.0, 900.0, Open::Nothing, 0.73),
-    (1440.0, 900.0, Open::View, 0.586),
-    (1200.0, 800.0, Open::Nothing, 0.69),
-    (1200.0, 800.0, Open::View, 0.52),
-    (1024.0, 768.0, Open::Nothing, 0.658),
-    (768.0, 1024.0, Open::Nothing, 0.607),
-    (700.0, 1000.0, Open::Nothing, 0.581),
-    (700.0, 1000.0, Open::View, 0.274),
-    (844.0, 390.0, Open::Nothing, 0.485),
-    (390.0, 844.0, Open::Nothing, 0.714),
-    (390.0, 844.0, Open::Settings, 0.285),
-    (360.0, 640.0, Open::Nothing, 0.623),
+/// What moves the pointer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum By {
+    Mouse,
+    Touch,
+}
+
+/// Each window looked at: its width and height, what moves the pointer, what is open, and the least share of it the
+/// maze may have. The shares are the ones the layout gives, rounded down; raise them with a change that gives the
+/// maze more.
+type Shown = (f32, f32, By, Open, f32);
+const WINDOWS: [Shown; 16] = [
+    (1440.0, 900.0, By::Mouse, Open::Nothing, 0.73),
+    (1440.0, 900.0, By::Mouse, Open::View, 0.586),
+    (1200.0, 800.0, By::Mouse, Open::Nothing, 0.69),
+    (1200.0, 800.0, By::Mouse, Open::View, 0.52),
+    (1024.0, 768.0, By::Mouse, Open::Nothing, 0.658),
+    (1024.0, 768.0, By::Touch, Open::Nothing, 0.603),
+    (1024.0, 768.0, By::Touch, Open::View, 0.407),
+    (768.0, 1024.0, By::Mouse, Open::Nothing, 0.607),
+    (768.0, 1024.0, By::Touch, Open::Nothing, 0.574),
+    (700.0, 1000.0, By::Mouse, Open::Nothing, 0.581),
+    (700.0, 1000.0, By::Mouse, Open::View, 0.274),
+    (600.0, 900.0, By::Mouse, Open::Nothing, 0.783),
+    (844.0, 390.0, By::Touch, Open::Nothing, 0.483),
+    (390.0, 844.0, By::Touch, Open::Nothing, 0.693),
+    (390.0, 844.0, By::Touch, Open::Settings, 0.277),
+    (360.0, 640.0, By::Touch, Open::Nothing, 0.595),
 ];
 
 /// Runs `check` on every window, language and tab, and gathers what it finds wrong. It is given the least share
 /// too. The windows are looked at side by side, each in a thread, which has a language of its own.
 fn everywhere(check: fn(&mut Window_, &mut App, f32) -> Vec<String>) -> Vec<String> {
-    let look_at = move |(width, height, open, least): (f32, f32, Open, f32)| {
+    let look_at = move |(width, height, by, open, least): Shown| {
         let mut wrong = vec![];
         for (language, _) in text::languages() {
-            let mut window = Window_::sized(width, height);
+            let mut window = match by {
+                By::Mouse => Window_::sized(width, height),
+                By::Touch => Window_::touched(width, height),
+            };
             crate::gui::set_fonts(&window.ctx);
             window.ctx.enable_accesskit();
             let mut app = app();
@@ -49,7 +65,7 @@ fn everywhere(check: fn(&mut Window_, &mut App, f32) -> Vec<String>) -> Vec<Stri
                 go(&mut app, tab);
                 window.settle(&mut app, 4);
                 let found = check(&mut window, &mut app, least);
-                let place = format!("{width} x {height}, {open:?} open, {language}, {name}");
+                let place = format!("{width} x {height}, {by:?}, {open:?} open, {language}, {name}");
                 wrong.extend(found.into_iter().map(|found| format!("{place}: {found}")));
             }
         }
@@ -121,6 +137,11 @@ fn the_maze_keeps_its_share_of_every_window() {
 fn no_control_is_cut_off_in_any_window() {
     let wrong = everywhere(|window, app, _| {
         let mut cut = cut_off(window, app);
+        // The recorder adds a chip to a phone's playback row.
+        app.recorder.on = true;
+        window.settle(app, 2);
+        cut.extend(cut_off(window, app));
+        app.recorder.on = false;
         if app.tab == Tab::Solve {
             // Playing has buttons of its own.
             app.play_update(PlayMsg::Start(window.time));
@@ -134,24 +155,60 @@ fn no_control_is_cut_off_in_any_window() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-#[test]
-fn controls_beside_a_wide_maze_are_tall_enough_to_hit() {
+/// The controls on screen that are too small for what moves the pointer.
+fn too_small(window: &mut Window_, app: &mut App) -> Vec<String> {
     use egui::accesskit::Role;
+    let nodes = window.spoken(app).nodes;
+    let controls = window.ctx.viewport(|viewport| {
+        let layers = viewport.prev_pass.widgets.layers();
+        let controls = layers.flat_map(|(_, controls)| controls.iter());
+        let controls = controls.filter(|control| control.visible && control.sense.is_focusable());
+        controls
+            .map(|control| (control.id.accesskit_id(), control.rect.size()))
+            .collect::<Vec<_>>()
+    });
+    let touch = app.style.touch;
+    controls
+        .into_iter()
+        .filter_map(|(id, size)| {
+            let (_, node) = nodes.iter().find(|(node, _)| *node == id)?;
+            let least = match node.role() {
+                Role::Button | Role::CheckBox | Role::ComboBox | Role::Slider | Role::SpinButton => {
+                    egui::vec2(24.0, if touch { 36.0 } else { 24.0 })
+                }
+                // A name does what the control beside it does, and a panel's edge only sizes it.
+                Role::Label | Role::Splitter => return None,
+                _ if touch => egui::vec2(24.0, 24.0),
+                _ => return None,
+            };
+            let small = size.x < least.x - 0.1 || size.y < least.y - 0.1;
+            small.then(|| format!("{:?} is {size:?}, less than {least:?}", node.label().unwrap_or("a control")))
+        })
+        .collect()
+}
+
+#[test]
+fn every_control_is_large_enough_for_what_moves_the_pointer() {
     let wrong = everywhere(|window, app, _| {
-        if app.style.layout.compact() {
-            return vec![];
+        let mut small = too_small(window, app);
+        // Changed settings add links and rows, and the recorder settings of its own.
+        app.style.folded = false;
+        (app.forms.create.braid, app.forms.create.terrain) = (30, 10);
+        app.forms.compare.push(app.forms.solve.contender());
+        window.settle(app, 3);
+        small.extend(too_small(window, app));
+        app.recorder.on = true;
+        window.settle(app, 3);
+        small.extend(too_small(window, app));
+        app.recorder.on = false;
+        if app.tab == Tab::Solve {
+            app.play_update(PlayMsg::Start(window.time));
+            app.style.folded = false;
+            window.settle(app, 3);
+            small.extend(too_small(window, app));
+            app.play_update(PlayMsg::Stop);
         }
-        let nodes = window.spoken(app).nodes;
-        nodes
-            .iter()
-            .filter(|(_, node)| {
-                matches!(node.role(), Role::Button | Role::CheckBox | Role::ComboBox | Role::Slider | Role::SpinButton)
-            })
-            .filter_map(|(_, node)| {
-                let height = node.bounds()?.height();
-                (height < 23.9).then(|| format!("{:?} is {height} tall", node.label().unwrap_or("a control")))
-            })
-            .collect()
+        small
     });
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

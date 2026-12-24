@@ -56,7 +56,7 @@ fn the_view_settings_change_what_the_menu_did() {
 
 #[test]
 fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 3);
     let wide = app.snapshot.area.width();
@@ -79,7 +79,7 @@ fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
 #[test]
 fn a_phones_tabs_leave_room_for_the_settings_button() {
     for width in [360.0, 375.0, 430.0] {
-        let mut window = Window_::sized(width, 812.0);
+        let mut window = Window_::touched(width, 812.0);
         let mut app = solved(UnitShape::Square);
         window.settle(&mut app, 3);
         let texts = window.texts(&mut app);
@@ -94,7 +94,7 @@ fn a_phones_tabs_leave_room_for_the_settings_button() {
 
 #[test]
 fn a_phone_gives_the_maze_most_of_the_screen_and_opens_the_settings_over_it() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 3);
     assert_eq!(app.style.layout, crate::gui::Layout::Portrait);
@@ -109,7 +109,7 @@ fn a_phone_gives_the_maze_most_of_the_screen_and_opens_the_settings_over_it() {
 
 #[test]
 fn a_phones_video_settings_open_over_the_maze_from_the_chip() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 3);
     let bare = app.snapshot.area;
@@ -151,22 +151,108 @@ fn tap(window: &mut Window_, app: &mut App, at: egui::Pos2) {
     window.frame(app, vec![touch(egui::TouchPhase::End), button(false), egui::Event::PointerGone], none);
 }
 
+/// How tall controls are.
+fn control_height(window: &Window_) -> f32 {
+    window.ctx.global_style().spacing.interact_size.y
+}
+
+#[test]
+fn a_tablet_gets_room_for_fingers_at_the_first_tap_and_a_narrow_window_with_a_mouse_does_not() {
+    for (width, height) in [(1024.0, 768.0), (768.0, 1024.0)] {
+        let mut window = Window_::sized(width, height);
+        let mut app = solved(UnitShape::Square);
+        app.tool = Tool::Start;
+        window.settle(&mut app, 4);
+        assert_eq!(control_height(&window), 24.0, "nothing has touched it yet");
+        let session = app.session();
+        let maze = session.canvas.maze();
+        let cells = (0..11).flat_map(|row| (0..11).map(move |col| (row, col)));
+        let mut nodes = cells.filter_map(|(row, col)| session.canvas.node(row, col));
+        let cell = nodes
+            .find(|node| maze[*node] == OPEN && !session.selection().sources.contains(node))
+            .unwrap();
+        let at = session.canvas.screen_of(app.snapshot.area.min, cell);
+        tap(&mut window, &mut app, at);
+        assert_eq!(control_height(&window), 24.0, "nothing moves in the frame the tap ends");
+        assert_eq!(app.session().selection().sources, [cell], "the tap picked the cell under it");
+        window.settle(&mut app, 4);
+        assert_eq!(control_height(&window), 36.0);
+        // A mouse used after it changes nothing back.
+        window.frame(&mut app, vec![egui::Event::PointerMoved(at)], egui::Modifiers::NONE);
+        window.settle(&mut app, 4);
+        assert_eq!(control_height(&window), 36.0);
+    }
+
+    let mut window = Window_::sized(600.0, 900.0);
+    let mut app = solved(UnitShape::Square);
+    window.settle(&mut app, 4);
+    assert_eq!(app.style.layout, crate::gui::Layout::Portrait);
+    let at = app.snapshot.area.center();
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    window.frame(&mut app, vec![egui::Event::PointerMoved(at), button(true)], egui::Modifiers::NONE);
+    window.frame(&mut app, vec![button(false)], egui::Modifiers::NONE);
+    window.settle(&mut app, 4);
+    assert_eq!(control_height(&window), 24.0);
+}
+
+#[test]
+fn controls_keep_their_size_under_a_finger_and_in_a_recording() {
+    let mut window = Window_::sized(1024.0, 768.0);
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    app.recorder.on = true;
+    window.settle(&mut app, 4);
+    app.watch_solve();
+    window.settle(&mut app, 4);
+    assert!(app.view_locked());
+    let area = app.snapshot.area;
+    tap(&mut window, &mut app, area.center());
+    window.settle(&mut app, 4);
+    assert_eq!((control_height(&window), app.snapshot.area), (24.0, area), "a recording keeps its frame");
+    app.abort_recording();
+    app.recorder.on = false;
+    window.settle(&mut app, 4);
+    assert_eq!(control_height(&window), 36.0, "and the sizes follow once it ends");
+
+    let mut window = Window_::sized(1024.0, 768.0);
+    window.settle(&mut app, 1);
+    app.style.touch = false;
+    let start = egui::Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId(1),
+        phase: egui::TouchPhase::Start,
+        pos: egui::pos2(500.0, 400.0),
+        force: None,
+    };
+    window.frame(&mut app, vec![start], egui::Modifiers::NONE);
+    window.settle(&mut app, 4);
+    assert_eq!(control_height(&window), 24.0, "the finger is still down");
+}
+
 #[test]
 fn a_dropdown_in_a_phones_settings_opens_and_keeps_them_open() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 3);
     app.style.folded = false;
     window.settle(&mut app, 3);
-    let area = app.snapshot.area;
-    let top = area.bottom() - (area.height() * 0.6).round();
-    // The shape picker, under the Maze heading.
-    tap(&mut window, &mut app, egui::pos2(area.left() + 40.0, top + 51.0));
+    let spot = |window: &mut Window_, app: &mut App, name: &str| {
+        let texts = window.texts(app);
+        texts.iter().find(|(text, ..)| text == name).expect(name).1.center()
+    };
+    // The shape picker, showing the shape chosen.
+    let picker = spot(&mut window, &mut app, "Square");
+    tap(&mut window, &mut app, picker);
     window.settle(&mut app, 3);
     assert!(!app.style.folded, "the settings stay open");
     assert!(egui::Popup::is_any_open(&window.ctx), "the shape list is open");
-    // The list's first shape, under the button.
-    tap(&mut window, &mut app, egui::pos2(area.left() + 60.0, top + 97.0));
+    let first = spot(&mut window, &mut app, "Triangle");
+    tap(&mut window, &mut app, first);
     window.settle(&mut app, 3);
     assert!(!app.style.folded, "picking keeps the settings open");
     assert_eq!(app.forms.create.shape, UnitShape::Triangle);
@@ -212,7 +298,7 @@ fn the_effects_section_fits_beside_the_maze_at_every_size() {
 
 #[test]
 fn a_phone_on_its_side_has_a_drawer_and_one_top_row() {
-    let mut window = Window_::sized(812.0, 375.0);
+    let mut window = Window_::touched(812.0, 375.0);
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 3);
     assert_eq!(app.style.layout, crate::gui::Layout::Landscape);
@@ -224,7 +310,7 @@ fn a_phone_on_its_side_has_a_drawer_and_one_top_row() {
 
 #[test]
 fn two_fingers_pinch_the_maze_without_painting() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     app.tool = Tool::Wall;
     window.settle(&mut app, 3);
@@ -267,7 +353,7 @@ fn two_fingers_pinch_the_maze_without_painting() {
 
 #[test]
 fn a_phones_labels_are_in_the_bundled_fonts() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 2);
     let font = egui::FontId::proportional(14.0);
@@ -286,7 +372,7 @@ fn a_phones_labels_are_in_the_bundled_fonts() {
 
 #[test]
 fn a_stroke_that_becomes_a_pinch_is_taken_back() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     app.tool = Tool::Mud;
     window.settle(&mut app, 3);
@@ -345,7 +431,7 @@ fn a_stroke_that_becomes_a_pinch_is_taken_back() {
 
 #[test]
 fn a_tap_on_an_off_control_says_why_in_a_phones_status_row() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = app();
     window.settle(&mut app, 3);
     app.open_code();
@@ -374,7 +460,7 @@ fn a_tap_on_an_off_control_says_why_in_a_phones_status_row() {
 
 #[test]
 fn a_swipe_in_play_on_a_phone_steps_the_way_it_goes_and_does_not_pan() {
-    let mut window = Window_::sized(375.0, 812.0);
+    let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     app.tab = Tab::Solve;
     app.enter_tab();

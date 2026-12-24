@@ -15,8 +15,6 @@ use eframe::egui::{self, Color32, CornerRadius, Sense, Stroke, StrokeKind, vec2}
 
 /// How wide the view panel starts, in points.
 pub(super) const VIEW_WIDTH: f32 = 240.0;
-/// How tall a theme's strip of colours is, in points.
-const STRIP_HEIGHT: f32 = 16.0;
 /// How many theme strips sit side by side.
 const STRIP_COLUMNS: usize = 2;
 /// How many rows of strips show at once; the rest scroll.
@@ -234,7 +232,7 @@ impl App {
                 let title = ui.add(egui::Label::new(egui::RichText::new(text::theme()).strong()).sense(Sense::click()));
                 let mut clicked = title.clicked();
                 if !open {
-                    let size = vec2(HEADER_STRIP_WIDTH, STRIP_HEIGHT - 4.0);
+                    let size = vec2(HEADER_STRIP_WIDTH, strip_height(ui) - 4.0);
                     let strip = theme_strip(ui, &scheme, false, look::accent(&scheme), size);
                     let name = ui.add(egui::Label::new(egui::RichText::new(&theme).small()).truncate());
                     clicked |= strip.clicked() || name.clicked();
@@ -280,10 +278,11 @@ impl App {
         let gap = ui.spacing().item_spacing;
         let margin = f32::from(STRIP_MARGIN);
         // A card is its name in small type over its strip.
-        let card = ui.text_style_height(&egui::TextStyle::Small) + gap.y + STRIP_HEIGHT;
+        let strip = strip_height(ui);
+        let card = ui.text_style_height(&egui::TextStyle::Small) + gap.y + strip;
         let scroll = std::mem::take(&mut self.style.scroll_to_theme);
         let groups = self.theme_groups();
-        let header = ui.text_style_height(&egui::TextStyle::Body).max(STRIP_HEIGHT) + gap.y;
+        let header = ui.text_style_height(&egui::TextStyle::Body).max(strip) + gap.y;
         let shown =
             STRIP_ROWS_SHOWN * card + (STRIP_ROWS_SHOWN - 1.0) * gap.y + groups.len() as f32 * header + 2.0 * margin;
         let mut picked = None;
@@ -295,7 +294,7 @@ impl App {
             .show(ui, |ui| {
                 egui::Frame::NONE.inner_margin(STRIP_MARGIN).show(ui, |ui| {
                     // Rows only as tall as the cards, so that the box shows as many rows as it means to.
-                    ui.spacing_mut().interact_size.y = STRIP_HEIGHT;
+                    ui.spacing_mut().interact_size.y = strip;
                     let width =
                         ((ui.available_width() - gap.x * (STRIP_COLUMNS - 1) as f32) / STRIP_COLUMNS as f32).floor();
                     for (category, group) in &groups {
@@ -312,7 +311,7 @@ impl App {
                                     egui::Label::new(egui::RichText::new(heading).strong()).sense(Sense::click());
                                 let mut clicked = ui.add(label).clicked();
                                 if !open && holds_chosen {
-                                    let size = vec2(HEADER_STRIP_WIDTH, STRIP_HEIGHT - 4.0);
+                                    let size = vec2(HEADER_STRIP_WIDTH, strip_height(ui) - 4.0);
                                     let strip = theme_strip(ui, &self.style.scheme, false, accent, size);
                                     let name =
                                         egui::RichText::new(text::theme_name(self.style.scheme.name_key())).small();
@@ -692,6 +691,11 @@ fn effect_toggles(ui: &mut egui::Ui, effects: &mut Effects, mode: EffectMode, ta
     }
 }
 
+/// How tall a theme's strip of colours is: 16 for a mouse, 28 for fingers.
+fn strip_height(ui: &egui::Ui) -> f32 {
+    look::control_height(ui) - 8.0
+}
+
 /// A theme's name in small type over its strip, `width` wide; `chosen`, and to be `scrolled` to. Whether it was
 /// clicked.
 fn theme_card(
@@ -706,7 +710,7 @@ fn theme_card(
     let text = egui::RichText::new(shown).small();
     let text = if chosen { text.color(accent) } else { text.weak() };
     let label = ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
-    let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, STRIP_HEIGHT));
+    let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, strip_height(ui)));
     if scrolled {
         strip.scroll_to_me(Some(egui::Align::Center));
     }

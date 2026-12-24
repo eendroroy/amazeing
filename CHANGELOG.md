@@ -62,6 +62,8 @@ What changed in each version of Amazeing, newest first.
   - Buttons, boxes and sliders beside the maze are a little taller, and the maze keeps its size.
   - The blank grid at start fills the space again when you resize the window or close **View**, until you touch it.
   - On a phone, **Settings** looks like a button.
+  - Buttons, boxes and sliders are larger on any touch screen, tablets included. A narrow window used with a mouse keeps
+    the smaller ones.
 - **For developers**: a new report measures how well the snake, the mouse and the food stand out in each theme.
   `cargo colours` now chooses a theme's colours together, from what `assets/rule/theme-input.toml` says it should look
   like, and `--check` tells whether the theme files are up to date. Tests now hold every theme to more colour rules, and
@@ -73,6 +75,7 @@ What changed in each version of Amazeing, newest first.
 - On light themes, the newest cells of a search no longer fade into the walls around them.
 - The burst from the goal shows after a run you paused.
 - While solvers race, **Flow** is greyed out like **Frontier**, since a race draws neither.
+- On a phone or tablet, a tap on the maze picks the start or goal. It did nothing before.
 - On a phone on its side, **Play** is no longer cut off.
 - In Bangla, Chittagonian and Sylheti, opening **Snake** no longer makes the maze narrower.
 
