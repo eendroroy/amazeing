@@ -1058,8 +1058,14 @@ fixed! {
     size,
     size_hint,
     fill,
+    fill_canvas,
+    fill_full,
     fill_hint,
     fill_keeps_outline,
+    fill_needs_build,
+    fill_opened,
+    fill_tip,
+    fill_tip_touch,
     floors_hint,
     floors_shapes,
     floors_label,
@@ -1192,6 +1198,10 @@ fixed! {
     snake_every_hint,
     snake_keep,
     snake_keep_hint,
+}
+/// Where a small window has **Fill the canvas**.
+pub(super) fn fill_tip_menu(menu: &str) -> String {
+    fill_in("fill_tip_menu", &[("menu", &menu)])
 }
 /// Food refused past the most the maze holds.
 pub(super) fn snake_full(most: usize) -> String {
@@ -1361,6 +1371,7 @@ fixed! {
     keys_space,
     keys_step,
     keys_reset,
+    keys_fill,
     keys_fit,
     keys_panel,
     keys_view,
@@ -1378,6 +1389,7 @@ fixed! {
     menu,
     more,
     view_settings,
+    fit_or_fill,
     fit_screen_hint,
     untitled,
     unsaved_mark,

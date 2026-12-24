@@ -270,7 +270,7 @@ impl App {
         button
     }
 
-    /// What the status says instead of its pieces: an error, and unless the pointer is on a cell a notice, why a pressed
+    /// What the status says instead of its pieces: an error, the app's answer to a key, and unless the pointer is on a cell a notice, why a pressed
     /// control is off, a run's new message or a new hint.
     fn status_says(&mut self, ui: &egui::Ui, on_cell: bool) -> Option<Said> {
         let message = self
@@ -283,6 +283,10 @@ impl App {
         let hint = (self.style.hint.shows(ui, hint, super::HINT_SECONDS)).then(|| hint.to_owned());
         if let Some(error) = &self.prompts.error {
             return Some(Said::Error(error.clone()));
+        }
+        // The answer to a key shows wherever the pointer is.
+        if let Some(said) = super::reasons::said(ui.ctx(), super::HINT_SECONDS) {
+            return Some(Said::Quiet(said));
         }
         if on_cell {
             return None;

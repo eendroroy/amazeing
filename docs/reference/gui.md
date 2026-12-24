@@ -19,8 +19,8 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
     maze.
   - What a click or drag on the maze does, in two groups: **Start** and **Goal**, then the drawing tools on Build. The
     chosen tool is lit. On Snake **Clear food** and **Random food** stand here instead, and on Mouse nothing does.
-  - **Maze code**, **View** (pressed while its settings show), **Fit** and **More** (three dots), which holds the
-    [shortcuts](#shortcuts) and the [language](#language).
+  - **Maze code**, **View** (pressed while its settings show), **Fit**, whose arrow also has **Fill the canvas**, and
+    **More** (three dots), which holds the [shortcuts](#shortcuts) and the [language](#language).
 
   In a narrower window the bar folds what is used least: one drawing tool shows, with an arrow listing the others;
   **Maze code** moves to **More**; **File** and **Edit** become one **Menu**; **Menu**, **View** and **Fit** turn into
@@ -64,6 +64,18 @@ narrow window used with a mouse keeps the smaller sizes.
 
 Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again. 100% draws a cell about
 15 points across, whatever the shape, so the zoom in the status compares across shapes.
+
+### Fill the canvas
+
+**Fit** moves the view; **Fill the canvas** changes the maze. It keeps about as many cells but lays them out in the
+canvas's proportions, so nothing is left empty at the sides. On Build press `F`, pick it from the arrow after **Fit** (on a
+small phone from **Menu** or **More**), or press **Fill** beside **Size**; the first two also work with the settings closed.
+
+- A blank grid stays blank. A maze made on Build becomes a new one from the same settings at once: ends you picked stay
+  where their cells are still there, and with **Keep** ticked so does the seed.
+- If you have drawn on the maze and not saved it, the app asks first, and then lays out a blank grid.
+- It is off for a maze you opened, for a `circular` grid, which keeps its outline, while a build is watched or recorded, and on the
+  other tabs. Point at it, or press `F`, to see why.
 
 ### Status
 
@@ -119,8 +131,7 @@ presets and recording file names keep too.
 
 1. On **Build**, choose a **Shape** and a **Size** (rows × columns, 1 to 500). A blank grid shows at once. Triangle and
    octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area.
-   **Fill**, beside **Size**, keeps about as many cells but changes the rows and columns so the grid, as it is drawn, fills the
-   canvas; it works on every shape but the circle, which keeps its outline, so Fill is off for it. The grid shown at start is already filled this way, and again when the canvas changes size, until you touch it. A
+   **Fill**, beside **Size**, [fills the canvas](#fill-the-canvas). The grid shown at start is already filled this way, and again when the canvas changes size, until you touch it. A
    `circular` grid is rings around a centre cell, about as many cells across as the smaller of the
    rows and columns; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
    seed**, which moves its cells. `penrose` and `ammann-beenker` grids are non-repeating patches of tiles; they
@@ -664,6 +675,7 @@ A number field also reads back what you type in either digits. Each language is 
 | Drag (right or middle drag with a drawing tool) | Pan |
 | Scroll or pinch | Zoom |
 | `0` | Fit the maze to the window |
+| `F` on Build | Fill the canvas |
 | `Page Down`, `Page Up` | Show the next floor, the one before, or all (a maze of floors) |
 | `B` | Show or hide the settings panel |
 | `V` | Show or hide the view's settings |

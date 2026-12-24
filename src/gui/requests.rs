@@ -36,6 +36,7 @@ impl App {
             Discard::Resize => {
                 self.new_grid();
             }
+            Discard::Fill(size) => self.lay_out_to_fill(size),
             Discard::Generate(animate) => self.generate_maze(animate),
             Discard::Code(code) => self.make_from_code(&code),
             Discard::Contest { size, seed } => self.show_contest_maze(size, seed),

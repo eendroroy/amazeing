@@ -11,6 +11,7 @@ mod compat;
 pub(crate) mod effects;
 mod errors;
 mod files;
+mod fill;
 mod forms;
 mod frame;
 #[cfg(test)]
@@ -245,6 +246,8 @@ enum Discard {
     Sample(&'static str),
     /// Shows a blank grid of the shape and size on Build.
     Resize,
+    /// Lays the maze out in these rows and columns, which fill the canvas.
+    Fill((usize, usize)),
     /// Makes a maze, watched if true.
     Generate(bool),
     /// Makes the maze a maze code describes.
@@ -329,6 +332,9 @@ struct Style {
     /// The hint and the run's message, which the status shows for a while when they change.
     hint: status::Fresh,
     message: status::Fresh,
+    fill_tip: fill::Tip,
+    /// Whether the bar had no room for Fit at the last frame, so that a menu has it.
+    fit_folded: bool,
     /// Whether the window was too narrow for side panels at the last frame.
     narrow: bool,
 }
@@ -450,6 +456,8 @@ impl Style {
             touch: coarse_pointer(),
             paint: menus::Tool::Wall,
             hint: status::Fresh::default(),
+            fill_tip: fill::Tip::default(),
+            fit_folded: false,
             message: status::Fresh::default(),
             narrow: false,
         }

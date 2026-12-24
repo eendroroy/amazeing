@@ -200,6 +200,7 @@ impl App {
             0.0
         };
 
+        self.style.fit_folded = fold >= Fold::Fit;
         let mut x = bar.left();
         for item in left {
             let more = if item == Item::Name { name_more } else { 0.0 };
@@ -240,7 +241,11 @@ impl App {
             Item::Tools => widest(Tab::ALL.iter().map(|tab| self.strip_width(ui, *tab, fold))),
             Item::Code => button_width(ui, text::maze_code()),
             Item::View => or_icon(text::menu_view()),
-            Item::Fit => or_icon(text::fit()),
+            Item::Fit => {
+                let height = look::control_height(ui);
+                let fit = if fold < Fold::Icons { quiet_width(ui, text::fit()) } else { height };
+                group_width(&[fit, height])
+            }
         }
     }
 
@@ -338,18 +343,47 @@ impl App {
         }
     }
 
+    /// Fit, and an arrow that lists it with **Fill the canvas**.
     fn fit_button(&mut self, ui: &mut egui::Ui, fold: Fold) {
         let refusal = self.fit_refusal();
-        let (scheme, name) = (&self.style.scheme, text::fit());
-        let fit = if fold < Fold::Icons {
-            bar_button(ui, scheme, name, false, refusal.is_none())
-        } else {
-            bar_icon(ui, scheme, (look::Icon::Fit, name), false, refusal.is_none())
+        self.group(ui, |app, ui| {
+            let name = text::fit();
+            let fit = if fold < Fold::Icons {
+                ui.add_enabled(refusal.is_none(), quiet_button(ui, name))
+            } else {
+                quiet_icon(ui, (look::Icon::Fit, name), refusal.is_none())
+            };
+            let fit = fit.on_disabled_reason(refusal.unwrap_or_default());
+            let hint = if app.style.touch { text::fit_screen_hint() } else { text::fit_hint() };
+            if fit.on_hover_text(hint).clicked() {
+                app.fit();
+            }
+            // Its list would lie over the maze in the video.
+            let locked = app.view_locked();
+            let more = quiet_icon(ui, (look::Icon::More, text::fit_or_fill()), !locked);
+            let more = more
+                .on_disabled_reason(text::locked_recording())
+                .on_hover_text(text::fit_or_fill());
+            egui::Popup::menu(&more).gap(MENU_GAP).show(|ui| app.fit_menu(ui));
+        });
+    }
+
+    /// Two ways to a maze as large as the canvas: move the view, or change the maze's rows and columns.
+    fn fit_menu(&mut self, ui: &mut egui::Ui) {
+        let touch = self.style.touch;
+        let item = |ui: &mut egui::Ui, name: &str, key: &str, refusal: Option<&'static str>| {
+            let button = egui::Button::new(name);
+            let button = if touch { button } else { button.shortcut_text(key) };
+            let button = ui.add_enabled(refusal.is_none(), button);
+            button.on_disabled_reason(refusal.unwrap_or_default())
         };
-        let fit = fit.on_disabled_reason(refusal.unwrap_or_default());
-        let hint = if self.style.touch { text::fit_screen_hint() } else { text::fit_hint() };
-        if fit.on_hover_text(hint).clicked() {
+        let fit = if touch { text::fit_screen_hint() } else { text::keys_fit() };
+        if item(ui, fit, "0", self.fit_refusal()).clicked() {
             self.fit();
+        }
+        let fill = item(ui, text::fill_canvas(), "F", self.fill_refusal());
+        if fill.on_hover_text(text::fill_hint()).clicked() {
+            self.fill_canvas(ui.ctx());
         }
     }
 
@@ -391,11 +425,7 @@ impl App {
 
     fn rest_of_menu(&mut self, ui: &mut egui::Ui, fold: Fold) {
         if fold >= Fold::Fit {
-            let refusal = self.fit_refusal();
-            let fit = ui.add_enabled(refusal.is_none(), egui::Button::new(text::fit_screen_hint()));
-            if fit.on_disabled_reason(refusal.unwrap_or_default()).clicked() {
-                self.fit();
-            }
+            self.fit_menu(ui);
         }
         if self.style.layout == Layout::Portrait || fold >= Fold::Code {
             ui.separator();
@@ -516,7 +546,7 @@ impl App {
         match tab {
             Tab::Mouse => 0.0,
             Tab::Snake => {
-                let [clear, random] = [text::snake_clear(), text::snake_random()].map(|name| food_width(ui, name));
+                let [clear, random] = [text::snake_clear(), text::snake_random()].map(|name| quiet_width(ui, name));
                 group_width(&if fold < Fold::Tools { [clear, random] } else { [random, height] })
             }
             Tab::Build | Tab::Solve if fold >= Fold::Tools => folded(&Self::tools_of(tab).collect()),
@@ -617,7 +647,7 @@ impl App {
                 app.clear_food(ui);
             }
             let random = ui
-                .add_enabled(app.snake.takes_food(), food_button(ui, text::snake_random()))
+                .add_enabled(app.snake.takes_food(), quiet_button(ui, text::snake_random()))
                 .on_hover_text(text::snake_random_hint());
             if random.clicked() {
                 app.snake_update(super::SnakeMsg::DropRandom);
@@ -631,7 +661,7 @@ impl App {
 
     fn clear_food(&mut self, ui: &mut egui::Ui) {
         let clear = ui
-            .add_enabled(self.snake.run.is_some(), food_button(ui, text::snake_clear()))
+            .add_enabled(self.snake.run.is_some(), quiet_button(ui, text::snake_clear()))
             .on_hover_text(text::snake_clear_hint());
         if clear.clicked() {
             self.snake_update(super::SnakeMsg::ClearFood);
@@ -696,22 +726,35 @@ impl App {
 
 /// The arrow after a folded group, which lists the rest of it.
 fn other_button(ui: &mut egui::Ui) -> egui::Response {
-    let height = look::control_height(ui);
-    let button = egui::Button::new("").frame_when_inactive(false).min_size(vec2(height, height));
-    let more = ui.add(button).on_hover_text(text::other_tools());
-    more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text::other_tools()));
-    let colour = ui.style().interact(&more).fg_stroke.color;
-    look::draw_icon(ui.painter(), more.rect.center(), height * 0.3, look::Icon::More, colour);
-    more
+    quiet_icon(ui, (look::Icon::More, text::other_tools()), true).on_hover_text(text::other_tools())
 }
 
-fn food_button(ui: &egui::Ui, name: &'static str) -> egui::Button<'static> {
+/// A square button of a group showing `icon`; `name` is what a screen reader hears.
+fn quiet_icon(ui: &mut egui::Ui, (icon, name): (look::Icon, &str), enabled: bool) -> egui::Response {
+    let height = look::control_height(ui);
+    let button = egui::Button::new("")
+        .corner_radius(look::RAISED_ROUNDING)
+        .frame_when_inactive(false)
+        .min_size(vec2(height, height));
+    let response = ui.add_enabled(enabled, button);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, name));
+    let colour = if enabled {
+        ui.style().interact(&response).fg_stroke.color
+    } else {
+        ui.visuals().weak_text_color()
+    };
+    look::draw_icon(ui.painter(), response.rect.center(), height * 0.3, icon, colour);
+    response
+}
+
+/// A button of a group: quiet until the pointer is on it.
+fn quiet_button(ui: &egui::Ui, name: &'static str) -> egui::Button<'static> {
     egui::Button::new(name)
         .corner_radius(look::RAISED_ROUNDING)
         .frame_when_inactive(false)
-        .min_size(vec2(food_width(ui, name), look::control_height(ui)))
+        .min_size(vec2(quiet_width(ui, name), look::control_height(ui)))
 }
 
-fn food_width(ui: &egui::Ui, name: &str) -> f32 {
+fn quiet_width(ui: &egui::Ui, name: &str) -> f32 {
     look::text_width(ui, name) + 2.0 * ui.spacing().button_padding.x
 }

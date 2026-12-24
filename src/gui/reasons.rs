@@ -25,9 +25,34 @@ impl DisabledReason for egui::Response {
     }
 }
 
+/// Where what the app said last is kept, with the time it said it.
+fn spoken() -> egui::Id {
+    egui::Id::unique("said")
+}
+
+/// Has the status show `text` for a while: why a key did nothing, or a tip.
+pub(super) fn say(ctx: &egui::Context, text: &str) {
+    let now = ctx.input(|i| i.time);
+    ctx.data_mut(|data| data.insert_temp(spoken(), (text.to_owned(), now)));
+}
+
+/// Takes back what the app said last, once it is done.
+pub(super) fn hush(ctx: &egui::Context) {
+    ctx.data_mut(|data| data.remove::<(String, f64)>(spoken()));
+}
+
+/// What the app said last, while it is younger than `seconds`.
+pub(super) fn said(ctx: &egui::Context, seconds: f64) -> Option<String> {
+    young(ctx, spoken(), seconds)
+}
+
 /// The reason of the off control pressed last, while it is younger than `seconds`.
 pub(super) fn pressed(ctx: &egui::Context, seconds: f64) -> Option<String> {
-    let (reason, since) = ctx.data(|data| data.get_temp::<(String, f64)>(kept()))?;
+    young(ctx, kept(), seconds)
+}
+
+fn young(ctx: &egui::Context, id: egui::Id, seconds: f64) -> Option<String> {
+    let (reason, since) = ctx.data(|data| data.get_temp::<(String, f64)>(id))?;
     let left = seconds - (ctx.input(|i| i.time) - since);
     (left > 0.0).then(|| {
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));

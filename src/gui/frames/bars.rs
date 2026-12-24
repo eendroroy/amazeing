@@ -208,8 +208,16 @@ fn what_the_bar_has_no_room_for_is_under_more() {
 
     bar.at(300.0);
     let shown = bar.click("More");
-    for name in ["File", "Edit", "Maze code…", "View settings", "Fit the maze to the screen", "Shortcuts", "Language"]
-    {
+    for name in [
+        "File",
+        "Edit",
+        "Maze code…",
+        "View settings",
+        "Fit the maze to the window",
+        "Fill the canvas",
+        "Shortcuts",
+        "Language",
+    ] {
         assert!(shown.iter().any(|(_, own)| own.starts_with(name)), "no {name} in {shown:?}");
     }
     bar.click("Shortcuts");

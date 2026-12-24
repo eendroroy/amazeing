@@ -79,7 +79,7 @@ impl App {
         }
     }
 
-    /// Saving, the tools and the settings panel.
+    /// Saving, the tools, filling the canvas and the settings panel.
     fn window_keys(&mut self, ui: &egui::Ui) {
         if command(ui, egui::Key::I) {
             self.save_image(ui.ctx());
@@ -91,6 +91,9 @@ impl App {
             if pressed(ui, key) {
                 self.tool = tool;
             }
+        }
+        if self.tab == Tab::Build && pressed(ui, egui::Key::F) {
+            self.fill_canvas(ui.ctx());
         }
         if pressed(ui, egui::Key::B) {
             self.toggle_panel();

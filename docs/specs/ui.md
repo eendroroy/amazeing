@@ -60,8 +60,8 @@ depend on it: see [UI-T4](#73-touch).
 
 | ID | Rule |
 |---|---|
-| UI-D1 | One top bar across the window, of one height on every tab. Left: **Settings** (◧, pressed while the settings panel shows), **File**, **Edit**, a separator, the maze's name and the Build, Solve, Snake and Mouse tabs as a segmented control. Right, from the edge inward: **More** (⋯: Shortcuts, Language), **Fit**, **View** (pressed while the view's settings show), **Maze code**, then the tool groups (ends, then drawing tools on Build). The name (`Untitled` or the file's) has a place 72 to 180 wide, cut to fit, with a dot while unsaved; hovering it shows it whole, with the full path. |
-| UI-D2 | Where the bar lacks room it folds one step at a time, in this order, until everything fits: the name shortens; the drawing tools fold behind one ▼ button; Maze code moves to More; File and Edit become one **Menu**; Menu, View and Fit become icons, and the name moves into Menu; Start and Goal join the ▼; Fit moves to More; View follows it; the tabs become one button that lists them, and Menu joins More. The step is the same on every tab, so only the tools change from tab to tab. On Snake the food buttons stand in the tools' place ([5.2a](#52a-snake-tab)); on Mouse it is empty. |
+| UI-D1 | One top bar across the window, of one height on every tab. Left: **Settings** (◧, pressed while the settings panel shows), **File**, **Edit**, a separator, the maze's name and the Build, Solve, Snake and Mouse tabs as a segmented control. Right, from the edge inward: **More** (⋯: Shortcuts, Language), **Fit** with a ▼ in one frame (Fit the maze to the window; Fill the canvas, off with its reason where it cannot help), **View** (pressed while the view's settings show), **Maze code**, then the tool groups (ends, then drawing tools on Build). The name (`Untitled` or the file's) has a place 72 to 180 wide, cut to fit, with a dot while unsaved; hovering it shows it whole, with the full path. |
+| UI-D2 | Where the bar lacks room it folds one step at a time, in this order, until everything fits: the name shortens; the drawing tools fold behind one ▼ button; Maze code moves to More; File and Edit become one **Menu**; Menu, View and Fit become icons, and the name moves into Menu; Start and Goal join the ▼; Fit and its list move to More; View follows them; the tabs become one button that lists them, and Menu joins More. The step is the same on every tab, so only the tools change from tab to tab. On Snake the food buttons stand in the tools' place ([5.2a](#52a-snake-tab)); on Mouse it is empty. |
 | UI-D3 | One settings panel at the left, 220 wide to start, scrolling. It shows one page at a time: the open tab's settings, the view's ([5.3](#53-view-settings)) or, while the recorder is on, the video's. **Settings** or `B` closes it, whatever it shows, and opens it at the tab's page. **View** or `V` opens the view's page, and then goes back to the tab's; so does choosing a tab, which leaves a closed panel closed. Dragging its edge resizes or closes it. It is open at first launch, and the app remembers whether it was open, and at the tab's or the view's page. |
 | UI-D4 | From 1600 wide the view's settings have a panel of their own at the right, 240 wide, which **View**, `V` or dragging its edge opens and closes, apart from the one at the left. It starts closed and is remembered. A view page open at the left moves there when the window grows to 1600. |
 | UI-D5 | One bottom bar across the window under every panel, as tall as the top bar whatever it holds: the tab's main buttons, 204 wide together on every tab, playback, the status, then the recorder at the right end, with a hairline between each two. |
@@ -92,7 +92,7 @@ depend on it: see [UI-T4](#73-touch).
 
 | ID | Rule |
 |---|---|
-| UI-M1 | Top bar: **Menu**, the tools and **Fit**, at the height and in the folding order of [UI-D1 and UI-D2](#22-desktop). Menu holds the title, File, Edit, View settings, Shortcuts and Language, and Fit once it folds. |
+| UI-M1 | Top bar: **Menu**, the tools and **Fit**, at the height and in the folding order of [UI-D1 and UI-D2](#22-desktop). Menu holds the title, File, Edit, View settings, Shortcuts and Language, and Fit's list once it folds. |
 | UI-M2 | Folded drawing tools show the one in hand, or the last used, beside a painted ▼ button listing the others in a pop-up. |
 | UI-M3 | Playback row is one line, exactly as tall as a control whatever it holds ([UI-R4](#9-recording)). Icons are painted; the speed slider takes the rest of the width, showing its value only when at least 124 points are left. |
 | UI-M4 | The status has a row of its own, 24 tall; a tap counts from 4 above it to 8 below. |
@@ -325,7 +325,7 @@ Effects, top to bottom:
 | UI-B1 | Playback: Pause/Resume, Back, Step and Reset as icons, then the speed slider with its value (1–20,000 steps per second, logarithmic). A race has only Pause and Reset. |
 | UI-B2 | The recorder: a record dot, which stays put as the rest comes and goes; on phones a video chip while it is on; while recording Stop, Abort and the time. |
 | UI-B3 | Every playback button's tooltip names its key. Disabled ones say why. |
-| UI-B4 | The status says one thing at a time: an error, in the error colour; then, unless the pointer is on a cell, a notice, why a tapped control is off (touch), a run's new message for 8 s, or a new hint for 4 s; otherwise its pieces. |
+| UI-B4 | The status says one thing at a time: an error, in the error colour; then, for 4 s, why `F` did nothing or how to fill the canvas, the latter once per run of the app, when the settings close on a canvas more than 15% empty where **Fill** is on; then, unless the pointer is on a cell, a notice, why a tapped control is off (touch), a run's new message for 8 s, or a new hint for 4 s; otherwise its pieces. |
 | UI-B5 | Once a made maze has both ends, the status shows **difficulty** as level and score, such as `Hard 55`. |
 | UI-B6 | The pieces give way by rank, the least useful first, and a count such as `+4` says how many are left out. The size stays to the last. |
 | UI-B7 | The status is a button. A click, a tap or `Enter` opens a list just above it: what is being said and the hint, whole, then every piece with its name, by maze, run and pointer. It follows a run, its values can be selected and copied, and it scrolls in a window too low for it. `Esc`, a second click or a click elsewhere closes it; that `Esc` does nothing else. |
@@ -353,7 +353,7 @@ tooltip; see UI-W2.) See the plan kept outside the repository.
 |---|---|
 | UI-I1 | Click picks or paints a cell; a click in a gap picks the nearest cell. |
 | UI-I2 | With Start or Goal, a drag pans; with a drawing tool, a drag paints and the right or middle button pans. Strokes sample every 3 points so fast drags leave no gaps. |
-| UI-I3 | Scroll or pinch zooms about the pointer; Fit or `0` fits again and the view follows the window until moved. The zoom shown is 100% when a typical cell is 14.8 points across, for every shape. |
+| UI-I3 | Scroll or pinch zooms about the pointer; Fit or `0` fits again and the view follows the window until moved. **Fill the canvas** or `F` on Build changes the maze's rows and columns instead (FR-GEN-1); on one that fills already it only fits. The zoom shown is 100% when a typical cell is 14.8 points across, for every shape. |
 
 ### 7.2 Keyboard
 
@@ -422,6 +422,7 @@ tool in hand, a theme that came with a link.
 | UI-D1, UI-D2, UI-M1, UI-L4 | `frames/bars.rs`: from 340 to 1600 wide, with a mouse or a finger, in every language, the top bar is one row of one height on every tab, nothing in it overlaps and only the tools change; its parts fold in order; what folds is under **More**; the name moves no tab |
 | UI-L1, UI-M7 | `frames/phone.rs`: a phone gives the maze most of the screen |
 | UI-D3, UI-D4, UI-L5, UI-R1, UI-R3, UI-R5, UI-R6 | `frames/panel.rs`: keys, buttons and tabs open, swap and close the panel; its state is remembered, and older settings files open it; there are two panels from 1600 wide; every page opens from the controls of eleven window sizes; a click beside a panel over the maze only closes it; a run closes it, a recording holds it and a picture leaves it out |
+| UI-I3 (Fill) | `frames/fill.rs`: with the settings hidden, one key or two clicks fill the canvas at five window sizes, for a blank grid and a made maze; hand drawing is asked about; off with its reason elsewhere and while recording; the tip shows once and names a button that is there |
 | UI-M6, UI-R1, UI-R5 | `frames/phone.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
 | UI-T1 | `frames/phone.rs`: a tap picks the cell under it |
 | UI-T2, UI-T3 | `frames/phone.rs`: two fingers pinch without painting; a stroke that becomes a pinch is taken back |

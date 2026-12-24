@@ -52,7 +52,7 @@ everything else is internal.
 | `web/` | The Trunk page; `trunk build --release --cargo-profile web-release` writes `web/dist` |
 
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
-`frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
+`frame.rs` (one frame of the window), `fill.rs` (filling the canvas), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
 presets, themes, new grids), `printing.rs` (the printable sheet window), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
 `race_view.rs`, `bars.rs` (the top bar and how it folds), `bottom.rs` (the bottom bar and what gives way), `status.rs` (the status and its list), `menus.rs` (what the menus hold), `panels.rs` (the forms of the tabs),
 `pages.rs` (which settings show, and where), `play.rs`, `app_icon/` (the icon that follows theme and maze), `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and

@@ -78,6 +78,12 @@ What changed in each version of Amazeing, newest first.
   - The settings for videos are in the panel too, all in view at once. A button beside the record button, such as
     `1080p · 9:16`, opens them.
   - **PNG of the view** leaves out settings that lie over the maze.
+- **Fill the canvas with the settings closed**: press `F` on Build, or the small arrow after **Fit** and then **Fill the
+  canvas**. The maze gets the shape of the space it has, so no empty bands are left beside it.
+  - A maze you made becomes a new one at once. Before, **Fill** left a blank grid, and you had to press **Generate**.
+    Starts and goals you picked stay where they still fit.
+  - If you drew on the maze, the app asks before it goes. **Fill** is off for a maze you opened, so it cannot go by accident.
+  - **Fill** now also works out mazes of several floors, and no longer picks a size that your method or symmetry cannot use.
 - **Easier to use in any window**:
   - In a window too narrow for every drawing tool, the row shows one of them, with an arrow that lists the others.
     **Erase** used to be cut off there.

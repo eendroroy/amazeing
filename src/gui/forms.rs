@@ -25,7 +25,10 @@ pub(super) const MAX_SIDE: usize = 500;
 
 /// The size of a blank grid as it is drawn, laid out as the canvas lays it out.
 fn laid_out(shape: UnitShape, rows: usize, cols: usize) -> egui::Vec2 {
-    let maze = blank_maze(shape, rows, cols, 1.0);
+    drawn(&blank_maze(shape, rows, cols, 1.0))
+}
+
+fn drawn(maze: &Maze) -> egui::Vec2 {
     let ((width, height), _) = Topology::layout(&maze.grid(), 1.0);
     egui::vec2(width as f32, height as f32)
 }
@@ -63,10 +66,27 @@ impl Growth {
         growth
     }
 
+    /// The columns, rounded down, that give `rows` rows a width of `aspect` times the height; 0 if none do.
+    fn cols_for(&self, rows: usize, aspect: f32) -> usize {
+        let bare = self.size(rows, 0);
+        let cols = (aspect * bare.y - bare.x) / (self.per_col.x - aspect * self.per_col.y);
+        cols.max(0.0) as usize
+    }
+
     fn size(&self, rows: usize, cols: usize) -> egui::Vec2 {
         self.base + self.per_col * (cols as f32 - PROBE as f32) + self.per_row * (rows as f32 - PROBE as f32)
     }
 }
+
+/// How much nearer the canvas's proportions another size must be for **Fill** to change a maze: a fortieth.
+const CLEARLY_BETTER: f32 = 0.025;
+
+/// From this many cells on, uneven tiles at the edges hardly change a grid's proportions, so **Fill** lays out fewer sizes.
+const LARGE: f32 = 10_000.0;
+
+/// How many sizes **Fill** tries, and how many of those that the settings allow it compares, for a small maze and a large
+/// one.
+const TRIED: [(usize, usize); 2] = [(400, 12), (40, 4)];
 
 /// Whether **Fill** can lay this shape out to the canvas's proportions.
 pub(super) fn can_fill(shape: UnitShape) -> bool {
@@ -74,9 +94,16 @@ pub(super) fn can_fill(shape: UnitShape) -> bool {
 }
 
 /// Rows and columns that keep about `rows × cols` cells and lay them out in `area`'s proportions,
-/// so that the maze fills the canvas. None for an empty canvas, and for a shape whose outline does
-/// not stretch with its rows and columns, such as a circle.
-pub(super) fn filling(shape: UnitShape, rows: usize, cols: usize, area: egui::Vec2) -> Option<(usize, usize)> {
+/// so that the maze fills the canvas. `whole` gives the rows of the whole grid for the rows asked for, and `lay` its
+/// size as it is drawn, or none if there can be no such grid. None for an empty canvas, and for a shape whose outline
+/// does not stretch with its rows and columns, such as a circle.
+fn filling(
+    shape: UnitShape,
+    (rows, cols): (usize, usize),
+    area: egui::Vec2,
+    whole: impl Fn(usize) -> usize,
+    lay: impl Fn(usize, usize) -> Option<egui::Vec2>,
+) -> Option<(usize, usize)> {
     if area.x < 1.0 || area.y < 1.0 {
         return None;
     }
@@ -87,22 +114,34 @@ pub(super) fn filling(shape: UnitShape, rows: usize, cols: usize, area: egui::Ve
     let score = |rows: usize, cols: usize, size: egui::Vec2| {
         (size.x / size.y / aspect).ln().abs() + 0.25 * ((rows * cols) as f32 / cells).ln().abs()
     };
-    // Every row count, with the column counts nearest the same number of cells, judged by how the
-    // shape grows; the best few are laid out for real, since tiles do not grow quite evenly.
+    // Every row count, with the column counts nearest the same number of cells and those nearest the canvas's
+    // proportions, judged by how the shape grows; the best few are laid out for real, since tiles do not grow quite
+    // evenly.
     let mut guesses: Vec<(f32, usize, usize)> = (1..=MAX_SIDE)
         .flat_map(|rows| {
-            let near = (cells / rows as f32).round() as usize;
-            (near.saturating_sub(1).max(1)..=(near + 1).min(MAX_SIDE)).map(move |cols| (rows, cols))
+            let kept = (cells / rows as f32).round() as usize;
+            let shaped = growth.cols_for(whole(rows), aspect);
+            let kept = kept.saturating_sub(1).max(1)..=(kept + 1).min(MAX_SIDE);
+            let new = {
+                let kept = kept.clone();
+                move |cols: &usize| (1..=MAX_SIDE).contains(cols) && !kept.contains(cols)
+            };
+            let shaped = (shaped..=shaped + 1).filter(new);
+            kept.chain(shaped).map(move |cols| (rows, cols))
         })
-        .map(|(rows, cols)| (score(rows, cols, growth.size(rows, cols)), rows, cols))
+        .map(|(rows, cols)| (score(rows, cols, growth.size(whole(rows), cols)), rows, cols))
         .collect();
     guesses.sort_by(|a, b| a.0.total_cmp(&b.0));
-    guesses
+    let (tried, compared) = TRIED[usize::from(cells > LARGE)];
+    let best = guesses
         .into_iter()
-        .take(6)
-        .map(|(_, rows, cols)| (score(rows, cols, laid_out(shape, rows, cols)), rows, cols))
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, rows, cols)| (rows, cols))
+        .take(tried)
+        .filter_map(|(_, rows, cols)| Some((score(rows, cols, lay(rows, cols)?), rows, cols)))
+        .take(compared)
+        .min_by(|a, b| a.0.total_cmp(&b.0))?;
+    // The size asked about stays unless another is clearly better, so that filling twice changes nothing more.
+    let stays = lay(rows, cols).is_some_and(|size| score(rows, cols, size) < best.0 + CLEARLY_BETTER);
+    Some(if stays { (rows, cols) } else { (best.1, best.2) })
 }
 
 pub(super) const MAX_ALTERNATES: u8 = 10;
@@ -253,8 +292,28 @@ impl CreateForm {
         }
     }
 
-    /// The shape and size pickers. `area` is the size of the canvas, which **Fill** matches.
-    pub(super) fn shape_ui(&mut self, ui: &mut egui::Ui, area: egui::Vec2) {
+    /// The size nearest `size` that fills a canvas of `area` with the grid these settings ask for: with its wrap and all
+    /// its floors, and one that its symmetry and method can take.
+    pub(super) fn filling(&self, size: (usize, usize), area: egui::Vec2) -> Option<(usize, usize)> {
+        let (shape, wrap, floors) = (self.shape, self.wrap_here(), self.floors_here());
+        let grid = |rows, cols| stacked_blank(shape, rows, cols, wrap, floors, 1.0).ok();
+        let takes = |maze: &Maze| self.generator.refusal(maze, 1).is_none();
+        // A method that refuses the shape itself does not get to choose the size.
+        let choosy = grid(self.rows, self.cols).is_some_and(|maze| takes(&maze));
+        let whole = |rows| match floors {
+            1 => rows,
+            _ => crate::maze::floors::stacked_rows(shape, rows, floors),
+        };
+        filling(shape, size, area, whole, |rows, cols| {
+            if self.symmetry_here().size_refusal(shape, rows, cols).is_some() {
+                return None;
+            }
+            grid(rows, cols).filter(|maze| !choosy || takes(maze)).map(|maze| drawn(&maze))
+        })
+    }
+
+    /// The shape and size pickers, with why **Fill** is off, if it is. Returns whether it was pressed.
+    pub(super) fn shape_ui(&mut self, ui: &mut egui::Ui, fill_refusal: Option<&'static str>) -> bool {
         pickers::shape(ui, &mut self.shape);
         if let UnitShape::Voronoi(seed) = &mut self.shape {
             ui.horizontal(|ui| {
@@ -262,25 +321,20 @@ impl CreateForm {
                 ui.label(text::layout_seed());
             });
         }
-        ui.horizontal(|ui| {
+        let fill = ui.horizontal(|ui| {
             ui.add(egui::DragValue::new(&mut self.rows).digits().range(1..=MAX_SIDE));
             ui.label("×");
             ui.add(egui::DragValue::new(&mut self.cols).digits().range(1..=MAX_SIDE));
             ui.label(text::size()).on_hover_text(text::size_hint());
-            let fill = ui.add_enabled(can_fill(self.shape) && area.min_elem() >= 1.0, egui::Button::new(text::fill()));
-            let fill = fill
+            ui.add_enabled(fill_refusal.is_none(), egui::Button::new(text::fill()))
                 .on_hover_text(text::fill_hint())
-                .on_disabled_reason(text::fill_keeps_outline());
-            // Laying out the candidates takes a moment, so only when asked.
-            if fill.clicked()
-                && let Some((rows, cols)) = filling(self.shape, self.rows, self.cols, area)
-            {
-                (self.rows, self.cols) = (rows, cols);
-            }
+                .on_disabled_reason(fill_refusal.unwrap_or_default())
+                .clicked()
         });
         self.wrap_ui(ui);
         self.floors_ui(ui);
         self.symmetry_ui(ui);
+        fill.inner
     }
 
     /// How the halves of new mazes match, for the grids that can.
@@ -856,14 +910,15 @@ mod tests {
     #[test]
     fn fill_keeps_the_cells_and_takes_the_canvas_proportions() {
         let wide = egui::vec2(1200.0, 600.0);
-        let (rows, cols) = filling(UnitShape::Square, 30, 30, wide).unwrap();
+        let form = |shape| CreateForm { shape, ..CreateForm::default() };
+        let (rows, cols) = form(UnitShape::Square).filling((30, 30), wide).unwrap();
         assert!((rows * cols).abs_diff(900) < 60, "{rows} × {cols}");
         assert!((cols as f32 / rows as f32 - 2.0).abs() < 0.2, "{rows} × {cols}");
 
         // Every shape that stretches, drawn as the canvas draws it.
         for area in [wide, egui::vec2(1000.0, 700.0), egui::vec2(400.0, 800.0)] {
             for shape in UnitShape::ALL.into_iter().filter(|&shape| can_fill(shape)) {
-                let (rows, cols) = filling(shape, 41, 61, area).unwrap();
+                let (rows, cols) = form(shape).filling((41, 61), area).unwrap();
                 let size = laid_out(shape, rows, cols);
                 let off = size.x / size.y / (area.x / area.y);
                 assert!((off - 1.0).abs() < 0.08, "{shape}: {rows} × {cols} is {off:.2} of the canvas's shape");
@@ -871,8 +926,77 @@ mod tests {
                 assert!((kept - 1.0).abs() < 0.3, "{shape}: {rows} × {cols} keeps {kept:.2} of the cells");
             }
         }
-        assert_eq!(filling(UnitShape::Circular, 10, 10, wide), None, "a circle keeps its outline");
-        assert_eq!(filling(UnitShape::Square, 10, 10, egui::Vec2::ZERO), None);
+        assert_eq!(form(UnitShape::Circular).filling((10, 10), wide), None, "a circle keeps its outline");
+        assert_eq!(form(UnitShape::Square).filling((10, 10), egui::Vec2::ZERO), None);
+    }
+
+    #[test]
+    fn filling_twice_changes_nothing_more() {
+        std::thread::scope(|scope| {
+            for shape in UnitShape::ALL.into_iter().filter(|&shape| can_fill(shape)) {
+                scope.spawn(move || {
+                    let form = CreateForm { shape, ..CreateForm::default() };
+                    for area in [(1200.0, 734.0), (390.0, 700.0), (1600.0, 500.0)] {
+                        for asked in [(8, 8), (20, 20), (30, 30), (12, 70)] {
+                            let filled = form.filling(asked, area.into()).unwrap();
+                            assert_eq!(
+                                form.filling(filled, area.into()),
+                                Some(filled),
+                                "{shape}: {asked:?} in {area:?}"
+                            );
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn fill_counts_floors_and_wraps_and_only_takes_sizes_the_settings_allow() {
+        let area = egui::vec2(1000.0, 700.0);
+        let off = |form: &CreateForm, (rows, cols): (usize, usize)| {
+            let form = CreateForm { rows, cols, ..form.clone() };
+            let (blank, _) = form.blank().unwrap_or_else(|error| panic!("{form:?}: {error}"));
+            let size = drawn(&blank);
+            size.x / size.y / (area.x / area.y) - 1.0
+        };
+        for (shape, floors, wrap) in [
+            (UnitShape::Square, 4, Wrap::None),
+            (UnitShape::Hexagon, 3, Wrap::None),
+            (UnitShape::Hexagon, 1, Wrap::Both),
+            (UnitShape::Triangle, 1, Wrap::Horizontal),
+        ] {
+            let form = CreateForm {
+                shape,
+                floors,
+                wrap,
+                ..CreateForm::default()
+            };
+            let size = form.filling((20, 20), area).unwrap();
+            assert!(off(&form, size).abs() < 0.1, "{shape}, {floors} floors, {wrap:?}: {size:?}");
+        }
+        for symmetry in [Symmetry::Mirrored, Symmetry::HalfTurn] {
+            for shape in UnitShape::ALL.into_iter().filter(|&shape| can_fill(shape)) {
+                let form = CreateForm {
+                    shape,
+                    symmetry,
+                    ..CreateForm::default()
+                };
+                let (rows, cols) = form.filling((21, 21), area).unwrap_or_else(|| panic!("{shape}, {symmetry:?}"));
+                assert_eq!(form.symmetry_here().size_refusal(shape, rows, cols), None, "{shape}: {rows} × {cols}");
+            }
+        }
+        // This method needs 14 rows and 18 columns: the smallest that fill a very wide canvas.
+        let labyrinth = CreateForm {
+            shape: UnitShape::Square,
+            generator: GeneratorKind::Classical,
+            rows: 14,
+            cols: 18,
+            ..CreateForm::default()
+        };
+        let wide = egui::vec2(1600.0, 250.0);
+        let (rows, cols) = labyrinth.filling((14, 18), wide).unwrap();
+        assert!(rows == 14 && (80..100).contains(&cols), "{rows} × {cols}");
     }
 
     #[test]

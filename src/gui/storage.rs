@@ -347,7 +347,7 @@ impl App {
             rows = ((rows as f32 * shrink).round() as usize).max(2);
             cols = ((cols as f32 * shrink).round() as usize).max(2);
         }
-        if let Some(size) = forms::filling(self.forms.create.shape, rows, cols, area)
+        if let Some(size) = self.forms.create.filling((rows, cols), area)
             && size != (self.forms.create.rows, self.forms.create.cols)
         {
             (self.forms.create.rows, self.forms.create.cols) = size;

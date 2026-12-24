@@ -246,6 +246,11 @@ impl App {
     /// app chose are chosen again.
     fn new_grid_with_picks(&mut self) -> bool {
         let (starts, goal) = self.own_picks();
+        self.new_grid_from(starts, goal)
+    }
+
+    /// Shows a blank grid with these ends picked, where it has their cells.
+    pub(super) fn new_grid_from(&mut self, starts: Vec<Node>, goal: Option<Node>) -> bool {
         if !self.new_grid() {
             return false;
         }
@@ -342,8 +347,7 @@ impl App {
             .as_ref()
             .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         let maze = session.map(|s| (s.canvas.maze(), s.selection().sources.len()));
-        let area = self.snapshot.area.size();
-        let msgs = build_view(ui, &self.forms.create, locked, area, maze);
+        let msgs = build_view(ui, &self.forms.create, locked, self.fill_refusal(), maze);
         ui.add_space(GROUP_GAP);
         if locked {
             ui.weak(text::locked());
@@ -366,6 +370,7 @@ impl App {
                 self.request_unless_replaceable(ctx, Discard::Resize);
             }
             BuildThen::Resize => {}
+            BuildThen::Fill => self.fill_canvas(ctx),
             BuildThen::Generate { watch } => self.request_unless_replaceable(ctx, Discard::Generate(watch)),
         }
     }
@@ -682,6 +687,8 @@ fn code_of(create: &CreateForm, session: &Session) -> Option<String> {
 pub(super) enum BuildMsg {
     /// The maze settings, as edited.
     Form(super::forms::CreateForm),
+    /// Rows and columns that fill the canvas.
+    Fill,
     Generate {
         watch: bool,
     },
@@ -693,6 +700,7 @@ pub(super) enum BuildThen {
     Nothing,
     /// The shape or size changed: a new grid shows.
     Resize,
+    Fill,
     Generate {
         watch: bool,
     },
@@ -708,6 +716,7 @@ impl super::Forms {
                 self.create = form;
                 if resized { BuildThen::Resize } else { BuildThen::Nothing }
             }
+            BuildMsg::Fill => BuildThen::Fill,
             BuildMsg::Generate { watch } => BuildThen::Generate { watch },
         }
     }
@@ -718,13 +727,14 @@ fn build_view(
     ui: &mut egui::Ui,
     form: &super::forms::CreateForm,
     locked: bool,
-    area: egui::Vec2,
+    fill_refusal: Option<&'static str>,
     maze: Option<(&crate::maze::Maze, usize)>,
 ) -> Vec<BuildMsg> {
     let mut create = form.clone();
+    let mut fill = false;
     let drawn = ui.add_enabled_ui(!locked, |ui| {
         look::heading(ui, text::maze());
-        create.shape_ui(ui, area);
+        fill = create.shape_ui(ui, fill_refusal);
         ui.add_space(GROUP_GAP);
         look::heading(ui, text::group_method());
         pickers::generator(ui, &mut create.generator, maze);
@@ -753,7 +763,8 @@ fn build_view(
         ui.interact(drawn.response.rect, egui::Id::unique("build locked"), egui::Sense::hover())
             .on_hover_text(text::locked());
     }
-    if create == *form { vec![] } else { vec![BuildMsg::Form(create)] }
+    let edited = (create != *form).then_some(BuildMsg::Form(create));
+    edited.into_iter().chain(fill.then_some(BuildMsg::Fill)).collect()
 }
 
 /// Something the user does on Solve, sent to [`App::solve_update`].

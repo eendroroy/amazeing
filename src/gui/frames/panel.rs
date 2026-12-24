@@ -5,13 +5,13 @@ use super::bottom::{State, opened, stage};
 use super::*;
 
 /// Presses a key alone and lets a panel slide open or shut.
-fn press(window: &mut Window_, app: &mut App, key: egui::Key) {
+pub(super) fn press(window: &mut Window_, app: &mut App, key: egui::Key) {
     window.press(app, key, egui::Modifiers::NONE);
     window.settle(app, 8);
 }
 
 /// The middle of the control with this name.
-fn find(window: &mut Window_, app: &mut App, name: &str) -> Option<egui::Pos2> {
+pub(super) fn find(window: &mut Window_, app: &mut App, name: &str) -> Option<egui::Pos2> {
     let update = window.spoken(app);
     let controls = controls(&window.ctx, &update, ..);
     let control = controls.iter().find(|(_, own)| own == name)?;
@@ -19,14 +19,14 @@ fn find(window: &mut Window_, app: &mut App, name: &str) -> Option<egui::Pos2> {
 }
 
 /// Clicks the control with this name and lets a panel slide open or shut.
-fn click(window: &mut Window_, app: &mut App, name: &str) {
+pub(super) fn click(window: &mut Window_, app: &mut App, name: &str) {
     let at = find(window, app, name).unwrap_or_else(|| panic!("no {name} in {:?}", window.size));
     window.click(app, at, egui::Modifiers::NONE);
     window.settle(app, 8);
 }
 
 /// Whether this text is drawn.
-fn shows(window: &mut Window_, app: &mut App, name: &str) -> bool {
+pub(super) fn shows(window: &mut Window_, app: &mut App, name: &str) -> bool {
     window.texts(app).iter().any(|(text, ..)| text == name)
 }
 

@@ -54,6 +54,7 @@ impl App {
 
         self.finish_bottom_bar(ui, &later, pointed.hovered);
         self.fill_start_grid(ui.ctx());
+        self.tell_of_fill(ui.ctx());
         self.request_frames(ui.ctx(), &view);
     }
 

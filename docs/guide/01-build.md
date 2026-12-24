@@ -14,7 +14,7 @@ A seed repeats the random choices for the same inputs and implementation. Record
 
 ## Choose a shape
 
-Start with the [illustrated shape catalog](../reference/shapes.md#the-shapes). Use the identifier under each picture with `--shape`. **Size** is rows × columns. **Fill** adjusts proportions to the canvas while keeping roughly the same cell count.
+Start with the [illustrated shape catalog](../reference/shapes.md#the-shapes). Use the identifier under each picture with `--shape`. **Size** is rows × columns. **Fill** adjusts proportions to the canvas while keeping roughly the same cell count; `F` does the same with the settings closed.
 
 - Compare `square`, `triangle` and `hexagon` with DFS. Count the choices a walker can make at a fully open cell.
 - Try `brick` and `basketweave` for interlocking patterns. Use the separate **Weave** setting on a supported grid to add tunnels.
