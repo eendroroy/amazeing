@@ -7,6 +7,9 @@ what is happening.
 
 - The trail lingers, the frontier's doors stand out from the cells already visited, and the beacon marks the ends
   from across the room.
+- When a watched search passes a branch, then **Frontier** shows a door there, notched towards the way still open.
+- When a watched build carves a cell, then **Cell transitions** brings its colour in from the side it came from.
+- In every theme, dimmed walls and passages can be told apart, and the newest cells from both.
 - **Cell transitions** lets me follow each colour change during a watched build, solve or race.
   Fades shorten as I increase steps per second and lengthen as I slow down.
   A new change starts from the colour on screen. Fades finish while paused and never hold up the algorithm.

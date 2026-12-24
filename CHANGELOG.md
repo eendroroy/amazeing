@@ -23,6 +23,8 @@ What changed in each version of Amazeing, newest first.
 - **Mazes that keep changing**: in **Play** and **Snake**, tick **Keep changing** and passages open and close as you
   go. There is always one way through, and your own maze comes back when you stop. It works on flat square mazes laid
   out in rooms, such as those made with Wilson.
+- **Reveal on Mouse**: turn on **View ▸ Effects ▸ Reveal** and each wall lights up as the mouse first sees it, and
+  each opening at its two sides, so you can follow what it learns.
 - **Origin shift**, a new method on Build that mixes a simple maze by moving one passage at a time. Use **Watch** to see
   it happen.
 
@@ -36,6 +38,18 @@ What changed in each version of Amazeing, newest first.
   other, and in the single-colour themes a search stands out more from the cells it has finished. Each theme keeps
   its look, and app icons and pictures match. A colour scheme of your own stays as it is; only the snake and food
   colours it leaves out change.
+- **Effects that tell you more**:
+  - On Snake, **Ripple** starts from the piece of food the snake is going for.
+  - In a watched build, **Cell transitions** bring the colour into a cell from the side it is carved from.
+  - When a solve ends with **Ripple** and **Flow** both on, the burst from the goal runs first and the band follows.
+    A recorded video ends a second later to show both.
+  - **Frontier** also marks the branches along the path being searched, and a notch in each door points at the way still
+    open.
+  - **Beacon** draws the start's glow close in and the goal's further out, so you can tell them apart.
+  - **Backtrack** keeps some of a dead end's own colour. **Trail** and **Pop** calm down on fast runs. **Torch**,
+    **Ripple** and **Flow** have a clearer shape.
+- **Smoother large mazes**: on a very large maze, effects take about a third less work with everything on, and about
+  half with many single effects.
 - **Pictures from the command line**: `amazeing theme-preview`, `shape-preview` and `maze-preview` now save into
   folders under `docs/assets/` unless you choose a place. To keep using your old folder, name it with `--output`.
   The files are smaller and look the same.
@@ -43,6 +57,13 @@ What changed in each version of Amazeing, newest first.
   `cargo colours` now chooses a theme's colours together, from what `assets/rule/theme-input.toml` says it should look
   like, and `--check` tells whether the theme files are up to date. Tests now hold every theme to more colour rules, and
   check that the snake, the mouse and the food stand out in drawn frames.
+
+### Fixed
+
+- With **Torch** and **Reveal** both on, walls and passages not reached yet can be told apart in every theme.
+- On light themes, the newest cells of a search no longer fade into the walls around them.
+- The burst from the goal shows after a run you paused.
+- While solvers race, **Flow** is greyed out like **Frontier**, since a race draws neither.
 
 ## 0.16.0
 

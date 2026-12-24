@@ -42,6 +42,7 @@ The app changes a temporary copy. Press **C** again to freeze the current layout
 4. Press **Start**. Follow **Food**, **Eaten**, **Steps** and **Length**. A piece marked out of reach may lie in a disconnected region. Try clearing the food and pressing **F**.
 5. For continuous feeding, enable **Keep dropping food**. Set **Seconds** between drops from 0.5 to 30 and **Up to** for the number waiting at once.
 6. **Stop** ends new drops and lets the snake eat what remains. **Esc** clears food. When recording, allow the final route to finish.
+7. With several pieces waiting, turn on **View → Effects → Ripple**. Each ring starts from the piece the snake is going for.
 
 Try three food pieces at different branch tips. Add a fourth near the snake and watch which target becomes next.
 
@@ -62,6 +63,7 @@ Open **Mouse**. Use **New** with a room count per side to create a contest maze,
 3. Choose **Start**. Follow **Exploring**, **Going back** and **Speed run**. The mouse learns the maze, returns to the start and runs its best known route.
 4. Compare rooms visited and turns across explorers on the same map. Use **Space** to pause, **.** or **,** to step and **R** to reset. **Stop** ends the run at its current position.
 5. Choose **Text**, or press **T**, to watch the same run on the characters of the map file. **Maze** brings the drawing back.
+6. Turn on **View → Effects → Reveal** to see what the mouse learns at each step. A wall lights up as it is first seen, an opening at its two sides.
 
 The contest checklist tests whether every room is reachable, the start has three walls, the goal has one entrance, its 2 × 2 rooms are open inside, each outside post touches a wall and following a wall fails to reach the goal. A map can load without passing every check.
 

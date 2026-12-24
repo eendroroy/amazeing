@@ -294,11 +294,11 @@ Effects, top to bottom:
 3. **Strength** slider (0.5–2.0), disabled in None. For Cell transitions it scales the fade time set by playback speed.
 4. One grid, two per row: a tri-state **All**, then the effects the tab lists. Solve: Torch, Ripple, Trail,
    Cell transitions, Pop, Reveal, Flow, Frontier, Backtrack, Beacon (six rows). Build: Torch, Ripple, Trail,
-   Cell transitions, Pop, Flow, Backtrack (four rows). Snake and Mouse: Torch, Ripple, Trail (two rows). A disabled toggle's tooltip says why.
+   Cell transitions, Pop, Flow, Backtrack (four rows). Snake: Torch, Ripple, Trail (two rows). Mouse: Torch, Ripple, Trail, Reveal (three rows). A disabled toggle's tooltip says why.
 
 | ID | Rule |
 |---|---|
-| UI-E1 | Every effect control the tab lists shows; the mode only enables or disables it. A disabled control is off. The Build tab omits Reveal, Frontier and Beacon, which keep their state. |
+| UI-E1 | Every effect control the tab lists shows; the mode only enables or disables it. A disabled control is off. The Build tab omits Reveal, Frontier and Beacon, which keep their state. While race lanes show, Frontier and Flow are greyed out. Mouse's Reveal is a setting of its own. |
 | UI-E2 | None disables all. Calm enables Torch, Trail, Cell transitions, Reveal, Frontier, Backtrack and Beacon (held still) and turns them on. All enables every control and turns each on. Custom enables every control and keeps it as it was. |
 | UI-E3 | Changing any effect control by hand in None, Calm or All switches to Custom, keeping the controls as they are. Strength does not. |
 | UI-E4 | **All**, first in the grid, switches only the enabled ones the tab lists; its tick and dash count only those; it is disabled when none are. |
@@ -373,7 +373,7 @@ there `T` switches between **Maze** and **Text**.
 |---|---|
 | Running | Pause enabled; Step and Back disabled; settings overlay folds on start (phones). On Build, a watched build disables the form, **Generate**, presets and the drawing tools, and the hint row reads "Locked while the build is watched: press Reset or let it finish". |
 | Paused | Build stays locked as when running. Step and Back enabled (only here, in every mode, Snake and Mouse included); the run and trail hold. Ripples, Pop and fades finish; for 12 s the newest cell keeps pulsing (a ripple and a pop every 1 s, the torch breathing), then settles; Flow and Beacon go on. Frames stop once nothing moves. |
-| Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows. |
+| Finished | Effects fade over 1 s; a build's colours cross-fade to the maze's; Flow runs start to goal at the run's speed while the route shows, after Ripple's burst from the goal. |
 | Recorder armed | Border dim; chip shows (phones); video settings at the side panel's foot (Desktop). |
 | Lead-in | `Starting in N`; Pause and Step disabled; run held. |
 | Recording | Border solid, dot pulsing; Stop, Abort and `REC m:ss` shown; Fit, View, panel resize, the settings overlay and the video page locked. Phone row keeps 36 tall and drops Back, Step, Reset and speed. |

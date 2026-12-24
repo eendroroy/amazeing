@@ -63,7 +63,7 @@ itself; `walker.rs` answers for whichever is shown, so that playback, keys, ligh
   (`paint`: a scene's layers, in order), `run.rs` (what the effects remember of a run: clocks, pulses, cell fades,
   flow; no egui drawing), `run_state.rs` (the canvas's side of it), `show.rs` (a frame: input, pan, zoom, swipes, strokes),
   `snake.rs`, `mouse.rs`, `rim.rs` (the line that keeps the snake, mouse and food clear of any ground, and how much detail their
-  size has room for), `letters.rs` (the text of a map in place of walls), `portrait.rs` (the snake, mouse and food as SVG, for
+  size has room for), `sides.rs` (the walls and openings a mouse has just learned), `letters.rs` (the text of a map in place of walls), `portrait.rs` (the snake, mouse and food as SVG, for
   the theme pictures), `pins.rs`, `paint.rs` (colours and mesh pieces), `bench.rs` (frames without a window, for the
   benchmarks), `sight.rs` (frames as pixels, for `src/gui/sight.rs`) and `tests.rs`.
 - `session/`: `mod.rs` (state and queries), `build.rs`, `solve.rs`, `run.rs` (a watched run over time), `edit.rs`
@@ -137,6 +137,13 @@ cargo cov                      # lines must stay at 90% or more
   `cargo test --lib sight_report -- --ignored --nocapture` covers every theme and writes `target/sight/`; pick others
   with `SIGHT_DIR`, `SIGHT_THEMES`, `SIGHT_CELLS` (cell widths in pixels), `SIGHT_DENSITY` (pixels in a point) and `SIGHT_SCHEMES` (a folder of theme files to
   use in place of the built-in ones). `palette_report` compares the colours alone.
+
+- `src/gui/scenes.rs` plays fixed moments of Build, Solve, Snake and Mouse without a window, to compare effects before and
+  after a change. `cargo test --lib scene_report -- --ignored` saves strips of frames in `target/scenes/`; its first
+  lines list the variables that pick looks, themes and cell widths. `effect_cost_report`, with `--nocapture`, prints
+  the median and 95th percentile time of a frame with each effect, and what it looked at (`src/gui/work.rs` counts).
+  An effect that changes other cells than before must tell `Scene::changed` in `canvas/scene.rs`;
+  `only_the_cells_that_change_are_drawn_and_none_is_left_out` fails otherwise.
 
 ### Coverage
 

@@ -13,6 +13,8 @@ how ways of exploring compare.
 - When I pick another way to explore, then a new mouse waits on the start, and after its run I can compare its route with
   the shortest there is.
 - When I look for the mouse, then I find it at once on any ground, in any theme and at any zoom, and see which way it looks.
+- Given **Reveal** is on, when the mouse first sees a wall or an opening, then that side lights up for a moment and
+  nothing it has not seen does.
 - When I explore by following a wall in a contest maze, then the mouse tells me it goes in circles.
 - When I pause, then **Back** and **Step** move it one step, and what it knows goes back with it.
 - When I pick a size and press **New**, then I get a new contest maze that keeps every contest rule.

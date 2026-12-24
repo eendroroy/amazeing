@@ -266,7 +266,7 @@ number of steps, and the table then shows the finishing place. `Space` pauses an
 `a-star` twice and give one `dijkstra` and the other `landmarks`. Such solvers are named with their heuristic, as in
 **A Star (Landmarks)**. They share the weight. With **Show landmarks getting ready** ticked, a lane using `landmarks` first shows its landmarks getting ready, and
 the other lanes wait for it, so the race stays even. Each lane has its own light around its solver's newest cell, with the
-chosen effects except **Frontier**, which would cost every lane its own search each frame.
+chosen effects except **Frontier** and **Flow**, which are greyed out while lanes show and keep their state.
 
 **Overlay**, under the results table, lays one compared solver's visited cells over the chosen solver's on a single
 maze, in place of the lanes: cells only the chosen solver reached take the theme's trail colour, cells only the other
@@ -329,7 +329,7 @@ The snake glides from cell to cell as one rounded body, widest at the head and t
 where it goes; Step and Back move it a whole cell at once, and it jumps rather than glides across a wrapped edge or a
 shortcut. Food is drawn as round, shiny pieces. Every theme gives the snake three colours: the head
 has its own, and behind it the body fades from the body colour to the tail colour at its tip. Food has a colour of
-its own too, and open ground is a little dimmer here. Effects follow the head; Cell transitions, Pop, Flow and the heatmap are not offered on this tab.
+its own too, and open ground is a little dimmer here. **Torch** and **Trail** follow the head, and **Ripple** starts from the food it is going for; the other [effects](#display-and-presets) and the heatmap are not offered on this tab.
 
 ## Mouse
 
@@ -385,7 +385,11 @@ A map opened while on Mouse stays there; other mazes open on Solve.
 - **Start** sets the mouse going, and once it has ended starts it over; **Stop** ends the run where it is. The speed
   slider sets its steps a second (20 at first); a move to the next room and a quarter turn are a step each. Pause
   (`Space`), **Back** (`,`), **Step** (`.`) and **Reset** (`R`) work as on Snake. Leaving the tab pauses it.
-- Three [effects](#display-and-presets) go with the mouse: **Torch**, **Ripple** and **Trail**. **View** lists only these here.
+- Four [effects](#display-and-presets) go with the mouse: **Torch**, **Ripple**, **Trail** and **Reveal**. **View** lists only these here.
+  **Reveal** lights each wall as the mouse first sees it, with a stroke across the way, and each opening with a stroke at
+  either side. The strokes fade within eight steps, or 0.4 to 1.2 seconds. Step or Back shows only what that step teaches.
+  This Reveal is apart from the one on Solve: the app remembers it, presets leave it alone, **All** and **Calm** picked on
+  this tab switch it on, and **None** hides it.
 - With [Record](#record-videos) on, Start begins the video, which ends after the speed run, or where the mouse gives up.
 
 ## Animations
@@ -511,11 +515,12 @@ The view panel holds these, in sections:
   once, with a dash while only some are on. The Build tab lists only the seven a build shows, leaving out **Reveal**,
   **Frontier** and **Beacon**, which keep their state for the Solve tab and are never drawn while building; a disabled one says why when pointed at. A preset opens in Calm if it was
   saved in Calm, None with nothing on, All with everything on, and Custom otherwise. Around the newest cell:
-  - **Torch:** fades the cells away from it toward the background.
+  - **Torch:** fades the cells away from it toward the background. The light is even around the cell and falls off gently further out.
   - **Ripple:** each newly carved or visited cell starts a soft ring of light and shade that spreads slowly for 3
-    seconds and nudges cells slightly aside; on Snake the rings start from the food the snake can reach, in turn, not
-    from its head, and on Mouse from the rooms the mouse comes to;
-    with more than 20,000 cells in reach the ring only shades. The ring tints toward the accent halfway to white, and at
+    seconds and nudges cells slightly aside; on Snake a ring starts from the food the snake is going for as it takes a
+    step, and on Mouse from the rooms the mouse comes to. Small cells stay in place, and
+    with more than 20,000 cells in reach the ring only shades. The ring tints toward the accent halfway to white, or the
+    accent itself on a light theme, and at
     most one starts every second, a slow pulse well under three brightenings a second. When a watched solve reaches the goal, a burst
     runs from the goal back along the route.
 
@@ -528,25 +533,30 @@ The view panel holds these, in sections:
     **Trail**, **Reveal** and **Backtrack** blend with the cell colour. If the cell changes again,
     the next fade starts from the colour you see. Pausing lets fades finish.
     **Step** and **Back** fade in either direction. Switching the effect off shows the current colours immediately.
-  - **Trail:** newly reached cells keep a bright glow that stays strong for a while and then fades within two seconds. It
-    is the accent halfway to white; on Snake the colour of the snake's body, and on Mouse that of the mouse's tail.
+    On a watched build, the colour comes into a new cell from the side it is carved from, except in **Calm**, across a
+    joined edge and where cells are too small to tell.
+  - **Trail:** newly reached cells keep a bright glow that stays strong for a while and then fades within two seconds, sooner on a run of more than 40 steps a second. It
+    is the accent halfway to white, or the accent itself on a light theme; on Snake the colour of the snake's body, and on Mouse that of the mouse's tail.
   - **Pop:** newly carved or visited cells grow from smaller to full size over 0.6 seconds, overshooting a little
-    before they settle.
-  - **Reveal:** cells the run has not reached yet sit dimmed toward the background, until the run ends.
-  - **Flow:** a bright band, six cells long, travels along the found route from start to goal at the run's speed
+    before they settle. Above 25 steps a second they grow less.
+  - **Reveal:** cells the run has not reached yet sit dimmed toward the background, until the run ends. Together with the
+    torch they dim only so far that walls and passages can still be told apart. On Mouse it shows
+    [what the mouse has just learned](#mouse) instead.
+  - **Flow:** a bright band, with a bright front and a longer, quieter tail, travels along the found route from start to goal at the run's speed
     (steps per second, so moving the speed slider changes its pace smoothly), and starts again at the start after a
-    band-long gap. It runs for as long as the route shows, and a pass always takes at least a third of a second, so
+    band-long gap. The band is three to ten cells long, shorter on a short route. With **Ripple** on, it sets off once the
+    burst from the goal has passed. It runs for as long as the route shows, and a pass always takes at least a third of a second, so
     no cell lights more than three times a second. After a watched build, one wave floods the new maze outward from the
     start, by distance through its passages, while the cells settle.
-  - **Frontier:** the open doors a solve left behind: cells it is done with, not those it is visiting now, that still
+  - **Frontier:** the open doors a solve left behind: cells it has gone past, those on the way to its newest cell included, that still
     have open ground beside them it has not reached. Each shows a door, a smaller copy of the cell drawn lighter (on
     a dark cell) or darker (on a light one), framed by a ring of the cell's own colour, so it stands out from the
-    visited cells around it on any theme. Doors breathe slowly (twice every four seconds), hold still in Calm, and
+    visited cells around it on any theme. Where cells are large enough, a notch in the ring points at each way still open. Doors breathe slowly (twice every four seconds), hold still in Calm, and
     show over the trail. A breadth-first search leaves few; a depth-first one lights every side branch it passed. A
     generation has no frontier to show, so it is left out while generating.
-  - **Backtrack:** cells the run steps back past turn a muted grey, so dead ends stand out from the live branch.
+  - **Backtrack:** cells the run steps back past sink to a muted, greyer shade of their own colour, so dead ends stand out from the live branch.
   - **Beacon:** a halo in the accent on the open cells around the start and the goal, never over them, so the ends
-    are found at a glance: full on the cells beside an end, half on the ring beyond. It breathes slowly (twice every
+    are found at a glance: around the start strongest on the cells beside it, around the goal on the ring beyond. It breathes slowly (twice every
     four seconds) without dimming below three quarters of its brightest, and holds still in Calm.
 
   Pausing holds the run: the maze, the torch and the trail stand still, and **Step** moves the trail on by one step.

@@ -27,16 +27,16 @@ Try BFS and DFS with the same endpoints. Order should reflect each search's choi
 
 Use **View → Effects** before **Watch**. The active tab determines which switches appear. **None** disables effects. **Calm** leaves out Ripple, Pop and Flow. **All** enables the set. Use **Custom** to pick individual effects. A static solver comparison does not animate the search.
 
-- **Torch** keeps the newest cell bright and dims distant cells. Useful for following one active tip.
-- **Reveal** dims unreached cells until the run reaches them or ends. Combine with Torch to emphasize the explored region.
-- **Trail** leaves a fading accent on newly reached cells. It shows where the search just came from.
-- **Cell transitions** fades a cell into its new colour. At strength 1 and 100 steps per second the fade lasts 150 ms. A 16-fold speed increase halves the duration, within base limits of 50–400 ms. Strength scales the result.
-- **Ripple** emits a travelling ring of light and gently displaces cells. A successful watched solve sends a burst back down the route.
+- **Torch** keeps the cells around the newest one bright and dims distant cells. Useful for following one active tip.
+- **Reveal** dims unreached cells until the run reaches them or ends. Combine with Torch to emphasize the explored region. On Mouse it lights each wall and opening as the mouse first sees it.
+- **Trail** leaves a fading accent on newly reached cells. It shows where the search just came from, and gets shorter as the search speeds up.
+- **Cell transitions** fades a cell into its new colour. At strength 1 and 100 steps per second the fade lasts 150 ms. A 16-fold speed increase halves the duration, within base limits of 50–400 ms. Strength scales the result. In a watched build the colour enters each cell from the side it is carved from.
+- **Ripple** emits a travelling ring of light and gently displaces cells. On Snake the ring starts from the food the snake is going for. A successful watched solve sends a burst back down the route.
 - **Pop** grows newly carved or visited cells to full size. Reduce motion if small cells become hard to track.
-- **Flow** sends a bright band from start to goal on a solved route. After generation a wave spreads from the start.
-- **Frontier** marks processed cells that still border unreached passages. DFS often leaves more of these openings visible than BFS.
+- **Flow** sends a bright band from start to goal on a solved route, after the burst if Ripple is on. After generation a wave spreads from the start.
+- **Frontier** marks cells the search went past that still border unreached passages. A notch in the frame points at each way left open. DFS often leaves more of these openings visible than BFS.
 - **Backtrack** mutes cells the run retreats past. Look for branches that fade as the search reverses.
-- **Beacon** highlights the start and goal so they remain easy to locate.
+- **Beacon** highlights the start and goal so they remain easy to locate. The goal's halo is brightest further out.
 
 **Strength** changes reach and intensity. Reach scales with the canvas. With many small cells in range, movement can pause to keep the display responsive. Try reducing strength, zooming in or turning off Ripple and Pop.
 
