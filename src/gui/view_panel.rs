@@ -346,11 +346,7 @@ impl App {
         if let Some(group) = toggled {
             self.view_update(ViewMsg::ThemeGroup(group));
         }
-        if ui
-            .small_button(text::colours_button())
-            .on_hover_text(text::colours_hint())
-            .clicked()
-        {
+        if ui.button(text::colours_button()).on_hover_text(text::colours_hint()).clicked() {
             self.view_update(ViewMsg::Colours);
         }
         if let Some(name) = picked {

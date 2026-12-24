@@ -17,7 +17,8 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
   **View** stays pressed while the view panel is open.
 - **Tool row** (under the menu bar, from the window's left edge): the **Build**, **Solve**,
   **Snake** and **Mouse** tabs, and at the right end what a click or drag on the maze does, in two groups: **Start** and
-  **Goal**, then the drawing tools on Build. The chosen tool is lit. **Solve** and **Snake** are greyed out until there
+  **Goal**, then the drawing tools on Build. In a window too narrow for all of them, one drawing tool shows, with an
+  arrow listing the others. The chosen tool is lit. **Solve** and **Snake** are greyed out until there
   is a made maze. On Snake the right end holds **Clear food** and
   **Random food** instead, and on Mouse it is empty.
 - **Side panel** (left): the chosen tab's settings.
@@ -92,7 +93,7 @@ presets and recording file names keep too.
 1. On **Build**, choose a **Shape** and a **Size** (rows × columns, 1 to 500). A blank grid shows at once. Triangle and
    octagon-square grids use about twice the rows, and herringbone twice the columns, to cover the same area.
    **Fill**, beside **Size**, keeps about as many cells but changes the rows and columns so the grid, as it is drawn, fills the
-   canvas; it works on every shape but the circle, which keeps its outline, so Fill is off for it. The grid shown at start is already filled this way. A
+   canvas; it works on every shape but the circle, which keeps its outline, so Fill is off for it. The grid shown at start is already filled this way, and again when the canvas changes size, until you touch it. A
    `circular` grid is rings around a centre cell, about as many cells across as the smaller of the
    rows and columns; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
    seed**, which moves its cells. `penrose` and `ammann-beenker` grids are non-repeating patches of tiles; they

@@ -67,6 +67,70 @@ fn the_grid_shown_at_start_fills_the_canvas_but_a_chosen_one_keeps_its_size() {
     assert_eq!((app.forms.create.rows, app.forms.create.cols), (11, 11));
 }
 
+/// The rows and columns on the canvas, once the panels have settled.
+fn grid(window: &mut Window_, app: &mut App) -> (usize, usize) {
+    window.settle(app, 12);
+    let maze = app.session().canvas.maze();
+    assert_eq!((maze.rows(), maze.cols()), (app.forms.create.rows, app.forms.create.cols));
+    (maze.rows(), maze.cols())
+}
+
+#[test]
+fn an_untouched_start_grid_follows_the_canvas() {
+    let mut window = Window_::new();
+    let mut app = app();
+    app.style.view_open = true;
+    let beside_view = grid(&mut window, &mut app);
+    app.toggle_view();
+    let alone = grid(&mut window, &mut app);
+    assert!(alone.1 > beside_view.1, "a wider canvas gets more columns: {alone:?} after {beside_view:?}");
+    let area = app.snapshot.area.size();
+    let shown = app.session().canvas.extent();
+    let scale = (area.x / shown.x).min(area.y / shown.y);
+    let bands = area - shown * scale;
+    assert!(bands.max_elem() < 0.1 * area.min_elem(), "bands of {bands:?} in {area:?}");
+    // The same canvas gives the same grid, however often it changed.
+    app.toggle_view();
+    assert_eq!(grid(&mut window, &mut app), beside_view);
+    window.size = egui::vec2(700.0, 1000.0);
+    let tall = grid(&mut window, &mut app);
+    assert!(tall.0 > tall.1, "a tall canvas gets more rows: {tall:?}");
+}
+
+#[test]
+fn a_grid_someone_has_touched_keeps_its_size() {
+    type Touch = fn(&mut App);
+    let touches: [(&str, Touch); 6] = [
+        ("an end picked", |app| app.pick_end((1, 1), false)),
+        ("drawn on", |app| app.session_mut().draw_by_hand()),
+        ("generated", |app| app.generate_maze(false)),
+        ("zoomed", |app| {
+            let canvas = &mut app.session_mut().canvas;
+            let node = canvas.node(1, 1).unwrap();
+            canvas.look_at(node, 40.0, egui::vec2(SCREEN.0, SCREEN.1));
+        }),
+        ("another size", |app| {
+            app.forms.create.rows += 1;
+            app.new_grid();
+        }),
+        ("opened", |app| {
+            app.show(PathBuf::from("shown.maze"), Maze::new(UnitShape::Square, 5, 5, OPEN));
+        }),
+    ];
+    for (touch, make) in touches {
+        let mut window = Window_::new();
+        let mut app = app();
+        app.style.view_open = true;
+        grid(&mut window, &mut app);
+        make(&mut app);
+        let maze = |app: &App| (app.session().canvas.maze().rows(), app.session().canvas.maze().cols());
+        let before = maze(&app);
+        app.toggle_view();
+        window.settle(&mut app, 12);
+        assert_eq!(maze(&app), before, "{touch}");
+    }
+}
+
 #[test]
 fn a_close_request_asks_before_discarding() {
     let mut window = Window_::new();

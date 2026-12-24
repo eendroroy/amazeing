@@ -26,7 +26,6 @@ impl App {
         self.style.narrow = narrow;
         self.style.layout = layout;
         self.edge_panels(ui, layout);
-        self.tool_row(ui, layout);
         let (bar, bar_height_id, bar_height) = self.reserve_bottom_bar(ui);
         if layout == Layout::Desktop {
             egui::Panel::left("side")
@@ -60,12 +59,12 @@ impl App {
                 self.status_row(ui, pointed.hovered, stats, difficulty)
             });
         }
+        self.fill_start_grid(ui.ctx());
         self.request_frames(ui.ctx(), &view);
     }
 
     /// Games move on, and the clock and stale messages are kept up to date.
     pub(super) fn tick_games(&mut self, ui: &egui::Ui) {
-        self.fill_start_grid(ui.ctx());
         self.tick_play(ui.input(|i| i.time));
         let now = ui.input(|i| i.time);
         self.tick_snake(ui.ctx(), now);
@@ -226,9 +225,11 @@ impl App {
         }
     }
 
-    /// The menu, and the sheet, drawer or view panel the layout has.
+    /// The menu, the tool row, and the sheet, drawer or view panel the layout has.
     fn edge_panels(&mut self, ui: &mut egui::Ui, layout: Layout) {
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
+        // Before the view panel, so that the tools keep the window's whole width beside it.
+        self.tool_row(ui, layout);
         if layout == Layout::Portrait {
             // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
             // open over the maze.
@@ -259,23 +260,21 @@ impl App {
 
     /// The tool row; on a phone on its side the tools share the top row with the menu.
     fn tool_row(&mut self, ui: &mut egui::Ui, layout: Layout) {
-        // Added after the view panel and before the side panel, the tool row and the bottom bar
-        // reach the window's left edge, with the side panel between them.
-        // On a phone on its side the tools share the top row with the menu.
         if layout != Layout::Landscape {
             egui::Panel::top("tool row").resizable(false).show(ui, |ui| {
                 // A narrow screen keeps the row for the tools and has the tabs in its sheet.
                 if self.style.narrow {
-                    ui.horizontal(|ui| self.tool_strip(ui));
+                    ui.horizontal(|ui| self.tool_strip(ui, ui.available_width()));
                 } else {
                     ui.horizontal(|ui| {
                         self.tab_row(ui, false);
                         // The tool groups at the right end, pushed over by their width in the frame before.
                         let id = egui::Id::unique("tool groups width");
                         let width: f32 = ui.ctx().data(|data| data.get_temp(id)).unwrap_or(0.0);
-                        ui.add_space((ui.available_width() - width).max(0.0));
+                        let room = ui.available_width();
+                        ui.add_space((room - width).max(0.0));
                         let left = ui.cursor().min.x;
-                        self.tool_strip(ui);
+                        self.tool_strip(ui, room);
                         let used = ui.min_rect().right() - left;
                         if (used - width).abs() > 0.5 {
                             ui.ctx().data_mut(|data| data.insert_temp(id, used));
@@ -297,10 +296,16 @@ impl App {
             .ctx()
             .data(|data| data.get_temp(bar_height_id))
             .unwrap_or(2.0 * ui.spacing().interact_size.y + ui.spacing().item_spacing.y);
+        // A phone keeps the bar clear of the screen's edge.
+        let margin = if self.style.layout.compact() {
+            2.0 * ui.spacing().window_margin.top as f32
+        } else {
+            BAR_MARGIN
+        };
         let mut bar = egui::Rect::NOTHING;
         egui::Panel::bottom("bottom")
             .resizable(false)
-            .exact_size(bar_height + 2.0 * ui.spacing().window_margin.top as f32)
+            .exact_size(bar_height + margin)
             .show(ui, |ui| bar = ui.max_rect());
         (bar, bar_height_id, bar_height)
     }

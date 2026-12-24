@@ -56,7 +56,7 @@ fn draw(app: &mut App) {
         app.tab = tab;
         egui::__run_test_ui(|ui| {
             app.menu_bar(ui);
-            app.tool_strip(ui);
+            app.tool_strip(ui, f32::INFINITY);
             app.sheet(ui);
             app.windows(ui.ctx());
             app.side_panel(ui);
@@ -804,7 +804,7 @@ fn only_build_offers_drawing_tools() {
     for (tab, count) in [(Tab::Build, 7), (Tab::Solve, 2), (Tab::Snake, 0), (Tab::Mouse, 0)] {
         (app.tab, app.tool) = (tab, Tool::Wall);
         assert_eq!(app.tools().count(), count);
-        egui::__run_test_ui(|ui| app.tool_strip(ui));
+        egui::__run_test_ui(|ui| app.tool_strip(ui, f32::INFINITY));
         assert_eq!(app.tool == Tool::Wall, tab == Tab::Build);
     }
 }

@@ -30,6 +30,9 @@ pub(super) const LANE_GRID_STICKINESS: f32 = 0.9;
 /// Starting width of the side panel; it can be dragged wider.
 pub(super) const SIDE_WIDTH: f32 = 220.0;
 
+/// How much taller a desktop's bottom bar is than its controls, in points.
+pub(super) const BAR_MARGIN: f32 = 8.0;
+
 /// Below this width, in points, the side panel becomes a sheet along the bottom, as on a phone.
 pub(super) const NARROW: f32 = 700.0;
 

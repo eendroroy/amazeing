@@ -375,10 +375,8 @@ struct App {
     prompts: Prompts,
     snapshot: Snapshot,
     recorder: recorder::Recorder,
-    /// The blank grid shown at start, waiting for the canvas's size to be laid out to fill it.
-    fill_at_start: Option<panels::GridKey>,
-    /// The canvas in the frame before, while the start grid waits for it to settle.
-    start_area: Option<egui::Rect>,
+    /// The blank grid shown at start, for as long as it is untouched.
+    start_grid: Option<storage::StartGrid>,
     code_box: maze_code::CodeBox,
     printing: printing::Printing,
     /// Whether the route was asked for, with Solve or Watch, since the Solve tab was entered.
@@ -484,8 +482,7 @@ impl App {
                 saved: channel(),
             },
             recorder,
-            fill_at_start: None,
-            start_area: None,
+            start_grid: None,
             code_box: Default::default(),
             printing: Default::default(),
             route_asked: false,
@@ -500,7 +497,7 @@ impl App {
         } else {
             app.new_grid();
             if matches!(options.launch, Launch::Open) {
-                app.fill_at_start = app.forms.shown_grid.clone();
+                app.start_grid = app.forms.shown_grid.clone().map(storage::StartGrid::of);
             }
         }
         app.launch(options.launch);

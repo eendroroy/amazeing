@@ -64,6 +64,23 @@ fn bar_menu_from(ui: &mut egui::Ui, response: &egui::Response, content: impl FnO
 /// The radius of the colour dot before a tool's name, in points.
 const SWATCH_RADIUS: f32 = 4.5;
 
+/// How wide the tool strip is with these groups of tools side by side.
+fn strip_width(ui: &egui::Ui, groups: &[&Vec<(Tool, &'static str, egui::Key)>]) -> f32 {
+    let spacing = ui.spacing();
+    let button = 2.0 * spacing.button_padding.x + SWATCH_RADIUS * 2.0 + 1.0 + spacing.icon_spacing;
+    let group = |tools: &Vec<(Tool, &'static str, egui::Key)>| {
+        let names: f32 = tools.iter().map(|(_, name, _)| look::text_width(ui, name) + button).sum();
+        // Between the buttons, and the frame's margin and stroke.
+        names + 2.0 * (tools.len() - 1) as f32 + 6.0
+    };
+    let widths: Vec<f32> = groups
+        .iter()
+        .filter(|tools| !tools.is_empty())
+        .map(|tools| group(tools))
+        .collect();
+    widths.iter().sum::<f32>() + spacing.item_spacing.x * widths.len().saturating_sub(1) as f32
+}
+
 /// What a click or drag on the maze does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Tool {
@@ -211,7 +228,7 @@ impl App {
                 }
             });
             if landscape {
-                self.tool_strip(ui);
+                self.tool_strip(ui, ui.available_width());
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.language_menu(ui, &scheme);
@@ -368,7 +385,8 @@ impl App {
             .map(|(tool, name, key)| (tool, name(), key))
     }
 
-    pub(super) fn tool_strip(&mut self, ui: &mut egui::Ui) {
+    /// The tab's tools, in `room` points across: without room for all, the drawing tools fold behind one button.
+    pub(super) fn tool_strip(&mut self, ui: &mut egui::Ui, room: f32) {
         // A tool left over from another tab gives way to Start.
         if !self.tools().any(|(tool, ..)| tool == self.tool) {
             self.tool = Tool::Start;
@@ -416,8 +434,9 @@ impl App {
         // Rows as tall as the groups, which a wrapping row would otherwise line up off centre:
         // the buttons, the frame's margin and its stroke.
         ui.spacing_mut().interact_size.y = height + 6.0;
-        // A phone keeps the drawing tools behind one button showing the one in hand.
-        let fold = self.style.layout.compact() && !drawing.is_empty();
+        // A phone always keeps the drawing tools behind one button showing the one in hand.
+        let needed = strip_width(ui, &[&ends, &drawing]);
+        let fold = (self.style.layout.compact() || needed > room) && !drawing.is_empty();
         let groups = if fold { vec![ends] } else { vec![ends, drawing.clone()] };
         // The cells belong to a build being watched.
         let locked = self.build_watched();
@@ -445,7 +464,7 @@ impl App {
         }
     }
 
-    /// A phone's drawing tools: the one last used, and a button listing them all.
+    /// The drawing tools folded: the one last used, and a button listing them all.
     fn paint_tools(&mut self, ui: &mut egui::Ui, drawing: &[(Tool, &'static str, egui::Key)], height: f32) {
         let shown = drawing
             .iter()

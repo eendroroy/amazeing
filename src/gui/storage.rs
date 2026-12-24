@@ -34,6 +34,29 @@ impl SaveError {
     }
 }
 
+/// The blank grid shown at start, which fills the canvas for as long as it is untouched.
+pub(super) struct StartGrid {
+    /// The settings it was made from last.
+    made: panels::GridKey,
+    /// The rows and columns it first had, whose number of cells every filling keeps to.
+    asked: (usize, usize),
+    /// The canvas's size in the frame before.
+    canvas: Option<egui::Vec2>,
+    /// The canvas's size it was last laid out to fill.
+    fills: Option<egui::Vec2>,
+}
+
+impl StartGrid {
+    pub(super) fn of(made: panels::GridKey) -> Self {
+        Self {
+            asked: (made.1, made.2),
+            made,
+            canvas: None,
+            fills: None,
+        }
+    }
+}
+
 impl App {
     /// Asks for a maze file and opens it.
     #[cfg(not(target_arch = "wasm32"))]
@@ -286,39 +309,61 @@ impl App {
         capture::save_png(ctx, self.snapshot.area, PathBuf::from(name), self.snapshot.saved.0.clone());
     }
 
-    /// Lays the blank grid shown at start out to fill the canvas, as **Fill** does, once the
-    /// canvas's size is known, unless something else is shown by then.
+    /// Lays the blank grid shown at start out to fill the canvas, as **Fill** does, and again whenever the
+    /// canvas changes size, until anything is done to the grid.
     pub(super) fn fill_start_grid(&mut self, ctx: &egui::Context) {
-        if self.fill_at_start.is_none() {
+        let Some(mut start) = self.start_grid.take() else { return };
+        let area = self.snapshot.area.size();
+        if self.tab != Tab::Build || self.view_locked() {
+            self.start_grid = Some(start);
             return;
         }
-        // The first frames may still be laying the panels out; wait for the canvas to settle,
-        // drawing again until it has, since nothing else may ask for another frame.
-        let area = self.snapshot.area;
-        if !area.is_positive() || self.start_area.replace(area) != Some(area) {
-            ctx.request_repaint();
+        if !self.start_grid_untouched(&start) {
             return;
         }
-        let start = self.fill_at_start.take();
-        // Still the untouched grid from the start.
-        if self.forms.shown_grid != start || start != Some(self.grid_key()) || self.race.is_some() {
+        // The panels may still be moving; wait for the canvas to settle, drawing again until it has, since nothing
+        // else may ask for another frame.
+        let settled = self.snapshot.area.is_positive() && start.canvas.replace(area) == Some(area);
+        if !settled || start.fills == Some(area) {
+            if !settled {
+                ctx.request_repaint();
+            }
+            self.start_grid = Some(start);
             return;
         }
-        let create = &self.forms.create;
-        let (mut rows, mut cols) = (create.rows, create.cols);
+        start.fills = Some(area);
+        let (mut rows, mut cols) = start.asked;
         // A phone starts with fewer, larger cells, big enough to tap.
         if self.style.layout.compact() {
-            let most = (area.width() / PHONE_CELL) * (area.height() / PHONE_CELL);
+            let most = (area.x / PHONE_CELL) * (area.y / PHONE_CELL);
             let shrink = (most / (rows * cols) as f32).sqrt().min(1.0);
             rows = ((rows as f32 * shrink).round() as usize).max(2);
             cols = ((cols as f32 * shrink).round() as usize).max(2);
         }
-        if let Some((rows, cols)) = forms::filling(create.shape, rows, cols, area.size())
-            && (rows, cols) != (create.rows, create.cols)
+        if let Some(size) = forms::filling(self.forms.create.shape, rows, cols, area)
+            && size != (self.forms.create.rows, self.forms.create.cols)
         {
-            (self.forms.create.rows, self.forms.create.cols) = (rows, cols);
+            (self.forms.create.rows, self.forms.create.cols) = size;
             self.new_grid();
+            start.made = self.grid_key();
+            ctx.request_repaint();
         }
+        self.start_grid = Some(start);
+    }
+
+    /// Whether nobody has drawn on the grid shown at start, picked an end, moved it, or asked for another.
+    fn start_grid_untouched(&self, start: &StartGrid) -> bool {
+        self.race.is_none()
+            && self.grid_key() == start.made
+            && self.forms.shown_grid.as_ref() == Some(&start.made)
+            && self.session.as_ref().is_some_and(|session| {
+                let picked = session.selection();
+                session.draft()
+                    && !session.is_running()
+                    && picked.sources.is_empty()
+                    && picked.destination.is_none()
+                    && session.canvas.is_fitted()
+            })
     }
 
     /// Shows a blank grid from the Build settings. Returns whether it could.

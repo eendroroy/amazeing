@@ -772,6 +772,7 @@ fn snake_view(
             }
         });
     }
+    look::fit_sliders(ui, &[text::snake_length(), text::snake_every(), text::snake_keep()], &text::number("200"));
     let slider = egui::Slider::new(&mut length, LENGTHS).digits().text(text::snake_length());
     if ui.add(slider).on_hover_text(text::snake_length_hint()).changed() {
         msgs.push(SnakeMsg::Length(length));
@@ -839,15 +840,14 @@ fn actions_view(ui: &mut egui::Ui, tab: &SnakeTab, scheme: &crate::cli::ColorSch
     let can_stop = tab.state == State::Running;
     let mut msgs = vec![];
     ui.horizontal(|ui| {
-        let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-        let size = egui::vec2(half, height);
-        if look::button(ui, scheme, text::snake_start(), true, can_start, size)
+        let [first, second] = look::button_row(ui, [text::snake_start(), text::snake_stop()], height);
+        if look::button(ui, scheme, text::snake_start(), true, can_start, first)
             .on_hover_text(text::snake_start_hint())
             .clicked()
         {
             msgs.push(SnakeMsg::Start);
         }
-        if look::button(ui, scheme, text::snake_stop(), false, can_stop, size)
+        if look::button(ui, scheme, text::snake_stop(), false, can_stop, second)
             .on_hover_text(text::snake_stop_hint())
             .clicked()
         {

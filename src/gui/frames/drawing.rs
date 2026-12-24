@@ -226,7 +226,7 @@ fn a_phone_screen_leaves_the_maze_the_width_and_most_of_the_height() {
         egui::__run_test_ui(|ui| {
             let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(line, 400.0));
             ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
-                height = ui.horizontal_wrapped(|ui| app.tool_strip(ui)).response.rect.height();
+                height = ui.horizontal_wrapped(|ui| app.tool_strip(ui, line)).response.rect.height();
             });
         });
         assert!(height <= lines * 40.0, "tab {}: the tools are {height} high", tab as u8);

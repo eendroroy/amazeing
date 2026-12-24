@@ -483,21 +483,21 @@ impl App {
 fn actions_view(ui: &mut egui::Ui, scheme: &crate::cli::ColorScheme, height: f32) -> Vec<PlayMsg> {
     let mut msgs = vec![];
     ui.horizontal(|ui| {
-        let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
-        let size = egui::vec2(third, height);
-        if look::button(ui, scheme, text::play_hint(), false, true, size)
+        let names = [text::play_hint(), text::play_again(), text::play_stop()];
+        let [first, second, third] = look::button_row(ui, names, height);
+        if look::button(ui, scheme, text::play_hint(), false, true, first)
             .on_hover_text(text::play_hint_hint())
             .clicked()
         {
             msgs.push(PlayMsg::Hint);
         }
-        if look::button(ui, scheme, text::play_again(), false, true, size)
+        if look::button(ui, scheme, text::play_again(), false, true, second)
             .on_hover_text(text::play_again_hint())
             .clicked()
         {
             msgs.push(PlayMsg::Start(ui.input(|i| i.time)));
         }
-        if look::button(ui, scheme, text::play_stop(), true, true, size)
+        if look::button(ui, scheme, text::play_stop(), true, true, third)
             .on_hover_text(text::play_stop_hint())
             .clicked()
         {

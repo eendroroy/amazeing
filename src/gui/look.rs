@@ -169,7 +169,7 @@ impl Density {
     const COMPACT: Self = Self {
         item_spacing: vec2(6.0, 4.0),
         button_padding: vec2(8.0, 3.0),
-        interact_height: 22.0,
+        interact_height: 24.0,
         window_margin: 8,
     };
 
@@ -468,6 +468,42 @@ pub(super) fn button(
     raised(ui, scheme, chosen, |ui| ui.add_enabled(enabled, button))
 }
 
+/// How wide `text` is on a button.
+pub(super) fn text_width(ui: &Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER);
+    galley.size().x.ceil()
+}
+
+/// The sizes of a row of main buttons with these names, each an equal share of the row. Where a name needs more
+/// than its share, each gets its name's width and an equal share of what is left, on narrower margins if need be.
+pub(super) fn button_row<const N: usize>(ui: &mut Ui, names: [&str; N], height: f32) -> [egui::Vec2; N] {
+    let spacing = ui.spacing();
+    let margins = 2.0 * (spacing.button_padding.x + spacing.icon_spacing);
+    let room = ui.available_width() - (N - 1) as f32 * spacing.item_spacing.x;
+    let share = room / N as f32;
+    let widths = names.map(|name| text_width(ui, name));
+    if widths.iter().all(|width| width + margins <= share) {
+        return [vec2(share, height); N];
+    }
+    let left = ((room - widths.iter().sum::<f32>()) / N as f32).max(0.0);
+    if left < margins {
+        ui.spacing_mut().icon_spacing = 0.0;
+        ui.spacing_mut().button_padding.x = left / 2.0;
+    }
+    widths.map(|width| vec2(width + left, height))
+}
+
+/// Shortens the tracks of the sliders added next, so that the one with the longest of these `names` beside its value
+/// fits the row. `most` is the longest value, as it is written.
+pub(super) fn fit_sliders(ui: &mut Ui, names: &[&str], most: &str) {
+    let spacing = ui.spacing();
+    let value = (text_width(ui, most) + 2.0 * spacing.button_padding.x).max(spacing.interact_size.x);
+    let name = names.iter().map(|name| text_width(ui, name)).fold(0.0, f32::max);
+    let track = ui.available_width() - name - value - 2.0 * spacing.item_spacing.x;
+    ui.spacing_mut().slider_width = track.clamp(24.0, spacing.slider_width.max(24.0));
+}
+
 /// The sunken frame a segmented control's choices sit in.
 pub(super) fn segment_frame(scheme: &ColorScheme) -> egui::Frame {
     let palette = Palette::of(scheme);
@@ -657,7 +693,7 @@ mod tests {
         let (wide, narrow) = (Density::of(false), Density::of(true));
         assert!(wide.item_spacing.y < narrow.item_spacing.y);
         // Buttons stay big enough to hit with a mouse.
-        assert!(wide.interact_height >= 22.0);
+        assert!(wide.interact_height >= 24.0);
     }
 
     #[test]

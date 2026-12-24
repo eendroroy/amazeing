@@ -21,6 +21,11 @@ impl Canvas {
         self.follow_fit = true;
     }
 
+    /// Whether the maze is still fitted to the window, neither panned nor zoomed.
+    pub(in crate::gui) fn is_fitted(&self) -> bool {
+        self.follow_fit
+    }
+
     /// The floor shown alone, if one is.
     pub(in crate::gui) fn floor(&self) -> Option<usize> {
         self.floor.filter(|&floor| floor < self.maze.floors() && self.maze.floors() > 1)

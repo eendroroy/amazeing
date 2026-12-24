@@ -666,15 +666,14 @@ impl App {
         let can_start = self.mouse.run.is_some() && !started;
         let mut msg = None;
         ui.horizontal(|ui| {
-            let half = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
-            let size = egui::vec2(half, height);
-            if look::button(ui, &self.style.scheme, text::snake_start(), true, can_start, size)
+            let [first, second] = look::button_row(ui, [text::snake_start(), text::snake_stop()], height);
+            if look::button(ui, &self.style.scheme, text::snake_start(), true, can_start, first)
                 .on_hover_text(text::mouse_start_hint())
                 .clicked()
             {
                 msg = Some(MouseMsg::Start);
             }
-            if look::button(ui, &self.style.scheme, text::snake_stop(), false, started, size)
+            if look::button(ui, &self.style.scheme, text::snake_stop(), false, started, second)
                 .on_hover_text(text::mouse_stop_hint())
                 .clicked()
             {

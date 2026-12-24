@@ -63,9 +63,9 @@ The layout is chosen every frame from the window's size in points (`Layout::of`)
 | ID | Rule |
 |---|---|
 | UI-D1 | Menu bar across the top. Left: **File**, **Edit**, a separator, the title (`Untitled` or the file name, with `(unsaved)`), hovering it shows the full path. Right, from the edge inward: the language button, **?**, **Fit**, **View** (pressed while the view panel shows), **Maze code**. |
-| UI-D2 | Tool row under it, from the window's left edge: the Build, Solve, Snake and Mouse tabs as a segmented control, then, pushed to the right end, the tool groups (ends, then drawing tools on Build). On Snake the food buttons stand there instead ([5.2a](#52a-snake-tab)); on Mouse nothing does, and the row keeps its height. |
+| UI-D2 | Tool row under it, from the window's left edge: the Build, Solve, Snake and Mouse tabs as a segmented control, then, pushed to the right end, the tool groups (ends, then drawing tools on Build). Where the row lacks room for every tool, the drawing tools fold behind one button, as in [Portrait](#23-portrait-phone-upright). On Snake the food buttons stand there instead ([5.2a](#52a-snake-tab)); on Mouse nothing does, and the row keeps its height. |
 | UI-D3 | Side panel at the left, 220 wide to start, resizable by dragging its edge except while recording. It scrolls; the video settings, when the recorder is on, sit at its foot outside the scroll. |
-| UI-D4 | View panel at the right, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |
+| UI-D4 | View panel at the right, under the tool row, 240 wide, opened and closed by **View** or `V`; dragging its edge resizes or closes it. Its open state is remembered. |
 | UI-D5 | Bottom bar from the window's left edge: the tab's main buttons in a column at the left, a separator, then the playback row over the status row. |
 | UI-D6 | The canvas takes everything left. |
 
@@ -172,7 +172,7 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 |---|---|---|
 | item spacing | 6 × 4 | 8 × 7 |
 | button padding | 8 × 3 | 12 × 5 |
-| interact height | 22 | 24 |
+| interact height | 24 | 24 |
 | window margin | 8 | 12 |
 
 | Token | Value |
@@ -184,7 +184,7 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 | pop-up shadow | offset 0,6, blur 18, same colour |
 | tool buttons | 24 tall on Desktop, 32 on phones; colour dot radius 4.5 |
 | segmented control | 24 tall; choices up to 76 wide, 2 apart, 2 padding |
-| main (action) buttons | 32 tall |
+| main (action) buttons | 32 tall; equal shares of the row, or, where a name needs more, each its name's width and an equal share of what is left |
 | bar buttons | at least 24 wide |
 | phone playback row | 36 tall |
 | icon buttons | 1.25 × interact height wide, interact height tall; icon in a square 0.64 × height across |
@@ -410,13 +410,14 @@ tool in hand, a theme that came with a link.
 
 | Rule | Check |
 |---|---|
-| UI-P1, UI-P4 | `frames/room.rs`: at seven window sizes from 360 × 640 to 1440 × 900, on every tab and in every language, the maze keeps its share of the window and no control is cut off but those listed in `known_cut` |
+| UI-P1, UI-P4 | `frames/room.rs`: at eight window sizes from 360 × 640 to 1440 × 900, on every tab and in every language, the maze keeps its share of the window and no control is cut off |
+| UI-D2 | `frames/room.rs`: the drawing tools fold only where the row lacks room |
 | UI-L1, UI-M7, UI-S1–S2 | `frames/phone.rs`: a phone gives the maze most of the screen; a phone on its side has a drawer |
 | UI-M6, UI-R1, UI-R5 | `frames/phone.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
 | UI-T2, UI-T3 | `frames/phone.rs`: two fingers pinch without painting; a stroke that becomes a pinch is taken back |
 | UI-E1–E4 | `lighting.rs` and `frames/phone.rs`: each mode opens as itself; a change by hand makes Custom |
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
-| Density | `look.rs`: a wide window is packed tighter and a narrow one keeps room for touch |
+| Density | `look.rs`: a wide window is packed tighter and a narrow one keeps room for touch; `frames/room.rs`: every control on Desktop is at least 24 tall |
 | UI-R2 | Manual: record a run on a phone-size window and compare the frame |
 | UI-V6 | `geometry/centres.rs`: two bars per crossing passage, each tip in no cell; `svg.rs` and `raster.rs`: exports draw them in the pair's colour, and not when hidden |

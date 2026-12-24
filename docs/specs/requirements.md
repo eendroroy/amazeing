@@ -69,7 +69,7 @@ line tool and a Rust library.
 
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
-| FR-GEN-1 | The user picks a shape and a size of 1 to 500 rows and columns in the app (1 to 1000 on the command line). A blank grid shows at once. The grid shown at start fills the canvas. **Fill** lays any shape but the circle out to the canvas's proportions, keeping about as many cells. | Must | T |
+| FR-GEN-1 | The user picks a shape and a size of 1 to 500 rows and columns in the app (1 to 1000 on the command line). A blank grid shows at once. The grid shown at start fills the canvas, and again whenever the canvas changes size, until the user picks, draws, zooms or changes a setting of the grid; no other maze is resized. **Fill** lays any shape but the circle out to the canvas's proportions, keeping about as many cells. | Must | T |
 | FR-GEN-2 | The user picks a generator from a grouped list. Generators that cannot work on the grid are greyed out, with the reason. | Must | M |
 | FR-GEN-3 | The same shape, size, mask, starts, settings and seed always give the same maze, from one version to the next unless the changelog names the change under **Seeds**; golden hashes of each generator on each shape guard it. | Must | T |
 | FR-GEN-4 | **Seed** shows the number behind the last maze. **Keep** reuses it. | Must | T |
@@ -104,7 +104,7 @@ line tool and a Rust library.
 | FR-EDT-4 | **Undo** and **Redo** go through strokes one at a time. | Must | T |
 | FR-EDT-5 | A start or goal that is walled over is removed. | Must | T |
 | FR-EDT-6 | Changing the shape or size while unsaved drawing is shown asks before replacing it. | Must | T |
-| FR-EDT-7 | The tools show as two groups: ends (**Start**, **Goal**), then drawing tools. Only the chosen tool is lit, and each shows a dot in the colour it paints. | Should | M |
+| FR-EDT-7 | The tools show as two groups: ends (**Start**, **Goal**), then drawing tools, which fold behind one button where the row lacks room. Only the chosen tool is lit, and each shows a dot in the colour it paints. | Should | M |
 
 ### 3.4 Solving
 

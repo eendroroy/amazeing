@@ -109,7 +109,7 @@ impl App {
     /// Shows or hides the settings over the maze. Locked while recording, so nothing covers it.
     fn settings_toggle(&mut self, ui: &mut egui::Ui) {
         let locked = self.view_locked();
-        let shown = ui.add_enabled(!locked, egui::Button::selectable(!self.style.folded, text::settings()));
+        let shown = ui.add_enabled(!locked, egui::Button::new(text::settings()).selected(!self.style.folded));
         let shown = shown.on_disabled_reason(text::locked_recording());
         if shown.on_hover_text(text::settings_hint()).clicked() {
             self.style.folded = !self.style.folded;
@@ -774,19 +774,19 @@ impl App {
         // One row of thirds, as while playing, so the maze keeps its size from tab to tab.
         ui.horizontal(|ui| {
             let scheme = self.style.scheme.clone();
-            let third = (ui.available_width() - 2.0 * ui.spacing().item_spacing.x) / 3.0;
-            let size = egui::vec2(third, ACTION_HEIGHT);
-            let button = look::button(ui, &scheme, strong(text::solve()), true, ready, size);
+            let names = [text::solve(), text::watch(), text::play()];
+            let [first, second, third] = look::button_row(ui, names, ACTION_HEIGHT);
+            let button = look::button(ui, &scheme, strong(text::solve()), true, ready, first);
             solve = button
                 .on_hover_text(text::solve_hint())
                 .on_disabled_reason(text::needs_ends())
                 .clicked();
-            let button = look::button(ui, &scheme, text::watch(), false, ready, size);
+            let button = look::button(ui, &scheme, text::watch(), false, ready, second);
             watch = button
                 .on_hover_text(text::watch_solve_hint())
                 .on_disabled_reason(text::needs_ends())
                 .clicked();
-            self.play_button(ui, size);
+            self.play_button(ui, third);
         });
         if solve {
             self.solve_update(SolveMsg::Solve);

@@ -2,7 +2,7 @@
 
 use super::mouse_text::MAP;
 use super::*;
-use crate::gui::{Layout, text};
+use crate::gui::{PlayMsg, text};
 
 /// What is open beside or over the maze.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -14,38 +14,20 @@ enum Open {
 
 /// Each window looked at: its width and height, what is open, and the least share of it the maze may have.
 /// The shares are the ones the layout gives, rounded down; raise them with a change that gives the maze more.
-const WINDOWS: [(f32, f32, Open, f32); 10] = [
-    (1440.0, 900.0, Open::Nothing, 0.728),
-    (1440.0, 900.0, Open::View, 0.585),
-    (1200.0, 800.0, Open::Nothing, 0.687),
-    (1200.0, 800.0, Open::View, 0.519),
-    (1024.0, 768.0, Open::Nothing, 0.656),
+const WINDOWS: [(f32, f32, Open, f32); 12] = [
+    (1440.0, 900.0, Open::Nothing, 0.73),
+    (1440.0, 900.0, Open::View, 0.586),
+    (1200.0, 800.0, Open::Nothing, 0.69),
+    (1200.0, 800.0, Open::View, 0.52),
+    (1024.0, 768.0, Open::Nothing, 0.658),
     (768.0, 1024.0, Open::Nothing, 0.607),
+    (700.0, 1000.0, Open::Nothing, 0.581),
+    (700.0, 1000.0, Open::View, 0.274),
     (844.0, 390.0, Open::Nothing, 0.485),
     (390.0, 844.0, Open::Nothing, 0.714),
     (390.0, 844.0, Open::Settings, 0.285),
     (360.0, 640.0, Open::Nothing, 0.623),
 ];
-
-/// How much less of the window the maze may have where [`widened`].
-const WIDENED: f32 = 0.035;
-
-/// Whether the settings beside the maze may be wider than usual: outside English a long row on Snake pushes
-/// them out, and they stay so on Mouse after it.
-fn widened(app: &App) -> bool {
-    let beside = app.style.layout != Layout::Portrait;
-    beside && text::language() != text::ENGLISH && matches!(app.tab, Tab::Snake | Tab::Mouse)
-}
-
-/// The control known to be cut off in a window this wide: Erase at the end of the tool row, and Play at the end
-/// of the drawer's buttons on a phone on its side.
-fn known_cut(width: f32, tab: Tab) -> Option<&'static str> {
-    match tab {
-        Tab::Build if width == 768.0 && text::language() == text::ENGLISH => Some(text::tool_erase()),
-        Tab::Solve if width == 844.0 => Some(text::play()),
-        _ => None,
-    }
-}
 
 /// Runs `check` on every window, language and tab, and gathers what it finds wrong. It is given the least share
 /// too. The windows are looked at side by side, each in a thread, which has a language of its own.
@@ -126,7 +108,6 @@ fn cut_off(window: &mut Window_, app: &mut App) -> Vec<String> {
 #[test]
 fn the_maze_keeps_its_share_of_every_window() {
     let wrong = everywhere(|window, app, least| {
-        let least = if widened(app) { least - WIDENED } else { least };
         let share = share(window, app);
         if share >= least {
             return vec![];
@@ -140,13 +121,61 @@ fn the_maze_keeps_its_share_of_every_window() {
 fn no_control_is_cut_off_in_any_window() {
     let wrong = everywhere(|window, app, _| {
         let mut cut = cut_off(window, app);
-        if let Some(known) = known_cut(window.size.x, app.tab) {
-            match cut.iter().position(|name| name == known) {
-                Some(at) => drop(cut.remove(at)),
-                None => return vec![format!("{known} is whole now: take it out of `known_cut`")],
-            }
+        if app.tab == Tab::Solve {
+            // Playing has buttons of its own.
+            app.play_update(PlayMsg::Start(window.time));
+            window.settle(app, 2);
+            assert!(app.game.is_some());
+            cut.extend(cut_off(window, app));
+            app.play_update(PlayMsg::Stop);
         }
         cut.into_iter().map(|name| format!("{name} is cut off")).collect()
     });
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn controls_beside_a_wide_maze_are_tall_enough_to_hit() {
+    use egui::accesskit::Role;
+    let wrong = everywhere(|window, app, _| {
+        if app.style.layout.compact() {
+            return vec![];
+        }
+        let nodes = window.spoken(app).nodes;
+        nodes
+            .iter()
+            .filter(|(_, node)| {
+                matches!(node.role(), Role::Button | Role::CheckBox | Role::ComboBox | Role::Slider | Role::SpinButton)
+            })
+            .filter_map(|(_, node)| {
+                let height = node.bounds()?.height();
+                (height < 23.9).then(|| format!("{:?} is {height} tall", node.label().unwrap_or("a control")))
+            })
+            .collect()
+    });
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn drawing_tools_fold_only_where_the_row_lacks_room() {
+    for (language, _) in text::languages() {
+        for (width, view, folds) in
+            [(700.0, true, None), (768.0, false, None), (840.0, false, None), (1200.0, true, Some(false))]
+        {
+            let mut window = Window_::sized(width, 900.0);
+            crate::gui::set_fonts(&window.ctx);
+            window.ctx.enable_accesskit();
+            let mut app = app();
+            assert!(text::set_language(language));
+            app.style.view_open = view;
+            window.settle(&mut app, 4);
+            assert_eq!(cut_off(&mut window, &mut app), Vec::<String>::new(), "{language}, {width} wide");
+            let names = window.spoken(&mut app).nodes;
+            let has = |name: &str| names.iter().any(|(_, node)| node.label() == Some(name));
+            // Erase is in the row, or behind the button that lists the rest.
+            let folded = has(text::other_tools());
+            assert!(folded != has(text::tool_erase()), "{language}, {width} wide");
+            assert!(folds.is_none_or(|folds| folds == folded), "{language}, {width} wide");
+        }
+    }
 }
