@@ -4,7 +4,7 @@
 use super::reasons::DisabledReason;
 use super::recorder::{self, Area, Phase, Quality, Resolution, Shape, sink};
 use super::text::{self, Digits};
-use super::{App, Session, lighting};
+use super::{App, Session, effects, lighting};
 use eframe::egui::{self, Rect};
 
 impl App {
@@ -449,6 +449,10 @@ impl App {
         let mut seconds = lighting::FADE_OUT_SECONDS;
         if shown.along.flow {
             seconds += lighting::FLOW_TAIL_SECONDS;
+            // The band waits for the burst.
+            if shown.ripple {
+                seconds += effects::FINALE_SECONDS;
+            }
         }
         f64::from(seconds)
     }

@@ -867,7 +867,8 @@ fn the_burst_runs_along_the_route_only() {
         let lit = canvas.lit(
             &effects,
             Light {
-                time: 10.0 + twentieth as f32 * 0.05,
+                // The run was paused for a while, so its clock is behind the one the burst goes by.
+                time: 4.0,
                 motion: 10.0 + twentieth as f32 * 0.05,
                 finale: Some(Finale::Burst(10.0)),
                 ..light

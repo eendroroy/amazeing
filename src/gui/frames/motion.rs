@@ -215,3 +215,64 @@ fn cell_transitions_preserve_the_hexagon_build_and_solution() {
     };
     assert_eq!(run(true), run(false));
 }
+
+/// Runs the watched solve of `app` to its end.
+fn solve_through(window: &mut Window_, app: &mut App) {
+    app.forms.speed = 100_000.0;
+    app.watch_solve();
+    for _ in 0..200 {
+        if !app.session().is_running() {
+            break;
+        }
+        window.settle(app, 1);
+    }
+    assert!(!app.session().is_running());
+    app.forms.speed = 20.0;
+}
+
+#[test]
+fn the_band_along_the_route_sets_off_once_the_burst_has_reached_the_start() {
+    let bursting = |app: &App| app.session().view.finale.is_some_and(|finale| finale.running(app.motion_time));
+    for ripple in [true, false] {
+        let mut window = Window_::new();
+        let mut app = solved(UnitShape::Square);
+        go(&mut app, Tab::Solve);
+        (app.style.effects.ripple, app.style.effects.along.flow) = (ripple, true);
+        solve_through(&mut window, &mut app);
+        window.settle(&mut app, 5);
+        assert!(bursting(&app), "the burst is still crossing");
+        assert_eq!(app.session().canvas.flow_gone() == 0.0, ripple, "with ripple {ripple}");
+        for _ in 0..200 {
+            if !bursting(&app) {
+                break;
+            }
+            window.settle(&mut app, 1);
+        }
+        window.settle(&mut app, 3);
+        let gone = app.session().canvas.flow_gone();
+        assert!(gone > 0.0, "the band follows");
+        // The same route found again is told in the same order.
+        solve_through(&mut window, &mut app);
+        window.settle(&mut app, 1);
+        let again = app.session().canvas.flow_gone();
+        assert!(bursting(&app));
+        assert_eq!(again == 0.0, ripple, "{again} after {gone}");
+    }
+}
+
+#[test]
+fn a_solve_without_a_route_shows_neither_the_burst_nor_the_band() {
+    let mut window = Window_::new();
+    let mut app = solved(UnitShape::Square);
+    go(&mut app, Tab::Solve);
+    (app.style.effects.ripple, app.style.effects.along.flow) = (true, true);
+    let goal = app.session().selection().endpoints().unwrap().1;
+    let cells = [(goal.row, goal.col - 1), (goal.row - 1, goal.col)];
+    cells
+        .into_iter()
+        .for_each(|cell| app.session_mut().canvas.set_cell(cell, BLOCK));
+    solve_through(&mut window, &mut app);
+    window.settle(&mut app, 150);
+    assert_eq!(app.session().view.finale, None);
+    assert!(app.session().flow_route().is_empty() && app.lighting().1.is_none());
+}

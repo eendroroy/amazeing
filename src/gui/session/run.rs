@@ -166,6 +166,8 @@ impl Session {
                     if !path.is_empty() {
                         self.view.finale = Some(Finale::Burst(self.canvas.motion()));
                     }
+                    // The band along the route starts anew, even along the same route as before.
+                    self.canvas.set_flow(&[]);
                     self.view.solved = path;
                     break;
                 }

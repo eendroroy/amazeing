@@ -8,6 +8,9 @@ pub enum Terrain {
 }
 
 impl Terrain {
+    /// Every kind, in the order they are declared.
+    pub const ALL: [Terrain; 3] = [Terrain::Plain, Terrain::Mud, Terrain::Water];
+
     pub fn cost(self) -> u32 {
         match self {
             Terrain::Plain => 1,

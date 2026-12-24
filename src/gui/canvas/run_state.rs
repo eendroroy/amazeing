@@ -164,6 +164,12 @@ impl Canvas {
         self.run.advance_flow(seconds, speed);
     }
 
+    /// How many cells of its route the flow band has gone.
+    #[cfg(test)]
+    pub(in crate::gui) fn flow_gone(&self) -> f32 {
+        self.run.flow_head.0
+    }
+
     /// Works out what `effects` need of the marks before a lit frame.
     pub(super) fn refresh_effects(&mut self, effects: &EffectOptions) {
         if effects.along().frontier {

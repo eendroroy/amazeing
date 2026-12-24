@@ -233,7 +233,9 @@ impl Lane<'_> {
             let mut fill = [r, g, b, 255];
             let pinned = [self.ends.0, self.ends.1].iter().any(|end| (end.row, end.col) == (row, col));
             if chosen.reveal && running && self.reached[index].is_none() && !pinned {
-                fill = unreached(fill, background, sizes);
+                let away = light.focus.map_or(f32::MAX, |focus| light.seam.distance(focus, centre));
+                let lit = if light.tints.torch { torchlight(away, sizes) } else { 1.0 };
+                fill = unreached(lit, chosen.least_kept, fill, background, sizes);
             }
             // Cells the run is done with: reached, and no longer among the newest.
             let done = running && !pinned && self.reached[index].is_some() && !self.is_recent(index);

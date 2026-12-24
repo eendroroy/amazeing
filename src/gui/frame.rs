@@ -203,7 +203,14 @@ impl App {
                 (moving && shown.needs_light()).then_some(head)
             } else {
                 session.follow_route();
-                session.canvas.advance_flow(elapsed, self.forms.speed);
+                // The band sets off from the start once the burst from the goal has got there.
+                if !session
+                    .view
+                    .finale
+                    .is_some_and(|finale| shown.ripple && finale.running(self.motion_time))
+                {
+                    session.canvas.advance_flow(elapsed, self.forms.speed);
+                }
                 session.focus().filter(|_| session.is_running() && shown.needs_light())
             };
             self.fade.follow(focus, session.is_solving() || walker.is_some(), elapsed);

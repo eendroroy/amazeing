@@ -201,7 +201,15 @@ impl Scene<'_> {
             bends: true,
             pulses: vec![],
             seam: self.seam,
+            least_kept: [0.0; Terrain::ALL.len()],
         };
+        if effects.along().reveal {
+            let [r, g, b, _] = light.background.to_array();
+            let wall = color(self.scheme.color_block).to_array();
+            lit.least_kept = Terrain::ALL.map(|terrain| {
+                effects::least_kept(color(open_color(self.scheme, terrain)).to_array(), wall, [r, g, b])
+            });
+        }
         if effects.effects.ripple {
             lit.pulses = self.run.pulses_at(light.motion);
         }
@@ -239,7 +247,10 @@ impl Scene<'_> {
         let tints = self.run.tints(index, mark, lit.light.time, along, across);
         if along.reveal && tints.reveal > 0.0 {
             let base = own(fill);
-            let [r, g, b, _] = effects::unreached(base, background, sizes);
+            let cols = self.maze.cols();
+            let least = lit.least_kept[self.maze.terrain(index / cols, index % cols) as usize];
+            let kept = lit.kept_at(self.centres[index]);
+            let [r, g, b, _] = effects::unreached(kept, least, base, background, sizes);
             fill = Some(effects::mix(base, [r, g, b], tints.reveal));
         }
         if along.backtrack && tints.backtrack > 0.0 {

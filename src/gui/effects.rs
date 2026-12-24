@@ -63,6 +63,12 @@ const POP_OVERSHOOT: f32 = 1.70158;
 const POP_LARGEST: f32 = 1.06;
 /// How much of its own colour a cell the run has not reached keeps under Reveal, at strength 1.
 const REVEAL_KEPT: f32 = 0.2;
+/// How far apart a wall and a passage the run has not reached stay under Reveal and Torch together, as the eye sees
+/// them (0.1 is plain to see).
+const REVEAL_APART: f64 = 0.13;
+/// The most of its own colour that may take, so that what is not reached is always darker than what the torch alone
+/// leaves.
+const REVEAL_MOST_KEPT: f32 = 0.45;
 /// How much of its own colour a cell the run stepped back past keeps under Backtrack, at strength 1.
 const BACKTRACK_KEPT: f32 = 0.45;
 /// How grey a cell the run stepped back past turns (0 = its colour, 1 = grey), at strength 1.
@@ -189,12 +195,7 @@ pub(crate) fn color_effect(
     sizes: &Sizes,
     Tints { torch }: Tints,
 ) -> [u8; 4] {
-    let lit = if torch {
-        let ambient = ambient(sizes);
-        ambient + (1.0 - ambient) * smooth_falloff(distance, sizes.torch)
-    } else {
-        1.0
-    };
+    let lit = if torch { torchlight(distance, sizes) } else { 1.0 };
     let faded = |channel: usize| fade(base[channel] as f32, background[channel], lit).clamp(0.0, 255.0) as u8;
     let faded = [faded(0), faded(1), faded(2), base[3]];
     mix(faded, bright, ripple_tint(ripple, sizes))
@@ -203,6 +204,12 @@ pub(crate) fn color_effect(
 /// How much of the bright accent the ripples' rings give a cell they show on with `ripple`.
 pub(super) fn ripple_tint(ripple: f32, sizes: &Sizes) -> f32 {
     (RIPPLE_PEAK * sizes.strength).min(MOST_TINT) * ripple.clamp(0.0, 1.0)
+}
+
+/// How much of its own colour the torch leaves a cell `distance` points from the lit one.
+pub(crate) fn torchlight(distance: f32, sizes: &Sizes) -> f32 {
+    let ambient = ambient(sizes);
+    ambient + (1.0 - ambient) * smooth_falloff(distance, sizes.torch)
 }
 
 /// How much of their own colour the torch leaves cells beyond its reach.
@@ -271,9 +278,26 @@ pub(super) fn pop(age: f32, sizes: &Sizes) -> f32 {
     (from + (1.0 - from) * eased).min(POP_LARGEST)
 }
 
-/// A cell the run has not reached yet, sunk toward the background as under fog.
-pub(crate) fn unreached(base: [u8; 4], background: [u8; 3], sizes: &Sizes) -> [u8; 4] {
-    mix(base, background, 1.0 - kept(REVEAL_KEPT, sizes))
+/// A cell the run has not reached yet, sunk toward the background as under fog. Where the torch leaves the cell `lit`
+/// of its colour it sinks only so far that `least` is left after both.
+pub(crate) fn unreached(lit: f32, least: f32, base: [u8; 4], background: [u8; 3], sizes: &Sizes) -> [u8; 4] {
+    let left = kept(REVEAL_KEPT, sizes).max(least / lit.max(f32::EPSILON)).min(1.0);
+    mix(base, background, 1.0 - left)
+}
+
+/// The least of their own colours a `passage` and a `wall` may keep on `background` while the eye still tells them apart.
+pub(crate) fn least_kept(passage: [u8; 4], wall: [u8; 4], background: [u8; 3]) -> f32 {
+    let packed = |[r, g, b, _]: [u8; 4]| u32::from_be_bytes([0, r, g, b]);
+    let told = |kept: f32| {
+        let sunk = |colour| packed(mix(colour, background, 1.0 - kept));
+        crate::cli::apart(sunk(passage), sunk(wall)) >= REVEAL_APART
+    };
+    let (mut hidden, mut seen) = (0.0, REVEAL_MOST_KEPT);
+    for _ in 0..6 {
+        let middle = (hidden + seen) / 2.0;
+        if told(middle) { seen = middle } else { hidden = middle }
+    }
+    seen
 }
 
 /// A cell the run stepped back past, greyed and sunk toward the background.
@@ -393,6 +417,33 @@ mod tests {
 
     fn sizes() -> Sizes {
         Sizes::new(SIDE, 20.0, 1.0)
+    }
+
+    #[test]
+    fn unreached_walls_stay_apart_from_passages_with_the_torch_in_every_theme() {
+        let bytes = |colour| crate::gui::canvas::color(colour).to_array();
+        let packed = |[r, g, b, _]: [u8; 4]| u32::from_be_bytes([0, r, g, b]);
+        for (name, scheme) in crate::gui::themes::all() {
+            let [r, g, b, _] = bytes(scheme.color_bg);
+            let background = [r, g, b];
+            let wall = bytes(scheme.color_block);
+            for passage in [scheme.color_open, scheme.color_mud, scheme.color_water].map(bytes) {
+                let least = least_kept(passage, wall, background);
+                for strength in [0.5, 1.0, 1.5] {
+                    let sizes = Sizes::new(600.0, 20.0, strength);
+                    for torch in [1.0, ambient(&sizes)] {
+                        let fogged = |colour| {
+                            let fog = unreached(torch, least, colour, background, &sizes);
+                            packed(mix(fog, background, 1.0 - torch))
+                        };
+                        let told = crate::cli::apart(fogged(passage), fogged(wall));
+                        let full = crate::cli::apart(packed(passage), packed(wall));
+                        assert!(told > (REVEAL_APART - 0.02).min(full * 0.4), "{name} at {strength}: {told:.3}");
+                        assert!(told < full * 0.75, "{name} at {strength}: {told:.3} of {full:.3} is no fog");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
@@ -619,7 +670,7 @@ mod tests {
         let (base, background) = ([200, 100, 50, 255], [20, 20, 20]);
         for strength in [0.5, 1.0, 2.0] {
             let sizes = Sizes::new(SIDE, 20.0, strength);
-            for faded in [unreached(base, background, &sizes), left_behind(base, background, &sizes)] {
+            for faded in [unreached(1.0, 0.0, base, background, &sizes), left_behind(base, background, &sizes)] {
                 assert_ne!(faded, base);
                 assert!(faded[0] > background[0], "{faded:?}");
                 assert_eq!(faded[3], base[3]);

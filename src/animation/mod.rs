@@ -8,8 +8,8 @@ use crate::file::write_bytes;
 use crate::geometry::Point;
 use crate::geometry::centres::Seam;
 use crate::gui::effects::{
-    self, FLOW_BAND_CELLS, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, left_behind,
-    recent, ring, trail, unreached,
+    self, FLOW_BAND_CELLS, MOST_PULSES, PULSE_GAP, PULSE_SECONDS, Sizes, Tints, color_effect, flow, least_kept,
+    left_behind, recent, ring, torchlight, trail, unreached,
 };
 use crate::maze::Terrain;
 use crate::maze::steps::SHOWN_DEPTH;
@@ -86,6 +86,8 @@ pub(crate) struct GifEffects {
     pub(crate) strength: f32,
     /// The colour the trail and the band tint toward.
     pub(crate) accent: u32,
+    /// The least of its own colour a cell keeps under Reveal and Torch together.
+    pub(crate) least_kept: f32,
 }
 
 /// How Beacon's halo and Frontier's doors move.
@@ -110,6 +112,7 @@ impl Default for GifEffects {
             beacon: None,
             strength: 1.0,
             accent: 0,
+            least_kept: 0.0,
         }
     }
 }
@@ -132,6 +135,14 @@ impl GifEffects {
             beacon: has(ArgEffect::Beacon).then_some(if calm { Breath::Still } else { Breath::Slow }),
             strength,
             accent: accent(scheme),
+            least_kept: [scheme.color_open, scheme.color_mud, scheme.color_water]
+                .map(|passage| {
+                    let [r, g, b] = channels(passage);
+                    let [wall_r, wall_g, wall_b] = channels(scheme.color_block);
+                    least_kept([r, g, b, 255], [wall_r, wall_g, wall_b, 255], channels(scheme.color_bg))
+                })
+                .into_iter()
+                .fold(0.0, f32::max),
         }
     }
 

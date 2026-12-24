@@ -4,8 +4,10 @@ use super::text;
 use crate::cli::ArgEffect;
 use crate::geometry::Point;
 use crate::geometry::centres::Seam;
-use crate::gui::effects::{FINALE_SECONDS, Sizes, Tints, ambient, bright, color_effect, mix, ring, ring_reach};
-use crate::maze::Node;
+use crate::gui::effects::{
+    FINALE_SECONDS, Sizes, Tints, ambient, bright, color_effect, mix, ring, ring_reach, torchlight,
+};
+use crate::maze::{Node, Terrain};
 use eframe::egui::Color32;
 
 /// With more cells than this in reach, the effects that move cells are left out and only the
@@ -568,6 +570,8 @@ pub(super) struct Lit<'a> {
     pub(super) pulses: Vec<Pulse>,
     /// The joined edges of the grid, which the light and the ripples cross.
     pub(super) seam: Seam,
+    /// The least of its own colour a cell not reached yet keeps under Reveal and Torch together, by its terrain.
+    pub(super) least_kept: [f32; Terrain::ALL.len()],
 }
 
 impl Lit<'_> {
@@ -599,7 +603,7 @@ impl Lit<'_> {
     pub(super) fn finale(&self) -> Option<Finale> {
         self.light
             .finale
-            .filter(|finale| self.effects.effects.ripple && finale.running(self.light.time))
+            .filter(|finale| self.effects.effects.ripple && finale.running(self.light.motion))
     }
 
     /// How much of their own colour the torch leaves cells beyond its reach, the rest being the
@@ -610,6 +614,14 @@ impl Lit<'_> {
         } else {
             1.0
         }
+    }
+
+    /// How much of its own colour the torch leaves the cell centred at `centre`.
+    pub(super) fn kept_at(&self, centre: Point) -> f32 {
+        if !self.effects.torch() {
+            return 1.0;
+        }
+        torchlight(self.distance(centre), &self.sizes)
     }
 
     /// How strongly the ripples' rings show on the cell centred at `centre`, and how far they push
