@@ -19,6 +19,7 @@ mod forms;
 mod motion;
 mod mouse_text;
 mod phone;
+mod room;
 mod runs;
 
 /// A window of this size, in points.
@@ -99,6 +100,19 @@ impl Window_ {
             }
         }
         texts
+    }
+
+    /// What one quiet frame tells a screen reader, once `enable_accesskit` is on.
+    fn spoken(&mut self, app: &mut App) -> egui::accesskit::TreeUpdate {
+        self.time += 0.05;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        output.textures_delta.clear();
+        output.platform_output.accesskit_update.expect("a tree for screen readers")
     }
 
     /// A few quiet frames, so animations tick and layouts settle.

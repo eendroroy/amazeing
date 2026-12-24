@@ -80,7 +80,22 @@ static TABLES: LazyLock<Vec<Language>> = LazyLock::new(|| {
 });
 
 /// The language shown, by its place in `TABLES`.
+#[cfg(not(test))]
 static CURRENT: AtomicUsize = AtomicUsize::new(0);
+
+// Tests run side by side, so each one's thread has a language of its own.
+#[cfg(test)]
+thread_local! {
+    static CURRENT: &'static AtomicUsize = Box::leak(Box::new(AtomicUsize::new(0)));
+}
+
+/// The place in `TABLES` of the language shown.
+fn current() -> &'static AtomicUsize {
+    #[cfg(not(test))]
+    return &CURRENT;
+    #[cfg(test)]
+    CURRENT.with(|current| *current)
+}
 
 /// Each language there is, as its file's name and the name it calls itself, English first.
 pub(super) fn languages() -> Vec<(&'static str, &'static str)> {
@@ -89,7 +104,7 @@ pub(super) fn languages() -> Vec<(&'static str, &'static str)> {
 
 /// The language shown, by its file's name.
 pub(super) fn language() -> &'static str {
-    TABLES[CURRENT.load(Ordering::Relaxed)].id
+    TABLES[current().load(Ordering::Relaxed)].id
 }
 
 /// Shows the language of this file name; one there is not leaves the language as it is.
@@ -97,7 +112,7 @@ pub(super) fn set_language(id: &str) -> bool {
     let Some(index) = TABLES.iter().position(|language| language.id == id) else {
         return false;
     };
-    CURRENT.store(index, Ordering::Relaxed);
+    current().store(index, Ordering::Relaxed);
     true
 }
 
@@ -116,14 +131,14 @@ pub(super) fn add_fonts(fonts: &mut eframe::egui::FontDefinitions) {
 /// The text of a key in the language shown, else in English.
 fn lookup(key: &'static str) -> &'static str {
     let tables = &*TABLES;
-    let shown = &tables[CURRENT.load(Ordering::Relaxed)];
+    let shown = &tables[current().load(Ordering::Relaxed)];
     shown.text.get(key).or_else(|| tables[0].text.get(key)).copied().unwrap_or(key)
 }
 
 /// A key looked up in one table of the language shown, else of English, else the key itself.
 fn lookup_in(table: fn(&Language) -> &HashMap<&'static str, &'static str>, key: &str) -> &str {
     let tables = &*TABLES;
-    let shown = &tables[CURRENT.load(Ordering::Relaxed)];
+    let shown = &tables[current().load(Ordering::Relaxed)];
     table(shown)
         .get(key)
         .or_else(|| table(&tables[0]).get(key))
@@ -143,12 +158,12 @@ pub(super) fn theme_category(category: crate::cli::Category) -> &'static str {
 
 /// `text` with its ASCII digits written in the shown language's own.
 pub(super) fn number(text: &str) -> String {
-    with_digits(text, &TABLES[CURRENT.load(Ordering::Relaxed)].digits)
+    with_digits(text, &TABLES[current().load(Ordering::Relaxed)].digits)
 }
 
 /// `text` with the shown language's digits read back as ASCII ones.
 fn ascii_number(text: &str) -> String {
-    let digits = &TABLES[CURRENT.load(Ordering::Relaxed)].digits;
+    let digits = &TABLES[current().load(Ordering::Relaxed)].digits;
     text.chars()
         .map(|c| {
             digits

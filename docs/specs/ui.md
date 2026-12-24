@@ -410,6 +410,7 @@ tool in hand, a theme that came with a link.
 
 | Rule | Check |
 |---|---|
+| UI-P1, UI-P4 | `frames/room.rs`: the maze keeps its share of the window, and no control is cut off, in ten windows from 360 × 640 to 1440 × 900, on every tab and in every language |
 | UI-L1, UI-M7, UI-S1–S2 | `frames/phone.rs`: a phone gives the maze most of the screen; a phone on its side has a drawer |
 | UI-M6, UI-R1, UI-R5 | `frames/phone.rs`: video settings open over the maze from the chip; a dropdown keeps the settings open |
 | UI-T2, UI-T3 | `frames/phone.rs`: two fingers pinch without painting; a stroke that becomes a pinch is taken back |

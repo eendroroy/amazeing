@@ -71,14 +71,7 @@ fn a_screen_reader_hears_the_maze_its_ends_and_the_whole_status() {
     let mut app = solved(UnitShape::Hexagon);
     window.ctx.enable_accesskit();
     window.settle(&mut app, 2);
-    let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, window.size)),
-        time: Some(window.time + 0.05),
-        ..Default::default()
-    };
-    let mut output = window.ctx.run_ui(input, |ui| app.frame(ui));
-    output.textures_delta.clear();
-    let update = output.platform_output.accesskit_update.expect("a tree for screen readers");
+    let update = window.spoken(&mut app);
     let labels: Vec<(String, Option<egui::accesskit::Live>)> = update
         .nodes
         .iter()

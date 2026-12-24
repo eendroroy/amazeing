@@ -132,7 +132,10 @@ cargo cov                      # lines must stay at 90% or more
 - Run one test with `cargo test --lib NAME`.
 - `src/gui/frames/` runs whole frames of the app without a window, so panels, menus and the canvas are tested
   like everything else. `mod.rs` holds the harness (`Window_`, `app`, `solved`); tests sit by topic in `access`,
-  `drawing`, `ends`, `floors`, `forms`, `motion`, `phone` and `runs`.
+  `drawing`, `ends`, `floors`, `forms`, `motion`, `phone`, `room` and `runs`. A test can change the language: each
+  test's thread has its own.
+- `frames/room.rs` holds the least share of each window the maze may have. Raise a share with a change that gives the
+  maze more. A control known to be cut off is listed in `known_cut`; the test fails once it is whole, so the entry goes.
 - `src/gui/sight.rs` measures how well the snake, the mouse and the food stand out. It draws fixed moments of play
   without a window, compares the outline of each part with the ground beside it, and saves pictures of six themes.
   `cargo test --lib sight_report -- --ignored --nocapture` covers every theme and writes `target/sight/`; pick others

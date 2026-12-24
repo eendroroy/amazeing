@@ -4,7 +4,8 @@ use super::*;
 use crate::gui::mouse::MouseMsg;
 use crate::gui::walker::Walk;
 
-const MAP: &str = "\
+/// A small maze of rooms with its ends set, which every tab can use.
+pub(super) const MAP: &str = "\
 o---o---o---o
 | G     |   |
 o   o---o   o
