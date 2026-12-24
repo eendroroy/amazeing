@@ -213,7 +213,7 @@ impl Lane<'_> {
     pub(super) fn lit(&self, frame: usize, chosen: &GifEffects, scene: &Scene, light: &Light) -> Vec<Vec<u32>> {
         let sizes = &scene.sizes;
         let (background, accent) = (light.background, light.accent);
-        let bright = effects::bright(accent);
+        let bright = effects::bright(accent, background);
         let seconds = |since: usize| frame.saturating_sub(since) as f32 * FRAME_SECONDS;
         let running = !self.routed;
         // The band enters at the start once the route shows, at the run's pace.
@@ -299,7 +299,15 @@ impl Light {
             .sum();
         let [r, g, b, _] = if self.tints.torch || ripple > 0.0 {
             let distance = self.focus.map_or(f32::MAX, |focus| self.seam.distance(focus, at));
-            color_effect(fill, self.background, effects::bright(self.accent), distance, ripple, sizes, self.tints)
+            color_effect(
+                fill,
+                self.background,
+                effects::bright(self.accent, self.background),
+                distance,
+                ripple,
+                sizes,
+                self.tints,
+            )
         } else {
             fill
         };

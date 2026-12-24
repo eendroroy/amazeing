@@ -97,7 +97,7 @@ impl Scene<'_> {
             self.scheme.color_block
         };
         let accent = crate::gui::look::accent(self.scheme);
-        let [r, g, b] = effects::bright([accent.r(), accent.g(), accent.b()]);
+        let [r, g, b] = effects::lighter([accent.r(), accent.g(), accent.b()]);
         let told = |paint: &Color32| cli::contrast(crate::gui::look::packed(*paint), under);
         [accent, Color32::from_rgb(r, g, b)]
             .into_iter()

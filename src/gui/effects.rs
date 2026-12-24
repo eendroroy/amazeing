@@ -276,9 +276,16 @@ fn kept(kept: f32, sizes: &Sizes) -> f32 {
     (1.0 - (1.0 - kept) * sizes.strength).clamp(LEAST_KEPT, 1.0)
 }
 
-/// The colour the effects along the run tint toward: the accent halfway to white, so that it
-/// stands out on any cell, however close the accent is to the cells' own colours.
-pub(crate) fn bright(accent: [u8; 3]) -> [u8; 3] {
+/// The colour the effects tint toward on `background`: the accent on a light one, where a paler colour would sink into
+/// it, and otherwise the [`lighter`] one.
+pub(crate) fn bright(accent: [u8; 3], background: [u8; 3]) -> [u8; 3] {
+    let [r, g, b] = background;
+    if luma([r, g, b, 255]) >= 128.0 { accent } else { lighter(accent) }
+}
+
+/// The accent halfway to white, so that it stands out on any dark cell, however close the accent is to the cells' own
+/// colours.
+pub(super) fn lighter(accent: [u8; 3]) -> [u8; 3] {
     let [r, g, b, _] = mix([accent[0], accent[1], accent[2], 255], [255; 3], 0.5);
     [r, g, b]
 }
@@ -564,6 +571,29 @@ mod tests {
                         assert!(told < full * 0.75, "{name} at {strength}: {told:.3} of {full:.3} is no fog");
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn the_newest_cell_stands_out_from_what_is_under_the_fog_in_every_theme() {
+        let bytes = |colour| crate::gui::canvas::color(colour).to_array();
+        let packed = |[r, g, b, _]: [u8; 4]| u32::from_be_bytes([0, r, g, b]);
+        for (name, scheme) in crate::gui::themes::all() {
+            let [r, g, b, _] = bytes(scheme.color_bg);
+            let background = [r, g, b];
+            let accent = crate::gui::look::accent(scheme);
+            let bright = bright([accent.r(), accent.g(), accent.b()], background);
+            let peak = trail_peak(&sizes());
+            let wall = bytes(scheme.color_block);
+            let least = least_kept(bytes(scheme.color_open), wall, background);
+            let fogged = |colour| packed(unreached(1.0, least, bytes(colour), background, &sizes()));
+            // From where the search began to where it has got.
+            for reached in [scheme.color_visiting, scheme.color_visiting_peak] {
+                let newest = packed(mix(bytes(reached), bright, peak));
+                let told = |colour| crate::cli::apart(newest, fogged(colour));
+                let (open, wall) = (told(scheme.color_open), told(scheme.color_block));
+                assert!(open > 0.15 && wall > 0.15, "{name}: {open:.3} from open ground, {wall:.3} from a wall");
             }
         }
     }

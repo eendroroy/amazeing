@@ -695,7 +695,7 @@ impl Lit<'_> {
             color_effect(
                 fill.to_array(),
                 rgb(self.light.background),
-                bright(rgb(self.light.accent)),
+                bright(rgb(self.light.accent), rgb(self.light.background)),
                 self.distance(centre),
                 ripple,
                 &self.sizes,

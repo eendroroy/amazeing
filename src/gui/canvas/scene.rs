@@ -247,8 +247,7 @@ impl Scene<'_> {
         let sizes = &lit.sizes;
         let rgb = |colour: Color32| [colour.r(), colour.g(), colour.b()];
         let background = rgb(lit.light.background);
-        // Halfway from the accent to white, so the effects stand out on what they cross.
-        let bright = effects::bright(rgb(lit.light.accent));
+        let bright = effects::bright(rgb(lit.light.accent), background);
         // After a build, the marks it left, until a new run marks the cell.
         let mark = self.marks[index].or_else(|| self.run.left_on(index));
         let mut fill: Option<[u8; 4]> = None;
