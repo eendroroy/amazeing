@@ -323,7 +323,7 @@ Effects, top to bottom:
 
 | ID | Rule |
 |---|---|
-| UI-B1 | Desktop playback row: record toggle, separator, Pause/Resume, `Back`, `Step`, Reset, speed slider (1–20,000 steps per second, logarithmic), watched time, message, hint right-aligned and truncated. It wraps; the hint takes its own line when under 160 points are left. |
+| UI-B1 | Desktop playback row: record toggle, separator, Pause/Resume, `Back`, `Step`, Reset, speed slider (1–20,000 steps per second, logarithmic), watched time, message, hint right-aligned and truncated. It wraps; the hint takes its own line when under 160 points are left. While recording it takes no more lines than it had ([UI-R2](#9-recording)): what has no room is left out: the hint, the message or the watched time, the slider's name, and at some widths the slider. Every button stays. |
 | UI-B2 | Phone playback row: record dot, video chip (recorder on), Pause/Resume, Back, Step, Reset as icons, speed slider. No watched time, message or hint; those go to the status row. |
 | UI-B3 | Every playback button's tooltip names its key. Disabled ones say why. |
 | UI-B4 | Status row: an error in the error colour, or a notice, takes the whole row; otherwise pieces by rank, the least useful giving way first when short. |
@@ -392,7 +392,7 @@ there `T` switches between **Maze** and **Text**.
 | ID | Rule |
 |---|---|
 | UI-R1 | Turning the recorder on never shrinks the canvas on a phone; on Desktop the video settings take the side panel's foot. |
-| UI-R2 | The canvas rectangle while recording equals the one just before Watch. |
+| UI-R2 | The canvas rectangle while recording equals the one just before Watch: from the click on, the bottom bar keeps its height and the side panel its width. |
 | UI-R3 | Nothing opens over the canvas while recording: the settings overlay, the video page and the view panel are locked. |
 | UI-R4 | The phone playback row is always as tall as a control, so swapping its controls never moves the canvas. |
 | UI-R5 | On phones the video page opens from the chip, over the canvas (Portrait) or in the drawer (Landscape), with **Done** at the top right. |
@@ -428,5 +428,5 @@ tool in hand, a theme that came with a link.
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
 | Density | `look.rs`: a mouse gets tight rows and fingers get room; `frames/room.rs`: with a mouse, every button, field and slider is at least 24 tall |
-| UI-R2 | `frames/bars.rs`: on a phone every frame of a recorded solve has one size, and on wide windows nothing above it moves. Manual: record a run on a phone-size window and compare the frame |
+| UI-R2 | `frames/bars.rs`: from 700 to 1400 wide and on phones, with a mouse or a finger, in every language, a recorded build, solve, race, snake and mouse keep the canvas they started from, and the row keeps its buttons. Manual: record a run on a phone-size window and compare the frame |
 | UI-V6 | `geometry/centres.rs`: two bars per crossing passage, each tip in no cell; `svg.rs` and `raster.rs`: exports draw them in the pair's colour, and not when hidden |

@@ -361,9 +361,9 @@ impl App {
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         // The status row is filled after the canvas has reported the hovered cell.
-        let status = self.bottom_bar(&mut bar_ui, layout);
+        let status = self.bottom_bar(&mut bar_ui, layout, bar_height);
         let used = bar_ui.min_rect().height();
-        if (used - bar_height).abs() > 0.5 {
+        if (used - bar_height).abs() > 0.5 && !self.frame_held() {
             ui.ctx().data_mut(|data| data.insert_temp(bar_height_id, used));
             ui.ctx().request_repaint();
         }
@@ -521,9 +521,9 @@ impl App {
 
     /// The bottom bar's controls, and where the status row goes: on a phone the playback and status
     /// rows; otherwise the main buttons at the left end, as wide as the side panel, beside them.
-    pub(super) fn bottom_bar(&mut self, ui: &mut egui::Ui, layout: Layout) -> egui::Rect {
+    pub(super) fn bottom_bar(&mut self, ui: &mut egui::Ui, layout: Layout, height: f32) -> egui::Rect {
         if layout.compact() {
-            return self.bottom_rows(ui);
+            return self.bottom_rows(ui, height);
         }
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(
@@ -532,7 +532,7 @@ impl App {
                 |ui| self.tab_actions(ui),
             );
             ui.separator();
-            ui.vertical(|ui| self.bottom_rows(ui)).inner
+            ui.vertical(|ui| self.bottom_rows(ui, height)).inner
         })
         .inner
     }

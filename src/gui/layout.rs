@@ -100,8 +100,8 @@ pub(super) const SPEED_LABELS_WIDTH: f32 = 210.0;
 /// The animation speed. In a wrapping row it starts a new line when the rest of this one is too
 /// short, since a row only wraps a widget that does not fit as a whole.
 /// True when the user moved it.
-pub(super) fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool) -> bool {
-    let needed = ui.spacing().slider_width + SPEED_LABELS_WIDTH;
+pub(super) fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool, named: bool) -> bool {
+    let needed = ui.spacing().slider_width + if named { SPEED_LABELS_WIDTH } else { SPEED_VALUE_WIDTH };
     if ui.layout().main_wrap && ui.available_size_before_wrap().x < needed {
         ui.end_row();
     }
@@ -113,12 +113,14 @@ pub(super) fn speed_slider(ui: &mut egui::Ui, speed: &mut f32, compact: bool) ->
         let track = if valued { room - SPEED_VALUE_WIDTH } else { room - 8.0 };
         ui.spacing_mut().slider_width = track.max(24.0);
         ui.add(slider.show_value(valued)).on_hover_text(text::speed_hint()).changed()
-    } else {
+    } else if named {
         ui.add(slider.text(text::speed())).changed()
+    } else {
+        ui.add(slider).on_hover_text(text::speed_hint()).changed()
     }
 }
 
-/// About how wide the speed slider's value is, beside its track on a phone.
+/// About how wide the speed slider's value is, beside its track where it has no name.
 pub(super) const SPEED_VALUE_WIDTH: f32 = 64.0;
 
 /// How long a phone's status row shows a new hint, in seconds.

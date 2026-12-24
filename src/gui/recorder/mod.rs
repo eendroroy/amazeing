@@ -338,9 +338,14 @@ impl Recorder {
 
     /// Whether a run has just started that should be recorded.
     pub(super) fn starts(&mut self, running: bool) -> bool {
-        let started = running && !self.was_running;
+        let starts = self.about_to_start(running);
         self.was_running = running;
-        started && self.on && self.phase == Phase::Idle
+        starts
+    }
+
+    /// Whether the next frame starts recording, as a run has started since the last one looked.
+    pub(super) fn about_to_start(&self, running: bool) -> bool {
+        running && !self.was_running && self.on && self.phase == Phase::Idle
     }
 
     /// Starts recording into `sink`, holding the run for the lead-in.

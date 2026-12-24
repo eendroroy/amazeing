@@ -2,6 +2,9 @@
 
 use super::mouse_text::MAP;
 use super::*;
+use crate::gui::mouse::MouseMsg;
+use crate::gui::recorder::Phase;
+use crate::gui::snake::SnakeMsg;
 use crate::gui::{Layout, text};
 
 /// A control's place, and what a screen reader calls it.
@@ -299,43 +302,155 @@ fn every_tabs_name_has_room_around_it_in_every_language() {
     }
 }
 
+/// What the recorder follows, on the tab that starts it.
+#[derive(Debug, Clone, Copy)]
+enum Run {
+    Build,
+    Solve,
+    Race,
+    Snake,
+    Mouse,
+}
+
+/// Records a run in a window of this size, and returns the canvas just before it, then every one it had while recorded.
+fn recorded(run: Run, (width, height, touch): (f32, f32, bool), language: &str, lead_in: f32) -> Vec<egui::Rect> {
+    let mut window = if touch {
+        Window_::touched(width, height)
+    } else {
+        Window_::sized(width, height)
+    };
+    crate::gui::set_fonts(&window.ctx);
+    let mut app = solved(UnitShape::Square);
+    assert!(text::set_language(language));
+    if matches!(run, Run::Mouse) {
+        app.show("rooms.txt".into(), crate::file::parse_maze(MAP).unwrap());
+    }
+    let tab = match run {
+        Run::Build => Tab::Build,
+        Run::Solve | Run::Race => Tab::Solve,
+        Run::Snake => Tab::Snake,
+        Run::Mouse => Tab::Mouse,
+    };
+    go(&mut app, tab);
+    if matches!(run, Run::Race) {
+        app.forms.compare = vec![SolverKind::Bfs.into(), SolverKind::AStar.into()];
+    }
+    app.recorder.on = true;
+    // The recorder's pauses run on the real clock, which these frames outrun.
+    app.recorder.settings.lead_in = lead_in;
+    app.forms.speed = 300.0;
+    window.settle(&mut app, 4);
+    let mut areas = vec![app.snapshot.area];
+    match run {
+        Run::Build => app.generate_maze(true),
+        Run::Solve | Run::Race => app.watch_solve(),
+        Run::Snake => app.snake_update(SnakeMsg::Start),
+        Run::Mouse => app.mouse_update(MouseMsg::Start),
+    }
+    let place = format!("{run:?}, {width} x {height}, touch {touch}, {language}, lead-in {lead_in}");
+    // A lead-in stands still; a solve is followed a few frames past its end.
+    let (mut ended, mut left) = (lead_in > 0.0, if lead_in > 0.0 { 6 } else { 40 });
+    while left > 0 {
+        window.settle(&mut app, 1);
+        left -= 1;
+        if !ended && matches!(app.recorder.phase(), Phase::Tail(_)) {
+            (ended, left) = (true, 3);
+        }
+        assert!(app.recorder.is_recording(), "{place}: stopped");
+        areas.push(app.snapshot.area);
+        if app.style.layout == Layout::Desktop {
+            // The row's buttons stay in the window and above the status row.
+            let (left, top) = app.snapshot.area.left_bottom().into();
+            let row = egui::Rect::from_min_max(egui::pos2(left, top), egui::pos2(width, height - 28.0));
+            let rects: Vec<egui::Rect> = window.ctx.viewport(|viewport| {
+                let layers = viewport.prev_pass.widgets.layers();
+                let controls = layers.flat_map(|(_, controls)| controls.iter());
+                let controls = controls.filter(|control| control.visible && control.sense.is_focusable());
+                controls.map(|control| control.rect).collect()
+            });
+            let mut rects = rects.iter().filter(|rect| rect.left() > left && rect.center().y > top);
+            let out = rects.find(|rect| !row.contains_rect(**rect));
+            assert_eq!(out, None, "{place}: out of {row:?}");
+        }
+    }
+    assert!(areas.len() > 5, "{place}: recorded {} frames", areas.len());
+    if matches!(run, Run::Solve | Run::Race) {
+        assert!(ended, "{place}: the run never ended");
+    }
+    if matches!(run, Run::Solve) && app.style.layout == Layout::Desktop {
+        // The hint, the slider's name and then the slider give way, but no button does.
+        let texts = window.texts(&mut app);
+        for name in [text::back(), text::step(), text::reset()] {
+            let shown = texts
+                .iter()
+                .any(|(own, rect, whole)| own == name && *whole && rect.top() > areas[0].bottom());
+            assert!(shown, "{place}: no {name}");
+        }
+    }
+    app.abort_recording();
+    areas
+}
+
 #[test]
-fn nothing_above_a_recorded_solve_moves_and_a_phones_frame_keeps_its_size() {
-    let sizes = [
-        (1200.0, 800.0, false),
-        (1024.0, 768.0, true),
-        (844.0, 390.0, true),
-        (568.0, 320.0, true),
-        (390.0, 844.0, true),
-    ];
-    for (width, height, touch) in sizes {
+fn a_recording_never_moves_or_resizes_the_canvas() {
+    std::thread::scope(|scope| {
+        for (language, _) in text::languages() {
+            for run in [Run::Build, Run::Solve, Run::Race, Run::Snake, Run::Mouse] {
+                scope.spawn(move || {
+                    let wide = (700..=1400).step_by(50).map(|width| (width as f32, 800.0));
+                    let wide = wide.flat_map(|(width, height)| [(width, height, false), (width, height, true)]);
+                    let phones = [(844.0, 390.0, true), (568.0, 320.0, true), (390.0, 844.0, true)];
+                    for size in wide.chain(phones) {
+                        for lead_in in [0.0, 3.0] {
+                            let areas = recorded(run, size, language, lead_in);
+                            let moved = areas.iter().find(|area| **area != areas[0]);
+                            assert_eq!(moved, None, "{run:?}, {size:?}, {language}: was {:?}", areas[0]);
+                        }
+                    }
+                });
+            }
+        }
+    });
+}
+
+#[test]
+fn a_second_recording_keeps_the_canvas_it_was_started_from() {
+    let mut moved = vec![];
+    for (width, touch) in (700..=1400)
+        .step_by(50)
+        .flat_map(|width| [(width as f32, false), (width as f32, true)])
+    {
         let mut window = if touch {
-            Window_::touched(width, height)
+            Window_::touched(width, 800.0)
         } else {
-            Window_::sized(width, height)
+            Window_::sized(width, 800.0)
         };
         let mut app = solved(UnitShape::Square);
         go(&mut app, Tab::Solve);
-        app.recorder.on = true;
-        // The recorder's pauses run on the real clock, which these frames outrun.
-        app.recorder.settings.lead_in = 0.0;
-        window.settle(&mut app, 3);
+        app.forms.speed = 400.0;
         app.watch_solve();
-        let (mut areas, mut ended) = (vec![], false);
-        for _ in 0..400 {
-            window.settle(&mut app, 1);
-            ended |= matches!(app.recorder.phase(), crate::gui::recorder::Phase::Tail(_));
-            if app.recorder.is_recording() {
-                let mut area = app.snapshot.area;
-                if app.style.layout == Layout::Desktop {
-                    // Beside a panel the bottom bar still takes a line more as a recording starts.
-                    area.max.y = height;
-                }
-                areas.push(area);
+        window.settle(&mut app, 60);
+        assert!(!app.session.as_ref().unwrap().is_running());
+        app.recorder.on = true;
+        app.recorder.settings.lead_in = 0.0;
+        window.settle(&mut app, 5);
+        let before = app.snapshot.area;
+        let texts = window.texts(&mut app);
+        let watch = texts
+            .iter()
+            .filter(|(name, ..)| name == text::watch())
+            .max_by(|a, b| a.1.top().total_cmp(&b.1.top()));
+        window.click(&mut app, watch.unwrap().1.center(), egui::Modifiers::NONE);
+        window.settle(&mut app, 1);
+        assert!(app.recorder.is_recording(), "{width}, touch {touch}");
+        for _ in 0..20 {
+            if app.snapshot.area != before {
+                moved.push(format!("{width}, touch {touch}: {before:?} became {:?}", app.snapshot.area));
+                break;
             }
+            window.settle(&mut app, 1);
         }
-        assert!(areas.len() > 20 && ended, "{width} x {height}: {} frames, ended {ended}", areas.len());
-        assert!(areas.iter().all(|area| *area == areas[0]), "{width} x {height}: {areas:?}");
         app.abort_recording();
     }
+    assert!(moved.is_empty(), "{}", moved.join("\n"));
 }

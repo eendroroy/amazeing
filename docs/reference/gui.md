@@ -484,7 +484,9 @@ While recording:
   show only while recording and leave the run playing. **Reset**, opening another maze or closing the window acts as
   **Stop**.
 - **Pause** pauses the recording too, so the video has no frozen stretch.
-- Pan, zoom and **Fit** are locked, and the **View** panel stays shown or hidden as it was, so the picture holds still.
+- Pan, zoom and **Fit** are locked, the **View** panel stays shown or hidden as it was, and the maze's area keeps its
+  size, so the picture holds still. In a window under about 1300 points wide the playback row leaves out the hint, and
+  at some widths the speed.
 
 While the recorder is on, its settings show at the foot of the side panel (on a phone, behind the chip beside the
 record button), each name above its choices. They are kept between launches, and wait while a recording is made:

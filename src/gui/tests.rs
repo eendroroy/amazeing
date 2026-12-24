@@ -60,7 +60,7 @@ fn draw(app: &mut App) {
             app.sheet(ui);
             app.windows(ui.ctx());
             app.side_panel(ui);
-            app.playback(ui);
+            app.playback(ui, f32::INFINITY);
             app.status_row(ui, Some((0, 0)), None, None);
             app.shortcuts(ui);
         });
@@ -443,7 +443,7 @@ fn a_race_starts_draws_and_closes_with_its_maze() {
     };
     egui::__run_test_ui(|ui| {
         app.solve_tab(ui);
-        app.playback(ui);
+        app.playback(ui, f32::INFINITY);
         app.show_race(ui, &view);
     });
     app.set_theme("parchment-night");
@@ -569,7 +569,7 @@ fn the_title_names_the_file_and_the_playback_row_wraps() {
     egui::__run_test_ui(|ui| {
         let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(ROW, 400.0));
         ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
-            app.playback(ui);
+            app.playback(ui, f32::INFINITY);
             width = ui.min_rect().width();
         });
     });

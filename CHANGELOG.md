@@ -83,6 +83,9 @@ What changed in each version of Amazeing, newest first.
 - On a phone or tablet, a tap on the maze picks the start or goal. It did nothing before.
 - On a phone on its side, **Play** is no longer cut off.
 - In Bangla, Chittagonian and Sylheti, opening **Snake** no longer makes the maze narrower.
+- The maze no longer changes size as a recording starts, which showed as a jump at the start of the video. In a
+  smaller window the hint under the maze, and at some widths the speed, is hidden while recording, to make room for
+  **Stop** and **Abort**.
 
 ## 0.16.0
 

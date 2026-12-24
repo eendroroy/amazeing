@@ -50,7 +50,7 @@ impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
         // Short enough that a slider, its value and its name fit the panel.
         ui.spacing_mut().slider_width = 80.0;
-        // The tabs sit in the tool row and the main buttons in the bottom bar; the video settings
+        // The tabs sit in the top bar and the main buttons in the bottom bar; the video settings
         // stay at the foot of the panel.
         if self.recorder.on {
             egui::Panel::bottom("video").show(ui, |ui| {
@@ -58,7 +58,19 @@ impl App {
                 self.video_section(ui);
             });
         }
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.tab_form(ui));
+        self.settings_area(ui, Self::tab_form);
+    }
+
+    /// Settings that scroll in a panel's room. They widen the panel where they need to, but not while a recording
+    /// holds the canvas, and with it the video's frame, at its size.
+    fn settings_area(&mut self, ui: &mut egui::Ui, add: impl FnOnce(&mut Self, &mut egui::Ui)) {
+        let room = ui.available_rect_before_wrap();
+        let mut area = ui.new_child(egui::UiBuilder::new().max_rect(room));
+        egui::ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(&mut area, |ui| add(self, ui));
+        let used = if self.frame_held() { room } else { room.union(area.min_rect()) };
+        ui.advance_cursor_after_rect(used);
     }
 
     /// The side panel as a sheet along the bottom of a phone held upright: the tabs, with the view
@@ -82,9 +94,7 @@ impl App {
             ui.add_space(4.0);
             self.tab_actions(ui);
         });
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(ui, |ui| self.phone_settings(ui));
+        self.settings_area(ui, Self::phone_settings);
     }
 
     /// A phone's settings: the video's, which the Video chip opens, or the tab's or the view's.

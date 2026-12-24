@@ -20,6 +20,12 @@ impl App {
         self.recorder.is_recording()
     }
 
+    /// Whether the canvas keeps its size, and with it the video's frame: from the click that starts a recorded run
+    /// to the end of its recording.
+    pub(super) fn frame_held(&self) -> bool {
+        self.recorder.is_recording() || self.recorder.about_to_start(self.run_going())
+    }
+
     /// Pauses or plays the run on screen, for the lead-in.
     fn hold_run(&mut self, hold: bool) {
         if self.walker_started() {

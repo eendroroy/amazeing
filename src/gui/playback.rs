@@ -13,15 +13,17 @@ impl App {
     /// Pause, step, reset and speed, then the step count and any message. Wraps onto more lines
     /// when the window is narrow.
     /// The playback row, and the room under it for the status row, which is filled later.
-    pub(super) fn bottom_rows(&mut self, ui: &mut egui::Ui) -> egui::Rect {
+    /// `height` is the bar's, which a recording keeps.
+    pub(super) fn bottom_rows(&mut self, ui: &mut egui::Ui, height: f32) -> egui::Rect {
         // Nothing in the status row is tapped, so it needs no gap for a finger.
         ui.spacing_mut().item_spacing.y = ui.spacing().item_spacing.y.min(4.0);
-        self.playback(ui);
+        let bottom = ui.cursor().top() + height - ui.spacing().item_spacing.y - STATUS_ROW;
+        self.playback(ui, bottom);
         let size = egui::vec2(ui.available_width(), STATUS_ROW);
         ui.allocate_space(size).1
     }
 
-    pub(super) fn playback(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn playback(&mut self, ui: &mut egui::Ui, bottom: f32) {
         let compact = self.style.layout.compact();
         // The row ends with the hint, the short one for taps on a phone, where the status row shows
         // it for a while instead.
@@ -36,9 +38,13 @@ impl App {
                 ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
             }
         }
-        let hint = (!compact).then_some(hint);
-        // The lead-in holds the run, so its playback waits too.
-        let held = matches!(self.recorder.phase(), recorder::Phase::LeadIn(_));
+        let place = Row {
+            compact,
+            // The lead-in holds the run, so its playback waits too.
+            held: matches!(self.recorder.phase(), recorder::Phase::LeadIn(_)),
+            hint: (!compact).then_some(hint),
+            bottom: (!compact && self.frame_held()).then_some(bottom),
+        };
         let mut reset = false;
         let row = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
             if compact {
@@ -58,13 +64,13 @@ impl App {
         row(ui, &mut |ui| {
             self.recorder_controls(ui);
             reset = if self.race.is_some() {
-                self.race_controls(ui, held, hint)
+                self.race_controls(ui, place)
             } else if self.tab.has_walker() && !self.session.as_ref().is_some_and(Session::is_running) {
                 // On Snake and Mouse the buttons move the snake or mouse, unless a run started from a menu is going.
-                self.walker_controls(ui, held, hint);
+                self.walker_controls(ui, place);
                 false
             } else {
-                self.run_controls(ui, held, hint)
+                self.run_controls(ui, place)
             };
         });
         // Reset ends a recording as Stop does.
@@ -74,87 +80,112 @@ impl App {
     }
 
     /// A race's buttons: pause and reset; true when reset.
-    fn race_controls(&mut self, ui: &mut egui::Ui, held: bool, hint: Option<&str>) -> bool {
-        let compact = self.style.layout.compact();
+    fn race_controls(&mut self, ui: &mut egui::Ui, row: Row) -> bool {
         let Some(race) = &mut self.race else { return false };
-        if control(ui, compact, Control::Pause { paused: race.paused }, race.is_running() && !held) {
+        if control(ui, row, Control::Pause { paused: race.paused }, race.is_running() && !row.held) {
             race.paused = !race.paused;
         }
-        let pressed = control(ui, compact, Control::Reset, true);
-        speed_slider(ui, &mut self.forms.speed, compact);
+        let pressed = control(ui, row, Control::Reset, true);
+        speed(ui, row, &mut self.forms.speed);
         if pressed {
             self.resolve();
         }
-        hint_ui(ui, hint);
+        hint(ui, row);
         pressed
     }
 
     /// The snake's or mouse's buttons: pause, back, step and reset.
-    fn walker_controls(&mut self, ui: &mut egui::Ui, held: bool, hint: Option<&str>) {
-        let compact = self.style.layout.compact();
+    fn walker_controls(&mut self, ui: &mut egui::Ui, row: Row) {
         let ready = self.walker_ready();
         let started = self.walker_started();
         let paused = self.walker_paused();
-        if control(ui, compact, Control::Pause { paused }, started && !held) {
+        if control(ui, row, Control::Pause { paused }, started && !row.held) {
             self.walk(Walk::Pause);
         }
-        if control(ui, compact, Control::Back, self.can_step_walker_back() && !held) {
+        if control(ui, row, Control::Back, self.can_step_walker_back() && !row.held) {
             self.walk(Walk::Back);
         }
-        if control(ui, compact, Control::Step, started && paused && !held) {
+        if control(ui, row, Control::Step, started && paused && !row.held) {
             self.walk(Walk::Step);
             ui.ctx().request_repaint();
         }
-        if control(ui, compact, Control::Reset, ready) {
+        if control(ui, row, Control::Reset, ready) {
             self.walk(Walk::Reset);
         }
-        let mut speed = self.walker_speed();
-        if speed_slider(ui, &mut speed, compact) {
-            self.walk(Walk::Speed(speed));
+        let mut pace = self.walker_speed();
+        if speed(ui, row, &mut pace) {
+            self.walk(Walk::Speed(pace));
         }
-        hint_ui(ui, hint);
+        hint(ui, row);
     }
 
     /// A watched build or solve's buttons, then its time and message; true when reset.
-    fn run_controls(&mut self, ui: &mut egui::Ui, held: bool, hint: Option<&str>) -> bool {
-        let compact = self.style.layout.compact();
+    fn run_controls(&mut self, ui: &mut egui::Ui, row: Row) -> bool {
         // A phone recording needs the room for Stop, Abort and the time.
-        let recording = compact && self.recorder.is_recording();
+        let recording = row.compact && self.recorder.is_recording();
         let Some(session) = &mut self.session else {
-            hint_ui(ui, hint);
+            hint(ui, row);
             return false;
         };
         let running = session.is_running();
-        if control(ui, compact, Control::Pause { paused: session.is_paused() }, running && !held) {
+        if control(ui, row, Control::Pause { paused: session.is_paused() }, running && !row.held) {
             session.toggle_pause();
         }
-        let stepping = running && session.is_paused() && !held;
+        let stepping = running && session.is_paused() && !row.held;
         if recording {
             return false;
         }
-        if control(ui, compact, Control::Back, session.can_step_back() && !held) {
+        if control(ui, row, Control::Back, session.can_step_back() && !row.held) {
             session.step_back();
         }
-        if control(ui, compact, Control::Step, stepping) {
+        if control(ui, row, Control::Step, stepping) {
             session.step();
             ui.ctx().request_repaint();
         }
-        let reset = control(ui, compact, Control::Reset, true);
+        let reset = control(ui, row, Control::Reset, true);
         if reset {
             session.stop();
         }
-        speed_slider(ui, &mut self.forms.speed, compact);
-        if compact {
+        speed(ui, row, &mut self.forms.speed);
+        if row.compact {
             return reset;
         }
-        if session.view.steps > 0 {
-            ui.weak(status::clock(session.view.watched)).on_hover_text(text::watched_hint());
+        let watched = status::clock(session.view.watched);
+        if session.view.steps > 0 && row.fits_text(ui, &watched) {
+            ui.weak(watched).on_hover_text(text::watched_hint());
         }
-        if let Some(message) = &session.message {
+        if let Some(message) = &session.message
+            && row.fits_text(ui, message)
+        {
             ui.label(message);
         }
-        hint_ui(ui, hint);
+        hint(ui, row);
         reset
+    }
+}
+
+/// The playback row, as what goes on it needs to know it.
+#[derive(Clone, Copy)]
+struct Row<'a> {
+    compact: bool,
+    /// Whether a recording's lead-in holds the run.
+    held: bool,
+    hint: Option<&'a str>,
+    /// Where the row's lines must end while recording beside a panel: the bar grows no line for what does not fit.
+    bottom: Option<f32>,
+}
+
+impl Row<'_> {
+    /// Whether something of this size has room on this line or on one below it.
+    fn fits(&self, ui: &egui::Ui, size: egui::Vec2) -> bool {
+        let Some(bottom) = self.bottom else { return true };
+        let next = ui.cursor().top() + look::control_height(ui) + ui.spacing().item_spacing.y;
+        size.x <= ui.available_size_before_wrap().x
+            || (size.x <= ui.max_rect().width() && next + size.y <= bottom + 0.5)
+    }
+
+    fn fits_text(&self, ui: &egui::Ui, text: &str) -> bool {
+        self.fits(ui, egui::vec2(look::text_width(ui, text), ui.text_style_height(&egui::TextStyle::Body)))
     }
 }
 
@@ -180,10 +211,31 @@ impl Control {
     }
 }
 
+/// The speed slider, without its name where a recording leaves no room for that; true when moved.
+fn speed(ui: &mut egui::Ui, row: Row, speed: &mut f32) -> bool {
+    let (track, height) = (ui.spacing().slider_width, look::control_height(ui));
+    let named = row.fits(ui, egui::vec2(track + SPEED_LABELS_WIDTH, height));
+    if !named && !row.fits(ui, egui::vec2(track + SPEED_VALUE_WIDTH, height)) {
+        return false;
+    }
+    speed_slider(ui, speed, row.compact, named)
+}
+
+fn hint(ui: &mut egui::Ui, row: Row) {
+    let height = ui.text_style_height(&egui::TextStyle::Body);
+    if row.fits(ui, egui::vec2(HINT_LEAST_WIDTH, height)) {
+        hint_ui(ui, row.hint);
+    }
+}
+
 /// A playback button as words, or on a phone as a symbol so the row fits one line; true when clicked.
-fn control(ui: &mut egui::Ui, compact: bool, control: Control, enabled: bool) -> bool {
+fn control(ui: &mut egui::Ui, row: Row, control: Control, enabled: bool) -> bool {
     let (wide, icon, key, says_why) = control.look();
-    let button = if compact {
+    let width = look::text_width(ui, wide) + 2.0 * ui.spacing().button_padding.x;
+    if !row.fits(ui, egui::vec2(width, look::control_height(ui))) {
+        return false;
+    }
+    let button = if row.compact {
         look::icon_button(ui, icon, enabled)
     } else {
         ui.add_enabled(enabled, egui::Button::new(wide))
