@@ -336,11 +336,6 @@ impl Run {
         }
     }
 
-    /// Which of `count` cells taking turns may start a ripple now, if any may.
-    pub(super) fn ripple_turn(&self, count: usize) -> Option<usize> {
-        (count > 0 && self.may_ripple()).then(|| (self.motion / PULSE_GAP) as usize % count)
-    }
-
     /// The ripples running at `motion` seconds of the motion clock.
     pub(super) fn pulses_at(&self, motion: f32) -> Vec<Pulse> {
         self.pulses
@@ -459,7 +454,7 @@ mod tests {
         run.note_change(0, (0.0, 0.0), None, VISITING);
         run.note_change(1, (1.0, 0.0), None, VISITING);
         assert_eq!(run.pulses, [((0.0, 0.0), 1.0)], "the second comes too soon");
-        assert_eq!(run.ripple_turn(3), None);
+        assert!(!run.may_ripple());
         assert_eq!((run.reached[1], run.born[1]), (1.0, 1.0), "though it is reached");
         for step in 0..2 * MOST_PULSES {
             let _ = run.set_clocks(1.0, 2.0 + step as f32 * (PULSE_GAP + 0.001));
@@ -469,8 +464,7 @@ mod tests {
         assert_eq!(run.pulses.last().unwrap().0.0, (2 * MOST_PULSES - 1) as f32, "the newest stay");
         run.step_back([0]);
         assert!(run.pulses.is_empty() && run.reached[0] == f32::NEG_INFINITY && run.reached[1] == 1.0);
-        assert!(run.ripple_turn(3).is_some_and(|turn| turn < 3));
-        assert_eq!(run.ripple_turn(0), None);
+        assert!(run.may_ripple());
     }
 
     #[test]

@@ -503,26 +503,13 @@ impl App {
         if self.snake_going() {
             self.keep_dropping(ctx, now);
         }
-        // The food the snake can reach ripples while it goes for it; its head lights the trail instead.
-        let ripple = self.effects_shown().ripple && self.snake.state != State::Ready && !self.snake.paused;
-        if let (true, Some(run), Some(session)) = (ripple, &self.snake.run, &mut self.session)
-            && run.snake.moving()
-        {
-            let reachable: Vec<Node> = run
-                .snake
-                .foods()
-                .iter()
-                .copied()
-                .filter(|food| !run.snake.stranded().contains(food))
-                .collect();
-            session.canvas.ripple_from(&reachable);
-        }
         let options = self.snake_options();
         // The playback row's steps slider sets the pace, a cell a step.
         let speed = f64::from(self.snake.speed).max(f64::MIN_POSITIVE);
         // The maze changes whether the snake walks or not; only a pause holds both.
         let held = self.snake.paused && self.snake_started();
         let changes = self.snake.keep_changing && !held;
+        let ripples = self.effects_shown().ripple;
         let (Some(run), Some(session)) = (&mut self.snake.run, &mut self.session) else {
             return;
         };
@@ -547,6 +534,10 @@ impl App {
             run.before.clear();
         }
         repaint |= run.change_until(&mut session.canvas, now, rate, &options);
+        // The food it now heads for ripples, the others lie still; its head lights the trail instead.
+        if walks && ripples {
+            session.canvas.ripple_from(run.snake.route().last().copied());
+        }
         if repaint {
             self.paint_snake();
         }
@@ -1067,28 +1058,132 @@ mod tests {
         assert!(effects.effects.torch);
     }
 
-    #[test]
-    fn ripples_start_from_the_food_and_not_the_head() {
-        let ctx = egui::Context::default();
+    /// A snake with Ripple alone on, and this many pieces of food down.
+    fn rippling(foods: usize) -> App {
         let mut app = ready();
         app.style.effects = crate::gui::lighting::Effects {
             ripple: true,
             ..Default::default()
         };
-        let far = *open_cells(&app).last().unwrap();
-        app.snake_update(SnakeMsg::drop_at(far));
-        let food = app.snake.run.as_ref().unwrap().snake.foods()[0];
-        let mut now = 0.0;
-        for _ in 0..3 {
-            now += 0.25;
-            let motion = app.session().canvas.motion() + 2.0;
-            app.session_mut().canvas.set_clocks(0.0, motion);
-            app.tick_snake(&ctx, now);
+        let open = open_cells(&app);
+        for turn in 1..=foods {
+            app.snake_update(SnakeMsg::drop_at(open[turn * (open.len() - 1) / foods]));
         }
+        app
+    }
+
+    /// Lives through `seconds`, and returns where each ring started and the food the snake was after then.
+    fn rings(app: &mut App, now: &mut f64, seconds: f64) -> Vec<(crate::geometry::Point, Option<Node>)> {
+        let ctx = egui::Context::default();
+        let mut seen = vec![];
+        let mut last = app.session().canvas.pulse_centres().len();
+        for _ in 0..(seconds / 0.05) as usize {
+            *now += 0.05;
+            app.session_mut().canvas.set_clocks(*now as f32, *now as f32);
+            let before = app.session().canvas.pulse_births();
+            app.tick_snake(&ctx, *now);
+            let after = app.session().canvas.pulse_births();
+            if after.last() != before.last() {
+                let at = *app.session().canvas.pulse_centres().last().unwrap();
+                seen.push((at, app.snake.run.as_ref().unwrap().snake.route().last().copied()));
+            }
+            last = last.max(after.len());
+        }
+        assert!(last <= crate::gui::effects::MOST_PULSES);
+        seen
+    }
+
+    #[test]
+    fn only_the_food_it_is_after_ripples_until_it_is_eaten_and_the_next_takes_over() {
+        for foods in [1, 3, 10] {
+            for lines in [false, true] {
+                let mut app = rippling(foods);
+                app.snake_update(SnakeMsg::Paths { next: lines, all: lines });
+                app.snake_update(SnakeMsg::Speed(8.0));
+                let seen = rings(&mut app, &mut 0.0, 40.0);
+                let canvas = &app.session().canvas;
+                let mut sources: Vec<_> = seen.iter().map(|&(at, _)| at).collect();
+                assert!(
+                    seen.iter()
+                        .all(|&(at, food)| food.is_some_and(|food| canvas.centre_of(food) == at))
+                );
+                sources.dedup();
+                assert!(!sources.is_empty() && sources.len() <= foods, "{foods}: {sources:?}");
+                assert!(foods == 1 || sources.len() > 1, "{foods}: the next meal takes over");
+                assert!(app.snake.run.as_ref().unwrap().snake.foods().is_empty(), "all of it is eaten");
+                let after = rings(&mut app, &mut 100.0, 3.0);
+                assert!(after.is_empty(), "nothing is left to go for");
+            }
+        }
+    }
+
+    #[test]
+    fn pauses_back_and_cleared_food_start_no_rings() {
+        let mut app = rippling(3);
+        let mut now = 0.0;
+        app.snake_update(SnakeMsg::Speed(4.0));
+        assert!(!rings(&mut app, &mut now, 2.0).is_empty());
+        app.snake_update(SnakeMsg::Pause);
+        assert!(rings(&mut app, &mut now, 3.0).is_empty(), "it stands still");
+        let after = app.snake.run.as_ref().unwrap().snake.route().last().copied();
+        app.snake_update(SnakeMsg::Back);
+        assert!(rings(&mut app, &mut now, 3.0).is_empty(), "and still does a step back");
+        app.snake_update(SnakeMsg::Pause);
+        let seen = rings(&mut app, &mut now, 0.3);
+        let centre = after.map(|food| app.session().canvas.centre_of(food));
+        assert_eq!(seen.first().map(|&(at, _)| at), centre, "it goes for the same food again");
+        app.snake_update(SnakeMsg::ClearFood);
+        assert!(rings(&mut app, &mut now, 3.0).is_empty(), "no food, no rings");
+    }
+
+    #[test]
+    fn food_it_cannot_reach_does_not_ripple() {
+        let mut app = rippling(0);
+        let open = open_cells(&app);
+        let (near, cut) = (open[3], *open.last().unwrap());
+        let mut maze = app.session().canvas.maze().clone();
+        // Walls all round one cell.
+        for (row, line) in maze.data.iter_mut().enumerate() {
+            for (col, cell) in line.iter_mut().enumerate() {
+                if row.abs_diff(cut.0) + col.abs_diff(cut.1) == 1 {
+                    *cell = crate::maze::BLOCK;
+                }
+            }
+        }
+        app.session_mut().canvas.set_maze(maze);
+        app.enter_tab();
+        app.snake_update(SnakeMsg::Start);
+        app.snake_update(SnakeMsg::drop_at(cut));
+        assert_eq!(app.snake.run.as_ref().unwrap().snake.stranded().len(), 1);
+        assert!(rings(&mut app, &mut 0.0, 3.0).is_empty(), "it cannot be reached");
+        app.snake_update(SnakeMsg::drop_at(near));
+        let seen = rings(&mut app, &mut 10.0, 3.0);
+        let node = app.session().canvas.node(near.0, near.1).unwrap();
+        let centre = app.session().canvas.centre_of(node);
+        assert!(!seen.is_empty() && seen.iter().all(|&(at, _)| at == centre), "{seen:?}");
+    }
+
+    #[test]
+    fn a_changing_maze_ripples_from_the_way_the_snake_took() {
+        let mut app = on_rooms(15);
+        app.style.effects = crate::gui::lighting::Effects {
+            ripple: true,
+            ..Default::default()
+        };
+        app.change_rate = 40.0;
+        app.snake_update(SnakeMsg::Start);
+        let open = open_cells(&app);
+        for turn in 1..=6 {
+            app.snake_update(SnakeMsg::drop_at(open[open.len() - 7 * turn]));
+        }
+        app.snake_update(SnakeMsg::Speed(8.0));
+        let seen = rings(&mut app, &mut 0.0, 20.0);
         let canvas = &app.session().canvas;
-        let pulses = canvas.pulse_centres();
-        assert!(!pulses.is_empty(), "the food ripples");
-        assert!(pulses.iter().all(|&at| at == canvas.centre_of(food)), "only the food does");
+        assert!(!seen.is_empty());
+        assert!(
+            seen.iter()
+                .all(|&(at, food)| food.is_some_and(|food| canvas.centre_of(food) == at))
+        );
     }
 
     #[test]

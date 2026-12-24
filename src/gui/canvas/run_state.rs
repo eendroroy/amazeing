@@ -122,7 +122,7 @@ impl Canvas {
         for index in cells.iter().map(|cell| cell.row * self.maze.cols() + cell.col) {
             self.run.reach(index);
         }
-        self.ripple_from(&cells[cells.len().saturating_sub(1)..]);
+        self.ripple_from(cells.last().copied());
     }
 
     /// Forgets that `cells` were reached, as a step back leaves them.
@@ -137,10 +137,10 @@ impl Canvas {
         Some(self.run.reached[cell.row * self.maze.cols() + cell.col]).filter(|at| at.is_finite())
     }
 
-    /// Starts a ripple from one of `cells` once the last has had its gap, taking them in turn.
-    pub(in crate::gui) fn ripple_from(&mut self, cells: &[Node]) {
-        if let Some(turn) = self.run.ripple_turn(cells.len()) {
-            self.pulse_at(cells[turn], true, false);
+    /// Starts a ripple from `cell`, if there is one, once the last has had its gap.
+    pub(in crate::gui) fn ripple_from(&mut self, cell: Option<Node>) {
+        if let Some(cell) = cell {
+            self.pulse_at(cell, true, false);
         }
     }
 
@@ -148,6 +148,12 @@ impl Canvas {
     #[cfg(test)]
     pub(in crate::gui) fn pulse_centres(&self) -> Vec<Point> {
         self.run.pulses.iter().map(|&(at, _)| at).collect()
+    }
+
+    /// When the running ripples started, on the motion clock.
+    #[cfg(test)]
+    pub(in crate::gui) fn pulse_births(&self) -> Vec<f32> {
+        self.run.pulses.iter().map(|&(_, born)| born).collect()
     }
 
     /// Moves the flow band on by `seconds` at `speed` route cells a second.
