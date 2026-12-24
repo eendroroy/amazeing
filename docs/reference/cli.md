@@ -280,7 +280,8 @@ A `.pdf` output of `export` or `generate` lays mazes out for printing, in black 
 goal as green and red dots. Each maze has a caption below it; one made by `generate` also has its
 [maze code](gui.md#maze-code), as text and as a QR code, which opens the same maze in the window. To keep that
 promise, `generate` makes a sheet's mazes with Build's usual settings, which a `.maze` output of the same seed need
-not share for generators that leave loops.
+not share for generators that leave loops. In the app, **File → Export → Printable sheet…** writes
+[the same sheets](gui.md#printable-sheets).
 
 | Option | Meaning |
 |---|---|

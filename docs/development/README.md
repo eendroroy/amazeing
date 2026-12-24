@@ -53,7 +53,7 @@ everything else is internal.
 
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
 `frame.rs` (one frame of the window), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
-presets, themes, new grids), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
+presets, themes, new grids), `printing.rs` (the printable sheet window), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
 `race_view.rs`, `panels.rs`, `play.rs`, `app_icon/` (the icon that follows theme and maze), `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and
 `share_link.rs` (links that carry a code, solver and theme). `snake.rs` and `mouse.rs` are tabs whose walker moves by
 itself; `walker.rs` answers for whichever is shown, so that playback, keys, light and the recorder ask once. Tests are in `tests.rs`. Larger parts are folders split the same way:

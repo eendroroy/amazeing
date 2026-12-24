@@ -438,7 +438,8 @@ look, captions and codes.
 New mazes start from **Keep**'s seed or a fresh one, use the ends you picked on Build's grid, and follow **Difficulty**
 while **Keep** is off; a message counts the mazes that only came close. A maze changed by hand, opened from a file or cut
 to a picture has no maze code, so it prints without one and without a QR code. You can go on working while the PDF is
-written.
+written. Captions are in English whatever language the app uses. If the PDF already exists, press **Save PDF** a second
+time to replace it.
 
 ### Files
 
