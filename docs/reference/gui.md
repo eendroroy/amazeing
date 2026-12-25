@@ -19,13 +19,14 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
     maze.
   - What a click or drag on the maze does, in two groups: **Start** and **Goal**, then the drawing tools on Build. The
     chosen tool is lit. On Snake **Clear food** and **Random food** stand here instead, and on Mouse nothing does.
-  - **Maze code**, **View** (pressed while its settings show), **Fit**, whose arrow also has **Fill the canvas**, and
-    **More** (three dots), which holds the [shortcuts](#shortcuts) and the [language](#language).
+  - **Maze code**, **View** (pressed while its settings show), **Fit**, whose arrow also has **Fill the canvas**,
+    **Focus** (two arrows), which [hides the rest of the window](#focus), and **More** (three dots), which holds the
+    [shortcuts](#shortcuts) and the [language](#language).
 
   In a narrower window the bar folds what is used least: one drawing tool shows, with an arrow listing the others;
   **Maze code** moves to **More**; **File** and **Edit** become one **Menu**; **Menu**, **View** and **Fit** turn into
-  icons. In the smallest, **Start** and **Goal** are behind the arrow too, **Fit** and **View** are under **More**, and one
-  button lists the tabs.
+  icons. In the smallest, **Start** and **Goal** are behind the arrow too, **Fit**, **Focus** and **View** are under
+  **More**, and one button lists the tabs.
 - **Settings panel** (left): the chosen tab's settings. The panel's own button, at the left end of the top bar, or `B`
   closes it to give the maze its room, and opens it again. **View** or `V` shows the view's settings there instead:
   theme, effects, walls and heatmap; the same again, or a tab, brings the tab's back. While the recorder is on, the
@@ -44,7 +45,7 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
   during a run.
 
 In an upright window (narrower than 840 points), such as a phone or a tablet held upright, the maze takes the screen and
-the buttons are at the bottom, within reach of your thumb. The top bar has one **Menu**, the tools and **Fit**. The menu
+the buttons are at the bottom, within reach of your thumb. The top bar has one **Menu**, the tools, **Fit** and **Focus**. The menu
 holds the maze's name, File, Edit, View settings, the shortcuts and the language. The bottom bar has these rows:
 
 - The [status](#status).
@@ -76,6 +77,20 @@ narrow window used with a mouse keeps the smaller sizes.
 
 Drag to pan and scroll or pinch to zoom. **Fit** or `0` fits the maze to the window again. 100% draws a cell about
 15 points across, whatever the shape, so the zoom in the status compares across shapes.
+
+### Focus
+
+**Focus**, the two arrows in the top bar, or `Shift`+`B` leaves only the maze and the bottom bar, which keeps the main
+buttons, playback, the status and the red dot. In an upright window the tabs and **Settings** go too. In a small window
+**Focus** is under **More** or **Menu**.
+
+- `Shift`+`B`, the button at the right end of the bar or `Esc` brings everything back as it was, with the same zoom and
+  the same place in view. `Esc` first closes the list of statistics, stops a game or clears a snake's food.
+- `B` and `V` leave it with the settings open.
+- In a browser it takes the whole screen where the browser allows that. Leaving the full screen leaves **Focus**.
+- To record a large picture, enter **Focus** and turn the red dot on there. To change the video's settings, leave it.
+
+The app never starts in **Focus**.
 
 ### Fill the canvas
 
@@ -524,6 +539,7 @@ While recording:
 - **Stop** (`Ctrl`/`Cmd`+`R` in the desktop app) ends the recording now and saves it; **Abort** (`Esc`, after asking) throws it away. Both
   show only while recording and leave the run playing. **Reset**, opening another maze or closing the window acts as
   **Stop**.
+- [Focus](#focus) cannot be entered or left. Enter it before **Watch** for a larger picture.
 - **Pause** pauses the recording too, so the video has no frozen stretch.
 - Pan, zoom and **Fit** are locked, the **View** panel stays shown or hidden as it was, and the maze's area keeps its
   size, so the picture holds still.
@@ -689,6 +705,7 @@ A number field also reads back what you type in either digits. Each language is 
 | `F` on Build | Fill the canvas |
 | `Page Down`, `Page Up` | Show the next floor, the one before, or all (a maze of floors) |
 | `B` | Show or hide the settings panel |
+| `Shift`+`B` | Enter or leave [Focus](#focus) |
 | `V` | Show or hide the view's settings |
 | `S`, `G`, `O`, `W`, `M`, `A`, `E` | Pick a [tool](#tools) |
 | `Shift`+click with Start | Set the goal |

@@ -1,5 +1,6 @@
 //! The bottom bar: the main buttons, playback, the status and the recorder on one line of one height; in an upright
-//! window a dock instead: the status, the tabs, and a row with the buttons of the moment.
+//! window a dock instead: the status, the tabs, and a row with the buttons of the moment. In Focus it is the only bar,
+//! without the tabs and settings, and with the button that brings the rest back.
 
 use super::playback::Buttons;
 use super::*;
@@ -83,6 +84,8 @@ impl Fold {
 pub(super) struct Later {
     status: Rect,
     recorder: (Rect, bool),
+    /// Where the button that leaves Focus goes.
+    leave: Option<Rect>,
 }
 
 /// Lays a part of the bar out in `rect`, centred from top to bottom.
@@ -99,6 +102,12 @@ fn dock_least(ui: &egui::Ui) -> f32 {
     MAINS_WIDTH + look::icon_button_size(ui).x + 3.0 * DOCK_GAP
 }
 
+/// Takes room for a button that leaves Focus from the right end of `row`: what is left, and the button's.
+fn leave_at_end(ui: &egui::Ui, row: Rect) -> (Rect, Rect) {
+    let button = row.with_min_x(row.right() - look::icon_button_size(ui).x);
+    (row.with_max_x(button.left() - DOCK_GAP), button)
+}
+
 /// Whether an upright window's tabs share the row of its main buttons.
 fn shares_row(ui: &egui::Ui, width: f32) -> bool {
     let icon = look::icon_button_size(ui).x;
@@ -112,11 +121,8 @@ impl App {
         let mut frame = egui::Frame::side_top_panel(ui.style());
         (frame.inner_margin.top, frame.inner_margin.bottom) = (0, 0);
         let height = if self.style.layout == Layout::Portrait {
-            let rows = if shares_row(ui, ui.available_width() - frame.total_margin().sum().x) {
-                1.0
-            } else {
-                2.0
-            };
+            let width = ui.available_width() - frame.total_margin().sum().x;
+            let rows = if self.style.focus || shares_row(ui, width) { 1.0 } else { 2.0 };
             STATUS_ROW + rows * (look::segmented_height(ui) + ROW_GAP)
         } else {
             bars::bar_height(ui)
@@ -135,6 +141,12 @@ impl App {
         if self.style.layout == Layout::Portrait {
             return self.dock(ui, bar);
         }
+        let (bar, leave) = if self.style.focus {
+            let (bar, leave) = leave_at_end(ui, bar);
+            (bar, Some(leave))
+        } else {
+            (bar, None)
+        };
         let line = self.line(ui, bar);
         if let Some(rect) = line.mains {
             let height = rect.height();
@@ -150,6 +162,7 @@ impl App {
         Later {
             status: line.status,
             recorder: (line.recorder, line.names),
+            leave,
         }
     }
 
@@ -165,6 +178,9 @@ impl App {
         part(ui, rect, egui::Layout::right_to_left(egui::Align::Center), |ui| {
             self.recorder_controls(ui, names);
         });
+        if let Some(rect) = later.leave {
+            part(ui, rect, egui::Layout::left_to_right(egui::Align::Center), |ui| self.focus_button(ui));
+        }
     }
 
     /// An upright window's bar: the status, the tabs, then a row with the settings at one end, the recorder at the other,
@@ -172,25 +188,16 @@ impl App {
     /// buttons. Every row keeps its height, so the canvas never moves.
     fn dock(&mut self, ui: &mut egui::Ui, bar: Rect) -> Later {
         let height = look::segmented_height(ui);
-        let shared = shares_row(ui, bar.width());
         let status = bar.with_max_y(bar.top() + STATUS_ROW);
         let first = Rect::from_min_size(status.left_bottom(), vec2(bar.width(), height));
-        let (tabs, row) = if shared {
-            let (tabs, row) = first.split_left_right_at_x(first.left() + bars::tabs_width(ui));
-            (tabs, row.with_min_x(row.left() + DOCK_GAP))
-        } else {
-            (first, first.translate(vec2(0.0, height + ROW_GAP)))
-        };
-        part(ui, tabs, egui::Layout::left_to_right(egui::Align::Center), |ui| self.tab_row(ui));
-
         let icon = look::icon_button_size(ui).x;
-        let named = bars::button_width(ui, text::settings());
-        let shows_name = row.width() >= named + icon + dock_least(ui);
-        let width = if shows_name { named } else { icon };
-        let (settings, rest) = row.split_left_right_at_x(row.left() + width);
-        part(ui, settings, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            self.settings_toggle(ui, shows_name);
-        });
+        let (rest, leave) = if self.style.focus {
+            let (row, leave) = leave_at_end(ui, first);
+            // The main buttons begin at the very left, as there are no settings before them.
+            (row.with_min_x(row.left() - DOCK_GAP), Some(leave))
+        } else {
+            (self.tabs_and_settings(ui, first), None)
+        };
 
         // A recording needs the room for Stop, Abort and the time.
         let busy = self.recorder.is_busy();
@@ -217,7 +224,30 @@ impl App {
         Later {
             status,
             recorder: (recorder, names),
+            leave,
         }
+    }
+
+    /// An upright window's tabs in the row `first`, then its settings button in the same row or the next: what is left
+    /// of that row.
+    fn tabs_and_settings(&mut self, ui: &mut egui::Ui, first: Rect) -> Rect {
+        let (tabs, row) = if shares_row(ui, first.width()) {
+            let (tabs, row) = first.split_left_right_at_x(first.left() + bars::tabs_width(ui));
+            (tabs, row.with_min_x(row.left() + DOCK_GAP))
+        } else {
+            (first, first.translate(vec2(0.0, first.height() + ROW_GAP)))
+        };
+        part(ui, tabs, egui::Layout::left_to_right(egui::Align::Center), |ui| self.tab_row(ui));
+
+        let icon = look::icon_button_size(ui).x;
+        let named = bars::button_width(ui, text::settings());
+        let shows_name = row.width() >= named + icon + dock_least(ui);
+        let width = if shows_name { named } else { icon };
+        let (settings, rest) = row.split_left_right_at_x(row.left() + width);
+        part(ui, settings, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            self.settings_toggle(ui, shows_name);
+        });
+        rest
     }
 
     /// Folds the bar as far as it must be and places its parts.

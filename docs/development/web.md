@@ -48,6 +48,8 @@ Printable sheets, with the QR code library, added 52 kB to the `.wasm`, 20 kB wi
 - Saving a maze, SVG, PNG, GIF or printable sheet downloads the file. A recorded video downloads too, as MP4 where the browser can
   make one and WebM otherwise; `Ctrl`/`Cmd`+`R` reloads the page there, so `R` stops a recording instead.
 - Presets, system file dialogs and mask paths are not available.
+- [Focus](../reference/gui.md#focus) asks for the full screen. The browser keeps `Esc` for leaving it and does not tell the
+  page of the key, so the end of the full screen ends Focus. Where the browser has none to give, Focus works without.
 - The browser's Back closes settings that lie over the maze. While they are open the page has one more entry in the
   browser's history.
 - The theme you pick is kept in the browser's local storage; one that came with a [link](#links-to-a-maze) is not.

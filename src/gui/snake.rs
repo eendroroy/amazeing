@@ -660,6 +660,12 @@ impl App {
         ctx.request_repaint_after(std::time::Duration::from_secs_f32(0.1));
     }
 
+    /// Whether there is food on the maze for Esc to clear.
+    pub(super) fn snake_has_food(&self) -> bool {
+        let run = self.snake.run.as_ref().filter(|_| self.tab == Tab::Snake);
+        run.is_some_and(|run| !run.snake.foods().is_empty())
+    }
+
     fn clear_snake_food(&mut self) {
         if let Some(run) = &mut self.snake.run {
             run.snake.clear_food();

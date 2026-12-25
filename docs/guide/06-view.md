@@ -6,6 +6,8 @@
 
 Open **View** with **V**. Scroll over the maze to zoom, right-drag to pan and press **0** or **Fit** to recover the full grid. Do this before recording, while framing controls are available.
 
+Press **Shift+B** or the two arrows in the top bar for **Focus**: only the maze and one bar stay. **Esc** brings the rest back.
+
 - **Floors** shows all floors or a selected floor with the one below faintly visible. Use **Page Up** and **Page Down** to trace stairs between layers.
 - **Perimeter** controls the outside boundary. **Seam marks** pairs connected exits across wrapped edges by colour.
 - **Walls only** uses passage colours for walls against the background. **Thin walls** draws passages as cells separated by lines. Adjust **Thickness** for legibility at the intended output size.

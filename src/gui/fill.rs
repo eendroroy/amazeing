@@ -88,6 +88,10 @@ impl App {
 
     /// Points **Fill** out once the settings have closed, if the maze then leaves much of the canvas empty.
     pub(super) fn tell_of_fill(&mut self, ctx: &egui::Context) {
+        // In Focus the settings are only hidden, and Fill has no button.
+        if self.style.focus {
+            return;
+        }
         let open = self.page_shown().is_some();
         let closed = self.style.fill_tip.open && !open;
         self.style.fill_tip.open = open;

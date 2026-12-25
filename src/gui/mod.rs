@@ -18,6 +18,8 @@ mod forms;
 mod frame;
 #[cfg(test)]
 mod frames;
+#[cfg(any(target_arch = "wasm32", test))]
+mod full_screen;
 #[cfg(test)]
 mod fuzz;
 mod history;
@@ -312,6 +314,8 @@ struct Style {
     /// Whether the window has room for the view settings in a panel of their own, and whether that is open.
     two_panels: bool,
     view_open: bool,
+    /// Whether only the maze and the bottom bar show: Focus.
+    focus: bool,
     /// Whether a run or a game was going at the last frame.
     ran: bool,
     /// Whether the view settings' Theme section is open.
@@ -417,6 +421,8 @@ struct App {
     icon: app_icon::AppIcon,
     #[cfg(target_arch = "wasm32")]
     back: back::Back,
+    #[cfg(target_arch = "wasm32")]
+    full_screen: full_screen::FullScreen,
 }
 
 impl Style {
@@ -449,6 +455,7 @@ impl Style {
             panel_open: settings.panel != Some(settings::Panel::Closed),
             two_panels: false,
             view_open: settings.view_panel.unwrap_or(false),
+            focus: false,
             ran: false,
             mouse_reveal: settings.mouse_reveal.unwrap_or(false),
             themes_open: settings.themes_open.unwrap_or(true),
@@ -534,6 +541,8 @@ impl App {
             icon: Default::default(),
             #[cfg(target_arch = "wasm32")]
             back: Default::default(),
+            #[cfg(target_arch = "wasm32")]
+            full_screen: Default::default(),
         };
         app.list_files();
         if let Some(theme) = theme_wanted {

@@ -25,7 +25,7 @@ If an export is too large, reduce grid size or zoom. If the picture is empty, zo
 
 ## Record a watched run
 
-1. Prepare the theme, effects, zoom and speed. Use **Fit** before starting. For a race, check every lane.
+1. Prepare the theme, effects, zoom and speed. Use **Fit** before starting. For a larger picture, enter [Focus](06-view.md#frame-the-maze) first. For a race, check every lane.
 2. Enable **File → Export → Record watched runs**. Open **Video settings** from the recorder control or settings panel.
 3. Choose **Size**, **Quality** and **Frame** for the intended display. Start at 30 fps. Use 60 fps when the machine can keep up.
 4. Pick **Maze** for a close crop or **Canvas** to keep the surrounding area. A race always records the whole canvas. Use **Margin** from 0–20% to leave space around the content.

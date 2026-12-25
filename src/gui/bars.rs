@@ -30,6 +30,8 @@ pub(super) enum Fold {
     Tools,
     /// Fit is under More, or in the menu of a window without one.
     Fit,
+    /// So is Focus.
+    Focus,
     /// So is View.
     View,
     /// The tabs are behind one button, and the menus under More.
@@ -37,7 +39,7 @@ pub(super) enum Fold {
 }
 
 impl Fold {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Nothing,
         Self::Drawing,
         Self::Code,
@@ -45,6 +47,7 @@ impl Fold {
         Self::Icons,
         Self::Tools,
         Self::Fit,
+        Self::Focus,
         Self::View,
         Self::Tabs,
     ];
@@ -65,6 +68,8 @@ enum Item {
     Code,
     View,
     Fit,
+    /// Hides all but the maze and the bottom bar.
+    Focus,
     More,
 }
 
@@ -78,13 +83,14 @@ fn items(fold: Fold, upright: bool) -> (Vec<Item>, Vec<Item>) {
         Item::Name => !upright && fold < Fold::Icons,
         Item::Code => !upright && fold < Fold::Code,
         Item::Fit => fold < Fold::Fit,
+        Item::Focus => fold < Fold::Focus,
         Item::View => !upright && fold < Fold::View,
         // An upright window has the tabs in its dock, View in its settings, and one menu for the rest.
         Item::Tabs | Item::More => !upright,
         Item::Tools => true,
     };
     let left = [Item::Panel, Item::File, Item::Edit, Item::Menu, Item::Name, Item::Tabs];
-    let right = [Item::Tools, Item::Code, Item::View, Item::Fit, Item::More];
+    let right = [Item::Tools, Item::Code, Item::View, Item::Fit, Item::Focus, Item::More];
     let keep = |all: &[Item]| all.iter().filter(|item| shown(item)).copied().collect();
     (keep(&left), keep(&right))
 }
@@ -168,9 +174,12 @@ pub(super) fn bar_icon(
 }
 
 impl App {
-    /// The top bar: one row of one height on every tab.
+    /// The top bar: one row of one height on every tab. Focus goes without it.
     pub(super) fn top_bar(&mut self, ui: &mut egui::Ui) {
         self.keep_tab_open();
+        if self.style.focus {
+            return;
+        }
         let height = bar_height(ui);
         let mut frame = egui::Frame::side_top_panel(ui.style());
         (frame.inner_margin.top, frame.inner_margin.bottom) = (0, 0);
@@ -232,7 +241,7 @@ impl App {
         let icon = look::icon_button_size(ui).x;
         let or_icon = |name: &str| if fold < Fold::Icons { button_width(ui, name) } else { icon };
         match item {
-            Item::Panel | Item::More => icon,
+            Item::Panel | Item::Focus | Item::More => icon,
             Item::File => button_width(ui, text::menu_file()),
             Item::Edit => button_width(ui, text::menu_edit()),
             Item::Menu => or_icon(text::menu()),
@@ -282,6 +291,7 @@ impl App {
             Item::Code => self.code_button(ui),
             Item::View => self.view_button(ui, fold),
             Item::Fit => self.fit_button(ui, fold),
+            Item::Focus => self.focus_button(ui),
             Item::More => {
                 let icon = (look::Icon::Dots, text::more());
                 let button = bar_icon(ui, &self.style.scheme, icon, false, true).on_hover_text(text::more());
@@ -333,6 +343,21 @@ impl App {
         let view = view.on_disabled_reason(text::locked_recording());
         if view.on_hover_text(text::view_hint()).clicked() {
             self.toggle_view();
+        }
+    }
+
+    /// Enters Focus from the top bar, or leaves it from the bottom one.
+    pub(super) fn focus_button(&mut self, ui: &mut egui::Ui) {
+        let locked = self.view_locked();
+        let (icon, hint) = if self.style.focus {
+            ((look::Icon::Unfocus, text::focus_leave()), text::focus_leave_hint())
+        } else {
+            ((look::Icon::Focus, text::focus()), text::focus_hint())
+        };
+        let button = bar_icon(ui, &self.style.scheme, icon, false, !locked);
+        let button = button.on_disabled_reason(text::locked_recording());
+        if button.on_hover_text(hint).clicked() {
+            self.toggle_focus();
         }
     }
 
@@ -428,6 +453,13 @@ impl App {
     fn rest_of_menu(&mut self, ui: &mut egui::Ui, fold: Fold) {
         if fold >= Fold::Fit {
             self.fit_menu(ui);
+        }
+        if fold >= Fold::Focus {
+            let focus = ui.add_enabled(!self.view_locked(), egui::Button::new(text::focus()));
+            let focus = focus.on_disabled_reason(text::locked_recording());
+            if focus.on_hover_text(text::focus_hint()).clicked() {
+                self.toggle_focus();
+            }
         }
         if self.style.layout == Layout::Portrait || fold >= Fold::Code {
             ui.separator();

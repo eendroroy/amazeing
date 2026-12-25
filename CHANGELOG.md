@@ -6,6 +6,11 @@ What changed in each version of Amazeing, newest first.
 
 ### Added
 
+- **Focus**: press `Shift+B`, or the two arrows in the top bar, and everything but the maze and one bar goes away. The
+  maze then has about nine tenths of a phone's screen, and more on a computer.
+  - `Esc`, `Shift+B` or the arrows at the end of the bar bring everything back just as it was.
+  - In a browser it takes the whole screen too, where the browser allows it.
+  - Turn it on before you record for a larger, clean video. While a video is being recorded it stays as it is.
 - **Symmetric mazes**: **Symmetry** on Build makes a maze whose two halves match, either **Mirrored** left to right or
   the same after a **Half turn**. Every shape but Voronoi can do at least one of the two; a few cells at the edge that
   have no match are left out. On the command line, use `--symmetry`.

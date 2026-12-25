@@ -113,15 +113,15 @@ fn at(controls: &[Control], name: &str) -> egui::Rect {
 }
 
 /// The middle of each of the bar's rows, below its top.
-fn rows(size: (f32, f32, bool), height: f32, upright: bool, place: &str) -> Vec<f32> {
+fn rows(size: (f32, f32, bool), height: f32, (upright, focus): (bool, bool), place: &str) -> Vec<f32> {
     if !upright {
         assert_eq!(height, if size.2 { 46.0 } else { 40.0 }, "{place}");
         return vec![height / 2.0];
     }
-    // A line, the status, the tabs and the buttons, the last two in one row where all of them fit.
+    // A line, the status, the tabs and the buttons, the last two in one row where all of them fit. Focus has no tabs.
     let row = if size.2 { 42.0 } else { 30.0 };
     let one = height < 24.0 + 2.0 * row;
-    assert!(size.0 >= 600.0 || !one, "{place}");
+    assert!(if focus { one } else { size.0 >= 600.0 || !one }, "{place}");
     let first = 25.0 + row / 2.0;
     let rows = if one { vec![13.0, first] } else { vec![13.0, first, first + row + 2.0] };
     assert_eq!(height, 24.0 + (rows.len() - 1) as f32 * (row + 2.0), "{place}");
@@ -129,8 +129,22 @@ fn rows(size: (f32, f32, bool), height: f32, upright: bool, place: &str) -> Vec<
 }
 
 /// Where an upright window's bar has the settings and the recorder: at the ends of its last row, with the tabs beside or
-/// above them.
-fn ends(bar: &[Control], size: (f32, f32, bool), top: f32, rows: usize, place: &str) -> [egui::Rect; 2] {
+/// above them. In Focus, where any bar has the recorder and the way out: at its right end, with neither tabs nor
+/// settings.
+fn ends(
+    bar: &[Control],
+    size: (f32, f32, bool),
+    (top, rows): (f32, usize),
+    focus: bool,
+    place: &str,
+) -> [egui::Rect; 2] {
+    if focus {
+        let [record, leave] = [text::record(), text::focus_leave()].map(|name| at(bar, name));
+        assert!(record.right() < leave.left() && leave.right() >= size.0 - 8.5, "{place}: {record:?}, {leave:?}");
+        let gone = [text::settings(), Tab::Build.name()];
+        assert!(!bar.iter().any(|(_, own)| gone.contains(&own.as_str())), "{place}: {bar:?}");
+        return [record, leave];
+    }
     let [settings, record] = [text::settings(), text::record()].map(|name| at(bar, name));
     assert!(settings.top() > top + 24.0 && record.right() >= size.0 - 8.5, "{place}: {settings:?}, {record:?}");
     for tab in Tab::ALL {
@@ -144,8 +158,8 @@ fn ends(bar: &[Control], size: (f32, f32, bool), top: f32, rows: usize, place: &
     [settings, record]
 }
 
-/// Looks at the bar on every tab in every state, and that it leaves the canvas alone.
-fn look_at(size: (f32, f32, bool), language: &str) {
+/// Looks at the bar on every tab in every state, in `focus` or not, and that it leaves the canvas alone.
+fn look_at(size: (f32, f32, bool), language: &str, focus: bool) {
     let mut kept = None;
     let mut ends_kept = None;
     let mut window = opened(size);
@@ -154,13 +168,15 @@ fn look_at(size: (f32, f32, bool), language: &str) {
             continue;
         }
         let mut app = stage(&mut window, tab, state, language);
-        let place = format!("{size:?}, {language}, {}, {state:?}", tab.name());
+        app.style.focus = focus;
+        window.settle(&mut app, 2);
+        let place = format!("{size:?}, {language}, {}, {state:?}, focus {focus}", tab.name());
         let canvas = app.snapshot.area;
         // A race draws in the same place, and Mouse has a maze of its own.
         assert_eq!(*kept.get_or_insert(canvas), canvas, "{place}");
         let height = size.1 - canvas.bottom();
         let upright = app.style.layout == Layout::Portrait;
-        let rows = rows(size, height, upright, &place);
+        let rows = rows(size, height, (upright, focus), &place);
 
         let update = window.spoken(&mut app);
         let bar = controls(&window.ctx, &update, canvas.bottom()..);
@@ -172,16 +188,16 @@ fn look_at(size: (f32, f32, bool), language: &str) {
             assert!(rows.iter().any(in_row), "{place}: {name} at {rect:?}");
         }
         assert_eq!(overlap(&bar), None, "{place}");
-        if upright {
-            let fixed = ends(&bar, size, canvas.bottom(), rows.len(), &place);
+        if upright || focus {
+            let fixed = ends(&bar, size, (canvas.bottom(), rows.len()), focus, &place);
             assert_eq!(*ends_kept.get_or_insert(fixed), fixed, "{place}");
         }
 
-        // What a run needs is there while it runs, and what starts one before it does. Both show from 840 wide, and
-        // an upright window that records has room for Pause alone.
+        // What a run needs is there while it runs, and what starts one before it does. Both show from 840 wide, or
+        // 884 in Focus, and an upright window that records has room for Pause alone.
         let going = app.run_going();
         let shows = |name: &str| bar.iter().any(|(_, own)| own == name);
-        let both = !upright && size.0 >= 840.0;
+        let both = !upright && size.0 >= if focus { 884.0 } else { 840.0 };
         let recording = matches!(state, State::Recording | State::LeadIn);
         assert!(!going || shows(text::pause()) || shows(text::resume()), "{place}: no Pause");
         if recording {
@@ -243,7 +259,7 @@ fn look_through(first: usize, last: usize, height: f32, touch: bool) {
             for part in 0..2 {
                 let widths = (first + 18 * nth..=last).step_by(72).chain([last, first]);
                 let widths = widths.skip(part).step_by(2);
-                scope.spawn(move || widths.for_each(|width| look_at((width as f32, height, touch), language)));
+                scope.spawn(move || widths.for_each(|width| look_at((width as f32, height, touch), language, false)));
             }
         }
     });
@@ -272,6 +288,27 @@ fn an_upright_windows_bar_keeps_its_rows_for_fingers_whatever_goes_on() {
 #[test]
 fn an_upright_windows_bar_keeps_its_rows_with_a_mouse_whatever_goes_on() {
     look_through(360, 839, 900.0, false);
+}
+
+#[test]
+fn the_bar_of_focus_fits_every_window_whatever_goes_on() {
+    let windows = [
+        (840..=1540, 800.0, false),
+        (840..=1540, 800.0, true),
+        (568..=988, 320.0, true),
+        (360..=839, 900.0, true),
+        (360..=839, 900.0, false),
+    ];
+    std::thread::scope(|scope| {
+        for (nth, (language, _)) in text::languages().into_iter().enumerate() {
+            for (widths, height, touch) in windows.clone() {
+                let widths = (widths.start() + 36 * nth..=*widths.end())
+                    .step_by(144)
+                    .chain([*widths.start()]);
+                scope.spawn(move || widths.for_each(|width| look_at((width as f32, height, touch), language, true)));
+            }
+        }
+    });
 }
 
 /// An app with a solved route and all there is to say about it, the messages gone.

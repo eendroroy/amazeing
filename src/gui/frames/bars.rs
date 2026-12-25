@@ -173,7 +173,7 @@ fn the_bar_folds_its_least_used_parts_first() {
     let mut bar = Bar::new();
     let has = |controls: &[Control], name: &str| controls.iter().any(|(_, own)| own == name);
     // The widest bar without each part, in the order they are to give way.
-    let mut without = [0.0_f32; 8];
+    let mut without = [0.0_f32; 9];
     for width in (300..=1400).rev().step_by(5) {
         let shown = bar.at(width as f32);
         assert_eq!(overlap(&shown), None, "{width} wide");
@@ -186,6 +186,7 @@ fn the_bar_folds_its_least_used_parts_first() {
             fit.is_some_and(|(rect, _)| rect.width() > 31.0),
             has(&shown, "Start") && has(&shown, "Goal"),
             fit.is_some(),
+            has(&shown, "Focus"),
             has(&shown, "View"),
             has(&shown, "Solve"),
         ];
@@ -218,6 +219,7 @@ fn what_the_bar_has_no_room_for_is_under_more() {
         "View settings",
         "Fit the maze to the window",
         "Fill the canvas",
+        "Focus",
         "Shortcuts",
         "Language",
     ] {

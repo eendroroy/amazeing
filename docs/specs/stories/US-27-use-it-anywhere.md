@@ -13,4 +13,4 @@ As any user, I want the app in a browser and on a phone, so that I need not inst
 - With the recorder on, its settings are a tap away, and Stop and Abort stay on screen while recording.
 - Saving downloads the file; the theme is remembered.
 - The window can show in Bangla, Chittagonian or Sylheti, numbers in Bengali digits included.
-- Requirements: FR-VIS-19, FR-WEB-1 to FR-WEB-5, NFR-7, NFR-10, NFR-16.
+- Requirements: FR-VIS-19, FR-VIS-20, FR-WEB-1 to FR-WEB-6, NFR-7, NFR-10, NFR-16.

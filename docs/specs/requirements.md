@@ -171,6 +171,7 @@ line tool and a Rust library.
 | FR-VIS-12 | Single-hue built-in themes: `grayscale` and red, green, blue, yellow, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
 | FR-VIS-18 | While the app is open its icon takes the theme's colours and the shape of the maze's cells, 0.3 s after they last changed, on macOS, Windows, X11 and in a browser tab; shapes too fine for an icon show hexagons. **View ▸ App icon** can fix it to the usual icon, and the choice is kept. | May | T |
 | FR-VIS-19 | In an upright window the tabs, the main buttons and **Settings** are at the bottom, and playback takes the main buttons' place during a run without moving the maze. The settings come up over the maze to two heights; at the lower one the whole maze stays in sight above them, undimmed and working. | Must | T |
+| FR-VIS-20 | **Focus** hides everything but the maze and one bar with the main buttons, playback, the status and the recorder. A key, a button and `Esc` bring back the same panels, zoom and pan. It is off at each launch and locked while recording. | Should | T |
 
 ### 3.8 Files, export and presets
 
@@ -217,6 +218,7 @@ line tool and a Rust library.
 | FR-WEB-3 | **Library…** lists the built-in samples; dropping a file opens it. | Should | M |
 | FR-WEB-4 | Presets, system file dialogs and mask paths are not offered. | Should | M |
 | FR-WEB-5 | While settings lie over the maze, the browser's Back closes them and stays on the page. | Should | T |
+| FR-WEB-6 | **Focus** has the browser's full screen where the browser allows it, and ends with it. | Could | M |
 
 ### 3.11 Play
 

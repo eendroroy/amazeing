@@ -152,17 +152,13 @@ fn clicks_pick_the_ends_and_strokes_draw_cells() {
     app.tool = Tool::Goal;
     window.click(&mut app, at(0.7, 0.7), egui::Modifiers::NONE);
     app.tool = Tool::Start;
-    window.click(
-        &mut app,
-        at(0.5, 0.5),
-        egui::Modifiers {
-            shift: true,
-            ..Default::default()
-        },
-    );
-    let selection = &app.session().selection();
-    // Shift adds a second start.
-    assert!(selection.sources.len() == 2 && selection.destination.is_some());
+    window.click(&mut app, at(0.5, 0.5), egui::Modifiers::NONE);
+    let selection = app.session().selection();
+    assert!(selection.sources.len() == 2 && selection.destination.is_some(), "a second start");
+    let goal = selection.destination;
+    window.click(&mut app, at(0.3, 0.7), egui::Modifiers::SHIFT);
+    let selection = app.session().selection();
+    assert!(selection.sources.len() == 2 && selection.destination != goal, "Shift sets the goal");
 
     for tool in [Tool::Open, Tool::Wall, Tool::Mud, Tool::Water, Tool::Erase] {
         app.tool = tool;

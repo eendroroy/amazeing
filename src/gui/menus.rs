@@ -92,7 +92,7 @@ pub(super) enum Window {
 }
 
 /// Each shortcut's keys and what they do.
-fn shortcuts() -> [(&'static str, &'static str); 14] {
+fn shortcuts() -> [(&'static str, &'static str); 15] {
     [
         ("S G", text::keys_ends()),
         ("O W M A E", text::keys_tools()),
@@ -104,6 +104,7 @@ fn shortcuts() -> [(&'static str, &'static str); 14] {
         ("0", text::keys_fit()),
         ("F", text::keys_fill()),
         ("B", text::keys_panel()),
+        ("Shift+B", text::keys_focus()),
         ("V", text::keys_view()),
         ("T", text::keys_text()),
         ("Ctrl/Cmd+S", text::keys_save()),

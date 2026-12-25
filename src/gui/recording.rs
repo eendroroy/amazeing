@@ -232,7 +232,11 @@ impl App {
         let recording = self.recorder.is_recording();
         let enabled = self.session.is_some() && !self.recorder.is_busy();
         let button = recorder::record_button(ui, self.recorder.on, recording, enabled);
-        let tip = if self.recorder.on { text::recorder_on() } else { text::recorder_off() };
+        let tip = match self.video_chip() {
+            _ if !self.recorder.on => text::recorder_off(),
+            Some(_) => text::recorder_on(),
+            None => text::recorder_on_alone(),
+        };
         let button = button.on_hover_text(tip).on_disabled_reason(if self.session.is_none() {
             text::recorder_needs_maze()
         } else {
@@ -240,8 +244,8 @@ impl App {
         });
         if button.clicked() {
             self.recorder.on = !self.recorder.on;
-            // Its settings show at once, but wait for the chip where they would lie over the maze's middle.
-            if self.recorder.on && self.style.layout != Layout::Low {
+            // Its settings show at once, but wait for the chip where they would lie over the maze's middle, and in Focus.
+            if self.recorder.on && self.style.layout != Layout::Low && !self.style.focus {
                 self.open_page(Page::Video);
             }
         }
@@ -273,9 +277,10 @@ impl App {
     }
 
     /// The name of the button for the video's settings, while it shows. An upright window has a tab for them in its
-    /// settings instead.
+    /// settings instead, and Focus has no settings.
     fn video_chip(&self) -> Option<String> {
-        let shown = self.recorder.on && !self.recorder.is_busy() && self.style.layout != Layout::Portrait;
+        let room = self.style.layout != Layout::Portrait && !self.style.focus;
+        let shown = room && self.recorder.on && !self.recorder.is_busy();
         let settings = &self.recorder.settings;
         shown.then(|| format!("{} · {}", settings.resolution.label(), settings.shape.label()))
     }

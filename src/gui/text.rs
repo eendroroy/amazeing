@@ -769,6 +769,7 @@ pub(super) fn video_downloaded(file: &dyn std::fmt::Display, note: &str) -> Stri
 }
 fixed! {
     recorder_on,
+    recorder_on_alone,
     recorder_off,
     recorder_needs_maze,
     recorder_busy,
@@ -1161,6 +1162,10 @@ fixed! {
     settings,
     locked_recording,
     settings_hint,
+    focus,
+    focus_hint,
+    focus_leave,
+    focus_leave_hint,
     sheet_shorter,
     sheet_taller,
     tab_build,
@@ -1380,6 +1385,7 @@ fixed! {
     keys_fill,
     keys_fit,
     keys_panel,
+    keys_focus,
     keys_view,
     keys_text,
     keys_save,

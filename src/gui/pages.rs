@@ -78,13 +78,13 @@ impl App {
         } else {
             self.style.panel_open
         };
-        open.then_some(self.style.page)
+        (open && !self.style.focus).then_some(self.style.page)
     }
 
     /// Whether the view settings show, in the panel or in one of their own.
     pub(super) fn view_shown(&self) -> bool {
         if self.style.two_panels {
-            self.style.view_open
+            self.style.view_open && !self.style.focus
         } else {
             self.page_shown() == Some(Page::View)
         }
@@ -136,8 +136,9 @@ impl App {
         }
     }
 
-    /// Opens the panel at `page`.
+    /// Opens the panel at `page`, out of Focus if need be.
     pub(super) fn open_page(&mut self, page: Page) {
+        self.style.focus = false;
         self.style.page = page;
         if self.style.layout.compact() {
             if std::mem::take(&mut self.style.folded) {
@@ -191,8 +192,17 @@ impl App {
         if !self.style.two_panels {
             self.toggle_page(Page::View);
         } else if !self.view_locked() {
-            self.style.view_open = !self.style.view_open;
+            self.style.view_open = !self.view_shown();
+            self.style.focus = false;
             self.keep_panels();
+        }
+    }
+
+    /// Enters Focus, which leaves only the maze and the bottom bar, or brings back the rest as it was. Locked while
+    /// recording, since it resizes the video's frame.
+    pub(super) fn toggle_focus(&mut self) {
+        if !self.view_locked() {
+            self.style.focus = !self.style.focus;
         }
     }
 
@@ -207,7 +217,7 @@ impl App {
 
     /// The panels beside the canvas, where the window has room for them.
     pub(super) fn docked_panels(&mut self, ui: &mut egui::Ui) {
-        if self.style.layout.compact() {
+        if self.style.layout.compact() || self.style.focus {
             return;
         }
         let locked = self.view_locked();

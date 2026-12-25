@@ -26,7 +26,10 @@ impl App {
         self.style.two_panels = layout == Layout::Desktop && screen.width() >= TWO_PANELS;
         self.settle_page(ui.ctx());
         #[cfg(target_arch = "wasm32")]
-        self.note_back(ui.ctx());
+        {
+            self.follow_full_screen();
+            self.note_back(ui.ctx());
+        }
         self.top_bar(ui);
         let bar = self.reserve_bottom_bar(ui);
         self.docked_panels(ui);

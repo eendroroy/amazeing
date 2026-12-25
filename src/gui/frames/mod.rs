@@ -19,6 +19,7 @@ mod drawing;
 mod ends;
 mod fill;
 mod floors;
+mod focus;
 mod forms;
 mod motion;
 mod mouse_text;
@@ -74,8 +75,9 @@ impl Window_ {
     }
 
     /// One frame with these events and modifiers.
-    fn frame(&mut self, app: &mut App, events: Vec<egui::Event>, _modifiers: egui::Modifiers) {
+    fn frame(&mut self, app: &mut App, mut events: Vec<egui::Event>, modifiers: egui::Modifiers) {
         self.time += 0.05;
+        events.insert(0, egui::Event::ModifiersChanged(modifiers));
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
             time: Some(self.time),

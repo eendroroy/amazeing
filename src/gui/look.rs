@@ -418,6 +418,9 @@ pub(super) enum Icon {
     Panel,
     /// Four corners.
     Fit,
+    /// Two arrows apart, for Focus, and two that meet, for the way back.
+    Focus,
+    Unfocus,
     /// Three sliders.
     Settings,
     /// A cross.
@@ -476,6 +479,16 @@ pub(super) fn draw_icon(painter: &egui::Painter, at: egui::Pos2, r: f32, icon: I
         Icon::Fit => [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
             .map(|(x, y)| Shape::line(vec![p(x * 0.8, y * 0.3), p(x * 0.8, y * 0.8), p(x * 0.3, y * 0.8)], stroke))
             .to_vec(),
+        // Each arrow is a line from near the middle, and a corner at the end it points to.
+        Icon::Focus | Icon::Unfocus => [1.0, -1.0]
+            .into_iter()
+            .flat_map(|side| {
+                let (tip, back) = if icon == Icon::Focus { (0.8, 0.2) } else { (0.15, 0.75) };
+                let q = |x: f32, y: f32| p(side * x, -side * y);
+                let shaft = Shape::line_segment([q(0.15, 0.15), q(0.8, 0.8)], stroke);
+                [shaft, Shape::line(vec![q(back, tip), q(tip, tip), q(tip, back)], stroke)]
+            })
+            .collect(),
         Icon::Settings => [(-0.6, 0.35), (0.0, -0.35), (0.6, 0.15)]
             .into_iter()
             .flat_map(|(y, knob)| {

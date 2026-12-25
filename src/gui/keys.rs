@@ -32,12 +32,21 @@ impl App {
             return;
         }
         // Then it closes settings that lie over the maze, unless a list open in them takes it.
-        if pressed(ui, egui::Key::Escape) && !egui::Popup::is_any_open(ui.ctx()) && self.close_over() {
+        let escape = pressed(ui, egui::Key::Escape) && !egui::Popup::is_any_open(ui.ctx());
+        if escape && self.close_over() {
             return;
+        }
+        if ui.input(|i| i.key_pressed(egui::Key::B) && i.modifiers.shift_only()) {
+            self.toggle_focus();
         }
         // Play takes the arrows and letters; the rest wait until it stops.
         if self.game.is_some() {
             self.play_keys(ui);
+            return;
+        }
+        // Last of all Esc leaves Focus, once a snake has no food for it to take away.
+        if escape && self.style.focus && !self.snake_has_food() {
+            self.toggle_focus();
             return;
         }
         if self.tab.has_walker() {

@@ -13,6 +13,8 @@ enum Open {
     View,
     /// Both, side by side.
     Both,
+    /// Not even the bars but one.
+    Focus,
 }
 
 /// What moves the pointer.
@@ -26,7 +28,7 @@ enum By {
 /// maze may have. The shares are the ones the layout gives, rounded down; raise them with a change that gives the
 /// maze more.
 type Shown = (f32, f32, By, Open, f32);
-const WINDOWS: [Shown; 27] = [
+const WINDOWS: [Shown; 34] = [
     (1920.0, 1080.0, By::Mouse, Open::Both, 0.704),
     (1600.0, 900.0, By::Mouse, Open::Both, 0.649),
     (1600.0, 900.0, By::Mouse, Open::Nothing, 0.911),
@@ -54,6 +56,13 @@ const WINDOWS: [Shown; 27] = [
     (390.0, 844.0, By::Touch, Open::Nothing, 0.812),
     (390.0, 844.0, By::Touch, Open::Settings, 0.446),
     (360.0, 640.0, By::Touch, Open::Nothing, 0.753),
+    (1440.0, 900.0, By::Mouse, Open::Focus, 0.955),
+    (1200.0, 800.0, By::Mouse, Open::Focus, 0.95),
+    (1024.0, 768.0, By::Touch, Open::Focus, 0.94),
+    (768.0, 1024.0, By::Touch, Open::Focus, 0.933),
+    (844.0, 390.0, By::Touch, Open::Focus, 0.882),
+    (390.0, 844.0, By::Touch, Open::Focus, 0.919),
+    (360.0, 640.0, By::Touch, Open::Focus, 0.893),
 ];
 
 /// Runs `check` on every window, language and tab, and gathers what it finds wrong. It is given the least share
@@ -77,11 +86,12 @@ fn everywhere(check: fn(&mut Window_, &mut App, f32) -> Vec<String>) -> Vec<Stri
                 go(&mut app, tab);
                 window.settle(&mut app, 1);
                 match open {
-                    Open::Nothing => (app.style.folded, app.style.panel_open) = (true, false),
+                    Open::Nothing | Open::Focus => (app.style.folded, app.style.panel_open) = (true, false),
                     Open::Settings | Open::Both => app.open_page(Page::Tab),
                     Open::View => app.open_page(Page::View),
                 }
                 app.style.view_open = open == Open::Both;
+                app.style.focus = open == Open::Focus;
                 // Long enough for a panel to have slid open or shut.
                 window.settle(&mut app, 6);
                 let found = check(&mut window, &mut app, least);
