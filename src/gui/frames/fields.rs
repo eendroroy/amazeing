@@ -217,3 +217,38 @@ fn a_heading_leaves_out_what_the_grid_cannot_take() {
     assert_eq!(wrapped[0], "Wrap, floors, symmetry");
     assert_eq!(wrapped[2], "Routes and loops · Extra loops 5, Braid 20%");
 }
+
+/// Themes are cards, as many in a row as there is room for; a click picks one.
+#[test]
+fn theme_cards_fill_their_rows_and_pick_a_theme() {
+    use crate::gui::themes::{Category, all, category};
+    let names: Vec<&str> = all()
+        .iter()
+        .filter(|(name, _)| category(name) == Some(Category::SingleHue))
+        .map(|(_, scheme)| text::theme_name(scheme.name_key()))
+        .collect();
+    for (size, a_row) in [((1200.0, 800.0, false), 2), ((390.0, 844.0, true), 3), ((844.0, 390.0, true), 2)] {
+        let mut window = opened(size);
+        let mut app = solved(UnitShape::Square);
+        window.settle(&mut app, 2);
+        app.style.theme_group = Some(Category::SingleHue);
+        app.open_page(Page::View);
+        app.style.sheet.full = true;
+        window.wait(&mut app, 1.0);
+        let texts = window.texts(&mut app);
+        // A low window shows the first rows; the rest scroll.
+        let at: Vec<egui::Rect> = names
+            .iter()
+            .filter_map(|name| Some(texts.iter().find(|(text, ..)| text == name)?.1))
+            .collect();
+        assert!(at.len() == names.len() || size.1 < 400.0 && at.len() >= a_row, "{size:?}: {texts:?}");
+        let top = at[0].top();
+        assert_eq!(at.iter().filter(|rect| (rect.top() - top).abs() < 1.0).count(), a_row, "{size:?}: {at:?}");
+
+        // On the picture, over the name.
+        let middle = at[1].left_top() + egui::vec2(30.0, -20.0);
+        window.click(&mut app, middle, egui::Modifiers::NONE);
+        window.settle(&mut app, 2);
+        assert_eq!(text::theme_name(app.style.scheme.name_key()), names[1], "{size:?}");
+    }
+}

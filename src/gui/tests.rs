@@ -910,7 +910,7 @@ fn opening_the_theme_section_opens_the_chosen_themes_group() {
     app.set_theme("grayscale");
     app.style.theme_group = Some(Category::Light);
     app.toggle_themes();
-    assert!(app.style.themes_open && app.style.scroll_to_theme);
+    assert!(app.style.themes_open);
     assert_eq!(app.style.theme_group, Some(Category::SingleHue));
     // Closing leaves the group as it was.
     app.style.theme_group = None;

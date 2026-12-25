@@ -4,8 +4,8 @@
 
 As a user, I want to see theme names and colours, so that I can choose one that suits the room.
 
-- The theme grid shows four rows of named strips in groups (Night, Single Hue, High Contrast, E Ink, Light), one
-  open at a time, with names in the chosen language.
+- The theme grid shows named cards, each a small maze in the theme's colours, in groups (Night,
+  Single Hue, High Contrast, E Ink, Light), one open at a time, with names in the chosen language.
 - The 21 built-in themes each look clearly different; none is a near copy of another.
 - Start, goal, search, path and food stay apart for colour-blind players.
 - **Colours…** lists every colour, what it paints, and its hex value on hover.

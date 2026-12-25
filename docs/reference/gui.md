@@ -573,10 +573,10 @@ makes the video: MP4 where it can (Chrome, Safari, Edge), otherwise WebM (Firefo
 
 **View** holds these, in sections:
 
-- **Theme:** a strip per theme, two to a row, showing on its background its open, wall, start, goal, route and
-  visited colours, with its name above; click one to use it. Four rows show at a time and the rest scroll.
+- **Theme:** a card per theme, two or more to a row: a small maze part way through a search in the theme's colours,
+  with its name below. Click one to use it.
   **Colours…** below opens a window listing every colour of the chosen theme, what it paints and, on hover, its hex
-  value. Closed, the section's title shows the chosen theme's strip and name. The themes sit in groups, **Night**, **Single Hue**, **High Contrast**, **E Ink** and
+  value. Closed, the section's title shows the chosen theme's colours in a strip, and its name. The themes sit in groups, **Night**, **Single Hue**, **High Contrast**, **E Ink** and
   **Light**, one open at a time, with names in the language chosen; a closed group holding the chosen theme shows its strip and name. `custom`, when you
   start with `--colors`, has its own group first. With a light theme the panels and menus turn
   light too. [Themes](themes.md) shows each one.

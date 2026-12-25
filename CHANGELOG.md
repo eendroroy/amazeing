@@ -67,6 +67,8 @@ What changed in each version of Amazeing, newest first.
   - In a narrow window, what you use least folds away first, and stays within reach under **More** or an arrow. Buttons
     are only as wide as their names need, so more of them stay in sight.
   - On a phone on its side, the tabs are in the bar.
+- **See a theme before you pick it**: under **View ▸ Theme** each theme is a card with a small maze in its colours, in place
+  of a strip of colours.
 - **Calmer bars, and one button that stands out**: the bars share the maze's background, so only the settings look like a
   panel. What you have chosen, such as a tab or a tool, has a soft tint and an outline. The full colour is kept for the
   next thing to do: **Generate**, **Solve** or **Start**.

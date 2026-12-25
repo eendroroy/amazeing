@@ -153,7 +153,7 @@ line tool and a Rust library.
 | ID | Requirement | Priority | Check |
 |---|---|---|---|
 | FR-VIS-1 | One settings panel shows the open tab's settings, the view's (theme, effects, walls, heatmap and app icon) or the video's. `B` or its button closes it to give the maze the room, and opens it; **View** or `V` swaps the view's settings in. With room for both, the view's have a panel of their own. It starts open and the app remembers how it was left. | Must | T |
-| FR-VIS-2 | The theme grid shows four rows of named colour strips in category groups (Night, Single Hue, High Contrast, E Ink, Light, and Custom for a loaded file), one group open at a time; the rest scroll. | Should | M |
+| FR-VIS-2 | The theme grid shows each theme as a named card with a small maze in its colours, in category groups (Night, Single Hue, High Contrast, E Ink, Light, and Custom for a loaded file), one group open at a time. | Should | M |
 | FR-VIS-3 | **Colours…** lists every colour of the chosen theme with a swatch, a name and what it paints. | Should | T |
 | FR-VIS-4 | The whole window takes its colours from the theme. | Should | M |
 | FR-VIS-5 | `--colors` loads a custom scheme file, offered as the theme `custom`. | Should | T |

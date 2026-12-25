@@ -321,8 +321,6 @@ struct Style {
     ran: bool,
     /// Whether the view settings' Theme section is open.
     themes_open: bool,
-    /// Whether the Theme section should scroll the chosen theme into view at its next frame.
-    scroll_to_theme: bool,
     /// Whether the theme came with a link: shown, but not kept as the user's own.
     theme_from_link: bool,
     /// Whether the app's icon takes the theme's colours and the maze's shape.
@@ -461,7 +459,6 @@ impl Style {
             mouse_reveal: settings.mouse_reveal.unwrap_or(false),
             themes_open: settings.themes_open.unwrap_or(true),
             icon_follows: settings.icon_follows(),
-            scroll_to_theme: true,
             theme_from_link: false,
             theme_group: themes::category(theme),
             layout: Layout::Desktop,

@@ -1,7 +1,7 @@
 //! The view settings: theme, walls, heatmap and effects. They sit in a panel beside the canvas on a
 //! wide screen, and on a page of the settings on a narrower one.
 
-use super::canvas::color;
+use super::canvas::{color, paint_sample};
 use super::fields::Field;
 use super::look::heading;
 use super::reasons::DisabledReason;
@@ -16,12 +16,16 @@ use eframe::egui::{self, Color32, CornerRadius, Sense, Stroke, StrokeKind, vec2}
 
 /// How wide the view panel starts, in points.
 pub(super) const VIEW_WIDTH: f32 = 240.0;
-/// How many theme strips sit side by side.
-const STRIP_COLUMNS: usize = 2;
-/// How many rows of strips show at once; the rest scroll.
-const STRIP_ROWS_SHOWN: f32 = 4.0;
-/// Room around the strips for the chosen one's outline, which the scroll area would otherwise clip.
-const STRIP_MARGIN: i8 = 3;
+/// How narrow a theme's card may be, in points: as many sit side by side as have room.
+const CARD_LEAST: f32 = 92.0;
+/// How tall a card's picture is for each point of its width.
+const CARD_SHAPE: f32 = 5.0 / 8.0;
+/// How round a card's picture is.
+const CARD_ROUNDING: u8 = 6;
+/// Room between a card's outline and the maze in it, which keeps the maze off the round corners.
+const CARD_INSET: f32 = 2.0;
+/// Room around the cards for the chosen one's outline.
+const CARD_MARGIN: i8 = 3;
 /// How wide the closed section's strip of the chosen theme is, in points.
 const HEADER_STRIP_WIDTH: f32 = 64.0;
 
@@ -70,7 +74,6 @@ impl super::Style {
             ViewMsg::ToggleThemes => {
                 let open = !self.themes_open;
                 self.themes_open = open;
-                self.scroll_to_theme = open;
                 // Opening opens the chosen theme's group and shows its strip.
                 if open {
                     self.theme_group = themes::category(&self.theme);
@@ -203,7 +206,7 @@ impl App {
                 let mut clicked = title.clicked();
                 if !open {
                     let size = vec2(HEADER_STRIP_WIDTH, strip_height(ui) - 4.0);
-                    let strip = theme_strip(ui, &scheme, false, look::accent(&scheme), size);
+                    let strip = theme_strip(ui, &scheme, size);
                     let name = ui.add(egui::Label::new(egui::RichText::new(&theme).small()).truncate());
                     clicked |= strip.clicked() || name.clicked();
                 }
@@ -241,77 +244,57 @@ impl App {
             .collect()
     }
 
-    /// The themes in groups, one open at a time, each a named strip of colours per theme, in a box that
-    /// shows a few rows and scrolls through the rest. The chosen theme's group shows its strip while closed.
+    /// The themes in groups, one open at a time, each theme a card with a small maze in its colours. The chosen
+    /// theme's group shows its colours while closed.
     fn theme_section(&mut self, ui: &mut egui::Ui) {
         let accent = look::accent(&self.style.scheme);
         let gap = ui.spacing().item_spacing;
-        let margin = f32::from(STRIP_MARGIN);
-        // A card is its name in small type over its strip.
-        let strip = strip_height(ui);
-        let card = ui.text_style_height(&egui::TextStyle::Small) + gap.y + strip;
-        let scroll = std::mem::take(&mut self.style.scroll_to_theme);
         let groups = self.theme_groups();
-        let header = ui.text_style_height(&egui::TextStyle::Body).max(strip) + gap.y;
-        let shown =
-            STRIP_ROWS_SHOWN * card + (STRIP_ROWS_SHOWN - 1.0) * gap.y + groups.len() as f32 * header + 2.0 * margin;
         let mut picked = None;
         let mut toggled = None;
-        egui::ScrollArea::vertical()
-            .id_salt("themes")
-            .max_height(shown)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                egui::Frame::NONE.inner_margin(STRIP_MARGIN).show(ui, |ui| {
-                    // Rows only as tall as the cards, so that the box shows as many rows as it means to.
-                    ui.spacing_mut().interact_size.y = strip;
-                    let width =
-                        ((ui.available_width() - gap.x * (STRIP_COLUMNS - 1) as f32) / STRIP_COLUMNS as f32).floor();
-                    for (category, group) in &groups {
-                        let open = self.style.theme_group == Some(*category);
-                        let id = ui.make_persistent_id(("theme-category", *category));
-                        let mut state =
-                            egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, open);
-                        state.set_open(open);
-                        let holds_chosen = group.iter().any(|(name, _)| *name == self.style.theme);
-                        let (toggle, title, _) = state
-                            .show_header(ui, |ui| {
-                                let heading = format!("{} · {}", text::theme_category(*category), group.len());
-                                let label =
-                                    egui::Label::new(egui::RichText::new(heading).strong()).sense(Sense::click());
-                                let mut clicked = ui.add(label).clicked();
-                                if !open && holds_chosen {
-                                    let size = vec2(HEADER_STRIP_WIDTH, strip_height(ui) - 4.0);
-                                    let strip = theme_strip(ui, &self.style.scheme, false, accent, size);
-                                    let name =
-                                        egui::RichText::new(text::theme_name(self.style.scheme.name_key())).small();
-                                    let name = ui.add(egui::Label::new(name).truncate().sense(Sense::click()));
-                                    clicked |= strip.clicked() || name.clicked();
-                                }
-                                clicked
-                            })
-                            .body_unindented(|ui| {
-                                for row in group.chunks(STRIP_COLUMNS) {
-                                    ui.horizontal(|ui| {
-                                        for &(name, scheme) in row {
-                                            let chosen = name == self.style.theme;
-                                            let layout = egui::Layout::top_down(egui::Align::Min);
-                                            let shown = |ui: &mut egui::Ui| {
-                                                theme_card(ui, scheme, width, (chosen, chosen && scroll), accent)
-                                            };
-                                            if ui.allocate_ui_with_layout(vec2(width, card), layout, shown).inner {
-                                                picked = Some(name.to_owned());
-                                            }
-                                        }
-                                    });
+        egui::Frame::NONE.inner_margin(CARD_MARGIN).show(ui, |ui| {
+            // Rows only as tall as what is in them.
+            ui.spacing_mut().interact_size.y = strip_height(ui);
+            let room = ui.available_width() + gap.x;
+            let columns = (room / (CARD_LEAST + gap.x)).floor().max(1.0);
+            let width = (room / columns).floor() - gap.x;
+            for (category, group) in &groups {
+                let open = self.style.theme_group == Some(*category);
+                let id = ui.make_persistent_id(("theme-category", *category));
+                let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, open);
+                state.set_open(open);
+                let holds_chosen = group.iter().any(|(name, _)| *name == self.style.theme);
+                let (toggle, title, _) = state
+                    .show_header(ui, |ui| {
+                        let heading = format!("{} · {}", text::theme_category(*category), group.len());
+                        let label = egui::Label::new(egui::RichText::new(heading).strong()).sense(Sense::click());
+                        let mut clicked = ui.add(label).clicked();
+                        if !open && holds_chosen {
+                            let size = vec2(HEADER_STRIP_WIDTH, strip_height(ui) - 4.0);
+                            let strip = theme_strip(ui, &self.style.scheme, size);
+                            let name = egui::RichText::new(text::theme_name(self.style.scheme.name_key())).small();
+                            let name = ui.add(egui::Label::new(name).truncate().sense(Sense::click()));
+                            clicked |= strip.clicked() || name.clicked();
+                        }
+                        clicked
+                    })
+                    .body_unindented(|ui| {
+                        for row in group.chunks(columns as usize) {
+                            ui.horizontal_top(|ui| {
+                                for &(name, scheme) in row {
+                                    let chosen = name == self.style.theme;
+                                    if ui.vertical(|ui| theme_card(ui, (name, scheme), width, chosen, accent)).inner {
+                                        picked = Some(name.to_owned());
+                                    }
                                 }
                             });
-                        if toggle.clicked() || title.inner {
-                            toggled = Some(if open { None } else { Some(*category) });
                         }
-                    }
-                });
-            });
+                    });
+                if toggle.clicked() || title.inner {
+                    toggled = Some(if open { None } else { Some(*category) });
+                }
+            }
+        });
         if let Some(group) = toggled {
             self.view_update(ViewMsg::ThemeGroup(group));
         }
@@ -656,36 +639,41 @@ fn strip_height(ui: &egui::Ui) -> f32 {
     look::control_height(ui) - 8.0
 }
 
-/// A theme's name in small type over its strip, `width` wide; `chosen`, and to be `scrolled` to. Whether it was
-/// clicked.
+/// A theme's card, `width` wide: a small maze in its colours over its name, outlined in `accent` when it is `chosen`.
+/// Whether it was clicked.
 fn theme_card(
     ui: &mut egui::Ui,
-    scheme: &ColorScheme,
+    (name, scheme): (&str, &ColorScheme),
     width: f32,
-    (chosen, scrolled): (bool, bool),
+    chosen: bool,
     accent: Color32,
 ) -> bool {
     ui.set_width(width);
     let shown = text::theme_name(scheme.name_key());
-    let text = egui::RichText::new(shown).small();
-    let text = if chosen { text.color(accent) } else { text.weak() };
-    let label = ui.add(egui::Label::new(text).truncate().sense(Sense::click()));
-    let strip = theme_strip(ui, scheme, chosen, accent, vec2(width, strip_height(ui)));
-    if scrolled {
-        strip.scroll_to_me(Some(egui::Align::Center));
+    let (rect, picture) = ui.allocate_exact_size(vec2(width, (width * CARD_SHAPE).round()), Sense::click());
+    picture.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, chosen, shown));
+    if ui.is_rect_visible(rect) {
+        ui.painter().rect_filled(rect, CARD_ROUNDING, color(scheme.color_bg));
+        paint_sample(ui, name, scheme, rect.shrink(CARD_INSET));
+        let outline = if chosen {
+            Stroke::new(2.0, accent)
+        } else if picture.hovered() || picture.has_focus() {
+            ui.visuals().widgets.hovered.bg_stroke
+        } else {
+            ui.visuals().widgets.noninteractive.bg_stroke
+        };
+        ui.painter().rect_stroke(rect, CARD_ROUNDING, outline, StrokeKind::Outside);
     }
-    label.clicked() || strip.on_hover_text(shown).clicked()
+    let name = egui::RichText::new(shown).small();
+    let name = if chosen { name.strong() } else { name.weak() };
+    // Clicked like the picture, but no stop of its own for the keyboard.
+    let name = ui.add(egui::Label::new(name).truncate().sense(Sense::CLICK));
+    picture.on_hover_text(shown).clicked() || name.clicked()
 }
 
 /// A theme's colours side by side on its background: open, wall, start, goal, route and the cells
-/// a run has reached. The chosen one is outlined in the window's accent.
-fn theme_strip(
-    ui: &mut egui::Ui,
-    scheme: &ColorScheme,
-    chosen: bool,
-    accent: Color32,
-    size: egui::Vec2,
-) -> egui::Response {
+/// a run has reached.
+fn theme_strip(ui: &mut egui::Ui, scheme: &ColorScheme, size: egui::Vec2) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter();
     let radius = CornerRadius::same(4);
@@ -706,9 +694,7 @@ fn theme_strip(
         let swatch = egui::Rect::from_min_size(min, vec2(side, inner.height()));
         painter.rect_filled(swatch, CornerRadius::same(2), color(hex));
     }
-    let outline = if chosen {
-        Stroke::new(2.0, accent)
-    } else if response.hovered() || response.has_focus() {
+    let outline = if response.hovered() || response.has_focus() {
         ui.visuals().widgets.hovered.bg_stroke
     } else {
         ui.visuals().widgets.noninteractive.bg_stroke

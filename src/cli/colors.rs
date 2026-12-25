@@ -37,7 +37,7 @@ impl Category {
 
 /// Deserialised representation of an `assets/theme/*.toml` color-scheme file: `[metadata]` with its name and
 /// category, `[colors]` with its colours.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(remote = "Self")]
 pub(crate) struct ColorScheme {
     /// The theme's name key, in snake case, which the language files translate; a file without one takes its file name.

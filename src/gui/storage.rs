@@ -450,7 +450,6 @@ impl App {
         self.style.scheme = scheme;
         self.style.theme = name.to_owned();
         self.style.theme_group = themes::category(name);
-        self.style.scroll_to_theme = true;
         true
     }
 

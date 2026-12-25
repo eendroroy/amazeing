@@ -192,7 +192,7 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 | icon buttons | 30 × 24 | 36 × 36 |
 | checkbox | 14 | 24 |
 | slider handle, across | 19 | 29 |
-| theme strips, tall | 16 | 28 |
+| the chosen theme's strip in a closed heading, tall | 12 | 24 |
 | start-grid cell, at least | – | 12 |
 | window margin | 8 | 12 |
 
@@ -230,7 +230,7 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 | UI-K13 | **Picker** | Combo box filling its column, its value cut short where it must be and then whole in the tooltip; long lists grouped under small headings, impossible choices greyed with the reason as tooltip; shape lists show a 28-point picture per choice; lists scroll at 400 tall. |
 | UI-K14 | **Collapsing section** | Header without a frame and no indent line. Build's groups each start with a hairline, an arrow and the title, then what is not as usual in them and applies to the grid, as in `Routes and loops · Extra loops 5, Braid 20%`, cut short to fit. A changed group starts open, the others closed; once clicked it stays as left. Open and changed, it ends with a small **Defaults** link at the right. |
 | UI-K14a | **Setting** (Build, Solve, Snake, Mouse, View, Play) | Its name at the left, its control in one column from 42% of the page's width, at most 130 in, to the right edge. Where a control needs more, its row's column starts further left, as far as the name lets it; where that is not enough, the name goes above. |
-| UI-K15 | **Theme strip** | Per theme: its name above, then on its background its open, wall, start, goal, route and visited colours; 16 tall, two per row, four rows visible, the rest scroll. The chosen strip is outlined. Closed, the section title shows the chosen strip (64 wide) and name. Strips sit in category groups (Custom, Night, Single Hue, High Contrast, E Ink, Light; empty ones hidden), headed "Group · count", one open at a time or none; the chosen theme's group opens with the section and on a theme change, and a closed group holding it shows its strip and name. Names and group headings come from the language files. |
+| UI-K15 | **Theme card** | Per theme: a small hexagon maze part way through a search, painted by the canvas in the theme's colours, its picture 8 by 5 with corners rounded by 6; below it the name, small. As many in a row as fit at 92 wide or more: two in a docked panel, three on a phone. The chosen card has a 2-point outline in accent and a strong name. Cards sit in category groups (Custom, Night, Single Hue, High Contrast, E Ink, Light; empty ones hidden), headed "Group · count", one open at a time or none; they scroll with the page. The chosen theme's group opens with the section and on a theme change. A closed group holding the chosen theme, and the closed section, show its open, wall, start, goal, route and visited colours in a strip 64 wide, and its name. Names and group headings come from the language files. |
 | UI-K16 | **Settings overlay** (Portrait) | Area over the lower part of the canvas, panel fill, border outline, upper corners rounded by 12, 8 margin at the sides, scroll under its head; grip 36 × 4 in a strip 16 tall. Never shows while the view is locked. |
 | UI-K17 | **Window** | Floating, titled, closable, not collapsible; 340 wide (Colours 480); resizable unless it fits its content. Library, Save, Presets, Statistics, Shortcuts, Colours. |
 | UI-K18 | **Modal** | Dims the window; used for discard changes, maze code and abort recording. `Esc` or a click outside answers the safe way. |
@@ -452,6 +452,7 @@ tool in hand, a theme that came with a link.
 | UI-T4, UI-T5 | `frames/phone.rs`: a tablet takes the touch sizes after its first tap and a narrow window with a mouse does not; they wait for the finger and for a recording |
 | UI-T6 | `frames/room.rs`: every control is large enough for what moves the pointer |
 | UI-E1–E4 | `lighting.rs` and `frames/phone.rs`: each mode opens as itself; a change by hand makes Custom |
+| UI-K15 | `frames/fields.rs`: cards fill their rows and a click picks one. `canvas/sample.rs`: the sample shows a search, a route and both ends, and is drawn again only when its theme or size changes |
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a main button takes the accent with readable text. `frames/bottom.rs`: on every tab, idle, running, racing, playing and recording, at most one button is filled with it |
 | Settings slide | `frames/sheet.rs`: they slide to their height and out, and are there at once with reduced motion |
