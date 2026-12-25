@@ -85,6 +85,7 @@ impl App {
         self.race = None;
         // The route waits for Solve or Watch.
         self.route_asked = false;
+        self.settle_tool();
         self.enter_walker_tab();
         let Some(session) = &mut self.session else { return };
         if self.tab == Tab::Solve && !session.is_running() {
@@ -740,19 +741,31 @@ fn build_view(
         create.difficulty_ui(ui);
         ui.add_space(look::GROUP_GAP);
         let changed = create.layout_changes();
-        if fields::group(ui, "build layout", text::wrap_floors_symmetry(), &changed, |ui| create.layout_ui(ui)) {
+        if fields::group(ui, "build layout", text::wrap_floors_symmetry(), &changed, |ui| {
+            create.layout_ui(ui);
+            create.layout_changes()
+        }) {
             create.reset_layout();
         }
         let changed = create.seed_changes();
-        if fields::group(ui, "build seed", text::seed(), &changed, |ui| create.seed_ui(ui)) {
+        if fields::group(ui, "build seed", text::seed(), &changed, |ui| {
+            create.seed_ui(ui);
+            create.seed_changes()
+        }) {
             create.keep_seed = false;
         }
         let changed = create.routes_loops_changes();
-        if fields::group(ui, "build routes", text::routes_and_loops(), &changed, |ui| create.routes_loops_ui(ui)) {
+        if fields::group(ui, "build routes", text::routes_and_loops(), &changed, |ui| {
+            create.routes_loops_ui(ui);
+            create.routes_loops_changes()
+        }) {
             create.reset_routes_loops();
         }
         let changed = create.ground_changes();
-        if fields::group(ui, "build ground", text::ground(), &changed, |ui| create.ground_ui(ui)) {
+        if fields::group(ui, "build ground", text::ground(), &changed, |ui| {
+            create.ground_ui(ui);
+            create.ground_changes()
+        }) {
             create.reset_ground();
         }
     });

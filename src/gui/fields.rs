@@ -168,14 +168,14 @@ pub(super) fn list(
 }
 
 /// A group of settings under a heading that opens and closes it. What is not as usual in it, in `changed`, stands after
-/// the title and opens the group until the user opens or closes it. Below the settings is then a **Defaults** link;
-/// returns whether it was clicked.
+/// the title and opens the group until the user opens or closes it, or changes something in it: `settings` returns what
+/// is changed after it. Below the settings is then a **Defaults** link; returns whether it was clicked.
 pub(super) fn group(
     ui: &mut egui::Ui,
     id: &str,
     title: &str,
     changed: &str,
-    settings: impl FnOnce(&mut egui::Ui),
+    settings: impl FnOnce(&mut egui::Ui) -> String,
 ) -> bool {
     let id = ui.make_persistent_id(id);
     let chosen = ui.data(|data| data.get_temp::<bool>(id));
@@ -186,15 +186,15 @@ pub(super) fn group(
         ui.data_mut(|data| data.insert_temp(id, open));
     }
     state.set_open(open);
-    let reset = state.show_body_unindented(ui, |ui| {
-        settings(ui);
+    let body = state.show_body_unindented(ui, |ui| {
+        let edited = settings(ui) != changed;
         let reset = !changed.is_empty() && defaults(ui);
         ui.add_space(BELOW);
-        reset
+        (edited, reset)
     });
-    let reset = reset.is_some_and(|body| body.inner);
-    if reset {
-        // It stays open, though nothing in it is changed any more.
+    let (edited, reset) = body.map_or((false, false), |body| body.inner);
+    if edited || reset {
+        // It stays open under the pointer, though nothing in it may be changed any more.
         ui.data_mut(|data| data.insert_temp(id, true));
     }
     reset

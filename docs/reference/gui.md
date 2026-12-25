@@ -119,7 +119,8 @@ The status, in the bottom bar, says what the maze is and what the last run found
   select its values to copy them. `Esc`, a second click or a click elsewhere closes it. It stays shut while a video is
   recorded.
 - A new message shows for 8 seconds, and a new hint, what the current tool will do, for 4, before the pieces come back.
-  Pointing at the maze brings the pieces back at once. The whole hint is in the list and in the status's tooltip.
+  Pointing at the maze brings the pieces back at once; a message then waits, and shows for the rest of its time once the
+  pointer is off the maze. The whole hint is in the list and in the status's tooltip.
 - An error stays until it no longer holds. Point at any piece to see what it means.
 
 ## Tools

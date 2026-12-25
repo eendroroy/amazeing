@@ -233,6 +233,30 @@ fn the_canvas_keys_work_in_focus() {
 }
 
 #[test]
+fn a_maze_opened_in_focus_is_not_drawn_on() {
+    for size in [WINDOWS[1], WINDOWS[4]] {
+        let (mut window, mut app) = at_rest(size);
+        go(&mut app, Tab::Build);
+        app.tool = Tool::Wall;
+        go_by(&mut window, &mut app, Way::Key);
+        app.show("shown.maze".into(), Maze::new(UnitShape::Square, 9, 9, OPEN));
+        window.settle(&mut app, 2);
+        assert_eq!((app.tab, app.tool, app.style.focus), (Tab::Solve, Tool::Start, true), "{size:?}");
+        let at = |app: &App, row, col| {
+            let canvas = &app.session().canvas;
+            canvas.screen_of(app.snapshot.area.min, canvas.node(row, col).unwrap())
+        };
+        let across = [at(&app, 2, 2), at(&app, 2, 4), at(&app, 2, 6)];
+        window.drag(&mut app, &across);
+        assert!(app.session().canvas.maze().data.iter().flatten().all(|&cell| cell == OPEN), "{size:?}");
+        let cell = at(&app, 4, 4);
+        window.click(&mut app, cell, egui::Modifiers::NONE);
+        let starts = &app.session().selection().sources;
+        assert_eq!(starts.iter().map(|node| (node.row, node.col)).collect::<Vec<_>>(), [(4, 4)], "{size:?}");
+    }
+}
+
+#[test]
 fn hiding_the_settings_with_focus_says_nothing_of_fill() {
     for size in [WINDOWS[1], WINDOWS[6]] {
         let (mut window, mut app) = at_rest(size);

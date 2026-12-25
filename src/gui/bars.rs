@@ -549,6 +549,13 @@ impl App {
         Self::tools_of(self.tab)
     }
 
+    /// A tool left over from another tab gives way to Start.
+    pub(super) fn settle_tool(&mut self) {
+        if !self.tools().any(|(tool, ..)| tool == self.tool) {
+            self.tool = Tool::Start;
+        }
+    }
+
     fn tools_of(tab: Tab) -> impl Iterator<Item = (Tool, &'static str, egui::Key)> + use<> {
         Tool::ALL
             .into_iter()
@@ -595,10 +602,7 @@ impl App {
     /// The tab's tools, in `room` points across: without room for all, the drawing tools fold behind one button, and
     /// then all of them.
     pub(super) fn tool_strip(&mut self, ui: &mut egui::Ui, room: f32) {
-        // A tool left over from another tab gives way to Start.
-        if !self.tools().any(|(tool, ..)| tool == self.tool) {
-            self.tool = Tool::Start;
-        }
+        self.settle_tool();
         let fold = self.strip_fold(ui, room);
         match self.tab {
             // Mouse has nothing to pick.

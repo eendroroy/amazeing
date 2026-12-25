@@ -582,6 +582,41 @@ fn the_status_says_errors_then_messages_then_a_new_hint_then_the_pieces() {
 }
 
 #[test]
+fn a_message_waits_until_the_pointer_is_off_the_maze() {
+    let (mut window, mut app) = told((1200.0, 800.0, false));
+    let canvas = &app.session().canvas;
+    let on = canvas.screen_of(app.snapshot.area.min, canvas.node(0, 0).unwrap());
+    let off = egui::pos2(600.0, 2.0);
+    let go = |window: &mut Window_, app: &mut App, at| {
+        window.frame(app, vec![egui::Event::PointerMoved(at)], egui::Modifiers::NONE);
+        window.settle(app, 2);
+        status(window, app)
+    };
+    let message = "Kept for later";
+    go(&mut window, &mut app, on);
+    app.session_mut().message = Some(message.to_owned());
+    window.wait(&mut app, 60.0);
+    let shown = status(&mut window, &mut app);
+    assert!(shown.contains("cell 0,0") && !shown.contains(message), "{shown}");
+    assert_eq!(go(&mut window, &mut app, off), message);
+    // Its time stands still while the cell shows in its place.
+    window.wait(&mut app, 5.0);
+    assert!(go(&mut window, &mut app, on).contains("cell 0,0"));
+    window.wait(&mut app, 60.0);
+    assert_eq!(go(&mut window, &mut app, off), message);
+    window.wait(&mut app, 5.0);
+    let shown = status(&mut window, &mut app);
+    assert!(shown.starts_with("Triangle"), "{shown}");
+    // An error covers it in the same way.
+    app.session_mut().message = Some("Another".to_owned());
+    app.prompts.error = Some("It could not be done".to_owned());
+    window.wait(&mut app, 60.0);
+    app.prompts.error = None;
+    window.settle(&mut app, 2);
+    assert_eq!(status(&mut window, &mut app), "Another");
+}
+
+#[test]
 fn hints_speak_of_taps_wherever_there_is_touch() {
     for (size, tap) in [((1024.0, 768.0, true), true), ((1024.0, 768.0, false), false), ((600.0, 800.0, false), false)]
     {

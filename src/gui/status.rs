@@ -57,21 +57,26 @@ impl Piece {
 #[derive(Default)]
 pub(super) struct Fresh {
     text: String,
-    since: f64,
+    /// For how many seconds it has shown, and when it last did, if it still does.
+    shown: f64,
+    last: Option<f64>,
 }
 
 impl Fresh {
-    /// Whether `text`, said now, is new enough to show for `seconds`; asks for the frame that takes it away.
-    fn shows(&mut self, ui: &egui::Ui, text: &str, seconds: f64) -> bool {
+    /// Whether `text`, said now, is new enough to show for `seconds`; asks for the frame that takes it away. While it is
+    /// `covered` by something else its time stands still.
+    fn shows(&mut self, ui: &egui::Ui, text: &str, seconds: f64, covered: bool) -> bool {
         let now = ui.input(|i| i.time);
         if self.text != text {
             *self = Self {
                 text: text.to_owned(),
-                since: now,
+                ..Self::default()
             };
         }
-        let left = seconds - (now - self.since);
-        let shows = left > 0.0 && !text.is_empty();
+        self.shown += self.last.map_or(0.0, |last| now - last);
+        self.last = (!covered).then_some(now);
+        let left = seconds - self.shown;
+        let shows = !covered && left > 0.0 && !text.is_empty();
         if shows {
             ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
         }
@@ -265,33 +270,34 @@ impl App {
         button
     }
 
-    /// What the status says instead of its pieces: an error, the app's answer to a key, and unless the pointer is on a cell a notice, why a pressed
-    /// control is off, a run's new message or a new hint.
+    /// What the status says instead of its pieces: an error, the app's answer to a key, and unless the pointer is on a
+    /// cell a notice, why a pressed control is off, a run's new message or a new hint.
     fn status_says(&mut self, ui: &egui::Ui, on_cell: bool) -> Option<Said> {
+        // The answer to a key shows wherever the pointer is.
+        let answer = super::reasons::said(ui.ctx(), super::HINT_SECONDS);
+        // A press on an off control says why it is off, as a mouse's tooltip would.
+        let reason = super::reasons::pressed(ui.ctx(), super::HINT_SECONDS).filter(|_| self.style.touch);
+        let first = match (&self.prompts.error, answer, &self.prompts.notice) {
+            (Some(error), ..) => Some(Said::Error(error.clone())),
+            (_, Some(answer), _) => Some(Said::Quiet(answer)),
+            _ if on_cell => None,
+            (.., Some(notice)) => Some(Said::Notice(notice.clone())),
+            _ => reason.map(Said::Quiet),
+        };
+        // A message shows nowhere else, so it waits its turn; the list always has the hint.
+        let covered = on_cell || first.is_some();
         let message = self
             .session
             .as_ref()
             .and_then(|session| session.message.as_deref())
             .unwrap_or_default();
-        let message = (self.style.message.shows(ui, message, MESSAGE_SECONDS)).then(|| message.to_owned());
+        let message = (self.style.message.shows(ui, message, MESSAGE_SECONDS, covered)).then(|| message.to_owned());
         let hint = self.hint(self.style.touch);
-        let hint = (self.style.hint.shows(ui, hint, super::HINT_SECONDS)).then(|| hint.to_owned());
-        if let Some(error) = &self.prompts.error {
-            return Some(Said::Error(error.clone()));
+        let hint = (self.style.hint.shows(ui, hint, super::HINT_SECONDS, false)).then(|| hint.to_owned());
+        if covered {
+            return first;
         }
-        // The answer to a key shows wherever the pointer is.
-        if let Some(said) = super::reasons::said(ui.ctx(), super::HINT_SECONDS) {
-            return Some(Said::Quiet(said));
-        }
-        if on_cell {
-            return None;
-        }
-        if let Some(notice) = &self.prompts.notice {
-            return Some(Said::Notice(notice.clone()));
-        }
-        // A press on an off control says why it is off, as a mouse's tooltip would.
-        let reason = super::reasons::pressed(ui.ctx(), super::HINT_SECONDS).filter(|_| self.style.touch);
-        reason.or(message).or(hint).map(Said::Quiet)
+        message.or(hint).map(Said::Quiet)
     }
 
     /// Everything the status could show, in order within each zone.

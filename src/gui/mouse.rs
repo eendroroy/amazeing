@@ -893,6 +893,7 @@ fn rules_view(ui: &mut egui::Ui, rules: &[(Rule, bool)]) {
             };
             ui.add_enabled(false, egui::Checkbox::new(&mut kept, name));
         }
+        String::new()
     });
 }
 

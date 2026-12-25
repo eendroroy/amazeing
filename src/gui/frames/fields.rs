@@ -199,6 +199,34 @@ fn a_group_folds_under_what_has_changed_and_opens_with_it() {
 }
 
 #[test]
+fn a_group_that_opened_by_itself_stays_open_when_nothing_in_it_is_changed_any_more() {
+    let form = CreateForm {
+        braid: 30,
+        ..CreateForm::default()
+    };
+    let (mut window, mut app) = shown((1200.0, 1000.0, false), Tab::Build, form, "English");
+    let controls = on_page(&mut window, &mut app);
+    let texts = window.texts(&mut app);
+    let name = texts.iter().find(|(shown, ..)| shown == text::braid()).unwrap().1;
+    // The slider's track is wider than its value.
+    let beside = controls
+        .iter()
+        .map(|(rect, _)| *rect)
+        .filter(|rect| rect.y_range().contains(name.center().y) && rect.left() > name.left());
+    let track = beside.max_by(|a, b| a.width().total_cmp(&b.width())).unwrap();
+    let (middle, before) = (track.center(), track.left_center() - egui::vec2(20.0, 0.0));
+    window.drag(&mut app, &[middle, before, before]);
+    assert_eq!(app.forms.create.braid, 0);
+    window.wait(&mut app, 1.0);
+    assert!(headings(&mut window, &mut app).contains(&text::routes_and_loops().to_owned()));
+    let texts = window.texts(&mut app);
+    assert!(texts.iter().any(|(shown, ..)| shown == text::braid()), "{texts:?}");
+    // Nor does a drag end where nothing is changed for a moment.
+    window.drag(&mut app, &[middle, before, before, middle]);
+    assert!(app.forms.create.braid > 0);
+}
+
+#[test]
 fn a_heading_leaves_out_what_the_grid_cannot_take() {
     let read = |shape, wrap| {
         let form = CreateForm {
