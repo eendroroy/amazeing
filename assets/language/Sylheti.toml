@@ -697,8 +697,7 @@ ends_start_auto = "আপনে হুরু না বাছলে, মাঝ�
 ends_goal_auto = "আপনে লক্ষ্য না বাছলে, হুরু থাকি হকলর চাইতে দূরর ঘরো হেষ অয়।"
 # No seed gave the difficulty asked for; the maze made is the nearest.
 difficulty_missed = "ই সেটিংসে {tries}টা সিডো কোনো {level} গোলকধাঁধা ফাওয়া গেছে না; ইটা {got} {score}।"
-maze = "গোলকধাঁধা"
-group_method = "কায়দা"
+wrap_floors_symmetry = "মোড়ানি, তলা, দুই ভাগর মিল"
 routes_and_loops = "ফথ আর লুপ"
 ground = "মাটি"
 generate = "বানাইন"

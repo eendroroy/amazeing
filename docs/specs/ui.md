@@ -95,7 +95,7 @@ depend on it: see [UI-T4](#73-touch).
 | UI-M3 | The bottom bar's last row has **Settings** at its left end, as a symbol where its name does not fit, and the record dot at its right end. Between them are the tab's main buttons and playback where both fit, as on a tablet. Otherwise they are the main buttons with **Reset**, or during a run playback with the speed. While recording, Pause, Stop, Abort and the time take playback's place. The rows and what stands at their ends never move, so a run changes no size. |
 | UI-M4 | The status has a row of its own, 24 tall, at the top of the bottom bar. |
 | UI-M5 | The Build, Solve, Snake and Mouse tabs fill a row of their own. From 600 wide they share the row of the buttons, where all that a tab puts there fits. |
-| UI-M6 | Settings start closed, and open over the canvas from the bottom, half open each time: 45% of its height, with no veil. A fitted maze is fitted into the canvas above them, and can be picked, drawn on and watched there; one that was moved or zoomed stays where it is. The canvas itself keeps its size, for **Fill** and for recordings. |
+| UI-M6 | Settings start closed, and open over the canvas from the bottom, half open each time: 45% of its height, or 240 where that is more (at most 55%), so that Build's four main settings show at 360 × 640; with no veil. A fitted maze is fitted into the canvas above them, and can be picked, drawn on and watched there; one that was moved or zoomed stays where it is. The canvas itself keeps its size, for **Fill** and for recordings. |
 | UI-M7 | The maze has at least 80% of the window at 390 × 844 and 75% at 360 × 640 while the settings are closed. |
 | UI-M8 | The head of the settings has a grip, their pages as one segmented control (the tab's settings, **View** and, while the recorder is on, **Video**) and ✕. A tap on the grip changes between half and 90% of the canvas; a pull anywhere on the head, of 24 or more, goes on to the next height that way, or closes them. At 90% a veil of up to 90-alpha black lies over the rest. |
 | UI-M9 | ✕, **Settings**, `B`, `Esc`, the browser's Back, a pull down, a tap on the veil, and starting a run, the snake or the mouse close them. Back then stays on the page, and closing them another way leaves nothing behind in the browser's history. |
@@ -220,9 +220,10 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 | UI-K9 | **Record button** | A red dot in a toggle: grey when off, red when on, pulsing (radius 3.5–5, every 0.6 s) while recording. Desktop: dot then `Record`; phones: the dot centred in a square icon button. |
 | UI-K10 | **Video chip** (Desktop, Low) | Selectable button naming size and frame (`1080p · Area`); chosen while the video page shows; hidden while recording. |
 | UI-K11 | **Checkbox** | Standard; a tri-state **All** shows a dash when some but not all it controls are on. |
-| UI-K12 | **Slider** | Trailing fill in accent, value box beside, name after it (Desktop). |
-| UI-K13 | **Picker** | Combo box filling its column; long lists grouped under small headings, impossible choices greyed with the reason as tooltip; shape lists show a 28-point picture per choice; lists scroll at 400 tall. |
-| UI-K14 | **Collapsing section** | Header without a frame and no indent line. Build and Solve settings use plain strong headings instead, 6 apart; a changed group shows a small **Defaults** link at the right of its heading. |
+| UI-K12 | **Slider** | Trailing fill in accent, filling its column up to its value box at the right; the boxes of a page are as wide as `100%`. |
+| UI-K13 | **Picker** | Combo box filling its column, its value cut short where it must be and then whole in the tooltip; long lists grouped under small headings, impossible choices greyed with the reason as tooltip; shape lists show a 28-point picture per choice; lists scroll at 400 tall. |
+| UI-K14 | **Collapsing section** | Header without a frame and no indent line. Build's groups each start with a hairline, an arrow and the title, then what is not as usual in them and applies to the grid, as in `Routes and loops · Extra loops 5, Braid 20%`, cut short to fit. A changed group starts open, the others closed; once clicked it stays as left. Open and changed, it ends with a small **Defaults** link at the right. |
+| UI-K14a | **Setting** (Build, Solve, Snake, Mouse, View, Play) | Its name at the left, its control in one column from 42% of the page's width, at most 130 in, to the right edge. Where a control needs more, its row's column starts further left, as far as the name lets it; where that is not enough, the name goes above. |
 | UI-K15 | **Theme strip** | Per theme: its name above, then on its background its open, wall, start, goal, route and visited colours; 16 tall, two per row, four rows visible, the rest scroll. The chosen strip is outlined. Closed, the section title shows the chosen strip (64 wide) and name. Strips sit in category groups (Custom, Night, Single Hue, High Contrast, E Ink, Light; empty ones hidden), headed "Group · count", one open at a time or none; the chosen theme's group opens with the section and on a theme change, and a closed group holding it shows its strip and name. Names and group headings come from the language files. |
 | UI-K16 | **Settings overlay** (Portrait) | Area over the lower part of the canvas, panel fill, border outline, upper corners rounded by 12, 8 margin at the sides, scroll under its head; grip 36 × 4 in a strip 16 tall. Never shows while the view is locked. |
 | UI-K17 | **Window** | Floating, titled, closable, not collapsible; 340 wide (Colours 480); resizable unless it fits its content. Library, Save, Presets, Statistics, Shortcuts, Colours. |
@@ -237,16 +238,16 @@ Shapes, generators, solvers and heuristics show as titles: the id's words capita
 (`a-star` → **A Star**, `bidirectional-bfs` → **Bidirectional BFS**, `octagon-square` → **Octagon Square**); a solver with a heuristic reads
 **A Star (Manhattan)**. Maze codes, presets and file names keep the ids.
 
-Headed groups, top to bottom: **Maze** (Shape picker with pictures, grouped as Regular, Bricks and weaves, Tilings, Pentagons and duals, Round and
-irregular · Size, rows × columns, then **Fill** · **Wrap**: None, Cylinder, Torus, enabled for square, hexagon and triangle · **Floors** 1–8, enabled for flat square and hexagon grids, and **Stairs per floor** 1–20 when more than one · **Symmetry**: None, Mirrored, Half turn, enabled for whole, flat grids of one floor without weave; what the shape cannot do is greyed with the reason) ·
-**Method** (grouped picker: Carving, Guided, Walks, Rooms: square, Cellular: square, Labyrinths; indented under it, when the method takes them, Heuristic, Jumble, Weighting and its mix ·
-Seed with **Keep**, then **Difficulty**: Any, Easy, Medium, Hard, Expert, off while Keep is ticked) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse, Weave, enabled for flat square and hexagon grids) · **Ground** (Terrain,
-Outline: picker Picture, Heart, Star, Circle, Text, with a letters field under Text; for Picture, **Choose…** opens a PNG file dialog, then **Remove** and the file name, cut short to fit) · a note on where the maze will start and end. Routes and loops and Ground show **Defaults** when changed.
+On top, without a heading: **Shape** (picker with pictures, grouped as Regular, Bricks and weaves, Tilings, Pentagons and duals, Round and
+irregular; under it Layout seed for `voronoi`) · **Size**, rows × columns, then **Fill** · **Method** (grouped picker: Carving, Guided, Walks, Rooms: square, Cellular: square, Labyrinths; under it, when the method takes them, Heuristic, Jumble, Weighting and its mix) · **Difficulty**: Any, Easy, Medium, Hard, Expert, off while Keep is ticked. These four show without scrolling at 1200 × 800 and in half-open settings.
+
+Then the groups, folded until something in them has changed: **Wrap, floors, symmetry** (**Wrap**: None, Cylinder, Torus, enabled for square, hexagon and triangle · **Floors** 1–8, enabled for flat square and hexagon grids, and **Stairs per floor** 1–20 when more than one · **Symmetry**: None, Mirrored, Half turn, enabled for whole, flat grids of one floor without weave; what the shape cannot do is greyed with the reason) · **Seed** (the number, with **Keep**; it counts as changed while kept) · **Routes and loops** (Alternate routes, Extra loops, Braid, Sparse, Weave, enabled for flat square and hexagon grids) · **Ground** (Terrain,
+Outline: picker Picture, Heart, Star, Circle, Text, with a letters field under Text; for Picture, **Choose…** opens a PNG file dialog, then **Remove** and the file name, cut short to fit) · a note on where the maze will start and end.
 Main buttons: **Generate**, **Watch**.
 
 ### 5.2 Solve tab
 
-Solver (grouped picker), Heuristic and Weight when the solver takes them · **+ Compare another** (up to nine solvers)
+Solver (grouped picker), Heuristic and Weight when the solver takes them · each compared solver, as **Solver 2** and on, with ✕ beside it and its Heuristic below · **+ Compare another** (up to nine solvers)
 · **Paths** (Show every path, Path limit) · results table (Path, Visited, time, a column per compared solver,
 `…` while a watched run has not ended) · **More statistics** · Overlay picker when comparing. Main buttons:
 **Solve**, **Watch**, **Play**, one row of equal thirds. While playing, a play panel (Time, Moves, Shortest, Hints,
@@ -255,7 +256,7 @@ so the maze keeps its size from tab to tab.
 
 ### 5.2a Snake tab
 
-Solver (grouped picker), Heuristic indented under it when the solver takes one · **Show the next path**, **Show all
+Solver (grouped picker), Heuristic under it when the solver takes one · **Show the next path**, **Show all
 paths** · **Longest** (3–200) · **Keep dropping food**, with **Seconds** and **Up to** · **Keep changing** with its rate, as in
 Play · Food, Eaten, Steps, Length,
 and how many foods are out of reach. Main buttons: **Start**, **Stop**, half each; Start is off while the snake runs,
@@ -271,7 +272,7 @@ and a line for the body.
 ### 5.2b Mouse tab
 
 What the mouse does, in a sentence · the maze's size in rooms, or why the mouse cannot run it · in one row,
-wrapping: a contest maze's size (16 × 16 or 32 × 32), **New** to make one, **Open map…** (not in a browser) · **Explore with**, its label above a list of six: **Auto**
+wrapping: a contest maze's size (16 × 16 or 32 × 32), **New** to make one, **Open map…** (not in a browser) · **Explore with**, a list of six: **Auto**
 first and chosen at the start, then five named as on Solve, each with a tooltip · what the mouse is doing, or how it
 ended · rooms visited, and moves and turns of Exploring, Going back and Speed run, with **Shortest** below once it has
 finished · **Maze** | **Text**, segmented, off while recording · **Only what the mouse knows**, **Best route so far** · **Contest rules**: how many the maze keeps; folded,

@@ -1,6 +1,7 @@
 //! The side panel: the Build and Solve tasks, each with one main button at the bottom.
 
 use super::canvas;
+use super::fields::{self, Field};
 use super::forms::{Contender, CreateForm, heuristic_ui};
 use super::look;
 use super::maze_code;
@@ -733,30 +734,29 @@ fn build_view(
     let mut create = form.clone();
     let mut fill = false;
     let drawn = ui.add_enabled_ui(!locked, |ui| {
-        look::heading(ui, text::maze());
+        // What most mazes need stands on top; the rest folds, and says what has changed.
         fill = create.shape_ui(ui, fill_refusal);
-        ui.add_space(GROUP_GAP);
-        look::heading(ui, text::group_method());
         pickers::generator(ui, &mut create.generator, maze);
-        // The generator's own settings sit under it, as Solve shows the solver's heuristic.
-        let row = create.generator.row();
-        if row.heuristic || row.direction || row.mix.is_some() {
-            ui.indent("build method", |ui| {
-                create.heuristic_ui(ui);
-                create.method_extras_ui(ui);
-            });
-        }
-        create.seed_ui(ui);
+        create.heuristic_ui(ui);
+        create.method_extras_ui(ui);
+        create.difficulty_ui(ui);
         ui.add_space(GROUP_GAP);
-        if group_heading(ui, text::routes_and_loops(), create.routes_loops_changed()) {
+        let changed = create.layout_changes();
+        if fields::group(ui, "build layout", text::wrap_floors_symmetry(), &changed, |ui| create.layout_ui(ui)) {
+            create.reset_layout();
+        }
+        let changed = create.seed_changes();
+        if fields::group(ui, "build seed", text::seed(), &changed, |ui| create.seed_ui(ui)) {
+            create.keep_seed = false;
+        }
+        let changed = create.routes_loops_changes();
+        if fields::group(ui, "build routes", text::routes_and_loops(), &changed, |ui| create.routes_loops_ui(ui)) {
             create.reset_routes_loops();
         }
-        create.routes_loops_ui(ui);
-        ui.add_space(GROUP_GAP);
-        if group_heading(ui, text::ground(), create.ground_changed()) {
+        let changed = create.ground_changes();
+        if fields::group(ui, "build ground", text::ground(), &changed, |ui| create.ground_ui(ui)) {
             create.reset_ground();
         }
-        create.ground_ui(ui);
     });
     if locked {
         // A disabled block does not sense the pointer, so the reason hovers over its whole area.
@@ -856,18 +856,25 @@ fn solve_view(
     for (index, contender) in compare.iter().enumerate() {
         let mut contender = contender.clone();
         let mut edit = false;
-        ui.horizontal(|ui| {
-            let picker = egui::ComboBox::from_id_salt(("compare", index));
-            edit |= pickers::solver(ui, picker, &mut contender.solver);
-            let stop = look::button(ui, scheme, "×", false, true, egui::vec2(28.0, look::control_height(ui)));
+        let name = format!("{} {}", text::solver(), text::number(&(index + 2).to_string()));
+        let title = contender.solver.title();
+        let stop = egui::vec2(28.0, look::control_height(ui));
+        let beside = stop.x + ui.spacing().item_spacing.x;
+        let (wants, least) = (fields::list_width(ui, &title) + beside, fields::LIST + beside);
+        Field::new(&name).row(ui, wants, wants.min(least), |ui, name| {
+            let before = contender.solver;
+            let width = ui.available_width() - beside;
+            let solver = &mut contender.solver;
+            fields::list(ui, ("compare", index), &title, width, |ui| pickers::solvers_listed(ui, solver))
+                .labelled_by(name);
+            edit |= contender.solver != before;
+            let stop = look::button(ui, scheme, "×", false, true, stop);
             if stop.on_hover_text(text::stop_comparing_hint()).clicked() {
                 msgs.push(SolveMsg::StopComparing(index));
             }
         });
         if contender.solver.row().heuristic {
-            ui.indent(("compare heuristic", index), |ui| {
-                edit |= heuristic_ui(ui, ("compare heuristic", index), &mut contender.heuristic, shape);
-            });
+            edit |= heuristic_ui(ui, ("compare heuristic", index), &mut contender.heuristic, shape);
         }
         if edit {
             msgs.push(SolveMsg::Contender(index, contender));
@@ -898,26 +905,6 @@ fn milliseconds(report: &SolveReport) -> String {
 
 /// The space above the first field of a tab, in points.
 const FORM_TOP: f32 = 3.0;
-
-/// A group's heading, with a **Defaults** link at the right when `changed`. Returns whether it was clicked.
-fn group_heading(ui: &mut egui::Ui, title: &str, changed: bool) -> bool {
-    ui.horizontal(|ui| {
-        look::heading(ui, title);
-        changed
-            && ui
-                .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let name = egui::WidgetText::from(egui::RichText::new(text::defaults()).small());
-                    let font = egui::TextStyle::Small;
-                    let wide = name.clone().into_galley(ui, None, f32::INFINITY, font).size().x;
-                    // Small type, but room enough around it to hit.
-                    ui.add_sized([wide.max(24.0), 24.0], egui::Link::new(name))
-                        .on_hover_text(text::defaults_hint())
-                        .clicked()
-                })
-                .inner
-    })
-    .inner
-}
 
 /// Space between headed groups, as in the View panel.
 const GROUP_GAP: f32 = 6.0;

@@ -1,27 +1,11 @@
 //! Drop-downs that group the many shapes, generators and solvers, with a picture of each shape.
 
+use super::fields::Field;
 use super::reasons::DisabledReason;
 use super::text;
 use crate::engine::{GeneratorKind, SolverKind, generator_groups, solver_groups};
 use crate::maze::{Maze, ShapeFamily, UnitShape, VOID};
 use eframe::egui;
-
-/// A choice named for people, not by its id.
-trait Titled {
-    fn title(&self) -> String;
-}
-
-impl Titled for GeneratorKind {
-    fn title(&self) -> String {
-        GeneratorKind::title(self)
-    }
-}
-
-impl Titled for SolverKind {
-    fn title(&self) -> String {
-        SolverKind::title(self)
-    }
-}
 
 /// A shape as people read it: `octagon-square` → `Octagon Square`, `voronoi-42` → `Voronoi 42`.
 /// Files, maze codes and presets keep the id.
@@ -29,8 +13,8 @@ pub(super) fn shape_title(shape: UnitShape) -> String {
     crate::engine::title_case(&shape.to_string())
 }
 
-/// Tall enough to show most of a list without scrolling.
-const LIST_HEIGHT: f32 = 400.0;
+/// Tall enough to show every generator and solver, or most of a longer list, without scrolling.
+pub(super) const LIST_HEIGHT: f32 = 400.0;
 
 /// Side of a shape's picture.
 const PICTURE: f32 = 28.0;
@@ -47,26 +31,21 @@ fn shapes() -> Vec<(&'static str, Vec<UnitShape>)> {
     groups
 }
 
-/// A drop-down of headed groups. `item` draws one choice and says whether it was clicked.
-fn grouped<T: Copy + PartialEq + Titled>(
+/// The headed groups of a drop-down. `item` draws one choice and says whether it was clicked.
+fn grouped<T: Copy + PartialEq>(
     ui: &mut egui::Ui,
-    combo: egui::ComboBox,
     value: &mut T,
     groups: &[(&str, Vec<T>)],
     mut item: impl FnMut(&mut egui::Ui, T, bool) -> bool,
-) -> bool {
-    let before = *value;
-    combo.selected_text(value.title()).height(LIST_HEIGHT).show_ui(ui, |ui| {
-        for (heading, choices) in groups {
-            ui.weak(*heading);
-            for &choice in choices {
-                if item(ui, choice, *value == choice) {
-                    *value = choice;
-                }
+) {
+    for (heading, choices) in groups {
+        ui.weak(*heading);
+        for &choice in choices {
+            if item(ui, choice, *value == choice) {
+                *value = choice;
             }
         }
-    });
-    *value != before
+    }
 }
 
 /// A few cells of `shape`, drawn as the maze draws them.
@@ -105,42 +84,47 @@ fn picture(ui: &mut egui::Ui, shape: UnitShape) {
 pub(super) fn shape(ui: &mut egui::Ui, value: &mut UnitShape) {
     // A layout seed does not make another kind of shape.
     let same = |a: UnitShape, b: UnitShape| std::mem::discriminant(&a) == std::mem::discriminant(&b);
-    egui::ComboBox::from_label(text::shape())
-        .selected_text(shape_title(*value))
-        .height(LIST_HEIGHT)
-        .show_ui(ui, |ui| {
-            for (heading, choices) in shapes() {
-                ui.weak(heading);
-                for choice in choices {
-                    ui.horizontal(|ui| {
-                        picture(ui, choice);
-                        let chosen = same(*value, choice);
-                        if ui.selectable_label(chosen, shape_title(choice)).clicked() && !chosen {
-                            *value = choice;
-                        }
-                    });
-                }
+    Field::new(text::shape()).list(ui, "shape", &shape_title(*value), |ui| {
+        for (heading, choices) in shapes() {
+            ui.weak(heading);
+            for choice in choices {
+                ui.horizontal(|ui| {
+                    picture(ui, choice);
+                    let chosen = same(*value, choice);
+                    if ui.selectable_label(chosen, shape_title(choice)).clicked() && !chosen {
+                        *value = choice;
+                    }
+                });
             }
-        });
+        }
+    });
 }
 
 /// The generators; those that cannot work on `maze` are greyed, with the reason.
 pub(super) fn generator(ui: &mut egui::Ui, value: &mut GeneratorKind, maze: Option<(&Maze, usize)>) {
-    let combo = egui::ComboBox::from_label(text::method());
-    grouped(ui, combo, value, &generators(), |ui, kind, chosen| {
-        let refusal = maze.and_then(|(maze, sources)| kind.refusal(maze, sources));
-        let button = egui::Button::selectable(chosen, kind.title());
-        let response = ui.add_enabled(refusal.is_none(), button).on_hover_text(plain(kind.row().about));
-        response.on_disabled_reason(refusal.unwrap_or_default()).clicked()
+    Field::new(text::method()).list(ui, "method", &value.title(), |ui| {
+        grouped(ui, value, &generators(), |ui, kind, chosen| {
+            let refusal = maze.and_then(|(maze, sources)| kind.refusal(maze, sources));
+            let button = egui::Button::selectable(chosen, kind.title());
+            let response = ui.add_enabled(refusal.is_none(), button).on_hover_text(plain(kind.row().about));
+            response.on_disabled_reason(refusal.unwrap_or_default()).clicked()
+        });
     });
 }
 
-/// Returns whether the choice changed.
-pub(super) fn solver(ui: &mut egui::Ui, combo: egui::ComboBox, value: &mut SolverKind) -> bool {
-    grouped(ui, combo, value, &solvers(), |ui, kind, chosen| {
+/// The solvers, in a row of their own. Returns whether the choice changed.
+pub(super) fn solver(ui: &mut egui::Ui, id: &str, value: &mut SolverKind) -> bool {
+    let before = *value;
+    Field::new(text::solver()).list(ui, id, &value.title(), |ui| solvers_listed(ui, value));
+    *value != before
+}
+
+/// What a drop-down of the solvers holds.
+pub(super) fn solvers_listed(ui: &mut egui::Ui, value: &mut SolverKind) {
+    grouped(ui, value, &solvers(), |ui, kind, chosen| {
         let label = ui.selectable_label(chosen, kind.title());
         label.on_hover_text(plain(kind.row().about)).clicked()
-    })
+    });
 }
 
 /// A description without the docs' code marks.

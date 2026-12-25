@@ -54,7 +54,7 @@ everything else is internal.
 In `src/gui/`, `mod.rs` holds the `App` state and its start-up; its other parts are `impl App` blocks by concern:
 `frame.rs` (one frame of the window), `fill.rs` (filling the canvas), `layout.rs` (sizes and layouts by window size), `storage.rs` (open, save, export,
 presets, themes, new grids), `printing.rs` (the printable sheet window), `requests.rs` (asking before losing work), `keys.rs` (shortcuts), `playback.rs`,
-`race_view.rs`, `bars.rs` (the top bar and how it folds), `bottom.rs` (the bottom bar and what gives way), `status.rs` (the status and its list), `menus.rs` (what the menus hold), `panels.rs` (the forms of the tabs),
+`race_view.rs`, `bars.rs` (the top bar and how it folds), `bottom.rs` (the bottom bar and what gives way), `status.rs` (the status and its list), `menus.rs` (what the menus hold), `panels.rs` (the forms of the tabs), `fields.rs` (a setting's row, and groups that fold),
 `pages.rs` (which settings show, and where), `back.rs` (the browser's Back closes them), `full_screen.rs` (Focus in a browser's full screen), `play.rs`, `app_icon/` (the icon that follows theme and maze), `launch.rs` (what to open first), `maze_code.rs` (codes and their box) and
 `share_link.rs` (links that carry a code, solver and theme). `snake.rs` and `mouse.rs` are tabs whose walker moves by
 itself; `walker.rs` answers for whichever is shown, so that playback, keys, light and the recorder ask once. Tests are in `tests.rs`. Larger parts are folders split the same way:
@@ -79,7 +79,8 @@ Shared pieces have one home; reuse them rather than write another:
 - Colour maths (WCAG luminance and contrast, OKLab, distance) is in `src/cli/colors.rs`; `look::packed` and
   `canvas::color` turn an egui colour into `0xRRGGBB` and back.
 - Widgets are in `look.rs`: `drop_down` (a drop-down of values), `segmented`, `icon_button`. Shape, generator and solver
-  pickers, grouped as the catalog groups them, are in `pickers.rs`. A number with its label is `forms::number_row`.
+  pickers, grouped as the catalog groups them, are in `pickers.rs`. A setting's row, with its name at
+  the left and its control in the page's column, is a `Field` in `fields.rs`; a group that folds is `fields::group`.
 - Generators and solvers, their groups, limits and what they use, are rows in `src/engine/catalog.rs`. Tests read the
   rows instead of naming kinds: `loops` (a generator's mazes may hold loops), `walk` (a solver searches, wanders,
   follows a wall or fills) and `shortest` (its route is always a shortest one).
@@ -133,7 +134,7 @@ cargo cov                      # lines must stay at 90% or more
 - Run one test with `cargo test --lib NAME`.
 - `src/gui/frames/` runs whole frames of the app without a window, so panels, menus and the canvas are tested
   like everything else. `mod.rs` holds the harness (`Window_`, `app`, `solved`); tests sit by topic in `access`,
-  `bars`, `bottom`, `drawing`, `ends`, `fill`, `floors`, `forms`, `motion`, `mouse_text`, `panel`, `phone`, `room`, `runs`
+  `bars`, `bottom`, `drawing`, `ends`, `fields`, `fill`, `floors`, `focus`, `forms`, `motion`, `mouse_text`, `panel`, `phone`, `room`, `runs`
   and `sheet`. A test can change the language: each
   test's thread has its own.
 - `frames/room.rs` holds the least share of each window the maze may have. Raise a share with a change that gives the

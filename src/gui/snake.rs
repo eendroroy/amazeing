@@ -1,6 +1,7 @@
 //! Snake: drop food on a made maze and watch a snake go for the closest, by the solver picked.
 
 use super::canvas::{Canvas, Glide, body_level};
+use super::fields::Field;
 use super::text::{self, Digits};
 use super::{App, Tab, changing, look, pickers};
 use crate::cli::ArgHeuristic;
@@ -767,20 +768,18 @@ fn snake_view(
     ui.label(text::snake_how());
     ui.add_space(6.0);
     let mut solver = tab.solver;
-    if pickers::solver(ui, egui::ComboBox::from_label(text::solver()), &mut solver) {
+    if pickers::solver(ui, "snake solver", &mut solver) {
         msgs.push(SnakeMsg::Solver(solver));
     }
     if solver.row().heuristic {
         let mut heuristic = tab.heuristic.clone();
-        ui.indent("snake heuristic", |ui| {
-            if super::forms::heuristic_ui(ui, "snake heuristic", &mut heuristic, shape) {
-                msgs.push(SnakeMsg::Heuristic(heuristic));
-            }
-        });
+        if super::forms::heuristic_ui(ui, "snake heuristic", &mut heuristic, shape) {
+            msgs.push(SnakeMsg::Heuristic(heuristic));
+        }
     }
-    look::fit_sliders(ui, &[text::snake_length(), text::snake_every(), text::snake_keep()], &text::number("200"));
-    let slider = egui::Slider::new(&mut length, LENGTHS).digits().text(text::snake_length());
-    if ui.add(slider).on_hover_text(text::snake_length_hint()).changed() {
+    let slider = egui::Slider::new(&mut length, LENGTHS).digits();
+    let row = Field::new(text::snake_length()).hint(text::snake_length_hint());
+    if row.slider(ui, slider).changed() {
         msgs.push(SnakeMsg::Length(length));
     }
     ui.add_space(6.0);
@@ -802,20 +801,17 @@ fn snake_view(
     {
         msgs.push(SnakeMsg::Auto(auto));
     }
-    ui.add_enabled_ui(tab.auto, |ui| {
-        let (mut every, mut keep) = (tab.every, tab.keep);
-        let slider = egui::Slider::new(&mut every, EVERY_RANGE)
-            .digits()
-            .step_by(0.5)
-            .text(text::snake_every());
-        if ui.add(slider).on_hover_text(text::snake_every_hint()).changed() {
-            msgs.push(SnakeMsg::Every(every));
-        }
-        let slider = egui::Slider::new(&mut keep, 1..=MAX_FOOD).digits().text(text::snake_keep());
-        if ui.add(slider).on_hover_text(text::snake_keep_hint()).changed() {
-            msgs.push(SnakeMsg::Keep(keep));
-        }
-    });
+    let (mut every, mut keep) = (tab.every, tab.keep);
+    let slider = egui::Slider::new(&mut every, EVERY_RANGE).digits().step_by(0.5);
+    let row = Field::new(text::snake_every()).hint(text::snake_every_hint());
+    if row.enabled(tab.auto).slider(ui, slider).changed() {
+        msgs.push(SnakeMsg::Every(every));
+    }
+    let slider = egui::Slider::new(&mut keep, 1..=MAX_FOOD).digits();
+    let row = Field::new(text::snake_keep()).hint(text::snake_keep_hint());
+    if row.enabled(tab.auto).slider(ui, slider).changed() {
+        msgs.push(SnakeMsg::Keep(keep));
+    }
     ui.add_space(6.0);
     let Some(run) = &tab.run else { return msgs };
     let asked = changing::controls(ui, tab.keep_changing, rate, run.changing.as_ref().err().copied());

@@ -2,6 +2,7 @@
 //! wide screen, and on a page of the settings on a narrower one.
 
 use super::canvas::color;
+use super::fields::Field;
 use super::look::heading;
 use super::reasons::DisabledReason;
 use super::text::{self, Digits};
@@ -169,7 +170,6 @@ impl App {
             .on_hover_text(text::effects_hint());
         if self.session.as_ref().is_some_and(|s| s.canvas.maze().floors() > 1) {
             ui.add_space(6.0);
-            heading(ui, text::floors());
             self.floors_section(ui);
         }
         ui.add_space(6.0);
@@ -334,9 +334,9 @@ impl App {
         };
         let choices: Vec<Option<usize>> = std::iter::once(None).chain((0..floors).map(Some)).collect();
         let before = shown;
-        look::drop_down(ui, egui::ComboBox::from_id_salt("floor shown"), &mut shown, &choices, |&floor| title(floor))
-            .0
-            .on_hover_text(text::floor_hint());
+        Field::new(text::floors())
+            .hint(text::floor_hint())
+            .pick(ui, "floor shown", &mut shown, &choices, |&floor| title(floor));
         if shown != before {
             self.view_update(ViewMsg::Floor(shown));
         }
@@ -443,15 +443,10 @@ fn walls_view(ui: &mut egui::Ui, style: &super::Style, wrapped: bool, text: bool
     {
         msgs.push(ViewMsg::SeamMarks(seams));
     }
-    if ui
-        .add_enabled(
-            !text && (style.thin_walls || style.walls_only),
-            egui::Slider::new(&mut width, WALL_WIDTHS)
-                .digits()
-                .step_by(0.5)
-                .text(text::thickness()),
-        )
-        .on_hover_text(text::thickness_hint())
+    if Field::new(text::thickness())
+        .hint(text::thickness_hint())
+        .enabled(!text && (style.thin_walls || style.walls_only))
+        .slider(ui, egui::Slider::new(&mut width, WALL_WIDTHS).digits().step_by(0.5))
         .on_disabled_reason(if text { text::walls_as_text() } else { text::thickness_needs_thin() })
         .changed()
     {
@@ -479,15 +474,10 @@ fn effects_view(ui: &mut egui::Ui, style: &super::Style, tab: Tab, racing: bool)
     // What the mode does, under it.
     ui.add(egui::Label::new(egui::RichText::new(mode.summary()).small().weak()).wrap());
     let mut strength = style.effect_strength;
-    if ui
-        .add_enabled(
-            mode != EffectMode::None,
-            egui::Slider::new(&mut strength, STRENGTHS)
-                .digits()
-                .step_by(0.1)
-                .text(text::strength()),
-        )
-        .on_hover_text(text::strength_hint())
+    if Field::new(text::strength())
+        .hint(text::strength_hint())
+        .enabled(mode != EffectMode::None)
+        .slider(ui, egui::Slider::new(&mut strength, STRENGTHS).digits().step_by(0.1))
         .changed()
     {
         msgs.push(ViewMsg::Strength(strength));

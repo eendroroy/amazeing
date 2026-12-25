@@ -3,32 +3,6 @@
 use super::*;
 
 #[test]
-fn every_build_setting_shows_under_a_heading_without_opening_anything() {
-    let mut app = app();
-    go(&mut app, Tab::Build);
-    app.forms.create.generator = GeneratorKind::Dfs;
-    // Tall enough that the whole form is in view.
-    let mut window = Window_::sized(1200.0, 1600.0);
-    window.settle(&mut app, 2);
-    let texts = window.texts(&mut app);
-    let shown = |wanted: &str| texts.iter().any(|(text, ..)| text == wanted);
-    for wanted in [
-        "Maze",
-        "Method",
-        "Routes and loops",
-        "Ground",
-        "Alternate routes",
-        "Extra loops",
-        "Braid",
-        "Sparse",
-        "Terrain",
-    ] {
-        assert!(shown(wanted), "{wanted} is not shown");
-    }
-    assert!(!shown("More options"));
-}
-
-#[test]
 fn a_changed_group_offers_its_defaults_and_they_reset_only_that_group() {
     let mut app = app();
     go(&mut app, Tab::Build);
@@ -44,6 +18,7 @@ fn a_changed_group_offers_its_defaults_and_they_reset_only_that_group() {
     };
     assert!(defaults(&mut window, &mut app).is_empty(), "nothing has changed");
     (app.forms.create.braid, app.forms.create.terrain) = (30, 10);
+    window.wait(&mut app, 1.0);
     let links = defaults(&mut window, &mut app);
     assert_eq!(links.len(), 2);
     // The first is the Routes and loops group's.

@@ -1,5 +1,6 @@
 //! The settings shown in the Build and Solve tabs.
 
+use super::fields::Field;
 use super::reasons::DisabledReason;
 use super::text::{self, Digits};
 use super::{look, pickers};
@@ -145,13 +146,16 @@ fn filling(
 }
 
 pub(super) const MAX_ALTERNATES: u8 = 10;
-const LIST_HEIGHT: f32 = 400.0;
 
-/// A drop-down over `values`. Returns whether the choice changed.
-fn choose<T: Clone + PartialEq + Display>(ui: &mut egui::Ui, label: &str, value: &mut T, values: &[T]) -> bool {
-    // Tall enough to show every generator and solver without scrolling.
-    let combo = egui::ComboBox::from_label(label).height(LIST_HEIGHT);
-    look::drop_down(ui, combo, value, values, T::to_string).1
+/// A slider of whole percents, up to `most`.
+fn percent(value: &mut u8, most: u8) -> egui::Slider<'_> {
+    egui::Slider::new(value, 0..=most).digits().suffix("%")
+}
+
+/// Of a group's `settings`, those that are not as usual, for its heading.
+fn changes(settings: &[(bool, String)]) -> String {
+    let named = settings.iter().filter(|(changed, _)| *changed);
+    named.map(|(_, says)| says.as_str()).collect::<Vec<_>>().join(", ")
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -316,57 +320,77 @@ impl CreateForm {
     pub(super) fn shape_ui(&mut self, ui: &mut egui::Ui, fill_refusal: Option<&'static str>) -> bool {
         pickers::shape(ui, &mut self.shape);
         if let UnitShape::Voronoi(seed) = &mut self.shape {
-            ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(seed));
-                ui.label(text::layout_seed());
-            });
+            Field::new(text::layout_seed()).number(ui, egui::DragValue::new(seed));
         }
-        let fill = ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut self.rows).digits().range(1..=MAX_SIDE));
-            ui.label("×");
-            ui.add(egui::DragValue::new(&mut self.cols).digits().range(1..=MAX_SIDE));
-            ui.label(text::size()).on_hover_text(text::size_hint());
-            ui.add_enabled(fill_refusal.is_none(), egui::Button::new(text::fill()))
-                .on_hover_text(text::fill_hint())
-                .on_disabled_reason(fill_refusal.unwrap_or_default())
-                .clicked()
-        });
+        // Three controls in one column: closer together, and with a mouse on narrower margins, or the narrowest panel has
+        // no room for them.
+        let gap = 4.0;
+        let margin = if look::for_fingers(ui) { ui.spacing().button_padding.x } else { gap };
+        let button = |ui: &egui::Ui, name: &str| look::text_width(ui, name) + 2.0 * margin;
+        let beside = look::text_width(ui, "×") + button(ui, text::fill()) + 3.0 * gap;
+        let wants = beside + 2.0 * button(ui, &text::number(&MAX_SIDE.to_string()));
+        Field::new(text::size())
+            .hint(text::size_hint())
+            .row(ui, wants, wants, |ui, name| {
+                ui.spacing_mut().item_spacing.x = gap;
+                ui.spacing_mut().button_padding.x = margin;
+                let side = egui::vec2((ui.available_width() - beside) / 2.0, look::control_height(ui));
+                ui.spacing_mut().interact_size.x = side.x;
+                let number = |value| egui::DragValue::new(value).digits().range(1..=MAX_SIDE);
+                ui.add_sized(side, number(&mut self.rows)).labelled_by(name);
+                ui.label("×");
+                ui.add_sized(side, number(&mut self.cols)).labelled_by(name);
+                ui.add_enabled(fill_refusal.is_none(), egui::Button::new(text::fill()))
+                    .on_hover_text(text::fill_hint())
+                    .on_disabled_reason(fill_refusal.unwrap_or_default())
+                    .clicked()
+            })
+    }
+
+    /// Which edges join, how many floors, and how the halves match.
+    pub(super) fn layout_ui(&mut self, ui: &mut egui::Ui) {
         self.wrap_ui(ui);
         self.floors_ui(ui);
         self.symmetry_ui(ui);
-        fill.inner
+    }
+
+    /// What is not as usual of Wrap, Floors and Symmetry, as far as the grid can take it.
+    pub(super) fn layout_changes(&self) -> String {
+        let (usual, floors) = (Self::default(), self.floors_here());
+        changes(&[
+            (self.wrap_here() != usual.wrap, wrap_title(self.wrap_here()).to_owned()),
+            (floors > 1, named(text::floors_label(), floors, "")),
+            (floors > 1 && self.stairs != usual.stairs, named(text::stairs(), self.stairs, "")),
+            (self.symmetry_here() != usual.symmetry, symmetry_title(self.symmetry_here()).to_owned()),
+        ])
+    }
+
+    pub(super) fn reset_layout(&mut self) {
+        let usual = Self::default();
+        (self.wrap, self.floors, self.stairs, self.symmetry) = (usual.wrap, usual.floors, usual.stairs, usual.symmetry);
     }
 
     /// How the halves of new mazes match, for the grids that can.
     fn symmetry_ui(&mut self, ui: &mut egui::Ui) {
-        let title = |symmetry: Symmetry| match symmetry {
-            Symmetry::None => text::symmetry_none(),
-            Symmetry::Mirrored => text::symmetry_mirrored(),
-            Symmetry::HalfTurn => text::symmetry_half_turn(),
-        };
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(self.can_be_symmetric(), |ui| {
-                egui::ComboBox::from_id_salt("symmetry")
-                    .selected_text(title(self.symmetry_here()))
-                    .show_ui(ui, |ui| {
-                        for symmetry in Symmetry::ALL {
-                            let refusal = symmetry.size_refusal(self.shape, self.rows, self.cols);
-                            let button = egui::Button::selectable(self.symmetry_here() == symmetry, title(symmetry));
-                            let mut response = ui.add_enabled(refusal.is_none(), button);
-                            if let Some(refusal) = refusal {
-                                response = response.on_disabled_reason(text::symmetry_refused(&refusal));
-                            }
-                            if response.clicked() {
-                                self.symmetry = symmetry;
-                            }
-                        }
-                    })
-                    .response
-                    .on_hover_text(text::symmetry_hint())
-                    .on_disabled_reason(text::symmetry_refused(&SymmetryRefusal::NotPlain));
-            });
-            ui.label(text::symmetry());
-        });
+        let here = self.symmetry_here();
+        let (shape, rows, cols) = (self.shape, self.rows, self.cols);
+        Field::new(text::symmetry())
+            .hint(text::symmetry_hint())
+            .enabled(self.can_be_symmetric())
+            .list(ui, "symmetry", symmetry_title(here), |ui| {
+                for symmetry in Symmetry::ALL {
+                    let refusal = symmetry.size_refusal(shape, rows, cols);
+                    let button = egui::Button::selectable(here == symmetry, symmetry_title(symmetry));
+                    let mut response = ui.add_enabled(refusal.is_none(), button);
+                    if let Some(refusal) = refusal {
+                        response = response.on_disabled_reason(text::symmetry_refused(&refusal));
+                    }
+                    if response.clicked() {
+                        self.symmetry = symmetry;
+                    }
+                }
+            })
+            .on_disabled_reason(text::symmetry_refused(&SymmetryRefusal::NotPlain));
     }
 
     /// Whether new mazes can be symmetric if their shape can: on flat grids of one floor, whole and not woven.
@@ -385,35 +409,30 @@ impl CreateForm {
     fn floors_ui(&mut self, ui: &mut egui::Ui) {
         let stacks = crate::maze::floors::allows(self.shape, self.wrap_here());
         let most = crate::maze::floors::MOST_FLOORS as u8;
-        number_row(ui, &mut self.floors, 1..=most, text::floors_label(), Some(text::floors_hint()), stacks)
+        Field::new(text::floors_label())
+            .hint(text::floors_hint())
+            .enabled(stacks)
+            .number(ui, egui::DragValue::new(&mut self.floors).digits().range(1..=most))
             .on_disabled_reason(text::floors_shapes());
         if stacks && self.floors > 1 {
-            number_row(ui, &mut self.stairs, 1..=20, text::stairs(), Some(text::stairs_hint()), true);
+            Field::new(text::stairs())
+                .hint(text::stairs_hint())
+                .number(ui, egui::DragValue::new(&mut self.stairs).digits().range(1..=20));
         }
     }
 
     /// Which edges of the grid join, for the shapes that can.
     fn wrap_ui(&mut self, ui: &mut egui::Ui) {
-        let title = |wrap: Wrap| match wrap {
-            Wrap::None => text::wrap_none(),
-            Wrap::Horizontal => text::wrap_cylinder(),
-            Wrap::Both => text::wrap_torus(),
-        };
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(Wrap::allows(self.shape), |ui| {
-                egui::ComboBox::from_id_salt("wrap")
-                    .selected_text(title(self.wrap_here()))
-                    .show_ui(ui, |ui| {
-                        for wrap in [Wrap::None, Wrap::Horizontal, Wrap::Both] {
-                            ui.selectable_value(&mut self.wrap, wrap, title(wrap));
-                        }
-                    })
-                    .response
-                    .on_hover_text(text::wrap_hint())
-                    .on_disabled_reason(text::wrap_shapes());
-            });
-            ui.label(text::wrap());
-        });
+        let here = self.wrap_here();
+        Field::new(text::wrap())
+            .hint(text::wrap_hint())
+            .enabled(Wrap::allows(self.shape))
+            .list(ui, "wrap", wrap_title(here), |ui| {
+                for wrap in [Wrap::None, Wrap::Horizontal, Wrap::Both] {
+                    ui.selectable_value(&mut self.wrap, wrap, wrap_title(wrap));
+                }
+            })
+            .on_disabled_reason(text::wrap_shapes());
     }
 
     /// Which edges of a new grid join: none for a shape that cannot wrap.
@@ -439,27 +458,38 @@ impl CreateForm {
         }
     }
 
+    /// The seed of the next maze, and whether to use it rather than a new one.
     pub(super) fn seed_ui(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
+        let (spacing, number) = (ui.spacing(), text::number(&u32::MAX.to_string()));
+        let keep = spacing.icon_width + spacing.icon_spacing + spacing.item_spacing.x;
+        let keep = keep + look::text_width(ui, text::keep_seed());
+        let wants = keep + look::text_width(ui, &number) + 2.0 * ui.spacing().button_padding.x;
+        Field::new(text::seed()).row(ui, wants, wants, |ui, name| {
+            let size = egui::vec2(ui.available_width() - keep, look::control_height(ui));
             // Typing a seed means it should be used.
-            if ui.add(egui::DragValue::new(&mut self.seed).speed(1.0)).changed() {
+            let seed = ui.add_sized(size, egui::DragValue::new(&mut self.seed).speed(1.0));
+            if seed.labelled_by(name).changed() {
                 self.keep_seed = true;
             }
-            ui.label(text::seed());
             ui.checkbox(&mut self.keep_seed, text::keep_seed());
         });
-        ui.horizontal(|ui| {
-            let title = |level: Option<Level>| level.map_or(text::difficulty_any(), Level::title);
-            ui.add_enabled_ui(!self.keep_seed, |ui| {
-                let levels = [None, Some(Level::Easy), Some(Level::Medium), Some(Level::Hard), Some(Level::Expert)];
-                let combo = egui::ComboBox::from_id_salt("difficulty");
-                look::drop_down(ui, combo, &mut self.difficulty, &levels, |&level| title(level))
-                    .0
-                    .on_hover_text(text::difficulty_hint(TRIES))
-                    .on_disabled_reason(text::difficulty_keeps_seed());
-            });
-            ui.label(text::difficulty());
-        });
+    }
+
+    /// The seed, if it is kept.
+    pub(super) fn seed_changes(&self) -> String {
+        if self.keep_seed { self.seed.to_string() } else { String::new() }
+    }
+
+    /// How hard new mazes are to walk.
+    pub(super) fn difficulty_ui(&mut self, ui: &mut egui::Ui) {
+        let levels = [None, Some(Level::Easy), Some(Level::Medium), Some(Level::Hard), Some(Level::Expert)];
+        let title = |level: &Option<Level>| level.map_or(text::difficulty_any(), Level::title).to_owned();
+        Field::new(text::difficulty())
+            .hint(&text::difficulty_hint(TRIES))
+            .enabled(!self.keep_seed)
+            .pick(ui, "difficulty", &mut self.difficulty, &levels, title)
+            .0
+            .on_disabled_reason(text::difficulty_keeps_seed());
     }
 
     /// Whether the routes between the ends are limited. Without Extra loops or Braid they always
@@ -467,11 +497,6 @@ impl CreateForm {
     /// for, and then the loops keep off the routes.
     pub(super) fn limits_routes(&self) -> bool {
         self.alternates > 0 || (self.extra_cycles == 0 && self.braid == 0)
-    }
-
-    fn routes_ui(&mut self, ui: &mut egui::Ui) {
-        let (label, hint) = (text::alternate_routes(), Some(text::alternate_routes_hint()));
-        number_row(ui, &mut self.alternates, 0..=MAX_ALTERNATES, label, hint, true);
     }
 
     /// The generator's heuristic, when it takes one.
@@ -493,24 +518,31 @@ impl CreateForm {
     pub(super) fn method_extras_ui(&mut self, ui: &mut egui::Ui) {
         let row = self.generator.row();
         if row.heuristic {
-            ui.add(egui::Slider::new(&mut self.jumble, 0..=20).digits().text(text::jumble()));
+            Field::new(text::jumble()).slider(ui, egui::Slider::new(&mut self.jumble, 0..=20).digits());
         }
         if row.direction {
-            choose(ui, text::weighting(), &mut self.direction, ArgWeightDirection::value_variants());
+            let directions = ArgWeightDirection::value_variants();
+            let title = ArgWeightDirection::to_string;
+            Field::new(text::weighting()).pick(ui, "weighting", &mut self.direction, directions, title);
         }
         if let Some(mix) = row.mix {
-            let slider = ui.add(egui::Slider::new(&mut self.mix, 0..=100).digits().suffix("%").text(mix.label));
-            if let Some(hint) = mix.hint {
-                slider.on_hover_text(hint);
-            }
+            Field::new(mix.label)
+                .hint(mix.hint.unwrap_or_default())
+                .slider(ui, percent(&mut self.mix, 100));
         }
     }
 
-    /// Whether Alternate routes, Extra loops, Braid, Sparse or Weave differ from their defaults.
-    pub(super) fn routes_loops_changed(&self) -> bool {
+    /// What is not as usual of Alternate routes, Extra loops, Braid, Sparse and Weave.
+    pub(super) fn routes_loops_changes(&self) -> String {
         let usual = Self::default();
-        (self.alternates, self.extra_cycles, self.braid, self.sparse, self.weave)
-            != (usual.alternates, usual.extra_cycles, usual.braid, usual.sparse, usual.weave)
+        let (weave, loops) = (self.weave_here(), self.extra_cycles);
+        changes(&[
+            (self.alternates != usual.alternates, named(text::alternate_routes(), self.alternates, "")),
+            (loops != usual.extra_cycles, named(text::extra_loops(), loops, "")),
+            (self.braid != usual.braid, named(text::braid(), self.braid, "%")),
+            (self.sparse != usual.sparse, named(text::sparse(), self.sparse, "%")),
+            (weave != usual.weave, named(text::weave(), weave, "%")),
+        ])
     }
 
     pub(super) fn reset_routes_loops(&mut self) {
@@ -519,12 +551,16 @@ impl CreateForm {
             (usual.alternates, usual.extra_cycles, usual.braid, usual.sparse, usual.weave);
     }
 
-    /// Whether Terrain or the outline differ from their defaults.
-    pub(super) fn ground_changed(&self) -> bool {
-        self.terrain != Self::default().terrain
-            || !self.mask.trim().is_empty()
-            || self.mask_data.is_some()
-            || self.outline.is_some()
+    /// What is not as usual of Terrain and the outline.
+    pub(super) fn ground_changes(&self) -> String {
+        let outline = match &self.outline {
+            Some(Outline::Text(text)) => format!("{} {text}", text::outline_text()),
+            outline @ Some(_) => outline_title(outline).to_owned(),
+            None => text::outline().to_owned(),
+        };
+        let cut = self.outline.is_some() || !self.mask.trim().is_empty() || self.mask_data.is_some();
+        let terrain = self.terrain != Self::default().terrain;
+        changes(&[(terrain, named(text::terrain(), self.terrain, "%")), (cut, outline)])
     }
 
     pub(super) fn reset_ground(&mut self) {
@@ -536,74 +572,47 @@ impl CreateForm {
 
     /// Alternate routes, Extra loops, Braid, Sparse and Weave.
     pub(super) fn routes_loops_ui(&mut self, ui: &mut egui::Ui) {
-        self.routes_ui(ui);
-        let (label, hint) = (text::extra_loops(), Some(text::extra_loops_hint()));
-        number_row(ui, &mut self.extra_cycles, 0..=10_000, label, hint, true);
-        ui.add(
-            egui::Slider::new(&mut self.braid, 0..=100)
-                .digits()
-                .suffix("%")
-                .text(text::braid()),
-        )
-        .on_hover_text(text::braid_hint());
-        ui.add(
-            egui::Slider::new(&mut self.sparse, 0..=100)
-                .digits()
-                .suffix("%")
-                .text(text::sparse()),
-        )
-        .on_hover_text(text::sparse_hint());
-        let weaves = crate::maze::weave::allows(self.shape, self.wrap_here());
-        ui.add_enabled(
-            weaves,
-            egui::Slider::new(&mut self.weave, 0..=100)
-                .digits()
-                .suffix("%")
-                .text(text::weave()),
-        )
-        .on_hover_text(text::weave_hint())
-        .on_disabled_reason(text::weave_shapes());
+        Field::new(text::alternate_routes())
+            .hint(text::alternate_routes_hint())
+            .number(ui, egui::DragValue::new(&mut self.alternates).digits().range(0..=MAX_ALTERNATES));
+        Field::new(text::extra_loops())
+            .hint(text::extra_loops_hint())
+            .number(ui, egui::DragValue::new(&mut self.extra_cycles).digits().range(0..=10_000));
+        let braid = percent(&mut self.braid, 100);
+        Field::new(text::braid()).hint(text::braid_hint()).slider(ui, braid);
+        let sparse = percent(&mut self.sparse, 100);
+        Field::new(text::sparse()).hint(text::sparse_hint()).slider(ui, sparse);
+        Field::new(text::weave())
+            .hint(text::weave_hint())
+            .enabled(crate::maze::weave::allows(self.shape, self.wrap_here()))
+            .slider(ui, percent(&mut self.weave, 100))
+            .on_disabled_reason(text::weave_shapes());
     }
 
     /// Which outline cuts new grids: a picture, a built-in silhouette or typed text.
     fn outline_ui(&mut self, ui: &mut egui::Ui) {
-        let title = |outline: &Option<Outline>| match outline {
-            None => text::outline_picture(),
-            Some(Outline::Shape(Silhouette::Heart)) => text::outline_heart(),
-            Some(Outline::Shape(Silhouette::Star)) => text::outline_star(),
-            Some(Outline::Shape(Silhouette::Circle)) => text::outline_circle(),
-            Some(Outline::Text(_)) => text::outline_text(),
-        };
         let text = match &self.outline {
             Some(Outline::Text(text)) => text.clone(),
             _ => OUTLINE_TEXT_DEFAULT.to_owned(),
         };
-        ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt("outline kind")
-                .selected_text(title(&self.outline))
-                .show_ui(ui, |ui| {
-                    let choices = [
-                        None,
-                        Some(Outline::Shape(Silhouette::Heart)),
-                        Some(Outline::Shape(Silhouette::Star)),
-                        Some(Outline::Shape(Silhouette::Circle)),
-                        Some(Outline::Text(text.clone())),
-                    ];
-                    for choice in choices {
-                        let chosen = std::mem::discriminant(&self.outline) == std::mem::discriminant(&choice)
-                            && title(&self.outline) == title(&choice);
-                        if ui.selectable_label(chosen, title(&choice)).clicked() && !chosen {
-                            self.outline = choice;
-                        }
-                    }
-                })
-                .response
-                .on_hover_text(text::outline_hint());
-            ui.label(text::outline());
-        });
+        let choices = [
+            None,
+            Some(Outline::Shape(Silhouette::Heart)),
+            Some(Outline::Shape(Silhouette::Star)),
+            Some(Outline::Shape(Silhouette::Circle)),
+            Some(Outline::Text(text)),
+        ];
+        Field::new(text::outline()).hint(text::outline_hint()).pick(
+            ui,
+            "outline kind",
+            &mut self.outline,
+            &choices,
+            |outline| outline_title(outline).to_owned(),
+        );
         if let Some(Outline::Text(text)) = &mut self.outline {
             ui.add(
                 egui::TextEdit::singleline(text)
+                    .desired_width(f32::INFINITY)
                     .char_limit(crate::engine::outline::MOST_LETTERS)
                     .hint_text(text::outline_letters_hint()),
             );
@@ -614,13 +623,8 @@ impl CreateForm {
 
     /// Terrain and the outline mask.
     pub(super) fn ground_ui(&mut self, ui: &mut egui::Ui) {
-        ui.add(
-            egui::Slider::new(&mut self.terrain, 0..=50)
-                .digits()
-                .suffix("%")
-                .text(text::terrain()),
-        )
-        .on_hover_text(text::terrain_hint());
+        let terrain = percent(&mut self.terrain, 50);
+        Field::new(text::terrain()).hint(text::terrain_hint()).slider(ui, terrain);
         self.outline_ui(ui);
         if self.outline.is_some() {
             return;
@@ -706,10 +710,8 @@ impl SolveForm {
     /// The weight as a control of its own, for a race that includes weighted-a-star. `unguided` says that every
     /// weighted solver uses the dijkstra heuristic, so the weight does nothing.
     pub(super) fn weight_ui(&mut self, ui: &mut egui::Ui, unguided: bool) -> bool {
-        let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT)
-            .digits()
-            .text(text::weight());
-        let changed = ui.add(slider).changed();
+        let slider = egui::Slider::new(&mut self.weight, 1.0..=MAX_WEIGHT).digits();
+        let changed = Field::new(text::weight()).slider(ui, slider).changed();
         if unguided {
             ui.weak(text::weight_unguided());
         }
@@ -730,11 +732,9 @@ impl SolveForm {
 
     /// The solver drop-down, with its heuristic below when it takes one. Returns whether either changed.
     pub(super) fn solver_ui(&mut self, ui: &mut egui::Ui, shape: Option<(UnitShape, Wrap, bool)>) -> bool {
-        let mut changed = pickers::solver(ui, egui::ComboBox::from_label(text::solver()), &mut self.solver);
+        let mut changed = pickers::solver(ui, "solver", &mut self.solver);
         if self.solver.row().heuristic {
-            ui.indent("solve heuristic", |ui| {
-                changed |= heuristic_ui(ui, "solve heuristic", &mut self.heuristic, shape);
-            });
+            changed |= heuristic_ui(ui, "solve heuristic", &mut self.heuristic, shape);
         }
         changed
     }
@@ -759,9 +759,11 @@ impl SolveForm {
         ui.add_space(6.0);
         look::heading(ui, text::paths());
         changed |= ui.checkbox(&mut self.all_paths, text::show_every_path()).changed();
-        ui.add_enabled_ui(self.all_paths, |ui| {
-            changed |= number_row(ui, &mut self.max_paths, 1..=10_000, text::path_limit(), None, true).changed();
-        });
+        let limit = egui::DragValue::new(&mut self.max_paths).digits().range(1..=10_000);
+        changed |= Field::new(text::path_limit())
+            .enabled(self.all_paths)
+            .number(ui, limit)
+            .changed();
         changed
     }
 }
@@ -840,21 +842,19 @@ fn heuristic_picker(
     let (safe, unsafe_here): (Vec<_>, Vec<_>) = offered
         .iter()
         .partition(|option| shape.is_none_or(|(shape, wrap, woven)| option.safe_with(&shape, wrap, woven)));
-    egui::ComboBox::new(id, text::heuristic())
-        .selected_text(heuristic.title())
-        .height(LIST_HEIGHT)
-        .show_ui(ui, |ui| {
-            for option in safe {
+    let title = heuristic.title();
+    Field::new(text::heuristic()).list(ui, id, &title, |ui| {
+        for option in safe {
+            ui.selectable_value(heuristic, option.clone(), option.title());
+        }
+        if let (Some((shape, wrap, woven)), false) = (shape, unsafe_here.is_empty()) {
+            ui.separator();
+            ui.weak(text::may_overestimate_on(&ground(shape, wrap, woven)));
+            for option in unsafe_here {
                 ui.selectable_value(heuristic, option.clone(), option.title());
             }
-            if let (Some((shape, wrap, woven)), false) = (shape, unsafe_here.is_empty()) {
-                ui.separator();
-                ui.weak(text::may_overestimate_on(&ground(shape, wrap, woven)));
-                for option in unsafe_here {
-                    ui.selectable_value(heuristic, option.clone(), option.title());
-                }
-            }
-        });
+        }
+    });
     if let Some((shape, wrap, woven)) = shape {
         unsafe_note(ui, heuristic, shape, wrap, woven);
     }
@@ -880,27 +880,35 @@ fn ground(shape: UnitShape, wrap: Wrap, shortcuts: bool) -> String {
     if shortcuts { text::ground_shortcuts(&joined) } else { joined }
 }
 
-/// A number and what it counts, on one row, with `hint` over both; gives the number's response.
-fn number_row<N: egui::emath::Numeric>(
-    ui: &mut egui::Ui,
-    value: &mut N,
-    range: std::ops::RangeInclusive<N>,
-    label: &str,
-    hint: Option<&str>,
-    enabled: bool,
-) -> egui::Response {
-    ui.horizontal(|ui| {
-        let number = ui.add_enabled(enabled, egui::DragValue::new(value).digits().range(range));
-        let label = ui.label(label);
-        match hint {
-            Some(hint) => {
-                label.on_hover_text(hint);
-                number.on_hover_text(hint)
-            }
-            None => number,
-        }
-    })
-    .inner
+/// A setting's name and value, for the heading of its group.
+fn named(name: &str, value: impl Display, unit: &str) -> String {
+    format!("{name} {}", text::number(&format!("{value}{unit}")))
+}
+
+fn wrap_title(wrap: Wrap) -> &'static str {
+    match wrap {
+        Wrap::None => text::wrap_none(),
+        Wrap::Horizontal => text::wrap_cylinder(),
+        Wrap::Both => text::wrap_torus(),
+    }
+}
+
+fn symmetry_title(symmetry: Symmetry) -> &'static str {
+    match symmetry {
+        Symmetry::None => text::symmetry_none(),
+        Symmetry::Mirrored => text::symmetry_mirrored(),
+        Symmetry::HalfTurn => text::symmetry_half_turn(),
+    }
+}
+
+fn outline_title(outline: &Option<Outline>) -> &'static str {
+    match outline {
+        None => text::outline_picture(),
+        Some(Outline::Shape(Silhouette::Heart)) => text::outline_heart(),
+        Some(Outline::Shape(Silhouette::Star)) => text::outline_star(),
+        Some(Outline::Shape(Silhouette::Circle)) => text::outline_circle(),
+        Some(Outline::Text(_)) => text::outline_text(),
+    }
 }
 
 #[cfg(test)]

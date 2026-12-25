@@ -589,16 +589,6 @@ pub(super) fn button_row<const N: usize>(ui: &mut Ui, names: [&str; N], height: 
     widths.map(|width| vec2(width + left, height))
 }
 
-/// Shortens the tracks of the sliders added next, so that the one with the longest of these `names` beside its value
-/// fits the row. `most` is the longest value, as it is written.
-pub(super) fn fit_sliders(ui: &mut Ui, names: &[&str], most: &str) {
-    let spacing = ui.spacing();
-    let value = (text_width(ui, most) + 2.0 * spacing.button_padding.x).max(spacing.interact_size.x);
-    let name = names.iter().map(|name| text_width(ui, name)).fold(0.0, f32::max);
-    let track = ui.available_width() - name - value - 2.0 * spacing.item_spacing.x;
-    ui.spacing_mut().slider_width = track.clamp(24.0, spacing.slider_width.max(24.0));
-}
-
 /// The sunken frame a segmented control's choices sit in.
 pub(super) fn segment_frame(scheme: &ColorScheme) -> egui::Frame {
     let palette = Palette::of(scheme);

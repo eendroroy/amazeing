@@ -1,5 +1,6 @@
 //! **Keep changing**, as Play and Snake offer it: the checkbox, the rate, and why a maze cannot change.
 
+use super::fields::Field;
 use super::reasons::DisabledReason;
 use super::text::{self, Digits};
 use crate::maze::living::LivingRefusal;
@@ -48,13 +49,10 @@ pub(super) fn controls(ui: &mut egui::Ui, mut on: bool, mut rate: f64, refusal: 
     {
         asked.on = Some(on);
     }
-    ui.add_enabled_ui(on, |ui| {
-        // Above it: beside it, the words would widen the panel and move the maze.
-        let label = ui.label(text::play_changing_rate());
-        let slider = egui::Slider::new(&mut rate, RATES).digits().step_by(1.0).fixed_decimals(0);
-        if ui.add(slider).labelled_by(label.id).changed() {
-            asked.rate = Some(rate);
-        }
-    });
+    let slider = egui::Slider::new(&mut rate, RATES).digits().step_by(1.0).fixed_decimals(0);
+    let row = Field::new(text::play_changing_rate()).enabled(on);
+    if row.slider(ui, slider).changed() {
+        asked.rate = Some(rate);
+    }
     asked
 }

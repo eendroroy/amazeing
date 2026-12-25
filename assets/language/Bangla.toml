@@ -696,8 +696,7 @@ ends_start_auto = "মাঝের কাছে শুরু হয়, যদ�
 ends_goal_auto = "শুরু থেকে সবচেয়ে দূরের ঘরে শেষ হয়, যদি না আপনি একটি লক্ষ্য বেছে নেন।"
 # No seed gave the difficulty asked for; the maze made is the nearest.
 difficulty_missed = "এই সেটিংসে {tries}টি সিডে কোনো {level} গোলকধাঁধা নেই; এটি {got} {score}।"
-maze = "গোলকধাঁধা"
-group_method = "পদ্ধতি"
+wrap_floors_symmetry = "মোড়ানো, তলা, প্রতিসাম্য"
 routes_and_loops = "পথ ও লুপ"
 ground = "জমি"
 generate = "তৈরি করুন"

@@ -163,7 +163,7 @@ presets and recording file names keep too.
    rows and columns; the status bar shows its rings and the cells in the outermost one. `voronoi` also has a **Layout
    seed**, which moves its cells. `penrose` and `ammann-beenker` grids are non-repeating patches of tiles; they
    get more columns to cover the same area, with void slots between cells.
-   **Wrap** joins the grid's edges for square, hexagon and triangle grids: **Cylinder** joins left and right,
+   Under **Wrap, floors, symmetry**, **Wrap** joins the grid's edges for square, hexagon and triangle grids: **Cylinder** joins left and right,
    **Torus** all four, so passages leave one edge and come back at the other ([wrapped grids](algorithms.md#wrapped-grids)).
    Each passage across an edge has a short coloured bar on both sides; the two bars of one colour are its two ends.
    A size that cannot wrap is refused with a message, and generators that need a flat grid are greyed out.
@@ -177,7 +177,7 @@ presets and recording file names keep too.
    picks the start is in one half and the goal in the other, so the route crosses the middle.
 2. Choose a **Method**. The list is grouped, and those that cannot work on the grid are greyed, with the reason:
 
-   | Generator | Extra settings (indented under the generator in **Method**) |
+   | Generator | Extra settings (under **Method**) |
    |---|---|
    | `dfs` (default), `bfs`, `prim`, `kruskal`, `hunt-and-kill`, `random-walk`, `loop-erased-walk`, `recursive-division`, `sidewinder`, `binary-tree`, `eller`, `aldous-broder`, `wilson`, `houston`, `edge-kruskal`, `fractal`, `bsp`, `ant`, `drunkards-walk`, `cellular`, `mazectric`, `spiral`, `unicursal`, `origin-shift` | none |
    | `growing-tree`, `growing-forest` | Newest (the mix) |
@@ -189,8 +189,9 @@ presets and recording file names keep too.
    square grids without a mask, from a single source, which decides which rows and columns hold the rooms.
    `cellular` and `mazectric` need a square grid.
 
-3. Optionally set the **Routes and loops** and **Ground** groups. Each heading shows a **Defaults** link when
-   something in it differs, which sets that group back. **Extra loops** opens some alternative routes (the
+3. Optionally open a group and set what is in it: **Wrap, floors, symmetry**, **Seed**, **Routes and loops** or
+   **Ground**. Its heading says what differs from the usual, such as `Routes and loops · Braid 20%`, and a group with
+   something changed starts open. **Defaults**, at its end, sets the group back. **Extra loops** opens some alternative routes (the
    message row says so when the maze has room for fewer), and **Braid** removes about that share of the dead ends, which
    also adds loops. A few dead ends have no cell that can be opened and stay. **Sparse** takes back about that share of
    the open cells from the ends of dead ends, leaving more wall. **Weave**, on flat square and hexagon grids, lays tunnels under

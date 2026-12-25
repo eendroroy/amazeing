@@ -640,7 +640,7 @@ fn the_tab_key_reaches_the_bar_last_and_walks_it_from_left_to_right() {
 }
 
 /// Each language on a thread of its own, since a thread has one.
-fn in_every_language(look: impl Fn(&str) + Sync) {
+pub(super) fn in_every_language(look: impl Fn(&str) + Sync) {
     std::thread::scope(|scope| {
         for language in ["English", "Bangla", "Chittagonian", "Sylheti"] {
             let look = &look;

@@ -12,6 +12,7 @@ mod changing;
 mod compat;
 pub(crate) mod effects;
 mod errors;
+mod fields;
 mod files;
 mod fill;
 mod forms;

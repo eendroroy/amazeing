@@ -1302,8 +1302,7 @@ pub(super) fn difficulty_missed(level: &str, tries: usize, got: &str, score: imp
     fill_in("difficulty_missed", &[("level", &level), ("tries", &tries), ("got", &got), ("score", &score)])
 }
 fixed! {
-    maze,
-    group_method,
+    wrap_floors_symmetry,
     routes_and_loops,
     ground,
     generate,

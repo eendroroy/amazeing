@@ -697,8 +697,7 @@ ends_start_auto = "আঁনে শুরু ন বাছিলে, মাঝ�
 ends_goal_auto = "আঁনে লক্ষ্য ন বাছিলে, শুরু তুন বেয়াকত্তুন দূরর ঘরত শেষ অয়।"
 # No seed gave the difficulty asked for; the maze made is the nearest.
 difficulty_missed = "এই সেটিংসে {tries}গান সিডত কোনো {level} গোলকধাঁধা ন পাইয়ে; ইয়ান {got} {score}।"
-maze = "গোলকধাঁধা"
-group_method = "কায়দা"
+wrap_floors_symmetry = "মোড়ান, তলা, দুই ভাগর মিল"
 routes_and_loops = "পথ আর লুপ"
 ground = "মাডি"
 generate = "বানান"

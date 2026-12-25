@@ -10,6 +10,16 @@ use eframe::egui::vec2;
 const HALF: f32 = 0.45;
 const FULL: f32 = 0.9;
 
+/// How tall they are at least, half open, in points: their pages and Build's four main settings. They never take more
+/// than this share of the canvas for it.
+const HALF_LEAST: f32 = 240.0;
+const HALF_MOST: f32 = 0.55;
+
+/// How much of a canvas `height` points tall they take half open.
+fn half(height: f32) -> f32 {
+    (HALF_LEAST / height.max(1.0)).clamp(HALF, HALF_MOST)
+}
+
 /// How far they must be pulled to go on that way when let go, in points.
 const PULL: f32 = 24.0;
 
@@ -48,19 +58,20 @@ pub(super) struct Sheet {
 }
 
 impl Sheet {
-    fn stop(&self) -> f32 {
-        if self.full { FULL } else { HALF }
+    /// The share of a canvas `height` points tall they rest at.
+    fn stop(&self, height: f32) -> f32 {
+        if self.full { FULL } else { half(height) }
     }
 
-    fn share(&self) -> f32 {
-        self.held.unwrap_or(self.stop())
+    fn share(&self, height: f32) -> f32 {
+        self.held.unwrap_or(self.stop(height))
     }
 }
 
 /// Where settings let go at `share` of the canvas come to rest, from `from`: at the next stop the way they were pulled,
-/// 0 being closed, or back where they were after less than `pull`.
-fn rest(from: f32, share: f32, pull: f32) -> f32 {
-    let stops = [0.0, HALF, FULL];
+/// 0 being closed, or back where they were after less than `pull`. `half` is how much they take half open.
+fn rest(from: f32, share: f32, pull: f32, half: f32) -> f32 {
+    let stops = [0.0, half, FULL];
     if share > from + pull {
         stops.into_iter().find(|stop| *stop >= share).unwrap_or(FULL)
     } else if share < from - pull {
@@ -300,7 +311,7 @@ impl App {
     /// they are there to be read, and the maze behind them stays as it was.
     pub(super) fn covered(&self, height: f32) -> f32 {
         if self.style.layout == Layout::Portrait && self.lies_over() {
-            (height * self.style.sheet.share().min(HALF)).round()
+            (height * self.style.sheet.share(height).min(half(height))).round()
         } else {
             0.0
         }
@@ -333,9 +344,9 @@ impl App {
     /// An upright window's settings over the lower part of the canvas in `over`. Half open, the maze above them keeps its
     /// colours and takes taps; at their tallest, it is dimmed and a tap on it closes them.
     fn sheet(&mut self, ctx: &egui::Context, over: egui::Rect) {
-        let share = self.style.sheet.share();
+        let (share, half) = (self.style.sheet.share(over.height()), half(over.height()));
         let (beside, rect) = over.split_top_bottom_at_y(over.bottom() - (over.height() * share).round());
-        let shade = ((share - HALF) / (FULL - HALF)).max(0.0) * SHADE;
+        let shade = ((share - half) / (FULL - half)).max(0.0) * SHADE;
         if shade > 0.0 && pressed_beside(ctx, beside, shade as u8) {
             self.close_panel();
         }
@@ -406,11 +417,11 @@ impl App {
         }
         if grip.dragged() {
             let moved = grip.drag_delta().y / height;
-            sheet.held = Some((sheet.share() - moved).clamp(0.0, FULL));
+            sheet.held = Some((sheet.share(height) - moved).clamp(0.0, FULL));
         } else if let Some(share) = sheet.held.take() {
-            match rest(sheet.stop(), share, PULL / height) {
+            match rest(sheet.stop(height), share, PULL / height, half(height)) {
                 0.0 => self.close_panel(),
-                stop => sheet.full = stop > HALF,
+                stop => sheet.full = stop > half(height),
             }
         }
     }
@@ -472,7 +483,7 @@ mod tests {
 
     #[test]
     fn settings_let_go_go_on_the_way_they_were_pulled() {
-        let at = |from, share| rest(from, share, 0.05);
+        let at = |from, share| rest(from, share, 0.05, HALF);
         assert_eq!([at(HALF, 0.48), at(HALF, 0.42), at(FULL, 0.88)], [HALF, HALF, FULL], "hardly moved");
         assert_eq!([at(HALF, 0.55), at(HALF, FULL)], [FULL, FULL], "up");
         assert_eq!([at(HALF, 0.35), at(HALF, 0.0), at(FULL, 0.3)], [0.0, 0.0, 0.0], "down past half");

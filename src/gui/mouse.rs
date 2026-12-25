@@ -1,6 +1,7 @@
 //! Mouse: a micromouse learns a maze of rooms, goes back to the start and runs the shortest route it found.
 
 use super::canvas::{Glide, SeenSide};
+use super::fields::{self, Field};
 use super::session::{FRAME_BUDGET, Session};
 use super::text;
 use super::walker::Walk;
@@ -823,20 +824,15 @@ fn explorer_texts(explorer: Explorer) -> (String, &'static str) {
 /// The ways of exploring; the one picked comes back.
 fn explorer_picker(ui: &mut egui::Ui, explorer: Explorer) -> Option<Explorer> {
     let mut picked = None;
-    // Above the list, as beside the longest name it would wrap.
-    let label = ui.label(text::mouse_explore());
-    let list = egui::ComboBox::from_id_salt("explore with")
-        .selected_text(explorer_texts(explorer).0)
-        .show_ui(ui, |ui| {
-            for choice in Explorer::ALL {
-                let (name, about) = explorer_texts(choice);
-                let label = ui.selectable_label(choice == explorer, name);
-                if label.on_hover_text(about).clicked() {
-                    picked = Some(choice);
-                }
+    Field::new(text::mouse_explore()).list(ui, "explore with", &explorer_texts(explorer).0, |ui| {
+        for choice in Explorer::ALL {
+            let (name, about) = explorer_texts(choice);
+            let label = ui.selectable_label(choice == explorer, name);
+            if label.on_hover_text(about).clicked() {
+                picked = Some(choice);
             }
-        });
-    list.response.labelled_by(label.id);
+        }
+    });
     picked
 }
 
@@ -884,17 +880,8 @@ fn run_view(ui: &mut egui::Ui, run: &Run, state: State) {
 /// The contest's rules, folded away under how many of them the maze keeps.
 fn rules_view(ui: &mut egui::Ui, rules: &[(Rule, bool)]) {
     let kept = rules.iter().filter(|(_, kept)| *kept).count();
-    let id = ui.make_persistent_id("contest rules");
-    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
-    let title = egui::RichText::new(text::mouse_rules(kept, rules.len()));
-    let header = ui.horizontal(|ui| {
-        state.show_toggle_button(ui, egui::collapsing_header::paint_default_icon);
-        ui.add(egui::Label::new(title).truncate().sense(egui::Sense::click()))
-    });
-    if header.inner.clicked() {
-        state.toggle(ui);
-    }
-    state.show_body_unindented(ui, |ui| {
+    let title = text::mouse_rules(kept, rules.len());
+    fields::group(ui, "contest rules", &title, "", |ui| {
         for &(rule, mut kept) in rules {
             let name = match rule {
                 Rule::AllReached => text::rule_all_reached(),

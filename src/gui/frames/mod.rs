@@ -17,6 +17,7 @@ mod bars;
 mod bottom;
 mod drawing;
 mod ends;
+mod fields;
 mod fill;
 mod floors;
 mod focus;

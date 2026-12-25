@@ -84,6 +84,10 @@ What changed in each version of Amazeing, newest first.
   - The settings for videos are in the panel too, all in view at once. A button beside the record button, such as
     `1080p · 9:16`, opens them. On a phone or tablet held upright they are a page of the settings.
   - **PNG of the view** leaves out settings that lie over the maze.
+- **Settings that are easier to read**: each name is at the left and what you set beside it, all in one column.
+  - Build shows **Shape**, **Size**, **Method** and **Difficulty** first. The rest is in groups you open with a click.
+  - A closed group still tells you what you changed in it, such as `Routes and loops · Braid 20%`, and **Defaults** sets
+    it back.
 - **Phones and tablets held upright**: the maze has about four fifths of a phone's screen, and everything you press is at
   the bottom, within reach of your thumb.
   - **Settings** comes up over the lower part of the screen, and the whole maze stays in sight above it. You see a theme
