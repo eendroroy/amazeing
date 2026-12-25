@@ -251,7 +251,12 @@ impl App {
         }
         // The video settings open from a chip naming the size and frame.
         if let Some(name) = self.video_chip() {
-            let chip = egui::Button::selectable(self.page_shown() == Some(Page::Video), name);
+            let shown = self.page_shown() == Some(Page::Video);
+            let chip = if shown {
+                look::chosen(ui, egui::Button::new(look::chosen_name(ui, name)))
+            } else {
+                egui::Button::selectable(false, name)
+            };
             let chip = ui.add_enabled(!self.recorder.is_busy(), chip);
             if chip.on_hover_text(text::video_settings()).clicked() {
                 self.toggle_page(Page::Video);

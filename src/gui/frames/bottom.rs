@@ -6,6 +6,7 @@ use super::bars::{Control, controls, overlap};
 use super::mouse_text::MAP;
 use super::*;
 use crate::gui::mouse::MouseMsg;
+use crate::gui::pages::Page;
 use crate::gui::recorder::Phase;
 use crate::gui::snake::SnakeMsg;
 use crate::gui::{Layout, PlayMsg, text};
@@ -708,6 +709,9 @@ fn one_button_at_most_is_filled_with_the_accent() {
                 }
                 let (mut window, mut app) = staged(tab, state, size, "English");
                 app.toggle_panel();
+                if state == State::Armed {
+                    app.open_page(Page::Video);
+                }
                 window.wait(&mut app, 0.5);
                 let visuals = window.ctx.global_style().visuals.clone();
                 let (mut filled, mut tinted) = (0, 0);

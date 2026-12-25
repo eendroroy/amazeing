@@ -516,7 +516,7 @@ impl App {
                         }
                     } else {
                         ui.label(length(report));
-                        ui.label(text::number(&report.visited.to_string()));
+                        ui.monospace(text::number(&report.visited.to_string()));
                         ui.label(milliseconds(report));
                     }
                     ui.end_row();
@@ -944,7 +944,7 @@ fn comparison_table(
                         if run && watched.get(index) == Some(&true) {
                             ui.weak(WATCHED).on_hover_text(text::watched_result_hint());
                         } else {
-                            ui.label(text::number(&value(index, report)));
+                            ui.monospace(text::number(&value(index, report)));
                         }
                     }
                     ui.end_row();
@@ -1002,7 +1002,7 @@ fn about_maze(ui: &mut egui::Ui, stats: crate::engine::MazeStats, solution: Opti
     egui::Grid::new("about").striped(true).show(ui, |ui| {
         let mut row = |name: &str, value: String| {
             ui.label(name);
-            ui.label(text::number(&value));
+            ui.monospace(text::number(&value));
             ui.end_row();
         };
         row(text::about_open(), stats.open.to_string());

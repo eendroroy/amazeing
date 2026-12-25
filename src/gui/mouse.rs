@@ -871,7 +871,7 @@ fn run_view(ui: &mut egui::Ui, run: &Run, state: State) {
         // Not before the end, as it would tell what the mouse has yet to find.
         if let (Part::Done, Some(shortest)) = (mouse.part(), run.shortest) {
             ui.label(text::play_shortest());
-            ui.label(text::number(&shortest.to_string()));
+            ui.monospace(text::number(&shortest.to_string()));
             ui.end_row();
         }
     });

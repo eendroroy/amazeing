@@ -694,7 +694,7 @@ A number field also reads back what you type in either digits. Each language is 
   start and goal are. The status reads every piece about the maze and the run, also those it has no room to
   show, and is read again when a run ends or its result changes; errors are read at once.
 - **Motion:** effects are off at each launch, and **None** keeps them off; in a browser that asks for reduced motion
-  the mode starts at **Calm**.
+  the mode starts at **Calm**, and the settings open and close at once instead of sliding.
 
 ## Shortcuts
 
