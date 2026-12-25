@@ -406,11 +406,11 @@ impl App {
         let Some(game) = &self.game else { return };
         let play = &game.play;
         ui.label(if play.won() { text::play_reached() } else { text::play_how() });
-        ui.add_space(6.0);
+        ui.add_space(look::GROUP_GAP);
         egui::Grid::new("play stats").num_columns(2).show(ui, |ui| {
             let mut row = |name: &str, value: String| {
                 ui.label(name);
-                ui.label(text::number(&value));
+                ui.monospace(text::number(&value));
                 ui.end_row();
             };
             row(text::play_time(), super::status::clock(game.seconds() as f32));
@@ -437,7 +437,7 @@ impl App {
         } else if game.code.is_none() {
             ui.weak(text::play_best_needs_code());
         }
-        ui.add_space(6.0);
+        ui.add_space(look::GROUP_GAP);
         let mut msgs = vec![];
         let mut fog = game.fog;
         if ui
@@ -461,7 +461,7 @@ impl App {
         if self.game.is_none() {
             return;
         }
-        for msg in actions_view(ui, &self.style.scheme, height) {
+        for msg in actions_view(ui, height) {
             self.play_update(msg);
         }
     }
@@ -470,7 +470,7 @@ impl App {
     pub(super) fn play_button(&mut self, ui: &mut egui::Ui, size: egui::Vec2) {
         let refusal = self.play_refusal();
         let enabled = self.session.is_some() && refusal.is_none();
-        let button = look::button(ui, &self.style.scheme, text::play(), false, enabled, size)
+        let button = look::button(ui, text::play(), look::Rank::Plain, enabled, size)
             .on_hover_text(text::play_about())
             .on_disabled_reason(refusal.unwrap_or(text::play_needs_a_maze()));
         if button.clicked() {
@@ -480,24 +480,24 @@ impl App {
 }
 
 /// Hint, Again and Stop, drawn: only what was pressed comes back.
-fn actions_view(ui: &mut egui::Ui, scheme: &crate::cli::ColorScheme, height: f32) -> Vec<PlayMsg> {
+fn actions_view(ui: &mut egui::Ui, height: f32) -> Vec<PlayMsg> {
     let mut msgs = vec![];
     ui.horizontal(|ui| {
         let names = [text::play_hint(), text::play_again(), text::play_stop()];
         let [first, second, third] = look::button_row(ui, names, height);
-        if look::button(ui, scheme, text::play_hint(), false, true, first)
+        if look::button(ui, text::play_hint(), look::Rank::Plain, true, first)
             .on_hover_text(text::play_hint_hint())
             .clicked()
         {
             msgs.push(PlayMsg::Hint);
         }
-        if look::button(ui, scheme, text::play_again(), false, true, second)
+        if look::button(ui, text::play_again(), look::Rank::Plain, true, second)
             .on_hover_text(text::play_again_hint())
             .clicked()
         {
             msgs.push(PlayMsg::Start(ui.input(|i| i.time)));
         }
-        if look::button(ui, scheme, text::play_stop(), true, true, third)
+        if look::button(ui, text::play_stop(), look::Rank::Main, true, third)
             .on_hover_text(text::play_stop_hint())
             .clicked()
         {

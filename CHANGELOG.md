@@ -67,6 +67,10 @@ What changed in each version of Amazeing, newest first.
   - In a narrow window, what you use least folds away first, and stays within reach under **More** or an arrow. Buttons
     are only as wide as their names need, so more of them stay in sight.
   - On a phone on its side, the tabs are in the bar.
+- **Calmer bars, and one button that stands out**: the bars share the maze's background, so only the settings look like a
+  panel. What you have chosen, such as a tab or a tool, has a soft tint and an outline. The full colour is kept for the
+  next thing to do: **Generate**, **Solve** or **Start**.
+  - The settings slide in and out. If your device is set to reduce motion, they are there at once.
 - **One bar at the bottom**: the main buttons, playback, the numbers about your maze and the record button share one
   row, so the maze gets more room.
   - **Click the numbers to see them all**, each with its name, even in a small window. They keep up with a run, and you

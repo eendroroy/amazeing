@@ -238,26 +238,26 @@ targets hold in every theme: a fixed blend toward white would barely change the 
 
 | Surface | Used for | Dark schemes | Light schemes | Contrast |
 | --- | --- | --- | --- | --- |
-| Panel | Side panel, top bar, status bar | background L + 0.03, held to 0.19–0.25 | background L + 0.02, held to 0.84–0.88 | |
+| Bar | The bars at the top and bottom | the background | the background | |
+| Panel | Side panel | background L + 0.03, held to 0.19–0.25 | background L + 0.02, held to 0.84–0.88 | |
 | Sunken | Text fields | darker than panel | lighter than panel | 1.1:1 to panel |
 | Surface | Buttons, pickers | lighter than panel | lighter than panel | 1.3:1 to panel |
 | Hover | A widget under the pointer | lighter than surface | darker than surface | 1.1:1 to surface |
 | Pressed | A widget being pressed | lighter than surface | darker than surface | 1.2:1 to surface |
 | Elevated | Menus, pop-ups, windows | lighter than panel | lighter than panel | 1.15:1 to panel |
-| Border | Panel edges, resting outlines | lighter than panel | darker than panel | 1.8:1 to panel |
+| Border | Panel edges, resting outlines | lighter than panel | darker than panel | 1.8:1 to panel, 1.7:1 to bar |
 | Border strong | Windows, open widgets | lighter than panel | darker than panel | 3:1 to panel |
-| Text | Body text | L 0.88 | L 0.22 | 9:1 on panel, fields, buttons, menus; 7:1 on hover and pressed |
-| Muted | Hints | L 0.66 | L 0.42 | 4.5:1 to panel |
+| Text | Body text | L 0.88 | L 0.22 | 9:1 on bar, panel, fields, buttons, menus; 7:1 on hover, pressed and tint |
+| Muted | Hints | L 0.66 | L 0.42 | 4.5:1 to bar and panel |
 
 The accent takes the hue halfway between `color_source` and `color_destination`, at a chroma of at most 0.17, made
-lighter (in a light theme, darker) until it stands 3:1 against the panel and the buttons. Text on it is black or
-white, whichever stands further, at least 4.5:1. It marks selections, the text cursor, links, slider fills and the
-outline of a hovered or pressed widget; the hover outline is the accent at 70%, or at full strength where 70% would
-fall under 3:1 on the panel. The tools and the side panel's buttons
-are raised on a soft shadow; the chosen tool, the chosen tab and each tab's main button are filled with the accent.
-A disabled main button rests like the others.
+lighter (in a light theme, darker) until it stands 3:1 against the bars, the panel and the buttons. Text on it is
+black or white, whichever stands further, at least 4.5:1. It marks selections, the text cursor, links, slider fills
+and the outline of a hovered or pressed widget; the hover outline is the accent at 70%, or at full strength where 70%
+would fall under 3:1 on the panel. It fills each tab's main button; the chosen tab, tool and mode take a tint, a
+quarter of the way from the panel to the accent, and an outline in it. A disabled main button rests like the others.
 
-Widgets have 8 pt corners, raised buttons 11 pt, and menus and windows 12 pt. Body text and buttons are 13.5 pt,
+Widgets have 8 pt corners, buttons 11 pt, and menus and windows 12 pt. Body text and buttons are 13.5 pt,
 headings 18 pt and small text 11 pt.
 
 ## Contrast rules

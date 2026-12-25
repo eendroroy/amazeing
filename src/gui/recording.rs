@@ -5,7 +5,7 @@ use super::pages::Page;
 use super::reasons::DisabledReason;
 use super::recorder::{self, Area, Phase, Quality, Resolution, Shape, sink};
 use super::text::{self, Digits};
-use super::{App, Layout, Session, effects, lighting};
+use super::{App, Layout, Session, effects, lighting, look};
 use eframe::egui::{self, Rect};
 
 impl App {
@@ -299,10 +299,10 @@ impl App {
 
     /// How wide the recorder's part of the bar is. It stays the same from the lead-in to the end of a recording.
     pub(super) fn recorder_width(&self, ui: &egui::Ui, names: bool) -> f32 {
-        let (icon, gap) = (super::look::icon_button_size(ui).x, super::bottom::BUTTON_GAP);
+        let (icon, gap) = (look::icon_button_size(ui).x, super::bottom::BUTTON_GAP);
         let mut width = icon;
         if let Some(name) = self.video_chip() {
-            width += gap + super::look::text_width(ui, &name) + 2.0 * ui.spacing().button_padding.x;
+            width += gap + look::text_width(ui, &name) + 2.0 * ui.spacing().button_padding.x;
         }
         if self.recorder.is_recording() {
             for name in [text::recording_stop(), text::recording_abort()] {
@@ -312,9 +312,9 @@ impl App {
             let noughts = if self.recorder.clock() < 600.0 { 0.0 } else { 600.0 };
             let longest = (self.recorder.settings.lead_in.ceil() as u32).max(1);
             let says = [text::starting_in(longest), text::recording_for(&super::status::clock(noughts))];
-            width += gap + says.iter().map(|says| super::look::text_width(ui, says)).fold(0.0, f32::max);
+            width += gap + says.iter().map(|says| look::text_width(ui, says)).fold(0.0, f32::max);
         } else if let Some(says) = self.recorder_says(self.recorder.phase()) {
-            width += gap + super::look::text_width(ui, &says);
+            width += gap + look::text_width(ui, &says);
         }
         width
     }
@@ -429,7 +429,7 @@ impl App {
             ui.separator();
         }
         ui.add_enabled_ui(!busy, |ui| {
-            let settings = &mut self.recorder.settings;
+            let (settings, scheme) = (&mut self.recorder.settings, &self.style.scheme);
             ui.spacing_mut().item_spacing.y = 2.0;
             // A drop-down filling its column.
             fn pick<T: Copy + PartialEq>(
@@ -440,7 +440,7 @@ impl App {
                 label: fn(T) -> &'static str,
             ) {
                 let combo = egui::ComboBox::from_id_salt(id).width(ui.available_width());
-                super::look::drop_down(ui, combo, value, all, |&choice| label(choice));
+                look::drop_down(ui, combo, value, all, |&choice| label(choice));
             }
             // A slider as wide as the panel, its value beside it.
             fn slide(
@@ -465,18 +465,20 @@ impl App {
                 columns[0].label(text::video_frame());
                 pick(&mut columns[0], "video frame", &mut settings.shape, &Shape::ALL, Shape::label);
                 columns[1].label(text::video_frame_rate());
-                columns[1].horizontal(|ui| {
-                    ui.selectable_value(&mut settings.fps, 30, "30");
-                    ui.selectable_value(&mut settings.fps, 60, "60");
-                });
+                let rates = [30, 60];
+                let names = rates.map(|rate| text::number(&rate.to_string()));
+                let chosen = usize::from(settings.fps == rates[1]);
+                if let Some(index) = look::segmented(&mut columns[1], scheme, &[&names[0], &names[1]], chosen) {
+                    settings.fps = rates[index];
+                }
             });
             ui.separator();
             ui.label(text::video_area());
-            ui.horizontal(|ui| {
-                for choice in [Area::Maze, Area::Canvas] {
-                    ui.selectable_value(&mut settings.area, choice, choice.label());
-                }
-            });
+            let areas = [Area::Maze, Area::Canvas];
+            let chosen = usize::from(settings.area == areas[1]);
+            if let Some(index) = look::segmented(ui, scheme, &areas.map(Area::label), chosen) {
+                settings.area = areas[index];
+            }
             ui.separator();
             ui.label(text::video_margin());
             let mut percent = settings.margin * 100.0;

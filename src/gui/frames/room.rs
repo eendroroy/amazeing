@@ -178,7 +178,8 @@ fn no_control_is_cut_off_in_any_window() {
         if app.tab == Tab::Solve {
             // Playing has buttons of its own.
             app.play_update(PlayMsg::Start(window.time));
-            window.settle(app, 2);
+            // The settings slide away for it.
+            window.wait(app, 1.0);
             assert!(app.game.is_some());
             cut.extend(cut_off(window, app));
             app.play_update(PlayMsg::Stop);

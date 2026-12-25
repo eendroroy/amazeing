@@ -696,3 +696,32 @@ fn the_top_bar_has_room_for_these_in_every_language() {
         }
     });
 }
+
+/// One button at a time is the next thing to do: what is only chosen takes a tint.
+#[test]
+fn one_button_at_most_is_filled_with_the_accent() {
+    for size in [(1200.0, 800.0, false), (844.0, 390.0, true), (390.0, 844.0, true)] {
+        for tab in Tab::ALL {
+            for state in STATES {
+                if tab != Tab::Solve && matches!(state, State::Done | State::Racing | State::Playing) {
+                    continue;
+                }
+                let (mut window, mut app) = staged(tab, state, size, "English");
+                app.toggle_panel();
+                window.wait(&mut app, 0.5);
+                let visuals = window.ctx.global_style().visuals.clone();
+                let (mut filled, mut tinted) = (0, 0);
+                for shape in window.shapes(&mut app) {
+                    if let egui::Shape::Rect(rect) = shape
+                        && rect.rect.height() >= 20.0
+                    {
+                        filled += usize::from(rect.fill == visuals.selection.bg_fill);
+                        tinted += usize::from(rect.fill == crate::gui::look::tint(&visuals));
+                    }
+                }
+                assert!(filled <= 1, "{size:?}, {tab:?}, {state:?}: {filled} filled");
+                assert!(tinted >= 1, "{size:?}, {tab:?}, {state:?}: the tab is not marked");
+            }
+        }
+    }
+}

@@ -127,6 +127,7 @@ impl App {
     pub(super) fn reserve_bottom_bar(&self, ui: &mut egui::Ui) -> Rect {
         let mut frame = egui::Frame::side_top_panel(ui.style());
         (frame.inner_margin.top, frame.inner_margin.bottom) = (0, 0);
+        frame.fill = super::canvas::color(self.style.scheme.color_bg);
         let height = if self.style.layout == Layout::Portrait {
             let width = ui.available_width() - frame.total_margin().sum().x;
             let rows = if self.style.focus || shares_row(ui, width) { 1.0 } else { 2.0 };

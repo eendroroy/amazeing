@@ -289,11 +289,11 @@ impl App {
     /// An upright window's button for the settings, showing its name or only its symbol.
     pub(super) fn settings_toggle(&mut self, ui: &mut egui::Ui, named: bool) {
         let (locked, open) = (self.view_locked(), self.page_shown().is_some());
-        let (scheme, name) = (&self.style.scheme, text::settings());
+        let name = text::settings();
         let shown = if named {
-            bars::bar_button(ui, scheme, name, open, !locked)
+            bars::bar_button(ui, name, open, !locked)
         } else {
-            bars::bar_icon(ui, scheme, (look::Icon::Settings, name), open, !locked)
+            bars::bar_icon(ui, (look::Icon::Settings, name), open, !locked)
         };
         let shown = shown.on_disabled_reason(text::locked_recording());
         if shown.on_hover_text(text::settings_hint()).clicked() {
@@ -317,23 +317,35 @@ impl App {
         }
     }
 
-    /// The panel over the canvas in `over`: along its left in a low window, up from its bottom in an upright one.
+    /// The panel over the canvas in `over`: along its left in a low window, up from its bottom in an upright one. It
+    /// slides in and out, but is gone at once from a video or a picture.
     pub(super) fn panel_over(&mut self, ctx: &egui::Context, over: egui::Rect) {
-        if !self.lies_over() || !over.is_positive() {
+        let (open, upright) = (self.page_shown().is_some(), self.style.layout == Layout::Portrait);
+        let to = match (open, upright) {
+            (false, _) => 0.0,
+            (true, true) => self.style.sheet.share(over.height()),
+            (true, false) => 1.0,
+        };
+        // Out of sight they are where they belong, and so they are when they show again.
+        let hidden = !self.style.layout.compact() || self.view_locked() || self.snapshot.clear > 0;
+        let held = self.style.sheet.held.is_some();
+        let share = look::slid(ctx, egui::Id::unique("settings over"), to, hidden || held);
+        if hidden || share <= 0.0 || !over.is_positive() {
             return;
         }
-        if self.style.layout == Layout::Portrait {
-            self.sheet(ctx, over);
+        if upright {
+            self.sheet(ctx, over, share, open);
             return;
         }
         // The two parts never overlap: a click brings the one it lands on to the front.
         let (rect, beside) =
             over.split_left_right_at_x(over.left() + SLIDE_WIDTH.min(over.width() * SLIDE_SHARE).round());
         // Beside the slid-over panel the maze keeps its colours, to see a theme or an effect as it is picked.
-        if pressed_beside(ctx, beside, 0) {
+        if open && pressed_beside(ctx, beside, 0) {
             self.close_panel();
         }
-        area_over(ctx, rect, egui::Frame::NONE.inner_margin(8), |ui| {
+        let rect = rect.translate(vec2((share - 1.0) * rect.width(), 0.0));
+        area_over(ctx, rect, open, egui::Frame::NONE.inner_margin(8), |ui| {
             egui::ScrollArea::vertical()
                 .id_salt(self.style.page as u8)
                 .auto_shrink(false)
@@ -341,13 +353,14 @@ impl App {
         });
     }
 
-    /// An upright window's settings over the lower part of the canvas in `over`. Half open, the maze above them keeps its
-    /// colours and takes taps; at their tallest, it is dimmed and a tap on it closes them.
-    fn sheet(&mut self, ctx: &egui::Context, over: egui::Rect) {
-        let (share, half) = (self.style.sheet.share(over.height()), half(over.height()));
+    /// An upright window's settings over the lower `share` of the canvas in `over`. Half open, the maze above them keeps
+    /// its colours and takes taps; at their tallest, it is dimmed and a tap on it closes them. Unless `open` they are on
+    /// their way out, and take no taps.
+    fn sheet(&mut self, ctx: &egui::Context, over: egui::Rect, share: f32, open: bool) {
+        let half = half(over.height());
         let (beside, rect) = over.split_top_bottom_at_y(over.bottom() - (over.height() * share).round());
         let shade = ((share - half) / (FULL - half)).max(0.0) * SHADE;
-        if shade > 0.0 && pressed_beside(ctx, beside, shade as u8) {
+        if open && shade > 0.0 && pressed_beside(ctx, beside, shade as u8) {
             self.close_panel();
         }
         let frame = egui::Frame::NONE
@@ -357,9 +370,7 @@ impl App {
                 ..egui::CornerRadius::ZERO
             })
             .inner_margin(egui::Margin::symmetric(8, 0));
-        area_over(ctx, rect, frame, |ui| {
-            // Pulled nearly shut there is less room than its head needs.
-            ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+        area_over(ctx, rect, open, frame, |ui| {
             self.sheet_head(ui, over.height());
             egui::ScrollArea::vertical()
                 .id_salt(self.style.page as u8)
@@ -411,6 +422,9 @@ impl App {
             }
         });
 
+        if self.page_shown().is_none() {
+            return;
+        }
         let sheet = &mut self.style.sheet;
         if grip.clicked() {
             sheet.full = !sheet.full;
@@ -458,17 +472,20 @@ fn pressed_beside(ctx: &egui::Context, beside: egui::Rect, shade: u8) -> bool {
     rest.clicked() || rest.drag_started()
 }
 
-/// Settings over the canvas in `rect`, in `frame`.
-fn area_over(ctx: &egui::Context, rect: egui::Rect, frame: egui::Frame, add: impl FnOnce(&mut egui::Ui)) {
+/// Settings over the canvas in `rect`, in `frame`, which take clicks while they are `open`.
+fn area_over(ctx: &egui::Context, rect: egui::Rect, open: bool, frame: egui::Frame, add: impl FnOnce(&mut egui::Ui)) {
     egui::Area::new(egui::Id::unique("sheet settings"))
         .order(egui::Order::Middle)
         .fixed_pos(rect.min)
+        .interactable(open)
         // egui would keep last frame's size on the screen, and so move settings that just got shorter.
         .constrain(false)
         .show(ctx, |ui| {
             let visuals = &ctx.global_style().visuals;
             let frame = frame.fill(visuals.panel_fill).stroke(visuals.widgets.noninteractive.bg_stroke);
             let inner = (rect.size() - frame.total_margin().sum()).max(egui::Vec2::ZERO);
+            // Nearly shut there is less room than what is in it needs.
+            ui.set_clip_rect(rect.expand(0.5).intersect(ui.clip_rect()));
             frame.show(ui, |ui| {
                 ui.set_min_size(inner);
                 ui.set_max_size(inner);

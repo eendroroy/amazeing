@@ -161,28 +161,28 @@ impl App {
         // Room for the first widget's hover outline, which the scroll area would otherwise clip.
         ui.add_space(3.0);
         self.theme_part(ui);
-        ui.add_space(6.0);
-        egui::CollapsingHeader::new(egui::RichText::new(text::effects()).strong())
+        ui.add_space(look::GROUP_GAP);
+        egui::CollapsingHeader::new(look::title(text::effects()))
             .id_salt("view-effects")
             .default_open(true)
             .show_unindented(ui, |ui| self.effects_section(ui))
             .header_response
             .on_hover_text(text::effects_hint());
         if self.session.as_ref().is_some_and(|s| s.canvas.maze().floors() > 1) {
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             self.floors_section(ui);
         }
-        ui.add_space(6.0);
+        ui.add_space(look::GROUP_GAP);
         heading(ui, text::walls());
         self.walls_section(ui);
         // The snake and the mouse walk no search, so they have no heatmap.
         if !self.tab.has_walker() {
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             heading(ui, text::heatmap());
             self.heatmap_section(ui);
         }
         if app_icon::can_change() {
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             heading(ui, text::app_icon()).on_hover_text(text::app_icon_hint());
             self.icon_section(ui);
         }
@@ -199,7 +199,7 @@ impl App {
         let theme = text::theme_name(scheme.name_key()).to_owned();
         let (toggle, title, _) = state
             .show_header(ui, |ui| {
-                let title = ui.add(egui::Label::new(egui::RichText::new(text::theme()).strong()).sense(Sense::click()));
+                let title = ui.add(egui::Label::new(look::title(text::theme())).sense(Sense::click()));
                 let mut clicked = title.clicked();
                 if !open {
                     let size = vec2(HEADER_STRIP_WIDTH, strip_height(ui) - 4.0);

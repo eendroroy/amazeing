@@ -11,12 +11,12 @@ use eframe::egui::{self, Color32, CornerRadius, Response, Shape, Stroke, Ui, Vec
 /// How round ordinary widgets are, in points.
 const ROUNDING: u8 = 8;
 /// How round raised buttons are: the tools and each tab's main button.
-pub(super) const RAISED_ROUNDING: u8 = 11;
+pub(super) const BAR_ROUNDING: u8 = 11;
 /// How round menus, pop-ups and windows are.
 const POPUP_ROUNDING: u8 = 12;
 
 /// The colour that marks a chosen widget: the hue halfway between the start and goal colours, held to a
-/// moderate chroma and made light (or, in a light theme, dark) enough to stand 3:1 against the panel and
+/// moderate chroma and made light (or, in a light theme, dark) enough to stand 3:1 against the bars, the panel and
 /// the buttons, as WCAG asks of the parts of a control.
 pub(super) fn accent(scheme: &ColorScheme) -> Color32 {
     look_of(scheme).1
@@ -50,7 +50,7 @@ fn accent_of(scheme: &ColorScheme, palette: &Palette) -> Color32 {
     let chroma = a.hypot(b);
     let keep = if chroma > ACCENT_CHROMA { ACCENT_CHROMA / chroma } else { 1.0 };
     let (a, b) = (a * keep, b * keep);
-    let backs = [packed(palette.panel), packed(palette.surface)];
+    let backs = [palette.bar, palette.panel, palette.surface].map(packed);
     let stands_out = |l: f64| backs.iter().all(|&back| contrast(from_oklab([l, a, b]), back) >= 3.0);
     let light = scheme.is_light();
     // Away from the panel: lighter in a dark theme, darker in a light one, only as far as needed.
@@ -84,7 +84,9 @@ pub(in crate::gui) fn packed(c: Color32) -> u32 {
 /// a few steps of surface from sunk to raised, two of outline and two of text.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Palette {
-    /// Behind the panels.
+    /// Behind the bars: the canvas's own background, so that they take no part of the window from it.
+    bar: Color32,
+    /// Behind the panels, the one surface raised from it.
     panel: Color32,
     /// Text fields and other places to type into, sunk below the panel.
     sunken: Color32,
@@ -135,6 +137,7 @@ impl Palette {
         let surface = apart(panel, 1.3, true);
         let away = !light;
         Self {
+            bar: color(scheme.color_bg),
             panel: color(panel),
             sunken: color(apart(panel, 1.1, light)),
             surface: color(surface),
@@ -190,25 +193,25 @@ impl Density {
 }
 
 /// The ring around the widget keyboard focus is on: the accent, or the text colour where the accent
-/// would fall under 3:1 against the panels or the pop-ups.
+/// would fall under 3:1 against the bars, the panels or the pop-ups.
 pub(super) fn focus_ring(scheme: &ColorScheme) -> Color32 {
     let (palette, accent) = look_of(scheme);
     if ring_seen(accent, &palette) { accent } else { palette.text }
 }
 
-/// The least contrast the focus ring keeps against the panels and the pop-ups.
+/// The least contrast the focus ring keeps against the bars, the panels and the pop-ups.
 #[cfg(test)]
 pub(super) fn ring_contrast(scheme: &ColorScheme) -> f32 {
     let (palette, _) = look_of(scheme);
     let ring = packed(focus_ring(scheme));
-    [palette.panel, palette.elevated]
+    [palette.bar, palette.panel, palette.elevated]
         .iter()
         .map(|&behind| contrast(ring, packed(behind)))
         .fold(f32::MAX, |least, each| least.min(each as f32))
 }
 
 fn ring_seen(colour: Color32, palette: &Palette) -> bool {
-    [palette.panel, palette.elevated]
+    [palette.bar, palette.panel, palette.elevated]
         .iter()
         .all(|&behind| contrast(packed(colour), packed(behind)) >= 3.0)
 }
@@ -230,6 +233,18 @@ pub(super) fn ring_focus(ctx: &egui::Context, scheme: &ColorScheme, by_keyboard:
         Stroke::new(width, focus_ring(scheme)),
         egui::StrokeKind::Outside,
     );
+}
+
+/// How long the settings take to slide in or out and a group to open, in seconds. With reduced motion they are there at
+/// once.
+const SLIDE: f32 = 0.15;
+
+/// How far something that opens is, from 0 to 1 or `to`, on its way there. `to` is reached at once with reduced motion
+/// or if it is `held`.
+pub(super) fn slid(ctx: &egui::Context, id: egui::Id, to: f32, held: bool) -> f32 {
+    let time = if held { 0.0 } else { ctx.global_style().animation_time };
+    let now = ctx.animate_value_with_time(id, to, time);
+    if time == 0.0 { to } else { now }
 }
 
 /// Styles every widget after `scheme`, sized for fingers or for a mouse, unless that is already done.
@@ -258,6 +273,9 @@ pub(super) fn dress(ctx: &egui::Context, scheme: &ColorScheme, touch: bool) {
         spacing.window_margin = egui::Margin::same(density.window_margin);
         spacing.slider_rail_height = 6.0;
         spacing.scroll = egui::style::ScrollStyle::thin();
+        style.animation_time = if super::reduced_motion() { 0.0 } else { SLIDE };
+        // Digits of one width, so that values line up and do not shake as they change.
+        style.drag_value_text_style = egui::TextStyle::Monospace;
 
         dress_visuals(&mut style.visuals, &palette, accent);
         dress_widgets(&mut style.visuals.widgets, &palette, accent, hover_outline);
@@ -352,51 +370,42 @@ fn dress_widgets(widgets: &mut egui::style::Widgets, palette: &Palette, accent: 
     }
 }
 
-/// Lays out a button with `add` and raises it: a soft shadow below, a faint light above, and the theme's
-/// accent under a chosen one. The button itself should have no fill of its own when chosen.
-pub(super) fn raised(
-    ui: &mut Ui,
-    scheme: &ColorScheme,
-    chosen: bool,
-    add: impl FnOnce(&mut Ui) -> Response,
-) -> Response {
-    let under = ui.painter().add(Shape::Noop);
-    let response = add(ui);
-    let rect = response.rect;
-    let radius = CornerRadius::same(RAISED_ROUNDING);
-    let dark = ui.visuals().dark_mode;
-    // Pressing settles the button; hovering lifts it.
-    let lift = if response.is_pointer_button_down_on() {
-        0.4
-    } else if response.hovered() {
-        1.5
-    } else {
-        1.0
-    };
-    let fade = if response.enabled() { 1.0 } else { 0.4 };
-    let shadow = epaint::Shadow {
-        offset: [0, (3.0 * lift) as i8],
-        blur: (10.0 * lift) as u8,
-        spread: 0,
-        color: Color32::from_black_alpha(if dark { 150 } else { 50 }).gamma_multiply(fade),
-    };
-    let light = epaint::Shadow {
-        offset: [0, -2],
-        blur: 6,
-        spread: 0,
-        color: Color32::from_white_alpha(if dark { 10 } else { 120 }).gamma_multiply(fade),
-    };
-    let mut shapes = vec![light.as_shape(rect, radius).into(), shadow.as_shape(rect, radius).into()];
-    if chosen {
-        let rect = rect.expand(if response.hovered() { 1.0 } else { 0.0 });
-        shapes.push(Shape::rect_filled(rect, radius, accent(scheme).gamma_multiply(fade)));
-    } else {
-        // The resting fill, so that the shadow does not show through.
-        let fill = ui.visuals().widgets.inactive.weak_bg_fill;
-        shapes.push(Shape::rect_filled(rect, radius, fill));
+/// The fill of the chosen tab, tool or toggle: the accent, faint enough that the one button filled with it stands out.
+pub(super) fn tint(visuals: &egui::Visuals) -> Color32 {
+    visuals.panel_fill.lerp_to_gamma(visuals.selection.bg_fill, TINT)
+}
+
+/// How much of the accent a chosen tab or tool takes.
+const TINT: f32 = 0.25;
+
+/// `button` as the chosen one of several: the tint, in a line of the accent. Its name takes [`chosen_name`].
+pub(super) fn chosen<'a>(ui: &Ui, button: egui::Button<'a>) -> egui::Button<'a> {
+    let visuals = ui.visuals();
+    button
+        .selected(true)
+        .fill(tint(visuals))
+        .stroke(Stroke::new(1.0, visuals.selection.bg_fill))
+}
+
+/// The name on a chosen button. It would otherwise take the ink of a full accent.
+pub(super) fn chosen_name(ui: &Ui, name: impl Into<egui::RichText>) -> egui::RichText {
+    name.into().color(ui.visuals().widgets.inactive.fg_stroke.color)
+}
+
+/// What a button is among those around it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Rank {
+    Plain,
+    /// The open tab, the tool in hand, or a page that shows.
+    Chosen,
+    /// The next thing to do, one to a screen: filled with the accent.
+    Main,
+}
+
+impl Rank {
+    pub(super) fn of(chosen: bool) -> Self {
+        if chosen { Self::Chosen } else { Self::Plain }
     }
-    ui.painter().set(under, Shape::Vec(shapes));
-    response
 }
 
 /// A symbol drawn with lines, for a phone's small buttons: the bundled fonts have no such glyphs.
@@ -518,32 +527,33 @@ pub(super) fn draw_icon(painter: &egui::Painter, at: egui::Pos2, r: f32, icon: I
     painter.extend(shapes);
 }
 
-/// A raised button of the side panel, its text centred in `size`. A `chosen` button is filled with
-/// the accent; a disabled one rests like the others, so it does not pass for a faded choice.
+/// A button of a bar or the settings, its text centred in `size`. A disabled one rests as a plain one does, so it does
+/// not pass for a faded choice.
 pub(super) fn button(
     ui: &mut Ui,
-    scheme: &ColorScheme,
     text: impl Into<egui::RichText>,
-    chosen: bool,
+    rank: Rank,
     enabled: bool,
     size: egui::Vec2,
 ) -> Response {
-    let chosen = chosen && enabled;
-    let mut text = text.into();
-    if chosen {
+    let rank = if enabled { rank } else { Rank::Plain };
+    let text = match rank {
+        Rank::Plain => text.into(),
+        Rank::Chosen => chosen_name(ui, text),
         // Strong text would otherwise take the panel's text colour, which fades on the accent.
-        text = text.color(ui.visuals().selection.stroke.color);
-    }
-    let mut button = egui::Button::new((egui::Atom::grow(), text, egui::Atom::grow()))
+        Rank::Main => text.into().color(ui.visuals().selection.stroke.color),
+    };
+    let button = egui::Button::new((egui::Atom::grow(), text, egui::Atom::grow()))
         // The padding alone is the name's margin.
         .gap(0.0)
-        .selected(chosen)
-        .corner_radius(RAISED_ROUNDING)
+        .corner_radius(BAR_ROUNDING)
         .min_size(size);
-    if chosen {
-        button = button.fill(Color32::TRANSPARENT);
-    }
-    raised(ui, scheme, chosen, |ui| ui.add_enabled(enabled, button))
+    let button = match rank {
+        Rank::Plain => button,
+        Rank::Chosen => chosen(ui, button),
+        Rank::Main => button.selected(true),
+    };
+    ui.add_enabled(enabled, button)
 }
 
 /// How tall a control is: 24 for a mouse, 36 for fingers. Read from the window's style, since a row may set a height
@@ -562,6 +572,13 @@ pub(super) fn text_width(ui: &Ui, text: &str) -> f32 {
     let font = egui::TextStyle::Button.resolve(ui.style());
     let galley = ui.painter().layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER);
     galley.size().x.ceil()
+}
+
+/// How wide `value` is in a number's box.
+pub(super) fn value_width(ui: &Ui, value: &str) -> f32 {
+    let font = ui.style().drag_value_text_style.resolve(ui.style());
+    let galley = ui.painter().layout_no_wrap(value.to_owned(), font, Color32::PLACEHOLDER);
+    galley.size().x.ceil() + 2.0 * ui.spacing().button_padding.x
 }
 
 /// How wide a row of main buttons with these names, `gap` apart, is where each has its name and margins.
@@ -595,7 +612,7 @@ pub(super) fn segment_frame(scheme: &ColorScheme) -> egui::Frame {
     egui::Frame::new()
         .fill(palette.sunken)
         .stroke(Stroke::new(1.0, palette.border))
-        .corner_radius(RAISED_ROUNDING + 3)
+        .corner_radius(BAR_ROUNDING + 3)
         .inner_margin(2)
 }
 
@@ -622,7 +639,7 @@ pub(super) fn drop_down<T: Clone + PartialEq, S: Into<egui::WidgetText>>(
     (response, changed)
 }
 
-/// Side-by-side choices in a sunken track, the chosen one raised and filled with the accent.
+/// Side-by-side choices in a sunken track, the chosen one tinted with the accent.
 /// Returns the one clicked.
 pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
     segmented_or(ui, scheme, names, chosen, &[], SEGMENT_WIDTH)
@@ -652,11 +669,11 @@ pub(super) fn segmented_or(
             ui.spacing_mut().icon_spacing = 0.0;
             for ((index, name), size) in names.iter().enumerate().zip(sizes.clone()) {
                 let response = if index == chosen {
-                    button(ui, scheme, *name, true, true, size)
+                    button(ui, *name, Rank::Chosen, true, size)
                 } else {
                     let quiet = egui::Button::new((egui::Atom::grow(), *name, egui::Atom::grow()))
                         .frame_when_inactive(false)
-                        .corner_radius(RAISED_ROUNDING)
+                        .corner_radius(BAR_ROUNDING)
                         .min_size(size);
                     let refusal = refusals.get(index).copied().flatten();
                     let quiet = if refusal.is_some() {
@@ -711,12 +728,22 @@ pub(super) fn segmented_height(ui: &Ui) -> f32 {
     control_height(ui) + 6.0
 }
 
-/// The window palette's contrast targets for `scheme`, measured, as `docs/reference/themes.md` lists them.
-/// A group's title in a side panel tab: strong text.
-pub(super) fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
-    ui.label(egui::RichText::new(text).strong())
+/// The title of a group of settings: smaller than their names, and strong.
+pub(super) fn title(text: &str) -> egui::RichText {
+    egui::RichText::new(text).size(TITLE_SIZE).strong()
 }
 
+/// How large a group's title is, in points.
+const TITLE_SIZE: f32 = 12.0;
+
+/// The room above a group of settings, in points.
+pub(super) const GROUP_GAP: f32 = 8.0;
+
+pub(super) fn heading(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.label(title(text))
+}
+
+/// The window palette's contrast targets for `scheme`, measured, as `docs/reference/themes.md` lists them.
 #[cfg(test)]
 pub(super) fn palette_checks(scheme: &ColorScheme) -> Vec<crate::gui::themes::rules::Check> {
     use crate::gui::themes::rules::Check;
@@ -736,7 +763,20 @@ pub(super) fn palette_checks(scheme: &ColorScheme) -> Vec<crate::gui::themes::ru
         Check::min("ink/accent", ratio(ink(accent), accent), 4.5),
         Check::max("accent chroma", crate::cli::chroma(packed(accent)), ACCENT_CHROMA + 0.005),
     ];
-    for (back, what) in [(p.panel, "panel"), (p.sunken, "sunken"), (p.surface, "surface"), (p.elevated, "elevated")] {
+    let tint = p.panel.lerp_to_gamma(accent, TINT);
+    checks.extend([
+        Check::min("border/bar", ratio(p.border, p.bar), 1.7),
+        Check::min("muted/bar", ratio(p.muted, p.bar), 4.5),
+        Check::min("accent/bar", ratio(accent, p.bar), 3.0),
+        Check::min("text/tint", ratio(p.text, tint), 7.0),
+    ]);
+    for (back, what) in [
+        (p.bar, "bar"),
+        (p.panel, "panel"),
+        (p.sunken, "sunken"),
+        (p.surface, "surface"),
+        (p.elevated, "elevated"),
+    ] {
         checks.push(Check::min(&format!("text/{what}"), ratio(p.text, back), 9.0));
     }
     for (back, what) in [(p.hover, "hover"), (p.pressed, "pressed")] {

@@ -326,9 +326,9 @@ impl CreateForm {
         // no room for them.
         let gap = 4.0;
         let margin = if look::for_fingers(ui) { ui.spacing().button_padding.x } else { gap };
-        let button = |ui: &egui::Ui, name: &str| look::text_width(ui, name) + 2.0 * margin;
-        let beside = look::text_width(ui, "×") + button(ui, text::fill()) + 3.0 * gap;
-        let wants = beside + 2.0 * button(ui, &text::number(&MAX_SIDE.to_string()));
+        let beside = look::text_width(ui, "×") + look::text_width(ui, text::fill()) + 2.0 * margin + 3.0 * gap;
+        let number = look::value_width(ui, &text::number(&MAX_SIDE.to_string()));
+        let wants = beside + 2.0 * (number - 2.0 * (ui.spacing().button_padding.x - margin));
         Field::new(text::size())
             .hint(text::size_hint())
             .row(ui, wants, wants, |ui, name| {
@@ -463,7 +463,7 @@ impl CreateForm {
         let (spacing, number) = (ui.spacing(), text::number(&u32::MAX.to_string()));
         let keep = spacing.icon_width + spacing.icon_spacing + spacing.item_spacing.x;
         let keep = keep + look::text_width(ui, text::keep_seed());
-        let wants = keep + look::text_width(ui, &number) + 2.0 * ui.spacing().button_padding.x;
+        let wants = keep + look::value_width(ui, &number);
         Field::new(text::seed()).row(ui, wants, wants, |ui, name| {
             let size = egui::vec2(ui.available_width() - keep, look::control_height(ui));
             // Typing a seed means it should be used.
@@ -756,7 +756,7 @@ impl SolveForm {
             let show = ui.checkbox(&mut self.show_landmarks, text::show_landmarks());
             changed |= show.on_hover_text(text::show_landmarks_hint()).changed();
         }
-        ui.add_space(6.0);
+        ui.add_space(look::GROUP_GAP);
         look::heading(ui, text::paths());
         changed |= ui.checkbox(&mut self.all_paths, text::show_every_path()).changed();
         let limit = egui::DragValue::new(&mut self.max_paths).digits().range(1..=10_000);

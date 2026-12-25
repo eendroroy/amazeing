@@ -350,7 +350,7 @@ impl App {
             .filter(|_| self.forms.shown_grid.as_ref() == Some(&self.grid_key()));
         let maze = session.map(|s| (s.canvas.maze(), s.selection().sources.len()));
         let msgs = build_view(ui, &self.forms.create, locked, self.fill_refusal(), maze);
-        ui.add_space(GROUP_GAP);
+        ui.add_space(look::GROUP_GAP);
         if locked {
             ui.weak(text::locked());
         } else if let Some(reason) = self.build_refusal() {
@@ -382,14 +382,13 @@ impl App {
         let locked = self.build_watched();
         let mut msgs = vec![];
         ui.horizontal(|ui| {
-            let scheme = &self.style.scheme;
             let [first, second] = look::button_row(ui, [text::generate(), text::watch()], height);
-            let generate = look::button(ui, scheme, strong(text::generate()), true, ready, first);
+            let generate = look::button(ui, strong(text::generate()), look::Rank::Main, ready, first);
             let generate = if locked { generate.on_disabled_reason(text::locked()) } else { generate };
             if generate.clicked() {
                 msgs.push(BuildMsg::Generate { watch: false });
             }
-            let watch = look::button(ui, scheme, text::watch(), false, ready, second);
+            let watch = look::button(ui, text::watch(), look::Rank::Plain, ready, second);
             if watch.on_hover_text(text::watch_build_hint()).clicked() {
                 msgs.push(BuildMsg::Generate { watch: true });
             }
@@ -438,7 +437,7 @@ impl App {
             .session
             .as_ref()
             .map(|s| (s.canvas.maze().unit_shape, s.canvas.maze().wrap(), s.canvas.maze().has_shortcuts()));
-        for msg in solve_view(ui, &self.forms.solve, &self.forms.compare, &self.style.scheme, shape) {
+        for msg in solve_view(ui, &self.forms.solve, &self.forms.compare, shape) {
             self.solve_update(msg);
         }
         ui.separator();
@@ -524,7 +523,7 @@ impl App {
                 }
             });
         });
-        if side_button(ui, &self.style.scheme, text::more_statistics(), true).clicked() {
+        if side_button(ui, text::more_statistics(), true).clicked() {
             self.solve_update(SolveMsg::Statistics);
         }
         self.overlay_ui(ui, &solvers, watched.contains(&true));
@@ -604,15 +603,14 @@ impl App {
         let (mut solve, mut watch) = (false, false);
         // One row of thirds, as while playing, so the maze keeps its size from tab to tab.
         ui.horizontal(|ui| {
-            let scheme = self.style.scheme.clone();
             let names = [text::solve(), text::watch(), text::play()];
             let [first, second, third] = look::button_row(ui, names, height);
-            let button = look::button(ui, &scheme, strong(text::solve()), true, ready, first);
+            let button = look::button(ui, strong(text::solve()), look::Rank::Main, ready, first);
             solve = button
                 .on_hover_text(text::solve_hint())
                 .on_disabled_reason(text::needs_ends())
                 .clicked();
-            let button = look::button(ui, &scheme, text::watch(), false, ready, second);
+            let button = look::button(ui, text::watch(), look::Rank::Plain, ready, second);
             watch = button
                 .on_hover_text(text::watch_solve_hint())
                 .on_disabled_reason(text::needs_ends())
@@ -740,7 +738,7 @@ fn build_view(
         create.heuristic_ui(ui);
         create.method_extras_ui(ui);
         create.difficulty_ui(ui);
-        ui.add_space(GROUP_GAP);
+        ui.add_space(look::GROUP_GAP);
         let changed = create.layout_changes();
         if fields::group(ui, "build layout", text::wrap_floors_symmetry(), &changed, |ui| create.layout_ui(ui)) {
             create.reset_layout();
@@ -847,7 +845,6 @@ fn solve_view(
     ui: &mut egui::Ui,
     form: &super::forms::SolveForm,
     compare: &[Contender],
-    scheme: &crate::cli::ColorScheme,
     shape: Option<(crate::maze::UnitShape, crate::maze::Wrap, bool)>,
 ) -> Vec<SolveMsg> {
     let mut msgs = vec![];
@@ -868,7 +865,7 @@ fn solve_view(
             fields::list(ui, ("compare", index), &title, width, |ui| pickers::solvers_listed(ui, solver))
                 .labelled_by(name);
             edit |= contender.solver != before;
-            let stop = look::button(ui, scheme, "×", false, true, stop);
+            let stop = look::button(ui, "×", look::Rank::Plain, true, stop);
             if stop.on_hover_text(text::stop_comparing_hint()).clicked() {
                 msgs.push(SolveMsg::StopComparing(index));
             }
@@ -881,7 +878,7 @@ fn solve_view(
         }
     }
     let room = compare.len() + 1 < MAX_LANES;
-    if side_button(ui, scheme, text::compare_another(), room).clicked() {
+    if side_button(ui, text::compare_another(), room).clicked() {
         msgs.push(SolveMsg::CompareAnother);
     }
     changed |= edited.settings_ui(ui, compare);
@@ -906,17 +903,14 @@ fn milliseconds(report: &SolveReport) -> String {
 /// The space above the first field of a tab, in points.
 const FORM_TOP: f32 = 3.0;
 
-/// Space between headed groups, as in the View panel.
-const GROUP_GAP: f32 = 6.0;
-
 /// The name on a tab's main button.
 fn strong(name: &str) -> egui::RichText {
     egui::RichText::new(name).strong()
 }
 
-/// A plain button of the side panel, raised like the tools.
-fn side_button(ui: &mut egui::Ui, scheme: &crate::cli::ColorScheme, name: &str, enabled: bool) -> egui::Response {
-    look::button(ui, scheme, name, false, enabled, egui::vec2(0.0, look::control_height(ui).max(28.0)))
+/// A plain button of the side panel.
+fn side_button(ui: &mut egui::Ui, name: &str, enabled: bool) -> egui::Response {
+    look::button(ui, name, look::Rank::Plain, enabled, egui::vec2(0.0, look::control_height(ui).max(28.0)))
 }
 
 /// The solvers compared side by side, a column each; what a watched run found is held back while it is watched.

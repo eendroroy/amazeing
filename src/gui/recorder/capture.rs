@@ -100,9 +100,8 @@ pub(in crate::gui) fn draw_border(ctx: &egui::Context, area: Rect, colour: Color
 
 /// The record button: a red dot, pulsing while recording, in a toggle.
 pub(in crate::gui) fn record_button(ui: &mut egui::Ui, on: bool, recording: bool, enabled: bool) -> egui::Response {
-    let button = egui::Button::new("")
-        .selected(on)
-        .min_size(crate::gui::look::icon_button_size(ui));
+    let button = egui::Button::new("").min_size(crate::gui::look::icon_button_size(ui));
+    let button = if on { crate::gui::look::chosen(ui, button) } else { button };
     let response = ui.add_enabled(enabled, button);
     let name = text::record();
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, on, name));

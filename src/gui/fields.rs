@@ -131,7 +131,7 @@ impl<'a> Field<'a> {
 
     /// A slider with its value at the right, all values of a page as wide.
     pub(super) fn slider(self, ui: &mut egui::Ui, slider: egui::Slider<'_>) -> Response {
-        let value = look::text_width(ui, &text::number(VALUE)) + 2.0 * ui.spacing().button_padding.x;
+        let value = look::value_width(ui, &text::number(VALUE));
         let beside = value + ui.spacing().item_spacing.x;
         self.control(ui, TRACK + beside, TRACK + beside, |ui| {
             ui.spacing_mut().interact_size.x = value;
@@ -229,9 +229,9 @@ fn heading(ui: &mut egui::Ui, title: &str, changed: &str, open: bool, openness: 
         ui.painter().galley(at, galley, colour);
         cut
     };
-    let mut cut = put(egui::RichText::new(title).strong(), strong);
+    let mut cut = put(look::title(title), strong);
     let says = format!(" · {changed}");
-    cut |= !changed.is_empty() && put(egui::RichText::new(&says), plain);
+    cut |= !changed.is_empty() && put(look::title(&says), plain);
 
     let whole = if changed.is_empty() {
         title.to_owned()

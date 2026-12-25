@@ -102,7 +102,7 @@ fn an_upright_windows_settings_change_page_at_a_tap() {
 }
 
 #[test]
-fn settings_that_get_shorter_are_in_their_place_at_once() {
+fn settings_slide_to_their_place_and_with_reduced_motion_are_there_at_once() {
     let mut window = opened((390.0, 844.0, true));
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 4);
@@ -111,13 +111,34 @@ fn settings_that_get_shorter_are_in_their_place_at_once() {
         let texts = window.texts(app);
         texts.into_iter().find(|(text, ..)| text == "View").map(|(_, rect, _)| rect)
     };
+    window.wait(&mut app, 1.0);
     let half = place(&mut window, &mut app);
     assert!(half.is_some());
+    let down = |place: Option<egui::Rect>| place.unwrap().top();
     app.style.sheet.full = true;
-    window.settle(&mut app, 4);
-    assert_ne!(place(&mut window, &mut app), half);
+    window.settle(&mut app, 1);
+    let above = down(place(&mut window, &mut app));
+    window.wait(&mut app, 1.0);
+    let full = place(&mut window, &mut app);
+    assert!(down(full) < above && above < down(half), "{full:?}, {above}, {half:?}");
     app.style.sheet.full = false;
+    window.wait(&mut app, 1.0);
     assert_eq!(place(&mut window, &mut app), half);
+
+    // Closed they slide out, and take no more taps.
+    app.close_over();
+    window.settle(&mut app, 1);
+    assert!(down(place(&mut window, &mut app)) > down(half));
+    window.wait(&mut app, 1.0);
+    assert_eq!(place(&mut window, &mut app), None);
+
+    window.ctx.all_styles_mut(|style| style.animation_time = 0.0);
+    app.open_page(Page::Tab);
+    assert_eq!(place(&mut window, &mut app), half);
+    app.style.sheet.full = true;
+    assert_eq!(place(&mut window, &mut app), full);
+    app.close_over();
+    assert_eq!(place(&mut window, &mut app), None);
 }
 
 #[test]

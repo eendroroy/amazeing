@@ -750,7 +750,7 @@ impl App {
 
     /// Start and Stop, in the actions row.
     pub(super) fn snake_actions(&mut self, ui: &mut egui::Ui, height: f32) {
-        for msg in actions_view(ui, &self.snake, &self.style.scheme, height) {
+        for msg in actions_view(ui, &self.snake, height) {
             self.snake_update(msg);
         }
     }
@@ -766,7 +766,7 @@ fn snake_view(
 ) -> Vec<SnakeMsg> {
     let mut msgs = vec![];
     ui.label(text::snake_how());
-    ui.add_space(6.0);
+    ui.add_space(look::GROUP_GAP);
     let mut solver = tab.solver;
     if pickers::solver(ui, "snake solver", &mut solver) {
         msgs.push(SnakeMsg::Solver(solver));
@@ -782,7 +782,7 @@ fn snake_view(
     if row.slider(ui, slider).changed() {
         msgs.push(SnakeMsg::Length(length));
     }
-    ui.add_space(6.0);
+    ui.add_space(look::GROUP_GAP);
     let (mut next, mut all) = (tab.next_path, tab.all_paths);
     let next_changed = ui.checkbox(&mut next, text::snake_next_path()).changed();
     let all_changed = ui
@@ -792,7 +792,7 @@ fn snake_view(
     if next_changed || all_changed {
         msgs.push(SnakeMsg::Paths { next, all });
     }
-    ui.add_space(6.0);
+    ui.add_space(look::GROUP_GAP);
     let mut auto = tab.auto;
     if ui
         .checkbox(&mut auto, text::snake_auto())
@@ -812,17 +812,17 @@ fn snake_view(
     if row.enabled(tab.auto).slider(ui, slider).changed() {
         msgs.push(SnakeMsg::Keep(keep));
     }
-    ui.add_space(6.0);
+    ui.add_space(look::GROUP_GAP);
     let Some(run) = &tab.run else { return msgs };
     let asked = changing::controls(ui, tab.keep_changing, rate, run.changing.as_ref().err().copied());
     msgs.extend(asked.on.map(SnakeMsg::KeepChanging));
     msgs.extend(asked.rate.map(SnakeMsg::Rate));
-    ui.add_space(6.0);
+    ui.add_space(look::GROUP_GAP);
     let snake = &run.snake;
     egui::Grid::new("snake stats").num_columns(2).show(ui, |ui| {
         let mut row = |name: &str, value: String| {
             ui.label(name);
-            ui.label(text::number(&value));
+            ui.monospace(text::number(&value));
             ui.end_row();
         };
         row(text::snake_food(), format!("{}/{MAX_FOOD}", snake.foods().len()));
@@ -837,19 +837,19 @@ fn snake_view(
 }
 
 /// Start and Stop drawn from the tab's data.
-fn actions_view(ui: &mut egui::Ui, tab: &SnakeTab, scheme: &crate::cli::ColorScheme, height: f32) -> Vec<SnakeMsg> {
+fn actions_view(ui: &mut egui::Ui, tab: &SnakeTab, height: f32) -> Vec<SnakeMsg> {
     let can_start = tab.run.is_some() && tab.state != State::Running;
     let can_stop = tab.state == State::Running;
     let mut msgs = vec![];
     ui.horizontal(|ui| {
         let [first, second] = look::button_row(ui, [text::snake_start(), text::snake_stop()], height);
-        if look::button(ui, scheme, text::snake_start(), true, can_start, first)
+        if look::button(ui, text::snake_start(), look::Rank::Main, can_start, first)
             .on_hover_text(text::snake_start_hint())
             .clicked()
         {
             msgs.push(SnakeMsg::Start);
         }
-        if look::button(ui, scheme, text::snake_stop(), false, can_stop, second)
+        if look::button(ui, text::snake_stop(), look::Rank::Plain, can_stop, second)
             .on_hover_text(text::snake_stop_hint())
             .clicked()
         {

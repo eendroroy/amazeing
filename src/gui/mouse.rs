@@ -580,15 +580,15 @@ impl App {
     /// The Mouse tab's settings, maps and numbers.
     pub(super) fn mouse_tab(&mut self, ui: &mut egui::Ui) {
         ui.label(text::mouse_how());
-        ui.add_space(6.0);
+        ui.add_space(look::GROUP_GAP);
         self.mouse_maze_ui(ui);
         let mut msgs = vec![];
         if let Some(run) = &self.mouse.run {
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             msgs.extend(explorer_picker(ui, self.mouse.explorer).map(MouseMsg::Explorer));
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             run_view(ui, run, self.mouse.state);
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             let locked = self.view_locked().then(text::locked_recording);
             let names = [text::mouse_as_maze(), text::mouse_as_text()];
             let chosen = usize::from(self.mouse.text);
@@ -597,7 +597,7 @@ impl App {
             {
                 msgs.push(MouseMsg::Text(index == 1));
             }
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             let (mut only_known, mut best) = (self.mouse.only_known, self.mouse.best);
             if ui
                 .checkbox(&mut only_known, text::mouse_only_known())
@@ -613,7 +613,7 @@ impl App {
             {
                 msgs.push(MouseMsg::Best(best));
             }
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             rules_view(ui, &run.rules);
         }
         for msg in msgs {
@@ -621,7 +621,7 @@ impl App {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            ui.add_space(6.0);
+            ui.add_space(look::GROUP_GAP);
             self.maps_ui(ui);
         }
     }
@@ -670,13 +670,13 @@ impl App {
         let mut msg = None;
         ui.horizontal(|ui| {
             let [first, second] = look::button_row(ui, [text::snake_start(), text::snake_stop()], height);
-            if look::button(ui, &self.style.scheme, text::snake_start(), true, can_start, first)
+            if look::button(ui, text::snake_start(), look::Rank::Main, can_start, first)
                 .on_hover_text(text::mouse_start_hint())
                 .clicked()
             {
                 msg = Some(MouseMsg::Start);
             }
-            if look::button(ui, &self.style.scheme, text::snake_stop(), false, started, second)
+            if look::button(ui, text::snake_stop(), look::Rank::Plain, started, second)
                 .on_hover_text(text::mouse_stop_hint())
                 .clicked()
             {
@@ -864,8 +864,8 @@ fn run_view(ui: &mut egui::Ui, run: &Run, state: State) {
         let names = [text::mouse_exploring(), text::mouse_returning(), text::mouse_fast()];
         for (name, Tally { moves, turns }) in names.into_iter().zip(mouse.tallies()) {
             ui.label(name);
-            ui.label(text::number(&moves.to_string()));
-            ui.label(text::number(&turns.to_string()));
+            ui.monospace(text::number(&moves.to_string()));
+            ui.monospace(text::number(&turns.to_string()));
             ui.end_row();
         }
         // Not before the end, as it would tell what the mouse has yet to find.

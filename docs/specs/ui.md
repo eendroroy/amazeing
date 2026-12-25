@@ -17,10 +17,11 @@ Sizes are in points (logical pixels). "Accent", "panel" and the other colour nam
 |---|---|
 | UI-P1 | **The maze comes first.** Every layout gives the canvas the most room it can; settings fold, float or scroll before the canvas shrinks. |
 | UI-P2 | **One look from the maze.** Every surface colour is drawn from the theme's background, and the one highlight colour (the accent) from its start and goal colours, so the chrome always matches the maze. |
+| UI-P2a | **Settings lie on top, bars lie in the canvas.** The bars share the maze's background, parted from the canvas by a hairline; only the settings and what pops up have a surface of their own. |
 | UI-P3 | **Nothing moves under a recording.** While a video records, no panel changes size and nothing is drawn over the recorded area. |
 | UI-P4 | **Same features everywhere.** A phone reaches every feature a desktop has; only the way in changes (a menu, a sheet, a panel that slides over). |
 | UI-P5 | **Draw what the fonts lack.** Labels use only characters the bundled fonts draw; symbols (play, pause, step, menu arrows) are painted as shapes ([NFR-6](requirements.md)). |
-| UI-P6 | **Quiet until chosen.** Resting widgets are flat and faint; the chosen tool, tab, mode and main button are raised and filled with the accent. |
+| UI-P6 | **Quiet until chosen.** Resting widgets are flat and faint; the chosen tool, tab and mode take a tint of the accent and an outline in it. Only the next thing to do, one button at a time, is filled with the accent. |
 
 ## 2. Layouts
 
@@ -141,9 +142,11 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 
 | Token | Dark theme | Light theme | Used for |
 |---|---|---|---|
-| accent | hue of start and goal mixed, chroma ≤ 0.17, lightened until 3:1 on panel and surface | same, darkened | chosen widgets, selection, links, cursor, hover outline |
+| accent | hue of start and goal mixed, chroma ≤ 0.17, lightened until 3:1 on bar, panel and surface | same, darkened | the next thing to do, outlines of chosen widgets, selection, links, cursor, hover outline |
 | ink | black or white, whichever stands further from the accent (≥ 4.5:1) | same | text on accent fills |
-| panel | bg L + 0.03, held to L 0.19–0.25 | bg L + 0.02, held to L 0.84–0.88 | panels, bars |
+| tint | panel a quarter of the way to accent | same | chosen tab, tool, mode and toggle |
+| bar | bg | bg | bars |
+| panel | bg L + 0.03, held to L 0.19–0.25 | bg L + 0.02, held to L 0.84–0.88 | settings |
 | sunken | 1.1:1 darker than panel | 1.1:1 lighter than panel | text fields, segment frames |
 | surface | 1.3:1 lighter than panel | 1.3:1 lighter than panel | buttons, pickers at rest |
 | hover | 1.1:1 lighter than surface | 1.1:1 darker than surface | widget under the pointer |
@@ -158,7 +161,7 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 | ID | Rule |
 |---|---|
 | UI-C1 | A light theme (`is_light`) switches egui to its light visuals and the light column above. |
-| UI-C2 | In every shipped scheme, text keeps 9:1 on panel, sunken, surface and elevated and 7:1 on hover and pressed; muted text 4.5:1 on the panel; the accent 3:1 on panel and surface. |
+| UI-C2 | In every shipped scheme, text keeps 9:1 on bar, panel, sunken, surface and elevated and 7:1 on hover, pressed and tint; muted text 4.5:1 on bar and panel; the accent 3:1 on bar, panel and surface; the border 1.7:1 on the bar. |
 | UI-C3 | Hovered widgets get a 1-point outline in accent at 70%, or full accent where 70% falls under 3:1 on the panel; pressed ones 1.5 points of accent. |
 | UI-C4 | The recording border is drawn from the theme so it shows on the panel; dim while armed, solid while recording. |
 
@@ -167,8 +170,9 @@ takes the hue of `bg` at chroma ≤ 0.02; L is OKLab lightness, ratios are WCAG 
 | Style | Size | Use |
 |---|---|---|
 | Small | 11 | sub-headings (`Around the newest cell`), mode summaries |
+| Heading of a group | 12, strong | `Theme`, `Routes and loops` and what has changed there |
 | Body, Button | 13.5 | everything else |
-| Monospace | 12.5 | maze code, numbers in tables |
+| Monospace | 12.5 | maze code, numbers in tables, statistics and boxes |
 | Heading | 18 | window titles |
 
 ### 3.3 Spacing and size
@@ -194,7 +198,9 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 
 | Token | Value |
 |---|---|
-| rounding: widgets / raised buttons / pop-ups and windows | 8 / 11 / 12 |
+| rounding: widgets / buttons / pop-ups and windows | 8 / 11 / 12 |
+| between groups of settings | 8 |
+| settings slide in and out, and to another height | 0.15 s; at once with reduced motion, while they are pulled, and for a recording or a picture |
 | menu margin | 6 |
 | slider rail | 6, circular handle |
 | window shadow | offset 0,10, blur 28, black at 140 (dark) or 40 (light) alpha |
@@ -212,9 +218,9 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 |---|---|---|
 | UI-K1 | **Bar button** | Button in the top bar at global style, at least 24 wide: its name, or an icon with the name as tooltip where the bar is short; pressed state for toggles (View). |
 | UI-K2 | **Bar menu** | A bar button that opens a pop-up menu 4 below it; hovering another bar menu while one is open switches to it. |
-| UI-K3 | **Raised button** | Soft shadow below, faint light above; chosen ones filled with accent and ink text. Used for tools, tabs' chosen choice and the main buttons. Disabled ones rest like the others, never as a faded chosen one. |
-| UI-K4 | **Segmented control** | Choices in a sunken frame; the chosen one raised. Equal widths up to 76 when all names fit with room to spare, otherwise each as wide as its name, sharing what is left, never wider than the space. A choice that cannot be taken now has a flat grey plate and faded text, with the reason as tooltip. Used for tabs, effect modes, heatmap, area. |
-| UI-K6 | **Tool button** | Colour dot (theme colour of what it picks or paints; an empty ring for Erase) then the name. Chosen: raised, accent. Tooltip gives the key. Tools group in segment frames: ends, drawing. |
+| UI-K3 | **Button** | One of three ranks. Plain: surface. Chosen (tabs, tools, modes, View, Settings, the settings button, recording on): tint, a 1-point accent outline and text at its strongest. Main (Generate, Solve, Start, and Stop while playing): filled with accent, ink text, one on screen at a time. Disabled ones rest like the plain ones, never as a faded chosen one. |
+| UI-K4 | **Segmented control** | Choices in a sunken frame; the chosen one tinted. Equal widths up to 76 when all names fit with room to spare, otherwise each as wide as its name, sharing what is left, never wider than the space. A choice that cannot be taken now has a flat grey plate and faded text, with the reason as tooltip. Used for tabs, effect modes, heatmap, app icon, and a video's area and frame rate. |
+| UI-K6 | **Tool button** | Colour dot (theme colour of what it picks or paints; an empty ring for Erase) then the name. Chosen: tinted. Tooltip gives the key. Tools group in segment frames: ends, drawing. |
 | UI-K7 | **Folded tools** | One tool button plus a ▼ button painted as a triangle; the pop-up lists every tool folded into it; picking one makes it the shown tool. |
 | UI-K8 | **Icon button** | Painted icon (Play, Pause, Back, Step, Reset, More, and Menu, View and Fit in a short top bar) in the widget's text colour, muted when disabled. |
 | UI-K9 | **Record button** | A red dot in a toggle: grey when off, red when on, pulsing (radius 3.5–5, every 0.6 s) while recording. Desktop: dot then `Record`; phones: the dot centred in a square icon button. |
@@ -447,7 +453,8 @@ tool in hand, a theme that came with a link.
 | UI-T6 | `frames/room.rs`: every control is large enough for what moves the pointer |
 | UI-E1–E4 | `lighting.rs` and `frames/phone.rs`: each mode opens as itself; a change by hand makes Custom |
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
-| UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
+| UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a main button takes the accent with readable text. `frames/bottom.rs`: on every tab, idle, running, racing, playing and recording, at most one button is filled with it |
+| Settings slide | `frames/sheet.rs`: they slide to their height and out, and are there at once with reduced motion |
 | Density | `look.rs`: a mouse gets tight rows and fingers get room; `frames/room.rs`: with a mouse, every button, field and slider is at least 24 tall |
 | UI-D5, UI-D7, UI-L4, UI-M3, UI-M4, UI-M5, UI-B1, UI-R4 | `frames/bottom.rs`: from 360 to 1540 wide, with a mouse or a finger, in every language, on every tab, idle, running, racing, playing and recording, the bottom bar is one line, or Portrait's rows, of one height, nothing in it overlaps and the buttons a run needs are there; playback starts at one place on every tab |
 | UI-B4, UI-B6, UI-B7, UI-R3 | `frames/bottom.rs`: errors, messages, hints and pieces take turns; the count and the list agree; the list opens by mouse, touch and keyboard, follows a run and closes for a recording and a picture |

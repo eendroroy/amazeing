@@ -6,7 +6,6 @@ use super::pages::Page;
 use super::reasons::DisabledReason;
 use super::text;
 use super::{App, Layout, Tab, look};
-use crate::cli::ColorScheme;
 use eframe::egui::{self, vec2};
 
 /// How tall the top and the bottom bar are around its controls and the frame of a group, in points: 40 for a mouse, 46 for fingers.
@@ -145,32 +144,25 @@ fn widest(widths: impl Iterator<Item = f32>) -> f32 {
     widths.fold(0.0, f32::max)
 }
 
-/// A raised button of the bar, `chosen` or not.
-pub(super) fn bar_button(
-    ui: &mut egui::Ui,
-    scheme: &ColorScheme,
-    name: &str,
-    chosen: bool,
-    enabled: bool,
-) -> egui::Response {
+/// A button of the bar, `chosen` or not.
+pub(super) fn bar_button(ui: &mut egui::Ui, name: &str, chosen: bool, enabled: bool) -> egui::Response {
     let size = vec2(button_width(ui, name), 0.0);
-    look::button(ui, scheme, name, chosen, enabled, size)
+    look::button(ui, name, look::Rank::of(chosen), enabled, size)
 }
 
 /// Like [`bar_button`], showing `icon`; `name` is what a screen reader hears.
 pub(super) fn bar_icon(
     ui: &mut egui::Ui,
-    scheme: &ColorScheme,
     (icon, name): (look::Icon, &str),
     chosen: bool,
     enabled: bool,
 ) -> egui::Response {
     let size = look::icon_button_size(ui);
-    let response = look::button(ui, scheme, "", chosen, enabled, size);
-    let colour = match (enabled, chosen) {
-        (false, _) => ui.visuals().weak_text_color(),
-        (true, true) => ui.visuals().selection.stroke.color,
-        (true, false) => ui.style().interact(&response).fg_stroke.color,
+    let response = look::button(ui, "", look::Rank::of(chosen), enabled, size);
+    let colour = if enabled {
+        ui.style().interact(&response).fg_stroke.color
+    } else {
+        ui.visuals().weak_text_color()
     };
     look::draw_icon(ui.painter(), response.rect.center(), size.y * 0.32, icon, colour);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, name));
@@ -187,6 +179,7 @@ impl App {
         let height = bar_height(ui);
         let mut frame = egui::Frame::side_top_panel(ui.style());
         (frame.inner_margin.top, frame.inner_margin.bottom) = (0, 0);
+        frame.fill = super::canvas::color(self.style.scheme.color_bg);
         egui::Panel::top("top bar")
             .resizable(false)
             .frame(frame)
@@ -273,19 +266,19 @@ impl App {
         ui.scope_builder(place, |ui| match item {
             Item::Panel => self.panel_button(ui),
             Item::File => {
-                let button = bar_button(ui, &self.style.scheme, text::menu_file(), false, true);
+                let button = bar_button(ui, text::menu_file(), false, true);
                 menu_from(&button, |ui| self.file_menu(ui));
             }
             Item::Edit => {
-                let button = bar_button(ui, &self.style.scheme, text::menu_edit(), false, true);
+                let button = bar_button(ui, text::menu_edit(), false, true);
                 menu_from(&button, |ui| self.edit_menu(ui));
             }
             Item::Menu => {
                 let button = if fold < Fold::Icons {
-                    bar_button(ui, &self.style.scheme, text::menu(), false, true)
+                    bar_button(ui, text::menu(), false, true)
                 } else {
                     let icon = (look::Icon::Menu, text::menu());
-                    bar_icon(ui, &self.style.scheme, icon, false, true).on_hover_text(text::menu())
+                    bar_icon(ui, icon, false, true).on_hover_text(text::menu())
                 };
                 menu_from(&button, |ui| self.one_menu(ui, fold));
             }
@@ -299,7 +292,7 @@ impl App {
             Item::Focus => self.focus_button(ui),
             Item::More => {
                 let icon = (look::Icon::Dots, text::more());
-                let button = bar_icon(ui, &self.style.scheme, icon, false, true).on_hover_text(text::more());
+                let button = bar_icon(ui, icon, false, true).on_hover_text(text::more());
                 menu_from(&button, |ui| self.more_menu(ui, fold));
             }
         });
@@ -330,7 +323,7 @@ impl App {
 
     fn panel_button(&mut self, ui: &mut egui::Ui) {
         let (locked, open) = (self.view_locked(), self.page_shown().is_some());
-        let panel = bar_icon(ui, &self.style.scheme, (look::Icon::Panel, text::settings()), open, !locked);
+        let panel = bar_icon(ui, (look::Icon::Panel, text::settings()), open, !locked);
         let panel = panel.on_disabled_reason(text::locked_recording());
         if panel.on_hover_text(text::settings_hint()).clicked() {
             self.toggle_panel();
@@ -339,11 +332,11 @@ impl App {
 
     fn view_button(&mut self, ui: &mut egui::Ui, fold: Fold) {
         let locked = self.view_locked();
-        let (scheme, shown, name) = (&self.style.scheme, self.view_shown(), text::menu_view());
+        let (shown, name) = (self.view_shown(), text::menu_view());
         let view = if fold < Fold::Icons {
-            bar_button(ui, scheme, name, shown, !locked)
+            bar_button(ui, name, shown, !locked)
         } else {
-            bar_icon(ui, scheme, (look::Icon::Eye, name), shown, !locked)
+            bar_icon(ui, (look::Icon::Eye, name), shown, !locked)
         };
         let view = view.on_disabled_reason(text::locked_recording());
         if view.on_hover_text(text::view_hint()).clicked() {
@@ -359,7 +352,7 @@ impl App {
         } else {
             ((look::Icon::Focus, text::focus()), text::focus_hint())
         };
-        let button = bar_icon(ui, &self.style.scheme, icon, false, !locked);
+        let button = bar_icon(ui, icon, false, !locked);
         let button = button.on_disabled_reason(text::locked_recording());
         if button.on_hover_text(hint).clicked() {
             self.toggle_focus();
@@ -536,9 +529,9 @@ impl App {
 
     /// The tabs folded: the open one, on a button that lists them all.
     fn tab_button(&mut self, ui: &mut egui::Ui, width: f32) {
-        let button = look::button(ui, &self.style.scheme, self.tab.name(), true, true, vec2(width, 0.0));
+        let button = look::button(ui, self.tab.name(), look::Rank::Chosen, true, vec2(width, 0.0));
         let at = button.rect.right_center() - vec2(13.0, 0.0);
-        let colour = ui.visuals().selection.stroke.color;
+        let colour = ui.visuals().widgets.inactive.fg_stroke.color;
         look::draw_icon(ui.painter(), at, 6.0, look::Icon::More, colour);
         menu_from(&button, |ui| {
             for (tab, refusal) in Tab::ALL.into_iter().zip(self.tab_refusals()) {
@@ -701,7 +694,7 @@ impl App {
         }
     }
 
-    /// One tool of the strip, at least `width` wide: raised and coloured when chosen, quiet otherwise, with a dot in
+    /// One tool of the strip, at least `width` wide: tinted when chosen, quiet otherwise, with a dot in
     /// its colour.
     fn tool_button(&mut self, ui: &mut egui::Ui, tool: Tool, name: &'static str, key: egui::Key, width: f32) {
         // A slot before the name holds a dot in the colour the tool picks or paints.
@@ -714,26 +707,21 @@ impl App {
             at = laid.rect(slot).map(|rect| rect.center());
             laid.response
         };
-        let button = egui::Button::new((dot, name))
-            .selected(chosen)
-            .corner_radius(look::RAISED_ROUNDING)
+        let label = if chosen { look::chosen_name(ui, name) } else { name.into() };
+        let button = egui::Button::new((dot, label))
+            .corner_radius(look::BAR_ROUNDING)
             .min_size(vec2(width, look::control_height(ui)));
-        let response = if chosen {
-            let button = button.fill(egui::Color32::TRANSPARENT);
-            look::raised(ui, &self.style.scheme, true, |ui| lay(ui, button))
+        let button = if chosen {
+            look::chosen(ui, button)
         } else {
-            lay(ui, button.frame_when_inactive(false))
-        }
-        .on_hover_text(text::tool_hint(name, &key));
+            button.frame_when_inactive(false)
+        };
+        let response = lay(ui, button).on_hover_text(text::tool_hint(name, &key));
         if response.clicked() {
             self.tool = tool;
         }
         let Some(at) = at else { return };
-        let edge = if chosen {
-            ui.visuals().selection.stroke.color
-        } else {
-            ui.visuals().widgets.inactive.fg_stroke.color
-        };
+        let edge = ui.visuals().widgets.inactive.fg_stroke.color;
         let stroke = egui::Stroke::new(1.0, edge.gamma_multiply(0.7));
         match self.swatch(tool) {
             Some(fill) => ui.painter().circle(at, SWATCH_RADIUS, fill, stroke),
@@ -766,7 +754,7 @@ fn other_button(ui: &mut egui::Ui) -> egui::Response {
 fn quiet_icon(ui: &mut egui::Ui, (icon, name): (look::Icon, &str), enabled: bool) -> egui::Response {
     let height = look::control_height(ui);
     let button = egui::Button::new("")
-        .corner_radius(look::RAISED_ROUNDING)
+        .corner_radius(look::BAR_ROUNDING)
         .frame_when_inactive(false)
         .min_size(vec2(height, height));
     let response = ui.add_enabled(enabled, button);
@@ -783,7 +771,7 @@ fn quiet_icon(ui: &mut egui::Ui, (icon, name): (look::Icon, &str), enabled: bool
 /// A button of a group: quiet until the pointer is on it.
 fn quiet_button(ui: &egui::Ui, name: &'static str) -> egui::Button<'static> {
     egui::Button::new(name)
-        .corner_radius(look::RAISED_ROUNDING)
+        .corner_radius(look::BAR_ROUNDING)
         .frame_when_inactive(false)
         .min_size(vec2(quiet_width(ui, name), look::control_height(ui)))
 }
