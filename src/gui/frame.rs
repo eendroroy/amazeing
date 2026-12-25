@@ -7,7 +7,8 @@ impl App {
     pub(super) fn frame(&mut self, ui: &mut egui::Ui) {
         self.tick_games(ui);
         self.follow_theme(ui.ctx());
-        let screen = ui.max_rect();
+        self.keep_clear(ui);
+        let screen = ui.available_rect_before_wrap();
         let layout = Layout::of(screen.size());
         self.note_touch(ui);
         look::dress(ui.ctx(), &self.style.scheme, self.style.touch);
@@ -55,6 +56,27 @@ impl App {
         self.fill_start_grid(ui.ctx());
         self.tell_of_fill(ui.ctx());
         self.request_frames(ui.ctx(), &view);
+    }
+
+    /// Leaves the edges under a phone's notch and home bar to the bars' colour, and `ui` with the rest.
+    fn keep_clear(&self, ui: &mut egui::Ui) {
+        let edges = ui.input(|input| input.safe_area_insets()).0;
+        let mut fill = canvas::color(self.style.scheme.color_bg);
+        if ui.memory(|memory| memory.top_modal_layer().is_some()) {
+            // A dialog dims only what is clear.
+            fill = fill.blend(egui::Modal::new(egui::Id::NULL).backdrop_color);
+        }
+        for (panel, size) in [
+            (egui::Panel::top("clear top"), edges.top),
+            (egui::Panel::bottom("clear bottom"), edges.bottom),
+            (egui::Panel::left("clear left"), edges.left),
+            (egui::Panel::right("clear right"), edges.right),
+        ] {
+            if size > 0.0 {
+                let panel = panel.resizable(false).show_separator_line(false);
+                panel.frame(egui::Frame::NONE.fill(fill)).exact_size(size).show(ui, |_| {});
+            }
+        }
     }
 
     /// Games move on, and the clock and stale messages are kept up to date.

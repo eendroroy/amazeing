@@ -59,12 +59,16 @@ web-sys = { version = "0.3", features = [
     "BlobEvent",
     "BlobPropertyBag",
     "CanvasRenderingContext2d",
+    "CssStyleDeclaration",
     "Document",
     "Element",
+    "File",
+    "FileList",
     "History",
     "HtmlAnchorElement",
     "HtmlCanvasElement",
     "HtmlElement",
+    "HtmlInputElement",
     "ImageData",
     "Location",
     "MediaQueryList",
@@ -74,6 +78,7 @@ web-sys = { version = "0.3", features = [
     "Storage",
     "Url",
     "Window",
+    "console",
 ] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

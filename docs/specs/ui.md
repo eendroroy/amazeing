@@ -394,6 +394,7 @@ there `T` switches between **Maze** and **Text**.
 | UI-T4 | Controls take the touch sizes of [section 3.3](#33-spacing-and-size) in any layout: from the start in a browser whose main pointer is a finger, else from the first touch. They keep them until the app closes. |
 | UI-T5 | The change waits for the finger to lift, so nothing moves under it, and for a recording to end. |
 | UI-T6 | On a touch screen everything to tap is at least 24 × 24, and buttons, fields and sliders at least 36 tall. Only the edges that resize a panel are narrower, and Portrait's status, which holds nothing a run needs, is 24 tall. |
+| UI-T7 | In a browser the window reaches under a notch and a home bar. There it has only the bars' colour, or that of the settings that slide in from the left, and its layout goes by the size that is left. |
 
 ## 8. States
 
@@ -453,6 +454,7 @@ tool in hand, a theme that came with a link.
 | UI-T6 | `frames/room.rs`: every control is large enough for what moves the pointer |
 | UI-E1–E4 | `lighting.rs` and `frames/phone.rs`: each mode opens as itself; a change by hand makes Custom |
 | UI-K15 | `frames/fields.rs`: cards fill their rows and a click picks one. `canvas/sample.rs`: the sample shows a search, a route and both ends, and is drawn again only when its theme or size changes |
+| UI-T7 | `frames/safe.rs`: with a notch and a home bar, on every tab, with each settings page and in Focus, no text, control or maze lies under them, and the edges have the colour beside them |
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a main button takes the accent with readable text. `frames/bottom.rs`: on every tab, idle, running, racing, playing and recording, at most one button is filled with it |
 | Settings slide | `frames/sheet.rs`: they slide to their height and out, and are there at once with reduced motion |

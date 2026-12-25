@@ -13,13 +13,13 @@
 
 ## Open and save
 
-On desktop, **File → Open…** loads a file. You can also drop a maze on the window. **File → Library…** lists maze files and offers **Samples**. Enter a folder and press **Enter** to refresh the list.
+**File → Open…** loads a file. You can also drop a maze on the window. **File → Library…** lists maze files and offers **Samples**. Enter a folder and press **Enter** to refresh the list.
 
 1. Complete the build or stop the run. **File → Save as…** creates a separate copy. Use `.maze` for normal work.
 2. Use **Ctrl/Cmd+S** to save again. Check the title for the unsaved marker. If prompted to discard work, cancel and save before replacing it.
 3. Reopen the copy and check the grid, terrain and special connections. Keep a note of the endpoint coordinates and solver for a reproducible comparison.
 
-In the browser, file writes become downloads. Keep downloaded files somewhere you can reopen them. The browser does not offer the desktop **File → Open…** command. Use a shared link, a maze code or bundled samples when available.
+In the browser, file writes become downloads. Keep downloaded files somewhere you can reopen them. On a phone too, **File → Open…** opens one you saved earlier.
 
 ### Inspect a maze file
 

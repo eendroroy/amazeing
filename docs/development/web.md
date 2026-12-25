@@ -43,11 +43,13 @@ Printable sheets, with the QR code library, added 52 kB to the `.wasm`, 20 kB wi
 ## Differences from the desktop app
 
 - **File ▸ Library…** lists the [built-in sample mazes](../examples/mazes.md), one or more of each size and most
-  cell shapes. Drop your own `.maze` file or [micromouse map](../reference/cli.md#micromouse-maps) on the page to open it.
-- **Mouse** has no **Open map…** and no list of **Maps**: drop a map on the page, or make a contest maze with **New**.
+  cell shapes. Open your own `.maze` file or [micromouse map](../reference/cli.md#micromouse-maps) with **File ▸ Open…**, or
+  drop it on the page. On a phone the browser offers every file, since phones do not know these kinds.
+- **Mouse** has no **Open map…** and no list of **Maps**: use **File ▸ Open…**, drop a map on the page, or make a contest
+  maze with **New**.
 - Saving a maze, SVG, PNG, GIF or printable sheet downloads the file. A recorded video downloads too, as MP4 where the browser can
   make one and WebM otherwise; `Ctrl`/`Cmd`+`R` reloads the page there, so `R` stops a recording instead.
-- Presets, system file dialogs and mask paths are not available.
+- Presets and mask paths are not available.
 - [Focus](../reference/gui.md#focus) asks for the full screen. The browser keeps `Esc` for leaving it and does not tell the
   page of the key, so the end of the full screen ends Focus. Where the browser has none to give, Focus works without.
 - The browser's Back closes settings that lie over the maze. While they are open the page has one more entry in the
@@ -57,6 +59,24 @@ Printable sheets, with the QR code library, added 52 kB to the `.wasm`, 20 kB wi
   solve at once and searching for all paths can pause the page on a large maze. A printable sheet is written a maze or a
   page at a time between frames, so only a single large maze can pause it.
 - There is no command line.
+
+## Install it
+
+A phone or desktop can keep the app beside its others and run it without the browser's bars: in Safari on an iPhone
+**Share ▸ Add to Home Screen**, in Chrome **Install app** or **Add to Home screen**. It is the same page: it still needs
+the network to start, and keeps no copy of itself.
+
+## The page
+
+`web/index.html` holds what shows before the app does, and what the app asks the browser for:
+
+- **Loading**: the icon and a line that fills as the app downloads (`loading.js`, which Trunk calls). The app takes them
+  away at its first frame. If the download fails, or the browser has neither WebGL 2 nor WebGPU, a sentence there says so.
+- **Colours**: the page and `theme-color`, the colour of the browser's bars, follow the theme's background.
+- **Notches and home bars**: the page reaches under them. `#safe-area` has their sizes as its padding, which the app reads
+  each frame, since eframe 0.38 does not pass them on.
+- **Installing**: `manifest.webmanifest` and three icons. Draw the icons again with
+  `UPDATE_ICONS=1 cargo test --lib web_icons_are_up_to_date`.
 
 ## Links to a maze
 

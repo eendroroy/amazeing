@@ -151,7 +151,6 @@ impl App {
     }
 
     pub(super) fn file_menu(&mut self, ui: &mut egui::Ui) {
-        #[cfg(not(target_arch = "wasm32"))]
         if ui.button(text::open_file()).clicked() {
             self.open_dialog(ui.ctx());
         }

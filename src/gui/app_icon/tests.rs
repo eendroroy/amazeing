@@ -97,6 +97,34 @@ fn icon_pictures_are_up_to_date() {
     assert!(is_like(&Look::fixed(), "icon.svg"), "the bundled icon is not the fixed one");
 }
 
+/// The icons a phone or a desktop shows for the installed browser app, by their files in `web`. The maskable one is
+/// opaque, as large as fits the circle some phones cut it to, and serves iPhones too.
+fn web_icons() -> [(&'static str, RgbaImage); 3] {
+    use image::imageops::{FilterType, overlay, resize};
+    let large = Look::fixed().picture(512);
+    let small = |side| resize(&large, side, side, FilterType::Triangle);
+    let mut maskable = RgbaImage::from_pixel(512, 512, Rgba([0x07, 0x0a, 0x0d, 0xff]));
+    overlay(&mut maskable, &small(448), 32, 32);
+    [("icon-192.png", small(192)), ("icon-maskable.png", maskable), ("icon-512.png", large)]
+}
+
+/// Draw them again with `UPDATE_ICONS=1 cargo test --lib web_icons_are_up_to_date`.
+#[test]
+fn web_icons_are_up_to_date() {
+    for (file, icon) in web_icons() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("web").join(file);
+        if std::env::var_os("UPDATE_ICONS").is_some() {
+            icon.save(&path).unwrap();
+        }
+        let saved = image::open(&path).unwrap_or_default().into_rgba8();
+        let near = |(one, other): (&u8, &u8)| one.abs_diff(*other) <= 2;
+        assert!(
+            saved.dimensions() == icon.dimensions() && saved.iter().zip(icon.iter()).all(near),
+            "{file} is out of date; run `UPDATE_ICONS=1 cargo test --lib web_icons_are_up_to_date`"
+        );
+    }
+}
+
 #[test]
 fn routes_go_from_cell_to_neighbour_inside_the_outline() {
     // How near the middle of a side of `a` comes to `b`: far for cells that meet at a corner alone.
@@ -133,14 +161,14 @@ fn a_shape_without_an_icon_takes_the_hexagon() {
 fn a_picture_is_solid_inside_and_clear_outside() {
     for (shape, name) in DRAWN {
         let look = look("twilight-aurora", shape);
-        let picture = look.picture();
+        let picture = look.picture(SIDE);
         assert_eq!(picture.dimensions(), (SIDE, SIDE));
         for (x, y) in [(0, 0), (SIDE - 1, 0), (0, SIDE - 1), (SIDE - 1, SIDE - 1)] {
             assert_eq!(picture.get_pixel(x, y).0[3], 0, "{name}");
         }
         assert_eq!(picture.get_pixel(SIDE / 2, SIDE / 2).0[3], 255, "{name}");
         assert!(picture.pixels().any(|pixel| (1..255).contains(&pixel.0[3])), "{name}: edges are not smooth");
-        assert_eq!(picture, look.picture());
+        assert_eq!(picture, look.picture(SIDE));
         assert_eq!(image::load_from_memory(&look.png()).unwrap().to_rgba8(), picture);
     }
 }

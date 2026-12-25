@@ -69,6 +69,22 @@ impl App {
         }
     }
 
+    /// Asks the browser for a maze file, which it reads in its own time, as one dropped on the page.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn open_dialog(&mut self, ctx: &egui::Context) {
+        // A phone greys out the kinds it does not know, and a maze file is one of them.
+        let kinds = if super::coarse_pointer() {
+            String::new()
+        } else {
+            format!(".maze,.{}", micromouse::EXTENSION)
+        };
+        let (sender, context) = (self.library.read.0.clone(), ctx.clone());
+        crate::web::pick_file(&kinds, move |name, contents| {
+            let _ = sender.send((name.into(), contents));
+            context.request_repaint();
+        });
+    }
+
     /// Asks where to save the maze. The dialog itself confirms replacing a file.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn save_dialog(&mut self) {

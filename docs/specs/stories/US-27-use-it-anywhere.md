@@ -11,6 +11,8 @@ As any user, I want the app in a browser and on a phone, so that I need not inst
 - On a phone or tablet, buttons and boxes are large enough for my finger, whichever way I hold it.
 - Two fingers pan and pinch; a stroke that turns into a pinch is taken back.
 - With the recorder on, its settings are a tap away, and Stop and Abort stay on screen while recording.
-- Saving downloads the file; the theme is remembered.
+- Nothing I need lies under my phone's notch or home bar, and I can add the app to my home screen.
+- While it loads I see how far it has come, and if my browser cannot run it, it says so.
+- Saving downloads the file, and **File ▸ Open…** opens it again; the theme is remembered.
 - The window can show in Bangla, Chittagonian or Sylheti, numbers in Bengali digits included.
-- Requirements: FR-VIS-19, FR-VIS-20, FR-WEB-1 to FR-WEB-6, NFR-7, NFR-10, NFR-16.
+- Requirements: FR-VIS-19, FR-VIS-20, FR-WEB-1 to FR-WEB-9, NFR-7, NFR-10, NFR-16.

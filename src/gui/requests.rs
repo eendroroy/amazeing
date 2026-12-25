@@ -32,6 +32,11 @@ impl App {
         self.prompts.notice = None;
         match action {
             Discard::Load(path) => self.load(path),
+            #[cfg(any(target_arch = "wasm32", test))]
+            Discard::Read(path, bytes) => match crate::file::parse_maze(&String::from_utf8_lossy(&bytes)) {
+                Ok(maze) => self.show(path, maze),
+                Err(error) => self.prompts.error = Some(text::invalid_maze_file(&path, &error)),
+            },
             Discard::Sample(name) => self.open_sample(name),
             Discard::Resize => {
                 self.new_grid();

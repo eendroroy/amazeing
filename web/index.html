@@ -2,16 +2,52 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#070a0d">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Amazeing">
     <title>Amazeing</title>
     <link data-trunk rel="icon" type="image/svg+xml" href="../contrib/image/icon.svg">
-    <link data-trunk rel="rust" href="../Cargo.toml" data-bin="amazeing" data-wasm-opt="z">
+    <link data-trunk rel="copy-file" href="manifest.webmanifest">
+    <link data-trunk rel="copy-file" href="icon-192.png">
+    <link data-trunk rel="copy-file" href="icon-512.png">
+    <link data-trunk rel="copy-file" href="icon-maskable.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icon-maskable.png">
+    <link data-trunk rel="rust" href="../Cargo.toml" data-bin="amazeing" data-wasm-opt="z" data-initializer="loading.js">
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #070a0d; }
-      canvas { width: 100%; height: 100%; display: block; }
+      /* The app sets the background to its theme's, and draws everything but the loading screen itself. */
+      html { height: 100%; }
+      body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #070a0d; }
+      canvas { width: 100%; height: 100%; height: 100dvh; display: block; touch-action: none; }
+      /* What the app asks for the size of notches and home bars. */
+      #safe-area {
+        position: fixed; visibility: hidden; pointer-events: none;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      }
+      #loading {
+        position: fixed; inset: 0; box-sizing: border-box; padding: 24px; background: #070a0d; color: #dfe7ef;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+        font: 16px/1.5 system-ui, sans-serif; text-align: center;
+      }
+      #loading img { width: 96px; height: 96px; }
+      #loading p { margin: 0; max-width: 30em; }
+      #loading p:empty, #loading.failed progress { display: none; }
+      progress { width: 160px; height: 4px; appearance: none; border: 0; border-radius: 2px; overflow: hidden; background: #22303f; }
+      progress::-webkit-progress-bar { background: #22303f; }
+      progress::-webkit-progress-value { background: #4cc9f0; }
+      progress::-moz-progress-bar { background: #4cc9f0; }
     </style>
   </head>
   <body>
     <canvas id="amazeing"></canvas>
+    <div id="safe-area"></div>
+    <input id="open-file" type="file" hidden>
+    <div id="loading" role="status">
+      <img src="icon-192.png" alt="">
+      <progress value="0" aria-label="Loading Amazeing"></progress>
+      <p></p>
+      <noscript>Amazeing needs JavaScript.</noscript>
+    </div>
   </body>
 </html>

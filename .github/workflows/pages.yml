@@ -49,14 +49,20 @@ jobs:
           # A deployment replaces the whole site, so the live app is copied over unchanged.
           mkdir -p live-app
           curl -fsSL "$APP_URL" -o live-app/index.html
-          files=$(grep -oE 'amazeing-[0-9a-f]+(_bg\.wasm|\.js)' live-app/index.html | sort -u)
-          if [ -z "$files" ]; then
+          # The files a page or a manifest names, all beside it.
+          named() { grep -oE '[A-Za-z0-9_-]+\.(js|wasm|svg|png|webmanifest)\b' "$1" | sort -u; }
+          if ! named live-app/index.html | grep -q '_bg\.wasm$'; then
             echo "::error::No app files found at $APP_URL; run with build_app on."
             exit 1
           fi
-          for file in $files; do
+          for file in $(named live-app/index.html); do
             curl -fsSL "$APP_URL$file" -o "live-app/$file"
           done
+          if [ -f live-app/manifest.webmanifest ]; then
+            for file in $(named live-app/manifest.webmanifest); do
+              curl -fsSL "$APP_URL$file" -o "live-app/$file"
+            done
+          fi
           # The Jekyll step leaves the site owned by root.
           sudo mkdir -p _site/app
           sudo cp -r live-app/. _site/app/

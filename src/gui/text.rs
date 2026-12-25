@@ -561,7 +561,7 @@ pub(super) fn print_missed(count: usize) -> String {
 fixed! {
     speed_hint,
     #[cfg(target_arch = "wasm32")]
-    save_before_drop,
+    no_graphics,
 }
 /// A maze file that would not read.
 pub(super) fn invalid_maze_file(path: &std::path::Path, error: &dyn std::fmt::Display) -> String {

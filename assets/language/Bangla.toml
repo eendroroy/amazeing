@@ -193,7 +193,8 @@ print_missed = "চাওয়া কাঠিন্যের কাছাক�
 
 # Window
 speed_hint = "প্রতি সেকেন্ডে ধাপ"
-save_before_drop = "আরেকটি ছাড়ার আগে বর্তমান গোলকধাঁধা সংরক্ষণ করুন।"
+# Shown in place of the app, on the page.
+no_graphics = "এই ব্রাউজার অ্যাপটি আঁকতে পারে না, এর জন্য WebGL 2 বা WebGPU দরকার। হার্ডওয়্যার অ্যাক্সিলারেশন চালু করুন, বা অন্য ব্রাউজারে চেষ্টা করুন।"
 # A maze file that would not read.
 invalid_maze_file = "অবৈধ গোলকধাঁধা ফাইল '{path}': {error}"
 maze_file_empty = "ফাইলটি খালি"

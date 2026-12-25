@@ -215,10 +215,13 @@ line tool and a Rust library.
 |---|---|---|---|
 | FR-WEB-1 | The app builds for the browser and runs without a server beyond static files. | Must | M |
 | FR-WEB-2 | Saving and exporting download the file. | Must | M |
-| FR-WEB-3 | **Library…** lists the built-in samples; dropping a file opens it. | Should | M |
-| FR-WEB-4 | Presets, system file dialogs and mask paths are not offered. | Should | M |
+| FR-WEB-3 | **Library…** lists the built-in samples; **File ▸ Open…** and dropping a file open it, first asking when unsaved work would be lost. | Should | M |
+| FR-WEB-4 | Presets and mask paths are not offered. | Should | M |
 | FR-WEB-5 | While settings lie over the maze, the browser's Back closes them and stays on the page. | Should | T |
 | FR-WEB-6 | **Focus** has the browser's full screen where the browser allows it, and ends with it. | Could | M |
+| FR-WEB-7 | Nothing to read or press lies under a notch or a home bar. | Must | T |
+| FR-WEB-8 | A phone or desktop can install the page and run it without the browser's bars. | Could | M |
+| FR-WEB-9 | While the app loads, the page shows its icon and how far it has come; when it cannot start, it says why. | Should | M |
 
 ### 3.11 Play
 

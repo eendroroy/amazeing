@@ -132,6 +132,21 @@ pub(crate) async fn run_web(canvas: eframe::web_sys::HtmlCanvasElement) -> Resul
         .await
 }
 
+/// Why the app does not start in a browser that it cannot draw in, in the user's language.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn no_graphics() -> &'static str {
+    use_language(&settings::load_stored());
+    text::no_graphics()
+}
+
+/// Shows the language of `settings`, or English when it has none that is there.
+fn use_language(settings: &settings::Settings) {
+    let language = settings.language.as_deref().unwrap_or(text::ENGLISH);
+    if !text::set_language(language) {
+        text::set_language(text::ENGLISH);
+    }
+}
+
 /// The usual fonts, then those that came with the languages, so that the text of any of them can be drawn.
 fn set_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
@@ -247,6 +262,9 @@ impl Tab {
 #[derive(Debug, Clone)]
 enum Discard {
     Load(PathBuf),
+    /// A file the browser has read: its name and what is in it.
+    #[cfg(any(target_arch = "wasm32", test))]
+    Read(PathBuf, Vec<u8>),
     /// A built-in sample, by file name.
     Sample(&'static str),
     /// Shows a blank grid of the shape and size on Build.
@@ -267,7 +285,7 @@ enum Discard {
 
 /// Name and contents of a file read by the browser.
 #[cfg(target_arch = "wasm32")]
-type Dropped = (PathBuf, Vec<u8>);
+type ReadFile = (PathBuf, Vec<u8>);
 
 /// What the side panels ask for before building, solving or playing.
 struct Forms {
@@ -353,9 +371,9 @@ struct Library {
     overwrite: Option<PathBuf>,
     presets: Vec<String>,
     preset_name: String,
-    /// Name and contents of a file dropped on the page, once the browser has read it.
+    /// Name and contents of a file dropped on the page or picked, once the browser has read it.
     #[cfg(target_arch = "wasm32")]
-    dropped: (Sender<Dropped>, Receiver<Dropped>),
+    read: (Sender<ReadFile>, Receiver<ReadFile>),
 }
 
 /// Questions and messages waiting for the user.
@@ -422,6 +440,9 @@ struct App {
     back: back::Back,
     #[cfg(target_arch = "wasm32")]
     full_screen: full_screen::FullScreen,
+    /// The colour the page around the app has; none before the first frame.
+    #[cfg(target_arch = "wasm32")]
+    page_colour: Option<u32>,
 }
 
 impl Style {
@@ -483,10 +504,7 @@ impl App {
         {
             folder = last;
         }
-        let language = settings.language.as_deref().unwrap_or(text::ENGLISH);
-        if !text::set_language(language) {
-            text::set_language(text::ENGLISH);
-        }
+        use_language(&settings);
         let theme_wanted = settings.theme.clone().filter(|_| options.scheme.is_none());
         let style = Style::at_launch(options.scheme, &settings);
         let mut app = Self {
@@ -522,7 +540,7 @@ impl App {
                 presets: presets::folder().map(|f| presets::list(&f)).unwrap_or_default(),
                 preset_name: String::new(),
                 #[cfg(target_arch = "wasm32")]
-                dropped: channel(),
+                read: channel(),
             },
             prompts: Prompts::default(),
             snapshot: Snapshot {
@@ -541,6 +559,8 @@ impl App {
             back: Default::default(),
             #[cfg(target_arch = "wasm32")]
             full_screen: Default::default(),
+            #[cfg(target_arch = "wasm32")]
+            page_colour: None,
         };
         app.list_files();
         if let Some(theme) = theme_wanted {
@@ -565,11 +585,11 @@ impl App {
         }
     }
 
-    /// A browser reads files in its own time, and shows them without asking about unsaved changes.
+    /// A browser reads files in its own time, both those dropped on the page and those picked with **Open…**.
     #[cfg(target_arch = "wasm32")]
     fn take_dropped_file(&mut self, ctx: &egui::Context) {
         if let Some(file) = ctx.input(|i| i.raw.dropped_files.first().cloned()) {
-            let (sender, context) = (self.library.dropped.0.clone(), ctx.clone());
+            let (sender, context) = (self.library.read.0.clone(), ctx.clone());
             wasm_bindgen_futures::spawn_local(async move {
                 if let Ok(bytes) = file.bytes_async().await {
                     let _ = sender.send((file.path().to_owned(), bytes));
@@ -577,20 +597,22 @@ impl App {
                 }
             });
         }
-        if let Ok((path, bytes)) = self.library.dropped.1.try_recv() {
-            if self.build_watched() {
-                self.prompts.error = Some(text::locked().to_owned());
-                return;
-            }
-            if self.session.as_ref().is_some_and(|session| session.unsaved()) {
-                self.prompts.error = Some(text::save_before_drop().to_owned());
-                return;
-            }
-            match crate::file::parse_maze(&String::from_utf8_lossy(&bytes)) {
-                Ok(maze) => self.show(path, maze),
-                Err(error) => self.prompts.error = Some(text::invalid_maze_file(&path, &error)),
-            }
+        if let Ok((path, bytes)) = self.library.read.1.try_recv() {
+            self.request(ctx, Discard::Read(path, bytes));
         }
+    }
+
+    /// Clears the loading screen away at the first frame, and keeps the page and the browser's bars in the theme's
+    /// background.
+    #[cfg(target_arch = "wasm32")]
+    fn dress_page(&mut self) {
+        let colour = self.style.scheme.color_bg;
+        match self.page_colour.replace(colour) {
+            Some(before) if before == colour => return,
+            Some(_) => {}
+            None => crate::web::loaded(),
+        }
+        crate::web::tint(colour);
     }
 
     /// What the app's icon should show now: the maze on screen, or the one Build would make.
@@ -631,8 +653,19 @@ impl eframe::App for App {
         }
     }
 
+    /// eframe does not tell egui of a phone's notch and home bar in a browser.
+    #[cfg(target_arch = "wasm32")]
+    fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        if let Some([top, right, bottom, left]) = crate::web::safe_area() {
+            let sides = egui::epaint::MarginF32 { left, right, top, bottom };
+            input.safe_area_insets = Some(egui::SafeAreaInsets(sides / ctx.zoom_factor()));
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.frame(ui);
+        #[cfg(target_arch = "wasm32")]
+        self.dress_page();
         self.icon.follow(self.icon_wanted(), ui.ctx(), frame);
     }
 }

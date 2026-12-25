@@ -344,8 +344,13 @@ impl App {
         if open && pressed_beside(ctx, beside, 0) {
             self.close_panel();
         }
+        // From the edge of the screen, with what is in it clear of a notch there.
+        let notch = ctx.input(|input| input.safe_area_insets()).0.left;
+        let rect = rect.with_min_x(rect.left() - notch);
         let rect = rect.translate(vec2((share - 1.0) * rect.width(), 0.0));
-        area_over(ctx, rect, open, egui::Frame::NONE.inner_margin(8), |ui| {
+        let mut margin = egui::Margin::same(8);
+        margin.left += notch as i8;
+        area_over(ctx, rect, open, egui::Frame::NONE.inner_margin(margin), |ui| {
             egui::ScrollArea::vertical()
                 .id_salt(self.style.page as u8)
                 .auto_shrink(false)
@@ -485,7 +490,7 @@ fn area_over(ctx: &egui::Context, rect: egui::Rect, open: bool, frame: egui::Fra
             let frame = frame.fill(visuals.panel_fill).stroke(visuals.widgets.noninteractive.bg_stroke);
             let inner = (rect.size() - frame.total_margin().sum()).max(egui::Vec2::ZERO);
             // Nearly shut there is less room than what is in it needs.
-            ui.set_clip_rect(rect.expand(0.5).intersect(ui.clip_rect()));
+            ui.set_clip_rect(rect.expand(0.5).intersect(ctx.viewport_rect()));
             frame.show(ui, |ui| {
                 ui.set_min_size(inner);
                 ui.set_max_size(inner);

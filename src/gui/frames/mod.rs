@@ -28,6 +28,7 @@ mod panel;
 mod phone;
 mod room;
 mod runs;
+mod safe;
 mod sheet;
 
 /// A window of this size, in points.

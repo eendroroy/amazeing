@@ -191,7 +191,8 @@ print_missed = "Mazes only close to the difficulty asked for: {count}."
 
 # Window
 speed_hint = "Steps per second"
-save_before_drop = "Save the current maze before dropping another."
+# Shown in place of the app, on the page.
+no_graphics = "This browser cannot draw the app, which needs WebGL 2 or WebGPU. Turn on hardware acceleration, or try another browser."
 # A maze file that would not read.
 invalid_maze_file = "invalid maze file '{path}': {error}"
 maze_file_empty = "the file is empty"

@@ -11,6 +11,12 @@ What changed in each version of Amazeing, newest first.
   - `Esc`, `Shift+B` or the arrows at the end of the bar bring everything back just as it was.
   - In a browser it takes the whole screen too, where the browser allows it.
   - Turn it on before you record for a larger, clean video. While a video is being recorded it stays as it is.
+- **The browser app on your phone's home screen**: add it there and it opens like any other app, without the browser's bars.
+  It still needs the internet to start. Nothing you read or press is hidden by the phone's notch or home bar.
+- **Open a file in the browser**: **File ▸ Open…** opens a maze you saved, on a phone too. If you have not saved the maze on
+  screen, the app asks first, also when you drop a file.
+- **See the browser app load**: a line fills as it downloads, where the page used to stay blank. If your browser cannot run
+  the app, it now says so.
 - **Symmetric mazes**: **Symmetry** on Build makes a maze whose two halves match, either **Mirrored** left to right or
   the same after a **Half turn**. Every shape but Voronoi can do at least one of the two; a few cells at the edge that
   have no match are left out. On the command line, use `--symmetry`.

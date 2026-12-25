@@ -66,6 +66,9 @@ On a phone on its side (a window under 480 points tall and at least 560 wide) bo
 settings start closed, and slide over the maze from the left without shrinking it. A click on the maze beside them,
 `Esc` or starting a run closes them.
 
+In a browser, nothing to read or press lies under a phone's notch or home bar. Add the page to the home screen to have the
+app without the browser's bars; see [the browser version](../development/web.md#install-it).
+
 With the recorder on, a chip beside the record button names the video's size and frame, such as `1080p · 9:16`. It
 opens the video settings, with **Done** to leave them. In an upright window they are the settings' **Video** page instead,
 which opens with the recorder. While recording the bar holds Stop, Abort and the time, and nothing changes size, so the
@@ -431,7 +434,7 @@ The mouse needs a flat square maze laid out in rooms, which any [micromouse map]
 - **New** makes a contest maze: one of 16 × 16 or 32 × 32 rooms, as picked beside it, that keeps the contest's rules.
 - **Open map…** opens a map file. Under **Maps**, the **Folder** button picks a folder to list the maps in it and in
   the folders inside it; **Filter by name** narrows the list, and a click opens a map. The folder is remembered. In a
-  browser, drop a map on the page instead.
+  browser, choose **File ▸ Open…** or drop a map on the page instead.
 - Mazes made on **Build** work too when a map can hold them, such as Square ones by `eller`. The mouse then runs from
   the bottom left to the middle.
 

@@ -538,6 +538,32 @@ fn built_in_samples_open_from_anywhere_and_save_into_the_folder() {
 }
 
 #[test]
+fn a_file_the_browser_read_asks_before_it_replaces_a_drawing() {
+    let ctx = egui::Context::default();
+    let mut app = app();
+    app.new_grid();
+    let read = |contents: &str| Discard::Read("mine.maze".into(), contents.as_bytes().to_vec());
+    let maze = "square\n1 1 1\n0 0 1\n1 1 1\n";
+    app.request(&ctx, read(maze));
+    assert!(app.prompts.confirm.is_none(), "a blank grid is nothing to lose");
+    assert_eq!((app.tab, app.session().canvas.maze().rows()), (Tab::Solve, 3));
+    assert_eq!(app.title().as_deref(), Some("mine.maze"));
+
+    app.session_mut().paint((0, 0), crate::maze::BLOCK, crate::maze::Terrain::Plain);
+    app.session_mut().end_stroke();
+    app.request(&ctx, read("square\n1 1\n1 1\n"));
+    assert!(app.prompts.confirm.is_some());
+    assert_eq!(app.session().canvas.maze().rows(), 3, "not before the user agrees");
+    let agreed = app.prompts.confirm.take().unwrap();
+    app.perform(&ctx, agreed);
+    assert_eq!(app.session().canvas.maze().rows(), 2);
+
+    app.request(&ctx, read("not a maze"));
+    assert!(app.prompts.error.as_ref().is_some_and(|error| error.contains("mine.maze")));
+    assert_eq!(app.session().canvas.maze().rows(), 2);
+}
+
+#[test]
 fn an_opened_maze_goes_to_solve_from_any_tab() {
     let ctx = egui::Context::default();
     for tab in [Tab::Build, Tab::Solve] {

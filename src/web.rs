@@ -1,6 +1,7 @@
 //! What the browser build needs in place of files and the command line.
 
 use std::path::Path;
+use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 
 /// What the browser would not do; worded in `gui/errors.rs`.
@@ -33,6 +34,73 @@ pub(crate) fn download_blob(name: &str, blob: &web_sys::Blob) -> Result<(), WebE
         web_sys::Url::revoke_object_url(&url)
     };
     offer().map_err(|error| WebError::Download(format!("{error:?}")))
+}
+
+/// Asks for a file, offering those of `kinds` (`.maze,.txt`) or every one if that is empty, and hands its name and
+/// contents to `then`. The browser asks only within a click or a tap.
+pub(crate) fn pick_file(kinds: &str, then: impl FnOnce(String, Vec<u8>) + 'static) {
+    let Some(input) = by_id::<web_sys::HtmlInputElement>("open-file") else {
+        return;
+    };
+    input.set_accept(kinds);
+    // Else picking the same file again would change nothing, and so tell nothing.
+    input.set_value("");
+    let picked = input.clone();
+    let on_change = Closure::once_into_js(move || {
+        let Some(file) = picked.files().and_then(|files| files.get(0)) else {
+            return;
+        };
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Ok(contents) = wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await {
+                then(file.name(), js_sys::Uint8Array::new(&contents).to_vec());
+            }
+        });
+    });
+    input.set_onchange(Some(on_change.unchecked_ref()));
+    input.click();
+}
+
+/// The element of the page with this id.
+fn by_id<T: JsCast>(id: &str) -> Option<T> {
+    let element = web_sys::window()?.document()?.get_element_by_id(id)?;
+    element.dyn_into().ok()
+}
+
+/// How far to stay from the top, right, bottom and left of the page, in CSS pixels: clear of a notch and a home bar.
+/// Only a style can ask the browser, so the page's `safe-area` has these as its padding.
+pub(crate) fn safe_area() -> Option<[f32; 4]> {
+    let element = by_id::<web_sys::Element>("safe-area")?;
+    let style = web_sys::window()?.get_computed_style(&element).ok()??;
+    let side = |name: &str| {
+        let size = style.get_property_value(name).ok()?;
+        size.strip_suffix("px")?.parse().ok()
+    };
+    Some([side("padding-top")?, side("padding-right")?, side("padding-bottom")?, side("padding-left")?])
+}
+
+/// Takes the loading screen away, if it is still there.
+pub(crate) fn loaded() {
+    if let Some(loading) = by_id::<web_sys::Element>("loading") {
+        loading.remove();
+    }
+}
+
+/// Gives the page and the browser's own bars this colour, as `0xRRGGBB`.
+pub(crate) fn tint(colour: u32) -> Option<()> {
+    let (document, colour) = (web_sys::window()?.document()?, format!("#{colour:06x}"));
+    let bars = document.query_selector("meta[name=theme-color]").ok()??;
+    bars.set_attribute("content", &colour).ok()?;
+    document.body()?.style().set_property("background", &colour).ok()
+}
+
+/// Says on the loading screen why the app does not start.
+fn say_failed(why: &str) {
+    if let Some(loading) = by_id::<web_sys::Element>("loading") {
+        loading.set_class_name("failed");
+        if let Ok(Some(text)) = loading.query_selector("p") {
+            text.set_text_content(Some(why));
+        }
+    }
 }
 
 /// Shows a PNG as the page's icon, in the browser's tab.
@@ -86,13 +154,10 @@ pub(crate) fn store(text: &str) -> Result<(), WebError> {
 /// Starts the app in the element with id `amazeing`.
 pub(crate) fn start() {
     wasm_bindgen_futures::spawn_local(async {
-        let canvas = web_sys::window()
-            .and_then(|w| w.document())
-            .and_then(|d| d.get_element_by_id("amazeing"))
-            .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok())
-            .expect("the page has a canvas with id 'amazeing'");
+        let canvas = by_id("amazeing").expect("the page has a canvas with id 'amazeing'");
         if let Err(error) = crate::gui::run_web(canvas).await {
-            panic!("could not start: {error:?}");
+            web_sys::console::error_1(&error);
+            say_failed(crate::gui::no_graphics());
         }
     });
 }

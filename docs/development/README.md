@@ -300,7 +300,8 @@ While the app runs, `src/gui/app_icon/` draws its icon, so a theme needs no pict
 
 `contrib/image/icons/<theme>/<shape>.svg` hold the same icons as pictures. After adding a theme or changing its colours,
 draw them again with `UPDATE_ICONS=1 cargo test --lib icon_pictures_are_up_to_date`; `cargo test` fails while they are
-out of date. The bundled icon is `contrib/image/icon.svg`.
+out of date. The bundled icon is `contrib/image/icon.svg`. `web/icon-*.png` are the same icon for
+[the installed browser app](web.md#the-page), drawn again with `UPDATE_ICONS=1 cargo test --lib web_icons_are_up_to_date`.
 
 ## Adding a sample maze
 

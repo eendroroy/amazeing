@@ -15,8 +15,8 @@ use shapes::Icon;
 
 /// How wide and tall the icon is, in pixels.
 const SIDE: u32 = 256;
-/// Samples per pixel along each axis: the shapes' own units, so points need no scaling.
-const SAMPLES: u32 = 4;
+/// Samples along each axis: the shapes' own units, so points need no scaling.
+const SAMPLES: u32 = 1024;
 /// How long a change holds before the icon takes it, in seconds, so stepping through themes does not make it flicker.
 const HOLD: f64 = 0.3;
 
@@ -46,9 +46,10 @@ impl Look {
         }
     }
 
-    fn picture(&self) -> RgbaImage {
+    /// The icon, `side` pixels wide and tall.
+    fn picture(&self, side: u32) -> RgbaImage {
         let icon = icon(self.shape).unwrap_or(&shapes::HEXAGON);
-        let across = SIDE * SAMPLES;
+        let (across, each) = (SAMPLES, SAMPLES / side);
         // Beyond the outline the samples have its colour too, so that edges fade out without a fringe.
         let mut colours = RgbImage::from_pixel(across, across, rgb(self.palette.outline));
         let mut inside = RgbImage::new(across, across);
@@ -59,17 +60,17 @@ impl Look {
         for wall in icon.walls {
             fill(&mut colours, wall, rgb(self.palette.wall));
         }
-        RgbaImage::from_fn(SIDE, SIDE, |x, y| {
+        RgbaImage::from_fn(side, side, |x, y| {
             let mut sums = [0u32; 4];
-            for (down, along) in (0..SAMPLES).flat_map(|down| (0..SAMPLES).map(move |along| (down, along))) {
-                let at = (x * SAMPLES + along, y * SAMPLES + down);
+            for (down, along) in (0..each).flat_map(|down| (0..each).map(move |along| (down, along))) {
+                let at = (x * each + along, y * each + down);
                 let [r, g, b] = colours.get_pixel(at.0, at.1).0;
                 let cover = inside.get_pixel(at.0, at.1).0[0];
                 for (sum, value) in sums.iter_mut().zip([r, g, b, cover]) {
                     *sum += u32::from(value);
                 }
             }
-            Rgba(sums.map(|sum| (sum / (SAMPLES * SAMPLES)) as u8))
+            Rgba(sums.map(|sum| (sum / (each * each)) as u8))
         })
     }
 
@@ -79,7 +80,7 @@ impl Look {
         egui::IconData {
             width: SIDE,
             height: SIDE,
-            rgba: self.picture().into_raw(),
+            rgba: self.picture(SIDE).into_raw(),
         }
     }
 
@@ -87,7 +88,7 @@ impl Look {
     #[cfg(any(target_os = "macos", target_arch = "wasm32", test))]
     fn png(&self) -> Vec<u8> {
         let mut png = std::io::Cursor::new(vec![]);
-        self.picture()
+        self.picture(SIDE)
             .write_to(&mut png, image::ImageFormat::Png)
             .expect("a picture in memory can be written as a PNG");
         png.into_inner()
