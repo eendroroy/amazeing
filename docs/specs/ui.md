@@ -61,12 +61,12 @@ depend on it: see [UI-T4](#73-touch).
 | ID | Rule |
 |---|---|
 | UI-D1 | One top bar across the window, of one height on every tab. Left: **Settings** (◧, pressed while the settings panel shows), **File**, **Edit**, a separator, the maze's name and the Build, Solve, Snake and Mouse tabs as a segmented control. Right, from the edge inward: **More** (⋯: Shortcuts, Language), **Focus** (⤢, [section 2.5](#25-focus)), **Fit** with a ▼ in one frame (Fit the maze to the window; Fill the canvas, off with its reason where it cannot help), **View** (pressed while the view's settings show), **Maze code**, then the tool groups (ends, then drawing tools on Build). The name (`Untitled` or the file's) has a place 72 to 180 wide, cut to fit, with a dot while unsaved; hovering it shows it whole, with the full path. |
-| UI-D2 | Where the bar lacks room it folds one step at a time, in this order, until everything fits: the name shortens; the drawing tools fold behind one ▼ button; Maze code moves to More; File and Edit become one **Menu**; Menu, View and Fit become icons, and the name moves into Menu; Start and Goal join the ▼; Fit and its list move to More; Focus and then View follow them; the tabs become one button that lists them, and Menu joins More. The step is the same on every tab, so only the tools change from tab to tab. On Snake the food buttons stand in the tools' place ([5.2a](#52a-snake-tab)); on Mouse it is empty. |
+| UI-D2 | Where the bar lacks room its parts stand 4 apart instead of 6 if that shows more, and it folds one step at a time, in this order, until everything fits: the name shortens; the drawing tools fold behind one ▼ button; Maze code moves to More; File and Edit become one **Menu**; Menu, View and Fit become icons, and the name moves into Menu; Start and Goal join the ▼; Fit and its list move to More; Focus and then View follow them; the tabs become one button that lists them, and Menu joins More. The step is the same on every tab, so only the tools change from tab to tab. On Snake the food buttons stand in the tools' place ([5.2a](#52a-snake-tab)); on Mouse it is empty. |
 | UI-D3 | One settings panel at the left, 220 wide to start, scrolling. It shows one page at a time: the open tab's settings, the view's ([5.3](#53-view-settings)) or, while the recorder is on, the video's. **Settings** or `B` closes it, whatever it shows, and opens it at the tab's page. **View** or `V` opens the view's page, and then goes back to the tab's; so does choosing a tab, which leaves a closed panel closed. Dragging its edge resizes or closes it. It is open at first launch, and the app remembers whether it was open, and at the tab's or the view's page. |
 | UI-D4 | From 1600 wide the view's settings have a panel of their own at the right, 240 wide, which **View**, `V` or dragging its edge opens and closes, apart from the one at the left. It starts closed and is remembered. A view page open at the left moves there when the window grows to 1600. |
-| UI-D5 | One bottom bar across the window under every panel, as tall as the top bar whatever it holds: the tab's main buttons, 204 wide together on every tab, playback, the status, then the recorder at the right end, with a hairline between each two. |
+| UI-D5 | One bottom bar across the window under every panel, as tall as the top bar whatever it holds: the tab's main buttons, as wide together on every tab as the tab that needs most (at most 204), playback, the status, then the recorder at the right end, with a hairline between each two. |
 | UI-D6 | The canvas takes everything left. |
-| UI-D7 | Where the bar lacks room the status gives way first, down to 170 wide, or 120 while recording. After that, one step at a time: the speed slider shortens from 100 to 60; Stop and Abort of a recording keep only their symbols; the slider loses its value; the main buttons and playback share one place. That place holds playback during a run, and otherwise the main buttons with **Reset**. Last, the slider goes. |
+| UI-D7 | Where the bar lacks room the status gives way first, down to 170 wide, or 120 while recording, and what the main buttons leave of 204. After that, one step at a time: the speed slider shortens from 100 to 60; Stop and Abort of a recording keep only their symbols; the slider loses its value; the main buttons and playback share one place. That place holds playback during a run, and otherwise the main buttons with **Reset**. Last, the slider goes. |
 
 ### 2.3 Portrait (phone or tablet upright)
 
@@ -92,7 +92,7 @@ depend on it: see [UI-T4](#73-touch).
 |---|---|
 | UI-M1 | Top bar: **Menu**, the tools, **Fit** and **Focus**, at the height and in the folding order of [UI-D1 and UI-D2](#22-desktop). Menu holds the title, File, Edit, View settings, Shortcuts and Language, and Fit's list once it folds. |
 | UI-M2 | Folded drawing tools show the one in hand, or the last used, beside a painted ▼ button listing the others in a pop-up. |
-| UI-M3 | The bottom bar's last row has **Settings** at its left end, as a symbol where its name does not fit, and the record dot at its right end. Between them are the tab's main buttons with **Reset**, or during a run playback with the speed. While recording it is Pause, Stop, Abort and the time. The rows and what stands at their ends never move, so a run changes no size. |
+| UI-M3 | The bottom bar's last row has **Settings** at its left end, as a symbol where its name does not fit, and the record dot at its right end. Between them are the tab's main buttons and playback where both fit, as on a tablet. Otherwise they are the main buttons with **Reset**, or during a run playback with the speed. While recording, Pause, Stop, Abort and the time take playback's place. The rows and what stands at their ends never move, so a run changes no size. |
 | UI-M4 | The status has a row of its own, 24 tall, at the top of the bottom bar. |
 | UI-M5 | The Build, Solve, Snake and Mouse tabs fill a row of their own. From 600 wide they share the row of the buttons, where all that a tab puts there fits. |
 | UI-M6 | Settings start closed, and open over the canvas from the bottom, half open each time: 45% of its height, with no veil. A fitted maze is fitted into the canvas above them, and can be picked, drawn on and watched there; one that was moved or zoomed stays where it is. The canvas itself keeps its size, for **Fill** and for recordings. |
@@ -179,7 +179,9 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 |---|---|---|
 | top bar and bottom bar, tall | 40 | 46 |
 | item spacing | 6 × 4 | 8 × 8 |
-| button padding | 8 × 3 | 12 × 5 |
+| button padding | 8 × 3 | 10 × 5 |
+| room on each side of a tab's name | 7 | 8 |
+| room on each side of a tool's dot and name | 6 | 6 |
 | control height: buttons, fields, tools, segmented choices, phone playback row | 24 | 36 |
 | main (action) buttons, tall | 32, in the bottom bar 30 | 44, in the bottom bar 42 |
 | other buttons of the side panel, tall | 28 | 36 |
@@ -199,7 +201,7 @@ Two sets of sizes, for a mouse and for fingers ([UI-T4](#73-touch)).
 | pop-up shadow | offset 0,6, blur 18, same colour |
 | tool buttons | colour dot radius 4.5 |
 | segmented control | choices up to 76 wide, 2 apart, 2 padding; equally wide only while the longest name keeps 8 more |
-| main (action) buttons | equal shares of the row, or, where a name needs more, each its name's width and an equal share of what is left |
+| main (action) buttons | 6 apart; equal shares of the row, or, where a name needs more, each its name's width and an equal share of what is left |
 | bar buttons | at least 24 wide |
 | Portrait's status row | 24 tall |
 | icon buttons | icon in a square 0.64 × height across |
@@ -446,7 +448,7 @@ tool in hand, a theme that came with a link.
 | UI-A4 | `frames/phone.rs`: a phone's labels are in the bundled fonts |
 | UI-C2, UI-K3 | `look.rs`: panel text is readable and widgets stand out in every theme; a chosen button takes the accent with readable text |
 | Density | `look.rs`: a mouse gets tight rows and fingers get room; `frames/room.rs`: with a mouse, every button, field and slider is at least 24 tall |
-| UI-D5, UI-D7, UI-L4, UI-M3, UI-M4, UI-M5, UI-B1, UI-R4 | `frames/bottom.rs`: from 360 to 1540 wide, with a mouse or a finger, in every language, on every tab, idle, running, racing, playing and recording, the bottom bar is one line, or Portrait's rows, of one height, nothing in it overlaps and the buttons a run needs are there |
+| UI-D5, UI-D7, UI-L4, UI-M3, UI-M4, UI-M5, UI-B1, UI-R4 | `frames/bottom.rs`: from 360 to 1540 wide, with a mouse or a finger, in every language, on every tab, idle, running, racing, playing and recording, the bottom bar is one line, or Portrait's rows, of one height, nothing in it overlaps and the buttons a run needs are there; playback starts at one place on every tab |
 | UI-B4, UI-B6, UI-B7, UI-R3 | `frames/bottom.rs`: errors, messages, hints and pieces take turns; the count and the list agree; the list opens by mouse, touch and keyboard, follows a run and closes for a recording and a picture |
 | UI-R2 | `frames/bars.rs`: from 700 to 1400 wide and on phones, with a mouse or a finger, in every language, a recorded build, solve, race, snake and mouse keep the canvas they started from, and the recorded area too, from the first picture on. Manual: record a run on a phone-size window and compare the frame |
 | UI-V6 | `geometry/centres.rs`: two bars per crossing passage, each tip in no cell; `svg.rs` and `raster.rs`: exports draw them in the pair's colour, and not when hidden |

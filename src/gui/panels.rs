@@ -44,6 +44,20 @@ fn alike_but_trimmed(a: &GridKey, b: &GridKey) -> bool {
 }
 
 impl App {
+    /// How wide the main buttons, `gap` apart, are together where each has its name and margins: as wide on every tab,
+    /// and while playing, as the one that needs most.
+    pub(super) fn actions_width(ui: &egui::Ui, gap: f32) -> f32 {
+        let rows = [
+            &[text::generate(), text::watch()][..],
+            &[text::solve(), text::watch(), text::play()],
+            &[text::snake_start(), text::snake_stop()],
+            &[text::play_hint(), text::play_again(), text::play_stop()],
+        ];
+        rows.map(|names| look::button_row_width(ui, names, gap))
+            .into_iter()
+            .fold(0.0, f32::max)
+    }
+
     pub(super) fn tab_actions(&mut self, ui: &mut egui::Ui, height: f32) {
         match self.tab {
             Tab::Build => self.build_actions(ui, height),
@@ -368,14 +382,13 @@ impl App {
         let mut msgs = vec![];
         ui.horizontal(|ui| {
             let scheme = &self.style.scheme;
-            let watch_width = 88.0;
-            let wide = ui.available_width() - watch_width - ui.spacing().item_spacing.x;
-            let generate = look::button(ui, scheme, strong(text::generate()), true, ready, egui::vec2(wide, height));
+            let [first, second] = look::button_row(ui, [text::generate(), text::watch()], height);
+            let generate = look::button(ui, scheme, strong(text::generate()), true, ready, first);
             let generate = if locked { generate.on_disabled_reason(text::locked()) } else { generate };
             if generate.clicked() {
                 msgs.push(BuildMsg::Generate { watch: false });
             }
-            let watch = look::button(ui, scheme, text::watch(), false, ready, egui::vec2(watch_width, height));
+            let watch = look::button(ui, scheme, text::watch(), false, ready, second);
             if watch.on_hover_text(text::watch_build_hint()).clicked() {
                 msgs.push(BuildMsg::Generate { watch: true });
             }

@@ -638,3 +638,61 @@ fn the_tab_key_reaches_the_bar_last_and_walks_it_from_left_to_right() {
         assert_eq!(bar[bar.len() - 2].0, status.id, "{size:?}: {bar:?}");
     }
 }
+
+/// Each language on a thread of its own, since a thread has one.
+fn in_every_language(look: impl Fn(&str) + Sync) {
+    std::thread::scope(|scope| {
+        for language in ["English", "Bangla", "Chittagonian", "Sylheti"] {
+            let look = &look;
+            scope.spawn(move || look(language));
+        }
+    });
+}
+
+#[test]
+fn playback_stays_beside_the_main_buttons_on_every_tab() {
+    // An upright tablet has room for both too.
+    for size in [(1200.0, 800.0, false), (1024.0, 768.0, true), (768.0, 1024.0, true)] {
+        in_every_language(|language| {
+            let mut at_least: Option<f32> = None;
+            for tab in Tab::ALL {
+                for state in [State::Idle, State::Running, State::Playing] {
+                    if state == State::Playing && tab != Tab::Solve {
+                        continue;
+                    }
+                    let place = format!("{tab:?}, {state:?}, {size:?}, {language}");
+                    let (mut window, mut app) = staged(tab, state, size, language);
+                    let controls = bar(&mut window, &mut app);
+                    let main = match (tab, state) {
+                        (_, State::Playing) => text::play_stop(),
+                        (Tab::Build, _) => text::watch(),
+                        (Tab::Solve, _) => text::play(),
+                        _ => text::snake_stop(),
+                    };
+                    let (main, reset) = (at(&controls, main), at(&controls, text::reset()));
+                    assert!(main.right() < reset.left(), "{place}: {main:?}, {reset:?}");
+                    let first = *at_least.get_or_insert(reset.left());
+                    assert!((reset.left() - first).abs() < 0.6, "{place}: {} is not {first}", reset.left());
+                }
+            }
+        });
+    }
+}
+
+#[test]
+fn the_top_bar_has_room_for_these_in_every_language() {
+    in_every_language(|language| {
+        for (size, name) in [
+            // Every tool in the window the app opens in.
+            ((1200.0, 800.0, false), text::tool_water as fn() -> &'static str),
+            // Goal beside Start on a phone, and Fit on a phone on its side.
+            ((412.0, 915.0, true), text::tool_goal),
+            ((667.0, 375.0, true), text::fit),
+        ] {
+            let (mut window, mut app) = staged(Tab::Build, State::Idle, size, language);
+            let update = window.spoken(&mut app);
+            let top = controls(&window.ctx, &update, ..=app.snapshot.area.top());
+            assert!(top.iter().any(|(_, own)| own == name()), "{language}, {size:?}: no {} in {top:?}", name());
+        }
+    });
+}

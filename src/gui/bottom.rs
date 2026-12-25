@@ -6,17 +6,18 @@ use super::playback::Buttons;
 use super::*;
 use eframe::egui::{Rect, vec2};
 
-/// How wide the main buttons are together, the same on every tab: as the side panel's contents above them.
+/// How wide the main buttons are together at most beside other parts, and at least in an upright window's last row,
+/// where they take what the others leave: as the side panel's contents, in points.
 const MAINS_WIDTH: f32 = SIDE_WIDTH - 16.0;
 
 /// The least room, in points, the status is left while anything else can give way: beside both the main buttons and
-/// playback, and beside one of them or a recording's buttons.
+/// playback, and beside one of them or a recording's buttons. What the main buttons leave of [`MAINS_WIDTH`] is added.
 const STATUS_LEAST: (f32, f32) = (170.0, 120.0);
 
 /// The room between two parts of the bar, with a hairline in its middle, in points.
 const PART_GAP: f32 = 17.0;
 
-/// The gap between the parts of an upright window's last row, in points.
+/// The gap between the parts of an upright window's last row, and between main buttons, in points.
 const DOCK_GAP: f32 = 6.0;
 
 /// The gap between the buttons of a part, in points.
@@ -96,6 +97,12 @@ fn part(ui: &mut egui::Ui, rect: Rect, layout: egui::Layout, add: impl FnOnce(&m
     });
 }
 
+/// How wide the main buttons are together beside other parts, the same on every tab, so that playback stays put: as the
+/// tab that needs most.
+fn mains_width(ui: &egui::Ui) -> f32 {
+    App::actions_width(ui, DOCK_GAP).min(MAINS_WIDTH)
+}
+
 /// The least room between the settings and the recorder in an upright window's last row, with the gaps beside them: for
 /// the main buttons and Reset.
 fn dock_least(ui: &egui::Ui) -> f32 {
@@ -149,8 +156,7 @@ impl App {
         };
         let line = self.line(ui, bar);
         if let Some(rect) = line.mains {
-            let height = rect.height();
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| self.tab_actions(ui, height));
+            self.mains(ui, rect);
         }
         part(ui, line.playback, egui::Layout::left_to_right(egui::Align::Center), |ui| {
             self.playback(ui, line.buttons);
@@ -183,9 +189,30 @@ impl App {
         }
     }
 
+    /// The main buttons, over the whole of `rect`.
+    fn mains(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+            ui.spacing_mut().item_spacing.x = DOCK_GAP;
+            self.tab_actions(ui, rect.height());
+        });
+    }
+
+    /// How wide playback's buttons are, without the speed.
+    fn playback_width(&self, ui: &egui::Ui) -> f32 {
+        let count = if self.race.is_some() { 2 } else { 4 };
+        count as f32 * (look::icon_button_size(ui).x + BUTTON_GAP) - BUTTON_GAP
+    }
+
+    /// The least room between the settings and the recorder in an upright window's last row, with the gaps beside them,
+    /// for the main buttons and all of playback; as wide whatever goes on.
+    fn dock_both(ui: &egui::Ui) -> f32 {
+        let buttons = 4.0 * (look::icon_button_size(ui).x + BUTTON_GAP) - BUTTON_GAP;
+        mains_width(ui) + buttons + Speed::Bare.least() + 3.0 * DOCK_GAP
+    }
+
     /// An upright window's bar: the status, the tabs, then a row with the settings at one end, the recorder at the other,
-    /// and between them what the moment needs: the main buttons, a run's playback, or Pause beside a recording's
-    /// buttons. Every row keeps its height, so the canvas never moves.
+    /// and between them the main buttons and playback, or without room for both what the moment needs: the main buttons,
+    /// a run's playback, or Pause beside a recording's buttons. Every row keeps its height, so the canvas never moves.
     fn dock(&mut self, ui: &mut egui::Ui, bar: Rect) -> Later {
         let height = look::segmented_height(ui);
         let status = bar.with_max_y(bar.top() + STATUS_ROW);
@@ -201,9 +228,27 @@ impl App {
 
         // A recording needs the room for Stop, Abort and the time.
         let busy = self.recorder.is_busy();
-        let names = rest.width() - 2.0 * DOCK_GAP - icon >= self.recorder_width(ui, true);
+        let both = rest.width() - icon >= Self::dock_both(ui);
+        let beside = if both { mains_width(ui) + DOCK_GAP } else { 0.0 };
+        let names = rest.width() - 2.0 * DOCK_GAP - beside - icon >= self.recorder_width(ui, true);
         let recorder = rest.with_min_x(rest.right() - self.recorder_width(ui, names));
         let middle = Rect::from_x_y_ranges(rest.left() + DOCK_GAP..=recorder.left() - DOCK_GAP, rest.y_range());
+        // The main buttons stay beside playback, but for a recording that leaves them no room.
+        if both && middle.width() >= beside + icon {
+            let (mains, playback) = middle.split_left_right_at_x(middle.left() + beside);
+            self.mains(ui, mains.with_max_x(mains.right() - DOCK_GAP));
+            let most = self.playback_width(ui) + Speed::Long.least();
+            let playback = playback.with_max_x(playback.right().min(playback.left() + most));
+            let buttons = if busy { Buttons::Pause } else { Buttons::All };
+            part(ui, playback, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                self.playback(ui, buttons);
+            });
+            return Later {
+                status,
+                recorder: (recorder, names),
+                leave,
+            };
+        }
         let buttons = match (busy, self.run_going()) {
             (true, _) => Buttons::Pause,
             (_, true) => Buttons::All,
@@ -213,7 +258,7 @@ impl App {
             // Reset stays beside the main buttons, for the traces of the last run.
             let (mains, reset) = middle.split_left_right_at_x(middle.right() - icon);
             let mains = mains.with_max_x(mains.right() - DOCK_GAP);
-            ui.scope_builder(egui::UiBuilder::new().max_rect(mains), |ui| self.tab_actions(ui, height));
+            self.mains(ui, mains);
             reset
         } else {
             middle
@@ -241,7 +286,10 @@ impl App {
 
         let icon = look::icon_button_size(ui).x;
         let named = bars::button_width(ui, text::settings());
-        let shows_name = row.width() >= named + icon + dock_least(ui);
+        // The name gives way to playback beside the main buttons.
+        let both = row.width() - 2.0 * icon >= Self::dock_both(ui);
+        let least = if both { Self::dock_both(ui) } else { dock_least(ui) };
+        let shows_name = row.width() >= named + icon + least;
         let width = if shows_name { named } else { icon };
         let (settings, rest) = row.split_left_right_at_x(row.left() + width);
         part(ui, settings, egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -253,8 +301,8 @@ impl App {
     /// Folds the bar as far as it must be and places its parts.
     fn line(&self, ui: &egui::Ui, bar: Rect) -> Line {
         let icon = look::icon_button_size(ui).x;
-        let buttons = |count: usize| count as f32 * (icon + BUTTON_GAP) - BUTTON_GAP;
-        let playback = buttons(if self.race.is_some() { 2 } else { 4 });
+        let playback = self.playback_width(ui);
+        let mains_width = mains_width(ui);
         let running = self.run_going();
         // Of the two, the one of use, and how wide playback is.
         let shows = |fold: Fold| {
@@ -265,12 +313,16 @@ impl App {
         };
         let needs = |fold: Fold| {
             let (mains, playback) = shows(fold);
-            let mains = if mains { MAINS_WIDTH + PART_GAP } else { 0.0 };
+            let mains = if mains { mains_width + PART_GAP } else { 0.0 };
             mains + playback + 2.0 * PART_GAP + self.recorder_width(ui, fold.names)
         };
         // A recording takes room for its own buttons from the status before any other button moves.
         let roomy = !self.recorder.is_recording();
-        let least = |fold: Fold| if fold.both && roomy { STATUS_LEAST.0 } else { STATUS_LEAST.1 };
+        let saved = MAINS_WIDTH - mains_width;
+        let least = |fold: Fold| {
+            let least = if fold.both && roomy { STATUS_LEAST.0 } else { STATUS_LEAST.1 };
+            least + if shows(fold).0 { saved } else { 0.0 }
+        };
         let last = Fold::ALL[Fold::ALL.len() - 1];
         let fold = Fold::ALL
             .into_iter()
@@ -294,7 +346,7 @@ impl App {
             hairlines.push(x - PART_GAP / 2.0);
             rect
         };
-        let mains = mains.then(|| place(MAINS_WIDTH, look::segmented_height(ui), &mut hairlines));
+        let mains = mains.then(|| place(mains_width, look::segmented_height(ui), &mut hairlines));
         let playback = place(playback, bar.height(), &mut hairlines);
         let recorder = bar.with_min_x(bar.right() - self.recorder_width(ui, fold.names));
         hairlines.push(recorder.left() - PART_GAP / 2.0);

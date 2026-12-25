@@ -166,7 +166,7 @@ impl Density {
     /// For fingers: a row and the gap under it are 44 tall.
     const TOUCH: Self = Self {
         item_spacing: vec2(8.0, 8.0),
-        button_padding: vec2(12.0, 5.0),
+        button_padding: vec2(10.0, 5.0),
         interact_height: 36.0,
         boxes: (24.0, 14.0, 24.0),
         window_margin: 12,
@@ -535,6 +535,8 @@ pub(super) fn button(
         text = text.color(ui.visuals().selection.stroke.color);
     }
     let mut button = egui::Button::new((egui::Atom::grow(), text, egui::Atom::grow()))
+        // The padding alone is the name's margin.
+        .gap(0.0)
         .selected(chosen)
         .corner_radius(RAISED_ROUNDING)
         .min_size(size);
@@ -550,6 +552,11 @@ pub(super) fn control_height(ui: &Ui) -> f32 {
     ui.ctx().global_style().spacing.interact_size.y
 }
 
+/// Whether controls are sized for fingers.
+pub(super) fn for_fingers(ui: &Ui) -> bool {
+    control_height(ui) == Density::TOUCH.interact_height
+}
+
 /// How wide `text` is on a button.
 pub(super) fn text_width(ui: &Ui, text: &str) -> f32 {
     let font = egui::TextStyle::Button.resolve(ui.style());
@@ -557,11 +564,18 @@ pub(super) fn text_width(ui: &Ui, text: &str) -> f32 {
     galley.size().x.ceil()
 }
 
+/// How wide a row of main buttons with these names, `gap` apart, is where each has its name and margins.
+pub(super) fn button_row_width(ui: &Ui, names: &[&str], gap: f32) -> f32 {
+    let margins = 2.0 * ui.spacing().button_padding.x;
+    let buttons: f32 = names.iter().map(|name| text_width(ui, name) + margins).sum();
+    buttons + names.len().saturating_sub(1) as f32 * gap
+}
+
 /// The sizes of a row of main buttons with these names, each an equal share of the row. Where a name needs more
 /// than its share, each gets its name's width and an equal share of what is left, on narrower margins if need be.
 pub(super) fn button_row<const N: usize>(ui: &mut Ui, names: [&str; N], height: f32) -> [egui::Vec2; N] {
     let spacing = ui.spacing();
-    let margins = 2.0 * (spacing.button_padding.x + spacing.icon_spacing);
+    let margins = 2.0 * spacing.button_padding.x;
     let room = ui.available_width() - (N - 1) as f32 * spacing.item_spacing.x;
     let share = room / N as f32;
     let widths = names.map(|name| text_width(ui, name));
@@ -570,7 +584,6 @@ pub(super) fn button_row<const N: usize>(ui: &mut Ui, names: [&str; N], height: 
     }
     let left = ((room - widths.iter().sum::<f32>()) / N as f32).max(0.0);
     if left < margins {
-        ui.spacing_mut().icon_spacing = 0.0;
         ui.spacing_mut().button_padding.x = left / 2.0;
     }
     widths.map(|width| vec2(width + left, height))

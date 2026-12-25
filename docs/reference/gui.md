@@ -50,8 +50,8 @@ holds the maze's name, File, Edit, View settings, the shortcuts and the language
 
 - The [status](#status).
 - The tabs. From 600 points wide they share the last row, where everything fits.
-- **Settings**, a symbol on a phone, then the tab's main buttons with reset, and the red dot. During a run, playback and
-  the speed take the place of the main buttons.
+- **Settings**, a symbol where its name does not fit, then the tab's main buttons with reset, and the red dot. During a
+  run, playback and the speed take the place of the main buttons. A tablet shows both side by side.
 
 **Settings** opens the tab's settings over the lower part of the maze. The maze moves up and stays whole above them, so
 you see a change of theme or colours as you make it, and can go on picking and drawing. A maze you moved or zoomed stays

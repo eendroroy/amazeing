@@ -99,8 +99,14 @@ fn items(fold: Fold, upright: bool) -> (Vec<Item>, Vec<Item>) {
 /// not move when the name changes.
 const NAME_ROOM: (f32, f32) = (72.0, 180.0);
 
-/// The room on each side of a tab's name, in points, besides what [`look::segmented_or`] keeps.
-const TAB_PADDING: f32 = 7.0;
+/// The room on each side of a tab's name, in points, for a mouse and for fingers.
+const TAB_PADDING: (f32, f32) = (7.0, 8.0);
+
+/// The room on each side of a tool's dot and name, in points.
+const TOOL_PADDING: f32 = 6.0;
+
+/// The gap between the bar's parts, in points: the usual one, and the one that shows more where the bar is short.
+const BAR_GAPS: [f32; 2] = [6.0, 4.0];
 
 /// The radius of the colour dot before a tool's name, in points.
 const SWATCH_RADIUS: f32 = 4.5;
@@ -116,15 +122,12 @@ type Tools = Vec<(Tool, &'static str, egui::Key)>;
 
 /// How wide a button with `name` is.
 pub(super) fn button_width(ui: &egui::Ui, name: &str) -> f32 {
-    let spacing = ui.spacing();
-    let sides = 2.0 * (spacing.button_padding.x + spacing.icon_spacing);
-    (look::text_width(ui, name) + sides).max(BUTTON_WIDTH)
+    quiet_width(ui, name).max(BUTTON_WIDTH)
 }
 
 /// How wide a tool's button is.
 fn tool_width(ui: &egui::Ui, name: &str) -> f32 {
-    let spacing = ui.spacing();
-    look::text_width(ui, name) + 2.0 * spacing.button_padding.x + SWATCH_RADIUS * 2.0 + 1.0 + spacing.icon_spacing
+    look::text_width(ui, name) + 2.0 * TOOL_PADDING + SWATCH_RADIUS * 2.0 + 1.0 + ui.spacing().icon_spacing
 }
 
 /// How wide a group is whose buttons are this wide.
@@ -134,7 +137,8 @@ fn group_width(buttons: &[f32]) -> f32 {
 
 /// How wide the tabs are side by side.
 pub(super) fn tabs_width(ui: &egui::Ui) -> f32 {
-    group_width(&Tab::ALL.map(|tab| look::text_width(ui, tab.name()) + 2.0 * (TAB_PADDING + 2.0)))
+    let padding = if look::for_fingers(ui) { TAB_PADDING.1 } else { TAB_PADDING.0 };
+    group_width(&Tab::ALL.map(|tab| look::text_width(ui, tab.name()) + 2.0 * padding))
 }
 
 fn widest(widths: impl Iterator<Item = f32>) -> f32 {
@@ -193,18 +197,19 @@ impl App {
     /// Folds the bar as far as it must be and lays its parts out from both ends.
     fn bar_items(&mut self, ui: &mut egui::Ui, height: f32) {
         let bar = egui::Rect::from_min_size(ui.max_rect().min, vec2(ui.available_width(), height));
-        let gap = ui.spacing().item_spacing.x;
         let upright = self.style.layout == Layout::Portrait;
         let needs = |ui: &egui::Ui, fold: Fold| {
             let (left, right) = items(fold, upright);
             let all: Vec<f32> = left.iter().chain(&right).map(|item| self.item_width(ui, *item, fold)).collect();
-            all.iter().sum::<f32>() + gap * all.len().saturating_sub(1) as f32
+            all.iter().sum::<f32>() + ui.spacing().item_spacing.x * all.len().saturating_sub(1) as f32
         };
-        let last = Fold::Tabs;
-        let fold = Fold::ALL
-            .into_iter()
-            .find(|fold| needs(ui, *fold) <= bar.width())
-            .unwrap_or(last);
+        let [(fold, gap), closer] = BAR_GAPS.map(|gap| {
+            ui.spacing_mut().item_spacing.x = gap;
+            let fits = Fold::ALL.into_iter().find(|fold| needs(ui, *fold) <= bar.width());
+            (fits.unwrap_or(Fold::Tabs), gap)
+        });
+        let (fold, gap) = if closer.0 < fold { closer } else { (fold, gap) };
+        ui.spacing_mut().item_spacing.x = gap;
         // The name takes what is spare up to its most, and the tools of this tab the rest.
         let spare = (bar.width() - needs(ui, fold)).max(0.0);
         let (left, right) = items(fold, upright);
@@ -642,6 +647,7 @@ impl App {
 
     fn tool_group(&mut self, ui: &mut egui::Ui, tools: &Tools) {
         self.group(ui, |app, ui| {
+            ui.spacing_mut().button_padding.x = TOOL_PADDING;
             for &(tool, name, key) in tools {
                 app.tool_button(ui, tool, name, key, 0.0);
             }
@@ -656,6 +662,7 @@ impl App {
         };
         let width = widest(tools.iter().map(|(_, name, _)| tool_width(ui, name)));
         self.group(ui, |app, ui| {
+            ui.spacing_mut().button_padding.x = TOOL_PADDING;
             app.tool_button(ui, tool, name, key, width);
             let more = other_button(ui);
             egui::Popup::menu(&more).gap(MENU_GAP).show(|ui| {

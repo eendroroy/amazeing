@@ -64,7 +64,8 @@ What changed in each version of Amazeing, newest first.
 - **One bar at the top**: the menus, the tabs, the tools, **View** and **Fit** share one row, so the maze gets more room.
   - A dot after the maze's name means it has changes you have not saved.
   - Shortcuts and languages are under **More**, the three dots at the right, or under **Menu** on a phone or tablet held upright.
-  - In a narrow window, what you use least folds away first, and stays within reach under **More** or an arrow.
+  - In a narrow window, what you use least folds away first, and stays within reach under **More** or an arrow. Buttons
+    are only as wide as their names need, so more of them stay in sight.
   - On a phone on its side, the tabs are in the bar.
 - **One bar at the bottom**: the main buttons, playback, the numbers about your maze and the record button share one
   row, so the maze gets more room.
@@ -89,7 +90,8 @@ What changed in each version of Amazeing, newest first.
     or an effect on the maze as you choose it, and can pick and draw meanwhile.
   - Tap or pull the grip at the top of the settings to make them taller. Pull them down, press **✕** or go back in your
     browser to close them.
-  - During a run, pause, back, step, reset and the speed take the place of the main buttons, so nothing moves.
+  - During a run, pause, back, step, reset and the speed take the place of the main buttons, so nothing moves. A tablet
+    shows them all side by side.
   - **View** is a page of the settings, beside those of the tab, and no longer a tab of its own.
   - Tablets held upright, and other windows of that width, have this layout too. The maze used to share the width with the
     settings there.
