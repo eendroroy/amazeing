@@ -1,11 +1,23 @@
 //! The settings panel: one at a time, showing the open tab's settings, the view's or the video's. It is docked beside
-//! the canvas, or lies over the canvas in a window too low or too narrow for that.
+//! the canvas, or lies over it: from the left in a window too low for that, from the bottom in one too narrow.
 
 use super::reasons::DisabledReason;
 use super::*;
+use eframe::egui::vec2;
 
-/// How much of the canvas's height an upright phone's settings cover while open.
-const SHEET_SHARE: f32 = 0.6;
+/// How much of the canvas's height an upright window's settings take: half open, with the whole maze in sight above them,
+/// and at their tallest.
+const HALF: f32 = 0.45;
+const FULL: f32 = 0.9;
+
+/// How far they must be pulled to go on that way when let go, in points.
+const PULL: f32 = 24.0;
+
+/// How tall the strip above their pages is, with the grip that is pulled, in points.
+const GRIP: f32 = 16.0;
+
+/// How wide their contents are at most, in points: a slider across a tablet would be hard to set.
+const SHEET_WIDTH: f32 = 520.0;
 
 /// How wide the settings over the canvas of a low window are, in points, and the most of its width they take.
 const SLIDE_WIDTH: f32 = 280.0;
@@ -24,6 +36,38 @@ pub(super) enum Page {
     View,
     /// The video's, while the recorder is on.
     Video,
+}
+
+/// An upright window's settings, which come up from the bottom.
+#[derive(Debug, Default)]
+pub(super) struct Sheet {
+    /// At their tallest, rather than half open.
+    pub(super) full: bool,
+    /// How much of the canvas's height they take while pulled, as a share.
+    held: Option<f32>,
+}
+
+impl Sheet {
+    fn stop(&self) -> f32 {
+        if self.full { FULL } else { HALF }
+    }
+
+    fn share(&self) -> f32 {
+        self.held.unwrap_or(self.stop())
+    }
+}
+
+/// Where settings let go at `share` of the canvas come to rest, from `from`: at the next stop the way they were pulled,
+/// 0 being closed, or back where they were after less than `pull`.
+fn rest(from: f32, share: f32, pull: f32) -> f32 {
+    let stops = [0.0, HALF, FULL];
+    if share > from + pull {
+        stops.into_iter().find(|stop| *stop >= share).unwrap_or(FULL)
+    } else if share < from - pull {
+        stops.into_iter().rev().find(|stop| *stop <= share).unwrap_or(0.0)
+    } else {
+        from
+    }
 }
 
 impl App {
@@ -96,7 +140,9 @@ impl App {
     pub(super) fn open_page(&mut self, page: Page) {
         self.style.page = page;
         if self.style.layout.compact() {
-            self.style.folded = false;
+            if std::mem::take(&mut self.style.folded) {
+                self.style.sheet = Sheet::default();
+            }
         } else {
             self.style.panel_open = true;
         }
@@ -219,61 +265,207 @@ impl App {
         }
     }
 
-    /// An upright phone's button for the tab's settings.
-    pub(super) fn settings_toggle(&mut self, ui: &mut egui::Ui) {
+    /// An upright window's button for the settings, showing its name or only its symbol.
+    pub(super) fn settings_toggle(&mut self, ui: &mut egui::Ui, named: bool) {
         let (locked, open) = (self.view_locked(), self.page_shown().is_some());
-        let shown = ui.add_enabled(!locked, egui::Button::new(text::settings()).selected(open));
+        let (scheme, name) = (&self.style.scheme, text::settings());
+        let shown = if named {
+            bars::bar_button(ui, scheme, name, open, !locked)
+        } else {
+            bars::bar_icon(ui, scheme, (look::Icon::Settings, name), open, !locked)
+        };
         let shown = shown.on_disabled_reason(text::locked_recording());
         if shown.on_hover_text(text::settings_hint()).clicked() {
             self.toggle_panel();
         }
     }
 
-    /// The panel over the canvas in `over`: along its left in a low window, over its lower part on an upright phone.
-    /// A click or tap on the rest of the maze closes it.
+    /// Whether the panel lies over the canvas in this frame: not in a video, nor in a picture of the maze.
+    fn lies_over(&self) -> bool {
+        let hidden = self.view_locked() || self.snapshot.clear > 0;
+        self.style.layout.compact() && self.page_shown().is_some() && !hidden
+    }
+
+    /// How much of the bottom of a canvas this tall an upright window's settings hide, in points. Taller than half open
+    /// they are there to be read, and the maze behind them stays as it was.
+    pub(super) fn covered(&self, height: f32) -> f32 {
+        if self.style.layout == Layout::Portrait && self.lies_over() {
+            (height * self.style.sheet.share().min(HALF)).round()
+        } else {
+            0.0
+        }
+    }
+
+    /// The panel over the canvas in `over`: along its left in a low window, up from its bottom in an upright one.
     pub(super) fn panel_over(&mut self, ctx: &egui::Context, over: egui::Rect) {
-        let hidden = self.view_locked() || self.snapshot.clear > 0 || !over.is_positive();
-        if hidden || !self.style.layout.compact() || self.page_shown().is_none() {
+        if !self.lies_over() || !over.is_positive() {
             return;
         }
-        let low = self.style.layout == Layout::Low;
+        if self.style.layout == Layout::Portrait {
+            self.sheet(ctx, over);
+            return;
+        }
         // The two parts never overlap: a click brings the one it lands on to the front.
-        let (rect, beside) = if low {
-            over.split_left_right_at_x(over.left() + SLIDE_WIDTH.min(over.width() * SLIDE_SHARE).round())
-        } else {
-            let (beside, rect) = over.split_top_bottom_at_y(over.bottom() - (over.height() * SHEET_SHARE).round());
-            (rect, beside)
-        };
+        let (rect, beside) =
+            over.split_left_right_at_x(over.left() + SLIDE_WIDTH.min(over.width() * SLIDE_SHARE).round());
         // Beside the slid-over panel the maze keeps its colours, to see a theme or an effect as it is picked.
-        let shade = if low { 0 } else { 60 };
-        let rest = egui::Area::new(egui::Id::unique("sheet veil"))
-            .order(egui::Order::Middle)
-            .fixed_pos(beside.min)
-            .show(ctx, |ui| {
-                let (_, response) = ui.allocate_exact_size(beside.size(), egui::Sense::click_and_drag());
-                ui.painter().rect_filled(beside, 0.0, egui::Color32::from_black_alpha(shade));
-                response
-            })
-            .inner;
-        if rest.clicked() || rest.drag_started() {
+        if pressed_beside(ctx, beside, 0) {
             self.close_panel();
         }
-        egui::Area::new(egui::Id::unique("sheet settings"))
-            .order(egui::Order::Middle)
-            .fixed_pos(rect.min)
-            .show(ctx, |ui| {
-                let fill = ctx.global_style().visuals.panel_fill;
-                let stroke = ctx.global_style().visuals.widgets.noninteractive.bg_stroke;
-                let frame = egui::Frame::NONE.fill(fill).stroke(stroke).inner_margin(8);
-                let inner = rect.size() - frame.total_margin().sum();
-                frame.show(ui, |ui| {
-                    ui.set_min_size(inner);
-                    ui.set_max_size(inner);
-                    egui::ScrollArea::vertical()
-                        .id_salt(self.style.page as u8)
-                        .auto_shrink(false)
-                        .show(ui, |ui| self.settings_page(ui));
+        area_over(ctx, rect, egui::Frame::NONE.inner_margin(8), |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt(self.style.page as u8)
+                .auto_shrink(false)
+                .show(ui, |ui| self.settings_page(ui));
+        });
+    }
+
+    /// An upright window's settings over the lower part of the canvas in `over`. Half open, the maze above them keeps its
+    /// colours and takes taps; at their tallest, it is dimmed and a tap on it closes them.
+    fn sheet(&mut self, ctx: &egui::Context, over: egui::Rect) {
+        let share = self.style.sheet.share();
+        let (beside, rect) = over.split_top_bottom_at_y(over.bottom() - (over.height() * share).round());
+        let shade = ((share - HALF) / (FULL - HALF)).max(0.0) * SHADE;
+        if shade > 0.0 && pressed_beside(ctx, beside, shade as u8) {
+            self.close_panel();
+        }
+        let frame = egui::Frame::NONE
+            .corner_radius(egui::CornerRadius {
+                nw: SHEET_ROUNDING,
+                ne: SHEET_ROUNDING,
+                ..egui::CornerRadius::ZERO
+            })
+            .inner_margin(egui::Margin::symmetric(8, 0));
+        area_over(ctx, rect, frame, |ui| {
+            // Pulled nearly shut there is less room than its head needs.
+            ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+            self.sheet_head(ui, over.height());
+            egui::ScrollArea::vertical()
+                .id_salt(self.style.page as u8)
+                .auto_shrink(false)
+                .show(ui, |ui| {
+                    let spare = (ui.available_width() - SHEET_WIDTH).max(0.0);
+                    ui.horizontal_top(|ui| {
+                        ui.add_space(spare / 2.0);
+                        ui.vertical(|ui| {
+                            ui.set_max_width(ui.available_width().min(SHEET_WIDTH));
+                            self.settings_page(ui);
+                        });
+                    });
                 });
+        });
+    }
+
+    /// The top of an upright window's settings: a grip to pull them by, the pages, and a button that closes them. The
+    /// canvas is `height` points tall.
+    fn sheet_head(&mut self, ui: &mut egui::Ui, height: f32) {
+        let row = look::segmented_height(ui);
+        let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), GRIP + row), egui::Sense::hover());
+        // All of the head can be pulled, also by its buttons; a tap beside them makes it taller or shorter.
+        let grip = ui.interact(head, ui.scope_id().with("grip"), egui::Sense::click_and_drag());
+        let name = if self.style.sheet.full {
+            text::sheet_shorter()
+        } else {
+            text::sheet_taller()
+        };
+        grip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+        let bar = egui::Rect::from_center_size(head.center_top() + vec2(0.0, GRIP / 2.0), vec2(36.0, 4.0));
+        ui.painter()
+            .rect_filled(bar, 2.0, ui.style().interact(&grip).fg_stroke.color.gamma_multiply(0.6));
+        let grip = grip.on_hover_cursor(egui::CursorIcon::ResizeVertical);
+
+        let pages = head.with_min_y(head.top() + GRIP);
+        let close = look::icon_button_size(ui).x;
+        let (names, close) = pages.split_left_right_at_x(pages.right() - close);
+        let centred = egui::Layout::left_to_right(egui::Align::Center);
+        let names = egui::UiBuilder::new()
+            .max_rect(names.with_max_x(names.right() - 6.0))
+            .layout(centred);
+        ui.scope_builder(names, |ui| self.page_row(ui));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(close).layout(centred), |ui| {
+            let button = look::icon_button(ui, look::Icon::Close, true);
+            button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text::close()));
+            if button.on_hover_text(text::close()).clicked() {
+                self.close_panel();
+            }
+        });
+
+        let sheet = &mut self.style.sheet;
+        if grip.clicked() {
+            sheet.full = !sheet.full;
+        }
+        if grip.dragged() {
+            let moved = grip.drag_delta().y / height;
+            sheet.held = Some((sheet.share() - moved).clamp(0.0, FULL));
+        } else if let Some(share) = sheet.held.take() {
+            match rest(sheet.stop(), share, PULL / height) {
+                0.0 => self.close_panel(),
+                stop => sheet.full = stop > HALF,
+            }
+        }
+    }
+
+    /// The pages of an upright window's settings, side by side: the tab's, the view's, and the video's while the recorder
+    /// is on.
+    fn page_row(&mut self, ui: &mut egui::Ui) {
+        let pages = [Page::Tab, Page::View, Page::Video];
+        let tab = text::tab_settings(self.tab.name());
+        let names = [tab.as_str(), text::tab_view(), text::video()];
+        let shown = if self.recorder.on { 3 } else { 2 };
+        let chosen = pages.iter().position(|page| *page == self.style.page).unwrap_or(0);
+        if let Some(index) = look::segmented(ui, &self.style.scheme, &names[..shown], chosen) {
+            self.open_page(pages[index]);
+        }
+    }
+}
+
+/// How dark the maze above an upright window's settings is at their tallest, of 255, and how round their corners are.
+const SHADE: f32 = 90.0;
+const SHEET_ROUNDING: u8 = 12;
+
+/// Covers the maze beside settings that lie over it, darkened by `shade`; true once it is pressed or dragged on.
+fn pressed_beside(ctx: &egui::Context, beside: egui::Rect, shade: u8) -> bool {
+    let rest = egui::Area::new(egui::Id::unique("sheet veil"))
+        .order(egui::Order::Middle)
+        .fixed_pos(beside.min)
+        .show(ctx, |ui| {
+            let (_, response) = ui.allocate_exact_size(beside.size(), egui::Sense::click_and_drag());
+            ui.painter().rect_filled(beside, 0.0, egui::Color32::from_black_alpha(shade));
+            response
+        })
+        .inner;
+    rest.clicked() || rest.drag_started()
+}
+
+/// Settings over the canvas in `rect`, in `frame`.
+fn area_over(ctx: &egui::Context, rect: egui::Rect, frame: egui::Frame, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Area::new(egui::Id::unique("sheet settings"))
+        .order(egui::Order::Middle)
+        .fixed_pos(rect.min)
+        // egui would keep last frame's size on the screen, and so move settings that just got shorter.
+        .constrain(false)
+        .show(ctx, |ui| {
+            let visuals = &ctx.global_style().visuals;
+            let frame = frame.fill(visuals.panel_fill).stroke(visuals.widgets.noninteractive.bg_stroke);
+            let inner = (rect.size() - frame.total_margin().sum()).max(egui::Vec2::ZERO);
+            frame.show(ui, |ui| {
+                ui.set_min_size(inner);
+                ui.set_max_size(inner);
+                add(ui);
             });
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_let_go_go_on_the_way_they_were_pulled() {
+        let at = |from, share| rest(from, share, 0.05);
+        assert_eq!([at(HALF, 0.48), at(HALF, 0.42), at(FULL, 0.88)], [HALF, HALF, FULL], "hardly moved");
+        assert_eq!([at(HALF, 0.55), at(HALF, FULL)], [FULL, FULL], "up");
+        assert_eq!([at(HALF, 0.35), at(HALF, 0.0), at(FULL, 0.3)], [0.0, 0.0, 0.0], "down past half");
+        assert_eq!([at(FULL, 0.8), at(FULL, 0.46)], [HALF, HALF], "down to half");
     }
 }

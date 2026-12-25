@@ -48,6 +48,8 @@ Printable sheets, with the QR code library, added 52 kB to the `.wasm`, 20 kB wi
 - Saving a maze, SVG, PNG, GIF or printable sheet downloads the file. A recorded video downloads too, as MP4 where the browser can
   make one and WebM otherwise; `Ctrl`/`Cmd`+`R` reloads the page there, so `R` stops a recording instead.
 - Presets, system file dialogs and mask paths are not available.
+- The browser's Back closes settings that lie over the maze. While they are open the page has one more entry in the
+  browser's history.
 - The theme you pick is kept in the browser's local storage; one that came with a [link](#links-to-a-maze) is not.
 - There are no background threads. Animated runs are worked out as they are shown, as on the desktop, but showing a
   solve at once and searching for all paths can pause the page on a large maze. A printable sheet is written a maze or a

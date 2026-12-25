@@ -109,6 +109,8 @@ pub(super) struct View {
     /// Room Fit leaves around the maze while the recorder is on, as a share of its shorter side,
     /// so a video of the maze keeps the same room. None fits the maze edge to edge.
     pub(super) margin: Option<f32>,
+    /// How much of the canvas something hides along its bottom, in points: a fitted maze keeps clear of it.
+    pub(super) covered: f32,
     pub(super) effects: EffectOptions,
     pub(super) light: Option<Light>,
     /// Drawn over the maze in this order, the last on top.

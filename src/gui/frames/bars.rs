@@ -39,8 +39,11 @@ pub(super) fn controls(
 }
 
 pub(super) fn overlap(controls: &[Control]) -> Option<String> {
-    let pair = controls.windows(2).find(|pair| pair[0].0.right() > pair[1].0.left() + 0.5)?;
-    Some(format!("{:?} runs into {:?}", pair[0], pair[1]))
+    controls.iter().enumerate().find_map(|(at, one)| {
+        let runs_into = |other: &&Control| one.0.shrink(0.25).intersects(other.0.shrink(0.25));
+        let other = controls[at + 1..].iter().find(runs_into)?;
+        Some(format!("{one:?} runs into {other:?}"))
+    })
 }
 
 /// Looks at the bar of windows of these widths and this height, on every tab.
@@ -91,11 +94,11 @@ fn look_at(touch: bool, language: &str, widths: std::ops::RangeInclusive<usize>,
 #[test]
 fn the_top_bar_is_one_row_that_fits_at_every_width() {
     let windows = [
-        (false, 700..=1600, 700.0),
-        (true, 700..=1600, 700.0),
+        (false, 840..=1600, 700.0),
+        (true, 840..=1600, 700.0),
         (true, 568..=908, 320.0),
-        (true, 340..=680, 800.0),
-        (false, 340..=680, 800.0),
+        (true, 340..=839, 900.0),
+        (false, 340..=839, 900.0),
     ];
     std::thread::scope(|scope| {
         for (language, _) in text::languages() {

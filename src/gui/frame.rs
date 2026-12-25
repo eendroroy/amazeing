@@ -9,7 +9,6 @@ impl App {
         self.follow_theme(ui.ctx());
         let screen = ui.max_rect();
         let layout = Layout::of(screen.size());
-        let narrow = layout == Layout::Portrait;
         self.note_touch(ui);
         look::dress(ui.ctx(), &self.style.scheme, self.style.touch);
         self.note_keyboard_focus(ui);
@@ -23,21 +22,18 @@ impl App {
         self.record(ui.ctx());
         self.advance_run(ui);
 
-        self.style.narrow = narrow;
         self.style.layout = layout;
         self.style.two_panels = layout == Layout::Desktop && screen.width() >= TWO_PANELS;
         self.settle_page(ui.ctx());
+        #[cfg(target_arch = "wasm32")]
+        self.note_back(ui.ctx());
         self.top_bar(ui);
-        if narrow {
-            // The tabs and the main buttons sit at the very bottom, under the thumb; the settings
-            // open over the maze.
-            egui::Panel::bottom("sheet").resizable(false).show(ui, |ui| self.sheet(ui));
-        }
         let bar = self.reserve_bottom_bar(ui);
         self.docked_panels(ui);
 
-        let view = self.canvas_view();
         let over = ui.available_rect_before_wrap();
+        let mut view = self.canvas_view();
+        view.covered = self.covered(over.height());
         let pointed = self.show_canvas(ui, &view);
         let later = self.bottom_bar(ui, bar);
         self.panel_over(ui.ctx(), over);
@@ -250,6 +246,7 @@ impl App {
             swipes: self.game.is_some() && self.style.layout.compact(),
             // The canvas keeps the video's margin only while the recorder is on.
             margin: self.recorder.on.then_some(self.recorder.settings.margin),
+            covered: 0.0,
             effects,
             light,
             // The snake and its food stand in for the start and goal on Snake; Mouse colours its own.

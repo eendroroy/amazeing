@@ -26,6 +26,7 @@ mod panel;
 mod phone;
 mod room;
 mod runs;
+mod sheet;
 
 /// A window of this size, in points.
 const SCREEN: (f32, f32) = (1200.0, 800.0);
@@ -84,14 +85,8 @@ impl Window_ {
         run(&self.ctx, input, |ui| app.frame(ui));
     }
 
-    /// Everything drawn in one quiet frame, with groups opened up.
-    fn shapes(&mut self, app: &mut App) -> Vec<egui::Shape> {
-        fn collect(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
-            match shape {
-                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
-                shape => out.push(shape.clone()),
-            }
-        }
+    /// Everything drawn in one quiet frame, with what clips it.
+    fn clipped_shapes(&mut self, app: &mut App) -> Vec<egui::epaint::ClippedShape> {
         self.time += 0.05;
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
@@ -100,8 +95,21 @@ impl Window_ {
         };
         let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
         output.textures_delta.clear();
+        output.shapes
+    }
+
+    /// Everything drawn in one quiet frame, with groups opened up.
+    fn shapes(&mut self, app: &mut App) -> Vec<egui::Shape> {
+        fn collect(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
+            match shape {
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
+                shape => out.push(shape.clone()),
+            }
+        }
         let mut shapes = vec![];
-        output.shapes.iter().for_each(|clipped| collect(&clipped.shape, &mut shapes));
+        self.clipped_shapes(app)
+            .iter()
+            .for_each(|clipped| collect(&clipped.shape, &mut shapes));
         shapes
     }
 
@@ -115,16 +123,8 @@ impl Window_ {
 
     /// Each piece of text drawn in a frame, where it is, and its clip rectangle.
     fn clipped_texts(&mut self, app: &mut App) -> Vec<(String, egui::Rect, egui::Rect)> {
-        self.time += 0.05;
-        let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
-            time: Some(self.time),
-            ..Default::default()
-        };
-        let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
-        output.textures_delta.clear();
         let mut texts = vec![];
-        for clipped in &output.shapes {
+        for clipped in &self.clipped_shapes(app) {
             if let egui::Shape::Text(text) = &clipped.shape {
                 let rect = text.visual_bounding_rect();
                 texts.push((text.galley.text().to_owned(), rect, clipped.clip_rect));

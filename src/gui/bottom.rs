@@ -1,5 +1,5 @@
-//! The bottom bar: the main buttons, playback, the status and the recorder on one line of one height; on a phone held
-//! upright, a row of playback over the status.
+//! The bottom bar: the main buttons, playback, the status and the recorder on one line of one height; in an upright
+//! window a dock instead: the status, the tabs, and a row with the buttons of the moment.
 
 use super::playback::Buttons;
 use super::*;
@@ -14,6 +14,9 @@ const STATUS_LEAST: (f32, f32) = (170.0, 120.0);
 
 /// The room between two parts of the bar, with a hairline in its middle, in points.
 const PART_GAP: f32 = 17.0;
+
+/// The gap between the parts of an upright window's last row, in points.
+const DOCK_GAP: f32 = 6.0;
 
 /// The gap between the buttons of a part, in points.
 pub(super) const BUTTON_GAP: f32 = 4.0;
@@ -75,11 +78,11 @@ impl Fold {
     }
 }
 
-/// The parts of the bar that wait for the canvas to say which cell the pointer is on.
+/// The parts of the bar that wait for the canvas to say which cell the pointer is on: the status, and the recorder with
+/// whether its buttons show their names.
 pub(super) struct Later {
     status: Rect,
-    /// The recorder's place, and whether its buttons show their names; none where it is in the playback row.
-    recorder: Option<(Rect, bool)>,
+    recorder: (Rect, bool),
 }
 
 /// Lays a part of the bar out in `rect`, centred from top to bottom.
@@ -90,15 +93,32 @@ fn part(ui: &mut egui::Ui, rect: Rect, layout: egui::Layout, add: impl FnOnce(&m
     });
 }
 
+/// The least room between the settings and the recorder in an upright window's last row, with the gaps beside them: for
+/// the main buttons and Reset.
+fn dock_least(ui: &egui::Ui) -> f32 {
+    MAINS_WIDTH + look::icon_button_size(ui).x + 3.0 * DOCK_GAP
+}
+
+/// Whether an upright window's tabs share the row of its main buttons.
+fn shares_row(ui: &egui::Ui, width: f32) -> bool {
+    let icon = look::icon_button_size(ui).x;
+    width >= ONE_ROW && width >= bars::tabs_width(ui) + DOCK_GAP + 2.0 * icon + dock_least(ui)
+}
+
 impl App {
     /// Keeps the bottom bar's room, before the side panel and the canvas so that it reaches the window's left edge.
     /// Its controls are made after them, so that the Tab key takes the tools, the side panel, the canvas, then the bar.
     pub(super) fn reserve_bottom_bar(&self, ui: &mut egui::Ui) -> Rect {
         let mut frame = egui::Frame::side_top_panel(ui.style());
+        (frame.inner_margin.top, frame.inner_margin.bottom) = (0, 0);
         let height = if self.style.layout == Layout::Portrait {
-            look::control_height(ui) + ROW_GAP + STATUS_ROW + BAR_MARGIN
+            let rows = if shares_row(ui, ui.available_width() - frame.total_margin().sum().x) {
+                1.0
+            } else {
+                2.0
+            };
+            STATUS_ROW + rows * (look::segmented_height(ui) + ROW_GAP)
         } else {
-            (frame.inner_margin.top, frame.inner_margin.bottom) = (0, 0);
             bars::bar_height(ui)
         };
         let mut bar = Rect::NOTHING;
@@ -113,16 +133,7 @@ impl App {
     /// Fills the bottom bar but for what [`Self::finish_bottom_bar`] adds.
     pub(super) fn bottom_bar(&mut self, ui: &mut egui::Ui, bar: Rect) -> Later {
         if self.style.layout == Layout::Portrait {
-            let row = look::control_height(ui);
-            let place = Rect::from_min_size(bar.min, vec2(bar.width(), row));
-            part(ui, place, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                self.recorder_controls(ui, true);
-                // A recording needs the room for Stop, Abort and the time.
-                let recording = self.recorder.is_recording();
-                self.playback(ui, if recording { Buttons::Pause } else { Buttons::All });
-            });
-            let status = Rect::from_min_size(place.left_bottom() + vec2(0.0, ROW_GAP), vec2(bar.width(), STATUS_ROW));
-            return Later { status, recorder: None };
+            return self.dock(ui, bar);
         }
         let line = self.line(ui, bar);
         if let Some(rect) = line.mains {
@@ -138,7 +149,7 @@ impl App {
         }
         Later {
             status: line.status,
-            recorder: Some((line.recorder, line.names)),
+            recorder: (line.recorder, line.names),
         }
     }
 
@@ -149,11 +160,63 @@ impl App {
         ui.scope_builder(egui::UiBuilder::new().max_rect(later.status), |ui| {
             self.status_row(ui, cell, stats, difficulty);
         });
-        if let Some((rect, names)) = later.recorder {
-            // From the right, so that the record button stays put as the others come and go.
-            part(ui, rect, egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                self.recorder_controls(ui, names);
-            });
+        // From the right, so that the record button stays put as the others come and go.
+        let (rect, names) = later.recorder;
+        part(ui, rect, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            self.recorder_controls(ui, names);
+        });
+    }
+
+    /// An upright window's bar: the status, the tabs, then a row with the settings at one end, the recorder at the other,
+    /// and between them what the moment needs: the main buttons, a run's playback, or Pause beside a recording's
+    /// buttons. Every row keeps its height, so the canvas never moves.
+    fn dock(&mut self, ui: &mut egui::Ui, bar: Rect) -> Later {
+        let height = look::segmented_height(ui);
+        let shared = shares_row(ui, bar.width());
+        let status = bar.with_max_y(bar.top() + STATUS_ROW);
+        let first = Rect::from_min_size(status.left_bottom(), vec2(bar.width(), height));
+        let (tabs, row) = if shared {
+            let (tabs, row) = first.split_left_right_at_x(first.left() + bars::tabs_width(ui));
+            (tabs, row.with_min_x(row.left() + DOCK_GAP))
+        } else {
+            (first, first.translate(vec2(0.0, height + ROW_GAP)))
+        };
+        part(ui, tabs, egui::Layout::left_to_right(egui::Align::Center), |ui| self.tab_row(ui));
+
+        let icon = look::icon_button_size(ui).x;
+        let named = bars::button_width(ui, text::settings());
+        let shows_name = row.width() >= named + icon + dock_least(ui);
+        let width = if shows_name { named } else { icon };
+        let (settings, rest) = row.split_left_right_at_x(row.left() + width);
+        part(ui, settings, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            self.settings_toggle(ui, shows_name);
+        });
+
+        // A recording needs the room for Stop, Abort and the time.
+        let busy = self.recorder.is_busy();
+        let names = rest.width() - 2.0 * DOCK_GAP - icon >= self.recorder_width(ui, true);
+        let recorder = rest.with_min_x(rest.right() - self.recorder_width(ui, names));
+        let middle = Rect::from_x_y_ranges(rest.left() + DOCK_GAP..=recorder.left() - DOCK_GAP, rest.y_range());
+        let buttons = match (busy, self.run_going()) {
+            (true, _) => Buttons::Pause,
+            (_, true) => Buttons::All,
+            _ => Buttons::Reset,
+        };
+        let playback = if buttons == Buttons::Reset {
+            // Reset stays beside the main buttons, for the traces of the last run.
+            let (mains, reset) = middle.split_left_right_at_x(middle.right() - icon);
+            let mains = mains.with_max_x(mains.right() - DOCK_GAP);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(mains), |ui| self.tab_actions(ui, height));
+            reset
+        } else {
+            middle
+        };
+        part(ui, playback, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            self.playback(ui, buttons);
+        });
+        Later {
+            status,
+            recorder: (recorder, names),
         }
     }
 

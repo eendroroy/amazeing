@@ -591,7 +591,9 @@ impl App {
             let locked = self.view_locked().then(text::locked_recording);
             let names = [text::mouse_as_maze(), text::mouse_as_text()];
             let chosen = usize::from(self.mouse.text);
-            if let Some(index) = look::segmented_or(ui, &self.style.scheme, &names, chosen, &[locked; 2]) {
+            if let Some(index) =
+                look::segmented_or(ui, &self.style.scheme, &names, chosen, &[locked; 2], look::SEGMENT_WIDTH)
+            {
                 msgs.push(MouseMsg::Text(index == 1));
             }
             ui.add_space(6.0);

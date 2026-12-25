@@ -57,7 +57,7 @@ fn draw(app: &mut App) {
         egui::__run_test_ui(|ui| {
             app.top_bar(ui);
             app.tool_strip(ui, f32::INFINITY);
-            app.sheet(ui);
+            app.tab_actions(ui, 40.0);
             app.windows(ui.ctx());
             app.settings_page(ui);
             app.playback(ui, playback::Buttons::All);
@@ -437,6 +437,7 @@ fn a_race_starts_draws_and_closes_with_its_maze() {
         locked: false,
         swipes: false,
         margin: None,
+        covered: 0.0,
         effects: app.style.effects.options(app.style.effect_strength),
         light: None,
         pins: app.session.as_ref().map(Session::pins).unwrap_or_default(),
@@ -485,6 +486,7 @@ fn an_overlay_replaces_the_lanes_once_a_race_ends_and_follows_its_solver() {
         locked: false,
         swipes: false,
         margin: None,
+        covered: 0.0,
         effects: app.style.effects.options(app.style.effect_strength),
         light: None,
         pins: app.session.as_ref().map(Session::pins).unwrap_or_default(),

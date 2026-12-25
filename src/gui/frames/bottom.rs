@@ -1,4 +1,5 @@
-//! The bottom bar: one line that fits at every width whatever goes on, and the list its status opens.
+//! The bottom bar: one line, or an upright window's rows, that fit at every width whatever goes on, and the list its
+//! status opens.
 
 use super::access::focused;
 use super::bars::{Control, controls, overlap};
@@ -111,9 +112,42 @@ fn at(controls: &[Control], name: &str) -> egui::Rect {
     control.unwrap_or_else(|| panic!("no {name} in {controls:?}")).0
 }
 
+/// The middle of each of the bar's rows, below its top.
+fn rows(size: (f32, f32, bool), height: f32, upright: bool, place: &str) -> Vec<f32> {
+    if !upright {
+        assert_eq!(height, if size.2 { 46.0 } else { 40.0 }, "{place}");
+        return vec![height / 2.0];
+    }
+    // A line, the status, the tabs and the buttons, the last two in one row where all of them fit.
+    let row = if size.2 { 42.0 } else { 30.0 };
+    let one = height < 24.0 + 2.0 * row;
+    assert!(size.0 >= 600.0 || !one, "{place}");
+    let first = 25.0 + row / 2.0;
+    let rows = if one { vec![13.0, first] } else { vec![13.0, first, first + row + 2.0] };
+    assert_eq!(height, 24.0 + (rows.len() - 1) as f32 * (row + 2.0), "{place}");
+    rows
+}
+
+/// Where an upright window's bar has the settings and the recorder: at the ends of its last row, with the tabs beside or
+/// above them.
+fn ends(bar: &[Control], size: (f32, f32, bool), top: f32, rows: usize, place: &str) -> [egui::Rect; 2] {
+    let [settings, record] = [text::settings(), text::record()].map(|name| at(bar, name));
+    assert!(settings.top() > top + 24.0 && record.right() >= size.0 - 8.5, "{place}: {settings:?}, {record:?}");
+    for tab in Tab::ALL {
+        // Solve is also the name of a main button.
+        let tabs = bar.iter().filter(|(_, own)| own == tab.name());
+        let beside = |rect: egui::Rect| rows == 2 && rect.right() < settings.left();
+        let above = |rect: egui::Rect| rows == 3 && rect.bottom() < settings.top();
+        let placed = tabs.filter(|(rect, _)| beside(*rect) || above(*rect)).count();
+        assert_eq!(placed, 1, "{place}: {}", tab.name());
+    }
+    [settings, record]
+}
+
 /// Looks at the bar on every tab in every state, and that it leaves the canvas alone.
 fn look_at(size: (f32, f32, bool), language: &str) {
     let mut kept = None;
+    let mut ends_kept = None;
     let mut window = opened(size);
     for (tab, state) in Tab::ALL.into_iter().flat_map(|tab| STATES.map(|state| (tab, state))) {
         if tab != Tab::Solve && matches!(state, State::Done | State::Racing | State::Playing) {
@@ -125,7 +159,8 @@ fn look_at(size: (f32, f32, bool), language: &str) {
         // A race draws in the same place, and Mouse has a maze of its own.
         assert_eq!(*kept.get_or_insert(canvas), canvas, "{place}");
         let height = size.1 - canvas.bottom();
-        assert_eq!(height, if size.2 { 46.0 } else { 40.0 }, "{place}");
+        let upright = app.style.layout == Layout::Portrait;
+        let rows = rows(size, height, upright, &place);
 
         let update = window.spoken(&mut app);
         let bar = controls(&window.ctx, &update, canvas.bottom()..);
@@ -133,15 +168,26 @@ fn look_at(size: (f32, f32, bool), language: &str) {
             assert!(!name.is_empty(), "{place}: a control at {rect:?} has no name");
             let inside = rect.left() >= 7.5 && rect.right() <= size.0 - 7.5;
             assert!(inside && rect.top() >= canvas.bottom() && rect.bottom() <= size.1, "{place}: {name} at {rect:?}");
-            assert!((rect.center().y - (canvas.bottom() + height / 2.0)).abs() < 0.6, "{place}: {name} at {rect:?}");
+            let in_row = |middle: &f32| (rect.center().y - (canvas.bottom() + middle)).abs() < 0.6;
+            assert!(rows.iter().any(in_row), "{place}: {name} at {rect:?}");
         }
         assert_eq!(overlap(&bar), None, "{place}");
+        if upright {
+            let fixed = ends(&bar, size, canvas.bottom(), rows.len(), &place);
+            assert_eq!(*ends_kept.get_or_insert(fixed), fixed, "{place}");
+        }
 
-        // What a run needs is there while it runs, and what starts one before it does. Both show from 840 wide.
+        // What a run needs is there while it runs, and what starts one before it does. Both show from 840 wide, and
+        // an upright window that records has room for Pause alone.
         let going = app.run_going();
         let shows = |name: &str| bar.iter().any(|(_, own)| own == name);
-        let both = size.0 >= 840.0;
-        if going || both {
+        let both = !upright && size.0 >= 840.0;
+        let recording = matches!(state, State::Recording | State::LeadIn);
+        assert!(!going || shows(text::pause()) || shows(text::resume()), "{place}: no Pause");
+        if recording {
+            assert!(shows(text::recording_stop()) && shows(text::recording_abort()), "{place}");
+        }
+        if (going && !(upright && recording)) || both {
             assert!(shows(text::pause()) || shows(text::resume()), "{place}: no Pause");
             assert!(shows(text::reset()), "{place}: no Reset");
             assert!(shows(text::back()) && shows(text::step()) || state == State::Racing, "{place}: no steps");
@@ -150,7 +196,6 @@ fn look_at(size: (f32, f32, bool), language: &str) {
                 .filter(|(_, own)| own == text::speed_hint())
                 .map(|(rect, _)| rect.width())
                 .collect();
-            let recording = matches!(state, State::Recording | State::LeadIn);
             assert!(recording || !speeds.is_empty(), "{place}: no speed");
             // With room to spare, the slider is at its longest, with its value.
             assert!(size.0 < 1100.0 || (speeds.len() == 2 && speeds[0] >= 100.0), "{place}: {speeds:?}");
@@ -162,7 +207,7 @@ fn look_at(size: (f32, f32, bool), language: &str) {
                 (Tab::Solve, _) => text::solve(),
                 (Tab::Snake | Tab::Mouse, _) => text::snake_start(),
             };
-            assert!(shows(starts), "{place}: no {starts}");
+            assert!(shows(starts) && shows(text::reset()), "{place}: no {starts}");
         }
 
         // The status has room for the size at least, and nothing written in the bar runs into anything else.
@@ -176,10 +221,13 @@ fn look_at(size: (f32, f32, bool), language: &str) {
             let whole = clip.expand(0.5).contains_rect(*rect);
             assert!(whole && rect.left() >= 7.5 && rect.right() <= size.0 - 7.5, "{place}: '{text}' at {rect:?}");
             let crosses = rect.left() < status.right() && rect.right() > status.left();
+            let crosses = crosses && (!upright || rect.center().y < status.bottom());
             assert!(!crosses || status.expand(0.5).contains_rect(*rect), "{place}: '{text}' leaves the status");
         }
-        for pair in texts.windows(2) {
-            assert!(pair[0].1.right() <= pair[1].1.left() + 0.5, "{place}: {pair:?}");
+        for (at, first) in texts.iter().enumerate() {
+            let runs_into =
+                |other: &&(String, egui::Rect, egui::Rect)| first.1.shrink(0.5).intersects(other.1.shrink(0.5));
+            assert_eq!(texts[at + 1..].iter().find(runs_into), None, "{place}: {first:?}");
         }
         if app.recorder.is_recording() {
             app.abort_recording();
@@ -187,13 +235,13 @@ fn look_at(size: (f32, f32, bool), language: &str) {
     }
 }
 
-/// Looks at the bar in windows from `first` to `last` points wide, each language at widths of its own besides 840, side
+/// Looks at the bar in windows from `first` to `last` points wide, each language at widths of its own besides both, side
 /// by side.
 fn look_through(first: usize, last: usize, height: f32, touch: bool) {
     std::thread::scope(|scope| {
         for (nth, (language, _)) in text::languages().into_iter().enumerate() {
             for part in 0..2 {
-                let widths = (first + 18 * nth..=last).step_by(72).chain([840, first]);
+                let widths = (first + 18 * nth..=last).step_by(72).chain([last, first]);
                 let widths = widths.skip(part).step_by(2);
                 scope.spawn(move || widths.for_each(|width| look_at((width as f32, height, touch), language)));
             }
@@ -203,17 +251,27 @@ fn look_through(first: usize, last: usize, height: f32, touch: bool) {
 
 #[test]
 fn the_bottom_bar_is_one_line_with_a_mouse_whatever_goes_on() {
-    look_through(700, 1540, 800.0, false);
+    look_through(840, 1540, 800.0, false);
 }
 
 #[test]
 fn the_bottom_bar_is_one_line_for_fingers_whatever_goes_on() {
-    look_through(700, 1540, 800.0, true);
+    look_through(840, 1540, 800.0, true);
 }
 
 #[test]
 fn the_bottom_bar_is_one_line_on_a_phone_on_its_side_whatever_goes_on() {
     look_through(568, 988, 320.0, true);
+}
+
+#[test]
+fn an_upright_windows_bar_keeps_its_rows_for_fingers_whatever_goes_on() {
+    look_through(360, 839, 900.0, true);
+}
+
+#[test]
+fn an_upright_windows_bar_keeps_its_rows_with_a_mouse_whatever_goes_on() {
+    look_through(360, 839, 900.0, false);
 }
 
 /// An app with a solved route and all there is to say about it, the messages gone.
@@ -492,7 +550,7 @@ fn hints_speak_of_taps_wherever_there_is_touch() {
         let (mut window, mut app) = staged(Tab::Build, State::Idle, size, "English");
         app.tool = Tool::Goal;
         window.settle(&mut app, 2);
-        assert_eq!(app.style.layout == Layout::Portrait, size.0 < 700.0);
+        assert_eq!(app.style.layout == Layout::Portrait, size.0 < 840.0);
         let shown = status(&mut window, &mut app);
         assert_eq!((shown.contains("Tap"), shown.contains("Click")), (tap, !tap), "{size:?}: {shown}");
         go(&mut app, Tab::Snake);

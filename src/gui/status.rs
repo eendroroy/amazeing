@@ -253,12 +253,7 @@ impl App {
     fn status_button(&self, ui: &egui::Ui, rect: egui::Rect) -> egui::Response {
         let on = !self.frame_held();
         let sense = if on { egui::Sense::click() } else { egui::Sense::hover() };
-        // An upright phone's row is lower than a finger needs, so a tap may land in the gaps above and below it.
-        let short = (super::look::control_height(ui) - rect.height()).max(0.0);
-        let mut place = rect;
-        place.min.y -= short.min(super::ROW_GAP);
-        place.max.y += (short - super::ROW_GAP).max(0.0);
-        let button = ui.interact(place, egui::Id::unique("status"), sense);
+        let button = ui.interact(rect, egui::Id::unique("status"), sense);
         let open = list_open(ui.ctx());
         button.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, on, open, text::status_all()));
         if on && (button.hovered() || open) {

@@ -58,7 +58,7 @@ What changed in each version of Amazeing, newest first.
   The files are smaller and look the same.
 - **One bar at the top**: the menus, the tabs, the tools, **View** and **Fit** share one row, so the maze gets more room.
   - A dot after the maze's name means it has changes you have not saved.
-  - Shortcuts and languages are under **More**, the three dots at the right, or under **Menu** on a phone held upright.
+  - Shortcuts and languages are under **More**, the three dots at the right, or under **Menu** on a phone or tablet held upright.
   - In a narrow window, what you use least folds away first, and stays within reach under **More** or an arrow.
   - On a phone on its side, the tabs are in the bar.
 - **One bar at the bottom**: the main buttons, playback, the numbers about your maze and the record button share one
@@ -76,8 +76,18 @@ What changed in each version of Amazeing, newest first.
   - On a phone on its side, and in a low window, the settings start closed and slide over the maze. Click the maze
     beside them to close them. The maze has about three quarters of the screen, up from a little over half.
   - The settings for videos are in the panel too, all in view at once. A button beside the record button, such as
-    `1080p · 9:16`, opens them.
+    `1080p · 9:16`, opens them. On a phone or tablet held upright they are a page of the settings.
   - **PNG of the view** leaves out settings that lie over the maze.
+- **Phones and tablets held upright**: the maze has about four fifths of a phone's screen, and everything you press is at
+  the bottom, within reach of your thumb.
+  - **Settings** comes up over the lower part of the screen, and the whole maze stays in sight above it. You see a theme
+    or an effect on the maze as you choose it, and can pick and draw meanwhile.
+  - Tap or pull the grip at the top of the settings to make them taller. Pull them down, press **✕** or go back in your
+    browser to close them.
+  - During a run, pause, back, step, reset and the speed take the place of the main buttons, so nothing moves.
+  - **View** is a page of the settings, beside those of the tab, and no longer a tab of its own.
+  - Tablets held upright, and other windows of that width, have this layout too. The maze used to share the width with the
+    settings there.
 - **Fill the canvas with the settings closed**: press `F` on Build, or the small arrow after **Fit** and then **Fill the
   canvas**. The maze gets the shape of the space it has, so no empty bands are left beside it.
   - A maze you made becomes a new one at once. Before, **Fill** left a blank grid, and you had to press **Generate**.
@@ -89,7 +99,6 @@ What changed in each version of Amazeing, newest first.
     **Erase** used to be cut off there.
   - Buttons, boxes and sliders beside the maze are a little taller, and the maze keeps its size.
   - The blank grid at start fills the space again when you resize the window or close the settings, until you touch it.
-  - On a phone, **Settings** looks like a button.
   - Buttons, boxes and sliders are larger on any touch screen, tablets included. A narrow window used with a mouse keeps
     the smaller ones.
   - Hints on a tablet speak of taps, not clicks.

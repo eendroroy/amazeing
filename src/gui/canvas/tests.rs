@@ -134,6 +134,7 @@ fn view() -> View {
         locked: false,
         swipes: false,
         margin: None,
+        covered: 0.0,
         perimeter: false,
         seam_marks: true,
         thin_walls: true,

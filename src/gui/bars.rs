@@ -71,7 +71,7 @@ enum Item {
 /// The bar's parts at the left end, where they stay put from tab to tab, and those at the right.
 fn items(fold: Fold, upright: bool) -> (Vec<Item>, Vec<Item>) {
     let shown = |item: &Item| match item {
-        // An upright window has a button for them in its sheet.
+        // An upright window has a button for them in its dock.
         Item::Panel => !upright,
         Item::File | Item::Edit => !upright && fold < Fold::Menus,
         Item::Menu => upright || (Fold::Menus..Fold::Tabs).contains(&fold),
@@ -79,7 +79,7 @@ fn items(fold: Fold, upright: bool) -> (Vec<Item>, Vec<Item>) {
         Item::Code => !upright && fold < Fold::Code,
         Item::Fit => fold < Fold::Fit,
         Item::View => !upright && fold < Fold::View,
-        // An upright window has the tabs, and View as one of them, in its sheet, and one menu for the rest.
+        // An upright window has the tabs in its dock, View in its settings, and one menu for the rest.
         Item::Tabs | Item::More => !upright,
         Item::Tools => true,
     };
@@ -109,7 +109,7 @@ const BUTTON_WIDTH: f32 = 24.0;
 type Tools = Vec<(Tool, &'static str, egui::Key)>;
 
 /// How wide a button with `name` is.
-fn button_width(ui: &egui::Ui, name: &str) -> f32 {
+pub(super) fn button_width(ui: &egui::Ui, name: &str) -> f32 {
     let spacing = ui.spacing();
     let sides = 2.0 * (spacing.button_padding.x + spacing.icon_spacing);
     (look::text_width(ui, name) + sides).max(BUTTON_WIDTH)
@@ -124,6 +124,11 @@ fn tool_width(ui: &egui::Ui, name: &str) -> f32 {
 /// How wide a group is whose buttons are this wide.
 fn group_width(buttons: &[f32]) -> f32 {
     buttons.iter().sum::<f32>() + GROUP_GAP * buttons.len().saturating_sub(1) as f32 + GROUP_FRAME
+}
+
+/// How wide the tabs are side by side.
+pub(super) fn tabs_width(ui: &egui::Ui) -> f32 {
+    group_width(&Tab::ALL.map(|tab| look::text_width(ui, tab.name()) + 2.0 * (TAB_PADDING + 2.0)))
 }
 
 fn widest(widths: impl Iterator<Item = f32>) -> f32 {
@@ -143,7 +148,7 @@ pub(super) fn bar_button(
 }
 
 /// Like [`bar_button`], showing `icon`; `name` is what a screen reader hears.
-fn bar_icon(
+pub(super) fn bar_icon(
     ui: &mut egui::Ui,
     scheme: &ColorScheme,
     (icon, name): (look::Icon, &str),
@@ -232,10 +237,7 @@ impl App {
             Item::Edit => button_width(ui, text::menu_edit()),
             Item::Menu => or_icon(text::menu()),
             Item::Name => NAME_ROOM.0,
-            Item::Tabs if fold < Fold::Tabs => {
-                let names = Tab::ALL.map(|tab| look::text_width(ui, tab.name()) + 2.0 * (TAB_PADDING + 2.0));
-                group_width(&names)
-            }
+            Item::Tabs if fold < Fold::Tabs => tabs_width(ui),
             // Room on both sides of the name for the arrow after it.
             Item::Tabs => widest(Tab::ALL.iter().map(|tab| look::text_width(ui, tab.name()))) + 44.0,
             Item::Tools => widest(Tab::ALL.iter().map(|tab| self.strip_width(ui, *tab, fold))),
@@ -274,7 +276,7 @@ impl App {
                 menu_from(&button, |ui| self.one_menu(ui, fold));
             }
             Item::Name => self.bar_name(ui),
-            Item::Tabs if fold < Fold::Tabs => self.tab_row(ui, false),
+            Item::Tabs if fold < Fold::Tabs => self.tab_row(ui),
             Item::Tabs => self.tab_button(ui, rect.width()),
             Item::Tools => self.tool_strip(ui, rect.width()),
             Item::Code => self.code_button(ui),
@@ -479,27 +481,19 @@ impl App {
         }
     }
 
-    /// The tabs, and with `view` one more for the view settings.
-    pub(super) fn tab_row(&mut self, ui: &mut egui::Ui, view: bool) {
+    /// The tabs, all the way across an upright window.
+    pub(super) fn tab_row(&mut self, ui: &mut egui::Ui) {
         self.keep_tab_open();
-        let mut names = Tab::ALL.map(Tab::name).to_vec();
-        if view {
-            names.push(text::tab_view());
-        }
-        let chosen = match Tab::ALL.iter().position(|tab| *tab == self.tab) {
-            _ if view && self.view_shown() => Tab::ALL.len(),
-            at => at.unwrap_or(0),
+        let names = Tab::ALL.map(Tab::name);
+        let chosen = Tab::ALL.iter().position(|tab| *tab == self.tab).unwrap_or(0);
+        let most = if self.style.layout == Layout::Portrait {
+            f32::INFINITY
+        } else {
+            look::SEGMENT_WIDTH
         };
-        let Some(index) = look::segmented_or(ui, &self.style.scheme, &names, chosen, &self.tab_refusals()) else {
-            return;
-        };
-        if let Some(tab) = Tab::ALL.get(index) {
-            self.choose_tab(*tab);
-            return;
-        }
-        // Nothing opens over the maze while it is recorded.
-        if !self.view_locked() {
-            self.open_page(Page::View);
+        let refusals = self.tab_refusals();
+        if let Some(index) = look::segmented_or(ui, &self.style.scheme, &names, chosen, &refusals, most) {
+            self.choose_tab(Tab::ALL[index]);
         }
     }
 

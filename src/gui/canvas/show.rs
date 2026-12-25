@@ -42,9 +42,10 @@ impl Canvas {
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let described = self.describe(&options.pins);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &described));
-        let fitted = self.lay_out(area, options.margin);
+        let in_sight = area.with_max_y((area.bottom() - options.covered).max(area.top() + 1.0));
+        let fitted = self.lay_out(in_sight, options.margin);
 
-        let (touching, swiped) = self.navigate(ui, &response, area, fitted, options);
+        let (touching, swiped) = self.navigate(ui, &response, in_sight, fitted, options);
         self.density = ui.ctx().pixels_per_point();
         self.detail = Some(Detail::of(self.cell_size * self.view.scale * self.density, self.detail));
         let pointer = response.hover_pos();

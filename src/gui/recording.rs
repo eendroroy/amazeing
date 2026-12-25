@@ -5,7 +5,7 @@ use super::pages::Page;
 use super::reasons::DisabledReason;
 use super::recorder::{self, Area, Phase, Quality, Resolution, Shape, sink};
 use super::text::{self, Digits};
-use super::{App, Session, effects, lighting};
+use super::{App, Layout, Session, effects, lighting};
 use eframe::egui::{self, Rect};
 
 impl App {
@@ -240,8 +240,8 @@ impl App {
         });
         if button.clicked() {
             self.recorder.on = !self.recorder.on;
-            // Beside the maze its settings show at once; over it they wait for the chip.
-            if self.recorder.on && !self.style.layout.compact() {
+            // Its settings show at once, but wait for the chip where they would lie over the maze's middle.
+            if self.recorder.on && self.style.layout != Layout::Low {
                 self.open_page(Page::Video);
             }
         }
@@ -272,9 +272,10 @@ impl App {
         }
     }
 
-    /// The name of the button for the video's settings, while it shows.
+    /// The name of the button for the video's settings, while it shows. An upright window has a tab for them in its
+    /// settings instead.
     fn video_chip(&self) -> Option<String> {
-        let shown = self.recorder.on && !self.recorder.is_busy();
+        let shown = self.recorder.on && !self.recorder.is_busy() && self.style.layout != Layout::Portrait;
         let settings = &self.recorder.settings;
         shown.then(|| format!("{} · {}", settings.resolution.label(), settings.shape.label()))
     }
@@ -417,8 +418,11 @@ impl App {
         let busy = self.recorder.is_busy();
         let before = self.recorder.settings;
         let area = self.record_area().size() * ui.ctx().pixels_per_point();
-        self.video_title(ui);
-        ui.separator();
+        // An upright window's settings name their page, and have a button to close them.
+        if self.style.layout != Layout::Portrait {
+            self.video_title(ui);
+            ui.separator();
+        }
         ui.add_enabled_ui(!busy, |ui| {
             let settings = &mut self.recorder.settings;
             ui.spacing_mut().item_spacing.y = 2.0;

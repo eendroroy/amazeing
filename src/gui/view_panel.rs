@@ -1,5 +1,5 @@
 //! The view settings: theme, walls, heatmap and effects. They sit in a panel beside the canvas on a
-//! wide screen, and in the sheet's View tab on a narrow one.
+//! wide screen, and on a page of the settings on a narrower one.
 
 use super::canvas::color;
 use super::look::heading;

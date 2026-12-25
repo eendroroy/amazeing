@@ -20,7 +20,7 @@ fn the_view_settings_change_what_the_menu_did() {
 }
 
 #[test]
-fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
+fn a_phone_shows_the_view_settings_over_the_maze() {
     let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 3);
@@ -31,26 +31,33 @@ fn a_phone_shows_the_view_settings_as_a_tab_of_the_sheet() {
     window.settle(&mut app, 3);
     assert!(app.view_shown() && !app.style.view_open, "the wide panel's choice is left alone");
     assert!(app.snapshot.area.width() >= 374.0);
-    // The sheet grows to its scrolling limit, and the maze keeps the rest.
-    assert!(app.snapshot.area.height() >= 0.3 * 812.0, "{:?}", app.snapshot.area);
 
     window.press(&mut app, egui::Key::B, egui::Modifiers::NONE);
     assert!(app.page_shown().is_none());
 }
 
 #[test]
-fn a_phones_tabs_leave_room_for_the_settings_button() {
+fn a_phones_tabs_fill_a_row_of_their_own() {
     for width in [360.0, 375.0, 430.0] {
         let mut window = Window_::touched(width, 812.0);
         let mut app = solved(UnitShape::Square);
         window.settle(&mut app, 3);
         let texts = window.texts(&mut app);
-        let names = ["Build", "Solve", "Snake", "Mouse", "View", "Settings"];
+        // The main button Solve is below its tab.
+        let names = ["Build", "Solve", "Snake", "Mouse"];
         let spots = names.map(|name| texts.iter().find(|(text, ..)| text == name).expect(name).1);
         for (at, pair) in spots.windows(2).enumerate() {
             assert!(pair[0].right() < pair[1].left(), "{} runs into {} at {width}", names[at], names[at + 1]);
+            assert!(
+                (pair[0].center().y - pair[1].center().y).abs() < 2.0,
+                "{} and {} at {width}",
+                names[at],
+                names[at + 1]
+            );
         }
-        assert!(spots[5].right() < width);
+        let middles = spots.map(|spot| spot.center().x);
+        assert!(middles[0] < width / 4.0 && middles[3] > width * 0.75, "{middles:?} at {width}");
+        assert!(!texts.iter().any(|(text, ..)| text == "View"), "the view is among the settings");
     }
 }
 
@@ -70,7 +77,7 @@ fn a_phone_gives_the_maze_most_of_the_screen_and_opens_the_settings_over_it() {
 }
 
 #[test]
-fn a_phones_video_settings_open_over_the_maze_from_the_chip() {
+fn a_phones_video_settings_open_over_the_maze() {
     let mut window = Window_::touched(375.0, 812.0);
     let mut app = solved(UnitShape::Square);
     window.settle(&mut app, 3);

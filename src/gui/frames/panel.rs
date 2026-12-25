@@ -179,6 +179,7 @@ fn a_low_window_slides_the_settings_over_the_maze() {
 
 #[test]
 fn settings_over_the_maze_work_again_after_a_click_beside_them_closed_them() {
+    // Half open on an upright window they leave the maze to be worked with, so only the full height closes this way.
     for (size, beside) in [((844.0, 390.0, true), (700.0, 200.0)), ((390.0, 844.0, true), (195.0, 100.0))] {
         let mut window = opened(size);
         let mut app = solved(UnitShape::Square);
@@ -186,6 +187,8 @@ fn settings_over_the_maze_work_again_after_a_click_beside_them_closed_them() {
         app.style.themes_open = false;
         for _ in 0..2 {
             press(&mut window, &mut app, egui::Key::V);
+            app.style.sheet.full = true;
+            window.settle(&mut app, 4);
             let (before, over) = (app.style.effects_mode, egui::Id::unique("sheet settings"));
             let texts = window.texts(&mut app);
             let sheet = window.ctx.memory(|memory| memory.area_rect(over)).unwrap();
@@ -235,31 +238,42 @@ fn every_page_opens_from_the_controls_of_every_window() {
             click(&mut window, &mut app, "Settings");
             assert_eq!(app.page_shown(), None, "{place}");
         }
-        // The view has a button or, on an upright phone, a tab; the lowest windows have it under More.
-        if find(&mut window, &mut app, "View").is_some() {
-            click(&mut window, &mut app, "View");
-        } else {
-            click(&mut window, &mut app, "More");
+        // The view has a button, or its place in the menu: under More in the lowest windows.
+        let ways = ["View", "More", "Menu"];
+        let way = ways.into_iter().find(|way| find(&mut window, &mut app, way).is_some());
+        let way = way.unwrap_or_else(|| panic!("{place}: no way to the view"));
+        click(&mut window, &mut app, way);
+        if way != "View" {
             click(&mut window, &mut app, "View settings");
         }
         assert!(app.view_shown() && shows(&mut window, &mut app, "Theme"), "{place}");
-        // The record button arms the recorder; its settings open at once beside the maze, or from the chip.
+        // The record button arms the recorder; its settings open at once, or from the chip where they would hide
+        // much of the maze.
         app.close_over();
         window.settle(&mut app, 2);
         click(&mut window, &mut app, "Record");
         assert!(app.recorder.on, "{place}");
-        let settings = &app.recorder.settings;
-        let chip = format!("{} · {}", settings.resolution.label(), settings.shape.label());
         let after = if app.style.layout.compact() { None } else { Some(Page::Tab) };
-        if after.is_some() {
+        if app.style.layout == Layout::Portrait {
             assert_eq!(app.page_shown(), Some(Page::Video), "{place}");
+            click(&mut window, &mut app, "View");
+            assert_eq!(app.page_shown(), Some(Page::View), "{place}");
+            click(&mut window, &mut app, "Video");
+            assert_eq!(app.page_shown(), Some(Page::Video), "{place}");
+            click(&mut window, &mut app, "Close");
+        } else {
+            let settings = &app.recorder.settings;
+            let chip = format!("{} · {}", settings.resolution.label(), settings.shape.label());
+            if after.is_some() {
+                assert_eq!(app.page_shown(), Some(Page::Video), "{place}");
+                click(&mut window, &mut app, "Done");
+            }
+            assert_eq!(app.page_shown(), after, "{place}: nothing opens over a low window's maze unasked");
+            click(&mut window, &mut app, &chip);
+            assert_eq!(app.page_shown(), Some(Page::Video), "{place}");
+            assert!(shows(&mut window, &mut app, "Video"), "{place}");
             click(&mut window, &mut app, "Done");
         }
-        assert_eq!(app.page_shown(), after, "{place}: nothing opens over the maze unasked");
-        click(&mut window, &mut app, &chip);
-        assert_eq!(app.page_shown(), Some(Page::Video), "{place}");
-        assert!(shows(&mut window, &mut app, "Video"), "{place}");
-        click(&mut window, &mut app, "Done");
         assert_eq!(app.page_shown(), after, "{place}");
         // Turning the recorder off leaves no page behind.
         app.open_page(Page::Video);

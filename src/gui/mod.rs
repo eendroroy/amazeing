@@ -1,6 +1,8 @@
 //! The `eframe` front end: open, create and solve mazes.
 
 mod app_icon;
+#[cfg(any(target_arch = "wasm32", test))]
+mod back;
 mod bars;
 mod bottom;
 pub(crate) mod canvas;
@@ -335,8 +337,8 @@ struct Style {
     fill_tip: fill::Tip,
     /// Whether the bar had no room for Fit at the last frame, so that a menu has it.
     fit_folded: bool,
-    /// Whether the window was too narrow for side panels at the last frame.
-    narrow: bool,
+    /// How far the settings of an upright window are open.
+    sheet: pages::Sheet,
 }
 
 /// Maze files and presets on disk.
@@ -413,6 +415,8 @@ struct App {
     /// Whether the route was asked for, with Solve or Watch, since the Solve tab was entered.
     route_asked: bool,
     icon: app_icon::AppIcon,
+    #[cfg(target_arch = "wasm32")]
+    back: back::Back,
 }
 
 impl Style {
@@ -459,7 +463,7 @@ impl Style {
             fill_tip: fill::Tip::default(),
             fit_folded: false,
             message: status::Fresh::default(),
-            narrow: false,
+            sheet: pages::Sheet::default(),
         }
     }
 }
@@ -528,6 +532,8 @@ impl App {
             printing: Default::default(),
             route_asked: false,
             icon: Default::default(),
+            #[cfg(target_arch = "wasm32")]
+            back: Default::default(),
         };
         app.list_files();
         if let Some(theme) = theme_wanted {

@@ -165,11 +165,12 @@ line tool and a Rust library.
 | FR-VIS-15 | Both ends of each stair carry a triangle in a colour of its own, pointing toward the floor it leads to, in the window and SVG, PNG and GIF exports. View ▸ **Floors** shows all floors or one, fitted to the canvas, with the open cells of the floor below it faint over it; `Page Up`/`Page Down` step through them, and play follows the player. | Could | T |
 | FR-VIS-7 | **Fit** or `0` fits the maze to the window. Drag pans; scroll or pinch zooms. | Must | M |
 | FR-VIS-8 | One top bar holds **File**, **Edit**, the maze's name, the tabs, the tools, **Maze code**, **View**, **Fit** and **More** in one row, all as raised buttons. What a window has no room for folds away, least used first, and stays within reach under **More**, **Menu** or an arrow. **View** stays pressed while the panel is open. | Should | T |
-| FR-VIS-9 | One bottom bar holds the main buttons, playback, the status and the recorder in one row. The status shows maze facts, run facts and the cell under the pointer; the least useful pieces give way when space is short, with a count of those left out. A click, tap or `Enter` on it lists every piece, to read and to copy, except while recording. | Should | T |
+| FR-VIS-9 | One bottom bar holds the main buttons, playback, the status and the recorder in one row, or in an upright window in rows with the tabs. The status shows maze facts, run facts and the cell under the pointer; the least useful pieces give way when space is short, with a count of those left out. A click, tap or `Enter` on it lists every piece, to read and to copy, except while recording. | Should | T |
 | FR-VIS-10 | Mud and water stay visible under a run's marks (visited cells, frontier, route, heatmap), which mix in part of the ground's colour, in the app and in exported pictures, GIFs and videos. | Should | T |
 | FR-VIS-11 | 21 built-in themes in five groups: 6 Night, 8 Single Hue, 3 High Contrast, 2 E Ink and 2 Light; no two look almost alike in a solved maze, a search, the heatmap or the snake game; the window follows a light theme with light panels. | Should | T |
 | FR-VIS-12 | Single-hue built-in themes: `grayscale` and red, green, blue, yellow, cyan, purple and pink `-biased`. Each uses shades of one hue only and passes the same contrast rules as the built-in themes. | May | M |
 | FR-VIS-18 | While the app is open its icon takes the theme's colours and the shape of the maze's cells, 0.3 s after they last changed, on macOS, Windows, X11 and in a browser tab; shapes too fine for an icon show hexagons. **View ▸ App icon** can fix it to the usual icon, and the choice is kept. | May | T |
+| FR-VIS-19 | In an upright window the tabs, the main buttons and **Settings** are at the bottom, and playback takes the main buttons' place during a run without moving the maze. The settings come up over the maze to two heights; at the lower one the whole maze stays in sight above them, undimmed and working. | Must | T |
 
 ### 3.8 Files, export and presets
 
@@ -215,6 +216,7 @@ line tool and a Rust library.
 | FR-WEB-2 | Saving and exporting download the file. | Must | M |
 | FR-WEB-3 | **Library…** lists the built-in samples; dropping a file opens it. | Should | M |
 | FR-WEB-4 | Presets, system file dialogs and mask paths are not offered. | Should | M |
+| FR-WEB-5 | While settings lie over the maze, the browser's Back closes them and stays on the page. | Should | T |
 
 ### 3.11 Play
 

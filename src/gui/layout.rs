@@ -30,15 +30,16 @@ pub(super) const LANE_GRID_STICKINESS: f32 = 0.9;
 /// Starting width of the side panel; it can be dragged wider.
 pub(super) const SIDE_WIDTH: f32 = 220.0;
 
-/// How much taller an upright phone's bottom bar is than its rows, and the gap between them, in points.
-pub(super) const BAR_MARGIN: f32 = 8.0;
-pub(super) const ROW_GAP: f32 = 4.0;
-
 /// Below this width, in points, the side panel becomes a sheet along the bottom, as on a phone.
-pub(super) const NARROW: f32 = 700.0;
+pub(super) const NARROW: f32 = 840.0;
 
-/// How tall an upright phone's status row is, in points.
+/// How tall an upright window's status row is, in points, and the gap under each row but that one.
 pub(super) const STATUS_ROW: f32 = 24.0;
+pub(super) const ROW_GAP: f32 = 2.0;
+
+/// From this width, in points, the bar of an upright window has its tabs and main buttons in one row, where all of them
+/// fit: that of a window 600 wide, less its margins.
+pub(super) const ONE_ROW: f32 = 584.0;
 
 /// The smallest cell the start grid has on a touch screen, in points, so a finger can pick one.
 pub(super) const TOUCH_CELL: f32 = 12.0;
@@ -58,7 +59,8 @@ pub(super) enum Layout {
     /// The settings beside the maze.
     #[default]
     Desktop,
-    /// A phone held upright: the maze across the width, the settings in a sheet along the bottom.
+    /// A phone or tablet held upright, or a narrow window: the maze across the width, the settings in a sheet along
+    /// the bottom.
     Portrait,
     /// A low window, such as a phone on its side: Desktop's bars, with the settings over the maze from the left.
     Low,

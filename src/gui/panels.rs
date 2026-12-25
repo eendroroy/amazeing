@@ -44,19 +44,6 @@ fn alike_but_trimmed(a: &GridKey, b: &GridKey) -> bool {
 }
 
 impl App {
-    /// The side panel as a sheet along the bottom of a phone held upright: the tabs, with the view
-    /// settings as a third, a toggle for the settings, which open over the maze, and the main
-    /// buttons under the thumb.
-    pub(super) fn sheet(&mut self, ui: &mut egui::Ui) {
-        let row = egui::vec2(ui.available_width(), look::segmented_height(ui));
-        ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // The toggle first, so that the tabs share what room it leaves.
-            self.settings_toggle(ui);
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| self.tab_row(ui, true));
-        });
-        self.tab_actions(ui, look::action_height(ui));
-    }
-
     pub(super) fn tab_actions(&mut self, ui: &mut egui::Ui, height: f32) {
         match self.tab {
             Tab::Build => self.build_actions(ui, height),

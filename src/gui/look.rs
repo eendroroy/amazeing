@@ -418,6 +418,10 @@ pub(super) enum Icon {
     Panel,
     /// Four corners.
     Fit,
+    /// Three sliders.
+    Settings,
+    /// A cross.
+    Close,
 }
 
 /// How large a button holding only an icon is: 30 × 24 for a mouse, 36 square for fingers, so that a row of them
@@ -472,6 +476,16 @@ pub(super) fn draw_icon(painter: &egui::Painter, at: egui::Pos2, r: f32, icon: I
         Icon::Fit => [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
             .map(|(x, y)| Shape::line(vec![p(x * 0.8, y * 0.3), p(x * 0.8, y * 0.8), p(x * 0.3, y * 0.8)], stroke))
             .to_vec(),
+        Icon::Settings => [(-0.6, 0.35), (0.0, -0.35), (0.6, 0.15)]
+            .into_iter()
+            .flat_map(|(y, knob)| {
+                let track = Shape::line_segment([p(-0.85, y), p(0.85, y)], stroke);
+                [track, Shape::circle_filled(p(knob, y), r * 0.26, colour)]
+            })
+            .collect(),
+        Icon::Close => [-1.0, 1.0]
+            .map(|side| Shape::line_segment([p(-0.65 * side, -0.65), p(0.65 * side, 0.65)], stroke))
+            .to_vec(),
         Icon::More => vec![triangle(vec![p(-0.7, -0.35), p(0.7, -0.35), p(0.0, 0.45)])],
         Icon::Reset => {
             // Most of a circle, with an arrowhead at its open end.
@@ -521,11 +535,6 @@ pub(super) fn button(
 /// of its own.
 pub(super) fn control_height(ui: &Ui) -> f32 {
     ui.ctx().global_style().spacing.interact_size.y
-}
-
-/// How tall a tab's main buttons are: 32 for a mouse, 44 for fingers.
-pub(super) fn action_height(ui: &Ui) -> f32 {
-    control_height(ui) + 8.0
 }
 
 /// How wide `text` is on a button.
@@ -600,20 +609,22 @@ pub(super) fn drop_down<T: Clone + PartialEq, S: Into<egui::WidgetText>>(
 /// Side-by-side choices in a sunken track, the chosen one raised and filled with the accent.
 /// Returns the one clicked.
 pub(super) fn segmented(ui: &mut Ui, scheme: &ColorScheme, names: &[&str], chosen: usize) -> Option<usize> {
-    segmented_or(ui, scheme, names, chosen, &[])
+    segmented_or(ui, scheme, names, chosen, &[], SEGMENT_WIDTH)
 }
 
-/// As [`segmented`], with the choices that have a reason in `refusals` greyed out, saying it.
+/// As [`segmented`], with the choices that have a reason in `refusals` greyed out, saying it, and each at most `most`
+/// points wide.
 pub(super) fn segmented_or(
     ui: &mut Ui,
     scheme: &ColorScheme,
     names: &[&str],
     chosen: usize,
     refusals: &[Option<&str>],
+    most: f32,
 ) -> Option<usize> {
     let height = control_height(ui);
     let mut clicked = None;
-    let sizes = segment_widths(ui, names).map(|width| vec2(width, height));
+    let sizes = segment_widths(ui, names, most).map(|width| vec2(width, height));
     segment_frame(scheme).show(ui, |ui| {
         ui.horizontal(|ui| {
             // Buttons no taller than the choices.
@@ -651,17 +662,17 @@ pub(super) fn segmented_or(
     clicked
 }
 
-/// How wide each choice of a segmented control is at most, in points.
-const SEGMENT_WIDTH: f32 = 76.0;
+/// How wide each choice of a segmented control is at most unless it fills its place, in points.
+pub(super) const SEGMENT_WIDTH: f32 = 76.0;
 /// Room on each side of a choice's name, in points.
 const SEGMENT_PADDING: f32 = 2.0;
 /// Room beyond the padding that the longest name keeps, in points, before choices stop being equally wide.
 const SEGMENT_AIR: f32 = 8.0;
 
-/// How wide each choice of a segmented control is: all as wide, up to [`SEGMENT_WIDTH`], when that fits
+/// How wide each choice of a segmented control is: all as wide, up to `most`, when that fits
 /// every name with [`SEGMENT_AIR`] to spare; otherwise each as wide as its name, sharing what room is left, so a long name never
 /// pushes the control past the space it has.
-fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> + Clone + use<'a> {
+fn segment_widths<'a>(ui: &Ui, names: &'a [&str], most: f32) -> impl Iterator<Item = f32> + Clone + use<'a> {
     let count = names.len().max(1) as f32;
     // The frame's margin and stroke, and the gaps between choices.
     let room = ui.available_width() - 6.0 - 2.0 * (count - 1.0);
@@ -673,8 +684,8 @@ fn segment_widths<'a>(ui: &Ui, names: &'a [&str]) -> impl Iterator<Item = f32> +
             text.size().x + 2.0 * SEGMENT_PADDING
         })
         .collect();
-    let even = SEGMENT_WIDTH.min(room / count);
-    let air = if even < SEGMENT_WIDTH { SEGMENT_AIR } else { 0.0 };
+    let even = most.min(room / count);
+    let air = if even < most { SEGMENT_AIR } else { 0.0 };
     let fits = needs.iter().all(|need| *need + air <= even);
     let spare = ((room - needs.iter().sum::<f32>()) / count).max(0.0);
     needs.into_iter().map(move |need| if fits { even } else { need + spare })

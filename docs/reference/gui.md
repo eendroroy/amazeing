@@ -43,20 +43,32 @@ amazeing solve assets/maze/demo-square-ring-5x5.maze --start 0,0 --goal 4,4   # 
   In a narrower window the speed slider shortens, then the main buttons and playback take turns: playback shows
   during a run.
 
-On a phone held upright (a window narrower than 700 points) the maze takes the screen. The top bar has one **Menu**,
-the tools and **Fit**. The menu holds the maze's name, File, Edit, View settings, the shortcuts and the language. Playback is a row of symbols (pause, back, step, reset) and the speed;
-the status has a row of its own. At the bottom are the tabs, with one more, **View**, for the
-view's settings, then **Settings**, and the main buttons. **Settings** opens the tab's settings over the lower part of
-the maze; a tap on the maze above them, or starting a run, closes them. Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off
-in the status, as pointing at it does with a mouse.
+In an upright window (narrower than 840 points), such as a phone or a tablet held upright, the maze takes the screen and
+the buttons are at the bottom, within reach of your thumb. The top bar has one **Menu**, the tools and **Fit**. The menu
+holds the maze's name, File, Edit, View settings, the shortcuts and the language. The bottom bar has these rows:
+
+- The [status](#status).
+- The tabs. From 600 points wide they share the last row, where everything fits.
+- **Settings**, a symbol on a phone, then the tab's main buttons with reset, and the red dot. During a run, playback and
+  the speed take the place of the main buttons.
+
+**Settings** opens the tab's settings over the lower part of the maze. The maze moves up and stays whole above them, so
+you see a change of theme or colours as you make it, and can go on picking and drawing. A maze you moved or zoomed stays
+where it is. The settings have a page for the view and, while the recorder is on, one for the video. Tap the grip at
+their top, or pull it up, to make them taller. **✕**, `Esc`, the browser's Back, pulling them down or starting a run closes
+them; at their tallest, so does a tap on the maze above.
+
+Two fingers pan and pinch the maze; one finger picks or draws. A tap on a greyed-out control shows why it is off in the
+status, as pointing at it does with a mouse.
 
 On a phone on its side (a window under 480 points tall and at least 560 wide) both bars are the same as on a desktop. The
 settings start closed, and slide over the maze from the left without shrinking it. A click on the maze beside them,
 `Esc` or starting a run closes them.
 
 With the recorder on, a chip beside the record button names the video's size and frame, such as `1080p · 9:16`. It
-opens the video settings, with **Done** to leave them. While recording the playback row holds Stop,
-Abort and the time, and nothing changes size, so the video's frame stays as it was.
+opens the video settings, with **Done** to leave them. In an upright window they are the settings' **Video** page instead,
+which opens with the recorder. While recording the bar holds Stop, Abort and the time, and nothing changes size, so the
+video's frame stays as it was.
 
 On a touch screen, buttons, boxes and sliders are larger, and the start grid has cells large enough to tap. A phone's or
 tablet's browser starts this way; elsewhere it begins once you touch the screen, and lasts until you close the app. A
@@ -495,8 +507,7 @@ Opening another maze or closing the window asks before discarding unsaved change
 The recorder saves watched runs as MP4 videos ready for YouTube. It records the canvas as you see it, effects and
 races included.
 
-1. Press the dot at the right end of the bottom bar, or at the left of playback on a phone held upright (or **File ▸
-   Export ▸ Record watched runs**). It turns red, and a dim border marks what will be recorded. The recorder stays on
+1. Press the dot at the right end of the bottom bar (or **File ▸ Export ▸ Record watched runs**). It turns red, and a dim border marks what will be recorded. The recorder stays on
    until you press the dot again, and its
    settings open in the settings panel.
 2. Press **Watch** on **Build** or **Solve**. Recording starts at once; the run waits through the **lead-in pause**
@@ -517,8 +528,8 @@ While recording:
 - Pan, zoom and **Fit** are locked, the **View** panel stays shown or hidden as it was, and the maze's area keeps its
   size, so the picture holds still.
 
-While the recorder is on, the chip beside the record button opens its settings, each name above its choices. They are
-kept between launches, and wait while a recording is made:
+While the recorder is on, the chip beside the record button opens its settings, each name above its choices; in an
+upright window they are the settings' **Video** page. They are kept between launches, and wait while a recording is made:
 
 | Setting | Choices | Default |
 |---|---|---|
@@ -649,7 +660,7 @@ Presets are TOML files in `$XDG_CONFIG_HOME/amazeing/presets` (usually `~/.confi
 
 ## Language
 
-**Language**, under **More** at the right end of the top bar or under **Menu** on a phone held upright, shows the window in English, Bangla (বাংলা), Chittagonian (চাটগাঁইয়া) or Sylheti (সিলেটি);
+**Language**, under **More** at the right end of the top bar or under **Menu** in an upright window, shows the window in English, Bangla (বাংলা), Chittagonian (চাটগাঁইয়া) or Sylheti (সিলেটি);
 the choice is remembered. Chittagonian and Sylheti are written in Bengali script. Names of generators,
 solvers and shapes, and maze codes, stay in English. Numbers in text, the status bar, statistics, the Play, Snake and Mouse panels, sliders and number fields use the language's own digits (Bangla, Chittagonian
 and Sylheti: ০১২৩৪৫৬৭৮৯); the seed keeps ASCII digits, since it is typed back in.

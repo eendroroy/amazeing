@@ -44,6 +44,7 @@ impl App {
         canvas::View {
             effects: effects.options(self.style.effect_strength),
             light,
+            covered: 0.0,
             ..view.clone()
         }
     }
@@ -64,6 +65,7 @@ impl App {
             return pointed;
         }
         let area = ui.available_rect_before_wrap();
+        let area = area.with_max_y((area.bottom() - view.covered).max(area.top() + 1.0));
         let world = race.lanes.first().map_or(egui::Vec2::splat(1.0), |lane| lane.canvas.extent());
         let columns = lane_columns(race.lanes.len(), area.size(), world);
         let rows = race.lanes.len().div_ceil(columns);

@@ -91,7 +91,8 @@ pub(in crate::gui) fn contrast(a: Color32, b: Color32) -> f32 {
 /// Draws the border just outside `area`, full while recording and thin and dim while waiting. It
 /// stays within 2 points of the area, the room Fit leaves at no margin.
 pub(in crate::gui) fn draw_border(ctx: &egui::Context, area: Rect, colour: Color32, recording: bool) {
-    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("recording border"));
+    // Under the settings and windows that lie over the maze.
+    let layer = egui::LayerId::background();
     let (width, colour) = if recording { (1.5, colour) } else { (1.0, colour.gamma_multiply(0.5)) };
     ctx.layer_painter(layer)
         .rect_stroke(area, 0.0, Stroke::new(width, colour), StrokeKind::Outside);

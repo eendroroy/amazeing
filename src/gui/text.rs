@@ -1161,6 +1161,8 @@ fixed! {
     settings,
     locked_recording,
     settings_hint,
+    sheet_shorter,
+    sheet_taller,
     tab_build,
     tab_solve,
     tab_view,
@@ -1198,6 +1200,10 @@ fixed! {
     snake_every_hint,
     snake_keep,
     snake_keep_hint,
+}
+/// The name of a tab's settings, where several pages of settings are side by side.
+pub(super) fn tab_settings(tab: &str) -> String {
+    fill_in("tab_settings", &[("tab", &tab)])
 }
 /// Where a small window has **Fill the canvas**.
 pub(super) fn fill_tip_menu(menu: &str) -> String {
