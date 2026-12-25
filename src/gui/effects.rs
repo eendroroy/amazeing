@@ -213,7 +213,7 @@ pub(super) fn ring_reach(sizes: &Sizes) -> f32 {
 pub(super) fn finale_front(age: f32, length: f32, sizes: &Sizes) -> Option<f32> {
     (0.0..FINALE_SECONDS)
         .contains(&age)
-        .then(|| age / FINALE_SECONDS * (length + sizes.finale_band))
+        .then_some(age / FINALE_SECONDS * (length + sizes.finale_band))
 }
 
 /// How much of the bright colour a cell `behind` points behind the burst's front takes.

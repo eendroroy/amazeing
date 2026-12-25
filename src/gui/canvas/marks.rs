@@ -58,7 +58,7 @@ impl Canvas {
         let apart = (b.0 - a.0, b.1 - a.1);
         let length = apart.0.hypot(apart.1);
         let near = (self.seam.distance(a, b) - length).abs() < 0.01 * length;
-        (near && touching(&self.maze, to).contains(&from)).then(|| (apart.0 / length, apart.1 / length))
+        (near && touching(&self.maze, to).contains(&from)).then_some((apart.0 / length, apart.1 / length))
     }
 
     /// Whether the maze itself has a passage at the cell `index`, whatever its mark.
